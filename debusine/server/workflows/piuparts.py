@@ -13,9 +13,15 @@ from typing import Any
 
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianUpload,
+    get_source_package_version,
+)
 from debusine.client.models import LookupChildType
-from debusine.db.models import WorkRequest
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
@@ -26,11 +32,13 @@ from debusine.server.workflows.regression_tracking import (
     RegressionTrackingWorkflow,
 )
 from debusine.tasks.models import (
-    ActionUpdateCollectionWithData,
+    ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
+    OutputData,
     PiupartsData,
     PiupartsDataInput,
+    RegressionAnalysis,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -49,9 +57,8 @@ class PiupartsWorkflow(
     # Workflow name (used by create-workflow-template)
     TASK_NAME = "piuparts"
 
-    def __init__(self, work_request: WorkRequest) -> None:
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
@@ -79,6 +86,131 @@ class PiupartsWorkflow(
             and latest_result.data["version"] == source_data.version
         )
 
+    def _populate_single(self, architecture: str) -> None:
+        """Create a Piuparts task for a single architecture."""
+        if (
+            self.data.update_qa_results
+            and self._has_current_reference_qa_result(architecture)
+        ):
+            return
+
+        # Define piuparts environment
+        base_tgz = f"{self.data.vendor}/match:codename={self.data.codename}"
+        environment = self.data.environment or base_tgz
+        backend = self.data.backend
+
+        # group arch-all + arch-any
+        arch_subset_binary_artifacts = (
+            workflow_utils.filter_artifact_lookup_by_arch(
+                self, self.data.binary_artifacts, (architecture, "all")
+            )
+        )
+
+        # The concrete architecture, or {arch_all_host_architecture} if only
+        # Architecture: all binary packages are being checked by this task
+        host_architecture = (
+            self.data.arch_all_host_architecture
+            if architecture == "all"
+            else architecture
+        )
+
+        extra_repositories = workflow_utils.configure_for_overlay_suite(
+            self,
+            extra_repositories=self.data.extra_repositories,
+            vendor=self.data.vendor,
+            codename=self.data.codename,
+            environment=environment,
+            backend=self.data.backend,
+            architecture=host_architecture,
+            try_variant="piuparts",
+        )
+
+        # Create work-request (idempotent)
+        workflow_data_kwargs: dict[str, Any] = {}
+        if self.data.update_qa_results:
+            # When updating reference results for regression tracking, task
+            # failures never cause the parent workflow or dependent tasks to
+            # fail.
+            workflow_data_kwargs["allow_failure"] = True
+        wr = self.work_request_ensure_child_worker(
+            task_name="piuparts",
+            task_data=PiupartsData(
+                backend=backend,
+                environment=environment,
+                input=PiupartsDataInput(
+                    binary_artifacts=arch_subset_binary_artifacts
+                ),
+                host_architecture=host_architecture,
+                base_tgz=base_tgz,
+                extra_repositories=extra_repositories,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"Piuparts {architecture}",
+                step=f"piuparts-{architecture}",
+                **workflow_data_kwargs,
+            ),
+        )
+
+        # Any of the lookups in input.binary_artifacts may result in
+        # promises, and in that case the workflow adds corresponding
+        # dependencies. Binary promises must include an architecture field
+        # in their data.
+        self.requires_artifact(wr, arch_subset_binary_artifacts)
+        promise_name = f"{self.data.prefix}piuparts-{architecture}"
+        self.provides_artifact(wr, ArtifactCategory.PIUPARTS, promise_name)
+
+        if self.data.update_qa_results:
+            # Checked by a model validator.
+            assert self.data.reference_qa_results is not None
+
+            source_data = workflow_utils.source_package_data(self)
+
+            # Back off if another workflow gets there first.
+            self.skip_if_qa_result_changed(
+                wr, package=source_data.name, architecture=architecture
+            )
+
+            # Record results in the reference collection.
+            action = ActionUpdateCollectionWithArtifacts(
+                collection=self.data.reference_qa_results,
+                variables={
+                    "package": source_data.name,
+                    "version": source_data.version,
+                    "architecture": architecture,
+                    "timestamp": int(
+                        (self.qa_suite_changed or timezone.now()).timestamp()
+                    ),
+                    "work_request_id": wr.id,
+                },
+                artifact_filters={"category": ArtifactCategory.PIUPARTS},
+            )
+            wr.add_event_reaction("on_success", action)
+            wr.add_event_reaction("on_failure", action)
+
+        if self.data.enable_regression_tracking:
+            # Checked by a model validator.
+            assert self.data.reference_prefix
+
+            regression_analysis = self.work_request_ensure_child_internal(
+                task_name="workflow",
+                workflow_data=WorkRequestWorkflowData(
+                    allow_dependency_failures=True,
+                    step="regression-analysis",
+                    display_name=f"Regression analysis for {architecture}",
+                    visible=False,
+                ),
+            )
+            try:
+                self.requires_artifact(
+                    regression_analysis,
+                    f"internal@collections/name:"
+                    f"{self.data.reference_prefix}piuparts-{architecture}",
+                )
+            except KeyError:
+                pass
+            regression_analysis.add_dependency(wr)
+            self.orchestrate_child(regression_analysis)
+
     def populate(self) -> None:
         """Create a Piuparts task for each concrete architecture."""
         # piuparts will be run on the intersection of the provided
@@ -101,108 +233,80 @@ class PiupartsWorkflow(
             # together. Not running "all" separately.
             architectures.discard("all")
 
-        # Define piuparts environment
-        base_tgz = f"{self.data.vendor}/match:codename={self.data.codename}"
-        environment = self.data.environment or base_tgz
-        backend = self.data.backend
-
         for architecture in sorted(architectures):
-            if (
-                self.data.update_qa_results
-                and self._has_current_reference_qa_result(architecture)
-            ):
-                continue
+            self._populate_single(architecture)
 
-            # group arch-all + arch-any
-            arch_subset_binary_artifacts = (
-                workflow_utils.filter_artifact_lookup_by_arch(
-                    self,
-                    self.data.binary_artifacts,
-                    (architecture, "all"),
+    def _extract_artifact_details(
+        self, artifact: Artifact | None
+    ) -> tuple[str | None, str | None, WorkRequest | None]:
+        """Extract details from a ``debian:piuparts`` artifact."""
+        source_version: str | None
+        url: str | None
+        wr: WorkRequest | None
+        if artifact is None:
+            source_version = None
+            url = None
+            wr = None
+        else:
+            analyzed_artifact = (
+                artifact.relations.filter(
+                    type=ArtifactRelation.Relations.RELATES_TO
                 )
+                .earliest("id")
+                .target
+            )
+            analyzed_data = analyzed_artifact.create_data()
+            assert isinstance(
+                analyzed_data,
+                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+            )
+            source_version = get_source_package_version(analyzed_data)
+            url = artifact.get_absolute_url()
+            wr = artifact.created_by_work_request
+        return source_version, url, wr
+
+    def callback_regression_analysis(self) -> bool:
+        """
+        Analyze regressions compared to reference results.
+
+        This is called once for each architecture, but updates the whole
+        analysis for all architectures each time.  This is partly for
+        simplicity and robustness (we don't need to work out how to combine
+        the new analysis with a previous one), and partly to make it easier
+        to handle cases where there isn't a one-to-one mapping between the
+        reference results and the new results.
+        """
+        # Select the newest result for each architecture.
+        reference_artifacts = self.find_reference_artifacts("piuparts")
+        new_artifacts = self.find_new_artifacts(
+            "piuparts", ArtifactCategory.PIUPARTS
+        )
+
+        output_data = self.work_request.output_data or OutputData()
+        output_data.regression_analysis = {}
+        for architecture in sorted(
+            set(reference_artifacts) | set(new_artifacts)
+        ):
+            reference = reference_artifacts.get(architecture)
+            reference_source_version, reference_url, reference_wr = (
+                self._extract_artifact_details(reference)
+            )
+            new = new_artifacts.get(architecture)
+            new_source_version, new_url, new_wr = (
+                self._extract_artifact_details(new)
             )
 
-            # The concrete architecture, or
-            # {arch_all_host_architecture} if only Architecture: all
-            # binary packages are being checked by this task
-            host_architecture = (
-                self.data.arch_all_host_architecture
-                if architecture == "all"
-                else architecture
+            output_data.regression_analysis[architecture] = RegressionAnalysis(
+                original_source_version=reference_source_version,
+                original_url=reference_url,
+                new_source_version=new_source_version,
+                new_url=new_url,
+                status=self.compare_qa_results(reference_wr, new_wr),
             )
 
-            extra_repositories = workflow_utils.configure_for_overlay_suite(
-                self,
-                extra_repositories=self.data.extra_repositories,
-                vendor=self.data.vendor,
-                codename=self.data.codename,
-                environment=environment,
-                backend=self.data.backend,
-                architecture=host_architecture,
-                try_variant="piuparts",
-            )
-
-            # Create work-request (idempotent)
-            workflow_data_kwargs: dict[str, Any] = {}
-            if self.data.update_qa_results:
-                # When updating reference results for regression tracking,
-                # task failures never cause the parent workflow or dependent
-                # tasks to fail.
-                workflow_data_kwargs["allow_failure"] = True
-            wr = self.work_request_ensure_child(
-                task_name="piuparts",
-                task_data=PiupartsData(
-                    backend=backend,
-                    environment=environment,
-                    input=PiupartsDataInput(
-                        binary_artifacts=arch_subset_binary_artifacts,
-                    ),
-                    host_architecture=host_architecture,
-                    base_tgz=base_tgz,
-                    extra_repositories=extra_repositories,
-                ),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Piuparts {architecture}",
-                    step=f"piuparts-{architecture}",
-                    **workflow_data_kwargs,
-                ),
-            )
-
-            # Any of the lookups in input.binary_artifacts may result
-            # in promises, and in that case the workflow adds
-            # corresponding dependencies. Binary promises must include
-            # an architecture field in their data.
-            self.requires_artifact(wr, arch_subset_binary_artifacts)
-
-            if self.data.update_qa_results:
-                # Checked by a model validator.
-                assert self.data.reference_qa_results is not None
-
-                source_data = workflow_utils.source_package_data(self)
-
-                # Back off if another workflow gets there first.
-                self.skip_if_qa_result_changed(
-                    wr, package=source_data.name, architecture=architecture
-                )
-
-                # Record results in the reference collection.
-                action = ActionUpdateCollectionWithData(
-                    collection=self.data.reference_qa_results,
-                    category=BareDataCategory.QA_RESULT,
-                    data={
-                        "package": source_data.name,
-                        "version": source_data.version,
-                        "architecture": architecture,
-                        "timestamp": int(
-                            (
-                                self.qa_suite_changed or timezone.now()
-                            ).timestamp()
-                        ),
-                        "work_request_id": wr.id,
-                    },
-                )
-                wr.add_event_reaction("on_success", action)
-                wr.add_event_reaction("on_failure", action)
+        self.work_request.output_data = output_data
+        self.work_request.save()
+        return True
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
@@ -212,26 +316,29 @@ class PiupartsWorkflow(
 
         :subject: source package names of ``binary_artifacts`` separated
           by spaces
+        :parameter_summary: "subject" in ``vendor``:``codename``
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             workspace=self.workspace,
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
-        source_package_names = workflow_utils.get_source_package_names(
-            binaries,
-            configuration_key="binary_artifacts",
-            artifact_expected_categories=(
-                ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.BINARY_PACKAGES,
-                ArtifactCategory.UPLOAD,
-            ),
+        source_package_names = " ".join(
+            workflow_utils.get_source_package_names(
+                binaries,
+                configuration_key="binary_artifacts",
+                artifact_expected_categories=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGES,
+                    ArtifactCategory.UPLOAD,
+                ),
+            )
         )
 
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run piuparts"
+        return BaseDynamicTaskData(
+            subject=source_package_names,
+            parameter_summary=f"{source_package_names} in "
+            f"{self.data.vendor}:{self.data.codename}",
+        )

@@ -33,7 +33,7 @@ class RolesTestCase(TestCase, Generic[R]):
         """Ensure implications form a partial ordering."""
         # Ensure reflexive
         for a in self.entries:
-            with self.subTest(a=a):
+            with self.subTest(a=repr(a)):
                 assert isinstance(a, WithImplies)
                 self.assertTrue(a.implies(a))
 
@@ -42,7 +42,7 @@ class RolesTestCase(TestCase, Generic[R]):
 
         # Ensure antisymmetric
         for a, b in itertools.product(self.entries, self.entries):
-            with self.subTest(a=a, b=b):
+            with self.subTest(a=repr(a), b=repr(b)):
                 assert isinstance(a, WithImplies)
                 assert isinstance(b, WithImplies)
                 if a.implies(b) and b.implies(a):
@@ -52,7 +52,7 @@ class RolesTestCase(TestCase, Generic[R]):
         for a, b, c in itertools.product(
             self.entries, self.entries, self.entries
         ):
-            with self.subTest(a=a, b=b, c=c):
+            with self.subTest(a=repr(a), b=repr(b), c=repr(c)):
                 assert isinstance(a, WithImplies)
                 assert isinstance(b, WithImplies)
                 assert isinstance(c, WithImplies)

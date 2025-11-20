@@ -33,13 +33,18 @@ from debusine.artifacts.models import (
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
+    get_source_package_version,
 )
 from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
 )
-from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
+from debusine.tasks.models import (
+    AutopkgtestData,
+    AutopkgtestDynamicData,
+    BackendType,
+)
 from debusine.tasks.server import TaskDatabaseInterface
 
 log = logging.getLogger(__name__)
@@ -104,6 +109,7 @@ class Autopkgtest(
         Resolve artifact lookups for this task.
 
         :subject: source package name out of ``input:source_artifact``
+        :parameter_summary: ``source_package_name_version (architecture)``
         :runtime_context: ``host_architecture:executor_backend``
         :configuration_context: codename of ``environment``
         """
@@ -126,6 +132,7 @@ class Autopkgtest(
             input_source_artifact.data, (DebianSourcePackage, DebianUpload)
         )
         package_name = get_source_package_name(input_source_artifact.data)
+        package_version = get_source_package_version(input_source_artifact.data)
 
         for i, binary_artifact in enumerate(input_binary_artifacts):
             self.ensure_artifact_categories(
@@ -172,6 +179,8 @@ class Autopkgtest(
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             input_context_artifacts_ids=input_context_artifacts.get_ids(),
             subject=package_name,
+            parameter_summary=f"{package_name}_{package_version} "
+            f"({self.data.host_architecture})",
             runtime_context=f"{self.host_architecture()}:{self.backend}",
             configuration_context=environment.data.codename,
         )
@@ -337,7 +346,10 @@ class Autopkgtest(
                 if timeout is not None:
                     cmd.append(f"--timeout-{key}={timeout}")
 
-        if self.backend == "unshare" and Path("/etc/resolv.conf").is_file():
+        if (
+            self.backend == BackendType.UNSHARE
+            and Path("/etc/resolv.conf").is_file()
+        ):
             # autopkgtest >= 5.31 copies /etc/resolv.conf from the host, but
             # earlier versions don't.  Force this, since we can't rely on
             # resolver configuration built into the system tarball.
@@ -479,12 +491,4 @@ class Autopkgtest(
             autopkgtest_artifact,
             workspace=self.workspace_name,
             work_request=self.work_request_id,
-        )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"autopkgtest {subject}"
-            if (subject := self.get_subject())
-            else "autopkgtest"
         )

@@ -10,6 +10,8 @@
 """Models used for asset data."""
 
 import abc
+import base64
+import binascii
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Union
 
@@ -35,7 +37,7 @@ class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
 
 class ModelCategory(BaseAssetDataModel):
@@ -104,8 +106,15 @@ def asset_categories() -> list[AssetCategory]:
 class KeyPurpose(DjangoChoicesEnum):
     """Choices for SigningKey.purpose."""
 
+    # Sign a UEFI Secure Boot image.
     UEFI = "uefi"
-    OPENPGP = "openpgp"
+
+    # Sign a Debian upload (.changes) using OpenPGP.  (The value should
+    # perhaps be "openpgp-upload", but is kept this way for compatibility.)
+    OPENPGP_UPLOAD = "openpgp"
+
+    # Sign Debian repository indexes using OpenPGP.
+    OPENPGP_REPOSITORY = "openpgp-repository"
 
 
 class SigningKeyData(
@@ -115,8 +124,19 @@ class SigningKeyData(
 
     purpose: KeyPurpose
     fingerprint: str
-    public_key: str
+    public_key: str  # base64-encoded
     description: str | None
+
+    # TODO: We could use Base64Str in Pydantic 2.
+    @pydantic.validator("public_key")
+    @classmethod
+    def check_public_key_base64(cls, data: str) -> str:
+        """Validate that ``public_key`` is base64-encoded."""
+        try:
+            base64.b64decode(data)
+        except binascii.Error:
+            raise ValueError("data must be base64-encoded")
+        return data
 
 
 class CloudProvidersType(StrEnum):

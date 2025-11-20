@@ -9,10 +9,10 @@
 
 """Interface for collections."""
 
+import datetime as dt
 import re
 from abc import ABC
 from collections.abc import Iterable
-from datetime import datetime
 from typing import Any
 
 from django.contrib.auth.models import AnonymousUser
@@ -118,7 +118,7 @@ class CollectionManagerInterface(ABC):
         data: BaseArtifactDataModel | dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
@@ -172,7 +172,7 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
@@ -225,7 +225,7 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """
@@ -373,7 +373,7 @@ class CollectionManagerInterface(ABC):
         data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
-        created_at: datetime | None = None,  # noqa: U100
+        created_at: dt.datetime | None = None,  # noqa: U100
         replaced_by: CollectionItem | None = None,  # noqa: U100
     ) -> CollectionItem:  # pragma: no cover
         """
@@ -397,7 +397,7 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
-        created_at: datetime | None = None,  # noqa: U100
+        created_at: dt.datetime | None = None,  # noqa: U100
         replaced_by: CollectionItem | None = None,  # noqa: U100
     ) -> CollectionItem:  # pragma: no cover
         """
@@ -421,7 +421,7 @@ class CollectionManagerInterface(ABC):
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
-        created_at: datetime | None = None,  # noqa: U100
+        created_at: dt.datetime | None = None,  # noqa: U100
         replaced_by: CollectionItem | None = None,  # noqa: U100
     ) -> CollectionItem:
         """

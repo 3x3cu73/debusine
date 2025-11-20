@@ -118,7 +118,7 @@ class IntegrationGenericTests(unittest.TestCase):
         self.connect_worker()
 
         create_work_request_output = Client.execute_command(
-            "create-work-request", self.TASK_NAME, stdin="foo: bar"
+            "work-request", "create", "--yaml", self.TASK_NAME, stdin="foo: bar"
         )
 
         # Work Request is registered
@@ -193,9 +193,9 @@ class IntegrationGenericTests(unittest.TestCase):
         self.assertEqual(show_work_request_output['task_name'], self.TASK_NAME)
 
         # Task data is as submitted
-        self.assertEqual(
-            show_work_request_output['task_data'], yaml.safe_load(task_data)
-        )
+        actual_task_data = show_work_request_output['task_data'].copy()
+        self.assertIsInstance(actual_task_data.pop("task_configuration"), int)
+        self.assertEqual(actual_task_data, yaml.safe_load(task_data))
 
         # The worker should get the new work request and start executing it
         Client.wait_for_work_request_completed(work_request_id, expected_result)

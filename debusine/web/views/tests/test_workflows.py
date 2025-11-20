@@ -105,7 +105,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
         )
         self.playground.create_workflow(template_unused, task_data={})
 
-        wr = self.workflow_1.create_child("noop")
+        wr = self.workflow_1.create_child_worker("noop")
         wr.started_at = timezone.now()
         wr.save()
 

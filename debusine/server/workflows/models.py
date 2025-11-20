@@ -9,8 +9,8 @@
 
 """Pydantic models used by debusine workflows."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -62,7 +62,7 @@ class WorkRequestManualUnblockLog(pydantic.BaseModel):
     """A log entry for a review of a manual unblock request."""
 
     user_id: int
-    timestamp: datetime
+    timestamp: dt.datetime
     notes: str | None = None
     action: WorkRequestManualUnblockAction | None = None
 
@@ -82,11 +82,17 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
-    #: If the work request fails, if True the workflow can continue, if false
-    #: it is interrupted
+    #: Whether the parent workflow and reverse-dependencies should continue
+    #: if this work request fails.  If False, they are aborted instead.
     allow_failure: bool = pydantic.Field(default=False, allow_mutation=False)
+
+    #: Whether this work request should continue if any of its child work
+    #: requests or dependencies fails.  If False, it is aborted instead.
+    allow_dependency_failures: bool = pydantic.Field(
+        default=False, allow_mutation=False
+    )
 
     #: name of the step in the visual representation of the workflow
     display_name: str | None = pydantic.Field(
@@ -107,6 +113,7 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
         default=None, allow_mutation=False
     )
 
+    #: Data stored for manual unblock requests.
     manual_unblock: WorkRequestManualUnblockData | None = None
 
     #: Whether this task requires user input.  Only relevant for WAIT tasks.
@@ -118,6 +125,10 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: Whether this task should be shown in the visual representation of the
     #: workflow.
     visible: bool = pydantic.Field(default=True, allow_mutation=False)
+
+    #: Whether this task's descendants should be expanded by default in the
+    #: visual representation of the workflow.
+    expanded: bool = pydantic.Field(default=True, allow_mutation=False)
 
 
 class SbuildWorkflowData(BaseWorkflowData):
@@ -361,11 +372,39 @@ class DebDiffWorkflowData(BaseWorkflowData):
     arch_all_host_architecture: str = "amd64"
 
 
-class BlhcWorkflowData(BaseWorkflowData):
+class BlhcWorkflowData(RegressionTrackingWorkflowData):
     """`blhc` workflow data."""
 
+    source_artifact: LookupSingle | None = None
     package_build_logs: LookupMultiple
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
+
+    vendor: str
+    codename: str
+
+    arch_all_host_architecture: str = "amd64"
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_source_artifact(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """``source_artifact`` is required for regression tracking."""
+        if (
+            values.get("enable_regression_tracking")
+            and values.get("source_artifact") is None
+        ):
+            raise ValueError(
+                '"source_artifact" is required if '
+                '"enable_regression_tracking" is set'
+            )
+        return values
+
+
+class QAFailOn(StrEnum):
+    """Conditions to trigger a failure of the whole QA workflow."""
+
+    FAILURE = "failure"
+    REGRESSION = "regression"
+    NEVER = "never"
 
 
 class QAWorkflowData(RegressionTrackingWorkflowData):
@@ -402,6 +441,10 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
 
     enable_debdiff: bool = False
     enable_blhc: bool = False
+
+    # This fake default is just to avoid too much mypy fallout.  The real
+    # default is set by `default_fail_on` below.
+    fail_on: QAFailOn = QAFailOn.FAILURE
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -444,6 +487,28 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
             )
         return values
 
+    # TODO: Once we require pydantic v2, this dynamic default can be handled
+    # using default_factory instead of a validator.
+    @pydantic.root_validator(pre=True, allow_reuse=True)
+    @classmethod
+    def default_fail_on(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Set default for ``fail_on``."""
+        if "fail_on" not in values:
+            values["fail_on"] = (
+                QAFailOn.REGRESSION
+                if values.get("enable_regression_tracking")
+                else QAFailOn.FAILURE
+            )
+        return values
+
+
+class QAFailurePolicy(StrEnum):
+    """Policy to apply if the QA workflow fails."""
+
+    IGNORE = "ignore"
+    FAIL = "fail"
+    CONFIRM = "confirm"
+
 
 class DebianPipelineWorkflowData(BaseWorkflowData):
     """`debian_pipeline` workflow data."""
@@ -465,6 +530,9 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     sbuild_environment_variant: str | None = None
 
     qa_suite: LookupSingle | None = None
+    regression_tracking_qa_results: LookupSingle | None = None
+    enable_regression_tracking: bool = False
+    qa_failure_policy: QAFailurePolicy = QAFailurePolicy.IGNORE
 
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
@@ -485,6 +553,8 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_blhc: bool = True
 
+    enable_confirmation: bool = False
+
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None
     make_signed_source_key: str | None = None
@@ -503,6 +573,9 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
         "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
     )
     upload_delayed_days: int | None = None
+
+    publish_target: LookupSingle | None = None
+    publish_replace: bool = False
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -532,6 +605,25 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
             )
         return values
 
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_regression_tracking_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of regression-tracking options."""
+        if values.get("enable_regression_tracking"):
+            if values.get("qa_suite") is None:
+                raise ValueError(
+                    '"qa_suite" is required if '
+                    '"enable_regression_tracking" is set'
+                )
+            if values.get("regression_tracking_qa_results") is None:
+                raise ValueError(
+                    '"regression_tracking_qa_results" is required if '
+                    '"enable_regression_tracking" is set'
+                )
+        return values
+
 
 class PackagePublishWorkflowData(BaseWorkflowData):
     """`package_publish` workflow data."""
@@ -544,6 +636,7 @@ class PackagePublishWorkflowData(BaseWorkflowData):
     unembargo: bool = False
     replace: bool = False
     suite_variables: dict[str, Any] = {}
+    update_indexes: bool = True
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -585,7 +678,14 @@ class ExperimentWorkspaceData(BaseWorkflowData):
         return data
 
 
+class UpdateSuiteData(BaseWorkflowData):
+    """``update_suite`` workflow data."""
+
+    suite_collection: LookupSingle
+
+
 class UpdateSuitesData(BaseWorkflowData):
     """``update_suites`` workflow data."""
 
     force_basic_indexes: bool = False
+    only_suites: list[str] | None = None

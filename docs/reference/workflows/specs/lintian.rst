@@ -8,19 +8,28 @@ binaries on a set of architectures.
 
 * ``task_data``:
 
+  * ``prefix`` (string, optional): prefix this string to the item names
+    provided in the internal collection
+  * ``reference_prefix`` (string, optional unless
+    ``enable_regression_tracking`` is set): prefix for the item names
+    provided in the internal collection in the corresponding workflow run
+    for reference tests
+
   * ``source_artifact`` (:ref:`lookup-single`, required): see
     :task:`Lintian`
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
     :task:`Lintian`
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
-    ``update_qa_results`` is True): the :collection:`debian:suite`
-    collection that reference tests are being run against to detect
-    regressions
+    ``enable_regression_tracking`` or ``update_qa_results`` is True): the
+    :collection:`debian:suite` collection that reference tests are being run
+    against to detect regressions
   * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
-    ``update_qa_results`` is True): the :collection:`debian:qa-results`
-    collection that contains the reference results of QA tasks to use to
-    detect regressions
+    ``enable_regression_tracking`` or ``update_qa_results`` is True): the
+    :collection:`debian:qa-results` collection that contains the reference
+    results of QA tasks to use to detect regressions
+  * ``enable_regression_tracking`` (boolean, defaults to False): configure
+    the workflow to detect and display regressions in QA results
   * ``update_qa_results`` (boolean, defaults to False): when set to True,
     the workflow runs QA tasks and updates the collection passed in
     ``reference_qa_results`` with the results.

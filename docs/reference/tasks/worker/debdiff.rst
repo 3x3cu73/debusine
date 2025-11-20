@@ -32,6 +32,10 @@ The task computes dynamic metadata as:
 * ``extra_flags`` (optional): a list of flags to be passed to the debdiff command, such as ``--nocontrol`` or ``--diffstat``.
   If an unsupported flag is passed then the request will fail.
 
+* ``backend`` (optional, defaults to ``unshare``).
+  If ``auto``, the task uses the default.
+  Supported backends: ``incus-lxc``, ``incus-vm``, and ``unshare``.
+
 * ``environment`` (:ref:`lookup-single` with default category
   :collection:`debian:environments`, required): artifact that will be used
   to run ``debdiff`` (it will be installed if necessary).

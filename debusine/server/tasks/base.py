@@ -53,15 +53,12 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
     workspace: Workspace | None = None
 
     def set_work_request(self, work_request: WorkRequest) -> None:
-        """Set this task's work request and workspace."""
+        """Set this task's work request and workspace information."""
+        super().set_work_request(work_request)
+
         self.work_request = work_request
         self.workspace = work_request.workspace
 
-        # BaseTask attributes; work_request_id and workspace_name are less
-        # useful for server tasks since we have the model instances, but we
-        # set them anyway for compatibility.
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
         self.worker_host_architecture = host_architecture()
 
     def execute(self) -> bool:

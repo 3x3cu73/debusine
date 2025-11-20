@@ -11,6 +11,7 @@
 
 from typing import Any, cast
 from unittest import mock
+from urllib.parse import urlencode
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import F
@@ -45,7 +46,7 @@ class OrderByTupleTests(TestCase):
             [F("name")],
             [F("name").asc()],
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertEqual(
                     str(order_by_tuple(val)),
                     "(OrderBy(F(name), descending=False),)",
@@ -59,7 +60,7 @@ class OrderByTupleTests(TestCase):
             cast(OrderBys, ["name1", F("name2").asc()]),
             cast(OrderBys, [F("name1"), "name2"]),
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 self.assertEqual(
                     str(order_by_tuple(val)),
                     "(OrderBy(F(name1), descending=False),"
@@ -73,7 +74,7 @@ class OrderingTests(TestCase):
     def test_default_desc(self) -> None:
         """Test inferring descending with a single field."""
         for val in ("name", F("name"), F("name").asc()):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 o = Ordering(val)
                 self.assertEqual(list(o.options.keys()), ["asc", "desc"])
                 self.assertEqual(
@@ -92,7 +93,7 @@ class OrderingTests(TestCase):
             (F("name1"), F("name2")),
             (F("name1").asc(), F("name2").asc()),
         ):
-            with self.subTest(val=val):
+            with self.subTest(val=repr(val)):
                 o = Ordering(val)
                 self.assertEqual(list(o.options.keys()), ["asc", "desc"])
                 self.assertEqual(
@@ -359,6 +360,7 @@ class TableOrderingsTests(TestCase):
         if order is not None:
             data[f"{prefix}order"] = order
         table.request = RequestFactory().get("/", data=data)
+        table.make_link = lambda **kwargs: urlencode(kwargs)
         return TableOrderings(table)
 
     def test_init(self) -> None:

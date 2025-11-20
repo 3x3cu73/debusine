@@ -9,13 +9,13 @@
 
 """Unit tests for assembling signed source packages."""
 
+import datetime as dt
 import json
 import logging
 import re
 import shutil
 import subprocess
 import tarfile
-from datetime import datetime, timezone
 from pathlib import Path, PurePath
 from textwrap import dedent
 from typing import Any, AnyStr
@@ -82,6 +82,57 @@ class AssembleSignedSourceTests(
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
 
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+
+        self.task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:format=tarball:"
+                    "backend=unshare:variant=",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # template
+                (11, None): ArtifactInfo(
+                    id=11,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianBinaryPackage(
+                        srcpkg_name="template",
+                        srcpkg_version="1.0-1",
+                        deb_fields={
+                            "Package": "hello",
+                            "Version": "1.0-1",
+                            "Architecture": "amd64",
+                        },
+                        deb_control_files=[],
+                    ),
+                ),
+            },
+            multiple_lookups={
+                # signed
+                (LookupMultiple.parse_obj([12]), None): [
+                    ArtifactInfo(
+                        id=12,
+                        category=ArtifactCategory.SIGNING_OUTPUT,
+                        data=DebusineSigningOutput(
+                            purpose=KeyPurpose.UEFI, fingerprint="", results=[]
+                        ),
+                    )
+                ]
+            },
+        )
+
     def test_can_run_on(self) -> None:
         """can_run_on returns True if unshare is available."""
         self.assertTrue(
@@ -120,87 +171,23 @@ class AssembleSignedSourceTests(
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # template
-                (11, None): ArtifactInfo(
-                    id=11,
-                    category=ArtifactCategory.BINARY_PACKAGE,
-                    data=DebianBinaryPackage(
-                        srcpkg_name="template",
-                        srcpkg_version="1.0",
-                        deb_fields={"Package": "hello"},
-                        deb_control_files=[],
-                    ),
-                ),
-            },
-            multiple_lookups={
-                # signed
-                (LookupMultiple.parse_obj([12]), None): [
-                    ArtifactInfo(
-                        id=12,
-                        category=ArtifactCategory.SIGNING_OUTPUT,
-                        data=DebusineSigningOutput(
-                            purpose=KeyPurpose.UEFI, fingerprint="", results=[]
-                        ),
-                    )
-                ]
-            },
-        )
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             AssembleSignedSourceDynamicData(
                 environment_id=1,
                 template_id=11,
                 signed_ids=[12],
                 subject="hello",
+                parameter_summary="hello_1.0-1 (amd64)",
                 runtime_context=None,
             ),
         )
 
     def test_compute_dynamic_data_subject_raise_task_config_error(self) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # template
-                (11, None): ArtifactInfo(
-                    id=11,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            multiple_lookups={
-                # signed
-                (LookupMultiple.parse_obj([12]), None): [
-                    ArtifactInfo(
-                        id=12,
-                        category=ArtifactCategory.SIGNING_OUTPUT,
-                        data=DebusineSigningOutput(
-                            purpose=KeyPurpose.UEFI, fingerprint="", results=[]
-                        ),
-                    )
-                ]
-            },
+        self.task_db.single_lookups[(11, None)] = ArtifactInfo(
+            id=11,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
@@ -209,7 +196,7 @@ class AssembleSignedSourceTests(
             r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package'\]$",
         ):
-            self.task.compute_dynamic_data(task_db)
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -832,7 +819,9 @@ class AssembleSignedSourceTests(
         local_execute_directory = self.create_temporary_directory()
         local_source_path = local_execute_directory / "source"
         self._create_source_template(local_source_path)
-        now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
+        now = dt.datetime.now(dt.timezone.utc).strftime(
+            "%a, %d %b %Y %H:%M:%S %z"
+        )
         (local_source_path / "debian/changelog").write_text(
             dedent(
                 f"""\
@@ -861,7 +850,9 @@ class AssembleSignedSourceTests(
         remote_source_path = self.task._remote_execute_directory / "source"
         local_source_path = local_execute_directory / "source"
         self._create_source_template(local_source_path)
-        now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
+        now = dt.datetime.now(dt.timezone.utc).strftime(
+            "%a, %d %b %Y %H:%M:%S %z"
+        )
         (local_source_path / "debian/changelog").write_text(
             dedent(
                 f"""\
@@ -1052,7 +1043,9 @@ class AssembleSignedSourceTests(
         template_deb_path = directory / "hello-signed_1.0+1_amd64.deb"
         code_signing_path = PurePath("usr/share/code-signing/hello-signed")
         source_template_path = code_signing_path / "source-template"
-        now = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
+        now = dt.datetime.now(dt.timezone.utc).strftime(
+            "%a, %d %b %Y %H:%M:%S %z"
+        )
         ArtifactPlayground.write_deb_file(
             template_deb_path,
             source_name="hello-signed",
@@ -1220,7 +1213,3 @@ class AssembleSignedSourceTests(
             )
             assert vmlinuz_sig_file is not None
             self.assertEqual(vmlinuz_sig_file.read(), b"signed vmlinuz\n")
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "assemble signed source")

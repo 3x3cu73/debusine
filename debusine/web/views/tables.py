@@ -14,6 +14,7 @@ from typing import Any, TypeVar
 from django.db.models import Model, Q, QuerySet
 
 from debusine.db.models import (
+    Artifact,
     CollectionItem,
     User,
     WorkRequest,
@@ -118,6 +119,7 @@ class WorkerTable(Table[Worker]):
             )
 
         # Add options to status filter
+        connected = Worker.objects.connected()
         self.filters["status"].add_option(
             "disabled",
             "Disabled",
@@ -126,21 +128,21 @@ class WorkerTable(Table[Worker]):
         self.filters["status"].add_option(
             "disconnected",
             "Disconnected",
-            Q(token__enabled=True, connected_at__isnull=True),
+            Q(token__enabled=True) & ~Q(pk__in=connected),
         )
         self.filters["status"].add_option(
             "running",
             "Running",
             Q(
                 token__enabled=True,
-                connected_at__isnull=False,
+                pk__in=connected,
                 assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
             ),
         )
         self.filters["status"].add_option(
             "idle",
             "Idle",
-            Q(token__enabled=True, connected_at__isnull=False)
+            Q(token__enabled=True, pk__in=connected)
             & ~Q(
                 assigned_work_requests__status=(WorkRequest.Statuses.RUNNING),
             ),
@@ -289,4 +291,18 @@ class CollectionItemTable(Table[CollectionItem]):
     details = Column("Details")
 
     template_name = "web/_collection_item-list.html"
+    default_order = "category"
+
+
+class ArtifactTable(Table[Artifact]):
+    """Table set up for Artifact."""
+
+    category = StringColumn(
+        "Type",
+        ordering=Ordering(asc=["category", "id"], desc=["-category", "id"]),
+    )
+    name = StringColumn("Name")
+    links = Column("")
+
+    template_name = "web/_artifact-list.html"
     default_order = "category"

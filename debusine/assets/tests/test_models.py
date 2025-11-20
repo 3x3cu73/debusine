@@ -9,6 +9,7 @@
 
 """Test Asset data models."""
 
+import base64
 from unittest import TestCase, mock
 
 from debusine.assets import (
@@ -31,7 +32,7 @@ class TestBaseAssetDataModel(TestCase):
         data = SigningKeyData(
             purpose=KeyPurpose.UEFI,
             fingerprint="ABC123",
-            public_key="PUBLIC",
+            public_key=base64.b64encode(b"PUBLIC").decode(),
             description="A Test Signing Key",
         )
         model = asset_data_model(AssetCategory.SIGNING_KEY, data.dict())
@@ -94,3 +95,24 @@ class TestBaseAssetDataModel(TestCase):
         categories = asset_categories()
         self.assertIn(AssetCategory.CLOUD_PROVIDER_ACCOUNT, categories)
         self.assertIn(AssetCategory.SIGNING_KEY, categories)
+
+
+class SigningKeyDataTests(TestCase):
+    """Test the SigningKeyData model."""
+
+    def test_public_key_base64(self) -> None:
+        SigningKeyData(
+            purpose=KeyPurpose.UEFI,
+            fingerprint="ABC123",
+            public_key=base64.b64encode(b"PUBLIC").decode(),
+            description=None,
+        )
+
+    def test_public_key_not_base64(self) -> None:
+        with self.assertRaisesRegex(ValueError, "data must be base64-encoded"):
+            SigningKeyData(
+                purpose=KeyPurpose.UEFI,
+                fingerprint="ABC123",
+                public_key="PUBLIC",
+                description=None,
+            )

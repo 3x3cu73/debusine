@@ -16,6 +16,12 @@ breadth of supported CPU architectures of a Linux distribution, Debusine
 manages the scheduling and distribution of individual tasks to distributed
 worker machines, including cloud workers on demand.
 
+The following picture tries to give you a glimpse of what Debusine can do
+through a sample workflow:
+
+.. image:: images/debusine-overview.png
+   :alt: Sample workflow orchestrated by Debusine
+
 If you are new to Debusine, you will want to read
 :ref:`introduction` first.
 

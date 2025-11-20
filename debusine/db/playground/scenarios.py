@@ -41,7 +41,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import Identity
 from debusine.tasks import DebDiff
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import BackendType, WorkerType
 
 if TYPE_CHECKING:
     from debusine.db.playground.playground import Playground
@@ -143,11 +143,19 @@ class DefaultContext(DefaultScopeUser):
     """
 
     workspace: Workspace
+    default_task_configuration_collection: Collection
 
     def build(self, playground: "Playground") -> None:
         """Build the scenario."""
         super().build(playground)
         self.workspace = self.playground.get_default_workspace()
+        self.default_task_configuration_collection, _ = (
+            Collection.objects.get_or_create(
+                workspace=self.workspace,
+                name="default",
+                category=CollectionCategory.TASK_CONFIGURATION,
+            )
+        )
 
     def set_current(self) -> None:
         """Set the current user and workspace from the scenario."""
@@ -326,30 +334,27 @@ class UIPlayground(DefaultContext):
         self.add_results_to_suite(wr)
 
         # Create a variety of work requests
-        wr = self.playground.create_work_request(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.SUCCESS,
+        wr = self.playground.create_worker_task(
+            status=WorkRequest.Statuses.PENDING,
             task_name="noop",
         )
         wr.task_data = {"result": False}
         wr.configured_task_data = {"result": True}
+        wr.mark_completed(result=WorkRequest.Results.SUCCESS)
         wr.save()
-        self.playground.create_work_request(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.FAILURE,
-            task_name="noop",
+        self.playground.create_worker_task(
+            task_name="noop", result=WorkRequest.Results.FAILURE
         )
-        self.playground.create_work_request(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.ERROR,
-            task_name="noop",
+        self.playground.create_worker_task(
+            task_name="noop", result=WorkRequest.Results.ERROR
         )
-        self.playground.create_work_request(
-            status=WorkRequest.Statuses.ABORTED,
+        self.playground.create_worker_task(
+            status=WorkRequest.Statuses.PENDING,
             task_name="noop",
+            mark_aborted=True,
         )
 
-        wr = self.playground.create_work_request(task_name="noop")
+        wr = self.playground.create_worker_task(task_name="noop")
         wr.assign_worker(self.worker_in_pool_busy)
         wr.mark_running()
 
@@ -477,16 +482,7 @@ class UIPlayground(DefaultContext):
         workflow_needs_input.save()
 
         # Create and populate the default task-configuration collection
-        try:
-            task_config_collection = self.workspace.collections.get(
-                name="default", category=CollectionCategory.TASK_CONFIGURATION
-            )
-        except Collection.DoesNotExist:
-            task_config_collection = self.playground.create_collection(
-                "default",
-                CollectionCategory.TASK_CONFIGURATION,
-                workspace=self.workspace,
-            )
+        task_config_collection = self.default_task_configuration_collection
         task_config_collection.manager.add_bare_data(
             BareDataCategory.TASK_CONFIGURATION,
             user=self.user,
@@ -572,7 +568,7 @@ class UIPlayground(DefaultContext):
                 "input": {
                     "source_artifact": source.pk,
                 },
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
@@ -595,16 +591,14 @@ class UIPlayground(DefaultContext):
             environment=self.env_s390x,
             workflow=workflow,
         )
-        wr_s390x.mark_pending()
-        wr_s390x.mark_running()
-        wr_s390x.mark_completed(WorkRequest.Results.FAILURE)
-        wr_s390x.save()
+        self.playground.advance_work_request(
+            wr_s390x, mark_running=True, result=WorkRequest.Results.FAILURE
+        )
 
         # Retrying succeeded
         new_wr_s390x = wr_s390x.retry()
-        new_wr_s390x.mark_pending()
-        new_wr_s390x.mark_running()
-        new_wr_s390x.mark_completed(WorkRequest.Results.SUCCESS)
-        new_wr_s390x.save()
+        self.playground.advance_work_request(
+            new_wr_s390x, mark_running=True, result=WorkRequest.Results.SUCCESS
+        )
 
         return workflow

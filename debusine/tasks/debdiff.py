@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use debdiff in debusine."""
+from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
 from tempfile import mkdtemp
@@ -21,12 +22,37 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
+    get_binary_package_version,
     get_source_package_name,
+    get_source_package_version,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
 from debusine.tasks.models import DebDiffData, DebDiffDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArtifactSummaryBase:
+    """Summary of the artifacts."""
+
+    package: str | None
+    original_version: str | None
+    new_version: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceArtifactsSummary(ArtifactSummaryBase):
+    """Summary of the source artifacts."""
+
+    ids: list[int]
+
+
+@dataclass(frozen=True, kw_only=True)
+class BinaryArtifactsSummary(ArtifactSummaryBase):
+    """Summary of the binary artifacts."""
+
+    ids: list[list[int]]
 
 
 class DebDiff(
@@ -71,6 +97,141 @@ class DebDiff(
                 f"(got {original_count} and {new_count})"
             )
 
+    def _summarize_source_artifacts(
+        self, task_database: TaskDatabaseInterface
+    ) -> SourceArtifactsSummary | None:
+        if not self.data.input.source_artifacts:
+            return None
+
+        source_artifacts = [
+            task_database.lookup_single_artifact(artifact)
+            for artifact in self.data.input.source_artifacts
+        ]
+
+        package = None
+        artifacts_ids = []
+
+        for source_artifact in source_artifacts:
+            # TODO: improve configuration_key including the index?
+            self.ensure_artifact_categories(
+                configuration_key="input.source_artifacts",
+                category=source_artifact.category,
+                expected=(ArtifactCategory.SOURCE_PACKAGE,),
+            )
+
+            if package is None:
+                assert isinstance(source_artifact.data, DebianSourcePackage)
+                package = get_source_package_name(source_artifact.data)
+
+            artifacts_ids.append(source_artifact.id)
+
+        assert isinstance(source_artifacts[0].data, DebianSourcePackage)
+        assert isinstance(source_artifacts[1].data, DebianSourcePackage)
+
+        original_version = get_source_package_version(source_artifacts[0].data)
+        new_version = get_source_package_version(source_artifacts[1].data)
+
+        return SourceArtifactsSummary(
+            package=package,
+            original_version=original_version,
+            new_version=new_version,
+            ids=artifacts_ids,
+        )
+
+    def _summarize_binary_artifacts(
+        self, task_database: TaskDatabaseInterface
+    ) -> BinaryArtifactsSummary | None:
+        if not self.data.input.binary_artifacts:
+            return None
+
+        binary_artifacts_original = task_database.lookup_multiple_artifacts(
+            self.data.input.binary_artifacts[0]
+        )
+        binary_artifacts_new = task_database.lookup_multiple_artifacts(
+            self.data.input.binary_artifacts[1]
+        )
+
+        self._validate_binary_original_new_count(
+            len(binary_artifacts_original), len(binary_artifacts_new)
+        )
+
+        ids = []
+        source_package_names = set()
+        binary_artifact_category = None
+
+        for multiple_artifacts in [
+            binary_artifacts_original,
+            binary_artifacts_new,
+        ]:
+            ids.append(multiple_artifacts.get_ids())
+
+            for artifact in multiple_artifacts:
+                # TODO: improve configuration_key including the index?
+                self.ensure_artifact_categories(
+                    configuration_key="input.binary_artifacts",
+                    category=artifact.category,
+                    expected=(
+                        ArtifactCategory.UPLOAD,
+                        ArtifactCategory.BINARY_PACKAGE,
+                    ),
+                )
+
+                assert isinstance(
+                    artifact.data,
+                    (DebianUpload, DebianBinaryPackage),
+                )
+                if binary_artifact_category is None:
+                    binary_artifact_category = artifact.category
+
+                if binary_artifact_category != artifact.category:
+                    raise TaskConfigError(
+                        f'All binary artifacts must have the same '
+                        f'category. Found "{binary_artifact_category}" '
+                        f'and "{artifact.category}"'
+                    )
+
+                source_package_names.add(get_source_package_name(artifact.data))
+
+            if (
+                binary_artifact_category != ArtifactCategory.BINARY_PACKAGE
+                and len(multiple_artifacts) > 1
+            ):
+                raise TaskConfigError(
+                    "If binary_artifacts source and new contain more than "
+                    "one artifact all must be of category "
+                    "debian:binary-package. Found: "
+                    f"{binary_artifact_category}"
+                )
+
+        package = None
+        original_version = None
+        new_version = None
+
+        if len(source_package_names) == 1:
+            (package,) = tuple(source_package_names)
+            assert isinstance(
+                binary_artifacts_original[0].data,
+                (DebianUpload, DebianBinaryPackage),
+            )
+            original_version = get_binary_package_version(
+                binary_artifacts_original[0].data
+            )
+
+            assert isinstance(
+                binary_artifacts_new[0].data,
+                (DebianUpload, DebianBinaryPackage),
+            )
+            new_version = get_binary_package_version(
+                binary_artifacts_new[0].data
+            )
+
+        return BinaryArtifactsSummary(
+            package=package,
+            original_version=original_version,
+            new_version=new_version,
+            ids=ids,
+        )
+
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> DebDiffDynamicData:
@@ -80,103 +241,32 @@ class DebDiff(
         :subject: ``source:NAME_OF_PACKAGE`` if ``input.source_artifacts``
           is set, otherwise ``binary:NAME_OF_PACKAGE`` if all binary artifacts
           in ``input.binary_artifacts`` originate from the same source package
+        :parameter_summary: subject: original_version → new_version (arch)
         """
+        source_summary = self._summarize_source_artifacts(task_database)
+        binary_summary = self._summarize_binary_artifacts(task_database)
+
+        relevant_summary = source_summary if source_summary else binary_summary
+        assert relevant_summary is not None
+
+        original_version = relevant_summary.original_version
+        new_version = relevant_summary.new_version
+
         subject = None
-        source_artifacts_ids = []
+        parameter_summary = None
 
-        if self.data.input.source_artifacts:
-            source_artifacts = [
-                task_database.lookup_single_artifact(artifact)
-                for artifact in self.data.input.source_artifacts
-            ]
+        if (package := relevant_summary.package) is not None:
+            if source_summary is not None:
+                subject = f"source:{package}"
+            else:
+                subject = f"binary:{package}"
 
-            if any(artifact is None for artifact in source_artifacts):
-                raise TaskConfigError(
-                    f"Could not look up one of source_artifacts. "
-                    f"Source artifacts lookup result: {source_artifacts}"
-                )
+            parameter_summary = f"{package}: {original_version} → {new_version}"
 
-            for source_artifact in source_artifacts:
-                # TODO: improve configuration_key including the index?
-                self.ensure_artifact_categories(
-                    configuration_key="input.source_artifacts",
-                    category=source_artifact.category,
-                    expected=(ArtifactCategory.SOURCE_PACKAGE,),
-                )
-
-                if subject is None:
-                    assert isinstance(source_artifact.data, DebianSourcePackage)
-
-                    package_name = get_source_package_name(source_artifact.data)
-                    subject = f"source:{package_name}"
-
-                source_artifacts_ids.append(source_artifact.id)
-
-        binary_artifacts_ids = []
-
-        if self.data.input.binary_artifacts:
-            binary_artifacts_original = task_database.lookup_multiple_artifacts(
-                self.data.input.binary_artifacts[0]
-            )
-            binary_artifacts_new = task_database.lookup_multiple_artifacts(
-                self.data.input.binary_artifacts[1]
-            )
-
-            self._validate_binary_original_new_count(
-                len(binary_artifacts_original), len(binary_artifacts_new)
-            )
-
-            source_package_names = set()
-
-            binary_artifact_category = None
-            for multiple_artifacts in [
-                binary_artifacts_original,
-                binary_artifacts_new,
-            ]:
-                binary_artifacts_ids.append(multiple_artifacts.get_ids())
-
-                for artifact in multiple_artifacts:
-                    # TODO: improve configuration_key including the index?
-                    self.ensure_artifact_categories(
-                        configuration_key="input.binary_artifacts",
-                        category=artifact.category,
-                        expected=(
-                            ArtifactCategory.UPLOAD,
-                            ArtifactCategory.BINARY_PACKAGE,
-                        ),
-                    )
-
-                    assert isinstance(
-                        artifact.data,
-                        (DebianUpload, DebianBinaryPackage),
-                    )
-                    if binary_artifact_category is None:
-                        binary_artifact_category = artifact.category
-
-                    if binary_artifact_category != artifact.category:
-                        raise TaskConfigError(
-                            f'All binary artifacts must have the same '
-                            f'category. Found "{binary_artifact_category}" '
-                            f'and "{artifact.category}"'
-                        )
-
-                    source_package_names.add(
-                        get_source_package_name(artifact.data)
-                    )
-
-                if (
-                    binary_artifact_category != ArtifactCategory.BINARY_PACKAGE
-                    and len(multiple_artifacts) > 1
-                ):
-                    raise TaskConfigError(
-                        "If binary_artifacts source and new contain more than "
-                        "one artifact all must be of category "
-                        "debian:binary-package. Found: "
-                        f"{binary_artifact_category}"
-                    )
-
-            if subject is None and len(source_package_names) == 1:
-                subject = f"binary:{source_package_names.pop()}"
+            if source_summary is not None:
+                parameter_summary += " (source)"
+            else:
+                parameter_summary += f" ({self.host_architecture()})"
 
         return DebDiffDynamicData(
             environment_id=self.get_environment(
@@ -184,9 +274,14 @@ class DebDiff(
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
             ).id,
-            input_source_artifacts_ids=source_artifacts_ids or None,
-            input_binary_artifacts_ids=binary_artifacts_ids or None,
+            input_source_artifacts_ids=(
+                source_summary.ids if source_summary else None
+            ),
+            input_binary_artifacts_ids=(
+                binary_summary.ids if binary_summary else None
+            ),
             subject=subject,
+            parameter_summary=parameter_summary,
         )
 
     def get_input_artifacts_ids(self) -> list[int]:
@@ -375,9 +470,3 @@ class DebDiff(
         :return: True for success, False failure.
         """
         return returncode in [0, 1]
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "debdiff"

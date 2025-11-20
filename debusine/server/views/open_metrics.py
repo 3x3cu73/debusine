@@ -17,7 +17,7 @@ from typing import Any
 from django.utils.encoding import smart_str
 from prometheus_client import exposition as prometheus
 from prometheus_client.openmetrics import exposition as openmetrics
-from prometheus_client.registry import CollectorRegistry
+from prometheus_client.registry import CollectorRegistry, REGISTRY
 from rest_framework import renderers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -71,7 +71,18 @@ class OpenMetricsRenderer(BaseTextRenderer):
 def registry() -> CollectorRegistry:
     """Return a registry with our collector."""
     registry = CollectorRegistry(auto_describe=True)
+
     registry.register(DebusineCollector())
+
+    # django-prometheus always registers its metrics with the global
+    # registry.  Re-register them with ours.
+    for collector in {
+        collector
+        for name, collector in sorted(REGISTRY._names_to_collectors.items())
+        if name.startswith("django_")
+    }:
+        registry.register(collector)
+
     return registry
 
 

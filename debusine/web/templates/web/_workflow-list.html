@@ -1,5 +1,6 @@
 {% load debusine %}
 {% load static %}
+{% load users %}
 {% load workflows %}
 <div class="d-flex flex-column" id="{{ table.prefix }}workflow-list-table">
     {% if table.filters or table.orderings and not table.is_preview %}
@@ -35,11 +36,7 @@
                         <div>
                             <a href="{{ workflow.get_absolute_url }}">#{{ workflow.id }}</a>
                             Started at {{ workflow.started_at|date:"Y-m-d H:i" }}
-                            {% if workflow.created_by|has_perm:"can_display" %}
-                                by <a href="{{ workflow.created_by.get_absolute_url }}">{{ workflow.created_by }}</a>
-                            {% else %}
-                                by {{ workflow.created_by }}
-                            {% endif %}
+                            by {{ workflow.created_by|user_link }}
                         </div>
                         <div>
                             {% if workflow.completed_at %}Completed at {{ workflow.completed_at|date:"Y-m-d H:i" }},{% endif %}

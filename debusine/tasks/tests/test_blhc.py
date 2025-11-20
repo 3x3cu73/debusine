@@ -8,13 +8,18 @@
 # contained in the LICENSE file.
 
 """Unit tests for the blhc task support on the worker."""
+
 import itertools
 from pathlib import Path
-from unittest.mock import call
+from typing import Any
+from unittest.mock import call, patch
+
+from debian.debian_support import Version
 
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
+    CollectionCategory,
     DebianPackageBuildLog,
     EmptyArtifactData,
 )
@@ -27,7 +32,10 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.test_utils import create_remote_artifact
+from debusine.test.test_utils import (
+    create_remote_artifact,
+    create_system_tarball_data,
+)
 
 
 class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
@@ -35,17 +43,56 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"artifact": 421},
+        "host_architecture": "amd64",
+        "environment": "debian/match:codename=bookworm",
     }
+
+    build_log = DebianPackageBuildLog(
+        source="hello",
+        version="1.0",
+        architecture="amd64",
+        filename="hello_1.0_amd64.buildlog",
+    )
 
     def setUp(self) -> None:
         super().setUp()
-        self.task = Blhc(self.SAMPLE_TASK_DATA)
+        self.configure_task()
 
     def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
+
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+
+        self.task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare:variant=",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.artifact
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                    data=self.build_log,
+                ),
+            }
+        )
 
     def test_configure_fails_with_missing_required_data(
         self,
@@ -93,40 +140,24 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # input.artifact
-                (421, None): ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    data=DebianPackageBuildLog(
-                        source="hello",
-                        version="1.0",
-                        architecture="amd64",
-                        filename="hello_1.0_amd64.buildlog",
-                    ),
-                )
-            }
-        )
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
             BlhcDynamicData(
-                input_artifact_id=421, subject="hello", runtime_context=None
+                environment_id=1,
+                input_artifact_id=421,
+                input_artifact_data=self.build_log,
+                subject="hello",
+                parameter_summary="hello_1.0 (amd64)",
+                runtime_context=None,
             ),
         )
 
     def test_compute_dynamic_data_raise_task_config_error(self) -> None:
         """Artifact input.artifact has unexpected category."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # input.artifact
-                (421, None): ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                )
-            }
+        self.task_db.single_lookups[(421, None)] = ArtifactInfo(
+            id=421,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
@@ -135,14 +166,11 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             r"'debian:source-package'. "
             r"Valid categories: \['debian:package-build-log'\]$",
         ):
-            self.task.compute_dynamic_data(task_db),
+            self.task.compute_dynamic_data(self.task_db),
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
-
-        self.task.dynamic_data = BlhcDynamicData(input_artifact_id=1)
-        self.assertEqual(self.task.get_input_artifacts_ids(), [1])
 
         self.task.dynamic_data = BlhcDynamicData(
             input_artifact_id=1, environment_id=2
@@ -171,13 +199,63 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             f"No *.build files to be analyzed. Files: {files}\n",
         )
 
+    def test_blhc_supports_debian_option_stretch(self) -> None:
+        with patch.object(
+            self.task,
+            "get_package_version",
+            return_value=Version("0.07+20161116+gitbf41976-1"),
+        ):
+            self.assertFalse(self.task._blhc_supports_debian_option())
+
+    def test_blhc_supports_debian_option_buster(self) -> None:
+        with patch.object(
+            self.task, "get_package_version", return_value=Version("0.09-1")
+        ):
+            self.assertTrue(self.task._blhc_supports_debian_option())
+
+    def test_cmdline_without_debian_option(self) -> None:
+        self.task._blhc_target = self.create_temporary_file()
+
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=False,
+        ) as mock_blhc_supports_debian_option:
+            cmdline = self.task._cmdline()
+
+        self.assertEqual(cmdline, ["blhc", str(self.task._blhc_target)])
+        mock_blhc_supports_debian_option.assert_called_once_with()
+
+    def test_cmdline_with_debian_option(self) -> None:
+        self.task._blhc_target = self.create_temporary_file()
+
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=True,
+        ) as mock_blhc_supports_debian_option:
+            cmdline = self.task._cmdline()
+
+        self.assertEqual(
+            cmdline, ["blhc", "--debian", str(self.task._blhc_target)]
+        )
+        mock_blhc_supports_debian_option.assert_called_once_with()
+
     def test_cmdline_with_extra_flags(self) -> None:
         """Cmdline add extra_flags."""
         extra_flags = ["--bindnow"]
         self.configure_task(override={"extra_flags": extra_flags})
         self.task._blhc_target = self.create_temporary_file()
 
-        cmdline = self.task._cmdline()
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=True,
+        ):
+            cmdline = self.task._cmdline()
 
         self.assertIn(extra_flags[0], cmdline)
         self.assertEqual(cmdline[-1], str(self.task._blhc_target))
@@ -200,6 +278,11 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         # Used to verify the relations
         self.task._source_artifacts_ids = [1]
+        self.task.dynamic_data = BlhcDynamicData(
+            input_artifact_id=2,
+            input_artifact_data=self.build_log,
+            environment_id=1,
+        )
 
         # Debusine.upload_artifact is mocked to verify the call only
         debusine_mock = self.mock_debusine()
@@ -225,7 +308,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
-        blhc_artifact = BlhcArtifact.create(blhc_output=blhc_output)
+        blhc_artifact = BlhcArtifact.create(
+            blhc_output=blhc_output, build_log=self.build_log
+        )
 
         upload_artifact_calls.append(
             call(
@@ -250,10 +335,18 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
+        build_log = DebianPackageBuildLog(
+            source="hello",
+            version="1.0",
+            architecture="i386",
+            filename="hello_1.0_i386.buildlog",
+        )
         self.configure_task(override={"input": {'artifact': 1}})
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
-        self.task.dynamic_data = BlhcDynamicData(input_artifact_id=1)
+        self.task.dynamic_data = BlhcDynamicData(
+            input_artifact_id=1, input_artifact_data=build_log, environment_id=2
+        )
         download_directory = self.create_temporary_directory()
 
         debusine_mock = self.mock_debusine()
@@ -279,14 +372,20 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         self.assertTrue(self.task.configure_for_execution(download_directory))
 
         self.assertEqual(self.task._blhc_target, file1)
-        self.assertEqual(
-            self.task._cmdline(),
-            [
-                "blhc",
-                "--debian",
-                str(file1),
-            ],
-        )
+        with patch.object(
+            self.task,
+            "_blhc_supports_debian_option",
+            autospec=True,
+            return_value=True,
+        ):
+            self.assertEqual(
+                self.task._cmdline(),
+                [
+                    "blhc",
+                    "--debian",
+                    str(file1),
+                ],
+            )
 
         # Create file that will be attached when uploading the artifacts
         blhc_output = download_directory / self.task.CAPTURE_OUTPUT_FILENAME
@@ -298,7 +397,8 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         debusine_mock.upload_artifact.assert_called_once_with(
             BlhcArtifact.create(
-                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME
+                blhc_output=download_directory / Blhc.CAPTURE_OUTPUT_FILENAME,
+                build_log=build_log,
             ),
             workspace=self.task.workspace_name,
             work_request=self.task.work_request_id,
@@ -306,7 +406,3 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         debusine_mock.relation_create.assert_called_once_with(
             2, 1, "relates-to"
         )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "blhc")

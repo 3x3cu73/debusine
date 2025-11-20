@@ -1,3 +1,32 @@
+:root[data-bs-theme=light] {
+    --bs-tertiary-bg: rgb(238, 239, 240);
+    --bs-tertiary-bg-rgb: 238, 239, 240;
+    --debusine-hover-color-multiplier: 0.8;
+    --debusine-disabled-color-multiplier: 1.5;
+    --debusine-hover-layer: rgb(0 0 0 / 20%);
+}
+:root[data-bs-theme=dark] {
+    --bs-tertiary-bg: rgb(53, 58, 63);
+    --bs-tertiary-bg-rgb: 53, 58, 63;
+    --debusine-hover-layer: rgb(255 255 255 / 20%);
+    --debusine-hover-color-multiplier: 1.2;
+    --debusine-disabled-color-multiplier: 0.5;
+}
+
+/* Theme-friendly way to specify colors for toolbars */
+.bg-debusine-toolbar {
+  --bs-bg-opacity: 1;
+  background-color: rgba(var(--bs-secondary-bg-rgb), var(--bs-bg-opacity)) !important;
+}
+/* Button that preserves the underlying color scheme */
+.btn-debusine {
+  --bs-btn-hover-color: rgb(from var(--bs-btn-color) calc(r * var(--debusine-hover-color-multiplier)) calc(g * var(--debusine-hover-color-multiplier)) calc(b * var(--debusine-hover-color-multiplier)));
+  --bs-btn-hover-bg: var(--debusine-hover-layer);
+  --bs-btn-disabled-color: rgb(from var(--bs-btn-color) calc(r * var(--debusine-disabled-color-multiplier)) calc(g * var(--debusine-disabled-color-multiplier)) calc(b * var(--debusine-disabled-color-multiplier)));
+  --bs-btn-disabled-bg: var(--bs-btn-bg);
+  --bs-btn-disabled-border-color: var(--bs-btn-border-color);
+} 
+
 .order-active {
     color: inherit;
     text-decoration: none; /* avoid link underline */
@@ -20,7 +49,18 @@ footer a {
 }
 footer a:visited {
 }
+footer button {
+    background: none;
+    border: none;
+    margin: 0;
+    padding: 0;
+    color: var(--bs-link-color);
+}
 
+.line-numbers {
+    background-color: #e0e0e0;
+    color: #000;
+}
 pre.file_contents_lineno a {
     text-decoration: none;
     color: inherit;
@@ -90,4 +130,16 @@ button.btn-link.in-running-text
 
 .table-ths-vertical-align-middle th {
     vertical-align: middle;
+}
+
+/* Allow wrapping but still preserve newlines */
+pre.pre-wrap {
+    white-space: pre-wrap;    /* preserve \n, wrap long lines */
+    overflow-wrap: anywhere;  /* break long URLs/tokens */
+}
+
+.error-list {
+    list-style-type: none;  /* remove bullets */
+    padding-left: 0;
+    margin-left: 0;
 }

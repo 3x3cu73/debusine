@@ -28,30 +28,31 @@ from debusine.db.models import (
 )
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import DebDiffWorkflow, workflow_utils
-from debusine.server.workflows.base import (
-    WorkflowRunError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.debdiff import Architecture
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     DebDiffWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DebDiffFlags,
     LookupMultiple,
     LookupSingle,
+    OutputData,
+    OutputDataError,
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class DebDiffWorkflowTests(TestCase):
+class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     """Unit tests for :py:class:`DebDiffWorkflow`."""
 
     origin_source_artifact: ClassVar[Artifact]
@@ -113,6 +114,7 @@ class DebDiffWorkflowTests(TestCase):
         sbuild_architectures: list[str],
         source_artifact: Artifact,
         target_distribution: str,
+        expect_success: bool = True,
     ) -> WorkRequest:
         """Create and orchestrate a DebDiffWorkflow."""
 
@@ -124,8 +126,7 @@ class DebDiffWorkflowTests(TestCase):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 for arch in sbuild_architectures:
-                    sbuild = self.work_request_ensure_child(
-                        task_type=TaskTypes.WORKER,
+                    sbuild = self.work_request_ensure_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(
@@ -148,8 +149,7 @@ class DebDiffWorkflowTests(TestCase):
                         },
                     )
 
-                debdiff = self.work_request_ensure_child(
-                    task_type=TaskTypes.WORKFLOW,
+                debdiff = self.work_request_ensure_child_workflow(
                     task_name="debdiff",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(
@@ -157,13 +157,10 @@ class DebDiffWorkflowTests(TestCase):
                         step="debdiff",
                     ),
                 )
-                debdiff.mark_running()
-                orchestrate_workflow(debdiff)
+                self.orchestrate_child(debdiff)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-
-        root.mark_running()
-        orchestrate_workflow(root)
+        self.assertEqual(orchestrate_workflow(root), expect_success)
 
         return root
 
@@ -172,11 +169,13 @@ class DebDiffWorkflowTests(TestCase):
         *,
         add_origin_source_artifact: bool = True,
         add_origin_binary_artifacts_archs: Iterable[str] | None = None,
+        override_source_artifact: LookupSingle | None = None,
         add_new_binary_artifacts_archs: Iterable[str] | None = None,
         override_binary_artifacts: list[LookupSingle] | None = None,
         arch_all_host_architecture: str | None = None,
         original: str | None = None,
         extra_flags: list[DebDiffFlags] | None = None,
+        expect_success: bool = True,
     ) -> WorkRequest:
         """
         Create and schedule a DebDiff workflow.
@@ -186,6 +185,8 @@ class DebDiffWorkflowTests(TestCase):
         :param add_origin_binary_artifacts_archs: add each architecture from
           self.origin_binary_artifacts into the "original" collection.
           If None: adds all of them
+        :param override_source_artifact: use this source_artifact. If None:
+          use default's self.new_source_artifact
         :param add_new_binary_artifacts_archs: add each architecture from
           self.new_binary_artifacts in the DebDiff's "task_data"
           If None: adds all of them
@@ -196,6 +197,8 @@ class DebDiffWorkflowTests(TestCase):
         :param original: collection to use as "original". If it's None, use
           self.debian_collection
         :param extra_flags: if not None add "extra_flags" in the task data
+        :param expect_success: whether the orchestrator is expected to
+          succeed
         """
         if add_origin_source_artifact:
             self.debian_collection.manager.add_artifact(
@@ -239,7 +242,11 @@ class DebDiffWorkflowTests(TestCase):
         sbuild_archs = self.archs_for_binaries(binary_artifacts)
 
         task_data: dict[str, Any] = {
-            "source_artifact": self.new_source_artifact.id,
+            "source_artifact": (
+                override_source_artifact
+                if override_source_artifact is not None
+                else self.new_source_artifact.id
+            ),
             "binary_artifacts": binary_artifacts,
             "original": original if original else str(self.debian_collection),
             "vendor": "debian",
@@ -257,6 +264,7 @@ class DebDiffWorkflowTests(TestCase):
             sbuild_architectures=list(sbuild_archs),
             source_artifact=self.new_source_artifact,
             target_distribution="debian:bookworm",
+            expect_success=expect_success,
         )
         work_request = example_pipeline.children.get(
             task_name="debdiff", task_type=TaskTypes.WORKFLOW
@@ -436,6 +444,7 @@ class DebDiffWorkflowTests(TestCase):
                         ],
                         [
                             self.new_binary_artifact_lookup("amd64"),
+                            self.new_binary_artifact_lookup("all"),
                         ],
                     ]
                 },
@@ -460,6 +469,7 @@ class DebDiffWorkflowTests(TestCase):
                 LookupMultiple.parse_obj(
                     [
                         self.new_binary_artifact_lookup("amd64"),
+                        self.new_binary_artifact_lookup("all"),
                     ]
                 ),
             ),
@@ -531,7 +541,7 @@ class DebDiffWorkflowTests(TestCase):
         # path should never be reached in production
         source_artifact = self.playground.create_source_artifact()
         work_request = self.create_debdiff_workflow()
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         # Make workflow.data.binary_artifacts contain an artifact of an
         # unexpected category
@@ -692,9 +702,12 @@ class DebDiffWorkflowTests(TestCase):
                         [
                             f"{bookworm_lookup}/name:hello_1.0.0_amd64",
                         ],
-                        [
-                            self.new_binary_artifact_lookup("amd64"),
-                        ],
+                        sorted(
+                            [
+                                self.new_binary_artifact_lookup("amd64"),
+                                self.new_binary_artifact_lookup("all"),
+                            ]
+                        ),
                     ]
                 },
             },
@@ -772,9 +785,32 @@ class DebDiffWorkflowTests(TestCase):
                 self.assertIn("1.0.0", binary_artifact)
 
     @preserve_task_registry()
+    def test_populate_source_package_upload_artifact(self) -> None:
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="hello",
+            binary=False,
+        )
+
+        debdiff_workflow = self.create_debdiff_workflow(
+            override_source_artifact=f"{upload_artifact.upload.id}@artifacts"
+        )
+
+        source_work_request = debdiff_workflow.children.get(
+            workflow_data_json__step="debdiff-source"
+        )
+
+        new_source_artifact = source_work_request.task_data["input"][
+            "source_artifacts"
+        ][1]
+
+        self.assertEqual(
+            new_source_artifact, f"{upload_artifact.source.id}@artifacts"
+        )
+
+    @preserve_task_registry()
     def test_compute_dynamic_data_from_source(self) -> None:
         work_request = self.create_debdiff_workflow()
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
@@ -807,7 +843,7 @@ class DebDiffWorkflowTests(TestCase):
             add_origin_source_artifact=False
         )
 
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
@@ -825,7 +861,7 @@ class DebDiffWorkflowTests(TestCase):
             add_origin_binary_artifacts_archs=[],
         )
 
-        workflow = DebDiffWorkflow(work_request)
+        workflow = self.get_workflow(work_request)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
@@ -928,10 +964,26 @@ class DebDiffWorkflowTests(TestCase):
 
     @preserve_task_registry()
     def test_validate_input_invalid_original(self) -> None:
-        with self.assertRaisesRegex(WorkflowRunError, "non-existing"):
-            self.create_debdiff_workflow(original="non-existing")
-
-    @preserve_task_registry()
-    def test_get_label(self) -> None:
-        w = self.create_debdiff_workflow()
-        self.assertEqual(w.get_label(), "debdiff")
+        work_request = self.create_debdiff_workflow(
+            original="non-existing", expect_success=False
+        )
+        # TODO: This should arguably be logged on the debdiff workflow
+        # itself, not on its parent.  At the moment,
+        # Workflow.orchestrate_child calls mark_pending which fails, and the
+        # exception is handled by the parent.
+        assert work_request.parent is not None
+        self.assertEqual(
+            work_request.parent.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(
+                        message=(
+                            "Orchestrator failed: 'non-existing' does not "
+                            "specify a category and the context does not "
+                            "supply a default"
+                        ),
+                        code="orchestrator-failed",
+                    )
+                ]
+            ),
+        )

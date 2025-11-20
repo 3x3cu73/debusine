@@ -42,6 +42,7 @@ architecture.
     architecture on which to run tasks for source packages or binary
     packages with ``Architecture: all``.
 
+  * ``backend`` (string, optional): see :task:`DebDiff`
   * ``vendor`` (string, required): the distribution vendor, used to build
     ``environment`` for :task:`DebDiff`
   * ``codename`` (string, required): the distribution codename, used to build

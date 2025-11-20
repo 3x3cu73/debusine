@@ -6,15 +6,15 @@
             <div class="badge bg-warning rounded-pill">incomplete</div>
         {% else %}
             <div class="btn-group btn-group-sm">
-                <a class="btn btn-light"
+                <a class="btn btn-debusine"
                    href="{{ file_in_artifact.get_absolute_url_raw }}"><i title="View raw" class="bi {% icon "file_view_raw" %}"></i></a>
-                <a class="btn btn-light"
+                <a class="btn btn-debusine"
                    href="{{ file_in_artifact.get_absolute_url_download }}"><i title="Download" class="bi {% icon "file_download" %}"></i></a>
             </div>
         {% endif %}
     </div>
     {% if file_in_artifact.complete %}
-        <div class="card-body text-white bg-dark">
+        <div class="card-body text-white bg-dark rounded-bottom ps-0 pt-0 pb-0">
             {% block file_contents %}{% endblock %}
         </div>
     {% endif %}

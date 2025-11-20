@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
-import datetime
+import datetime as dt
 from typing import ClassVar
 from unittest import mock
 
@@ -21,6 +21,7 @@ from django.core.exceptions import (
 )
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -100,7 +101,7 @@ class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
                 [Workspace.Roles.CONTRIBUTOR],
             ),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=repr(value)):
                 self.assertEqual(
                     Workspace.Roles.from_iterable(value),
                     frozenset(expected),
@@ -153,7 +154,7 @@ class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
             (WorkspaceRoles.CONTRIBUTOR, False),
             (WorkspaceRoles.VIEWER, True),
         ):
-            with self.subTest(role=role):
+            with self.subTest(role=repr(role)):
                 expected_qs = [self.scenario.workspace] if expected else []
                 self.assertQuerySetEqual(
                     Workspace.objects.filter(
@@ -394,7 +395,9 @@ class WorkspaceManagerTests(TestCase):
             ),
         ):
             with (
-                self.subTest(user=user, roles=roles, role=role),
+                self.subTest(
+                    user=repr(user), roles=repr(roles), role=repr(role)
+                ),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
                 results = list(Workspace.objects.with_role(user, role))
@@ -450,7 +453,9 @@ class WorkspaceManagerTests(TestCase):
             ),
         ):
             with (
-                self.subTest(user=user, roles=roles, role=role),
+                self.subTest(
+                    user=repr(user), roles=repr(roles), role=repr(role)
+                ),
                 self.scenario.assign_role(self.scenario.workspace, *roles),
             ):
                 results = list(Workspace.objects.with_role(user, role))
@@ -649,6 +654,13 @@ class WorkspaceTests(TestCase):
         with self.assertNumQueries(expected_queries):
             self.assertFalse(workspace.has_role(user, role))
 
+    def test_get_ui(self) -> None:
+        from debusine.web.views.ui.workspaces import WorkspaceUI
+
+        request = RequestFactory().get("/")
+        ui = self.scenario.workspace.ui(request)
+        self.assertIsInstance(ui, WorkspaceUI)
+
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
         self.assertEqual(
@@ -670,6 +682,13 @@ class WorkspaceTests(TestCase):
         self.assertEqual(
             self.scenario.workspace.get_absolute_url_configure(),
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/configure/",
+        )
+
+    def test_get_absolute_url_configure_inheritance(self) -> None:
+        """Test the get_absolute_url_configure_inheritance method."""
+        self.assertEqual(
+            self.scenario.workspace.get_absolute_url_configure_inheritance(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/inheritance/",
         )
 
     def test_get_absolute_url_configure_different_scope(self) -> None:
@@ -833,9 +852,9 @@ class WorkspaceTests(TestCase):
             for role in roles:
                 with (
                     self.subTest(
-                        scope_roles=scope_roles,
-                        workspace_roles=workspace_roles,
-                        role=role,
+                        scope_roles=repr(scope_roles),
+                        workspace_roles=repr(workspace_roles),
+                        role=repr(role),
                     ),
                     context.local(),
                 ):
@@ -903,7 +922,7 @@ class WorkspaceTests(TestCase):
                 actual: dict[int, frozenset[WorkspaceRoles]] = {}
                 for workspace in queryset:
                     with (
-                        self.subTest(workspace=workspace),
+                        self.subTest(workspace=repr(workspace)),
                         self.assertNumQueries(num_queries[workspace.pk]),
                     ):
                         actual[workspace.pk] = workspace.get_roles(
@@ -1374,7 +1393,7 @@ class WorkspaceTests(TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
         for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
-            with self.subTest(role=role), context.local():
+            with self.subTest(role=repr(role)), context.local():
                 setattr(workspace, "user_roles", [role])
                 with self.assertNumQueries(0):
                     workspace.set_current()
@@ -1417,7 +1436,10 @@ class WorkspaceTests(TestCase):
                 [Workspace.Roles.OWNER],
             ),
         ):
-            with self.subTest(public=public, roles=roles), context.local():
+            with (
+                self.subTest(public=public, roles=repr(roles)),
+                context.local(),
+            ):
                 self.scenario.workspace.public = public
                 self.scenario.workspace.save()
                 Group.objects.all().delete()
@@ -1454,6 +1476,11 @@ class WorkspaceTests(TestCase):
                 self.scenario.workspace.can_create_artifacts(self.scenario.user)
             )
             self.assertFalse(
+                self.scenario.workspace.can_create_collections(
+                    self.scenario.user
+                )
+            )
+            self.assertFalse(
                 self.scenario.workspace.can_create_experiment_workspace(
                     self.scenario.user
                 )
@@ -1470,7 +1497,7 @@ class WorkspaceTests(TestCase):
             (user, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=repr(u), roles=repr(roles)),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
                 self.assertPermissionPredicate(
@@ -1490,7 +1517,7 @@ class WorkspaceTests(TestCase):
             (user, [Workspace.Roles.OWNER], True),
         ):
             with (
-                self.subTest(user=u, roles=roles),
+                self.subTest(user=repr(u), roles=repr(roles)),
                 self.playground.assign_role(self.scenario.workspace, u, *roles),
             ):
                 self.assertPermissionPredicate(
@@ -1547,6 +1574,21 @@ class WorkspaceTests(TestCase):
             workers=Allow.ALWAYS,
         )
 
+    def test_can_create_collections_anonymous(self) -> None:
+        """Test the can_create_collections predicate with an anonymous user."""
+        self.assertFalse(
+            self.scenario.workspace.can_create_collections(AnonymousUser())
+        )
+
+    def test_can_create_collections(self) -> None:
+        """Test the can_create_collections predicate."""
+        self.assertRolePredicate(
+            self.scenario.workspace,
+            "can_create_collections",
+            Workspace.Roles.OWNER,
+            workers=Allow.NEVER,
+        )
+
     def test_can_create_work_requests_anonymous(self) -> None:
         """Test the can_create_work_requests with an anonymous user."""
         self.assertFalse(
@@ -1600,7 +1642,7 @@ class WorkspaceTests(TestCase):
 
     def test_with_expiration_time_created_at(self) -> None:
         """Test with_expiration_time with only created_at."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
         self.assertEqual(
@@ -1609,19 +1651,17 @@ class WorkspaceTests(TestCase):
 
     def test_with_expiration_time_work_request_completed(self) -> None:
         """Test with_expiration_time with only created_at."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
-        wr = self.playground.create_work_request(
+        wr = self.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS, workspace=self.a
         )
-        wr.completed_at = self.a.created_at + datetime.timedelta(days=42)
+        wr.completed_at = self.a.created_at + dt.timedelta(days=42)
         wr.save()
         ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
         self.assertEqual(
             ws.expiration_time,
-            self.a.created_at
-            + self.a.expiration_delay
-            + datetime.timedelta(days=42),
+            self.a.created_at + self.a.expiration_delay + dt.timedelta(days=42),
         )
 
     def test_expire_at_no_expiry(self) -> None:
@@ -1630,7 +1670,7 @@ class WorkspaceTests(TestCase):
 
     def test_expire_at(self) -> None:
         """Test with_expiration_time, computed by expire_at."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         self.assertFalse(hasattr(self.a, "expiration_time"))
         expiration_time = self.a.created_at + self.a.expiration_delay
@@ -1642,7 +1682,7 @@ class WorkspaceTests(TestCase):
 
     def test_expire_at_precomputed(self) -> None:
         """Test with_expiration_time precomputed by with_expiration_time."""
-        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
         expiration_time = self.a.created_at + self.a.expiration_delay
         a = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
@@ -1738,7 +1778,7 @@ class WorkspaceTests(TestCase):
                 ],
             ),
         ):
-            with self.subTest(user=user, workspace=workspace):
+            with self.subTest(user=repr(user), workspace=repr(workspace)):
                 result = list(
                     workspace.list_accessible_collections(
                         user or AnonymousUser(),
@@ -1919,18 +1959,13 @@ class WorkspaceDeleteTests(TestCase):
             workflow = self.playground.create_workflow(
                 task_name=template, workspace=workspace
             )
-            wr = workflow.create_child(
-                "noop", status=WorkRequest.Statuses.PENDING
-            )
-            wr.assign_worker(self.playground.create_worker())
-            self.assertTrue(wr.mark_running())
-            self.assertTrue(
-                wr.mark_completed(
-                    WorkRequest.Results.SUCCESS,
-                    output_data=OutputData(
-                        runtime_statistics=RuntimeStatistics(duration=1)
-                    ),
-                )
+            wr = workflow.create_child_worker("noop")
+            self.playground.advance_work_request(wr, mark_running=True)
+            wr.mark_completed(
+                WorkRequest.Results.SUCCESS,
+                output_data=OutputData(
+                    runtime_statistics=RuntimeStatistics(duration=1)
+                ),
             )
         self.assertEqual(base_task_history.child_items.count(), 2)
         self.assertEqual(base_task_history.child_items.active().count(), 1)
@@ -1959,7 +1994,8 @@ class WorkspaceDeleteTests(TestCase):
         workflow = self.playground.create_workflow(
             task_name="noop", workspace=experiment_workspace
         )
-        wr = workflow.create_child("noop", status=WorkRequest.Statuses.PENDING)
+        wr = workflow.create_child_worker("noop")
+        self.playground.advance_work_request(wr, mark_pending=True)
         wr.add_event_reaction(
             "on_success",
             ActionUpdateCollectionWithArtifacts(
@@ -1978,13 +2014,13 @@ class WorkspaceDeleteTests(TestCase):
             ),
         )
         wr.assign_worker(self.playground.create_worker())
-        self.assertTrue(wr.mark_running())
+        wr.mark_running()
         self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             workspace=experiment_workspace,
             work_request=wr,
         )
-        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+        wr.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(base_package_build_logs.child_items.count(), 1)
         self.assertEqual(
             base_package_build_logs.child_items.active().count(), 1

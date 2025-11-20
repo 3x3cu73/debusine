@@ -9,7 +9,6 @@
 
 """Tests for workflows."""
 
-from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
@@ -80,25 +79,25 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-        self.workflow.create_child(
+        self.workflow.create_child_worker(
             "noop",
         )
 
-        children_needs_input = self.workflow.create_child(
+        children_needs_input = self.workflow.create_child_wait(
             "waitnoop",
-            task_type=TaskTypes.WAIT,
-            status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
-
-        self.workflow.create_child(
-            "waitnoop",
-            task_type=TaskTypes.WAIT,
-            status=WorkRequest.Statuses.RUNNING,
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        self.playground.advance_work_request(
+            children_needs_input, mark_running=True
         )
 
-        self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
+        wr = self.workflow.create_child_wait(
+            "waitnoop",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        )
+        self.playground.advance_work_request(wr, mark_running=True)
+
+        self.workflow.create_child_worker("noop").mark_aborted()
 
         actual = workflow_runtime_status_small(self.workflow)
 

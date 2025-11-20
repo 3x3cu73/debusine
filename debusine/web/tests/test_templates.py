@@ -15,30 +15,10 @@ code for templates is tested in this file.
 """
 from django.core.handlers import exception
 from django.template.loader import get_template
-from django.test import TestCase
 from django.urls import Resolver404
 
 from debusine.db.models import WorkRequest
-
-
-def _html_work_request_result(result: str) -> str:
-    match result:
-        case "success":
-            text_bg = "text-bg-success"
-            text = "Success"
-        case "failure":
-            text_bg = "text-bg-warning"
-            text = "Failure"
-        case "error":
-            text_bg = "text-bg-danger"
-            text = "Error"
-        case "skipped":
-            text_bg = "text-bg-light"
-            text = "Skipped"
-        case _ as unreachable:
-            raise AssertionError(f"unsupported result {unreachable}")
-
-    return f'<span class="badge {text_bg}">{text}</span>'
+from debusine.test.django import TestCase
 
 
 def _html_work_request_status(status: str) -> str:
@@ -109,10 +89,10 @@ class WorkRequestResultTests(TestCase):
         """Test rendering for possible results."""
         for result in ["success", "failure", "error", "skipped"]:
             with self.subTest(result=result):
-                rendered_template = self.template.render({"result": result})
-                self.assertHTMLEqual(
-                    rendered_template, _html_work_request_result(result)
+                tree = self.assertHTMLValid(
+                    self.template.render({"result": result})
                 )
+                self.assertTextContentEqual(tree, result.capitalize())
 
     def test_work_request_other(self) -> None:
         """Test for result is empty."""
@@ -143,12 +123,12 @@ class WorkRequestResultSmallTests(TestCase):
             wr.SUCCESS: _render("text-bg-success", "Success", "S"),
             wr.FAILURE: _render("text-bg-warning", "Failure", "F"),
             wr.ERROR: _render("text-bg-danger", "Error", "E"),
-            wr.SKIPPED: _render("text-bg-light", "Skipped", "s"),
+            wr.SKIPPED: _render("text-bg-secondary", "Skipped", "s"),
             "unknown-result": "unknown-result",
         }
 
         for result, rendered in result_to_html.items():
-            with self.subTest(result=result):
+            with self.subTest(result=repr(result)):
                 rendered_template = self.template.render({"result": result})
 
                 self.assertHTMLEqual(rendered_template, rendered)
@@ -187,10 +167,11 @@ class BadgeCountTests(TestCase):
         self.template = get_template("web/_badge-count.html")
 
     def test_count_is_zero(self) -> None:
-        """Test count is zero background is bg-light."""
+        """Test count is zero background is bg-secondary."""
         self.assertHTMLEqual(
             self.template.render(context={"count": 0, "title": "count of..."}),
-            '<span class="badge text-bg-light" title="count of...">0</span>',
+            '<span class="badge text-bg-secondary"'
+            ' title="count of...">0</span>',
         )
 
     def test_count_is_not_zero(self) -> None:

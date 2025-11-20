@@ -8,14 +8,15 @@
 # contained in the LICENSE file.
 
 """Tests for the forms."""
+import datetime as dt
 import textwrap
-from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import RequestFactory
 from django.utils.datastructures import MultiValueDict
 
 try:
@@ -48,6 +49,7 @@ from debusine.tasks import BaseTask
 from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,
+    BaseFormSetBase,
     BootstrapMixin,
     DaysField,
     GroupAddUserForm,
@@ -57,7 +59,10 @@ from debusine.web.forms import (
     WorkflowFilterForm,
     WorkspaceChoiceField,
     WorkspaceForm,
+    WorkspaceInheritanceForm,
+    WorkspaceInheritanceFormSet,
 )
+from debusine.web.views.ui.workspaces import WorkspaceUI
 
 
 class BootstrapMixinForm(BootstrapMixin, forms.Form):
@@ -519,7 +524,7 @@ class ArtifactFormTests(TestCase):
         self.assertEqual(
             artifact.fileinartifact_set.count(), len(files_to_upload)
         )
-        self.assertEqual(artifact.expiration_delay, timedelta(days=1))
+        self.assertEqual(artifact.expiration_delay, dt.timedelta(days=1))
 
         for file_in_artifact, file_uploaded in zip(
             artifact.fileinartifact_set.order_by("id"), files_to_upload
@@ -862,18 +867,18 @@ class DaysFieldTest(TestCase):
         for orig, prepared in [
             ("0", "0"),
             (1, 1),
-            (timedelta(days=4), 4),
+            (dt.timedelta(days=4), 4),
             (None, None),
         ]:
-            with self.subTest(orig=orig):
+            with self.subTest(orig=repr(orig)):
                 self.assertEqual(field.prepare_value(orig), prepared)
 
     def test_to_python(self) -> None:
         """Test DaysField.to_python."""
         field = DaysField()
         for orig, py in [
-            ("0", timedelta(days=0)),
-            (1, timedelta(days=1)),
+            ("0", dt.timedelta(days=0)),
+            (1, dt.timedelta(days=1)),
             ("", None),
             (None, None),
         ]:
@@ -906,7 +911,7 @@ class WorkspaceFormTests(TestCase):
         self.assertTrue(form["public"].initial)
         self.assertIsNone(form["expiration_delay"].initial)
         self.assertEqual(
-            form["default_expiration_delay"].initial, timedelta(days=0)
+            form["default_expiration_delay"].initial, dt.timedelta(days=0)
         )
 
     def test_values_from_data(self) -> None:
@@ -925,8 +930,84 @@ class WorkspaceFormTests(TestCase):
 
         ws.refresh_from_db()
         self.assertFalse(ws.public)
-        self.assertEqual(ws.expiration_delay, timedelta(days=7))
-        self.assertEqual(ws.default_expiration_delay, timedelta(days=14))
+        self.assertEqual(ws.expiration_delay, dt.timedelta(days=7))
+        self.assertEqual(ws.default_expiration_delay, dt.timedelta(days=14))
+
+
+class WorkspaceInheritanceFormTests(TestCase):
+    """Tests for :py:class:`WorkspaceInheritanceForm`."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def setUp(self) -> None:
+        """Set up a current request for tests."""
+        super().setUp()
+        factory = RequestFactory()
+        self.request = factory.get("/")
+
+    def get_helper(self, workspace: Workspace) -> WorkspaceUI:
+        """Get the UI helper for a workspace."""
+        return WorkspaceUI.get(self.request, workspace)
+
+    def get_form(
+        self, workspace: Workspace, **kwargs: Any
+    ) -> WorkspaceInheritanceForm:
+        """Instantiate a form from a workspace and form args."""
+        return WorkspaceInheritanceForm(
+            workspace_ui=self.get_helper(workspace), **kwargs
+        )
+
+    def test_choices(self) -> None:
+        """``parent`` is a choice field with the expected workspaces."""
+        ws1 = self.playground.create_workspace(name="ws1")
+        ws2 = self.playground.create_workspace(name="ws2")
+        self.get_helper(self.scenario.workspace).candidate_parents = [ws1, ws2]
+        form = self.get_form(self.scenario.workspace)
+        self.assertEqual(
+            list(form.fields["parent"].widget.choices),
+            [
+                (None, "None"),
+                (ws1.id, str(ws1)),
+                (ws2.id, str(ws2)),
+            ],
+        )
+
+
+class WorkspaceInheritanceFormSetTests(TestCase):
+    """Tests for :py:class:`WorkspaceInheritanceFormSet`."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def setUp(self) -> None:
+        """Set up a current request for tests."""
+        super().setUp()
+        factory = RequestFactory()
+        self.request = factory.get("/")
+
+    def get_helper(self, workspace: Workspace) -> WorkspaceUI:
+        """Get the UI helper for a workspace."""
+        return WorkspaceUI.get(self.request, workspace)
+
+    def get_formset_factory(
+        self, workspace: Workspace, **kwargs: Any
+    ) -> type[BaseFormSetBase[WorkspaceInheritanceForm]]:
+        """Instantiate a form from a workspace and form args."""
+        return WorkspaceInheritanceFormSet.formset_factory(
+            workspace_ui=self.get_helper(workspace), **kwargs
+        )
+
+    def test_formset_factory(self) -> None:
+        formset_class = self.get_formset_factory(self.scenario.workspace)
+        formset = formset_class()
+        self.assertEqual(formset.initial_form_count(), 0)
+        self.assertEqual(formset.total_form_count(), 1)
+        self.assertTrue(formset.can_order)
+        self.assertTrue(formset.can_delete)
+        self.assertIsInstance(formset.forms[0], WorkspaceInheritanceForm)
+        self.assertEqual(
+            formset.forms[0].workspace_ui,
+            self.get_helper(self.scenario.workspace),
+        )
 
 
 class GroupAddUserFormTests(TestCase):

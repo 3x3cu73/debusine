@@ -10,38 +10,39 @@
 """Unit tests for the debian pipeline workflow."""
 from typing import Any, ClassVar
 
-from django.test import override_settings
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianSourcePackage,
     TaskTypes,
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
     DebianPipelineWorkflow,
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import (
-    WorkflowRunError,
-    orchestrate_workflow,
+from debusine.server.workflows.base import orchestrate_workflow
+from debusine.server.workflows.models import (
+    DebianPipelineWorkflowData,
+    QAFailOn,
+    QAFailurePolicy,
 )
-from debusine.server.workflows.models import DebianPipelineWorkflowData
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
     CollectionItemMatcherKind,
     DebianPipelineWorkflowDynamicData,
     LintianFailOnSeverity,
+    OutputData,
+    OutputDataError,
 )
-from debusine.test.django import TestCase
 
 
-class DebianPipelineWorkflowTests(TestCase):
+class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
     """Unit tests for :py:class:`DebianPipelineWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -62,7 +63,7 @@ class DebianPipelineWorkflowTests(TestCase):
     ) -> DebianPipelineWorkflow:
         """Create a debian pipeline workflow."""
         task_data = {
-            "source_artifact": 10,
+            "source_artifact": self.source_artifact.id,
             "vendor": "debian",
             "codename": "bookworm",
         }
@@ -71,12 +72,14 @@ class DebianPipelineWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="debian_pipeline", task_data=task_data, validate=validate
         )
-        return DebianPipelineWorkflow(wr)
+        return self.get_workflow(wr)
 
-    def orchestrate(self, extra_data: dict[str, Any]) -> WorkRequest:
+    def orchestrate(
+        self, extra_data: dict[str, Any], expect_success: bool = True
+    ) -> WorkRequest:
         """Create and orchestrate a DebianPipelineWorkflow."""
         data = {
-            "source_artifact": 10,
+            "source_artifact": self.source_artifact.id,
             "vendor": "debian",
             "codename": "bookworm",
             "enable_autopkgtest": False,
@@ -91,8 +94,7 @@ class DebianPipelineWorkflowTests(TestCase):
             task_data=DebianPipelineWorkflowData(**data),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.assertEqual(orchestrate_workflow(wr), expect_success)
 
         return wr
 
@@ -131,7 +133,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 codename="sid",
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -147,20 +149,17 @@ class DebianPipelineWorkflowTests(TestCase):
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=artifact.id, vendor="debian", codename="sid"
-            ),
-        )
-        workflow = DebianPipelineWorkflow(wr)
-
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            workflow.compute_dynamic_data(TaskDatabase(wr))
+            self.playground.create_workflow(
+                task_name="debian_pipeline",
+                task_data=DebianPipelineWorkflowData(
+                    source_artifact=artifact.id, vendor="debian", codename="sid"
+                ),
+            )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Return source artifact id."""
@@ -173,7 +172,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 codename="sid",
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         # workflow.dynamic_data is None: return []
         self.assertIsNone(workflow.dynamic_data)
@@ -202,7 +201,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 codename="sid",
             ),
         )
-        workflow = DebianPipelineWorkflow(wr)
+        workflow = self.get_workflow(wr)
         self.assertEqual(
             workflow_utils.source_package(workflow), upload_artifacts.source
         )
@@ -399,14 +398,20 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": f"{self.source_artifact.id}@artifacts",
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -451,14 +456,20 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -504,14 +515,20 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_autopkgtest": True,
                 "enable_lintian": False,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -557,14 +574,20 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": True,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -618,14 +641,20 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": False,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": True,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.AUTO,
+                "prefix": "",
                 "qa_suite": str(trixie),
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
         )
@@ -682,17 +711,249 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": True,
+                "enable_regression_tracking": False,
                 "enable_reverse_dependencies_autopkgtest": False,
                 "enable_debdiff": False,
                 "enable_blhc": False,
+                "fail_on": QAFailOn.FAILURE,
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": LintianFailOnSeverity.ERROR,
                 "piuparts_backend": BackendType.INCUS_LXC,
                 "piuparts_environment": "debian/match:codename=trixie",
+                "prefix": "",
                 "qa_suite": None,
+                "reference_prefix": "",
+                "reference_qa_results": None,
                 "source_artifact": self.source_artifact.id,
+                "update_qa_results": False,
                 "vendor": "debian",
             },
+        )
+
+    def test_populate_qa_enable_regression_tracking_no_reference_source(
+        self,
+    ) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        self.playground.create_collection(
+            name="trixie", category=CollectionCategory.SUITE
+        )
+        self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": source_artifact.id,
+                "qa_suite": f"trixie@{CollectionCategory.SUITE}",
+                "regression_tracking_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "enable_regression_tracking": True,
+                "enable_autopkgtest": True,
+            }
+        )
+
+        normal_qa = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="qa",
+            task_data__update_qa_results=False,
+        )
+        self.assertDictContainsAll(
+            normal_qa.task_data,
+            {
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
+                "enable_regression_tracking": False,
+                "fail_on": QAFailOn.FAILURE,
+                "prefix": "",
+                "reference_prefix": "",
+                "reference_qa_results": None,
+                "source_artifact": source_artifact.id,
+                "update_qa_results": False,
+            },
+        )
+        self.assertEqual(
+            normal_qa.workflow_data_json, {"display_name": "QA", "step": "qa"}
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WORKFLOW,
+                task_name="qa",
+                task_data__update_qa_results=True,
+            ).exists()
+        )
+
+    def test_populate_qa_enable_regression_tracking(self) -> None:
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        reference_binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello",
+                srcpkg_version="1.0-1",
+                package="hello",
+                version="1.0-1",
+            )
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
+        trixie = self.playground.create_collection(
+            name="trixie", category=CollectionCategory.SUITE
+        )
+        trixie.manager.add_artifact(
+            reference_source_artifact,
+            user=self.playground.get_default_user(),
+            variables={"component": "main", "section": "devel"},
+        )
+        trixie.manager.add_artifact(
+            reference_binary_artifact,
+            user=self.playground.get_default_user(),
+            variables={
+                "component": "main",
+                "section": "devel",
+                "priority": "optional",
+            },
+        )
+        self.playground.create_collection(
+            "trixie", CollectionCategory.QA_RESULTS
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["all", "amd64"],
+                "source_artifact": new_source_artifact.id,
+                "qa_suite": f"trixie@{CollectionCategory.SUITE}",
+                "regression_tracking_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "enable_regression_tracking": True,
+                "enable_autopkgtest": True,
+                "enable_debdiff": True,
+            }
+        )
+
+        normal_qa = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="qa",
+            task_data__update_qa_results=False,
+        )
+        self.assertDictContainsAll(
+            normal_qa.task_data,
+            {
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
+                "enable_debdiff": True,
+                "enable_regression_tracking": True,
+                "fail_on": QAFailOn.REGRESSION,
+                "prefix": "",
+                "reference_prefix": "reference-qa-result|",
+                "reference_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "source_artifact": new_source_artifact.id,
+                "update_qa_results": False,
+            },
+        )
+        self.assertEqual(
+            normal_qa.workflow_data_json, {"display_name": "QA", "step": "qa"}
+        )
+
+        extra_qa = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="qa",
+            task_data__update_qa_results=True,
+        )
+        self.assertDictContainsAll(
+            extra_qa.task_data,
+            {
+                "binary_artifacts": [
+                    {
+                        "category": ArtifactCategory.BINARY_PACKAGE,
+                        "collection": f"trixie@{CollectionCategory.SUITE}",
+                        "data_matchers": [
+                            [
+                                "srcpkg_name",
+                                {
+                                    "kind": CollectionItemMatcherKind.EXACT,
+                                    "value": "hello",
+                                },
+                            ],
+                            [
+                                "srcpkg_version",
+                                {
+                                    "kind": CollectionItemMatcherKind.EXACT,
+                                    "value": "1.0-1",
+                                },
+                            ],
+                        ],
+                    }
+                ],
+                "enable_debdiff": False,
+                "enable_regression_tracking": False,
+                "fail_on": QAFailOn.NEVER,
+                "prefix": "reference-qa-result|",
+                "reference_prefix": "",
+                "reference_qa_results": (
+                    f"trixie@{CollectionCategory.QA_RESULTS}"
+                ),
+                "source_artifact": reference_source_artifact.id,
+                "update_qa_results": True,
+            },
+        )
+        self.assertEqual(
+            extra_qa.workflow_data_json,
+            {
+                "display_name": "QA (reference tests for hello_1.0-1)",
+                "step": "qa-reference",
+                "expanded": False,
+            },
+        )
+
+        normal_autopkgtest = normal_qa.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        normal_autopkgtest_regression_analysis = (
+            normal_autopkgtest.children.get(
+                task_type=TaskTypes.INTERNAL,
+                task_name="workflow",
+                workflow_data_json__step="regression-analysis",
+            )
+        )
+        extra_autopkgtest = extra_qa.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        self.assertQuerySetEqual(
+            normal_autopkgtest_regression_analysis.dependencies.all(),
+            [
+                normal_autopkgtest.children.get(
+                    task_type=TaskTypes.WORKER, task_name="autopkgtest"
+                ),
+                extra_autopkgtest.children.get(
+                    task_type=TaskTypes.WORKER, task_name="autopkgtest"
+                ),
+            ],
+            ordered=False,
         )
 
     def test_populate_architectures_allow_deny(self) -> None:
@@ -726,39 +987,55 @@ class DebianPipelineWorkflowTests(TestCase):
     def test_populate_make_signed_source_missing_signed_source_purpose(
         self,
     ) -> None:
-        """Populate raise WorkflowRunError: missing required field."""
+        """Orchestrator error: missing required field."""
         msg = (
             'Orchestrator failed: "make_signed_source_purpose" must be '
             'set when signing the source'
         )
-        with self.assertRaisesRegex(WorkflowRunError, msg):
-            self.orchestrate(
-                extra_data={
-                    "source_artifact": self.source_artifact.id,
-                    "architectures": ["amd64"],
-                    "enable_make_signed_source": True,
-                    "signing_template_names": {"amd64": ["hello"]},
-                }
-            )
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": ["amd64"],
+                "enable_make_signed_source": True,
+                "signing_template_names": {"amd64": ["hello"]},
+            },
+            expect_success=False,
+        )
+        self.assertEqual(
+            workflow.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(message=msg, code="orchestrator-failed")
+                ]
+            ),
+        )
 
     def test_populate_make_signed_source_missing_make_signed_source_key(
         self,
     ) -> None:
-        """Populate raise WorkflowRunError: missing required field."""
+        """Orchestrator error: missing required field."""
         msg = (
             'Orchestrator failed: "make_signed_source_key" must be set '
             'when signing the source'
         )
-        with self.assertRaisesRegex(WorkflowRunError, msg):
-            self.orchestrate(
-                extra_data={
-                    "source_artifact": self.source_artifact.id,
-                    "architectures": ["amd64"],
-                    "enable_make_signed_source": True,
-                    "make_signed_source_purpose": KeyPurpose.OPENPGP,
-                    "signing_template_names": {"amd64": ["hello"]},
-                }
-            )
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": ["amd64"],
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+            },
+            expect_success=False,
+        )
+        self.assertEqual(
+            workflow.output_data,
+            OutputData(
+                errors=[
+                    OutputDataError(message=msg, code="orchestrator-failed")
+                ]
+            ),
+        )
 
     def test_populate_make_signed_source(self) -> None:
         """Populate create a make_signed_source workflow."""
@@ -767,7 +1044,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
                 "enable_make_signed_source": True,
-                "make_signed_source_purpose": KeyPurpose.OPENPGP,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
                 "signing_template_names": {"amd64": ["hello"]},
                 "make_signed_source_key": "ABC123",
             }
@@ -793,7 +1070,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "binary_artifacts": expected_binary_artifacts,
                 "codename": "bookworm",
                 "key": "ABC123",
-                "purpose": "openpgp",
+                "purpose": "uefi",
                 "sbuild_backend": BackendType.AUTO,
                 "signing_template_artifacts": [
                     "internal@collections/name:signing-template-amd64-hello"
@@ -854,6 +1131,110 @@ class DebianPipelineWorkflowTests(TestCase):
             ],
         )
 
+    def test_populate_make_signed_source_qa_failure_policy_fail(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.FAIL,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WAIT, task_name="confirm"
+            ).exists()
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        make_signed_source = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
+        )
+        self.assertQuerySetEqual(make_signed_source.dependencies.all(), [qa])
+
+    def test_populate_make_signed_source_qa_failure_policy_confirm(
+        self,
+    ) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.CONFIRM,
+                "enable_confirmation": True,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": True,
+                "confirm_label": "Continue the workflow despite QA failures",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [qa])
+
+        make_signed_source = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
+        )
+        self.assertQuerySetEqual(
+            make_signed_source.dependencies.all(), [confirm]
+        )
+
+    def test_populate_make_signed_source_confirmation(self) -> None:
+        """If confirming, make_signed_source depends on the confirm task."""
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_confirmation": True,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
+
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": False,
+                "confirm_label": "Continue the workflow",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [])
+
+        make_signed_source = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="make_signed_source"
+        )
+        self.assertQuerySetEqual(
+            make_signed_source.dependencies.all(), [confirm]
+        )
+
     def test_populate_package_upload(self) -> None:
         """Populate create an upload_package workflow."""
         workflow = self.orchestrate(
@@ -904,7 +1285,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             package_upload.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
         self.assertQuerySetEqual(package_upload.dependencies.all(), [])
 
@@ -970,8 +1354,10 @@ class DebianPipelineWorkflowTests(TestCase):
                 "source_artifact": self.source_artifact.id,
                 "architectures": ["amd64", "i386"],
                 "enable_make_signed_source": True,
-                "make_signed_source_purpose": KeyPurpose.OPENPGP,
-                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {
+                    "amd64": ["hello-amd64-signed-template"]
+                },
                 "make_signed_source_key": "ABC123",
                 "enable_upload": True,
                 "vendor": "debian",
@@ -985,11 +1371,6 @@ class DebianPipelineWorkflowTests(TestCase):
 
         initial_sbuild_workflow = workflow.children.get(
             task_name="sbuild", task_type=TaskTypes.WORKFLOW
-        )
-        initial_sbuild_amd64 = initial_sbuild_workflow.children.get(
-            task_name="sbuild",
-            task_type=TaskTypes.WORKER,
-            task_data__host_architecture="amd64",
         )
         make_signed_source = workflow.children.get(
             task_name="make_signed_source", task_type=TaskTypes.WORKFLOW
@@ -1039,7 +1420,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             package_upload_source.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
         self.assertQuerySetEqual(package_upload_source.dependencies.all(), [])
 
@@ -1108,7 +1492,10 @@ class DebianPipelineWorkflowTests(TestCase):
                         "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
                         "name_matcher": {
                             "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "signed-source-amd64-hello|build-",
+                            "value": (
+                                "signed-source-amd64-"
+                                "hello-amd64-signed-template|build-"
+                            ),
                         },
                     }
                 ],
@@ -1120,7 +1507,8 @@ class DebianPipelineWorkflowTests(TestCase):
                 "require_signature": True,
                 "since_version": "1.1",
                 "source_artifact": (
-                    "internal@collections/name:signed-source-amd64-hello"
+                    "internal@collections/name:"
+                    "signed-source-amd64-hello-amd64-signed-template"
                 ),
                 "target": "ftp://user@example.org/pub/UploadQueue1/",
                 "target_distribution": "debian:testing",
@@ -1130,7 +1518,12 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             package_upload_signed_amd64.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": (
+                    "package upload (amd64/hello-amd64-signed-template)"
+                ),
+                "step": "package_upload/amd64/hello-amd64-signed-template",
+            },
         )
 
         # The workflow can't orchestrate uploads of the signed source
@@ -1147,27 +1540,27 @@ class DebianPipelineWorkflowTests(TestCase):
 
         # Assembling the signed source package causes the remaining uploads
         # to be orchestrated.
-        self.assertTrue(
-            initial_sbuild_amd64.mark_completed(WorkRequest.Results.SUCCESS)
-        )
+        self.simulate_sbuild_workflow_completion(initial_sbuild_workflow)
         self.playground.create_signing_input_artifact(
             binary_package_name="hello-signed",
             workspace=extract_for_signing.workspace,
             work_request=extract_for_signing,
         )
         extract_for_signing.refresh_from_db()
-        self.assertTrue(
-            extract_for_signing.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            extract_for_signing, result=WorkRequest.Results.SUCCESS
         )
         self.playground.create_signing_output_artifact(
-            purpose=KeyPurpose.OPENPGP,
+            purpose=KeyPurpose.UEFI,
             fingerprint="ABC123",
             binary_package_name="hello-signed",
             workspace=sign.workspace,
             work_request=sign,
         )
         sign.refresh_from_db()
-        self.assertTrue(sign.mark_completed(WorkRequest.Results.SUCCESS))
+        self.playground.advance_work_request(
+            sign, result=WorkRequest.Results.SUCCESS
+        )
         self.playground.create_upload_artifacts(
             src_name="hello-signed-template",
             source=True,
@@ -1176,18 +1569,14 @@ class DebianPipelineWorkflowTests(TestCase):
             work_request=assemble_signed_source,
         )
         assemble_signed_source.refresh_from_db()
-        self.assertTrue(
-            assemble_signed_source.mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            assemble_signed_source, result=WorkRequest.Results.SUCCESS
         )
         package_upload_signed_amd64.refresh_from_db()
         self.assertEqual(
             package_upload_signed_amd64.status, WorkRequest.Statuses.PENDING
         )
-        with self.captureOnCommitCallbacks() as on_commit:
-            self.assertIn(workflow, schedule())
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-            for callback in on_commit:
-                callback()
+        self.schedule_and_run_workflow(workflow)
 
         package_upload_signed_amd64.refresh_from_db()
         self.assertEqual(
@@ -1277,7 +1666,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             package_upload.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
 
     def test_populate_package_upload_delayed(self) -> None:
@@ -1331,7 +1723,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             package_upload.workflow_data_json,
-            {"display_name": "package upload", "step": "package_upload"},
+            {
+                "display_name": "package upload (hello)",
+                "step": "package_upload/hello",
+            },
         )
         self.assertQuerySetEqual(package_upload.dependencies.all(), [])
 
@@ -1388,7 +1783,677 @@ class DebianPipelineWorkflowTests(TestCase):
             * 2,
         )
 
-    def test_get_label(self) -> None:
-        """Test get_label."""
-        w = self.create_debian_pipeline_workflow()
-        self.assertEqual(w.get_label(), "debian_pipeline-template")
+    def test_populate_package_upload_qa_failure_policy_fail(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.FAIL,
+                "enable_upload": True,
+            }
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WAIT, task_name="confirm"
+            ).exists()
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        package_upload = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_upload"
+        )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [qa])
+
+    def test_populate_package_upload_qa_failure_policy_confirm(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.CONFIRM,
+                "enable_upload": True,
+            }
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": True,
+                "confirm_label": "Continue the workflow despite QA failures",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [qa])
+
+        package_upload = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_upload"
+        )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [confirm])
+
+    def test_populate_package_upload_confirmation(self) -> None:
+        """If confirming, package_upload depends on the confirm task."""
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_confirmation": True,
+                "enable_upload": True,
+            }
+        )
+
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": False,
+                "confirm_label": "Continue the workflow",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [])
+
+        package_upload = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_upload"
+        )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [confirm])
+
+    def test_populate_package_publish(self) -> None:
+        """``populate`` creates a ``package_publish`` workflow."""
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        architectures = ["amd64", "i386"]
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": architectures,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        expected_binary_artifacts = {
+            "collection": "internal@collections",
+            "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+            "name_matcher": {
+                "kind": CollectionItemMatcherKind.STARTSWITH,
+                "value": "build-",
+            },
+        }
+        sbuild_workflow = workflow.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKFLOW
+        )
+        package_publish = workflow.children.get(
+            task_name="package_publish", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(
+            package_publish.task_data,
+            {
+                "binary_artifacts": [expected_binary_artifacts],
+                "replace": False,
+                "source_artifact": self.source_artifact.id,
+                "target_suite": f"sid@{CollectionCategory.SUITE}",
+            },
+        )
+        self.assertEqual(
+            package_publish.workflow_data_json,
+            {
+                "display_name": "publish packages (hello)",
+                "step": "package_publish/hello",
+            },
+        )
+
+        # The workflow can't orchestrate publication until binaries have
+        # been built.
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(), sbuild_workflow.children.all()
+        )
+        self.assertQuerySetEqual(package_publish.children.all(), [])
+
+        # Completing the builds causes the publishing workflow to be
+        # orchestrated.
+        binaries = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        package_publish.refresh_from_db()
+        self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
+        self.schedule_and_run_workflow(workflow)
+
+        # PackagePublish.populate() was called and created its task.
+        expected_copies = [
+            {
+                "source_items": [f"{self.source_artifact.id}@artifacts"],
+                "target_collection": sid.id,
+                "unembargo": False,
+                "replace": False,
+                "variables": {"component": "main", "section": "misc"},
+            }
+        ]
+        for arch in architectures:
+            for binary_artifact in binaries[arch]:
+                expected_copies.append(
+                    {
+                        "source_items": [f"{binary_artifact.id}@artifacts"],
+                        "target_collection": sid.id,
+                        "unembargo": False,
+                        "replace": False,
+                        "variables": {
+                            "component": "main",
+                            "section": "misc",
+                            "priority": "optional",
+                        },
+                    }
+                )
+        self.assertQuerySetEqual(
+            package_publish.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                    {"copies": expected_copies},
+                    WorkRequest.Statuses.PENDING,
+                    None,
+                    None,
+                ),
+                (
+                    TaskTypes.INTERNAL,
+                    "workflow",
+                    {},
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                ),
+            ],
+        )
+
+    def test_populate_package_publish_signed_source(self) -> None:
+        """``populate`` publishes signed source."""
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        architectures = ["amd64", "i386"]
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": architectures,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.UEFI,
+                "signing_template_names": {
+                    "amd64": ["hello-amd64-signed-template"]
+                },
+                "make_signed_source_key": "ABC123",
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        initial_sbuild_workflow = workflow.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKFLOW
+        )
+        make_signed_source = workflow.children.get(
+            task_name="make_signed_source", task_type=TaskTypes.WORKFLOW
+        )
+        extract_for_signing = make_signed_source.children.get(
+            task_name="extractforsigning", task_type=TaskTypes.WORKER
+        )
+        sign = make_signed_source.children.get(
+            task_name="sign", task_type=TaskTypes.SIGNING
+        )
+        assemble_signed_source = make_signed_source.children.get(
+            task_name="assemblesignedsource", task_type=TaskTypes.WORKER
+        )
+        package_publish_source, package_publish_signed_amd64 = (
+            workflow.children.filter(
+                task_name="package_publish", task_type=TaskTypes.WORKFLOW
+            ).order_by("id")
+        )
+        expected_binary_artifacts = {
+            "collection": "internal@collections",
+            "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+            "name_matcher": {
+                "kind": CollectionItemMatcherKind.STARTSWITH,
+                "value": "build-",
+            },
+        }
+        self.assertEqual(
+            package_publish_source.task_data,
+            {
+                "binary_artifacts": [expected_binary_artifacts],
+                "replace": False,
+                "source_artifact": self.source_artifact.id,
+                "target_suite": f"sid@{CollectionCategory.SUITE}",
+            },
+        )
+        self.assertEqual(
+            package_publish_source.workflow_data_json,
+            {
+                "display_name": "publish packages (hello)",
+                "step": "package_publish/hello",
+            },
+        )
+
+        # The workflow can't orchestrate publication until binaries have
+        # been built.
+        self.assertEqual(
+            package_publish_source.status, WorkRequest.Statuses.BLOCKED
+        )
+        self.assertQuerySetEqual(
+            package_publish_source.dependencies.all(),
+            initial_sbuild_workflow.children.all(),
+        )
+        self.assertQuerySetEqual(package_publish_source.children.all(), [])
+
+        # Completing the builds causes the publishing workflow to be
+        # orchestrated.
+        binaries = self.simulate_sbuild_workflow_completion(
+            initial_sbuild_workflow
+        )
+        self.playground.create_signing_input_artifact(
+            binary_package_name="hello-signed",
+            workspace=extract_for_signing.workspace,
+            work_request=extract_for_signing,
+        )
+        package_publish_source.refresh_from_db()
+        self.assertEqual(
+            package_publish_source.status, WorkRequest.Statuses.PENDING
+        )
+        self.schedule_and_run_workflow(workflow)
+
+        # PackagePublish.populate() was called and created its task.
+        expected_copies = [
+            {
+                "source_items": [f"{self.source_artifact.id}@artifacts"],
+                "target_collection": sid.id,
+                "unembargo": False,
+                "replace": False,
+                "variables": {"component": "main", "section": "misc"},
+            }
+        ]
+        for arch in architectures:
+            for binary_artifact in binaries[arch]:
+                expected_copies.append(
+                    {
+                        "source_items": [f"{binary_artifact.id}@artifacts"],
+                        "target_collection": sid.id,
+                        "unembargo": False,
+                        "replace": False,
+                        "variables": {
+                            "component": "main",
+                            "section": "misc",
+                            "priority": "optional",
+                        },
+                    }
+                )
+        self.assertQuerySetEqual(
+            package_publish_source.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                    {"copies": expected_copies},
+                    WorkRequest.Statuses.PENDING,
+                    None,
+                    None,
+                ),
+                (
+                    TaskTypes.INTERNAL,
+                    "workflow",
+                    {},
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                ),
+            ],
+        )
+
+        expected_signed_source_artifact = (
+            "internal@collections/name:"
+            "signed-source-amd64-hello-amd64-signed-template"
+        )
+        expected_signed_binary_artifacts = {
+            "collection": "internal@collections",
+            "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+            "name_matcher": {
+                "kind": CollectionItemMatcherKind.STARTSWITH,
+                "value": (
+                    "signed-source-amd64-hello-amd64-signed-template|build-"
+                ),
+            },
+        }
+        self.assertEqual(
+            package_publish_signed_amd64.task_data,
+            {
+                "binary_artifacts": [expected_signed_binary_artifacts],
+                "replace": False,
+                "source_artifact": expected_signed_source_artifact,
+                "target_suite": f"sid@{CollectionCategory.SUITE}",
+            },
+        )
+
+        self.assertEqual(
+            package_publish_signed_amd64.workflow_data_json,
+            {
+                "display_name": (
+                    "publish packages (amd64/hello-amd64-signed-template)"
+                ),
+                "step": "package_publish/amd64/hello-amd64-signed-template",
+            },
+        )
+
+        # The workflow can't orchestrate publishing the signed source
+        # package and its binaries until the signed source package has been
+        # assembled.
+        package_publish_signed_amd64.refresh_from_db()
+        self.assertEqual(
+            package_publish_signed_amd64.status, WorkRequest.Statuses.BLOCKED
+        )
+        self.assertQuerySetEqual(
+            package_publish_signed_amd64.dependencies.all(),
+            [assemble_signed_source],
+        )
+        self.assertQuerySetEqual(
+            package_publish_signed_amd64.children.all(), []
+        )
+
+        # Assembling the signed source package makes progress.
+        extract_for_signing.refresh_from_db()
+        self.playground.advance_work_request(
+            extract_for_signing, result=WorkRequest.Results.SUCCESS
+        )
+        self.playground.create_signing_output_artifact(
+            purpose=KeyPurpose.UEFI,
+            fingerprint="ABC123",
+            binary_package_name="hello-signed",
+            workspace=sign.workspace,
+            work_request=sign,
+        )
+        sign.refresh_from_db()
+        self.playground.advance_work_request(
+            sign, result=WorkRequest.Results.SUCCESS
+        )
+        signed_source = self.playground.create_upload_artifacts(
+            src_name="hello-signed-template",
+            source=True,
+            binary=False,
+            section="admin",
+            workspace=assemble_signed_source.workspace,
+            work_request=assemble_signed_source,
+        ).source
+        assemble_signed_source.refresh_from_db()
+        self.playground.advance_work_request(
+            assemble_signed_source, result=WorkRequest.Results.SUCCESS
+        )
+        package_publish_signed_amd64.refresh_from_db()
+        self.assertEqual(
+            package_publish_signed_amd64.status, WorkRequest.Statuses.PENDING
+        )
+        self.schedule_and_run_workflow(workflow)
+
+        # The workflow needs the binaries as well.
+        package_publish_signed_amd64.refresh_from_db()
+        self.assertEqual(
+            package_publish_signed_amd64.status, WorkRequest.Statuses.BLOCKED
+        )
+        sbuild_signed_amd64 = make_signed_source.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        sbuild_signed_amd64_task = sbuild_signed_amd64.children.get(
+            task_type=TaskTypes.WORKER, task_name="sbuild"
+        )
+        self.assertQuerySetEqual(
+            package_publish_signed_amd64.dependencies.all(),
+            [assemble_signed_source, sbuild_signed_amd64_task],
+        )
+
+        # Completing the build causes the signed publishing workflow to be
+        # orchestrated.
+        signed_binaries = self.simulate_sbuild_workflow_completion(
+            sbuild_signed_amd64, section="admin", priority="extra"
+        )
+        package_publish_signed_amd64.refresh_from_db()
+        self.assertEqual(
+            package_publish_signed_amd64.status, WorkRequest.Statuses.PENDING
+        )
+        self.schedule_and_run_workflow(workflow)
+
+        expected_signed_copies = [
+            {
+                "source_items": [f"{signed_source.id}@artifacts"],
+                "target_collection": sid.id,
+                "unembargo": False,
+                "replace": False,
+                "variables": {"component": "main", "section": "admin"},
+            },
+            {
+                "source_items": [f"{signed_binaries['amd64'][0].id}@artifacts"],
+                "target_collection": sid.id,
+                "unembargo": False,
+                "replace": False,
+                "variables": {
+                    "component": "main",
+                    "section": "admin",
+                    "priority": "extra",
+                },
+            },
+        ]
+        self.assertQuerySetEqual(
+            package_publish_signed_amd64.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
+            ),
+            [
+                (
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                    {"copies": expected_signed_copies},
+                    WorkRequest.Statuses.PENDING,
+                    None,
+                    None,
+                ),
+                (
+                    TaskTypes.INTERNAL,
+                    "workflow",
+                    {},
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SERVER,
+                    "copycollectionitems",
+                ),
+            ],
+        )
+
+    def test_populate_package_publish_replace(self) -> None:
+        """``populate`` can publish with replacement."""
+        self.playground.create_collection(
+            name="sid",
+            category=CollectionCategory.SUITE,
+            data={"may_reuse_versions": True},
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": self.source_artifact.id,
+                "architectures": ["amd64"],
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+                "publish_replace": True,
+            }
+        )
+
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertTrue(package_publish.task_data["replace"])
+
+        source_data = self.source_artifact.create_data()
+        assert isinstance(source_data, DebianSourcePackage)
+        sbuild_workflow = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        self.schedule_and_run_workflow(workflow)
+
+        copy_collection_items = package_publish.children.get(
+            task_type=TaskTypes.SERVER, task_name="copycollectionitems"
+        )
+        self.assertEqual(
+            [
+                copy["replace"]
+                for copy in copy_collection_items.task_data["copies"]
+            ],
+            [True, True],
+        )
+
+    def test_populate_package_publish_qa_failure_policy_fail(self) -> None:
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.FAIL,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_type=TaskTypes.WAIT, task_name="confirm"
+            ).exists()
+        )
+
+        sbuild = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(),
+            {*sbuild.children.all(), qa},
+            ordered=False,
+        )
+
+    def test_populate_package_publish_qa_failure_policy_confirm(self) -> None:
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_autopkgtest": True,
+                "qa_failure_policy": QAFailurePolicy.CONFIRM,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        qa = workflow.children.get(task_type=TaskTypes.WORKFLOW, task_name="qa")
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": True,
+                "confirm_label": "Continue the workflow despite QA failures",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [qa])
+
+        sbuild = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(),
+            {*sbuild.children.all(), confirm},
+            ordered=False,
+        )
+
+    def test_populate_package_publish_confirmation(self) -> None:
+        """If confirming, package_publish depends on the confirm task."""
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_confirmation": True,
+                "publish_target": f"sid@{CollectionCategory.SUITE}",
+            }
+        )
+
+        confirm = workflow.children.get(
+            task_type=TaskTypes.WAIT, task_name="confirm"
+        )
+        self.assertEqual(
+            confirm.task_data,
+            {
+                "auto_confirm_if_no_failure": False,
+                "confirm_label": "Continue the workflow",
+            },
+        )
+        self.assertEqual(
+            confirm.workflow_data_json,
+            {"display_name": "Confirm", "step": "confirm", "needs_input": True},
+        )
+        self.assertQuerySetEqual(confirm.dependencies.all(), [])
+
+        sbuild = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+        )
+        package_publish = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="package_publish"
+        )
+        self.assertQuerySetEqual(
+            package_publish.dependencies.all(),
+            {*sbuild.children.all(), confirm},
+            ordered=False,
+        )
+
+    def test_populate_with_debian_upload(self) -> None:
+        """An upload as input will populate."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": upload_artifacts.upload.id,
+            }
+        )

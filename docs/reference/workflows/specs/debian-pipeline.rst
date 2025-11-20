@@ -45,11 +45,21 @@ This builds on the existing :workflow:`sbuild` workflow.
     environment to build on, e.g. ``buildd``
 
   * ``qa_suite`` (:ref:`lookup-single`, required if
-    ``enable_reverse_dependencies_autopkgtest`` or ``enable_debdiff`` is True):
-    the :collection:`debian:suite` collection to search for
-    reverse-dependencies or debdiff original packages. Once we have a good way
-    to look up the primary suite for a vendor and codename, this could default
+    ``enable_reverse_dependencies_autopkgtest`` or ``enable_debdiff`` is
+    True): the :collection:`debian:suite` collection to search for
+    reverse-dependencies or debdiff original packages, or to use to generate
+    reference QA results to detect regressions. Once we have a good way to
+    look up the primary suite for a vendor and codename, this could default
     to doing so
+  * ``enable_regression_tracking`` (boolean, defaults to False): configure
+    the QA workflow to detect and display regressions in QA results
+  * ``regression_tracking_qa_results`` (:ref:`lookup-single`, required if
+    ``enable_regression_tracking`` is True): the
+    :collection:`debian:qa-results` collection that contains the reference
+    results of QA tasks to use to detect regressions
+  * ``qa_failure_policy`` (string, defaults to ``ignore``): the policy to
+    apply if the ``qa`` workflow fails.  Allowed values are ``ignore``,
+    ``fail``, ``confirm``.
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
@@ -85,6 +95,10 @@ This builds on the existing :workflow:`sbuild` workflow.
   * ``enable_blhc`` (boolean, defaults to True): whether to include ``blhc``
     tasks for the logs associated to the builds
 
+  * ``enable_confirmation`` (boolean, defaults to False): whether the
+    generated workflow includes a confirmation step asking the user to
+    double check what was built before the upload
+
   * ``enable_make_signed_source`` (boolean, defaults to False): whether to
     sign the contents of builds and make a signed source package
   * ``make_signed_source_purpose`` (string, required only if
@@ -93,10 +107,6 @@ This builds on the existing :workflow:`sbuild` workflow.
   * ``make_signed_source_key`` (string, required only if
     ``enable_make_signed_source`` is True): the fingerprint to sign
     with; must match ``purpose``
-
-  * ``enable_confirmation`` (boolean, defaults to False): whether the
-    generated workflow includes a confirmation step asking the user to
-    double check what was built before the upload
 
   * ``enable_upload`` (boolean, defaults to False): whether to upload to an
     upload queue
@@ -131,6 +141,11 @@ This builds on the existing :workflow:`sbuild` workflow.
   * ``upload_delayed_days`` (integer, optional): the number of days to delay
     the upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
+
+  * ``publish_target`` (:ref:`lookup-single`, optional): a
+    :collection:`debian:suite` collection to publish packages to
+  * ``publish_replace`` (boolean, defaults to False): if True, replace
+    existing similar items, if the target suite allows it
 
 The workflow computes dynamic metadata as:
 
@@ -212,23 +227,68 @@ based on its own task data:
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
-The first work request for each architecture in the
-:workflow:`make_signed_source` sub-workflow and the first work request in
-the ``package_upload`` sub-workflow depend on the :task:`Confirm` above.
+* if ``publish_target`` is set, a :workflow:`package_publish` sub-workflow
+  for each source package being published (at least the top-level
+  ``source_artifact``, but also each assembled signed source package from
+  the :workflow:`make_signed_source` sub-workflow if one exists), with task
+  data:
+
+  * ``source_artifact``: the source artifact to publish
+  * ``binary_artifacts``:
+    ``internal@collections/name:{prefix}build-{architecture}``, for each
+    available architecture, where ``prefix`` is empty if publishing the
+    top-level source artifact or
+    ``signed-source-{architecture}-{binary_package_name}|`` if publishing an
+    assembled signed source package
+  * ``target_suite``: ``{publish_target}``
+  * ``replace``: ``{publish_replace}``
+
+The dependencies between these sub-workflows differ based on the value of
+``qa_failure_policy``:
+
+* ``ignore`` (default): The :workflow:`qa` sub-workflow is scheduled but
+  nothing depends on it.  If ``enable_confirmation`` is set, then the
+  :workflow:`make_signed_source`, :workflow:`package_upload`, and
+  :workflow:`package_publish` sub-workflows depend on the :task:`Confirm`
+  task.
+* ``fail``: The :workflow:`make_signed_source`, :workflow:`package_upload`,
+  and :workflow:`package_publish` sub-workflows depend on the :workflow:`qa`
+  sub-workflow, so they are not executed before it finishes and are aborted
+  if anything fails.
+* ``confirm``: The :workflow:`qa` sub-workflow is scheduled with
+  ``allow_failure: true`` in its workflow data, and a :task:`Confirm` task
+  is scheduled between it and the remaining parts of the workflow.  If the
+  :workflow:`qa` sub-workflow succeeds, then that task is confirmed
+  automatically; otherwise, it waits for the user to decide whether to
+  continue the workflow despite the QA failures.
+
+When ``enable_regression_tracking`` is set
+------------------------------------------
+
+* the normal :workflow:`qa` workflow is run with:
+
+  * ``enable_regression_tracking`` set to True
+  * ``reference_qa_results`` set with the value of
+    ``regression_tracking_qa_results``
+  * ``reference_prefix`` set to ``reference-qa-result|``
+
+* an extra :workflow:`qa` workflow is run with:
+
+  * ``enable_regression_tracking`` set to False
+  * ``reference_qa_results`` set with the value of
+    ``regression_tracking_qa_results``
+  * ``update_qa_results`` set to True
+  * ``prefix`` set to ``reference-qa-result|``
+  * ``source_artifact`` and ``binary_artifacts`` pointing to the
+    corresponding artifacts in the :collection:`debian:suite` collection
+    listed by ``qa_suite``
+  * ``fail_on`` set to ``never``
+  * ``enable_debdiff`` set to False (since :workflow:`debdiff` doesn't
+    contribute any QA results)
 
 .. todo::
-    Not implemented: ``enable_check_installability``,
-    ``check_installability_suite`` and ``enable_confirmation``.
-    See the relevant blueprints for :task:`task installability <CheckInstallability>`,
-    :workflow:`reverse_dependencies_autopkgtest` or
-    :task:`enable confirmation <Confirm>`.
 
-.. todo::
+    Not implemented:
 
-    There should also be an option to add the results to a
-    :collection:`debian:suite` collection rather than uploading it to an
-    external queue.  However, this isn't very useful until Debusine has its
-    own repository hosting, and once it does, we'll need to be able to apply
-    consistency checks to uploads rather than just adding them to suites in
-    an unconstrained way.  This will probably involve a new workflow yet to
-    be designed.
+    * ``enable_check_installability``, ``check_installability_suite`` (see
+      :task:`CheckInstallability`)

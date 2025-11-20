@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Common test-helper code involving Tasks."""
-import datetime
+import datetime as dt
 import hashlib
 import shlex
 import tarfile
@@ -107,11 +107,11 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
         settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
-        self.single_lookups = single_lookups or {}
-        self.multiple_lookups = multiple_lookups or {}
-        self.relations = relations or {}
-        self.single_collection_lookups = single_collection_lookups or {}
-        self.settings = settings or {}
+        self.single_lookups = dict(single_lookups or {})
+        self.multiple_lookups = dict(multiple_lookups or {})
+        self.relations = dict(relations or {})
+        self.single_collection_lookups = dict(single_collection_lookups or {})
+        self.settings = dict(settings or {})
 
     @overload
     def lookup_single_artifact(
@@ -208,6 +208,7 @@ class TaskHelperMixin(Generic[TaskClass]):
 
     task_class: type[TaskClass]
     task: TaskClass
+    task_db: FakeTaskDatabase
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Compute cls.task_class."""
@@ -245,6 +246,16 @@ class TaskHelperMixin(Generic[TaskClass]):
                 task_data.pop(key, None)
 
         self.task = self.task_class(task_data)
+
+    def set_dynamic_data(self) -> None:
+        """
+        Compute and store the task's dynamic data.
+
+        ``task_db`` must be set up in advance with enough information to
+        allow computing dynamic data.
+        """
+        assert self.task_db is not None
+        self.task.dynamic_data = self.task.compute_dynamic_data(self.task_db)
 
     def write_os_release(
         self, filename: Path, codename: str = "bookworm", version: int = 12
@@ -390,9 +401,7 @@ class ExternalTaskHelperMixin(
             id=42,
             workspace="Testing",
             category=ArtifactCategory.SYSTEM_TARBALL,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "architecture": "amd64",
                 "codename": "bookworm",
@@ -429,9 +438,7 @@ class ExternalTaskHelperMixin(
             id=42,
             workspace="Testing",
             category=ArtifactCategory.SYSTEM_IMAGE,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "architecture": "amd64",
                 "codename": "bookworm",
@@ -472,9 +479,7 @@ class ExternalTaskHelperMixin(
             id=6,
             workspace="Testing",
             category=ArtifactCategory.SOURCE_PACKAGE,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "name": "foo",
                 "version": "1.0-1",
@@ -510,9 +515,7 @@ class ExternalTaskHelperMixin(
             id=7,
             workspace="Testing",
             category=ArtifactCategory.BINARY_PACKAGE,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "srcpkg_name": "foo",
                 "srcpkg_version": "1.0-1",
@@ -560,9 +563,7 @@ class ExternalTaskHelperMixin(
             id=8,
             workspace="Testing",
             category=ArtifactCategory.UPLOAD,
-            created_at=datetime.datetime(
-                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
-            ),
+            created_at=dt.datetime(2024, 1, 1, 0, 0, 0, tzinfo=dt.UTC),
             data={
                 "type": "dpkg",
                 "changes_fields": {
@@ -604,10 +605,6 @@ DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 class SampleBaseTask(BaseTask[TD, DTD]):
     """Common test implementation of abstract task methods."""
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "test"
 
     def build_dynamic_data(
         self,

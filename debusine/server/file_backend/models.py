@@ -22,7 +22,7 @@ class FileBackendConfiguration(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
 
 class LocalFileBackendConfiguration(FileBackendConfiguration):

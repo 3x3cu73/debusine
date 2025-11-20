@@ -88,11 +88,14 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             work_request=1,
         )
 
-    def test_openpgp(self) -> None:
-        """Integration test: generate and store a real OpenPGP key."""
+    def test_openpgp_upload(self) -> None:
+        """Integration test: generate and store a real OpenPGP upload key."""
         service_private_key = PrivateKey.generate()
         task = GenerateKey(
-            task_data={"purpose": "openpgp", "description": "An OpenPGP key"},
+            task_data={
+                "purpose": "openpgp",
+                "description": "An OpenPGP upload key",
+            },
             dynamic_task_data={},
         )
         debusine_mock = self.mock_debusine(task)
@@ -109,7 +112,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct UID.
-        key = Key.objects.get(purpose=Key.Purpose.OPENPGP)
+        key = Key.objects.get(purpose=Key.Purpose.OPENPGP_UPLOAD)
         with (
             TemporaryDirectory(prefix="debusine-tests-") as tmp,
             gpg_ephemeral_context(Path(tmp)) as ctx,
@@ -117,7 +120,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             result = ctx.key_import(bytes(key.public_key))
             assert getattr(result, "imported", 0) == 1
             gpg_key = ctx.get_key(result.imports[0].fpr)
-            self.assertEqual(gpg_key.uids[0].name, "An OpenPGP key")
+            self.assertEqual(gpg_key.uids[0].name, "An OpenPGP upload key")
         self.assertEqual(key.private_key["storage"], "nacl")
         self.assertEqual(
             base64.b64decode(key.private_key["public_key"].encode()),
@@ -131,10 +134,65 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         debusine_mock.asset_create.assert_called_once_with(
             category=AssetCategory.SIGNING_KEY,
             data=SigningKeyData(
-                purpose=KeyPurpose.OPENPGP,
+                purpose=KeyPurpose.OPENPGP_UPLOAD,
                 fingerprint=key.fingerprint,
                 public_key=base64.b64encode(key.public_key).decode(),
-                description="An OpenPGP key",
+                description="An OpenPGP upload key",
+            ),
+            workspace="System",
+            work_request=1,
+        )
+
+    def test_openpgp_repository(self) -> None:
+        """Integration test: generate and store a real OpenPGP repo key."""
+        service_private_key = PrivateKey.generate()
+        task = GenerateKey(
+            task_data={
+                "purpose": "openpgp-repository",
+                "description": "An OpenPGP repository key",
+            },
+            dynamic_task_data={},
+        )
+        debusine_mock = self.mock_debusine(task)
+        task.work_request_id = 1
+        task.workspace_name = "System"
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+
+        with override_settings(
+            DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
+        ):
+            self.assertTrue(task.execute())
+
+        # The private key was encrypted using the configured service-wide
+        # private key, and the public key has the correct UID.
+        key = Key.objects.get(purpose=Key.Purpose.OPENPGP_REPOSITORY)
+        with (
+            TemporaryDirectory(prefix="debusine-tests-") as tmp,
+            gpg_ephemeral_context(Path(tmp)) as ctx,
+        ):
+            result = ctx.key_import(bytes(key.public_key))
+            assert getattr(result, "imported", 0) == 1
+            gpg_key = ctx.get_key(result.imports[0].fpr)
+            self.assertEqual(gpg_key.uids[0].name, "An OpenPGP repository key")
+        self.assertEqual(key.private_key["storage"], "nacl")
+        self.assertEqual(
+            base64.b64decode(key.private_key["public_key"].encode()),
+            bytes(service_private_key.public_key),
+        )
+        SealedBox(service_private_key).decrypt(
+            base64.b64decode(key.private_key["encrypted"].encode())
+        )
+
+        # The task created a signing asset with the expected properties.
+        debusine_mock.asset_create.assert_called_once_with(
+            category=AssetCategory.SIGNING_KEY,
+            data=SigningKeyData(
+                purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                fingerprint=key.fingerprint,
+                public_key=base64.b64encode(key.public_key).decode(),
+                description="An OpenPGP repository key",
             ),
             workspace="System",
             work_request=1,

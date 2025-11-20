@@ -31,7 +31,7 @@ Decide on a key policy
 
 The YubiHSM 2 user guide has some advice on `initial provisioning and
 deployment
-<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-initial-provision-deploy-guide.html>`__,
+<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-quick-start.html#initial-provisioning-and-deployment-for-hmac-pkcs11-or-rsa>`__,
 which you should consider.
 
 You may wish to have a "management" authentication key with a strong
@@ -45,14 +45,14 @@ is, keys that have been pre-generated on the HSM and that can then be
 registered for use by Debusine.  (In future, we may support dynamic key
 generation as well.)  Debusine-specific keys should be kept within their own
 `domain
-<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-core-concepts.html#domain>`__,
+<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-core-concepts.html#domains>`__,
 to allow using the HSM for other purposes.
 
 Debusine additionally needs an authentication key that it can use to connect
 to the HSM and make signatures.  This should have a strong password, but the
 password will need to be made available to ``debusine-signing.service``.
 This key must have enough `capabilities
-<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-core-concepts.html#capability>`__
+<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-core-concepts.html#capabilities>`__
 and `delegated capabilities
 <https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-core-concepts.html#delegated-capabilities>`__
 to allow making use of signing keys.  A useful set of capabilities is:
@@ -87,7 +87,7 @@ this is part of our plan for supporting more keys than the HSM supports, so
 it will eventually become a requirement.
 
 Although the YubiHSM itself `supports passwords from 8 to 64 bytes long
-<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-pkcs11-guide.html#logging-in>`__,
+<https://docs.yubico.com/hardware/yubihsm-2/hsm-2-user-guide/hsm2-sdk-tools-libraries.html#logging-in>`__,
 in practice the userspace stack `currently imposes a maximum length of 27
 bytes <https://github.com/OpenSC/libp11/issues/547>`__.
 

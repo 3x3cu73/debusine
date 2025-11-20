@@ -23,8 +23,14 @@ from rest_framework.serializers import BaseSerializer
 from debusine.artifacts.models import ArtifactCategory
 from debusine.assets.models import AssetCategory
 from debusine.db.context import context
-from debusine.db.models import Artifact, ArtifactRelation, Asset, WorkRequest
-from debusine.db.models.assets import AssetQuerySet, UnknownPermissionError
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    Asset,
+    AssetUsage,
+    WorkRequest,
+)
+from debusine.db.models.assets import AssetQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     AssetPermissionCheckRequest,
@@ -198,7 +204,7 @@ class AssetPermissionCheckView(BaseAPIView):
 
         user = work_request.created_by
         # Note: Worker API requests can currently access all workspaces
-        # Pretent that we aren't in a worker API request.
+        # Pretend that we aren't in a worker API request.
         # The context hack can be removed once #523 is resolved.
         with context.local():
             context.reset()
@@ -227,16 +233,22 @@ class AssetPermissionCheckView(BaseAPIView):
                 title="workspace does not match work request"
             )
 
+        match permission_name:
+            case "sign_with":
+                predicate_name = "can_sign_with"
+            case "sign_repository_with":
+                predicate_name = "can_sign_repository_with"
+            case _:
+                raise DebusineAPIException(
+                    title=f"Unknown permission '{permission_name}'"
+                )
+
         try:
-            has_permission = asset.has_permission(
-                permission=permission_name,
-                user=user,
-                workspace=workspace,
-            )
-        except UnknownPermissionError:
-            raise DebusineAPIException(
-                title=f"Unknown permission '{permission_name}'"
-            )
+            asset_usage = asset.usage.get(workspace=workspace)
+        except AssetUsage.DoesNotExist:
+            has_permission = False
+        else:
+            has_permission = getattr(asset_usage, predicate_name)(user)
 
         response = AssetPermissionCheckResponse(
             data={

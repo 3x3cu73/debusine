@@ -9,14 +9,17 @@
 
 """Unit tests for DebianSuiteManager."""
 
-from datetime import datetime, timedelta
+import datetime as dt
 from pathlib import PurePath
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from pgpy import PGPKey, PGPKeyring
+from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import KeyPurpose
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -151,6 +154,95 @@ class DebianSuiteManagerTests(TestCase):
 
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteManager(collection)
+
+    def test_get_signing_keys_from_suite(self) -> None:
+        """Signing keys may be configured directly on the suite."""
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
+
+        suite_fingerprint = "0" * 40
+        signing_key_asset = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint=suite_fingerprint,
+            workspace=self.workspace,
+        )
+        self.playground.create_asset_usage(
+            resource=signing_key_asset, workspace=self.workspace
+        )
+        self.collection.data["signing_keys"] = [suite_fingerprint]
+        self.collection.save()
+
+        self.assertQuerySetEqual(
+            self.manager.get_signing_keys(), [signing_key_asset]
+        )
+
+    def test_get_signing_keys_from_parent_archive(self) -> None:
+        """Signing keys may be configured on the parent archive."""
+        archive = self.workspace.get_singleton_collection(
+            user=self.user, category=CollectionCategory.ARCHIVE
+        )
+        archive.manager.add_collection(self.collection, user=self.user)
+
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
+
+        archive_fingerprint = "1" * 40
+        signing_key_asset = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint=archive_fingerprint,
+            workspace=self.workspace,
+        )
+        self.playground.create_asset_usage(
+            resource=signing_key_asset, workspace=self.workspace
+        )
+        archive.data["signing_keys"] = [archive_fingerprint]
+        archive.save()
+
+        self.assertQuerySetEqual(
+            self.manager.get_signing_keys(), [signing_key_asset]
+        )
+
+    def test_get_signing_keys_no_parent_archive(self) -> None:
+        """``get_signing_keys`` returns None if there is no parent archive."""
+        self.assertQuerySetEqual(self.collection.parent_collections.all(), [])
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
+
+    def test_get_signing_keys_no_asset_usage(self) -> None:
+        """``get_signing_keys`` only returns keys used in this workspace."""
+        suite_fingerprint = "0" * 40
+        self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            fingerprint=suite_fingerprint,
+            workspace=self.workspace,
+        )
+        self.collection.data["signing_keys"] = [suite_fingerprint]
+        self.collection.save()
+
+        self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
+
+    def test_export_signing_keys_none(self) -> None:
+        self.assertIsNone(self.manager.export_signing_keys())
+
+    def test_export_signing_keys(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(2)
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=self.workspace,
+                ),
+                workspace=self.workspace,
+            )
+        self.collection.data["signing_keys"] = [key.fingerprint for key in keys]
+        self.collection.save()
+
+        self.assertEqual(
+            PGPKeyring(self.manager.export_signing_keys()).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
 
     def test_add_artifact_source_package(self) -> None:
         """`add_artifact` can add a source package to the suite."""
@@ -316,7 +408,7 @@ class DebianSuiteManagerTests(TestCase):
         source_package_artifact_old = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.gz"]
         )
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             source_package_artifact_old,
             user=self.user,
@@ -590,7 +682,7 @@ class DebianSuiteManagerTests(TestCase):
             "amd64",
             ["libhello1_1.0_amd64.deb", "libhello-dev_1.0_amd64.deb"],
         )
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             binary_package_artifact_old,
             user=self.user,
@@ -688,7 +780,7 @@ class DebianSuiteManagerTests(TestCase):
             variables={"path": "main/binary-amd64/Packages.xz"},
         )
         packages_artifact2 = self.create_repository_index("Packages.xz")
-        yesterday = timezone.now() - timedelta(days=1)
+        yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             packages_artifact2,
             user=self.user,
@@ -904,7 +996,7 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
         self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime)
+        self.assertIsInstance(collection_item.removed_at, dt.datetime)
 
         # Since `may_reuse_versions` defaults to False, the constraints on
         # matching pool file contents are retained.
@@ -946,7 +1038,7 @@ class DebianSuiteManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, source_package_artifact)
 
         self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime)
+        self.assertIsInstance(collection_item.removed_at, dt.datetime)
 
         # Constraints on matching pool file contents are gone.
         self.assert_collection_has_constraints(self.collection, [])

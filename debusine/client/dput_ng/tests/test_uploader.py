@@ -208,10 +208,8 @@ class TestDebusineUploader(TestCase):
             binary=False,
         ).files["hello_1.0-1_source.changes"]
         error = DebusineError(
-            {
-                "title": "Something went wrong",
-                "detail": "Something went badly wrong",
-            }
+            title="Something went wrong",
+            detail="Something went badly wrong",
         )
 
         with (

@@ -13,7 +13,7 @@ from typing import ClassVar
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 
 from debusine.db.context import context
 from debusine.db.models import FileInStore, FileStore, Group, Scope, User
@@ -44,7 +44,7 @@ class ScopeRolesTests(RolesTestCase[ScopeRoles]):
             ([Scope.Roles.OWNER], [Scope.Roles.OWNER]),
             (["owner", "owner", Scope.Roles.OWNER], [Scope.Roles.OWNER]),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=repr(value)):
                 self.assertEqual(
                     Scope.Roles.from_iterable(value),
                     frozenset(expected),
@@ -89,7 +89,7 @@ class ScopeManagerTests(TestCase):
             (other, []),
             (self.scenario.user, [self.scenario.scope]),
         ):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assertQuerySetEqual(
                     Scope.objects.with_role(user, Scope.Roles.OWNER), expected
                 )
@@ -128,6 +128,13 @@ class ScopeTests(TestCase):
         expected_queries = 1 if hits_database else 0
         with self.assertNumQueries(expected_queries):
             self.assertFalse(scope.has_role(user, Scope.Roles.OWNER))
+
+    def test_get_ui(self) -> None:
+        from debusine.web.views.ui.scopes import ScopeUI
+
+        request = RequestFactory().get("/")
+        ui = self.scenario.scope.ui(request)
+        self.assertIsInstance(ui, ScopeUI)
 
     def test_create(self) -> None:
         """Test basic behavior."""
@@ -252,7 +259,7 @@ class ScopeTests(TestCase):
     def test_has_role_anonymous_user(self) -> None:
         """Text has_role with anonymous users."""
         for user in (None, AnonymousUser()):
-            with self.subTest(user=user), self.assertNumQueries(0):
+            with self.subTest(user=repr(user)), self.assertNumQueries(0):
                 self.assertFalse(
                     self.scenario.scope.has_role(user, Scope.Roles.OWNER)
                 )
@@ -517,7 +524,7 @@ class ScopeTests(TestCase):
         scope = self.scenario.scope
         scope2 = Scope.objects.create(name="Scope2")
         for user in (AnonymousUser(), self.scenario.user):
-            with self.subTest(user=user):
+            with self.subTest(user=repr(user)):
                 self.assertTrue(scope.can_display(user))
                 self.assertTrue(scope2.can_display(user))
                 self.assertQuerySetEqual(

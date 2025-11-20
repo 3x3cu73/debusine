@@ -9,11 +9,12 @@
 
 """Tests for the collections views."""
 
-from datetime import timedelta
+import datetime as dt
 from typing import ClassVar
 from unittest import mock
 
 from django.db.models import Max
+from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
 
@@ -81,12 +82,22 @@ class CollectionListViewTests(CollectionViewsTestsBase):
             },
         )
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = CollectionListView()
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
         self.assertEqual(
-            view.get_title(), f"{self.scenario.workspace.name} collections"
+            place.title, f"{self.scenario.workspace.name} collections"
         )
+        self.assertEqual(
+            place.url,
+            reverse(
+                "workspaces:collections:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            ),
+        )
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""
@@ -120,14 +131,27 @@ class CollectionListViewTests(CollectionViewsTestsBase):
 class CollectionCategoryListViewTests(CollectionViewsTestsBase):
     """Tests for :py:class:`CollectionCategoryListView`."""
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = CollectionCategoryListView()
         view.kwargs = {"ccat": "testcategory"}
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
         self.assertEqual(
-            view.get_title(),
+            place.title,
             f"{self.scenario.workspace.name} testcategory collections",
         )
+        self.assertEqual(
+            place.url,
+            reverse(
+                "workspaces:collections:category_list",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                    "ccat": "testcategory",
+                },
+            ),
+        )
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""
@@ -221,8 +245,8 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
         self.assertFalse(tree.xpath("//div[@id='metadata']"))
 
     def test_detail_disable_data_retention(self) -> None:
-        self.trixie.full_history_retention_period = timedelta(0)
-        self.trixie.metadata_only_retention_period = timedelta(0)
+        self.trixie.full_history_retention_period = dt.timedelta(0)
+        self.trixie.metadata_only_retention_period = dt.timedelta(0)
         self.trixie.save()
 
         response = self.client.get(self.trixie.get_absolute_url())
@@ -246,8 +270,8 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
         self.assertTextContentEqual(element, "0")
 
     def test_detail_fixed_data_retention(self) -> None:
-        self.trixie.full_history_retention_period = timedelta(days=1)
-        self.trixie.metadata_only_retention_period = timedelta(days=7)
+        self.trixie.full_history_retention_period = dt.timedelta(days=1)
+        self.trixie.metadata_only_retention_period = dt.timedelta(days=7)
         self.trixie.save()
 
         response = self.client.get(self.trixie.get_absolute_url())
@@ -292,6 +316,77 @@ class CollectionDetailViewTests(CollectionViewsTestsBase):
             )
         )
         self.assertResponseHTML(response, status_code=status.HTTP_404_NOT_FOUND)
+
+    def test_bare_data_stats(self) -> None:
+        for i in range(2):
+            self.playground.create_bare_data_item(
+                self.trixie, f"test{i}", category=BareDataCategory.TEST
+            )
+        for i in range(3):
+            self.playground.create_bare_data_item(
+                self.trixie,
+                f"log{i}",
+                category=BareDataCategory.PACKAGE_BUILD_LOG,
+            )
+        for i in range(4):
+            item = self.playground.create_bare_data_item(
+                self.trixie, f"test_deleted_{i}", category=BareDataCategory.TEST
+            )
+            self.trixie.manager.remove_item(item)
+        for i in range(5):
+            item = self.playground.create_bare_data_item(
+                self.trixie,
+                f"log_deleted_{i}",
+                category=BareDataCategory.PACKAGE_BUILD_LOG,
+            )
+            self.trixie.manager.remove_item(item)
+
+        response = self.client.get(self.trixie.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        stats = self.assertHasElement(
+            tree, "//table[@id='stats-bare-data']/tbody"
+        )
+        contents = [
+            (
+                self.get_node_text_normalized(tr.th),
+                self.get_node_text_normalized(tr.td[0]),
+                self.get_node_text_normalized(tr.td[1]),
+            )
+            for tr in stats.tr
+        ]
+        self.assertEqual(
+            contents,
+            [
+                ('debian:package-build-log', '3', '5'),
+                ('debusine:test', '2', '4'),
+            ],
+        )
+        self.assertEqual(
+            stats.tr[0].th.a.get("href"),
+            reverse(
+                "workspaces:collections:search",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                    "cname": self.trixie.name,
+                    "ccat": self.trixie.category,
+                },
+            )
+            + "?category="
+            + BareDataCategory.PACKAGE_BUILD_LOG,
+        )
+        self.assertEqual(
+            stats.tr[1].th.a.get("href"),
+            reverse(
+                "workspaces:collections:search",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                    "cname": self.trixie.name,
+                    "ccat": self.trixie.category,
+                },
+            )
+            + "?category="
+            + BareDataCategory.TEST,
+        )
 
 
 class CollectionSearchViewTests(CollectionViewsTestsBase):
@@ -547,11 +642,15 @@ class CollectionItemDetailViewTests(CollectionViewsTestsBase):
             variables={"component": "main", "section": "shlibs"},
         )
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = CollectionItemDetailView()
         view.object = self.item
-        self.assertEqual(view.get_title(), self.item.name)
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
+        self.assertEqual(place.title, self.item.name)
+        self.assertEqual(place.url, self.item.get_absolute_url())
+        self.assertIsNone(place.icon)
+        self.assertIsNone(place.icon_title)
 
     def test_permissions(self) -> None:
         """Test permissions on the collection list view."""

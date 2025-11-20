@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the DebianEnvironmentsManager."""
-import datetime
+import datetime as dt
 
 from django.utils import timezone
 
@@ -18,6 +18,7 @@ from debusine.server.collections import (
     DebianEnvironmentsManager,
     ItemAdditionError,
 )
+from debusine.tasks.models import BackendType
 from debusine.test.django import TestCase
 
 
@@ -147,7 +148,7 @@ class DebianEnvironmentsManagerTests(TestCase):
         )
 
         collection_item = self.manager.add_artifact(
-            artifact, user=self.user, variables={"backend": "unshare"}
+            artifact, user=self.user, variables={"backend": BackendType.UNSHARE}
         )
 
         collection_item.refresh_from_db()
@@ -159,7 +160,7 @@ class DebianEnvironmentsManagerTests(TestCase):
                 "codename": "bookworm",
                 "architecture": "amd64",
                 "variant": None,
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
             },
         )
 
@@ -244,7 +245,7 @@ class DebianEnvironmentsManagerTests(TestCase):
         self.assertEqual(collection_item.artifact, artifact)
 
         self.assertEqual(collection_item.removed_by_user, self.user)
-        self.assertIsInstance(collection_item.removed_at, datetime.datetime)
+        self.assertIsInstance(collection_item.removed_at, dt.datetime)
 
     def test_lookup_not_enough_colons_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: unexpected number of colons."""
@@ -282,7 +283,7 @@ class DebianEnvironmentsManagerTests(TestCase):
         item_2 = self.manager.add_artifact(
             artifact_2,
             user=self.user,
-            variables={"variant": "buildd", "backend": "unshare"},
+            variables={"variant": "buildd", "backend": BackendType.UNSHARE},
         )
 
         artifact_3, _ = self.playground.create_artifact(

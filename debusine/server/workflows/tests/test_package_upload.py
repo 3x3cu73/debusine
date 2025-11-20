@@ -13,6 +13,8 @@ from collections.abc import Sequence
 from typing import Any
 from unittest.mock import call, patch
 
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -46,15 +48,15 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
     LookupMultiple,
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 
 
-class PackageUploadWorkflowTests(TestCase):
+class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
     """Unit tests for :py:class:`PackageUploadWorkflow`."""
 
     def create_package_upload_workflow(
@@ -72,7 +74,7 @@ class PackageUploadWorkflowTests(TestCase):
         wr = self.playground.create_workflow(
             task_name="package_upload", task_data=task_data, validate=validate
         )
-        return PackageUploadWorkflow(wr)
+        return self.get_workflow(wr)
 
     def create_source_package(self, *, name: str = "hello") -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
@@ -148,23 +150,25 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_create_orchestrator(self) -> None:
         """A PackageUploadWorkflow can be instantiated."""
-        source_artifact = self.create_source_package().id
-        binary_artifacts = ["internal@collections/name:build-arm64"]
+        source_artifact, [binary_artifact] = (
+            self.create_source_binary_artifacts(["arm64"])
+        )
         target_distribution = "debian:bookworm"
 
         w = self.create_package_upload_workflow(
             extra_task_data={
-                "source_artifact": source_artifact,
-                "binary_artifacts": binary_artifacts,
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [binary_artifact.id],
                 "target_distribution": target_distribution,
                 "vendor": "debian",
                 "codename": "bookworm",
             }
         )
 
-        self.assertEqual(w.data.source_artifact, source_artifact)
+        self.assertEqual(w.data.source_artifact, source_artifact.id)
         self.assertEqual(
-            w.data.binary_artifacts, LookupMultiple.parse_obj(binary_artifacts)
+            w.data.binary_artifacts,
+            LookupMultiple.parse_obj([binary_artifact.id]),
         )
 
         self.assertEqual(w.data.target_distribution, target_distribution)
@@ -181,9 +185,7 @@ class PackageUploadWorkflowTests(TestCase):
             template,
             task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
         )
-
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         return wr
 
@@ -241,14 +243,11 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             make_source,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": "package-upload-source",
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    name_template="package-upload-source",
+                )
             ],
         )
 
@@ -351,7 +350,7 @@ class PackageUploadWorkflowTests(TestCase):
         architectures = ("amd64", "i386")
         source = self.create_source_package()
         for architecture in architectures:
-            sbuild = parent.create_child(
+            sbuild = parent.create_child_worker(
                 task_name="sbuild",
                 task_data=SbuildData(
                     input=SbuildInput(source_artifact=source.id),
@@ -391,8 +390,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
             parent=parent,
         )
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         self.assertEqual(
             wr.children.filter(task_name="mergeuploads").count(), 1
@@ -463,7 +461,7 @@ class PackageUploadWorkflowTests(TestCase):
             name=f"build-{architectures[0]}",
             replace=True,
         )
-        orchestrate_workflow(wr)
+        self.assertTrue(orchestrate_workflow(wr))
 
         self.assertEqual(
             wr.children.filter(task_name="mergeuploads").count(), 1
@@ -522,14 +520,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    created_at=None,
+                    name_template=signed_name,
+                    variables=None,
+                )
             ],
         )
 
@@ -611,14 +608,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    created_at=None,
+                    name_template=signed_name,
+                    variables=None,
+                )
             ],
         )
 
@@ -679,14 +675,11 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             source_signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": source_signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    name_template=source_signed_name,
+                )
             ],
         )
 
@@ -712,14 +705,13 @@ class PackageUploadWorkflowTests(TestCase):
         self.assert_work_request_event_reactions(
             binary_signer,
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "artifact_filters": {"category": "debian:upload"},
-                    "collection": "internal@collections",
-                    "created_at": None,
-                    "name_template": binary_signed_name,
-                    "variables": None,
-                }
+                ActionUpdateCollectionWithArtifacts(
+                    artifact_filters={"category": "debian:upload"},
+                    collection="internal@collections",
+                    created_at=None,
+                    name_template=binary_signed_name,
+                    variables=None,
+                )
             ],
         )
 
@@ -828,7 +820,7 @@ class PackageUploadWorkflowTests(TestCase):
             "debusine.db.models.collections.CollectionItem._meta.ordering",
             ["-id"],
         ):
-            PackageUploadWorkflow(wr).populate()
+            self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
@@ -847,11 +839,13 @@ class PackageUploadWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PackageUploadWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello → sftp://example.org"
+            ),
         )
 
     def test_compute_dynamic_data_binary_artifacts(self) -> None:
@@ -874,22 +868,11 @@ class PackageUploadWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = PackageUploadWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="hello"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello → sftp://example.org"
+            ),
         )
-
-    def test_get_label(self) -> None:
-        """Test get_label()."""
-        source = self.create_source_package()
-        w = self.create_package_upload_workflow(
-            extra_task_data={
-                "source_artifact": source.id,
-                "target_distribution": "debian:bookworm",
-                "vendor": "debian",
-                "codename": "bookworm",
-            }
-        )
-        self.assertEqual(w.get_label(), "run package uploads")

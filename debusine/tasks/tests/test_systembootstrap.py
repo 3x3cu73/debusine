@@ -91,6 +91,16 @@ class SystemBootstrapTests(
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
 
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+        self.task_db = FakeTaskDatabase()
+
     def test_configure_task(self) -> None:
         """Ensure self.SAMPLE_TASK_DATA is valid."""
         self.configure_task(self.SAMPLE_TASK_DATA)
@@ -136,12 +146,11 @@ class SystemBootstrapTests(
             self.configure_task(task_data)
 
     def test_compute_dynamic_data(self) -> None:
-        task_database = FakeTaskDatabase()
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_database),
+            self.task.compute_dynamic_data(self.task_db),
             BaseDynamicTaskData(
                 subject="bookworm",
+                parameter_summary="bookworm (amd64-buildd)",
                 runtime_context="amd64:buildd:hello,python3",
                 configuration_context="amd64",
             ),
@@ -551,10 +560,6 @@ class SystemBootstrapTests(
         )
         with self.assertRaisesRegex(ValueError, msg):
             SystemBootstrap._list_components_for_suite(mirror_url, suite)
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "bootstrap a system tarball")
 
     def test_get_source_components_reads_first_source(self) -> None:
         sources = self.create_temporary_file(

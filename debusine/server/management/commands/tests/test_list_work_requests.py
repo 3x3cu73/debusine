@@ -9,7 +9,7 @@
 
 """Tests for the management command list_work_requests."""
 
-import datetime
+import datetime as dt
 from typing import ClassVar
 
 from django.utils import timezone
@@ -29,9 +29,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
-            task_name="sbuild"
-        )
+        cls.work_request = cls.playground.create_worker_task(task_name="noop")
 
     def test_list_work_requests_not_assigned(self) -> None:
         """Test a non-assigned work request output."""
@@ -50,7 +48,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
         )
         self.work_request.worker = worker
         self.work_request.created_at = timezone.now()
-        one_sec = datetime.timedelta(seconds=1)
+        one_sec = dt.timedelta(seconds=1)
         self.work_request.started_at = self.work_request.created_at + one_sec
         self.work_request.completed_at = self.work_request.started_at + one_sec
         self.work_request.result = WorkRequest.Results.SUCCESS

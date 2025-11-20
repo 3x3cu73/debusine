@@ -9,16 +9,18 @@
 
 """Infrastructure to create test scenarios in the database."""
 
+import base64
 import contextlib
+import datetime as dt
 import tempfile
 import textwrap
-import time
+import time as tm
 from collections.abc import Generator
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 from secrets import token_hex
 from typing import Any, Literal, TYPE_CHECKING, assert_never, overload
+from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -38,6 +40,7 @@ from debusine.artifacts.models import (
     DebusineSigningInput,
     DebusineSigningOutput,
     SigningResult,
+    TaskTypes,
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
@@ -73,6 +76,7 @@ from debusine.db.models import (
     Scope,
     Token,
     User,
+    WellKnownWorkflowTemplate,
     WorkRequest,
     Worker,
     WorkerPool,
@@ -300,7 +304,7 @@ class Playground(ArtifactPlayground):
         if roles:
             assert user and user.is_authenticated
             for role in roles:
-                name = f"test_assign_role_{role}_{time.monotonic_ns()}"
+                name = f"test_assign_role_{role}_{tm.monotonic_ns()}"
                 group = self.create_group_role(
                     resource, role, [user], name=name
                 )
@@ -470,23 +474,39 @@ class Playground(ArtifactPlayground):
         task_data: BaseWorkflowData | dict[str, Any] | None = None,
         *,
         parent: WorkRequest | None = None,
-        status: WorkRequest.Statuses | None = None,
         created_by: User | None = None,
-        validate: bool = True,
         workspace: Workspace | None = None,
+        validate: bool = True,
+        mark_pending: bool = True,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
     ) -> WorkRequest:
-        """Create a workflow."""
+        """
+        Create a workflow.
+
+        :param mark_running: if True call mark_running() method
+        :param mark_aborted: if True call mark_aborted() method
+        :param result: if not None call mark_completed(result)
+        """
         if created_by is None:
             created_by = self.get_default_user()
 
         if isinstance(task_name, WorkflowTemplate):
             template = task_name
         else:
-            workflow_template_name = f"{task_name}-template"
+            workflow_template_name = getattr(
+                WellKnownWorkflowTemplate,
+                task_name.upper(),
+                f"{task_name}-template",
+            )
+            templates = WorkflowTemplate.objects.filter(
+                name=workflow_template_name
+            )
+            if workspace is not None:
+                templates = templates.filter(workspace=workspace)
             try:
-                template = WorkflowTemplate.objects.get(
-                    name=workflow_template_name
-                )
+                template = templates.get()
             except WorkflowTemplate.DoesNotExist:
                 template = self.create_workflow_template(
                     name=workflow_template_name,
@@ -499,45 +519,275 @@ class Playground(ArtifactPlayground):
                 task_data, exclude_unset=True
             )
 
-        with context.local():
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(context.local())
             context.reset()
             context.set_scope(template.workspace.scope)
             context.set_user(created_by)
             template.workspace.set_current()
-            with context.disable_permission_checks():
-                return WorkRequest.objects.create_workflow(
-                    template=template,
-                    data=task_data or {},
-                    parent=parent,
-                    status=status,
-                    validate=validate,
+            stack.enter_context(context.disable_permission_checks())
+            if not validate:
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest._validate_workflow"
+                    )
                 )
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration"
+                    )
+                )
+            work_request = WorkRequest.objects.create_workflow(
+                template=template,
+                data=task_data or {},
+                parent=parent,
+                status=WorkRequest.Statuses.BLOCKED,
+            )
+            self.advance_work_request(
+                work_request,
+                mark_pending=mark_pending,
+                mark_running=mark_running,
+                mark_aborted=mark_aborted,
+                result=result,
+            )
+            return work_request
+
+    def assign_worker(
+        self,
+        work_request: WorkRequest,
+        worker: Worker | None = None,
+        validate: bool = True,
+    ) -> None:
+        """
+        Assign a worker to a WorkRequest.
+
+        :param worker: the worker to assign. If None, a new worker will be
+          created.
+        """
+        if worker is None:
+            match work_request.task_type:
+                case TaskTypes.WORKER:
+                    worker = self.create_worker()
+                case TaskTypes.SERVER:
+                    worker = self.create_worker(worker_type=WorkerType.CELERY)
+                case TaskTypes.SIGNING:
+                    worker = self.create_worker(worker_type=WorkerType.SIGNING)
+                case _:
+                    raise NotImplementedError(
+                        f"Cannot assign a worker to a {work_request.task_type}"
+                        " work request"
+                    )
+
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest.configure_for_worker"
+                    )
+                )
+            work_request.assign_worker(worker)
+
+    def advance_work_request(
+        self,
+        work_request: WorkRequest,
+        *,
+        mark_pending: bool = False,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
+        completed_at: dt.datetime | None = None,
+    ) -> None:
+        """
+        Postprocess a newly created WorkRequest.
+
+        :param mark_running: if True call mark_running() method
+        :param mark_aborted: if True call mark_aborted() method
+        :param result: if not None call mark_completed(result)
+        """
+        if mark_pending:
+            work_request.mark_pending()
+        if mark_running:
+            if work_request.status == WorkRequest.Statuses.BLOCKED:
+                work_request.mark_pending()
+            if (
+                work_request.task_type
+                in (TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING)
+                and work_request.worker is None
+            ):
+                self.assign_worker(work_request)
+            work_request.mark_running()
+        if mark_aborted:
+            work_request.mark_aborted()
+        if result is not None:
+            work_request.mark_completed(result)
+        if completed_at is not None:
+            work_request.completed_at = completed_at
+            work_request.save()
 
     @context.disable_permission_checks()
-    def create_work_request(
+    def create_worker_task(
         self,
+        mark_pending: bool = False,
         mark_running: bool = False,
-        assign_new_worker: bool = False,
+        mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
+        assign_new_worker: bool = False,
         expired: bool = False,
         workspace: Workspace | None = None,
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
         assign_contributor_role: bool = False,
+        completed_at: dt.datetime | None = None,
+        validate: bool = True,
+        worker: Worker | None = None,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         **kwargs: Any,
     ) -> WorkRequest:
         """
-        Return a new instance of WorkRequest.
+        Return a new instance of WorkRequest, for a worker task.
 
         :param mark_running: if True call mark_running() method
+        :param mark_aborted: if True call mark_aborted() method
         :param assign_new_worker: if True assign worker to the work request
         :param result: if not None call mark_completed(result)
         :param expired: True to create an expired work request
           (created_at: 1 year ago, expiration_delay: 1 day)
         :param assign_contributor_role: assign the ``CONTRIBUTOR`` role on
           the workspace to the creator of the work request
+        :param completed_at: if present, set completed_at after creation
         :param kwargs: use them when creating the WorkRequest model
         """
+        assert "task_type" not in kwargs
+        match status:
+            case WorkRequest.Statuses.ABORTED:
+                raise AssertionError(
+                    "use mark_aborted instead of status=ABORTED"
+                )
+            case WorkRequest.Statuses.COMPLETED:
+                raise AssertionError(
+                    "use mark_completed instead of status=COMPLETED"
+                )
+
+        # FileStore and Workspace are usually created by the migrations
+        # When using a TransactionTestCase with async methods
+        # the tests don't have access to the created FileStore / Workspace
+        # yet (need verification, but they seem to be in a non-committed
+        # transaction and the test code is in a different thread because
+        # of the implementation of database_sync_to_async
+        if workspace is None:
+            workspace = self.create_workspace(public=True)
+
+        defaults: dict[str, Any] = {
+            "task_name": task_name,
+            "workspace": workspace,
+            "task_data": task_data,
+            "status": status,
+        }
+        if "created_by" not in kwargs:
+            defaults["created_by"] = self.get_default_user()
+        if expired:
+            defaults.update(
+                created_at=timezone.now() - dt.timedelta(days=365),
+                expiration_delay=dt.timedelta(days=1),
+            )
+
+        defaults.update(kwargs)
+
+        created_at = defaults.pop("created_at", None)
+
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            work_request = WorkRequest.objects.create_worker(**defaults)
+
+        # created_at is set to now automatically by create via auto_now_add, so
+        # if a specific value was requested we need to set it after creation
+        if created_at is not None:
+            work_request.created_at = created_at
+            work_request.save()
+
+        if assign_contributor_role:
+            self.create_group_role(
+                work_request.workspace,
+                Workspace.Roles.CONTRIBUTOR,
+                users=[work_request.created_by],
+            )
+
+        assert not (worker and assign_new_worker)
+        if worker or assign_new_worker:
+            self.assign_worker(work_request, worker, validate=validate)
+
+        self.advance_work_request(
+            work_request,
+            mark_pending=mark_pending,
+            mark_running=mark_running,
+            mark_aborted=mark_aborted,
+            result=result,
+            completed_at=completed_at,
+        )
+
+        return work_request
+
+    @context.disable_permission_checks()
+    def create_server_task(
+        self,
+        task_name: str = "servernoop",
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+    ) -> WorkRequest:
+        """Return a new instance of WorkRequest, for a server task."""
+        return WorkRequest.objects.create_server(
+            task_name=task_name,
+            task_data=task_data,
+            created_by=self.get_default_user(),
+            workspace=self.create_workspace(public=True),
+            status=status,
+        )
+
+    @context.disable_permission_checks()
+    def create_internal_task(
+        self,
+        task_name: str = "noop",
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+        validate: bool = True,
+    ) -> WorkRequest:
+        """Return a new instance of WorkRequest, for an internal task."""
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+            return WorkRequest.objects.create_internal(
+                task_name=task_name,
+                workspace=self.create_workspace(public=True),
+                created_by=self.get_default_user(),
+                status=status,
+            )
+
+    @context.disable_permission_checks()
+    def create_signing_task(
+        self,
+        mark_running: bool = False,
+        workspace: Workspace | None = None,
+        task_name: str = "noop",
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        """
+        Return a new instance of WorkRequest, for a signing task.
+
+        :param mark_running: if True call mark_running() method
+        :param kwargs: use them when creating the WorkRequest model
+        """
+        assert "task_type" not in kwargs
+
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods
         # the tests don't have access to the created FileStore / Workspace
@@ -553,11 +803,6 @@ class Playground(ArtifactPlayground):
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
-        if expired:
-            defaults.update(
-                created_at=timezone.now() - timedelta(days=365),
-                expiration_delay=timedelta(days=1),
-            )
         if isinstance(task_data, BaseTaskData):
             defaults["task_data"] = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
@@ -567,35 +812,86 @@ class Playground(ArtifactPlayground):
 
         defaults.update(kwargs)
 
-        created_at = defaults.pop("created_at", None)
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration"
+                    )
+                )
+            work_request = WorkRequest.objects.create_signing(**defaults)
 
-        work_request = WorkRequest.objects.create(**defaults)
+        self.advance_work_request(
+            work_request,
+            mark_running=mark_running,
+        )
 
-        # created_at is set to now automatically by create via auto_now_add, so
-        # if a specific value was requested we need to set it after creation
-        if created_at is not None:
-            work_request.created_at = created_at
-            work_request.save()
+        return work_request
 
-        if assign_contributor_role:
-            self.create_group_role(
-                work_request.workspace,
-                Workspace.Roles.CONTRIBUTOR,
-                users=[work_request.created_by],
-            )
+    @context.disable_permission_checks()
+    def create_wait_task(
+        self,
+        *,
+        task_name: str = "noop",
+        task_data: BaseTaskData | dict[str, Any] | None = None,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
+        validate: bool = True,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        """
+        Return a new instance of WorkRequest, for a wait task.
 
-        if assign_new_worker:
-            work_request.assign_worker(self.create_worker())
+        :param mark_running: if True call mark_running() method
+        :param result: if not None call mark_completed(result)
+        :param kwargs: use them when creating the WorkRequest model
+        """
+        assert "task_type" not in kwargs
+        match status:
+            case WorkRequest.Statuses.ABORTED:
+                raise AssertionError(
+                    "use mark_aborted instead of status=ABORTED"
+                )
+            case WorkRequest.Statuses.COMPLETED:
+                raise AssertionError(
+                    "use mark_completed instead of status=COMPLETED"
+                )
 
-        if mark_running:
-            work_request.mark_running()
+        defaults: dict[str, Any] = {
+            "task_name": task_name,
+            "workspace": self.create_workspace(public=True),
+            "task_data": task_data,
+            "status": status,
+        }
+        if "created_by" not in kwargs:
+            defaults["created_by"] = self.get_default_user()
+        defaults.update(kwargs)
 
-        if result is not None:
-            work_request.mark_completed(result)
+        with contextlib.ExitStack() as stack:
+            if not validate:
+                stack.enter_context(
+                    mock.patch("debusine.db.models.WorkRequest.full_clean")
+                )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration"
+                    )
+                )
+            work_request = WorkRequest.objects.create_wait(**defaults)
 
-        if completed_at := kwargs.get("completed_at"):
-            work_request.completed_at = completed_at
-            work_request.save()
+        self.advance_work_request(
+            work_request,
+            mark_running=mark_running,
+            mark_aborted=mark_aborted,
+            result=result,
+        )
 
         return work_request
 
@@ -613,7 +909,7 @@ class Playground(ArtifactPlayground):
             worker = Worker.objects.filter(
                 worker_type=worker_type,
                 worker_pool=worker_pool,
-            ).latest("registered_at")
+            ).latest("registered_at", "id")
         else:
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
@@ -805,7 +1101,7 @@ class Playground(ArtifactPlayground):
             workspace=workspace,
             data=raw_data,
             expiration_delay=(
-                timedelta(expiration_delay)
+                dt.timedelta(expiration_delay)
                 if expiration_delay is not None
                 else None
             ),
@@ -892,7 +1188,7 @@ class Playground(ArtifactPlayground):
 
         return FileUpload.objects.create(
             file_in_artifact=file_in_artifact,
-            path=f"temp_file_{time.monotonic_ns()}",
+            path=f"temp_file_{tm.monotonic_ns()}",
         )
 
     @context.disable_permission_checks()
@@ -940,12 +1236,37 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
 
+    def create_minimal_source_package_artifact(
+        self,
+        name: str = "hello",
+        version: str = "1.0-1",
+        *,
+        paths: list[str] | dict[str, bytes] | None = None,
+        create_files: bool = False,
+    ) -> Artifact:
+        """Create a minimal `debian:source-package` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={
+                "name": name,
+                "version": version,
+                "type": "dpkg",
+                "dsc_fields": {},
+            },
+            paths=paths,
+            create_files=create_files,
+        )
+        return artifact
+
     def create_minimal_binary_packages_artifact(
         self,
         srcpkg_name: str = "hello",
         srcpkg_version: str = "1.0-1",
         version: str = "1.0-1",
         architecture: str = "all",
+        *,
+        paths: list[str] | dict[str, bytes] | None = None,
+        create_files: bool = False,
     ) -> Artifact:
         """Create a minimal `debian:binary-packages` artifact."""
         artifact, _ = self.create_artifact(
@@ -957,6 +1278,8 @@ class Playground(ArtifactPlayground):
                 "architecture": architecture,
                 "packages": [],
             },
+            paths=paths,
+            create_files=create_files,
         )
         return artifact
 
@@ -967,6 +1290,9 @@ class Playground(ArtifactPlayground):
         package: str = "hello",
         version: str = "1.0-1",
         architecture: str = "all",
+        *,
+        paths: list[str] | dict[str, bytes] | None = None,
+        create_files: bool = False,
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
         artifact, _ = self.create_artifact(
@@ -981,6 +1307,8 @@ class Playground(ArtifactPlayground):
                 },
                 "deb_control_files": [],
             },
+            paths=paths,
+            create_files=create_files,
         )
         return artifact
 
@@ -988,12 +1316,15 @@ class Playground(ArtifactPlayground):
     def create_upload_artifacts(
         self,
         *,
+        source: Literal[True] = True,
         src_name: str = ...,
         version: str = ...,
-        source: Literal[True] = True,
+        src_architectures: set[str] | None = ...,
         binary: Literal[False],
         binaries: list[str] | None = ...,
         bin_architecture: str = ...,
+        section: str = ...,
+        priority: str = ...,
         workspace: Workspace | None = ...,
         work_request: WorkRequest | None = None,
         created_by: User | None = ...,
@@ -1004,12 +1335,15 @@ class Playground(ArtifactPlayground):
     def create_upload_artifacts(
         self,
         *,
+        source: Literal[False],
         src_name: str = ...,
         version: str = ...,
-        source: Literal[False],
+        src_architectures: set[str] | None = ...,
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
         bin_architecture: str = ...,
+        section: str = ...,
+        priority: str = ...,
         workspace: Workspace | None = ...,
         work_request: WorkRequest | None = None,
         created_by: User | None = ...,
@@ -1020,12 +1354,15 @@ class Playground(ArtifactPlayground):
     def create_upload_artifacts(
         self,
         *,
+        source: Literal[True] = True,
         src_name: str = ...,
         version: str = ...,
-        source: Literal[True] = True,
+        src_architectures: set[str] | None = ...,
         binary: Literal[True] = True,
         binaries: list[str] | None = ...,
         bin_architecture: str = ...,
+        section: str = ...,
+        priority: str = ...,
         workspace: Workspace | None = ...,
         work_request: WorkRequest | None = None,
         created_by: User | None = ...,
@@ -1036,12 +1373,15 @@ class Playground(ArtifactPlayground):
     def create_upload_artifacts(
         self,
         *,
+        source: bool = True,
         src_name: str = "hello",
         version: str = "1.0-1",
-        source: bool = True,
+        src_architectures: set[str] | None = None,
         binary: bool = True,
         binaries: list[str] | None = None,
         bin_architecture: str = "all",
+        section: str = "unknown",
+        priority: str = "optional",
         workspace: Workspace | None = None,
         work_request: WorkRequest | None = None,
         created_by: User | None = None,
@@ -1059,12 +1399,15 @@ class Playground(ArtifactPlayground):
             workdir = Path(tempdir)
             upload = self.create_upload(
                 workdir,
+                source=source,
                 src_name=src_name,
                 version=version,
-                source=source,
+                src_architectures=src_architectures,
                 binary=binary,
                 binaries=binaries,
                 bin_architecture=bin_architecture,
+                section=section,
+                priority=priority,
             )
             local_artifacts["upload"] = [upload]
             if source:
@@ -1223,7 +1566,7 @@ class Playground(ArtifactPlayground):
 
     def create_signing_key_asset(
         self,
-        purpose: KeyPurpose = KeyPurpose.OPENPGP,
+        purpose: KeyPurpose = KeyPurpose.OPENPGP_UPLOAD,
         fingerprint: str | None = None,
         public_key: str | None = None,
         description: str | None = "Test Key",
@@ -1255,7 +1598,7 @@ class Playground(ArtifactPlayground):
             data=SigningKeyData(
                 purpose=purpose,
                 fingerprint=fingerprint,
-                public_key=public_key,
+                public_key=base64.b64encode(public_key.encode()).decode(),
                 description=description,
             ),
             workspace=workspace,
@@ -1410,7 +1753,7 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
         if variables is None:
-            variables = {"backend": "unshare", "variant": variant}
+            variables = {"backend": BackendType.UNSHARE, "variant": variant}
 
         try:
             return CollectionItem.objects.active().get(
@@ -1451,7 +1794,7 @@ class Playground(ArtifactPlayground):
             ],
         )
         if workflow:
-            return workflow.create_child(
+            return workflow.create_child_worker(
                 task_name="sbuild",
                 task_data=task_data,
                 workflow_data=WorkRequestWorkflowData(
@@ -1464,7 +1807,7 @@ class Playground(ArtifactPlayground):
                 "For an Sbuild task (not workflow): host_architecture must "
                 "be a real architecture (e.g. amd64)"
             )
-            return self.create_work_request(
+            return self.create_worker_task(
                 task_name="sbuild",
                 task_data=task_data,
                 workspace=workspace or self.get_default_workspace(),
@@ -1503,7 +1846,8 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
-        work_request.mark_pending()
+        if work_request.status == WorkRequest.Statuses.BLOCKED:
+            work_request.mark_pending()
         if worker is None:
             worker = self.create_worker()
 

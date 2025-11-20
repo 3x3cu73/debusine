@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianSourcePackage,
+    get_source_package_name,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
@@ -64,8 +65,10 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
+        :parameter_summary: name of debian suite: old_version → new_version
         """
         new_source_data = workflow_utils.source_package_data(self)
+        new_source_package_name = get_source_package_name(new_source_data)
         version_new = new_source_data.version
 
         debian_suite = lookup_single(
@@ -76,7 +79,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         ).collection
 
         original_source_package = debian_suite.manager.lookup(
-            f"source:{new_source_data.name}"
+            f"source:{new_source_package_name}"
         )
 
         version_original = None
@@ -91,7 +94,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             original_binary_packages = (
                 self._get_binary_packages_from_source_package(
                     debian_suite=self.data.original,
-                    source_package_name=new_source_data.name,
+                    source_package_name=new_source_package_name,
                 )
             )
 
@@ -114,7 +117,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             parameter_summary = f"{debian_suite.name}: missing → {version_new}"
 
         return BaseDynamicTaskData(
-            subject=new_source_data.name,
+            subject=new_source_package_name,
             parameter_summary=parameter_summary,
         )
 
@@ -157,7 +160,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         )
         new_binaries_arch_lookup = self._get_new_packages_by_name_arch()
 
-        for arch in self._get_architectures(new_binaries_arch_lookup):
+        for arch in sorted(self._get_architectures(new_binaries_arch_lookup)):
             self._populate_binary_for_arch(
                 architecture=arch,
                 orig_map=original_binaries_arch_lookup,
@@ -175,11 +178,11 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> None:
-        new_relevants = {
-            arch_lookup[architecture]
-            for arch_lookup in new_map.values()
-            if architecture in arch_lookup
-        }
+        new_relevants = set()
+        for arch_lookup in new_map.values():
+            for arch in (architecture, Architecture("all")):
+                if arch in arch_lookup:
+                    new_relevants.add(arch_lookup[arch])
 
         original_relevants: list[LookupSingle] = []
         for old_pkg_name, old_arch_map in orig_map.items():
@@ -347,13 +350,11 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         self,
     ) -> PackageArchLookupMap:
         """Return mapping of new binary packages by name and arch."""
-        workflow_root = self.work_request.get_workflow_root()
-
         new_binary_results = lookup_multiple(
             self.data.binary_artifacts,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=workflow_root,
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
         packages_by_name_arch: defaultdict[
@@ -371,7 +372,8 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                     for pkg_name, arch in self._package_arch_pairs(result):
                         packages_by_name_arch[pkg_name][arch] = (
                             reconstruct_lookup(
-                                result, workflow_root=workflow_root
+                                result,
+                                workflow_root=self.work_request.workflow_root,
                             )
                         )
 
@@ -419,7 +421,11 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> WorkRequest:
-        wr = self.work_request_ensure_child(
+        new = workflow_utils.locate_debian_source_package_lookup(
+            self, "source_artifact", new
+        )
+
+        wr = self.work_request_ensure_child_worker(
             task_name="debdiff",
             task_data=DebDiffData(
                 input=DebDiffInput(
@@ -449,7 +455,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> WorkRequest:
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="debdiff",
             task_data=DebDiffData(
                 input=DebDiffInput(

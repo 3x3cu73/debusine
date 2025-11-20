@@ -22,4 +22,3 @@ Development blueprints
     roles-permissions-on-groups
     page-title-refactoring
     more-flexible-workflow-templates
-    sign-repository-indexes

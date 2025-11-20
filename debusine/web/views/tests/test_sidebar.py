@@ -169,7 +169,7 @@ class TestSidebar(TestCase):
         self.assertEqual(
             el.value,
             '<span class="badge text-bg-primary">Completed</span>'
-            ' <span class="badge text-bg-light">Skipped</span>',
+            ' <span class="badge text-bg-secondary">Skipped</span>',
         )
 
         # This case does not make sense but it must be rendered somewhat

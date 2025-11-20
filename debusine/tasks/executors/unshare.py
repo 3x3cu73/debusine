@@ -32,9 +32,10 @@ from debusine.tasks.executors.base import (
     InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.models import BackendType
 
 
-class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
+class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
     """Support the unshare(1) executor."""
 
     system_image: ArtifactResponse
@@ -57,7 +58,10 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
     @classmethod
     def available(cls) -> bool:
         """Determine whether this executor is available for operation."""
-        return utils.is_command_available(UnshareInstance.unshare_command)
+        return all(
+            utils.is_command_available(cmd)
+            for cmd in (UnshareInstance.unshare_command, "ip")
+        )
 
     def download_image(self) -> str:
         """
@@ -383,5 +387,15 @@ class UnshareInstance(InstanceInterface):
 
         if "stdout" not in kwargs:
             extra_kwargs["stdout"] = subprocess.PIPE
+
+        if kwargs.get("env") is None:
+            # Run commands in a pristine environment by default
+            kwargs["env"] = {}
+
+        # Include split-/usr paths to support older releases (< bookworm)
+        kwargs["env"].setdefault(
+            "PATH",
+            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        )
 
         return subprocess.run(cmd, **kwargs, **extra_kwargs)

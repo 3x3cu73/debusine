@@ -10,6 +10,7 @@
 """Helper mixin for the integration tests."""
 
 import os
+import socket
 import subprocess
 import tempfile
 from collections.abc import Generator
@@ -23,9 +24,11 @@ import yaml
 from debian.deb822 import Deb822
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.tasks.models import BackendType
 from debusine.test import TestCase
 from utils.client import Client
+from utils.server import DebusineServer
 
 
 class IntegrationTestHelpersMixin(TestCase):
@@ -50,8 +53,11 @@ class IntegrationTestHelpersMixin(TestCase):
         cls,
         suite_name: str,
         url: str = "https://deb.debian.org/debian",
-        signed_by: str = "/usr/share/keyrings/debian-archive-keyring.gpg",
+        signed_by: (
+            str | None
+        ) = "/usr/share/keyrings/debian-archive-keyring.gpg",
         architectures: list[str] | None = None,
+        trusted: bool = False,
     ) -> Generator[Path, None, None]:
         """Fetch APT indexes for a suite."""
         if architectures is None:
@@ -75,19 +81,22 @@ class IntegrationTestHelpersMixin(TestCase):
                     """
                 )
             )
-            if "\n" in signed_by:
-                # A multi-line Signed-By is an embedded public key.
-                signed_by = "\n" + "\n".join(
-                    f" {line}" if line else " ."
-                    for line in signed_by.splitlines()
-                )
             source = {
                 "Types": "deb deb-src",
                 "URIs": url,
                 "Suites": suite_name,
                 "Components": "main",
-                "Signed-By": signed_by,
             }
+            if signed_by is not None:
+                if "\n" in signed_by:
+                    # A multi-line Signed-By is an embedded public key.
+                    signed_by = "\n" + "\n".join(
+                        f" {line}" if line else " ."
+                        for line in signed_by.splitlines()
+                    )
+                source["Signed-By"] = signed_by
+            if trusted:
+                source["Trusted"] = "yes"
             (apt_path / "etc/apt/sources.list.d/test.sources").write_text(
                 str(Deb822(source))
             )
@@ -163,7 +172,7 @@ class IntegrationTestHelpersMixin(TestCase):
                 [dsc_file] = [
                     file for file in files if file.name.endswith(".dsc")
                 ]
-                version = dsc_file.name.split("_")[1]
+                version = dsc_file.name.removesuffix(".dsc").split("_")[1]
                 src_artifact = SourcePackage.create(
                     name=package_name, version=version, files=files
                 )
@@ -285,7 +294,7 @@ class IntegrationTestHelpersMixin(TestCase):
 
     @staticmethod
     def create_system_images_mmdebstrap(
-        suites: list[str], backend: str = "unshare"
+        suites: list[str], backend: str = BackendType.UNSHARE
     ) -> None:
         """
         Create debian:system-image artifacts and add them to a collection.
@@ -317,9 +326,10 @@ class IntegrationTestHelpersMixin(TestCase):
         }
 
         workflow_template_result = Client.execute_command(
-            "create-workflow-template",
-            f"mmdebstrap-environment-{'-'.join(suites)}",
+            "workflow-template",
+            "create",
             "update_environments",
+            f"mmdebstrap-environment-{'-'.join(suites)}",
             stdin=yaml.safe_dump(template_data),
         )
         assert workflow_template_result.returncode == 0
@@ -334,3 +344,50 @@ class IntegrationTestHelpersMixin(TestCase):
         assert Client.wait_for_work_request_completed(
             workflow_id, "success", timeout=1800 * len(suites)
         )
+
+    def create_suite(
+        self, suite_name: str, data: dict[str, Any] | None = None
+    ) -> None:
+        """Create a suite collection."""
+        result = DebusineServer.execute_command(
+            "create_collection",
+            suite_name,
+            CollectionCategory.SUITE,
+            stdin=yaml.safe_dump(data or {}),
+        )
+        self.assertEqual(result.returncode, 0)
+
+    def add_suite_to_archive(self, suite_name: str) -> None:
+        """Add a suite to our workspace's archive."""
+        # TODO: We don't have a sensible command to do this yet.
+        result = DebusineServer.execute_command(
+            "shell",
+            "-c",
+            dedent(
+                f"""\
+                from debusine.artifacts.models import *
+                from debusine.db.models import *
+
+                user = User.objects.get(username="test-user")
+                workspace = default_workspace()
+                archive = workspace.get_singleton_collection(
+                    user=user, category=CollectionCategory.ARCHIVE
+                )
+                suite = workspace.get_collection(
+                    user=user,
+                    category=CollectionCategory.SUITE,
+                    name={suite_name!r},
+                )
+                archive.manager.add_collection(suite, user=user)
+                """
+            ),
+        )
+        self.assertEqual(result.returncode, 0)
+
+    def get_archive_signing_key(self) -> str:
+        """Get the signing key for our workspace's archive."""
+        response = requests.get(
+            f"http://deb.{socket.getfqdn()}/debusine/System/signing-keys.asc"
+        )
+        response.raise_for_status()
+        return response.text

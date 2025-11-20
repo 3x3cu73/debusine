@@ -70,9 +70,9 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(h1, "Welcome to Debusine!")
 
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, "Debusine - Homepage")
+        self.assertTextContentEqual(title, "Debusine - Welcome to Debusine!")
 
-        self.assertNavCommonElements(tree, is_homepage=True)
+        self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
 
         self.assertHasElement(tree, self.xpath_scope_workspace_list)
@@ -89,7 +89,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertResponseHTML(response)
 
-        self.assertNavCommonElements(tree, is_homepage=True)
+        self.assertNavCommonElements(tree)
         self.assertNavHasUser(tree, self.scenario.user)
 
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
@@ -221,7 +221,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         with self.custom_template("web/homepage.html") as template:
             template.write_text(
                 "{% extends 'web/homepage.html' %}"
-                "{% block introduction %}"
+                "{% block pagetitle %}"
                 "<h1>Welcome to a custom Debusine</h1>"
                 "{% endblock %}"
             )
@@ -456,3 +456,74 @@ class LegacyRedirectTests(TestCase):
                         status_code=status.HTTP_301_MOVED_PERMANENTLY,
                         fetch_redirect_response=False,
                     )
+
+
+class ToastViewTests(ViewTestMixin, TestCase):
+    """Tests for the :py:class:`ToastView` class."""
+
+    title = "Test showing django messages"
+
+    def get(
+        self, type_arg: str | None = None
+    ) -> list[messages.storage.base.Message]:
+        data: dict[str, Any] = {}
+        if type_arg is not None:
+            data["type"] = type_arg
+        response = self.client.get(reverse("test-toasts"), data)
+        self.assertResponseHTML(response)
+        return list(messages.get_messages(response.wsgi_request))
+
+    def test_types(self) -> None:
+        for type_arg, expected_levels in (
+            (None, []),
+            ("debug", []),
+            ("info", ["info"]),
+            ("success", ["success"]),
+            ("warning", ["warning"]),
+            ("error", ["error"]),
+            ("invalid", ["error"]),
+        ):
+            with self.subTest(type_arg=type_arg):
+                msgs = self.get(type_arg)
+                self.assertEqual([m.level_tag for m in msgs], expected_levels)
+
+
+class ThemeSelectionViewTests(ViewTestMixin, TestCase):
+    """Tests for the :py:class:`ThemeSelectionView` class."""
+
+    def test_get(self) -> None:
+        response = self.client.get(reverse("theme-selection"))
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+    def test_set(self) -> None:
+        for value in ("light", "dark", "foo"):
+            with self.subTest(value=value):
+                response = self.client.post(
+                    reverse("theme-selection"), data={"theme": value}
+                )
+                self.assertRedirects(response, reverse("homepage:homepage"))
+                self.assertEqual(self.client.cookies["theme"].value, value)
+
+    def test_set_auto(self) -> None:
+        response = self.client.post(
+            reverse("theme-selection"), data={"theme": "foo"}
+        )
+        self.assertRedirects(response, reverse("homepage:homepage"))
+        self.assertEqual(self.client.cookies["theme"].value, "foo")
+        response = self.client.post(
+            reverse("theme-selection"), data={"theme": "auto"}
+        )
+        self.assertRedirects(response, reverse("homepage:homepage"))
+        self.assertEqual(self.client.cookies["theme"].value, "")
+
+    def test_set_redirect(self) -> None:
+        response = self.client.post(
+            reverse("theme-selection"),
+            data={"theme": "foo", "next": "http://example.org"},
+        )
+        self.assertRedirects(
+            response, "http://example.org", fetch_redirect_response=False
+        )
+        self.assertEqual(self.client.cookies["theme"].value, "foo")

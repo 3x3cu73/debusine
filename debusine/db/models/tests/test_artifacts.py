@@ -9,13 +9,14 @@
 
 """Unit tests for the models."""
 
-from datetime import timedelta
+import datetime as dt
 from pathlib import Path
 
 import django.db.utils
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
@@ -53,7 +54,7 @@ class ArtifactManagerTests(TestCase):
         paths[0].write_text("1\n")
         paths[1].write_text("2\n")
         local_artifact = WorkRequestDebugLogs.create(files=paths)
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         with context.disable_permission_checks():
             artifact = Artifact.objects.create_from_local_artifact(
@@ -81,16 +82,16 @@ class ArtifactManagerTests(TestCase):
         """not_expired() return only the not expired artifacts."""
         artifact_1 = Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
         artifact_2 = Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
         artifact_3 = Artifact.objects.create(
-            workspace=self.scenario.workspace, expiration_delay=timedelta(0)
+            workspace=self.scenario.workspace, expiration_delay=dt.timedelta(0)
         )
 
         self.assertQuerySetEqual(
@@ -104,17 +105,17 @@ class ArtifactManagerTests(TestCase):
         """expired() return only the expired artifacts."""
         artifact_1 = Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
-        artifact_1.created_at = timezone.now() - timedelta(days=2)
+        artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
 
         Artifact.objects.create(
             workspace=self.scenario.workspace,
-            expiration_delay=timedelta(days=1),
+            expiration_delay=dt.timedelta(days=1),
         )
         Artifact.objects.create(
-            workspace=self.scenario.workspace, expiration_delay=timedelta(0)
+            workspace=self.scenario.workspace, expiration_delay=dt.timedelta(0)
         )
 
         self.assertQuerySetEqual(
@@ -238,28 +239,28 @@ class ArtifactTests(TestCase):
         """Test Artifact.expired() method."""
         artifact = Artifact()
 
-        artifact.created_at = timezone.now() - timedelta(days=2)
-        artifact.expiration_delay = timedelta(days=1)
+        artifact.created_at = timezone.now() - dt.timedelta(days=2)
+        artifact.expiration_delay = dt.timedelta(days=1)
         self.assertTrue(artifact.expired(timezone.now()))
 
-        artifact.expiration_delay = timedelta(0)
+        artifact.expiration_delay = dt.timedelta(0)
         self.assertFalse(artifact.expired(timezone.now()))
 
         artifact.created_at = timezone.now()
-        artifact.expiration_delay = timedelta(days=1)
+        artifact.expiration_delay = dt.timedelta(days=1)
         self.assertFalse(artifact.expired(timezone.now()))
 
     @context.disable_permission_checks()
     def test_default_expiration(self) -> None:
         """Test workspace's default_expiration_delay."""
         self.assertEqual(
-            self.scenario.workspace.default_expiration_delay, timedelta(0)
+            self.scenario.workspace.default_expiration_delay, dt.timedelta(0)
         )
         artifact = Artifact.objects.create(workspace=self.scenario.workspace)
         self.assertIsNone(artifact.expiration_delay)
 
         expiring_ws = self.playground.create_workspace(name="test")
-        expiring_ws.default_expiration_delay = timedelta(days=7)
+        expiring_ws.default_expiration_delay = dt.timedelta(days=7)
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
         delta = expiring_ws.default_expiration_delay
@@ -278,6 +279,14 @@ class ArtifactTests(TestCase):
             f"Category: {artifact.category} "
             f"Workspace: {artifact.workspace.id}",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.artifacts import ArtifactUI
+
+        artifact, _ = self.playground.create_artifact()
+        request = RequestFactory().get("/")
+        ui = artifact.ui(request)
+        self.assertIsInstance(ui, ArtifactUI)
 
     @context.disable_permission_checks()
     def test_get_absolute_url(self) -> None:
@@ -476,6 +485,14 @@ class FileInArtifactTests(TestCase):
             f"Path: {file_in_artifact.path} "
             f"File: {file_in_artifact.file.id}",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.artifacts import FileInArtifactUI
+
+        file_in_artifact = self.create_file_in_artifact()
+        request = RequestFactory().get("/")
+        ui = file_in_artifact.ui(request)
+        self.assertIsInstance(ui, FileInArtifactUI)
 
     def test_get_absolute_url(self) -> None:
         """Test FileInArtifact.get_absolute_url."""

@@ -9,10 +9,10 @@
 
 """Tests for scheduler."""
 
+import datetime as dt
 import inspect
 import logging
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any, TYPE_CHECKING
 from unittest import mock
 
@@ -30,18 +30,16 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
-    TaskTypes,
 )
 from debusine.assets import KeyPurpose
 from debusine.db.models import (
-    Collection,
     CollectionItem,
     TaskDatabase,
     Token,
     WorkRequest,
     Worker,
-    default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
@@ -52,20 +50,25 @@ from debusine.server.scheduler import (
 )
 from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
-from debusine.server.tasks.wait.models import DelayData
+from debusine.server.tasks.wait.models import ConfirmData, DelayData
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
+    BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    Confirmation,
     EventReactions,
     LintianData,
     LintianInput,
     LookupSingle,
     OutputData,
     OutputDataError,
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildInput,
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo
@@ -96,17 +99,16 @@ class FakeTaskDatabase(FakeTaskDatabaseBase, TaskDatabase):
 class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
-    SAMPLE_TASK_DATA = {
-        "input": {
-            "source_artifact": 10,
-        },
-        "environment": "debian/match:codename=sid",
-        "host_architecture": "amd64",
-        "build_components": [
-            "any",
-            "all",
+    SAMPLE_TASK_DATA = SbuildData(
+        input=SbuildInput(source_artifact=10),
+        environment="debian/match:codename=sid",
+        host_architecture="amd64",
+        build_components=[
+            SbuildBuildComponent("any"),
+            SbuildBuildComponent.ANY,
+            SbuildBuildComponent.ALL,
         ],
-    }
+    )
 
     single_lookups: dict[
         tuple[LookupSingle, CollectionCategory | None], ArtifactInfo
@@ -157,16 +159,18 @@ class SchedulerTestCase(PlaygroundTestCase):
         token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token=token)
 
-        worker.dynamic_metadata = {
-            "system:worker_type": worker_type,
-            "system:host_architecture": "amd64",
-            "system:architectures": ["amd64"],
-            "sbuild:version": Sbuild.TASK_VERSION,
-            "sbuild:available": True,
-            "executor:unshare:available": True,
-        }
-
         worker.mark_connected()
+
+        worker.set_dynamic_metadata(
+            {
+                "system:worker_type": worker_type,
+                "system:host_architecture": "amd64",
+                "system:architectures": ["amd64"],
+                "sbuild:version": Sbuild.TASK_VERSION,
+                "sbuild:available": True,
+                "executor:unshare:available": True,
+            }
+        )
 
         return worker
 
@@ -174,13 +178,11 @@ class SchedulerTestCase(PlaygroundTestCase):
         self, assign_to: Worker | None = None
     ) -> WorkRequest:
         """Create and return a WorkRequest."""
-        work_request = self.playground.create_work_request(task_name='sbuild')
-        work_request.task_data = dict(self.SAMPLE_TASK_DATA)
-        work_request.save()
-
+        work_request = self.playground.create_worker_task(
+            task_name='sbuild', task_data=self.SAMPLE_TASK_DATA
+        )
         if assign_to:
             work_request.assign_worker(assign_to)
-
         return work_request
 
     def set_tasks_allowlist(self, allowlist: list[str]) -> None:
@@ -194,6 +196,18 @@ class SchedulerTestCase(PlaygroundTestCase):
         assert hasattr(self, "worker")
         self.worker.static_metadata["tasks_denylist"] = denylist
         self.worker.save()
+
+    def create_wait_delay_task(
+        self,
+        delay_offset: dt.timedelta,
+    ) -> WorkRequest:
+        """Create a Wait/Delay task in a workflow."""
+        parent = self.playground.create_workflow(mark_running=True)
+        return parent.create_child_wait(
+            task_name="delay",
+            task_data=DelayData(delay_until=timezone.now() + delay_offset),
+            workflow_data=WorkRequestWorkflowData(needs_input=False),
+        )
 
 
 class SchedulerTests(SchedulerTestCase, TestCase):
@@ -216,16 +230,12 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     def test_only_unhandled_work_requests_available(self) -> None:
         """schedule() returns nothing when no work request is available."""
         self._create_worker(enabled=True)
-        user = self.playground.get_default_user()
         WorkRequest.objects.all().delete()
 
-        WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
+        self.playground.create_internal_task(
             status=WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.INTERNAL,
             task_name="unhandled",
-            task_data={},
+            validate=False,
         )
 
         self.assertEqual(schedule(), [])
@@ -234,9 +244,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         """schedule() marks pending synchronization points as completed."""
         WorkRequest.objects.all().delete()
 
-        parent = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
+        parent = self.playground.create_workflow(mark_running=True)
 
         pending = [
             WorkRequest.objects.create_synchronization_point(
@@ -250,8 +258,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         WorkRequest.objects.create_synchronization_point(
             parent=parent,
             step="completed",
-            status=WorkRequest.Statuses.COMPLETED,
-        )
+        ).mark_completed(result=WorkRequest.Results.SUCCESS)
 
         self.assertCountEqual(schedule(), pending)
         for wr in pending:
@@ -295,27 +302,11 @@ class SchedulerTests(SchedulerTestCase, TestCase):
 
         self.assertEqual(schedule(), [])
 
-    def create_wait_delay_task(
-        self,
-        delay_offset: timedelta,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
-    ) -> WorkRequest:
-        """Create a Wait/Delay task in a workflow."""
-        parent = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
-        return parent.create_child(
-            task_name="delay",
-            status=status,
-            task_type=TaskTypes.WAIT,
-            task_data=DelayData(delay_until=timezone.now() + delay_offset),
-            workflow_data=WorkRequestWorkflowData(needs_input=False),
-        )
-
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_past(self) -> None:
         """schedule() marks expired Wait/Delay tasks as completed."""
-        work_request = self.create_wait_delay_task(timedelta(seconds=-1))
+        work_request = self.create_wait_delay_task(dt.timedelta(seconds=-1))
+        work_request.mark_pending()
 
         result = schedule()
 
@@ -323,11 +314,13 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         work_request.refresh_from_db()
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertIsNone(work_request.output_data)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_future(self) -> None:
         """schedule() leaves non-expired Wait/Delay tasks running."""
-        work_request = self.create_wait_delay_task(timedelta(hours=1))
+        work_request = self.create_wait_delay_task(dt.timedelta(hours=1))
+        work_request.mark_pending()
 
         result = schedule()
 
@@ -338,8 +331,92 @@ class SchedulerTests(SchedulerTestCase, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_wait_delay_task_blocked(self) -> None:
         """schedule() skips blocked Wait/Delay tasks."""
-        work_request = self.create_wait_delay_task(
-            timedelta(seconds=-1), status=WorkRequest.Statuses.BLOCKED
+        work_request = self.create_wait_delay_task(dt.timedelta(seconds=-1))
+
+        result = schedule()
+
+        self.assertEqual(result, [])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.BLOCKED)
+
+    def create_wait_confirm_task(
+        self, *, auto_confirm_if_no_failure: bool
+    ) -> WorkRequest:
+        """Create a Wait/Confirm task in a workflow."""
+        parent = self.playground.create_workflow(mark_running=True)
+        return parent.create_child_wait(
+            task_name="confirm",
+            task_data=ConfirmData(
+                auto_confirm_if_no_failure=auto_confirm_if_no_failure
+            ),
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_auto_confirm_dep_success(self) -> None:
+        """schedule() handles auto-confirming tasks where all deps succeeded."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=True
+        )
+        assert work_request.parent is not None
+        dep = work_request.parent.create_child_worker(task_name="noop")
+        work_request.add_dependency(dep)
+        self.playground.advance_work_request(
+            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+        )
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertEqual(
+            work_request.output_data,
+            OutputData(confirmation=Confirmation(confirmed=True)),
+        )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_auto_confirm_dep_failure(self) -> None:
+        """schedule() skips auto-confirming tasks where a dep failed."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=True
+        )
+        assert work_request.parent is not None
+        dep = work_request.parent.create_child_worker(
+            task_name="noop",
+            workflow_data=WorkRequestWorkflowData(allow_failure=True),
+        )
+        work_request.add_dependency(dep)
+        self.playground.advance_work_request(
+            dep, mark_running=True, result=WorkRequest.Results.FAILURE
+        )
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_non_auto_confirm(self) -> None:
+        """schedule() skips non-auto-confirming Confirm tasks."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=False
+        )
+        work_request.mark_pending()
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_confirm_task_blocked(self) -> None:
+        """schedule() skips blocked Wait/Confirm tasks."""
+        work_request = self.create_wait_confirm_task(
+            auto_confirm_if_no_failure=True
         )
 
         result = schedule()
@@ -359,15 +436,12 @@ class SchedulerTests(SchedulerTestCase, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-        parent = self.playground.create_workflow(
-            status=WorkRequest.Statuses.RUNNING
-        )
-        work_request = parent.create_child(
+        parent = self.playground.create_workflow(mark_running=True)
+        work_request = parent.create_child_wait(
             task_name="waitnoop",
-            status=WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.WAIT,
             workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
+        work_request.mark_pending()
 
         result = schedule()
 
@@ -376,8 +450,108 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
 
+class SchedulerTransactionTests(SchedulerTestCase, TransactionTestCase):
+    """Test transactional behaviour of schedule() function."""
+
+    def test_schedule_internal_locks_workflows(self) -> None:
+        with transaction.atomic():
+            work_request = self.create_wait_delay_task(dt.timedelta(hours=1))
+            self.playground.advance_work_request(
+                work_request, mark_pending=True
+            )
+            assert work_request.parent is not None
+            noop = work_request.parent.create_child_worker(task_name="noop")
+            unrelated = self.playground.create_worker_task()
+
+        with transaction.atomic():
+            schedule()
+
+            work_request.refresh_from_db()
+            self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+            self.assert_work_requests_locked(
+                locked=[work_request.parent, work_request, noop],
+                unlocked=[unrelated],
+            )
+
+    def test_schedule_internal_workflow_already_locked(self) -> None:
+        with transaction.atomic():
+            work_request = self.create_wait_delay_task(dt.timedelta(hours=1))
+            self.playground.advance_work_request(
+                work_request, mark_pending=True
+            )
+            assert work_request.parent is not None
+            noop = work_request.parent.create_child_worker(task_name="noop")
+
+        thread = RunInParallelTransaction(
+            lambda: WorkRequest.objects.select_for_update().get(id=noop.id)
+        )
+        thread.start_transaction()
+
+        try:
+            with self.assertLogsContains(
+                "[SCHEDULER] Failed to lock workflows with pending internal"
+                " work requests",
+                logger="debusine.server.scheduler",
+                level=logging.DEBUG,
+            ):
+                schedule()
+        finally:
+            thread.stop_transaction()
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_complete_wait_tasks_locks_workflows(self) -> None:
+        with transaction.atomic():
+            work_request = self.create_wait_delay_task(dt.timedelta(seconds=-1))
+            self.playground.advance_work_request(
+                work_request, mark_running=True
+            )
+            assert work_request.parent is not None
+            noop = work_request.parent.create_child_worker(task_name="noop")
+            unrelated = self.playground.create_worker_task()
+
+        with transaction.atomic():
+            schedule()
+
+            work_request.refresh_from_db()
+            self.assertEqual(
+                work_request.status, WorkRequest.Statuses.COMPLETED
+            )
+            self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+            self.assert_work_requests_locked(
+                locked=[work_request.parent, work_request, noop],
+                unlocked=[unrelated],
+            )
+
+    def test_complete_wait_tasks_workflow_already_locked(self) -> None:
+        with transaction.atomic():
+            work_request = self.create_wait_delay_task(dt.timedelta(seconds=-1))
+            self.playground.advance_work_request(
+                work_request, mark_running=True
+            )
+            assert work_request.parent is not None
+            noop = work_request.parent.create_child_worker(task_name="noop")
+
+        thread = RunInParallelTransaction(
+            lambda: WorkRequest.objects.select_for_update().get(id=noop.id)
+        )
+        thread.start_transaction()
+
+        try:
+            with self.assertLogsContains(
+                "[SCHEDULER] Failed to lock workflows with pending internal"
+                " work requests",
+                logger="debusine.server.scheduler",
+                level=logging.DEBUG,
+            ):
+                schedule()
+        finally:
+            thread.stop_transaction()
+
+
 class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     """Test schedule_for_worker()."""
+
+    scenario = scenarios.DefaultContext()
 
     def setUp(self) -> None:
         """Initialize test case."""
@@ -534,7 +708,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     def test_with_failing_compute_dynamic_data(self) -> None:
         """schedule_for_worker() handles failure to compute dynamic data."""
         work_request = self.create_sample_sbuild_work_request()
-        work_request.task_data["backend"] = "unshare"
+        work_request.task_data["backend"] = BackendType.UNSHARE
         work_request.task_data["environment"] = "bad-lookup"
         work_request.save()
         self.worker.dynamic_metadata["executor:unshare:available"] = True
@@ -585,7 +759,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         )
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's host architecture.
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="lintian",
             task_data=LintianData(
                 input=LintianInput(source_artifact=1),
@@ -613,10 +787,8 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 data=create_system_tarball_data(),
             ),
         }
-        task_config_collection = Collection.objects.get(
-            workspace=self.playground.get_default_workspace(),
-            name="default",
-            category=CollectionCategory.TASK_CONFIGURATION,
+        task_config_collection = (
+            self.scenario.default_task_configuration_collection
         )
 
         result = schedule_for_worker(self.worker)
@@ -625,15 +797,20 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.assertEqual(result, work_request)
         self.assertEqual(result.worker, self.worker)
         self.assertEqual(
+            result.configured_task_data,
+            work_request.task_data
+            | {"task_configuration": task_config_collection.pk},
+        )
+        self.assertEqual(
             result.dynamic_task_data,
             {
                 "input_source_artifact_id": 1,
                 "input_binary_artifacts_ids": [],
                 "environment_id": 2,
                 "subject": "hello",
+                "parameter_summary": "hello_1.0-1",
                 "runtime_context": "binary-all+binary-any+source:sid",
                 "configuration_context": "sid",
-                "task_configuration_id": task_config_collection.pk,
             },
         )
 
@@ -692,7 +869,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         list_of_work_requests = []
         for offset in (1, 0, 2):  # The second object created will be the oldest
             work_request = self.create_sample_sbuild_work_request()
-            work_request.created_at = now + timedelta(seconds=offset)
+            work_request.created_at = now + dt.timedelta(seconds=offset)
             work_request.save()
             list_of_work_requests.append(work_request)
 
@@ -706,8 +883,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             enabled=True, worker_type=WorkerType.SIGNING
         )
         with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
-            work_request = self.playground.create_work_request(
-                task_type=TaskTypes.SIGNING,
+            work_request = self.playground.create_signing_task(
                 task_name="generatekey",
                 task_data=GenerateKeyData(
                     purpose=KeyPurpose.UEFI, description="A UEFI key"
@@ -759,13 +935,13 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         }
 
         for _ in range(3):
-            work_request = self.playground.create_work_request(
-                task_type=TaskTypes.SERVER, task_name="servernoop"
+            work_request = self.playground.create_server_task(
+                task_name="servernoop"
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="servernoop"
+        work_request = self.playground.create_server_task(
+            task_name="servernoop"
         )
         self.assertIsNone(schedule_for_worker(worker))
 
@@ -835,9 +1011,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         # Mark work_request_1 as done transitioning to RUNNING, then
         # mark_completed(). schedule() got called when work_request_1 had
         # changed and then it assigned work_request_2 to self.worker
-        self.assertTrue(
-            await database_sync_to_async(work_request_1.mark_running)()
-        )
+        await database_sync_to_async(work_request_1.mark_running)()
         await database_sync_to_async(work_request_1.mark_completed)(
             WorkRequest.Results.SUCCESS
         )
@@ -902,7 +1076,36 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         thread.start_transaction()
 
         try:
-            self.assertIsNone(schedule_for_worker(self.worker))
+            with self.assertLogsContains(
+                f"[SCHEDULER] Failed to lock WorkRequest {work_request}",
+                logger="debusine.server.scheduler",
+                level=logging.DEBUG,
+            ):
+                self.assertIsNone(schedule_for_worker(self.worker))
+        finally:
+            thread.stop_transaction()
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_when_work_request_is_locked_on_error(self) -> None:
+        work_request = self.create_sample_sbuild_work_request()
+        work_request.task_data = {}  # invalid: it's missing required properties
+        work_request.save()
+
+        thread = RunInParallelTransaction(
+            lambda: WorkRequest.objects.select_for_update().get(
+                id=work_request.id
+            )
+        )
+        thread.start_transaction()
+
+        try:
+            with self.assertLogsContains(
+                f"[SCHEDULER] Failed to lock WorkRequest {work_request}"
+                f" to record error",
+                logger="debusine.server.scheduler",
+                level=logging.DEBUG,
+            ):
+                self.assertIsNone(schedule_for_worker(self.worker))
         finally:
             thread.stop_transaction()
 
@@ -942,8 +1145,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="servernoop"
+        work_request = self.playground.create_server_task(
+            task_name="servernoop"
         )
 
         with mock.patch(
@@ -1019,7 +1222,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         )
         # A running work request in the same parent workflow that isn't a
         # workflow callback doesn't stop the workflow callback running.
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             parent=workflows[-1], assign_new_worker=True, mark_running=True
         )
 
@@ -1102,10 +1305,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
 
         # Completing the Celery task (albeit artificially) allows the
         # scheduler to proceed.
-        self.assertTrue(
-            WorkRequest.objects.get(id=wrs[0].id).mark_completed(
-                WorkRequest.Results.SUCCESS
-            )
+        WorkRequest.objects.get(id=wrs[0].id).mark_completed(
+            WorkRequest.Results.SUCCESS
         )
         workflow_task_result = workflow_task_results.get()
         workflow_task_result.status = states.SUCCESS
@@ -1202,10 +1403,10 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         # they can only do part of their work and have to be called back
         # later.
         for root in roots:
-            self.assertTrue(root.mark_running())
+            root.mark_running()
         for root in roots[:2]:
             child = self.playground.create_workflow(parent=root)
-            self.assertTrue(child.mark_running())
+            child.mark_running()
             self.playground.create_workflow(parent=child)
 
         with transaction.atomic():
@@ -1221,7 +1422,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         self.playground.create_workflow(parent=roots[-1])
         # A running work request in the same parent workflow that isn't a
         # sub-workflow doesn't stop the sub-workflow running.
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             parent=roots[-1], assign_new_worker=True, mark_running=True
         )
 

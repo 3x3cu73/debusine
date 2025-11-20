@@ -9,9 +9,9 @@
 
 """Models used by debusine tasks."""
 
+import datetime as dt
 import re
 from collections.abc import Iterator
-from datetime import datetime
 from enum import StrEnum
 from itertools import groupby
 from pathlib import Path
@@ -26,7 +26,11 @@ except ImportError:
 
 import yaml
 
-from debusine.artifacts.models import BareDataCategory, RuntimeStatistics
+from debusine.artifacts.models import (
+    BareDataCategory,
+    DebianPackageBuildLog,
+    RuntimeStatistics,
+)
 from debusine.client.models import LookupChildType
 from debusine.utils import DjangoChoicesEnum
 
@@ -76,7 +80,7 @@ class BaseTaskDataModel(pydantic.BaseModel):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     def dict(self, **kwargs: Any) -> dict[str, Any]:
         """Use aliases by default when serializing."""
@@ -463,7 +467,7 @@ class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
     name_template: str | None = None
     variables: dict[str, Any] | None = None
     artifact_filters: dict[str, Any]
-    created_at: datetime | None = None
+    created_at: dt.datetime | None = None
 
 
 class ActionUpdateCollectionWithData(BaseTaskDataModel):
@@ -476,7 +480,7 @@ class ActionUpdateCollectionWithData(BaseTaskDataModel):
     category: BareDataCategory
     name_template: str | None = None
     data: dict[str, Any] | None = None
-    created_at: datetime | None = None
+    created_at: dt.datetime | None = None
 
 
 class ActionRetryWithDelays(BaseTaskDataModel):
@@ -534,6 +538,49 @@ class EventReactions(BaseTaskDataModel):
     on_success: list[EventReaction] = []
     on_failure: list[EventReaction] = []
 
+    def dict(self, **kwargs: Any) -> dict[str, Any]:
+        """Wrap pydantic's dict to ensure discriminators are serializers."""
+        # TODO: from python 3.5, docstrings are inherited from the parent
+        # class, which would be the right thing here. However, flake8 doesn't
+        # like it.
+
+        # Mark discriminators as always set.
+        # See: https://github.com/pydantic/pydantic/issues/6465
+        for name in (
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
+        ):
+            for item in getattr(self, name):
+                item.__fields_set__.add("action")
+
+        return super().dict(**kwargs)
+
+    def add_reaction(
+        self,
+        name: Literal[
+            "on_creation",
+            "on_unblock",
+            "on_assignment",
+            "on_success",
+            "on_failure",
+        ],
+        action: EventReaction,
+    ) -> None:
+        """
+        Add an EventReaction to the named event.
+
+        This is a noop if the named event already contains this EventReaction.
+        """
+        current = getattr(self, name)
+        if action not in current:
+            current.append(action)
+            # Let pydantic know we modified the field.
+            # See: https://github.com/pydantic/pydantic/issues/9866
+            self.__fields_set__.add(name)
+
 
 class BaseTaskData(BaseTaskDataModel):
     """
@@ -548,7 +595,8 @@ class BaseTaskData(BaseTaskDataModel):
         "default@debusine:task-configuration"
     )
 
-    #: debusine:task-configuration collection to use to configure the task
+    #: debusine:task-configuration collection to use to configure the task.
+    #: This is resolved to an ID when configuration is applied
     task_configuration: LookupSingle | None = DEFAULT_TASK_CONFIGURATION_LOOKUP
 
 
@@ -593,9 +641,6 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     #: alter the runtime behaviour of the task.
     runtime_context: str | None = None
 
-    #: Result of the collection lookup of the task_configuration field
-    task_configuration_id: int | None = None
-
     #: Name of the configuration context
     # This is a stable string representation of the main input artifacts and
     # parameters, that does not change across similar future invocations of the
@@ -629,10 +674,19 @@ class RegressionAnalysisStatus(StrEnum):
 class RegressionAnalysis(BaseTaskDataModel):
     """The result of a regression analysis."""
 
+    original_source_version: str | None = None
     original_url: str | None = None
+    new_source_version: str | None = None
     new_url: str | None = None
     status: RegressionAnalysisStatus
     details: dict[str, Any] | list[Any] | None = None
+
+
+class Confirmation(BaseTaskDataModel):
+    """A record that a work request was confirmed or denied by a user."""
+
+    confirmed: bool
+    comment: str | None = None
 
 
 class OutputData(BaseTaskDataModel):
@@ -642,6 +696,7 @@ class OutputData(BaseTaskDataModel):
     errors: list[OutputDataError] | None = None
     skip_reason: str | None = None
     regression_analysis: dict[str, RegressionAnalysis] | None = None
+    confirmation: Confirmation | None = None
 
     def merge(self, other: "OutputData") -> "OutputData":
         """
@@ -813,11 +868,26 @@ class BlhcData(BaseTaskDataWithExecutor):
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    host_architecture: str
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
 
 class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
     """Dynamic data for the Blhc task."""
 
     input_artifact_id: int
+
+    # TODO: Once old tasks created without it have expired, this should
+    # become required.
+    input_artifact_data: DebianPackageBuildLog | None = None
+
+    # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
 
 
 class DebDiffInput(BaseTaskDataModel):
@@ -1115,7 +1185,7 @@ class SbuildBinNMU(BaseTaskDataModel):
     # --append-to-version
     suffix: str
     # --binNMU-timestamp, default to now
-    timestamp: datetime | None = None
+    timestamp: dt.datetime | None = None
     # --maintainer, defaults to uploader
     maintainer: pydantic.NameEmail | None = None
 
@@ -1183,12 +1253,12 @@ class ImageCacheUsageLogEntry(BaseTaskDataModel):
     """Entry in ImageCacheUsageLog for cached executor images."""
 
     filename: str
-    backend: str | None = None
-    timestamp: datetime
+    backend: BackendType | None = None
+    timestamp: dt.datetime
 
     @pydantic.validator("timestamp")
     @classmethod
-    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:
+    def timestamp_is_aware(cls, timestamp: dt.datetime) -> dt.datetime:
         """Ensure that the timestamp is TZ-aware."""
         tzinfo = timestamp.tzinfo
         if tzinfo is None or tzinfo.utcoffset(timestamp) is None:
@@ -1200,7 +1270,7 @@ class ImageCacheUsageLog(BaseTaskDataModel):
     """Usage log for cached executor images."""
 
     version: int = 1
-    backends: set[str] = pydantic.Field(default_factory=set)
+    backends: set[BackendType] = pydantic.Field(default_factory=set)
     usage: list[ImageCacheUsageLogEntry] = pydantic.Field(default_factory=list)
 
     @pydantic.validator("version")
@@ -1234,8 +1304,8 @@ class ExtractForSigningData(BaseTaskDataWithExecutor):
         """Ensure that the backend is "auto"."""
         if backend != BackendType.AUTO:
             raise ValueError(
-                f'ExtractForSigning only accepts backend "auto", not '
-                f'"{backend}"'
+                f'ExtractForSigning only accepts backend '
+                f'"{BackendType.AUTO}", not "{backend}"'
             )
         return backend
 
@@ -1267,8 +1337,8 @@ class AssembleSignedSourceData(BaseTaskDataWithExecutor):
         """Ensure that the backend is "auto"."""
         if backend != BackendType.AUTO:
             raise ValueError(
-                f'AssembleSignedSource only accepts backend "auto", not '
-                f'"{backend}"'
+                f'AssembleSignedSource only accepts backend '
+                f'"{BackendType.AUTO}", not "{backend}"'
             )
         return backend
 

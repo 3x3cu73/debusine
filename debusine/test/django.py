@@ -22,7 +22,7 @@ import traceback
 import unittest
 from collections.abc import Callable
 from collections.abc import Collection as AbcCollection
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from operator import itemgetter
 from pathlib import Path
 from typing import (
@@ -47,7 +47,7 @@ import requests
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
-from django.db import transaction
+from django.db import OperationalError, connection, connections, transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 from django.test.client import JSON_CONTENT_TYPE_RE
@@ -72,7 +72,9 @@ from debusine.db.models.permissions import (
     get_resource_workspace,
     resolve_roles_list,
 )
+from debusine.db.models.work_requests import WorkRequestQuerySet
 from debusine.db.playground.scenarios import Scenario
+from debusine.tasks.models import BaseTaskDataModel
 from debusine.test.playground import Playground
 
 # Relative import needed to break an import loop
@@ -323,6 +325,16 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         sid = transaction.savepoint()
         yield sid
         transaction.savepoint_rollback(sid)
+
+    @contextlib.contextmanager
+    def separate_connection(self, alias: str) -> Generator[None]:
+        """Temporarily open a separate database connection."""
+        connections[alias] = temp_connection = connection.copy(alias)
+        try:
+            yield
+        finally:
+            del connections[alias]
+            temp_connection.close()
 
     def assertResponseHTML(
         self,
@@ -1035,6 +1047,34 @@ class TransactionTestCase(
                 )
                 setattr(self, name, method_scenario)
 
+    def assert_work_requests_locked(
+        self, *, locked: Sequence[WorkRequest], unlocked: Sequence[WorkRequest]
+    ) -> None:
+        """Check that the given work requests are locked/unlocked for update."""
+        with self.separate_connection(alias := "test-locks"):
+            qs: QuerySet[WorkRequest] = WorkRequestQuerySet(
+                WorkRequest, using=alias
+            )
+            for wr in locked:
+                with (
+                    transaction.atomic(using=alias),
+                    self.assertRaisesRegex(
+                        OperationalError, "could not obtain lock"
+                    ),
+                ):
+                    # .exists() is enough here, since the query set contains
+                    # at most one row.
+                    qs.select_for_update(nowait=True, no_key=True).filter(
+                        id=wr.id
+                    ).exists()
+            for wr in unlocked:
+                with transaction.atomic(using=alias):
+                    # .exists() is enough here, since the query set contains
+                    # at most one row.
+                    qs.select_for_update(nowait=True, no_key=True).filter(
+                        id=wr.id
+                    ).exists()
+
 
 class TestCase(
     PlaygroundTestCase,
@@ -1073,11 +1113,11 @@ class TestCase(
         self,
         work_request: WorkRequest,
         *,
-        on_creation: list[dict[str, Any]] | None = None,
-        on_unblock: list[dict[str, Any]] | None = None,
-        on_assignment: list[dict[str, Any]] | None = None,
-        on_success: list[dict[str, Any]] | None = None,
-        on_failure: list[dict[str, Any]] | None = None,
+        on_creation: Sequence[BaseTaskDataModel] | None = None,
+        on_unblock: Sequence[BaseTaskDataModel] | None = None,
+        on_assignment: Sequence[BaseTaskDataModel] | None = None,
+        on_success: Sequence[BaseTaskDataModel] | None = None,
+        on_failure: Sequence[BaseTaskDataModel] | None = None,
     ) -> None:
         """
         Assert that a work request has the given event reactions.
@@ -1087,23 +1127,23 @@ class TestCase(
         the empty list, meaning that they are required to be empty.
         """
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_creation", []),
+            work_request.event_reactions.on_creation or [],
             on_creation or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_unblock", []),
+            work_request.event_reactions.on_unblock or [],
             on_unblock or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_assignment", []),
+            work_request.event_reactions.on_assignment or [],
             on_assignment or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_success", []),
+            work_request.event_reactions.on_success or [],
             on_success or [],
         )
         self.assertCountEqual(
-            work_request.event_reactions_json.get("on_failure", []),
+            work_request.event_reactions.on_failure or [],
             on_failure or [],
         )
 

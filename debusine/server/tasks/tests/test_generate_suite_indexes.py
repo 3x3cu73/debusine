@@ -9,23 +9,18 @@
 
 """Unit tests for the task to generate indexes for a suite."""
 
+import datetime as dt
 import hashlib
 import lzma
-from datetime import datetime, timezone
 from pathlib import PurePath
 from textwrap import dedent
 from typing import Any
 
-from django.db import connection, connections
 from django_pglocks import advisory_lock
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    TaskTypes,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.locks import LockError, LockType
-from debusine.db.models import Artifact, Collection, CollectionItem
+from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks import GenerateSuiteIndexes
 from debusine.server.tasks.generate_suite_indexes import IndexInfo
@@ -35,8 +30,6 @@ from debusine.server.tasks.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupSingle, WorkerType
-from debusine.tasks.server import CollectionInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
@@ -45,7 +38,7 @@ class GenerateSuiteIndexesTests(TestCase):
 
     SAMPLE_TASK_DATA = {
         "suite_collection": f"bookworm@{CollectionCategory.SUITE}",
-        "generate_at": datetime.now(timezone.utc),
+        "generate_at": dt.datetime.now(dt.timezone.utc),
     }
 
     def create_suite_collection(
@@ -56,18 +49,17 @@ class GenerateSuiteIndexesTests(TestCase):
             name=name, category=CollectionCategory.SUITE, data=data
         )
 
-    def create_task(
+    def create_work_request(
         self,
         *,
         suite_collection: LookupSingle,
-        generate_at: datetime | None = None,
+        generate_at: dt.datetime | None = None,
         assign_new_worker: bool = True,
-    ) -> GenerateSuiteIndexes:
-        """Create an instance of the :py:class:`GenerateSuiteIndexes` task."""
+    ) -> WorkRequest:
+        """Create a :py:class:`GenerateSuiteIndexes` work request."""
         if generate_at is None:
-            generate_at = datetime.now(timezone.utc)
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER,
+            generate_at = dt.datetime.now(dt.timezone.utc)
+        work_request = self.playground.create_server_task(
             task_name="generatesuiteindexes",
             task_data=GenerateSuiteIndexesData(
                 suite_collection=suite_collection, generate_at=generate_at
@@ -77,29 +69,40 @@ class GenerateSuiteIndexesTests(TestCase):
             work_request.assign_worker(
                 self.playground.create_worker(worker_type=WorkerType.CELERY)
             )
+        return work_request
+
+    def create_task(
+        self,
+        *,
+        suite_collection: LookupSingle,
+        generate_at: dt.datetime | None = None,
+        assign_new_worker: bool = True,
+    ) -> GenerateSuiteIndexes:
+        """Create an instance of the :py:class:`GenerateSuiteIndexes` task."""
+        work_request = self.create_work_request(
+            suite_collection=suite_collection,
+            generate_at=generate_at,
+            assign_new_worker=assign_new_worker,
+        )
         task = work_request.get_task()
         assert isinstance(task, GenerateSuiteIndexes)
-        task.set_work_request(work_request)
         return task
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
+        collection = self.create_suite_collection("bookworm")
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
-        task_db = FakeTaskDatabase(
-            single_collection_lookups={
-                # suite_collection
-                (suite_collection, None): CollectionInfo(
-                    id=1, category=CollectionCategory.SUITE, data={}
-                )
-            }
-        )
-        task = self.create_task(
+        work_request = self.create_work_request(
             suite_collection=suite_collection, assign_new_worker=False
         )
-
+        work_request.configure_for_worker(
+            self.playground.create_worker(worker_type=WorkerType.CELERY)
+        )
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
-            GenerateSuiteIndexesDynamicData(suite_collection_id=1),
+            work_request.dynamic_task_data,
+            GenerateSuiteIndexesDynamicData(
+                suite_collection_id=collection.pk
+            ).dict(exclude_unset=True),
         )
 
     def test_get_input_artifacts_ids(self) -> None:
@@ -525,6 +528,10 @@ class GenerateSuiteIndexesTests(TestCase):
         assert release_item is not None
         self.assertEqual(release_item.created_at, task.data.generate_at)
         assert release_item.artifact is not None
+        self.assertEqual(
+            release_item.artifact.fileinartifact_set.get().content_type,
+            "text/plain; charset=utf-8",
+        )
         release_file = release_item.artifact.files.get()
         file_backend = scenario.scope.download_file_backend(release_file)
         with file_backend.get_stream(release_file) as f:
@@ -617,7 +624,7 @@ class GenerateSuiteIndexesTests(TestCase):
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
         trixie = self.create_suite_collection("trixie")
         dts = [
-            datetime(2025, month, 1, tzinfo=timezone.utc)
+            dt.datetime(2025, month, 1, tzinfo=dt.timezone.utc)
             for month in (1, 2, 3, 4)
         ]
         to_remove = [
@@ -655,11 +662,13 @@ class GenerateSuiteIndexesTests(TestCase):
 
         task1 = self.create_task(
             suite_collection=suite_collection,
-            generate_at=datetime(2024, 12, 15, tzinfo=timezone.utc),
+            generate_at=dt.datetime(2024, 12, 15, tzinfo=dt.timezone.utc),
         )
         task1.supersede_older_items()
 
-        expected_values: list[tuple[int, str, datetime, datetime | None]] = []
+        expected_values: list[
+            tuple[int, str, dt.datetime, dt.datetime | None]
+        ] = []
         for collection, name in to_remove + to_ignore:
             expected_values += [
                 (collection.id, name, dts[0], dts[1]),
@@ -679,7 +688,7 @@ class GenerateSuiteIndexesTests(TestCase):
 
         task2 = self.create_task(
             suite_collection=suite_collection,
-            generate_at=datetime(2025, 3, 15, tzinfo=timezone.utc),
+            generate_at=dt.datetime(2025, 3, 15, tzinfo=dt.timezone.utc),
         )
         task2.supersede_older_items()
 
@@ -710,7 +719,7 @@ class GenerateSuiteIndexesTests(TestCase):
 
         task3 = self.create_task(
             suite_collection=suite_collection,
-            generate_at=datetime(2025, 4, 15, tzinfo=timezone.utc),
+            generate_at=dt.datetime(2025, 4, 15, tzinfo=dt.timezone.utc),
         )
         task3.supersede_older_items()
 
@@ -745,7 +754,7 @@ class GenerateSuiteIndexesTests(TestCase):
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
         trixie = self.create_suite_collection("trixie")
         dts = [
-            datetime(2025, month, 1, tzinfo=timezone.utc)
+            dt.datetime(2025, month, 1, tzinfo=dt.timezone.utc)
             for month in (1, 2, 3, 4)
         ]
         to_remove = [
@@ -783,20 +792,20 @@ class GenerateSuiteIndexesTests(TestCase):
 
         for generate_at, expected_item in (
             (
-                datetime(2025, 2, 15, tzinfo=timezone.utc),
+                dt.datetime(2025, 2, 15, tzinfo=dt.timezone.utc),
                 bookworm.child_items.get(
                     name="index:main/source/Sources.xz", created_at=dts[2]
                 ),
             ),
             (
-                datetime(2025, 3, 1, tzinfo=timezone.utc),
+                dt.datetime(2025, 3, 1, tzinfo=dt.timezone.utc),
                 bookworm.child_items.get(
                     name="index:main/source/Sources.xz", created_at=dts[3]
                 ),
             ),
-            (datetime(2025, 4, 15, tzinfo=timezone.utc), None),
+            (dt.datetime(2025, 4, 15, tzinfo=dt.timezone.utc), None),
         ):
-            with self.subTest(generate_at=generate_at):
+            with self.subTest(generate_at=generate_at.isoformat()):
                 task = self.create_task(
                     suite_collection=suite_collection, generate_at=generate_at
                 )
@@ -808,7 +817,8 @@ class GenerateSuiteIndexesTests(TestCase):
         self.playground.build_scenario(scenario, set_current=True)
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
         dts = [
-            datetime(2025, month, 1, tzinfo=timezone.utc) for month in (1, 2, 3)
+            dt.datetime(2025, month, 1, tzinfo=dt.timezone.utc)
+            for month in (1, 2, 3)
         ]
         older_release, _ = self.playground.create_artifact(
             category=ArtifactCategory.REPOSITORY_INDEX
@@ -839,23 +849,21 @@ class GenerateSuiteIndexesTests(TestCase):
 
         # Pretend that a lock for another collection is held, to make sure
         # that such a lock doesn't interfere.
-        non_conflicting_alias = "non-conflicting-lock"
-        non_conflicting_connection = connection.copy(non_conflicting_alias)
-        connections[non_conflicting_alias] = non_conflicting_connection
-        try:
-            with advisory_lock(
+        with (
+            self.separate_connection(
+                non_conflicting_alias := "non-conflicting-lock"
+            ),
+            advisory_lock(
                 (
                     LockType.GENERATE_SUITE_INDEXES,
                     (scenario.suite.id + 1) & (2**31 - 1),
                 ),
                 wait=False,
                 using=non_conflicting_alias,
-            ) as acquired:
-                assert acquired
-                self.assertTrue(task.execute())
-        finally:
-            del connections[non_conflicting_alias]
-            non_conflicting_connection.close()
+            ) as acquired,
+        ):
+            assert acquired
+            self.assertTrue(task.execute())
 
         self.assertQuerySetEqual(
             scenario.suite.child_items.filter(
@@ -888,36 +896,30 @@ class GenerateSuiteIndexesTests(TestCase):
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
         task = self.create_task(suite_collection=suite_collection)
 
-        conflicting_alias = "conflicting-lock"
-        conflicting_connection = connection.copy(conflicting_alias)
-        connections[conflicting_alias] = conflicting_connection
-        try:
-            with (
-                advisory_lock(
-                    (
-                        LockType.GENERATE_SUITE_INDEXES,
-                        bookworm.id & (2**31 - 1),
-                    ),
-                    wait=False,
-                    using=conflicting_alias,
-                ) as acquired,
-                self.assertRaisesRegex(
-                    LockError,
-                    f"Another GenerateSuiteIndexes task for "
-                    f"{suite_collection} is already running",
+        with (
+            self.separate_connection(conflicting_alias := "conflicting-lock"),
+            advisory_lock(
+                (
+                    LockType.GENERATE_SUITE_INDEXES,
+                    bookworm.id & (2**31 - 1),
                 ),
-            ):
-                assert acquired
-                task.execute()
-        finally:
-            del connections[conflicting_alias]
-            conflicting_connection.close()
+                wait=False,
+                using=conflicting_alias,
+            ) as acquired,
+            self.assertRaisesRegex(
+                LockError,
+                f"Another GenerateSuiteIndexes task for "
+                f"{suite_collection} is already running",
+            ),
+        ):
+            assert acquired
+            task.execute()
 
     def test_get_label(self) -> None:
         """Test get_label."""
         self.create_suite_collection("bookworm")
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
-        generate_at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        generate_at = dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc)
         task = self.create_task(
             suite_collection=suite_collection, generate_at=generate_at
         )

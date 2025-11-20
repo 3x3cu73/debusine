@@ -79,11 +79,10 @@ Workflow definition
   * ``replace`` (boolean, defaults to False): if True, replace existing
     similar items
   * ``suite_variables`` (dictionary, optional): pass these variables when
-    adding items to the target suite collection; if a given source or binary
-    artifact came from a collection, then this is merged into the per-item
-    data from the corresponding collection item, with the values given here
-    taking priority in cases of conflict; see :collection:`debian:suite` for
-    the available variable names
+    adding items to the target suite collection; see
+    :collection:`debian:suite` for the available variable names
+  * ``update_indexes`` (boolean, defaults to True): if True, update indexes
+    in the target suite after copying items
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -95,6 +94,28 @@ The workflow computes dynamic metadata as:
 ``target_suite`` is looked up relative to this workflow's workspace.  As a
 result, it must either be part of this workspace's inheritance chain, or
 else be identified by ID (``NNN`` or ``NNN@collections``).
+
+The ``component``, ``section``, and (for binary packages) ``priority``
+variables need to be set when adding packages to the target suite.  They are
+determined as follows:
+
+* default to the values from the artifact:
+
+  * for a :artifact:`debian:upload` source artifact, use the component and
+    section listed for the ``.dsc`` file in the ``.changes`` file
+  * for a :artifact:`debian:source-package` source artifact, then its
+    component and section defaults are unavailable without unpacking the
+    source package, so set the ``component`` to ``main`` and the ``section``
+    to ``misc``
+  * for a binary artifact, use the `Section
+    <https://www.debian.org/doc/debian-policy/ch-controlfields.html#section>`__
+    field in the ``.deb`` to set the component and section and the `Priority
+    <https://www.debian.org/doc/debian-policy/ch-controlfields.html#priority>`__
+    field to set the priority, falling back to ``main``, ``misc``, and
+    ``optional`` respectively
+
+* merge in the values from ``suite_variables``, which take priority over the
+  defaults above
 
 The workflow creates a :task:`CopyCollectionItems` task.  The ``copies``
 field in its task data is as follows:
@@ -139,3 +160,8 @@ then the workflow also adds an entry to ``copies`` as follows:
 * ``target_collection``: target task history collection
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
+
+If ``update_indexes`` is True, then once the :task:`CopyCollectionItems`
+task has completed, the workflow triggers an :workflow:`update_suites`
+workflow in the target workspace, with ``only_suites`` set to a list
+containing the name of the target suite.

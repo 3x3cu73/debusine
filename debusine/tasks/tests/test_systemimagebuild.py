@@ -10,7 +10,7 @@
 """Unit tests for SystemImageBuild class."""
 from typing import Any
 
-from debusine.tasks.models import BaseDynamicTaskData
+from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant
 from debusine.tasks.systemimagebuild import SystemImageBuild
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -69,19 +69,34 @@ class SystemImageBuildTests(
         super().setUp()
         self.configure_task()
 
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+        self.task_db = FakeTaskDatabase()
+
     def test_compute_dynamic_data(self) -> None:
         """Test compute_dynamic_data."""
-        task_database = FakeTaskDatabase()
-
         self.assertEqual(
-            self.task.compute_dynamic_data(task_database),
+            self.task.compute_dynamic_data(self.task_db),
             BaseDynamicTaskData(
                 subject="stable",
+                parameter_summary="stable (amd64)",
                 runtime_context="amd64:None:hello,python3",
                 configuration_context="amd64",
             ),
         )
 
-    def test_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "bootstrap a system image")
+    def test_compute_dynamic_data_variant(self) -> None:
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["bootstrap_options"]["variant"] = DebootstrapVariant.BUILDD
+        self.configure_task(task_data=task_data)
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(self.task_db).parameter_summary,
+            "stable (amd64-buildd)",
+        )

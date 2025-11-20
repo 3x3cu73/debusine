@@ -13,10 +13,11 @@ Task to create a workspace for experiments.
 See docs/reference/devel-blueprints/experiment-workspaces.rst
 """
 
-from datetime import timedelta
+import datetime as dt
 
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
-from debusine.db.models import Group, WorkflowTemplate, Workspace
+from debusine.db.models import Collection, Group, WorkflowTemplate, Workspace
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CreateExperimentWorkspaceData
 from debusine.tasks import DefaultDynamicData
@@ -92,13 +93,19 @@ class CreateExperimentWorkspace(
                 expiration_delay=(
                     None
                     if self.data.expiration_delay is None
-                    else timedelta(days=self.data.expiration_delay)
+                    else dt.timedelta(days=self.data.expiration_delay)
                 ),
                 public=self.data.public,
             )
 
         # Set the new workspace as inheriting an existing workspace
         workspace.set_inheritance([base_workspace])
+
+        # Create the usual singleton collections.  (This could be made
+        # optional if somebody has a use case for creating experiment
+        # workspaces without them.)
+        for category in SINGLETON_COLLECTION_CATEGORIES:
+            Collection.objects.get_or_create_singleton(category, workspace)
 
         # Set the new group as OWNER of the new workspace
         owner_group.assign_role(workspace, Workspace.Roles.OWNER)

@@ -9,6 +9,7 @@
 
 """Unit tests for the base Workflow classes."""
 import abc
+from unittest import mock
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -16,7 +17,9 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import CollectionItem, WorkRequest, default_workspace
+from debusine.db.models import CollectionItem, default_workspace
+from debusine.db.playground import scenarios
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import NoopWorkflow, Workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -26,7 +29,7 @@ from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks import BaseTask
 from debusine.tasks.models import (
-    ActionTypes,
+    ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
     LookupMultiple,
 )
@@ -36,6 +39,8 @@ from debusine.test.test_utils import preserve_task_registry
 
 class WorkflowTests(TestCase):
     """Unit tests for Workflow class."""
+
+    scenario = scenarios.DefaultContext()
 
     @preserve_task_registry()
     def test_create(self) -> None:
@@ -50,9 +55,21 @@ class WorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        wr = WorkRequest(task_data={}, workspace=default_workspace())
-        wf = ExampleWorkflow(wr)
-        self.assertEqual(wf.data, BaseWorkflowData())
+        wr = self.playground.create_workflow(
+            task_data={},
+            workspace=default_workspace(),
+            task_name="exampleworkflow",
+        )
+        wf = wr.get_task()
+        assert isinstance(wf, ExampleWorkflow)
+        self.assertEqual(
+            wf.data,
+            BaseWorkflowData(
+                task_configuration=(
+                    self.scenario.default_task_configuration_collection.pk
+                )
+            ),
+        )
         self.assertEqual(wf.work_request, wr)
         self.assertEqual(wf.workspace, default_workspace())
         self.assertEqual(wf.work_request_id, wr.id)
@@ -115,11 +132,13 @@ class WorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        workflow_root = self.playground.create_workflow()
+        workflow_root = self.playground.create_workflow(
+            task_name="exampleworkflow"
+        )
+        workflow_root_task = workflow_root.get_task()
+        assert isinstance(workflow_root_task, ExampleWorkflow)
 
-        child = workflow_root.create_child("noop")
-
-        workflow = ExampleWorkflow(child)
+        child = workflow_root.create_child_worker("noop")
 
         self.assert_work_request_event_reactions(child, on_creation=[])
 
@@ -128,7 +147,7 @@ class WorkflowTests(TestCase):
         category = ArtifactCategory.TEST
         artifact_filters = {"xxx": "yyy"}
 
-        workflow.provides_artifact(
+        workflow_root_task.provides_artifact(
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
@@ -147,17 +166,15 @@ class WorkflowTests(TestCase):
             },
         )
         on_success = [
-            {
-                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                "collection": "internal@collections",
-                "name_template": name,
-                "variables": data,
-                "artifact_filters": {
+            ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template=name,
+                variables=data,
+                artifact_filters={
                     **artifact_filters,
                     "category": category,
                 },
-                "created_at": None,
-            }
+            )
         ]
         self.assert_work_request_event_reactions(child, on_success=on_success)
 
@@ -173,7 +190,7 @@ class WorkflowTests(TestCase):
             replace=True,
         )
 
-        workflow.provides_artifact(
+        workflow_root_task.provides_artifact(
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
@@ -198,16 +215,18 @@ class WorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        workflow_root = self.playground.create_workflow()
+        workflow_root = self.playground.create_workflow(
+            task_name="exampleworkflow"
+        )
+        workflow_root_task = workflow_root.get_task()
+        assert isinstance(workflow_root_task, Workflow)
 
-        child = workflow_root.create_child("noop")
-
-        workflow = ExampleWorkflow(child)
+        child = workflow_root.create_child_worker("noop")
 
         with self.assertRaisesRegex(
             ValueError, r'Collection item name may not contain "/"\.'
         ):
-            workflow.provides_artifact(
+            workflow_root_task.provides_artifact(
                 child, ArtifactCategory.TEST, "prefix/testing"
             )
 
@@ -224,16 +243,18 @@ class WorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        workflow_root = self.playground.create_workflow()
+        workflow_root = self.playground.create_workflow(
+            task_name="exampleworkflow"
+        )
+        workflow_root_task = workflow_root.get_task()
+        assert isinstance(workflow_root_task, Workflow)
 
-        child = workflow_root.create_child("noop")
-
-        workflow = ExampleWorkflow(child)
+        child = workflow_root.create_child_worker("noop")
 
         key = "promise_key"
         msg = f'Field name "{key}" starting with "promise_" is not allowed.'
         with self.assertRaisesRegex(ValueError, msg):
-            workflow.provides_artifact(
+            workflow_root_task.provides_artifact(
                 child, ArtifactCategory.TEST, "testing", data={key: "value"}
             )
 
@@ -250,31 +271,33 @@ class WorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        workflow_root = self.playground.create_workflow()
+        workflow_root = self.playground.create_workflow(
+            task_name="exampleworkflow"
+        )
+        workflow_root_task = workflow_root.get_task()
+        assert isinstance(workflow_root_task, Workflow)
 
         # Provides the relevant artifact
-        child_provides_1 = workflow_root.create_child("noop")
+        child_provides_1 = workflow_root.create_child_worker("noop")
 
         # Provides a non-relevant artifact (for the Lookup query of
         # the requires_artifact()
-        child_provides_2 = workflow_root.create_child("noop")
+        child_provides_2 = workflow_root.create_child_worker("noop")
 
-        child_requires = workflow_root.create_child("noop")
-
-        workflow = ExampleWorkflow(child_provides_1)
+        child_requires = workflow_root.create_child_worker("noop")
 
         self.assertEqual(child_requires.dependencies.count(), 0)
 
-        workflow.provides_artifact(
+        workflow_root_task.provides_artifact(
             child_provides_1, ArtifactCategory.TEST, "build-amd64"
         )
-        workflow.provides_artifact(
+        workflow_root_task.provides_artifact(
             child_provides_2, ArtifactCategory.TEST, "build-i386"
         )
         child_provides_1.process_event_reactions("on_creation")
         child_provides_2.process_event_reactions("on_creation")
 
-        workflow.requires_artifact(
+        workflow_root_task.requires_artifact(
             child_requires, "internal@collections/name:build-amd64"
         )
 
@@ -284,7 +307,7 @@ class WorkflowTests(TestCase):
         )
 
         # Calling requires_artifact() if it was already required: is a noop
-        workflow.requires_artifact(
+        workflow_root_task.requires_artifact(
             child_requires, "internal@collections/name:build-amd64"
         )
         self.assertEqual(child_requires.dependencies.count(), 1)
@@ -302,24 +325,26 @@ class WorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        workflow_root = self.playground.create_workflow()
+        workflow_root = self.playground.create_workflow(
+            task_name="exampleworkflow"
+        )
+        workflow_root_task = workflow_root.get_task()
+        assert isinstance(workflow_root_task, Workflow)
         assert workflow_root.internal_collection is not None
 
         # Providers that will match
-        child_provides_1 = workflow_root.create_child("noop")
-        child_provides_2 = workflow_root.create_child("noop")
+        child_provides_1 = workflow_root.create_child_worker("noop")
+        child_provides_2 = workflow_root.create_child_worker("noop")
 
         # Requirer
-        child_requires = workflow_root.create_child("noop")
-
-        workflow = ExampleWorkflow(child_provides_1)
+        child_requires = workflow_root.create_child_worker("noop")
 
         self.assertEqual(child_requires.dependencies.count(), 0)
 
-        workflow.provides_artifact(
+        workflow_root_task.provides_artifact(
             child_provides_1, ArtifactCategory.TEST, "build-amd64"
         )
-        workflow.provides_artifact(
+        workflow_root_task.provides_artifact(
             child_provides_2, ArtifactCategory.TEST, "build-i386"
         )
         child_provides_1.process_event_reactions("on_creation")
@@ -336,7 +361,7 @@ class WorkflowTests(TestCase):
             created_by_workflow=workflow_root,
         )
 
-        workflow.requires_artifact(
+        workflow_root_task.requires_artifact(
             child_requires,
             LookupMultiple.parse_obj(
                 {
@@ -376,57 +401,68 @@ class WorkflowTests(TestCase):
             task_name="exampleworkflow", task_data={}
         )
 
-        w = ExampleWorkflow(workflow_root)
+        w = workflow_root.get_task()
+        assert isinstance(w, ExampleWorkflow)
 
         self.assertEqual(w.work_request.children.count(), 0)
 
-        wr_created = w.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
-            task_name="debsign",
-            task_data=DebsignData(unsigned=10, key="test"),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
+        workflow_data = WorkRequestWorkflowData(
+            display_name="Example step",
+            step="example",
         )
 
-        # One work_request got created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        # Try creating a new one (same task_name, task_data, workflow_data...)
-        wr_returned = w.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
-            task_name="debsign",
-            task_data=DebsignData(unsigned=10, key="test"),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
+        self.enterContext(
+            mock.patch(
+                "debusine.db.models.WorkRequest.apply_task_configuration"
+            )
         )
-
-        # No new work request created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        # Returned the same as had been created
-        self.assertEqual(wr_created, wr_returned)
-
-    @preserve_task_registry()
-    def test_get_label(self) -> None:
-        workflow_root = self.playground.create_workflow()
-
-        class ExampleWorkflow(
-            SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
+        for method, kwargs in (
+            ("worker", {"task_name": "noop", "workflow_data": workflow_data}),
+            (
+                "server",
+                {"task_name": "servernoop", "workflow_data": workflow_data},
+            ),
+            (
+                "internal",
+                {"task_name": "workflow", "workflow_data": workflow_data},
+            ),
+            (
+                "signing",
+                {
+                    "task_name": "debsign",
+                    "task_data": DebsignData(unsigned=10, key="test"),
+                    "workflow_data": workflow_data,
+                },
+            ),
+            (
+                "wait",
+                {
+                    "task_name": "externaldebsign",
+                    "task_data": ExternalDebsignData(unsigned="test"),
+                    "workflow_data": WorkRequestWorkflowData(
+                        display_name="Example step",
+                        step="example",
+                        needs_input=False,
+                    ),
+                },
+            ),
         ):
-            """Concrete workflow instance to use for tests."""
+            with self.subTest(method=method, kwargs=repr(kwargs)):
+                w.work_request.children.all().delete()
+                factory_method = getattr(
+                    w, f"work_request_ensure_child_{method}"
+                )
+                wr_created = factory_method(**kwargs)
 
-            def populate(self) -> None:
-                """Unused abstract method from Workflow."""
-                raise NotImplementedError()
+                # One work_request got created
+                self.assertEqual(w.work_request.children.count(), 1)
 
-        workflow = ExampleWorkflow(workflow_root)
+                # Try creating a new one (same task_name, task_data,
+                # workflow_data...)
+                wr_returned = factory_method(**kwargs)
 
-        self.assertEqual(workflow.get_label(), "noop-template")
+                # No new work request created
+                self.assertEqual(w.work_request.children.count(), 1)
 
-        workflow_root.workflow_data_json = {"workflow_template_name": None}
-
-        self.assertEqual(workflow.get_label(), "noop")
+                # Returned the same as had been created
+                self.assertEqual(wr_created, wr_returned)

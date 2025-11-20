@@ -9,13 +9,14 @@
 
 """Mapping database models to REST Api support."""
 
+import datetime as dt
 from collections.abc import Callable
 from copy import copy
 from typing import (
     Any,
+    Generic,
     NamedTuple,
     Never,
-    NoReturn,
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
@@ -24,6 +25,7 @@ from typing import (
 from django.conf import settings
 from django.db.models import QuerySet
 from django.http import HttpRequest
+from django.urls import reverse
 
 try:
     import pydantic.v1 as pydantic
@@ -39,6 +41,7 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import AssetCategory, asset_data_model
 from debusine.client.models import (
+    Link,
     LookupChildType,
     WorkspaceInheritanceChainElement,
     model_to_json_serializable_dict,
@@ -66,11 +69,23 @@ from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import EventReactions, OutputData, WorkerType
 
 if TYPE_CHECKING:
-    SerializerMixinBase: TypeAlias = serializers.Serializer[Any]
+    BaseSerializerBase: TypeAlias = serializers.BaseSerializer
+    SerializerMixinBase: TypeAlias = serializers.Serializer
     SlugRelatedFieldBase = serializers.SlugRelatedField
     FieldBase = serializers.Field
 else:
-    SerializerMixinBase = object
+    # BaseSerializer doesn't support generic types at run-time yet.
+    class _BaseSerializerBase:
+        def __class_getitem__(*args):
+            return serializers.BaseSerializer
+
+    BaseSerializerBase = _BaseSerializerBase
+
+    class _SerializerMixinBase:
+        def __class_getitem__(*args):
+            return serializers.Serializer
+
+    SerializerMixinBase = _SerializerMixinBase
 
     # SlugRelatedField doesn't support generic types at run-time yet.
     class _SlugRelatedFieldBase:
@@ -86,10 +101,11 @@ else:
 
     FieldBase = _FieldBase
 
+T = TypeVar("T")
 PydanticModel = TypeVar("PydanticModel", bound=pydantic.BaseModel)
 
 
-class DebusineSerializerMixin(SerializerMixinBase):
+class DebusineSerializerMixin(SerializerMixinBase[T], Generic[T]):
     """Adjust a serializer with debusine-specific behaviour."""
 
     validation_error_title: str
@@ -136,8 +152,30 @@ class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
             self.fail("required")
 
 
+class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
+    """Add a links record to a serializer."""
+
+    def get_links(self, instance: T) -> dict[str, Link]:  # noqa: U100
+        """Return links for this object."""
+        return {}
+
+    def to_representation(self, instance: T) -> dict[str, Any]:
+        """Add links to the serialized representation."""
+        links: dict[str, str | dict[str, str]] = {}
+        for name, link in self.get_links(instance).items():
+            if link.can_be_str():
+                links[name] = link.href
+            else:
+                links[name] = link.dict(exclude_unset=True)
+        res = super().to_representation(instance)
+        res["links"] = links
+        return res
+
+
 class WorkRequestSerializer(
-    DebusineSerializerMixin, serializers.ModelSerializer[WorkRequest]
+    LinksSerializerMixin[WorkRequest],
+    DebusineSerializerMixin[WorkRequest],
+    serializers.ModelSerializer[WorkRequest],
 ):
     """Serializer of a WorkRequest."""
 
@@ -163,6 +201,18 @@ class WorkRequestSerializer(
         """
         self._only_fields = kwargs.pop('only_fields', None)
         super().__init__(*args, **kwargs)
+
+    def get_links(self, instance: WorkRequest) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": instance.pk},
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        return res
 
     def artifacts_for_work_request(
         self, work_request: WorkRequest
@@ -208,6 +258,7 @@ class WorkRequestSerializer(
             'task_name',
             'created_at',
             'created_by',
+            'completed_by',
             'aborted_by',
             'started_at',
             'completed_at',
@@ -230,14 +281,6 @@ class WorkRequestSerializer(
 
 class WorkRequestSerializerWithConfiguredTaskData(WorkRequestSerializer):
     """Specialization of WorkRequestSerializer to feed task data to workers."""
-
-    def update(self, instance: Any, validated_data: dict[str, Any]) -> NoReturn:
-        """Disable update."""
-        raise NotImplementedError('`update()` must be implemented.')
-
-    def create(self, validated_data: dict[str, Any]) -> NoReturn:
-        """Disable create."""
-        raise NotImplementedError('`create()` must be implemented.')
 
     def to_representation(self, instance: WorkRequest) -> dict[str, Any]:
         """
@@ -268,7 +311,7 @@ class WorkRequestUpdateSerializer(WorkRequestSerializer):
 
 
 class WorkRequestUnblockSerializer(
-    DebusineSerializerMixin, serializers.Serializer[Never]
+    DebusineSerializerMixin[WorkRequest], serializers.Serializer[WorkRequest]
 ):
     """Serializer for the data used to edit a manual unblock."""
 
@@ -289,7 +332,20 @@ class WorkRequestUnblockSerializer(
         return data
 
 
-class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
+class WorkRequestConfirmSerializer(
+    DebusineSerializerMixin[WorkRequest], serializers.Serializer[WorkRequest]
+):
+    """Serializer for the data used to confirm a work request."""
+
+    validation_error_title = "Cannot deserialize work request confirmation"
+
+    confirm = serializers.BooleanField(required=False, default=True)
+    comment = serializers.CharField(required=False, max_length=65536)
+
+
+class WorkRequestExternalDebsignSerializer(
+    WorkRequestSerializerWithConfiguredTaskData
+):
     """
     Serializer for an `ExternalDebsign` work request.
 
@@ -321,7 +377,7 @@ class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
 
 
 class WorkRequestExternalDebsignRequestSerializer(
-    DebusineSerializerMixin, serializers.Serializer[Never]
+    DebusineSerializerMixin[Never], serializers.Serializer[Never]
 ):
     """Serializer for the data used to complete an `ExternalDebsign` task."""
 
@@ -413,7 +469,7 @@ class FileSerializerResponse(FileSerializer):
 
 
 class ArtifactSerializer(
-    DebusineSerializerMixin, serializers.Serializer[Artifact]
+    DebusineSerializerMixin[Artifact], serializers.Serializer[Artifact]
 ):
     """Serializer to deserialize the client request to create an artifact."""
 
@@ -430,7 +486,9 @@ class ArtifactSerializer(
     )
 
 
-class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
+class ArtifactSerializerResponse(
+    LinksSerializerMixin[Artifact], serializers.ModelSerializer[Artifact]
+):
     """Serializer for returning the information of an Artifact."""
 
     url = serializers.URLField(source="get_absolute_url", read_only=True)
@@ -467,6 +525,22 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
             "files_to_upload",
             "files",
         ]
+
+    def get_links(self, instance: Artifact) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:artifact",
+                kwargs={"artifact_id": instance.pk},
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        res["download_tar_gz"] = Link(
+            href=instance.get_absolute_url_download() + "?archive=tar.gz",
+            type="application/tar+gzip",
+        )
+        return res
 
     def _files_to_upload(self, artifact: Artifact) -> list[str]:
         """Return file paths from artifact that have not been uploaded yet."""
@@ -528,7 +602,8 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
 
 
 class ArtifactRelationResponseSerializer(
-    DebusineSerializerMixin, serializers.ModelSerializer[ArtifactRelation]
+    DebusineSerializerMixin[ArtifactRelation],
+    serializers.ModelSerializer[ArtifactRelation],
 ):
     """Serializer for relations between artifacts."""
 
@@ -547,7 +622,9 @@ class ArtifactRelationResponseSerializer(
         validators: list[Callable[[ArtifactRelation], None]] = []
 
 
-class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
+class AssetSerializer(
+    DebusineSerializerMixin[Asset], serializers.Serializer[Asset]
+):
     """Serializer to deserialize the client request to create an asset."""
 
     validation_error_title = "Cannot deserialize asset"
@@ -590,7 +667,7 @@ class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
 
 
 class AssetPermissionCheckRequest(
-    DebusineSerializerMixin, serializers.Serializer[Never]
+    DebusineSerializerMixin[Never], serializers.Serializer[Never]
 ):
     """Serializer for a permission check on an asset."""
 
@@ -602,7 +679,7 @@ class AssetPermissionCheckRequest(
 
 
 class AssetPermissionCheckResponse(
-    DebusineSerializerMixin, serializers.Serializer[Never]
+    DebusineSerializerMixin[Never], serializers.Serializer[Never]
 ):
     """Serializer for a permission check result."""
 
@@ -682,8 +759,9 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
     )
 
 
-class WorkflowTemplateSerializer(
-    DebusineSerializerMixin, serializers.ModelSerializer[WorkflowTemplate]
+class LegacyWorkflowTemplateSerializer(
+    DebusineSerializerMixin[WorkflowTemplate],
+    serializers.ModelSerializer[WorkflowTemplate],
 ):
     """Serializer for workflow templates."""
 
@@ -723,8 +801,60 @@ class WorkflowTemplateSerializer(
         return value
 
 
+class WorkflowTemplateSerializer(
+    LinksSerializerMixin[WorkflowTemplate],
+    DebusineSerializerMixin[WorkflowTemplate],
+    serializers.ModelSerializer[WorkflowTemplate],
+):
+    """Serializer for workflow templates."""
+
+    validation_error_title = "Cannot deserialize workflow template"
+
+    media_type = "application/json"
+
+    class Meta:
+        model = WorkflowTemplate
+        fields = [
+            "id",
+            "name",
+            "task_name",
+            "task_data",
+            "priority",
+        ]
+
+    def get_links(self, instance: WorkflowTemplate) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:workflow-template-detail",
+                kwargs={
+                    "workspace": instance.workspace.name,
+                    "pk": instance.pk,
+                },
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        return res
+
+    def validate_task_name(self, value: str) -> str:
+        """
+        Ensure that task_name is valid.
+
+        We don't currently validate task_data, since a template's task data
+        is allowed to be incomplete.
+        """
+        try:
+            Workflow.from_name(value)
+        except ValueError as exc:
+            raise serializers.ValidationError({"task_name": str(exc)})
+
+        return value
+
+
 class CreateWorkflowRequestSerializer(
-    DebusineSerializerMixin, serializers.ModelSerializer[WorkRequest]
+    DebusineSerializerMixin[WorkRequest],
+    serializers.ModelSerializer[WorkRequest],
 ):
     """Serializer for requests to create workflows."""
 
@@ -744,7 +874,9 @@ class CreateWorkflowRequestSerializer(
         ]
 
 
-class PydanticSerializer(serializers.BaseSerializer[PydanticModel]):
+class PydanticSerializerMixin(
+    SerializerMixinBase[PydanticModel], Generic[PydanticModel]
+):
     """Serialize pydantic models."""
 
     pydantic_model: type[PydanticModel]
@@ -759,7 +891,8 @@ class PydanticSerializer(serializers.BaseSerializer[PydanticModel]):
 
 
 class DebusineTaskConfigurationSerializer(
-    DebusineSerializerMixin, PydanticSerializer[DebusineTaskConfiguration]
+    DebusineSerializerMixin[DebusineTaskConfiguration],
+    PydanticSerializerMixin[DebusineTaskConfiguration],
 ):
     """Serialize a DebusineTaskConfiguration item."""
 
@@ -767,7 +900,7 @@ class DebusineTaskConfigurationSerializer(
 
 
 class TaskConfigurationCollectionSerializer(
-    DebusineSerializerMixin, serializers.ModelSerializer[Collection]
+    DebusineSerializerMixin[Collection], serializers.ModelSerializer[Collection]
 ):
     """Serializer for a TaskConfiguration collection."""
 
@@ -789,7 +922,7 @@ class TaskConfigurationCollectionContents(NamedTuple):
 
 
 class TaskConfigurationCollectionContentsSerializer(
-    DebusineSerializerMixin, serializers.Serializer[Never]
+    DebusineSerializerMixin[TaskConfigurationCollectionContents],
 ):
     """Serializer for the contents of a TaskConfiguration collection."""
 
@@ -801,7 +934,8 @@ class TaskConfigurationCollectionContentsSerializer(
 
 
 class TaskConfigurationCollectionUpdateResultsSerializer(
-    DebusineSerializerMixin, serializers.Serializer[Never]
+    DebusineSerializerMixin[dict[str, int]],
+    serializers.Serializer[dict[str, int]],
 ):
     """Serializer for the result information of a task configuration update."""
 
@@ -896,3 +1030,63 @@ class WorkspaceChainSerializer(serializers.Serializer[Never]):
         child=WorkspaceChainItemField(),
         max_length=100,
     )
+
+
+class DurationInDays(FieldBase[dt.timedelta, int, int, dt.timedelta]):
+    """Represent a duration field reduced to a number of days."""
+
+    def to_representation(self, value: dt.timedelta) -> int:
+        """Represent a timedelta as a number of days."""
+        days = value.days
+        if value.seconds > 0 or value.microseconds > 0:
+            days += 1
+        return days
+
+    def to_internal_value(self, data: int) -> dt.timedelta:
+        """Parse a timedelta from a number of days."""
+        return dt.timedelta(days=int(data))
+
+
+class CollectionSerializer(
+    LinksSerializerMixin[Collection],
+    DebusineSerializerMixin[Collection],
+    serializers.ModelSerializer[Collection],
+):
+    """Serializer of a Collection."""
+
+    validation_error_title = "Cannot deserialize collection"
+
+    category = serializers.CharField(required=False)
+    name = serializers.CharField(required=False)
+    full_history_retention_period = DurationInDays(
+        allow_null=True, required=False
+    )
+    metadata_only_retention_period = DurationInDays(
+        allow_null=True, required=False
+    )
+
+    def get_links(self, instance: Collection) -> dict[str, Link]:
+        """Get links to add to the serialized record."""
+        res = super().get_links(instance)
+        res["self"] = Link(
+            href=reverse(
+                "api:collection-detail",
+                kwargs={
+                    "workspace": instance.workspace.name,
+                    "pk": instance.pk,
+                },
+            )
+        )
+        res["webui_self"] = Link(href=instance.get_absolute_url())
+        return res
+
+    class Meta:
+        model = Collection
+        fields = [
+            'id',
+            'category',
+            'name',
+            'full_history_retention_period',
+            'metadata_only_retention_period',
+            'data',
+        ]

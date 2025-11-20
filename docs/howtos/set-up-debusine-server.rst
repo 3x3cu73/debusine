@@ -67,8 +67,10 @@ Follow the steps below to finalize the set-up:
 
      The Debusine specific commands are under the ``[server]`` section.
 
-  #. Configure a webserver (see below for details on how to use
-     Nginx with the default setup of debusine-server using daphne).
+  #. Configure a webserver (see below for details on
+     :ref:`how to use Nginx <configure-nginx>` or
+     :ref:`another webserver <configure-webserver>` with the default
+     setup of debusine-server using gunicorn).
 
      You can run ``sudo -u debusine-server debusine-admin info`` to check that
      Debusine server configuration matches the expectations of your web server
@@ -177,11 +179,10 @@ are applied:
 Configuration with Nginx
 ------------------------
 
-The package provides a ``debusine-server.service`` unit for systemd
-that will run Daphne (HTTP/HTTP2/WebSocket protocol server) and make
-Debusine available on ``/var/lib/debusine/server/daphne.sock`` . There
-is also a ready-to-use Nginx virtual host pointing to the ``daphne.sock``
-file to make it available.
+The package provides a ``debusine-server.service`` unit for systemd that
+will make Debusine available on ``/var/lib/debusine/server/debusine.sock``.
+There is also a ready-to-use Nginx virtual host pointing to the
+``debusine.sock`` file to make it available.
 
   #. Install (or create) the Nginx configuration. ``debusine-server`` package
      provides an example:
@@ -251,7 +252,7 @@ file to make it available.
 .. _configure-nginx-with-https:
 
 Configure Nginx with an HTTPS certificate
------------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The example Nginx configuration used in the :ref:`previous step
 <configure-nginx>` listens on HTTPS as well as HTTP, using a
@@ -315,6 +316,21 @@ HTTPS, which you can do as follows:
      https://{fqdn}/`` from a machine where you installed a copy of the
      self-signed certificate.
 
+.. _configure-webserver:
+
+Configuration with a different webserver
+----------------------------------------
+
+We recommend installing a HTTP proxy webserver in front of your ASGI
+server, to terminate HTTPS and serve the static traffic.
+
+We don't currently have sample configuration for any other webservers,
+but the critical things you need to do are:
+
+#. Proxy the ``Host`` header, so the application knows what domain it is
+   being served as.
+#. Pass an ``X-Forwarded-Proto`` header declaring the client's protocol
+   (e.g. ``https``), so the application knows when requests are secure.
 
 .. _what-debusine-server-package-does-on-installation:
 
@@ -324,10 +340,11 @@ What the package does on installation
 * Creates the ``debusine-server`` user
 * Collects static files in ``/var/lib/debusine/server/static/``
   (to do this manually: ``sudo -u debusine-server debusine-admin collectstatic``)
-* Provides ready-to-customize configuration files for Nginx/daphne
+* Provides ready-to-customize configuration files for Nginx/gunicorn
   (in ``/etc/nginx/sites-available/debusine-server``)
-* Installs a systemd service (``debusine-server.service``) that uses Daphne to make the
-  Debusine server available on ``/var/lib/debusine/server/daphne.sock``
+* Installs a systemd service (``debusine-server.service``) that uses gunicorn
+  to make the Debusine server available on
+  ``/var/lib/debusine/server/debusine.sock``
 * Creates the directories ``/var/log/debusine/server`` and ``/var/lib/debusine-server``
 * Install a systemd timer unit to run daily ``debusine-admin vacuum_storage``.
   (see it using ``systemctl list-timers``, disable it for the next boot via

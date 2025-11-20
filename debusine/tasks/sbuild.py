@@ -42,7 +42,6 @@ from debusine.artifacts.models import (
     DebianSystemImage,
     DebianSystemTarball,
     DoseDistCheck,
-    get_source_package_name,
 )
 from debusine.client.models import RelationType, RemoteArtifact
 from debusine.tasks import (
@@ -51,6 +50,7 @@ from debusine.tasks import (
     RunCommandTask,
 )
 from debusine.tasks.models import (
+    BackendType,
     SbuildBuildComponent,
     SbuildData,
     SbuildDynamicData,
@@ -87,10 +87,12 @@ class Sbuild(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
-        """
+        r"""
         Resolve artifact lookups for this task.
 
-        :subject: source package name
+        :subject: package name of ``input.source_artifact``
+        :parameter_summary: package name of
+          ``input.source_artifact``\_"version" ("architecture")
         :runtime_context:
           ``$build_components:$host_architecture:$build_architecture`` or
           None if ``build_options`` is provided
@@ -137,6 +139,9 @@ class Sbuild(
                 f"{self._build_architecture}"
             )
 
+        source_package_name = input_source_artifact.data.name
+        source_version = input_source_artifact.data.version
+
         return SbuildDynamicData(
             environment_id=environment.id,
             input_source_artifact_id=input_source_artifact.id,
@@ -146,7 +151,9 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
-            subject=get_source_package_name(input_source_artifact.data),
+            subject=source_package_name,
+            parameter_summary=f"{source_package_name}_{source_version} "
+            f"({self._build_architecture})",
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )
@@ -201,7 +208,7 @@ class Sbuild(
         executor_available_key = f"executor:{self.backend}:available"
         if not worker_metadata.get(executor_available_key, False):
             return False
-        if self.backend != "unshare":
+        if self.backend != BackendType.UNSHARE:
             if not worker_metadata.get("autopkgtest:available", False):
                 return False
 
@@ -329,7 +336,7 @@ class Sbuild(
         args: list[str] = [f"--dist={distribution}"]
 
         assert self.executor
-        if self.backend == "unshare":
+        if self.backend == BackendType.UNSHARE:
             args += [
                 "--chroot-mode=unshare",
                 f"--chroot={self.executor.image_name()}",
@@ -341,7 +348,7 @@ class Sbuild(
             virt_server = self.executor.autopkgtest_virt_server()
             args += [
                 "--chroot-mode=autopkgtest",
-                f"--autopkgtest-virt-server={virt_server}",
+                f"--autopkgtest-virt-server=autopkgtest-virt-{virt_server}",
             ] + [
                 f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                 for opt in self.executor.autopkgtest_virt_args()
@@ -743,11 +750,3 @@ class Sbuild(
                     remote_binary_packages,
                     remote_signing_input,
                 )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"build {subject}"
-            if (subject := self.get_subject())
-            else "build a package"
-        )

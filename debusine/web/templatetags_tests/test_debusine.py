@@ -13,6 +13,7 @@ import re
 from typing import Any, ClassVar, cast
 from unittest import mock
 
+from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
@@ -34,6 +35,8 @@ from debusine.web.templatetags.debusine import (
     format_yaml,
     has_perm,
     icon,
+    message_toast_color_class,
+    message_toast_header_icon,
     roles,
     sorted_,
 )
@@ -179,7 +182,7 @@ class WidgetTests(TestCase):
             ("<foo>", "&lt;foo&gt;"),
             (SafeString("<safefoo>"), "<safefoo>"),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=value[:]):
                 self.assertEqual(self.render(value=value), rendered)
 
     def test_string_noautoescape(self) -> None:
@@ -194,7 +197,7 @@ class WidgetTests(TestCase):
             ("<foo>", "<foo>"),
             (SafeString("<safefoo>"), "<safefoo>"),
         ):
-            with self.subTest(value=value):
+            with self.subTest(value=value[:]):
                 self.assertEqual(
                     self.render(template_code, value=value), rendered
                 )
@@ -681,3 +684,33 @@ class UITests(TestCase):
         obj = Model(pk=42)
         with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
             self.assertEqual(self.render("{% ui as a b %}", obj=obj), "FAIL")
+
+
+class MessageToastTests(TestCase):
+    """Test the message_toast* helper filters."""
+
+    def test_color_class(self) -> None:
+        for level, expected_class in (
+            (messages.DEBUG, "light"),
+            (messages.INFO, "light"),
+            (messages.SUCCESS, "success"),
+            (messages.WARNING, "warning"),
+            (messages.ERROR, "danger"),
+            (12345, "light"),
+        ):
+            with self.subTest(level=level):
+                msg = messages.storage.base.Message(level, "test")
+                self.assertEqual(message_toast_color_class(msg), expected_class)
+
+    def test_header_icon(self) -> None:
+        for level, expected_icon in (
+            (messages.DEBUG, "bi bi-info-circle"),
+            (messages.INFO, "bi bi-info-circle"),
+            (messages.SUCCESS, "bi bi-info-circle"),
+            (messages.WARNING, "bi bi-exclamation-triangle"),
+            (messages.ERROR, "bi bi-exclamation-triangle"),
+            (12345, "bi bi-info-circle"),
+        ):
+            with self.subTest(level=level):
+                msg = messages.storage.base.Message(level, "test")
+                self.assertEqual(message_toast_header_icon(msg), expected_icon)

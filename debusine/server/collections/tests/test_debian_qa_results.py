@@ -9,6 +9,8 @@
 
 """Unit tests for DebianQAResultsManager."""
 
+from typing import ClassVar
+
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -18,11 +20,20 @@ from debusine.artifacts.models import (
     DebianQAResult,
 )
 from debusine.client.models import model_to_json_serializable_dict
-from debusine.db.models import CollectionItem, WorkRequest
+from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.collections import (
     DebianQAResultsManager,
     ItemAdditionError,
+)
+from debusine.tasks.models import (
+    AutopkgtestData,
+    AutopkgtestInput,
+    LintianData,
+    LintianInput,
+    LookupMultiple,
+    PiupartsData,
+    PiupartsDataInput,
 )
 from debusine.test.django import TestCase
 
@@ -31,15 +42,51 @@ class DebianQAResultsManagerTests(TestCase):
     """Tests for DebianQAResultsManager."""
 
     scenario = scenarios.DefaultContext()
+    workflow: ClassVar[WorkRequest]
+    collection: ClassVar[Collection]
+    manager: ClassVar[DebianQAResultsManager]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.workflow = cls.playground.create_workflow()
+        cls.collection = cls.playground.create_collection(
+            "results", CollectionCategory.QA_RESULTS
+        )
+        cls.manager = DebianQAResultsManager(collection=cls.collection)
 
     def setUp(self) -> None:
         """Set up tests."""
         super().setUp()
-        self.workflow = self.playground.create_work_request(task_name="noop")
-        self.collection = self.playground.create_collection(
-            "results", CollectionCategory.QA_RESULTS
+        self.autopkgtest_data_input = AutopkgtestInput(
+            source_artifact=1,
+            binary_artifacts=LookupMultiple.parse_obj([1, 2, 3]),
         )
-        self.manager = DebianQAResultsManager(collection=self.collection)
+        # Task data that passes validation, useful to create mock autopkgtest
+        # work requests
+        self.autopkgtest_data = AutopkgtestData(
+            host_architecture="amd64",
+            environment=1,
+            input=self.autopkgtest_data_input,
+        )
+
+        self.piuparts_data_input = PiupartsDataInput(
+            binary_artifacts=LookupMultiple.parse_obj([1, 2, 3])
+        )
+        self.piuparts_data = PiupartsData(
+            input=self.piuparts_data_input,
+            host_architecture="amd64",
+            base_tgz=1,
+            environment=1,
+        )
+
+        self.lintian_data = LintianData(
+            input=LintianInput(
+                source_artifact=1,
+                binary_artifacts=LookupMultiple.parse_obj([1, 2, 3]),
+            )
+        )
 
     def test_add_bare_data_no_data(self) -> None:
         """``add_bare_data`` requires item data."""
@@ -76,7 +123,9 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_bare_data_raise_item_addition_error(self) -> None:
         """``add_bare_data`` raises an error for duplicate names."""
-        work_request = self.playground.create_work_request(task_name="piuparts")
+        work_request = self.playground.create_worker_task(
+            task_name="piuparts", task_data=self.piuparts_data
+        )
         data = {
             "package": "hello",
             "version": "1.0-1",
@@ -105,7 +154,9 @@ class DebianQAResultsManagerTests(TestCase):
         """Adding bare data items with different work request IDs is OK."""
         now = timezone.now()
         work_requests = [
-            self.playground.create_work_request(task_name="piuparts")
+            self.playground.create_worker_task(
+                task_name="piuparts", task_data=self.piuparts_data
+            )
             for _ in range(2)
         ]
 
@@ -135,8 +186,10 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_bare_data_replace(self) -> None:
         """``add_bare_data`` can replace an existing bare data item."""
-        work_request = self.playground.create_work_request(
-            task_name="piuparts", result=WorkRequest.Results.FAILURE
+        work_request = self.playground.create_worker_task(
+            task_name="piuparts",
+            task_data=self.piuparts_data,
+            result=WorkRequest.Results.FAILURE,
         )
         data = {
             "package": "hello",
@@ -194,8 +247,10 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_bare_data_replace_nonexistent(self) -> None:
         """Replacing a nonexistent bare data item is allowed."""
-        work_request = self.playground.create_work_request(
-            task_name="piuparts", result=WorkRequest.Results.SUCCESS
+        work_request = self.playground.create_worker_task(
+            task_name="piuparts",
+            task_data=self.piuparts_data,
+            result=WorkRequest.Results.SUCCESS,
         )
         data = {
             "package": "hello",
@@ -231,7 +286,9 @@ class DebianQAResultsManagerTests(TestCase):
         self.collection.data = {"old_items_to_keep": 3}
         now = timezone.now()
         work_requests = [
-            self.playground.create_work_request(task_name="piuparts")
+            self.playground.create_worker_task(
+                task_name="piuparts", task_data=self.piuparts_data
+            )
             for _ in range(6)
         ]
         items = [
@@ -317,8 +374,10 @@ class DebianQAResultsManagerTests(TestCase):
     def test_add_artifact_raise_item_addition_error(self) -> None:
         """``add_artifact`` raises an error for duplicate names."""
         now = timezone.now()
-        work_request = self.playground.create_work_request(
-            task_name="autopkgtest", result=WorkRequest.Results.FAILURE
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            task_data=self.autopkgtest_data,
+            result=WorkRequest.Results.FAILURE,
         )
         artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -353,14 +412,18 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_artifact_different_work_request_ids(self) -> None:
         """Adding artifacts with different work request IDs is OK."""
-        work_request_1 = self.playground.create_work_request(
-            task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
+        work_request_1 = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            task_data=self.autopkgtest_data,
+            result=WorkRequest.Results.SUCCESS,
         )
         artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
         )
-        work_request_2 = self.playground.create_work_request(
-            task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
+        work_request_2 = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            task_data=self.autopkgtest_data,
+            result=WorkRequest.Results.SUCCESS,
         )
         artifact_2, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -395,8 +458,10 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_artifact_replace_bare_data(self) -> None:
         """``add_artifact`` can replace an existing bare data item."""
-        work_request = self.playground.create_work_request(
-            task_name="autopkgtest", result=WorkRequest.Results.FAILURE
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            task_data=self.autopkgtest_data,
+            result=WorkRequest.Results.FAILURE,
         )
         data = {
             "package": "hello",
@@ -457,8 +522,10 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_artifact_replace_artifact(self) -> None:
         """``add_artifact`` can replace an existing artifact."""
-        work_request = self.playground.create_work_request(
-            task_name="autopkgtest", result=WorkRequest.Results.FAILURE
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            task_data=self.autopkgtest_data,
+            result=WorkRequest.Results.FAILURE,
         )
         artifact_old, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -522,8 +589,10 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
-        work_request = self.playground.create_work_request(
-            task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            task_data=self.autopkgtest_data,
+            result=WorkRequest.Results.SUCCESS,
         )
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -562,8 +631,10 @@ class DebianQAResultsManagerTests(TestCase):
         self.collection.data = {"old_items_to_keep": 3}
         now = timezone.now()
         work_requests = [
-            self.playground.create_work_request(
-                task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
+            self.playground.create_worker_task(
+                task_name="autopkgtest",
+                task_data=self.autopkgtest_data,
+                result=WorkRequest.Results.SUCCESS,
             )
             for _ in range(6)
         ]
@@ -617,8 +688,10 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_remove_item_bare_data(self) -> None:
         """``remove_item`` removes a bare data item."""
-        work_request = self.playground.create_work_request(
-            task_name="piuparts", result=WorkRequest.Results.SUCCESS
+        work_request = self.playground.create_worker_task(
+            task_name="piuparts",
+            task_data=self.piuparts_data,
+            result=WorkRequest.Results.SUCCESS,
         )
         data = {
             "package": "hello",
@@ -644,8 +717,8 @@ class DebianQAResultsManagerTests(TestCase):
 
     def test_remove_item_artifact(self) -> None:
         """``remove_item`` removes an artifact item."""
-        work_request = self.playground.create_work_request(
-            task_name="autopkgtest"
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest", task_data=self.autopkgtest_data
         )
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -695,20 +768,41 @@ class DebianQAResultsManagerTests(TestCase):
         items: list[CollectionItem] = []
         now = timezone.now()
         timestamps = [int(now.timestamp()), int(now.timestamp()) - 60]
-        for category, task_name, package, architecture in (
-            (ArtifactCategory.AUTOPKGTEST, "autopkgtest", "hello", "amd64"),
-            (ArtifactCategory.AUTOPKGTEST, "autopkgtest", "hello", "i386"),
+        for category, task_name, task_data, package, architecture in (
             (
                 ArtifactCategory.AUTOPKGTEST,
                 "autopkgtest",
+                self.autopkgtest_data,
+                "hello",
+                "amd64",
+            ),
+            (
+                ArtifactCategory.AUTOPKGTEST,
+                "autopkgtest",
+                self.autopkgtest_data,
+                "hello",
+                "i386",
+            ),
+            (
+                ArtifactCategory.AUTOPKGTEST,
+                "autopkgtest",
+                self.autopkgtest_data,
                 "base-files",
                 "amd64",
             ),
-            (ArtifactCategory.LINTIAN, "lintian", "hello", "amd64"),
+            (
+                ArtifactCategory.LINTIAN,
+                "lintian",
+                self.lintian_data,
+                "hello",
+                "amd64",
+            ),
         ):
             work_requests = [
-                self.playground.create_work_request(
-                    task_name=task_name, result=WorkRequest.Results.SUCCESS
+                self.playground.create_worker_task(
+                    task_name=task_name,
+                    task_data=task_data,
+                    result=WorkRequest.Results.SUCCESS,
                 )
                 for _ in range(2)
             ]
@@ -734,8 +828,10 @@ class DebianQAResultsManagerTests(TestCase):
         items[2].removed_at = timezone.now()
         items[2].save()
         work_requests = [
-            self.playground.create_work_request(
-                task_name="piuparts", result=WorkRequest.Results.SUCCESS
+            self.playground.create_worker_task(
+                task_name="piuparts",
+                task_data=self.piuparts_data,
+                result=WorkRequest.Results.SUCCESS,
             )
             for _ in range(2)
         ]

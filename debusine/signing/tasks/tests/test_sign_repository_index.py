@@ -275,7 +275,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
             f"User testuser does not have permission to sign "
-            f"{unsigned_id} with openpgp:{fingerprint}.\n",
+            f"{unsigned_id} with openpgp-repository:{fingerprint}.\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
             unsigned_id, destination, tarball=mock.ANY
@@ -284,7 +284,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_fetch_input_mismatching_permission_check_responses(self) -> None:
         keys = [
             Key.objects.create(
-                purpose=Key.Purpose.OPENPGP,
+                purpose=Key.Purpose.OPENPGP_REPOSITORY,
                 fingerprint=fingerprint,
                 private_key={},
                 public_key=b"",
@@ -381,7 +381,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
 
         self.assertEqual(
             Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
-            f"Signing key openpgp:{fingerprint} does not exist\n",
+            f"Signing key openpgp-repository:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
             unsigned_id, destination, tarball=mock.ANY
@@ -390,7 +390,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_run_error(self) -> None:
         """run() raises an exception if signing fails."""
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_REPOSITORY,
             fingerprint="0" * 64,
             private_key={},
             public_key=b"",
@@ -433,7 +433,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_run_success(self) -> None:
         """run() records a successful result if signing succeeds."""
         key = Key.objects.create(
-            purpose=Key.Purpose.OPENPGP,
+            purpose=Key.Purpose.OPENPGP_REPOSITORY,
             fingerprint="0" * 64,
             private_key={},
             public_key=b"",
@@ -497,7 +497,10 @@ class SignRepositoryIndexIntegrationTests(
             open(os.devnull, "wb") as log_file,
         ):
             key = Key.objects.generate(
-                Key.Purpose.OPENPGP, "An OpenPGP key", 1, log_file
+                Key.Purpose.OPENPGP_REPOSITORY,
+                "An OpenPGP repository key",
+                1,
+                log_file,
             )
         return key
 
@@ -544,7 +547,9 @@ class SignRepositoryIndexIntegrationTests(
                     local_artifact.files.items()
                 )
                 uploaded_signed = RepositoryIndex.create(
-                    file=signed_path, path=signed_path_in_suite
+                    file=signed_path,
+                    path=signed_path_in_suite,
+                    content_type="application/pgp-signature; charset=utf-8",
                 )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
@@ -592,8 +597,8 @@ class SignRepositoryIndexIntegrationTests(
             [
                 mock.call(
                     asset_category=AssetCategory.SIGNING_KEY,
-                    asset_slug=f"openpgp:{key.fingerprint}",
-                    permission_name="sign_with",
+                    asset_slug=f"openpgp-repository:{key.fingerprint}",
+                    permission_name="sign_repository_with",
                     artifact_id=unsigned_id,
                     work_request_id=task.work_request_id,
                     workspace=task.workspace_name,
@@ -692,7 +697,9 @@ class SignRepositoryIndexIntegrationTests(
                     local_artifact.files.items()
                 )
                 uploaded_signed = RepositoryIndex.create(
-                    file=signed_path, path=signed_path_in_suite
+                    file=signed_path,
+                    path=signed_path_in_suite,
+                    content_type="text/PGP; charset=utf-8",
                 )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
@@ -740,8 +747,8 @@ class SignRepositoryIndexIntegrationTests(
             [
                 mock.call(
                     asset_category=AssetCategory.SIGNING_KEY,
-                    asset_slug=f"openpgp:{key.fingerprint}",
-                    permission_name="sign_with",
+                    asset_slug=f"openpgp-repository:{key.fingerprint}",
+                    permission_name="sign_repository_with",
                     artifact_id=unsigned_id,
                     work_request_id=task.work_request_id,
                     workspace=task.workspace_name,

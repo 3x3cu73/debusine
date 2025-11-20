@@ -9,25 +9,32 @@
 
 """Test views for package archives."""
 
+import datetime as dt
 import hashlib
 from abc import ABC
-from datetime import datetime, timedelta
+from operator import attrgetter
 from pathlib import PurePath
 from typing import ClassVar, overload
 
+from debian.copyright import parse_multiline
+from debian.deb822 import Deb822
 from django.conf import settings
+from django.test import override_settings
 from django.utils import timezone
 from django.utils.cache import has_vary_header
+from pgpy import PGPKey, PGPKeyring
+from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import KeyPurpose
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase, TestResponseType
 
 
-class ArchiveFileViewTests(TestCase, ABC):
-    """Helper methods for testing archive file views."""
+class ArchiveViewTests(TestCase, ABC):
+    """Helper methods for testing archive views."""
 
     playground_memory_file_store = False
     scenario = scenarios.DefaultContext()
@@ -54,72 +61,14 @@ class ArchiveFileViewTests(TestCase, ABC):
             )
             for name in ("bookworm", "trixie")
         }
-        for suite_name, suite in cls.suites.items():
-            cls.archive.manager.add_collection(suite, user=cls.scenario.user)
-
-    def create_source_package(
-        self, name: str, version: str, paths: list[str] | dict[str, bytes]
-    ) -> Artifact:
-        """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": name,
-                "version": version,
-                "type": "dpkg",
-                "dsc_fields": {},
-            },
-            paths=paths,
-            create_files=True,
-        )
-        return artifact
-
-    def create_binary_package(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        name: str,
-        version: str,
-        architecture: str,
-        paths: list[str] | dict[str, bytes],
-    ) -> Artifact:
-        """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "deb_fields": {
-                    "Package": name,
-                    "Version": version,
-                    "Architecture": architecture,
-                },
-                "deb_control_files": [],
-            },
-            paths=paths,
-            create_files=True,
-        )
-        return artifact
-
-    def create_repository_index(
-        self, path: str, contents: bytes | None = None
-    ) -> Artifact:
-        """Create a minimal ``debian:repository-index`` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            workspace=self.scenario.workspace,
-            paths=[path] if contents is None else {path: contents},
-            create_files=True,
-        )
-        return artifact
 
     @overload
     def format_snapshot(self, snapshot: None) -> None: ...
 
     @overload
-    def format_snapshot(self, snapshot: datetime) -> str: ...
+    def format_snapshot(self, snapshot: dt.datetime) -> str: ...
 
-    def format_snapshot(self, snapshot: datetime | None) -> str | None:
+    def format_snapshot(self, snapshot: dt.datetime | None) -> str | None:
         """Format a snapshot timestamp as a URL segment."""
         return None if snapshot is None else snapshot.strftime("%Y%m%dT%H%M%SZ")
 
@@ -127,10 +76,11 @@ class ArchiveFileViewTests(TestCase, ABC):
         self,
         *,
         workspace_name: str | None = None,
-        snapshot: datetime | None = None,
+        snapshot: dt.datetime | None = None,
         path: str,
     ) -> TestResponseType:
         """Get a file from an archive."""
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
         scope_name = self.scenario.scope.name
         if workspace_name is None:
             workspace_name = self.scenario.workspace.name
@@ -138,9 +88,7 @@ class ArchiveFileViewTests(TestCase, ABC):
         if snapshot is not None:
             url += "/" + self.format_snapshot(snapshot)
         url += f"/{path}"
-        return self.client.get(
-            url, HTTP_HOST=settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
-        )
+        return self.client.get(url, HTTP_HOST=fqdn)
 
     def assert_has_caching_headers(
         self, response: TestResponseType, *, mutable: bool
@@ -153,15 +101,6 @@ class ArchiveFileViewTests(TestCase, ABC):
         self.assertTrue(
             has_vary_header(response, "Authorization")  # type: ignore[arg-type]
         )
-
-    def assert_response_ok(
-        self, response: TestResponseType, *, contents: bytes, mutable: bool
-    ) -> None:
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            b"".join(getattr(response, "streaming_content")), contents
-        )
-        self.assert_has_caching_headers(response, mutable=mutable)
 
     def test_workspace_not_found(self) -> None:
         for snapshot in (None, timezone.now()):
@@ -209,6 +148,31 @@ class ArchiveFileViewTests(TestCase, ABC):
                     mutable=self.expect_mutable_no_archive and snapshot is None,
                 )
 
+
+class ArchiveFileViewTests(ArchiveViewTests, ABC):
+    """Helper methods for testing archive file views."""
+
+    def create_repository_index(
+        self, path: str, contents: bytes | None = None
+    ) -> Artifact:
+        """Create a minimal ``debian:repository-index`` artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            workspace=self.scenario.workspace,
+            paths=[path] if contents is None else {path: contents},
+            create_files=True,
+        )
+        return artifact
+
+    def assert_response_ok(
+        self, response: TestResponseType, *, contents: bytes, mutable: bool
+    ) -> None:
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            b"".join(getattr(response, "streaming_content")), contents
+        )
+        self.assert_has_caching_headers(response, mutable=mutable)
+
     def test_file_not_found(self) -> None:
         for snapshot in (None, timezone.now()):
             with self.subTest(snapshot=self.format_snapshot(snapshot)):
@@ -224,6 +188,423 @@ class ArchiveFileViewTests(TestCase, ABC):
                 self.assert_has_caching_headers(
                     response, mutable=self.expect_mutable and snapshot is None
                 )
+
+
+class ArchiveRootViewTests(ArchiveViewTests):
+    """Test retrieving the root of an archive."""
+
+    example_path = ""
+    expect_mutable_no_archive = True
+    expect_mutable = True
+
+    def test_current(self) -> None:
+        self.playground.create_collection(
+            "not-exported",
+            CollectionCategory.SUITE,
+            workspace=self.scenario.workspace,
+            data={"exported": False},
+        )
+
+        response = self.archive_file_get(path="")
+
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        self.assertTextContentEqual(
+            archive_suites.p, "This archive contains the following suites:"
+        )
+        self.assertEqual(len(archive_suites.ul.li), len(self.suites))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        for li, suite in zip(
+            archive_suites.ul.li,
+            sorted(self.suites.values(), key=attrgetter("name")),
+        ):
+            self.assertTextContentEqual(li.p, f"{suite.name}: ")
+            self.assertEqual(
+                Deb822("".join(li.pre.itertext())),
+                {
+                    "Types": "deb",
+                    "URIs": (
+                        f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                    ),
+                    "Suites": suite.name,
+                },
+            )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_current_signing_keys(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(len(self.suites))
+        ]
+        sorted_suites = sorted(self.suites.values(), key=attrgetter("name"))
+        for suite, key in zip(sorted_suites, keys):
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+            suite.data["signing_keys"] = [key.fingerprint]
+            suite.save()
+
+        response = self.archive_file_get(path="")
+
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        self.assertTextContentEqual(
+            archive_suites.p, "This archive contains the following suites:"
+        )
+        self.assertEqual(len(archive_suites.ul.li), len(self.suites))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        for li, suite, key in zip(archive_suites.ul.li, sorted_suites, keys):
+            self.assertTextContentEqual(li.p, f"{suite.name}: ")
+            suite_deb822 = Deb822("".join(li.pre.itertext()))
+            self.assertCountEqual(
+                suite_deb822.keys(), ["Types", "URIs", "Suites", "Signed-By"]
+            )
+            self.assertDictContainsAll(
+                suite_deb822,
+                {
+                    "Types": "deb",
+                    "URIs": (
+                        f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                    ),
+                    "Suites": suite.name,
+                },
+            )
+            self.assertEqual(
+                PGPKeyring(
+                    parse_multiline(suite_deb822["Signed-By"])
+                ).fingerprints(),
+                {key.fingerprint},
+            )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_snapshot(self) -> None:
+        now = timezone.now()
+        one_month_ago = (now - dt.timedelta(days=30)).replace(microsecond=0)
+
+        response = self.archive_file_get(snapshot=one_month_ago, path="")
+
+        # We always list all exported suites in the workspace, regardless of
+        # when they were added to the archive, so we don't bother testing
+        # different snapshot times here.
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        self.assertTextContentEqual(
+            archive_suites.p, "This archive contains the following suites:"
+        )
+        self.assertEqual(len(archive_suites.ul.li), len(self.suites))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        for li, suite in zip(
+            archive_suites.ul.li,
+            sorted(self.suites.values(), key=attrgetter("name")),
+        ):
+            self.assertTextContentEqual(li.p, f"{suite.name}: ")
+            self.assertEqual(
+                Deb822("".join(li.pre.itertext())),
+                {
+                    "Types": "deb",
+                    "URIs": (
+                        f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                    ),
+                    "Suites": suite.name,
+                    "Snapshot": self.format_snapshot(one_month_ago),
+                },
+            )
+        self.assert_has_caching_headers(response, mutable=False)
+
+    def test_archive_empty(self) -> None:
+        self.archive.child_items.all().delete()
+        for suite in self.suites.values():
+            suite.delete()
+
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(snapshot=snapshot, path="")
+
+                tree = self.assertResponseHTML(response)
+                archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+                self.assertTextContentEqual(
+                    archive_suites, "This archive is empty."
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=snapshot is None
+                )
+
+    @override_settings(
+        ALLOWED_HOSTS=["*"],
+        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"],
+        DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.com",
+    )
+    def test_override_archive_fqdn(self) -> None:
+        response = self.archive_file_get(path="")
+
+        tree = self.assertResponseHTML(response)
+        archive_suites = tree.xpath("//div[@id='archive-suites']")[0]
+        workspace = self.scenario.workspace
+        for li in archive_suites.ul.li:
+            self.assertEqual(
+                Deb822("".join(li.pre.itertext()))["URIs"],
+                f"http://deb.example.com/"
+                f"{workspace.scope.name}/{workspace.name}",
+            )
+
+
+class SuiteRootViewTests(ArchiveViewTests):
+    """Test retrieving the root of a suite."""
+
+    example_path = "dists/bookworm"
+    expect_mutable_no_archive = True
+    expect_mutable = True
+
+    def test_current(self) -> None:
+        suite = self.suites["bookworm"]
+        suite.data["components"] = ["main", "contrib", "non-free"]
+        suite.data["architectures"] = ["amd64"]
+        suite.data["release_fields"] = {"Description": "Something special"}
+        suite.save()
+
+        response = self.archive_file_get(path="dists/bookworm/")
+
+        tree = self.assertResponseHTML(response)
+        self.assertTextContentEqual(
+            tree.xpath("//div[@id='suite-summary']")[0],
+            "bookworm: Something special",
+        )
+        suite_architectures = tree.xpath("//div[@id='suite-architectures']")[0]
+        self.assertEqual(
+            [li.text for li in suite_architectures.ul.li], ["amd64"]
+        )
+        suite_release_fields = tree.xpath("//div[@id='suite-release-fields']")[
+            0
+        ]
+        self.assertEqual(
+            [
+                (element.tag, element.text.strip())
+                for element in suite_release_fields.dl.iterchildren()
+            ],
+            [("dt", "Description"), ("dd", "Something special")],
+        )
+        suite_apt = tree.xpath("//div[@id='suite-apt']")[0]
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        self.assertEqual(
+            Deb822("".join(suite_apt.pre.itertext())),
+            {
+                "Types": "deb",
+                "URIs": (
+                    f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                ),
+                "Suites": "bookworm",
+                "Components": "main contrib non-free",
+            },
+        )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_current_signing_keys(self) -> None:
+        suite = self.suites["bookworm"]
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(2)
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+        suite.data["signing_keys"] = [key.fingerprint for key in keys]
+        suite.save()
+
+        response = self.archive_file_get(path="dists/bookworm/")
+
+        tree = self.assertResponseHTML(response)
+        self.assertTextContentEqual(
+            tree.xpath("//div[@id='suite-summary']")[0], "bookworm:"
+        )
+        self.assertFalse(tree.xpath("//div[@id='suite-architectures']"))
+        self.assertFalse(tree.xpath("//div[@id='suite-release-fields']"))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        workspace = self.scenario.workspace
+        suite_apt = tree.xpath("//div[@id='suite-apt']")[0]
+        suite_deb822 = Deb822("".join(suite_apt.pre.itertext()))
+        self.assertCountEqual(
+            suite_deb822.keys(), ["Types", "URIs", "Suites", "Signed-By"]
+        )
+        self.assertDictContainsAll(
+            suite_deb822,
+            {
+                "Types": "deb",
+                "URIs": (
+                    f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                ),
+                "Suites": "bookworm",
+            },
+        )
+        self.assertEqual(
+            PGPKeyring(
+                parse_multiline(suite_deb822["Signed-By"])
+            ).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_snapshot(self) -> None:
+        now = timezone.now()
+        one_month_ago = (now - dt.timedelta(days=30)).replace(microsecond=0)
+        self.archive.child_items.filter(
+            category=CollectionCategory.SUITE, name="bookworm"
+        ).update(created_at=one_month_ago)
+
+        # We always show an exported suite, regardless of when it was added
+        # to the archive, so we don't bother testing different snapshot
+        # times here.
+        response = self.archive_file_get(
+            snapshot=one_month_ago, path="dists/bookworm/"
+        )
+
+        tree = self.assertResponseHTML(response)
+        self.assertTextContentEqual(
+            tree.xpath("//div[@id='suite-summary']")[0], "bookworm:"
+        )
+        self.assertFalse(tree.xpath("//div[@id='suite-architectures']"))
+        self.assertFalse(tree.xpath("//div[@id='suite-release-fields']"))
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+        suite_apt = tree.xpath("//div[@id='suite-apt']")[0]
+        workspace = self.scenario.workspace
+        self.assertEqual(
+            Deb822("".join(suite_apt.pre.itertext())),
+            {
+                "Types": "deb",
+                "URIs": (
+                    f"http://{fqdn}/{workspace.scope.name}/{workspace.name}"
+                ),
+                "Suites": "bookworm",
+                "Snapshot": self.format_snapshot(one_month_ago),
+            },
+        )
+        self.assert_has_caching_headers(response, mutable=False)
+
+    def test_suite_not_found(self) -> None:
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path="dists/nonexistent/"
+                )
+
+                self.assertResponseProblem(
+                    response,
+                    "Suite not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=snapshot is None
+                )
+
+    def test_suite_not_exported(self) -> None:
+        self.playground.create_collection(
+            "not-exported",
+            CollectionCategory.SUITE,
+            workspace=self.scenario.workspace,
+            data={"exported": False},
+        )
+
+        for snapshot in (None, timezone.now()):
+            with self.subTest(snapshot=self.format_snapshot(snapshot)):
+                response = self.archive_file_get(
+                    snapshot=snapshot, path="dists/not-exported/"
+                )
+
+                self.assertResponseProblem(
+                    response,
+                    "Suite not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+                self.assert_has_caching_headers(
+                    response, mutable=snapshot is None
+                )
+
+
+class SigningKeysViewTests(ArchiveViewTests):
+    """Test retrieving signing keys for an archive or a suite."""
+
+    example_path = "signing-keys.asc"
+    expect_mutable_no_archive = True
+    expect_mutable = True
+
+    def test_archive(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(len(self.suites))
+        ]
+        for suite, key in zip(self.suites.values(), keys):
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+            suite.data["signing_keys"] = [key.fingerprint]
+            suite.save()
+
+        response = self.archive_file_get(path="signing-keys.asc")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Type"],
+            "application/pgp-keys; charset=utf-8",
+        )
+        self.assertEqual(
+            PGPKeyring(response.content).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
+        self.assert_has_caching_headers(response, mutable=True)
+
+    def test_suite(self) -> None:
+        suite = self.suites["bookworm"]
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(len(self.suites))
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=suite.workspace,
+                ),
+                workspace=suite.workspace,
+            )
+        suite.data["signing_keys"] = [key.fingerprint for key in keys]
+        suite.save()
+
+        response = self.archive_file_get(path="dists/bookworm/signing-keys.asc")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Type"],
+            "application/pgp-keys; charset=utf-8",
+        )
+        self.assertEqual(
+            PGPKeyring(response.content).fingerprints(),
+            {key.fingerprint for key in keys},
+        )
+        self.assert_has_caching_headers(response, mutable=True)
 
 
 class DistsByHashFileViewTests(ArchiveFileViewTests):
@@ -273,7 +654,7 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         self.assert_response_ok(response, contents=new_contents, mutable=False)
 
     def test_snapshot(self) -> None:
-        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+        one_month_ago = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
         self.archive.child_items.filter(
@@ -308,25 +689,25 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         )
 
         for snapshot, sha256, expected_contents in (
-            (old_item.created_at - timedelta(seconds=1), old_sha256, None),
-            (old_item.created_at - timedelta(seconds=1), new_sha256, None),
+            (old_item.created_at - dt.timedelta(seconds=1), old_sha256, None),
+            (old_item.created_at - dt.timedelta(seconds=1), new_sha256, None),
             (old_item.created_at, old_sha256, old_contents),
             (old_item.created_at, new_sha256, None),
             (
-                new_item.created_at - timedelta(seconds=1),
+                new_item.created_at - dt.timedelta(seconds=1),
                 old_sha256,
                 old_contents,
             ),
-            (new_item.created_at - timedelta(seconds=1), new_sha256, None),
+            (new_item.created_at - dt.timedelta(seconds=1), new_sha256, None),
             # Snapshot URLs don't include a microsecond component, so add a
             # second to avoid rounding problems.
             (
-                new_item.created_at + timedelta(seconds=1),
+                new_item.created_at + dt.timedelta(seconds=1),
                 old_sha256,
                 old_contents,
             ),
             (
-                new_item.created_at + timedelta(seconds=1),
+                new_item.created_at + dt.timedelta(seconds=1),
                 new_sha256,
                 new_contents,
             ),
@@ -349,6 +730,36 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
                     self.assert_response_ok(
                         response, contents=expected_contents, mutable=False
                     )
+
+    def test_suite_not_exported(self) -> None:
+        contents = b"Sources file\n"
+        sha256 = hashlib.sha256(contents).hexdigest()
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_repository_index("Sources.xz", contents=contents),
+            user=self.scenario.user,
+            variables={"path": "main/source/Sources.xz"},
+            replace=True,
+        )
+
+        response = self.archive_file_get(
+            path=f"dists/bookworm/main/source/by-hash/SHA256/{sha256}"
+        )
+
+        self.assert_response_ok(response, contents=contents, mutable=False)
+
+        self.suites["bookworm"].data["exported"] = False
+        self.suites["bookworm"].save()
+
+        response = self.archive_file_get(
+            path=f"dists/bookworm/main/source/by-hash/SHA256/{sha256}"
+        )
+
+        self.assertResponseProblem(
+            response,
+            "No FileInArtifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        self.assert_has_caching_headers(response, mutable=False)
 
 
 class DistsFileViewTests(ArchiveFileViewTests):
@@ -392,7 +803,7 @@ class DistsFileViewTests(ArchiveFileViewTests):
         )
 
     def test_snapshot(self) -> None:
-        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+        one_month_ago = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
         self.archive.child_items.filter(
@@ -425,12 +836,12 @@ class DistsFileViewTests(ArchiveFileViewTests):
         )
 
         for snapshot, expected_contents in (
-            (old_item.created_at - timedelta(seconds=1), None),
+            (old_item.created_at - dt.timedelta(seconds=1), None),
             (old_item.created_at, old_contents),
-            (new_item.created_at - timedelta(seconds=1), old_contents),
+            (new_item.created_at - dt.timedelta(seconds=1), old_contents),
             # Snapshot URLs don't include a microsecond component, so add a
             # second to avoid rounding problems.
-            (new_item.created_at + timedelta(seconds=1), new_contents),
+            (new_item.created_at + dt.timedelta(seconds=1), new_contents),
         ):
             with self.subTest(snapshot=self.format_snapshot(snapshot)):
                 response = self.archive_file_get(
@@ -447,6 +858,31 @@ class DistsFileViewTests(ArchiveFileViewTests):
                     self.assert_response_ok(
                         response, contents=expected_contents, mutable=False
                     )
+
+    def test_suite_not_exported(self) -> None:
+        contents = b"Release file\n"
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_repository_index("Release", contents=contents),
+            user=self.scenario.user,
+            variables={"path": "Release"},
+            replace=True,
+        )
+
+        response = self.archive_file_get(path="dists/bookworm/Release")
+
+        self.assert_response_ok(response, contents=contents, mutable=True)
+
+        self.suites["bookworm"].data["exported"] = False
+        self.suites["bookworm"].save()
+
+        response = self.archive_file_get(path="dists/bookworm/Release")
+
+        self.assertResponseProblem(
+            response,
+            "No FileInArtifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        self.assert_has_caching_headers(response, mutable=True)
 
 
 class PoolFileViewTests(ArchiveFileViewTests):
@@ -497,10 +933,13 @@ class PoolFileViewTests(ArchiveFileViewTests):
             ),
         ):
             self.suites[suite_name].manager.add_artifact(
-                self.create_source_package(
+                self.playground.create_minimal_source_package_artifact(
                     name,
                     version,
-                    {path: f"Contents of {path}".encode() for path in paths},
+                    paths={
+                        path: f"Contents of {path}".encode() for path in paths
+                    },
+                    create_files=True,
                 ),
                 user=self.scenario.user,
                 variables={"component": component, "section": "devel"},
@@ -558,13 +997,14 @@ class PoolFileViewTests(ArchiveFileViewTests):
         ):
             deb_path = f"{name}_{version.split(':')[-1]}_{architecture}.deb"
             self.suites[suite_name].manager.add_artifact(
-                self.create_binary_package(
+                self.playground.create_minimal_binary_package_artifact(
                     srcpkg_name,
                     srcpkg_version,
                     name,
                     version,
                     architecture,
-                    {deb_path: f"Contents of {deb_path}".encode()},
+                    paths={deb_path: f"Contents of {deb_path}".encode()},
+                    create_files=True,
                 ),
                 user=self.scenario.user,
                 variables={
@@ -589,10 +1029,10 @@ class PoolFileViewTests(ArchiveFileViewTests):
             )
 
     def test_snapshot_source(self) -> None:
-        one_month_ago = (timezone.now() - timedelta(days=30)).replace(
+        one_month_ago = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
-        one_day_ago = (timezone.now() - timedelta(days=1)).replace(
+        one_day_ago = (timezone.now() - dt.timedelta(days=1)).replace(
             microsecond=0
         )
         self.archive.child_items.filter(
@@ -602,16 +1042,17 @@ class PoolFileViewTests(ArchiveFileViewTests):
         for version in ("1.1-1", "1.1-2", "1.1-3"):
             items.append(
                 self.suites["bookworm"].manager.add_artifact(
-                    self.create_source_package(
+                    self.playground.create_minimal_source_package_artifact(
                         "hello",
                         version,
-                        {
+                        paths={
                             path: f"Contents of {path}".encode()
                             for path in (
                                 f"hello_{version}.dsc",
                                 f"hello_{version.split('-')[0]}.orig.tar.xz",
                             )
                         },
+                        create_files=True,
                     ),
                     user=self.scenario.user,
                     variables={"component": "main", "section": "devel"},
@@ -622,10 +1063,10 @@ class PoolFileViewTests(ArchiveFileViewTests):
         items[0].save()
         items[1].created_at = one_day_ago
         items[1].save()
-        start = items[0].created_at - timedelta(seconds=1)
+        start = items[0].created_at - dt.timedelta(seconds=1)
         # Snapshot URLs don't include a microsecond component, so add a
         # second to avoid rounding problems.
-        end = items[2].created_at + timedelta(seconds=1)
+        end = items[2].created_at + dt.timedelta(seconds=1)
 
         for snapshot, name, expected in (
             (start, "hello_1.1-1.dsc", False),
@@ -665,15 +1106,52 @@ class PoolFileViewTests(ArchiveFileViewTests):
                         status_code=status.HTTP_404_NOT_FOUND,
                     )
 
+    def test_suite_not_exported(self) -> None:
+        contents = b"dsc file\n"
+        self.suites["bookworm"].manager.add_artifact(
+            self.playground.create_minimal_source_package_artifact(
+                "hello",
+                "1.0",
+                paths={"hello_1.0.dsc": contents},
+                create_files=True,
+            ),
+            user=self.scenario.user,
+            variables={"component": "main", "section": "devel"},
+        )
+
+        response = self.archive_file_get(path="pool/main/h/hello/hello_1.0.dsc")
+
+        self.assert_response_ok(response, contents=contents, mutable=False)
+
+        self.suites["bookworm"].data["exported"] = False
+        self.suites["bookworm"].save()
+
+        response = self.archive_file_get(path="pool/main/h/hello/hello_1.0.dsc")
+
+        self.assertResponseProblem(
+            response,
+            "No FileInArtifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+        self.assert_has_caching_headers(response, mutable=False)
+
     def test_wrong_component(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
-            self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
+            self.playground.create_minimal_source_package_artifact(
+                "hello", "1.0", paths=["hello_1.0.dsc"], create_files=True
+            ),
             user=self.scenario.user,
             variables={"component": "main", "section": "devel"},
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_binary_package(
-                "hello", "1.0", "hello", "1.0", "amd64", ["hello_1.0_amd64.deb"]
+            self.playground.create_minimal_binary_package_artifact(
+                "hello",
+                "1.0",
+                "hello",
+                "1.0",
+                "amd64",
+                paths=["hello_1.0_amd64.deb"],
+                create_files=True,
             ),
             user=self.scenario.user,
             variables={
@@ -696,13 +1174,21 @@ class PoolFileViewTests(ArchiveFileViewTests):
 
     def test_wrong_source_prefix(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
-            self.create_source_package("hello", "1.0", ["hello_1.0.dsc"]),
+            self.playground.create_minimal_source_package_artifact(
+                "hello", "1.0", paths=["hello_1.0.dsc"], create_files=True
+            ),
             user=self.scenario.user,
             variables={"component": "main", "section": "devel"},
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_binary_package(
-                "hello", "1.0", "hello", "1.0", "amd64", ["hello_1.0_amd64.deb"]
+            self.playground.create_minimal_binary_package_artifact(
+                "hello",
+                "1.0",
+                "hello",
+                "1.0",
+                "amd64",
+                paths=["hello_1.0_amd64.deb"],
+                create_files=True,
             ),
             user=self.scenario.user,
             variables={
@@ -765,7 +1251,7 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
             user=self.scenario.user,
             variables={"path": "doc/social-contract.txt"},
         )
-        old_item.created_at = (timezone.now() - timedelta(days=30)).replace(
+        old_item.created_at = (timezone.now() - dt.timedelta(days=30)).replace(
             microsecond=0
         )
         old_item.save()
@@ -783,16 +1269,16 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         )
 
         for snapshot, expected_contents in (
-            (old_item.created_at - timedelta(seconds=1), None),
+            (old_item.created_at - dt.timedelta(seconds=1), None),
             (old_item.created_at, old_social_contract_contents),
             (
-                new_item.created_at - timedelta(seconds=1),
+                new_item.created_at - dt.timedelta(seconds=1),
                 old_social_contract_contents,
             ),
             # Snapshot URLs don't include a microsecond component, so add a
             # second to avoid rounding problems.
             (
-                new_item.created_at + timedelta(seconds=1),
+                new_item.created_at + dt.timedelta(seconds=1),
                 new_social_contract_contents,
             ),
         ):
@@ -813,5 +1299,6 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
                     )
 
 
-# Avoid running tests from common base class.
+# Avoid running tests from common base classes.
+del ArchiveViewTests
 del ArchiveFileViewTests

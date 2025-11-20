@@ -15,7 +15,15 @@ from debian.debian_support import Version
 from django.utils import timezone
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianSourcePackage,
+    DebianUpload,
+    get_source_package_version,
+)
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     LintianWorkflowData,
@@ -34,6 +42,9 @@ from debusine.tasks.models import (
     LintianOutput,
     LookupMultiple,
     LookupSingle,
+    OutputData,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -45,7 +56,9 @@ class LintianWorkflow(
 
     TASK_NAME = "lintian"
 
-    def _has_current_reference_qa_result(self, architecture: str) -> bool:
+    def _has_current_reference_qa_result(
+        self, *, architecture: str, host_architecture: str
+    ) -> bool:
         """
         Return True iff we have a current reference QA result.
 
@@ -69,7 +82,7 @@ class LintianWorkflow(
             f"latest:lintian_{source_data.name}_{architecture}"
         )
         reference_lintian = self.qa_suite.manager.lookup(
-            f"binary:lintian_{architecture}"
+            f"binary:lintian_{host_architecture}"
         )
         return (
             latest_result is not None
@@ -125,7 +138,7 @@ class LintianWorkflow(
 
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
-        for arch in architectures:
+        for arch in sorted(architectures):
             output = self.data.output.copy()
             if arch != source_all_analysis_architecture:
                 output.source_analysis = False
@@ -185,7 +198,9 @@ class LintianWorkflow(
         """Create work request for Lintian for a specific architecture."""
         if (
             self.data.update_qa_results
-            and self._has_current_reference_qa_result(architecture)
+            and self._has_current_reference_qa_result(
+                architecture=architecture, host_architecture=host_architecture
+            )
         ):
             return
 
@@ -195,7 +210,7 @@ class LintianWorkflow(
             # failures never cause the parent workflow or dependent tasks to
             # fail.
             workflow_data_kwargs["allow_failure"] = True
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="lintian",
             task_data=LintianData(
                 input=LintianInput(
@@ -219,6 +234,8 @@ class LintianWorkflow(
         )
         self.requires_artifact(wr, source_artifact)
         self.requires_artifact(wr, binary_artifacts)
+        promise_name = f"{self.data.prefix}lintian-{architecture}"
+        self.provides_artifact(wr, ArtifactCategory.LINTIAN, promise_name)
 
         if self.data.update_qa_results:
             # Checked by a model validator.
@@ -228,7 +245,10 @@ class LintianWorkflow(
 
             # Back off if another workflow gets there first.
             self.skip_if_qa_result_changed(
-                wr, package=source_data.name, architecture=architecture
+                wr,
+                package=source_data.name,
+                architecture=architecture,
+                promise_name=promise_name,
             )
 
             # Record results in the reference collection.
@@ -251,6 +271,30 @@ class LintianWorkflow(
             wr.add_event_reaction("on_success", action)
             wr.add_event_reaction("on_failure", action)
 
+        if self.data.enable_regression_tracking:
+            # Checked by a model validator.
+            assert self.data.reference_prefix
+
+            regression_analysis = self.work_request_ensure_child_internal(
+                task_name="workflow",
+                workflow_data=WorkRequestWorkflowData(
+                    allow_dependency_failures=True,
+                    step="regression-analysis",
+                    display_name=f"Regression analysis for {architecture}",
+                    visible=False,
+                ),
+            )
+            try:
+                self.requires_artifact(
+                    regression_analysis,
+                    f"internal@collections/name:"
+                    f"{self.data.reference_prefix}lintian-{architecture}",
+                )
+            except KeyError:
+                pass
+            regression_analysis.add_dependency(wr)
+            self.orchestrate_child(regression_analysis)
+
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
@@ -265,6 +309,128 @@ class LintianWorkflow(
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run lintian"
+    def _extract_artifact_details(
+        self, artifact: Artifact | None
+    ) -> tuple[str | None, str | None, WorkRequest | None]:
+        """Extract details from a ``debian:lintian`` artifact."""
+        source_version: str | None
+        url: str | None
+        wr: WorkRequest | None
+        if artifact is None:
+            source_version = None
+            url = None
+            wr = None
+        else:
+            analyzed_artifact = (
+                artifact.relations.filter(
+                    type=ArtifactRelation.Relations.RELATES_TO
+                )
+                .earliest("id")
+                .target
+            )
+            analyzed_data = analyzed_artifact.create_data()
+            assert isinstance(
+                analyzed_data,
+                (
+                    DebianSourcePackage,
+                    DebianBinaryPackage,
+                    DebianBinaryPackages,
+                    DebianUpload,
+                ),
+            )
+            source_version = get_source_package_version(analyzed_data)
+            url = artifact.get_absolute_url()
+            wr = artifact.created_by_work_request
+        return source_version, url, wr
+
+    @staticmethod
+    def compare_qa_results_fine_grained(
+        reference: Artifact | None, new: Artifact | None
+    ) -> tuple[RegressionAnalysisStatus, dict[str, list[str]]]:
+        """Do a fine-grained comparison of two QA results."""
+        reference_summary = (
+            {} if reference is None else reference.data["summary"]
+        )
+        reference_count = reference_summary.get("tags_count_by_severity", {})
+        reference_found = reference_summary.get("tags_found", [])
+        new_summary = {} if new is None else new.data["summary"]
+        new_count = new_summary.get("tags_count_by_severity", {})
+        new_found = new_summary.get("tags_found", [])
+
+        severities = ("warning", "error")
+        if any(
+            new_count.get(severity, 0) > reference_count.get(severity, 0)
+            for severity in severities
+        ):
+            status = RegressionAnalysisStatus.REGRESSION
+        elif any(
+            new_count.get(severity, 0) < reference_count.get(severity, 0)
+            for severity in severities
+        ):
+            status = RegressionAnalysisStatus.IMPROVEMENT
+        else:
+            status = RegressionAnalysisStatus.STABLE
+
+        details = {
+            "added_tags": sorted(set(new_found) - set(reference_found)),
+            "removed_tags": sorted(set(reference_found) - set(new_found)),
+        }
+
+        return status, details
+
+    def callback_regression_analysis(self) -> bool:
+        """
+        Analyze regressions compared to reference results.
+
+        This is called once for each architecture, but updates the whole
+        analysis for all architectures each time.  This is partly for
+        simplicity and robustness (we don't need to work out how to combine
+        the new analysis with a previous one), and partly to make it easier
+        to handle cases where there isn't a one-to-one mapping between the
+        reference results and the new results.
+        """
+        # Select the newest result for each architecture.
+        reference_artifacts = self.find_reference_artifacts("lintian")
+        new_artifacts = self.find_new_artifacts(
+            "lintian", ArtifactCategory.LINTIAN
+        )
+
+        output_data = self.work_request.output_data or OutputData()
+        output_data.regression_analysis = {}
+        for architecture in sorted(
+            set(reference_artifacts) | set(new_artifacts)
+        ):
+            reference = reference_artifacts.get(architecture)
+            reference_source_version, reference_url, reference_wr = (
+                self._extract_artifact_details(reference)
+            )
+            new = new_artifacts.get(architecture)
+            new_source_version, new_url, new_wr = (
+                self._extract_artifact_details(new)
+            )
+
+            # A single Lintian task may produce artifacts for multiple
+            # architectures (e.g. amd64+all); that may result in regressions
+            # or improvements at the level of work request statuses being
+            # over-reported against all those architectures rather than just
+            # the affected one.  We can live with this since it doesn't
+            # change the combined status across all architectures.
+            status = self.compare_qa_results(reference_wr, new_wr)
+            fine_grained_status, details = self.compare_qa_results_fine_grained(
+                reference, new
+            )
+            if status == RegressionAnalysisStatus.STABLE:
+                status = fine_grained_status
+
+            output_data.regression_analysis[architecture] = RegressionAnalysis(
+                original_source_version=reference_source_version,
+                original_url=reference_url,
+                new_source_version=new_source_version,
+                new_url=new_url,
+                status=status,
+                details=details,
+            )
+
+        self.work_request.output_data = output_data
+        self.work_request.save()
+        return True

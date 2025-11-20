@@ -38,7 +38,7 @@ class TestUIShortcuts(TestCase):
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request()
+        cls.work_request = cls.playground.create_worker_task()
         cls.source = cls.playground.create_source_artifact()
         cls.buildlog = cls.playground.create_build_log_artifact(
             work_request=cls.work_request

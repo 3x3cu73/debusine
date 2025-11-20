@@ -9,9 +9,10 @@
 
 """Unit tests for the worker models."""
 
-import datetime
+import datetime as dt
 from typing import ClassVar
 
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker, WorkerPool
@@ -25,18 +26,41 @@ class WorkerManagerTests(TestCase):
 
     def test_connected(self) -> None:
         """WorkerManager.connected() return the connected Workers."""
-        worker_connected = Worker.objects.create_with_fqdn(
-            'connected-worker', token=Token.objects.create()
+        workers = {
+            name: Worker.objects.create_with_fqdn(
+                name, token=Token.objects.create(), worker_type=worker_type
+            )
+            for name, worker_type in (
+                ("connected-celery", WorkerType.CELERY),
+                ("connected-no-dynamic-metadata", WorkerType.EXTERNAL),
+                ("connected-old-dynamic-metadata", WorkerType.EXTERNAL),
+                ("connected-recent-dynamic-metadata", WorkerType.EXTERNAL),
+                ("not-connected", WorkerType.EXTERNAL),
+                ("not-connected-celery", WorkerType.CELERY),
+            )
+        }
+
+        workers["connected-celery"].mark_connected()
+        workers["connected-no-dynamic-metadata"].mark_connected()
+        workers["connected-old-dynamic-metadata"].mark_connected()
+        workers["connected-old-dynamic-metadata"].set_dynamic_metadata({})
+        workers[
+            "connected-old-dynamic-metadata"
+        ].dynamic_metadata_updated_at = timezone.now() - dt.timedelta(
+            hours=1, minutes=6
         )
+        workers["connected-old-dynamic-metadata"].save()
+        workers["connected-recent-dynamic-metadata"].mark_connected()
+        workers["connected-recent-dynamic-metadata"].set_dynamic_metadata({})
 
-        worker_connected.mark_connected()
-
-        Worker.objects.create_with_fqdn(
-            'not-connected-worker',
-            token=Token.objects.create(),
+        self.assertQuerySetEqual(
+            Worker.objects.connected(),
+            [
+                workers["connected-celery"],
+                workers["connected-recent-dynamic-metadata"],
+            ],
+            ordered=False,
         )
-
-        self.assertQuerySetEqual(Worker.objects.connected(), [worker_connected])
 
     def test_active(self) -> None:
         """Test active() filter."""
@@ -72,7 +96,7 @@ class WorkerManagerTests(TestCase):
         )
         workers["dynamic_connected_busy"].connected_at = timezone.now()
         workers["dynamic_connected_busy"].save()
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         wr.assign_worker(workers["dynamic_connected_busy"])
         wr.mark_running()
 
@@ -81,7 +105,7 @@ class WorkerManagerTests(TestCase):
         )
         workers["dynamic_connected_now_idle"].connected_at = timezone.now()
         workers["dynamic_connected_now_idle"].save()
-        wr = self.playground.create_work_request()
+        wr = self.playground.create_worker_task()
         wr.assign_worker(workers["dynamic_connected_now_idle"])
         wr.mark_completed(WorkRequest.Results.SUCCESS)
 
@@ -114,13 +138,18 @@ class WorkerManagerTests(TestCase):
 
         worker.mark_connected()
 
+        # The worker is not fully connected until it sends dynamic metadata
+        self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
+
+        worker.set_dynamic_metadata({})
+
         # Now the Worker is ready to have a task assigned
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
         # A task is assigned to the worker
-        work_request = self.playground.create_work_request(worker=worker)
+        work_request = self.playground.create_worker_task(worker=worker)
 
         # The worker is not ready (it is busy with a task assigned)
         self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
@@ -157,13 +186,13 @@ class WorkerManagerTests(TestCase):
 
         # Assign two tasks to the worker; it can still accept more work
         for _ in range(2):
-            work_request = self.playground.create_work_request(worker=worker)
+            work_request = self.playground.create_worker_task(worker=worker)
             self.assertQuerySetEqual(
                 Worker.objects.waiting_for_work_request(), [worker]
             )
 
         # Assign a third task to the worker; it is now as busy as it allows
-        work_request = self.playground.create_work_request(worker=worker)
+        work_request = self.playground.create_worker_task(worker=worker)
         self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
 
         # The third task finished
@@ -182,11 +211,13 @@ class WorkerManagerTests(TestCase):
             "worker-enabled", token=Token.objects.create(enabled=True)
         )
         worker_enabled.mark_connected()
+        worker_enabled.set_dynamic_metadata({})
 
         worker_disabled = Worker.objects.create_with_fqdn(
             "worker-disabled", token=Token.objects.create(enabled=False)
         )
         worker_disabled.mark_connected()
+        worker_disabled.set_dynamic_metadata({})
 
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker_enabled]
@@ -211,7 +242,9 @@ class WorkerManagerTests(TestCase):
         worker_cloud.save()
 
         worker_cloud.mark_connected()
+        worker_cloud.set_dynamic_metadata({})
         worker_static.mark_connected()
+        worker_static.set_dynamic_metadata({})
 
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(),
@@ -265,10 +298,10 @@ class WorkerManagerTests(TestCase):
                 worker_pool=worker_pool,
                 activation_token__isnull=False,
                 activation_token__expire_at__gte=(
-                    before + datetime.timedelta(minutes=15)
+                    before + dt.timedelta(minutes=15)
                 ),
                 activation_token__expire_at__lte=(
-                    after + datetime.timedelta(minutes=15)
+                    after + dt.timedelta(minutes=15)
                 ),
                 activation_token__enabled=True,
                 token__isnull=True,
@@ -334,7 +367,7 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
 
         idle_time = (
@@ -348,8 +381,8 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
 
         idle_time = (
@@ -363,10 +396,10 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
-        work_request = self.playground.create_work_request(worker=worker)
+        work_request = self.playground.create_worker_task(worker=worker)
         work_request.mark_running()
         worker.refresh_from_db()
         self.assertTrue(worker.is_busy())
@@ -381,13 +414,13 @@ class WorkerManagerTests(TestCase):
         worker = Worker.objects.create_with_fqdn(
             'worker-a', token=Token.objects.create(enabled=True)
         )
-        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.registered_at = timezone.now() - dt.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
-        work_request = self.playground.create_work_request(worker=worker)
+        work_request = self.playground.create_worker_task(worker=worker)
         work_request.mark_running()
         work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        work_request.completed_at = timezone.now() - datetime.timedelta(hours=6)
+        work_request.completed_at = timezone.now() - dt.timedelta(hours=6)
         work_request.save()
 
         idle_time = (
@@ -481,7 +514,7 @@ class WorkerTests(TestCase):
         )
         self.assertFalse(worker.is_busy())
 
-        work_request = self.playground.create_work_request(worker=worker)
+        work_request = self.playground.create_worker_task(worker=worker)
 
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
         self.assertTrue(worker.is_busy())
@@ -506,7 +539,7 @@ class WorkerTests(TestCase):
         self.assertFalse(worker.is_at_capacity())
         for _ in range(3):
             self.assertFalse(worker.is_at_capacity())
-            work_request = self.playground.create_work_request(worker=worker)
+            work_request = self.playground.create_worker_task(worker=worker)
             work_request.assign_worker(worker)
         self.assertTrue(worker.is_at_capacity())
         work_request.mark_aborted()
@@ -520,14 +553,14 @@ class WorkerTests(TestCase):
 
         worker_2 = self.playground.create_worker()
 
-        work_request_1 = self.playground.create_work_request(
+        work_request_1 = self.playground.create_worker_task(
             worker=worker_1, mark_running=True
         )
-        work_request_2 = self.playground.create_work_request(
+        work_request_2 = self.playground.create_worker_task(
             worker=worker_1, mark_running=True
         )
-        self.playground.create_work_request(worker=worker_1, mark_running=False)
-        self.playground.create_work_request(worker=worker_2, mark_running=True)
+        self.playground.create_worker_task(worker=worker_1, mark_running=False)
+        self.playground.create_worker_task(worker=worker_2, mark_running=True)
 
         self.assertQuerySetEqual(
             worker_1.running_work_requests(), [work_request_1, work_request_2]
@@ -585,6 +618,13 @@ class WorkerTests(TestCase):
             self.worker.__str__(),
             f"Id: {self.worker.id} Name: {self.worker.name}",
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.workers import WorkerUI
+
+        request = RequestFactory().get("/")
+        ui = self.worker.ui(request)
+        self.assertIsInstance(ui, WorkerUI)
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""

@@ -65,15 +65,13 @@ class PageNavigation(PageNavigationWidget):
                         )
                     )
                 else:
-                    query = self.table.request.GET.copy()
-                    query[f"{self.table.prefix}page"] = str(page_number)
                     chunks.append(
                         format_html(
                             "<li class='page-item'>"
                             "<a class='page-link' href='?{query}'>"
                             "{page_number}</a>"
                             "</li>",
-                            query=query.urlencode(),
+                            query=self.table.make_link(page=str(page_number)),
                             page_number=page_number,
                         )
                     )

@@ -34,6 +34,7 @@ dependencies = [
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
   "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
   "email_validator",                # deb: python3-email-validator
+  "pgpy",                           # deb: python3-pgpy
   "prometheus-client",              # deb: python3-prometheus-client
   "python-dateutil",                # deb: python3-dateutil
   "python_debian >= 0.1.49",        # deb: python3-debian (>= 0.1.49)
@@ -61,12 +62,12 @@ server = [
   "celery[redis]",                  # deb: python3-celery
   "channels",                       # deb: python3-django-channels
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
-  "daphne >= 4.0.0",                # deb: daphne (>= 4.0.0)
   "Django >= 4.2,<5.3",             # deb: python3-django (>= 3:4.2)
   "django-celery-results",          # deb: python3-django-celery-results
   "django-cte",                     # deb: python3-django-cte
   "django-pglocks",                 # deb: python3-django-pglocks
   "django-pgtrigger",               # deb: python3-django-pgtrigger
+  "django-prometheus",              # deb: python3-django-prometheus
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
   "hcloud",                         # deb: python3-hcloud
@@ -77,6 +78,9 @@ server = [
   "pygments >= 2.14.0",             # deb: python3-pygments (>= 2.14.0)
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
   "unidiff",                        # deb: python3-unidiff
+  "uvicorn",                        # deb: python3-uvicorn
+  # Not used directly, but makes uvicorn websocket pings work properly.
+  "websockets",                     # deb: python3-websockets
                                     # Packages not (usefully) in pypi
                                     # deb: libjs-bootstrap5
                                     # deb: node-popper2
@@ -99,6 +103,8 @@ signing = [
 ]
 tests = [
   "cryptography",                   # deb: python3-cryptography
+  # Not used directly, but channels.testing imports it.
+  "daphne",                         # deb: python3-daphne
   "lxml >= 4.9.23",                 # deb: python3-lxml
   "paramiko",                       # deb: python3-paramiko
   "pyftpdlib",                      # deb: python3-pyftpdlib
@@ -106,8 +112,7 @@ tests = [
   "pytest-asyncio",                 # deb: python3-pytest-asyncio
   "pytest-cov",                     # deb: python3-pytest-cov
   "pytest-django",                  # deb: python3-pytest-django
-  # https://github.com/pytest-dev/pytest-subtests/issues/202
-  "pytest-subtests < 0.14.2",       # deb: python3-pytest-subtests
+  "pytest-subtests",                # deb: python3-pytest-subtests
   "pytest-xdist",                   # deb: python3-pytest-xdist
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
                                     # Packages not in pypi
@@ -148,15 +153,23 @@ debusine-signing = "debusine.__main__:main"
 DJANGO_SETTINGS_MODULE = "debusine.project.settings"
 addopts = "-n auto --dist=loadgroup"
 asyncio_mode = "strict"
+# TODO: Once we drop bookworm support, add
+# asyncio_default_fixture_loop_scope = "function" here and stop passing "-o
+# asyncio_default_fixture_loop_scope=function" on the pytest command line.
 filterwarnings = [
     # Ignore warnings in our dependencies that we can't do anything about.
     "ignore:The asyncore module is deprecated and will be removed:DeprecationWarning:asynchat",
+    "ignore:datetime.datetime.utcnow\\(\\) is deprecated and scheduled for removal:DeprecationWarning:botocore.auth",
     "ignore:SelectableGroups dict interface is deprecated:DeprecationWarning:celery.utils.imports",
     "ignore:the imp module is deprecated in favour of importlib and slated for removal:DeprecationWarning:invoke.loader",
     "ignore:SelectableGroups dict interface is deprecated:DeprecationWarning:kombu.utils.compat",
+    # https://github.com/SecurityInnovation/PGPy/pull/443
+    "ignore:'imghdr' is deprecated and slated for removal:DeprecationWarning:pgpy.constants",
+    "ignore:Failing to pass a value to the 'type_params' parameter of 'typing.ForwardRef._evaluate' is deprecated:DeprecationWarning:pydantic.v1.typing",
     "ignore:'crypt' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
     "ignore:'spwd' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
     "ignore:The asynchat module is deprecated and will be removed:DeprecationWarning:pyftpdlib.handlers",
+    "ignore:asynchat was removed:DeprecationWarning:pyftpdlib.handlers",
     "ignore:'cgi' is deprecated and slated for removal:DeprecationWarning:twisted.web.http",
     "ignore:The --rsyncdir command line argument and rsyncdirs config variable are deprecated:DeprecationWarning:xdist.plugin",
 ]
@@ -171,10 +184,11 @@ packages = [
 ]
 modules = [
     "integration-tests-generic",
-    "integration-tests-task-autopkgtest",
-    "integration-tests-task-lintian",
+    "integration-tests-task-aptmirror",
     "integration-tests-task-mmdebstrap",
-    "integration-tests-task-sbuild",
+    "integration-tests-task-signing",
+    "integration-tests-task-simplesystemimagebuild",
+    "integration-tests-workflow-debian-pipeline",
 ]
 exclude = [
     '^debusine/project/settings/local\.py$',
@@ -250,15 +264,15 @@ module = "jwcrypto.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "pgpy.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "pyftpdlib.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "pytest.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "requests_file"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

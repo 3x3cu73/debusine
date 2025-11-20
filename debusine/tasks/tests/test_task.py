@@ -9,24 +9,28 @@
 
 """Unit tests for the base Task classes."""
 import abc
-import datetime
+import datetime as dt
+import errno
 import itertools
 import math
 import os
+import select
 import shlex
 import signal
 import subprocess
 import sys
 import textwrap
-import time
+import time as tm
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest import mock
 from unittest.mock import MagicMock
 
 import psutil
+from debian.debian_support import Version
 
 try:
     import pydantic.v1 as pydantic
@@ -205,6 +209,19 @@ class BaseTaskTests(TestCase):
     def test_logger_is_configured(self) -> None:
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
+
+    def test_set_work_request(self) -> None:
+        # The test runs without the django test runner: avoid importing
+        # the real WorkRequest model
+        work_request = SimpleNamespace(
+            id=123,
+            workspace=SimpleNamespace(name="workspace-name"),
+        )
+
+        self.task.set_work_request(work_request)  # type: ignore[arg-type]
+
+        self.assertEqual(self.task.work_request_id, 123)
+        self.assertEqual(self.task.workspace_name, "workspace-name")
 
     @preserve_task_registry()
     def test_prefix_with_task_name(self) -> None:
@@ -489,7 +506,7 @@ class BaseTaskTests(TestCase):
                 raise NotImplementedError()
 
         for task_type, registry in BaseTask._sub_tasks.items():
-            with self.subTest(type=task_type):
+            with self.subTest(type=task_type.value):
                 self.assertNotIn("abstract", registry)
                 self.assertNotIn("basetask", registry)
                 self.assertNotIn("baseexternaltask", registry)
@@ -860,7 +877,7 @@ class BaseExternalTaskTests(TestCase):
             workspace=artifact_workspace,
             id=5,
             category=ArtifactCategory.TEST,
-            created_at=datetime.datetime.now(),
+            created_at=dt.datetime.now(),
             data={},
             download_tar_gz_url=pydantic.parse_obj_as(
                 pydantic.AnyUrl, "https://example.com"
@@ -1176,8 +1193,8 @@ class BaseExternalTaskTests(TestCase):
         )
         stages_log_lines = []
         for line in stages_log.read_text().splitlines():
-            dt, message = line.split(maxsplit=1)
-            datetime.datetime.fromisoformat(dt)
+            d, message = line.split(maxsplit=1)
+            dt.datetime.fromisoformat(d)
             stages_log_lines.append(message)
         self.assertEqual(
             stages_log_lines,
@@ -1329,11 +1346,22 @@ class RunCommandTaskForTesting(
         wait_popen_timeouts: Iterator[int | float] | None = None,
         wait_popen_sigkill: bool = False,
         pids_directory: Path | None = None,
-        wait_for_sigusr1: bool = True,
         send_signal_to_cmd: signal.Signals | None = None,
     ) -> None:
         """
         Initialize object used in the tests.
+
+        This class can drive a test script that supports a simple test
+        protocol, by setting pids_directory and send_signal_to_cmd. Once the
+        test script is ready for execution, it creates its $PID.pid file and
+        writes a single line to it. Then on the second iteration of the busy
+        loop (via checks of the aborted property) send_signal_to_cmd will be
+        sent to the test script, instructing it to succeed or fail.
+
+        This replaces the use of signals to be able to integrate with
+        pytest-xdist. execnet creates a separate thread that we have no
+        control over, that could win a race receiving our signal, and crash the
+        xdist worker.
 
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
@@ -1343,11 +1371,8 @@ class RunCommandTaskForTesting(
           will do super()._wait_popen() AND also kill the process group.
         :param pids_directory: the directory where the PID.log files are
           expected to appear.
-        :param wait_for_sigusr1: if True on the first _wait_popen will
-          block until SIGUSR1 is received
-        :param send_signal_to_cmd: if it's a signal (SIGUSR1, SIGUSR2) will
-          run the command normally. When self.aborted is accessed twice it
-          will send the signal to the command
+        :param send_signal_to_cmd: When self.aborted is accessed twice, send
+          this signal to the command.
         """
         super().__init__({})
 
@@ -1357,7 +1382,6 @@ class RunCommandTaskForTesting(
         )
         self._wait_popen_sigkill = wait_popen_sigkill
         self._pids_directory = pids_directory
-        self._wait_for_sigusr1 = wait_for_sigusr1
         self._send_signal_to_cmd = send_signal_to_cmd
 
         self._children_initialized = False
@@ -1383,24 +1407,41 @@ class RunCommandTaskForTesting(
 
         return self.aborted_call_count > self._abort_after_aborted_calls
 
-    def _do_wait_for_sigusr1(self) -> None:
-        """
-        Will wait up to 5 seconds to receive SIGUSR1.
-
-        SIGUSR1 is sent by the signal-logger.sh when the last process
-        is spawned.
-        """
+    def _do_wait_for_pid_file(self, pid: int) -> None:
+        """Will wait up to 5 seconds for the PID file to be written to."""
         if self._children_initialized:
             return
 
-        result = signal.sigtimedwait({signal.SIGUSR1}, 5)
+        assert self._pids_directory
+        pid_file = self._pids_directory / f"{pid}.pid"
+        # We're in a race with the test process. If we win the race, create a
+        # FIFO so we can block until the test process is ready.
+        try:
+            os.mkfifo(pid_file)
+        except OSError as e:  # pragma: no cover
+            if e.errno != errno.EEXIST:
+                raise
+        # Open read-write so that select() will block on an empty FIFO
+        with pid_file.open("r+b", buffering=0) as f:
+            timeout = 5
+            end_time = tm.monotonic() + timeout
+            written = False
+            while not written and tm.monotonic() < end_time:
+                read_set, _, _ = select.select(
+                    [f], [], [], end_time - tm.monotonic()
+                )
+                if f in read_set:  # pragma: no cover
+                    # Empty the FIFO, we're only expecting a single line
+                    while f.read(1) != b"\n":
+                        pass
+                    written = True
 
-        if result is None:  # pragma: no cover
-            # No signal received after the timeout. This should never
+        if not written:  # pragma: no cover
+            # No data received after the timeout. This should never
             # happen: signal-logger.sh should have sent on time.
             # (the timeout is to fail faster in case that signal-logger.sh
             # is not working)
-            raise RuntimeError("SIGUSR1 not received")
+            raise RuntimeError("PID file not written to")
 
         self._children_initialized = True
 
@@ -1426,8 +1467,8 @@ class RunCommandTaskForTesting(
 
         self._popen = popen  # Used by wait_cmd_zombie_process()
 
-        if self._wait_for_sigusr1:
-            self._do_wait_for_sigusr1()
+        if self._pids_directory:
+            self._do_wait_for_pid_file(popen.pid)
 
         try:
             return super()._wait_popen(popen, next(self._wait_popen_timeouts))
@@ -1540,41 +1581,21 @@ class RunCommandTaskTests(
         self, task: RunCommandTaskForTesting, options: list[str]
     ) -> int | None:
         """Run signal logger in task with options."""
-        # Block SIGUSR1 signal in case that it is delivered before
-        # _do_wait_for_sigusr1 collects it
-
-        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
-
         script_path = self.write_signal_logger()
 
-        try:
-            return task.run_cmd(
-                [
-                    str(script_path),
-                    str(self.temp_directory),
-                    str(os.getpid()),
-                    *options,
-                ],
-                self.temp_directory,
-            )
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        return task.run_cmd(
+            [str(script_path), str(self.temp_directory), *options],
+            self.temp_directory,
+        )
 
     def run_success_failure(self, task: RunCommandTaskForTesting) -> int | None:
         """Run success/failure script in task."""
-        # Block SIGUSR1 signal in case that it is delivered before
-        # _do_wait_for_sigusr1 collects it
-
-        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGUSR1})
-
         script_path = self.write_success_failure()
 
-        try:
-            return task.run_cmd(
-                [str(script_path), str(os.getpid())], self.temp_directory
-            )
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
+        return task.run_cmd(
+            [str(script_path), str(self.temp_directory)],
+            self.temp_directory,
+        )
 
     @staticmethod
     def pid_exist_not_zombie(pid: int) -> bool:
@@ -1596,7 +1617,7 @@ class RunCommandTaskTests(
         :param expected_number_files_to_check: number of expected processes
            (PID files) to check.
         """
-        start_time = time.time()
+        start_time = tm.time()
         time_out = 2
 
         files_to_check = list(self.temp_directory.glob("*.pid"))
@@ -1611,7 +1632,7 @@ class RunCommandTaskTests(
 
         while True:
             alive_pids = False
-            elapsed = time.time() - start_time
+            elapsed = tm.time() - start_time
 
             if elapsed > time_out:  # pragma: no cover
                 # "no cover" because if the test pass this branch
@@ -1647,7 +1668,9 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_cancelled_killed_with_sigterm(self) -> None:
         """Execute script, kills with SIGTERM. No processes running after."""
-        self.task = RunCommandTaskForTesting(abort_after_aborted_calls=2)
+        self.task = RunCommandTaskForTesting(
+            abort_after_aborted_calls=2, pids_directory=self.temp_directory
+        )
 
         # Create three processes
         result = self.run_signal_logger(self.task, ["3"])
@@ -1660,7 +1683,9 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_cancelled_killed_with_sigkill(self) -> None:
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
-        self.task = RunCommandTaskForTesting(abort_after_aborted_calls=1)
+        self.task = RunCommandTaskForTesting(
+            abort_after_aborted_calls=1, pids_directory=self.temp_directory
+        )
 
         result = self.run_signal_logger(self.task, ["2", "TERM"])
 
@@ -1722,6 +1747,7 @@ class RunCommandTaskTests(
         """Execute script. No abort, cmd return code is 0 (success)."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
+            pids_directory=self.temp_directory,
             send_signal_to_cmd=signal.SIGHUP,
         )
 
@@ -1742,6 +1768,7 @@ class RunCommandTaskTests(
         """Execute script. No abort, result and log file existence."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
+            pids_directory=self.temp_directory,
             send_signal_to_cmd=signal.SIGUSR2,
         )
 
@@ -1775,10 +1802,8 @@ class RunCommandTaskTests(
                 #!/bin/sh
 
                 # Arguments:
-                # $1: PID of the process to send a SIGUSR1 when the
-                # busy-wait state is reached
-
-                pid_to_notify="$1"
+                # $1: output directory for the log files. Must exist
+                output_directory="$1"
 
                 trap "exit 0" HUP
                 trap "exit 1" USR2
@@ -1786,13 +1811,18 @@ class RunCommandTaskTests(
                 echo "{self.stdout_output}"
                 echo "{self.stderr_output}" >&2
 
-                kill -s USR1 $pid_to_notify
+                echo Ready > "$output_directory/$$.pid"
 
-                while true
+                starttime=$(date +%s)
+                timeout=10
+
+                # Short sleep so we respond to signals fast
+                while sleep 0.001
                 do
-                    true
-                    # with a sleep there is a delay until the script
-                    # process the signals
+                    if [ $(date +%s) -gt $((starttime + timeout)) ]
+                    then
+                        exit 2
+                    fi
                 done
                 """
                 )
@@ -1818,41 +1848,47 @@ class RunCommandTaskTests(
 
             # Arguments:
             # $1: output directory for the log files. Must exist
-            # $2: PID of the process to send a SIGUSR1 when all children
-            #     has been created
-            # $3: number of generation of processes to launch
-            # $4: (optional) If "TERM": traps TERM signal (logs it) and do not
+            # $2: number of generation of processes to launch
+            # $3: (optional) If "TERM": traps TERM signal (logs it) and do not
             #                die
 
             log() {
-                echo "$1" >> "$output_directory/$$.pid"
+                echo "$1" >> "$output_directory/$$.log"
             }
 
             output_directory="$1"
-            pid_to_notify="$2"
-            to_spawn="$3"
-            term="$4"
+            to_spawn="$2"
+            term="$3"
 
             if [ "$term" = "TERM" ]
             then
                 trap "log SIGTERM" TERM
             fi
 
-            log "Started $$"
-
             if [ "$to_spawn" -gt 1 ]
             then
                 to_spawn=$((to_spawn-1))
                 cmd="$0 $output_directory $pid_to_notify $to_spawn $term"
                 $cmd &
+                while [ ! -s "$output_directory/$!.pid" ]
+                    do
+                    sleep 0.01
+                done
                 log "$$ launched $!"
-            else
-                kill -s USR1 $pid_to_notify
             fi
+
+            echo Ready > "$output_directory/$$.pid"
+
+            starttime=$(date +%s)
+            timeout=10
 
             while true
             do
                 sleep 1
+                if [ $(date +%s) -gt $((starttime + timeout)) ]
+                then
+                    exit 2
+                fi
             done
             """
                 )
@@ -1919,7 +1955,7 @@ class RunCommandTaskTests(
             ),
         ]
 
-        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting()
 
         returncode = self.task.run_cmd(command, self.temp_directory)
 
@@ -1933,7 +1969,7 @@ class RunCommandTaskTests(
 
     def test_run_cmd_output_appended(self) -> None:
         """If two run commands are used: output log is appended."""
-        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting()
 
         self.task.run_cmd(["true"], self.temp_directory)
         self.task.run_cmd(["false"], self.temp_directory)
@@ -1958,7 +1994,7 @@ class RunCommandTaskTests(
             f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
         ]
         self.task = RunCommandTaskForTesting(
-            wait_popen_timeouts=itertools.repeat(5), wait_for_sigusr1=False
+            wait_popen_timeouts=itertools.repeat(5)
         )
 
         stdout_filename = "stdout.txt"
@@ -2300,6 +2336,54 @@ class BaseTaskWithExecutorTests(TestCase):
         self.assertIs(self.task.executor_instance, executor_instance_mock)
         executor_instance_mock.start.assert_called_with()
 
+    def test_get_package_version_success(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.run.return_value.stdout = "1.0"
+
+        self.assertEqual(self.task.get_package_version("hello"), Version("1.0"))
+
+        self.task.executor_instance.run.assert_called_once_with(
+            ["dpkg-query", "--show", "--showformat=${Version}", "hello"],
+            check=True,
+            run_as_root=True,
+            text=True,
+        )
+
+    def test_get_package_version_dpkg_query_error(self) -> None:
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.side_effect = (
+            subprocess.CalledProcessError(
+                returncode=1,
+                cmd=[
+                    "dpkg-query",
+                    "--show",
+                    "--showformat=${Version}",
+                    "hello",
+                ],
+                output="STDOUT",
+                stderr="STDERR",
+            )
+        )
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.task.get_package_version("hello")
+
+        assert self.task._debug_log_files_directory
+        log_file_contents = (
+            Path(self.task._debug_log_files_directory.name) / "install.log"
+        ).read_text()
+
+        self.assertEqual(
+            log_file_contents,
+            (
+                "Failed to determine available hello version.\n"
+                "command: dpkg-query --show '--showformat=${Version}' hello\n"
+                "exitcode: 1\n"
+                "stdout: STDOUT\n"
+                "stderr: STDERR\n"
+            ),
+        )
+
     def test_execute_call_directory_push(self) -> None:
         """_execute(): self.executor is not None: call directory_push()."""
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
@@ -2372,15 +2456,6 @@ class BaseTaskWithExecutorTests(TestCase):
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class TestTestTaskMixin(TestCase):
-    """Test TestTaskMixin."""
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = SampleBaseTask1({})
-        self.assertEqual(task.get_label(), "test")
-
-
 class DefaultDynamicDataTest(TestCase):
     """Test DefaultDynamicData."""
 
@@ -2439,6 +2514,11 @@ class ExtraRepositoryMixinTests(TestCase):
 
         self.assertEqual(self.task.extra_repository_keys, [])
         self.assertEqual(self.task.extra_repository_sources, [])
+        self.assertEqual(len(self.task.extra_repository_lists), 1)
+        self.assertEqual(
+            self.task.extra_repository_lists[0].read_text(),
+            "deb http://example.net bookworm main\n",
+        )
 
     def test_write_extra_repository_config_two_keys(self) -> None:
         """Test repositories with two keys."""
@@ -2466,6 +2546,17 @@ class ExtraRepositoryMixinTests(TestCase):
             self.assertEqual(key_file.read_text(), expected_key)
 
         self.assertEqual(self.task.extra_repository_sources, [])
+        self.assertEqual(len(self.task.extra_repository_lists), 2)
+        self.assertEqual(
+            self.task.extra_repository_lists[0].read_text(),
+            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_0.asc]"
+            " http://example.net/ a a\n",
+        )
+        self.assertEqual(
+            self.task.extra_repository_lists[1].read_text(),
+            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_1.asc]"
+            " http://example.net/ b/\n",
+        )
 
     def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
         """Test repositories in deb822 format with keys in apt < 2.3.10."""
@@ -2516,6 +2607,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
+        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
         """Test repositories in deb822 format with keys inline."""
@@ -2555,6 +2647,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
+        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_iter_oneline_sources(self) -> None:
         """Test iter_oneline_sources with a variety of sources."""

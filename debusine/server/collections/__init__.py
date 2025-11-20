@@ -32,8 +32,8 @@ from debusine.server.collections.debian_package_build_logs import (
 )
 from debusine.server.collections.debian_qa_results import DebianQAResultsManager
 from debusine.server.collections.debian_suite import DebianSuiteManager
-from debusine.server.collections.debian_suite_lintian import (
-    DebianSuiteLintianManager,
+from debusine.server.collections.debusine_task_configuration import (
+    DebusineTaskConfigurationManager,
 )
 from debusine.server.collections.task_history import TaskHistoryManager
 from debusine.server.collections.workflow_internal import (
@@ -46,8 +46,8 @@ __all__ = [
     "DebianEnvironmentsManager",
     "DebianPackageBuildLogsManager",
     "DebianQAResultsManager",
-    "DebianSuiteLintianManager",
     "DebianSuiteManager",
+    "DebusineTaskConfigurationManager",
     "ItemAdditionError",
     "ItemRemovalError",
     "TaskHistoryManager",

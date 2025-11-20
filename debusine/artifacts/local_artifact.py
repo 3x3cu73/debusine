@@ -44,7 +44,7 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """Set up stricter pydantic Config."""
 
         validate_assignment = True
-        extra = pydantic.Extra.forbid
+        extra = "forbid"
 
     #: Artifact type
     category: data_models.ArtifactCategory
@@ -704,6 +704,23 @@ class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
         return artifact
 
 
+class PiupartsArtifact(LocalArtifact[data_models.DebianPiuparts]):
+    """Piuparts: encapsulate result of a ``piuparts`` run."""
+
+    _category = data_models.ArtifactCategory.PIUPARTS
+
+    @classmethod
+    def create(
+        cls, *, piuparts_output: Path, data: data_models.DebianPiuparts
+    ) -> Self:
+        """Return a ``PiupartsArtifact`` with the files and data set."""
+        artifact = cls(category=cls._category, data=data)
+
+        artifact.add_local_file(piuparts_output, override_name="piuparts.txt")
+
+        return artifact
+
+
 class DebianSystemTarballArtifact(
     LocalArtifact[data_models.DebianSystemTarball]
 ):
@@ -745,18 +762,24 @@ class DebianSystemTarballArtifact(
         return files
 
 
-class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
+class BlhcArtifact(LocalArtifact[data_models.DebianBlhc]):
     """BlhcArtifact: encapsulate result of the blhc run."""
 
     _category = data_models.ArtifactCategory.BLHC
-    data: data_models.EmptyArtifactData = pydantic.Field(
-        default_factory=data_models.EmptyArtifactData
-    )
 
     @classmethod
-    def create(cls, blhc_output: Path) -> Self:
+    def create(
+        cls,
+        blhc_output: Path,
+        build_log: data_models.DebianPackageBuildLog | None,
+    ) -> Self:
         """Return a BlhcArtifact with the files set."""
-        artifact = cls(category=cls._category)
+        data = data_models.DebianBlhc(
+            source=None if build_log is None else build_log.source,
+            version=None if build_log is None else build_log.version,
+            architecture=None if build_log is None else build_log.architecture,
+        )
+        artifact = cls(category=cls._category, data=data)
 
         artifact.add_local_file(blhc_output, override_name="blhc.txt")
 
@@ -904,9 +927,13 @@ class RepositoryIndex(LocalArtifact[data_models.DebianRepositoryIndex]):
     _category = data_models.ArtifactCategory.REPOSITORY_INDEX
 
     @classmethod
-    def create(cls, *, file: Path, path: str) -> Self:
+    def create(
+        cls, *, file: Path, path: str, content_type: str | None = None
+    ) -> Self:
         """Return a RepositoryIndex."""
         data = data_models.DebianRepositoryIndex(path=path)
         artifact = cls(category=cls._category, data=data)
-        artifact.add_local_file(file, override_name=PurePath(path).name)
+        artifact.add_local_file(
+            file, override_name=PurePath(path).name, content_type=content_type
+        )
         return artifact

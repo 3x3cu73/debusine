@@ -87,9 +87,10 @@ py:data:`STATIC_ROOT`
 More settings:
 
 """
+import datetime as dt
+import os
 import os.path
 import socket
-from datetime import timedelta
 from os.path import dirname
 from typing import Any, TYPE_CHECKING
 
@@ -190,6 +191,7 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE: list[str] = [
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'debusine.server.middlewares.virtual_hosts.VirtualHostMiddleware',
     # Introduces correct scoping for contextvars
     'debusine.server.middlewares.context.ContextMiddleware',
@@ -206,6 +208,7 @@ MIDDLEWARE: list[str] = [
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -233,7 +236,6 @@ ASGI_APPLICATION = "debusine.project.asgi.application"
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 INSTALLED_APPS: list[str] = [
-    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -241,6 +243,7 @@ INSTALLED_APPS: list[str] = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django_celery_results',
+    'django_prometheus',
     'channels',
     'pgtrigger',
     'rest_framework',
@@ -303,6 +306,10 @@ LOGGING = {
             'format': '%(asctime)s %(process)d %(levelname)s: %(message)s'
         },
         'simple': {'format': '%(asctime)s %(levelname)s: %(message)s'},
+        'access': {
+            '()': 'uvicorn.logging.AccessFormatter',
+            'fmt': '%(client_addr)s - "%(request_line)s" %(status_code)s',
+        },
     },
     'filters': {
         'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'},
@@ -314,6 +321,11 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
             'filters': ['require_debug_true'],
+        },
+        'access': {
+            'level': 'INFO',
+            'class': 'logging.StreamHandler',
+            'formatter': 'access',
         },
         'mail_admins': {
             'level': 'ERROR',
@@ -364,6 +376,16 @@ LOGGING = {
             'level': 'ERROR',
             'propagate': False,
         },
+        'uvicorn': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'uvicorn.access': {
+            'handlers': ['access'],
+            'level': 'INFO',
+            'propagate': False,
+        },
         'django.request': {
             'handlers': ['errors.log', 'mail_admins'],
             'level': 'ERROR',
@@ -406,11 +428,11 @@ CELERY_BEAT_SCHEDULE = {
     # changed.
     "fallback-scheduler": {
         "task": "debusine.server.scheduler.schedule_task",
-        "schedule": timedelta(minutes=5),
+        "schedule": dt.timedelta(minutes=5),
     },
     "provisioner": {
         "task": "debusine.server.provisioning.provision",
-        "schedule": timedelta(minutes=1),
+        "schedule": dt.timedelta(minutes=1),
     },
 }
 CELERY_BROKER_URL = "redis://localhost:6379"
@@ -424,6 +446,12 @@ CELERY_TASK_ROUTES = {
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 EMAIL_TIMEOUT = 5
+
+# https://github.com/django-commons/django-prometheus/issues/281
+PROMETHEUS_EXPORT_MIGRATIONS = False
+
+# *_created Prometheus metrics are useless to us.  Disable them.
+os.environ.setdefault("PROMETHEUS_DISABLE_CREATED_SERIES", "1")
 
 # === Debusine specific settings ===
 
@@ -478,6 +506,14 @@ _COMPUTE_DEFAULT_SETTINGS = (
             'localhost',
             '127.0.0.1',
         ],
+    ),
+    (
+        'DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN',
+        lambda t: (
+            t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'][0]
+            if isinstance(t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'], list)
+            else t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']
+        ),
     ),
     ('ADMINS', lambda t: (('Debusine Admins', t['DEBUSINE_CONTACT_EMAIL']),)),
     ('SERVER_EMAIL', lambda t: t['DEBUSINE_CONTACT_EMAIL']),
@@ -545,36 +581,4 @@ def compute_default_settings(target: dict[str, Any]) -> None:
             )
 
 
-def test_data_override(config: dict[str, Any]) -> None:
-    """
-    Setup temp data directories for testing.
-
-    This is called through LOGGING_CONFIG, because that hooks is
-    invoked after the settings are processed (including
-    .__init__.compute_default_settings()), right before the
-    application starts.
-    """
-    import logging.config
-
-    from django.conf import settings
-
-    from debusine.server.management.commands import test
-
-    test_mode = getattr(settings, 'TEST_MODE', False)
-    if test_mode:
-        # Replace and create DEBUSINE_*_DIRECTORY
-        test.setup_temp_data_directories()
-
-        # Divert log handlers to new temp DEBUSINE_LOG_DIRECTORY
-        for handler in config['handlers'].values():
-            if 'filename' in handler:
-                handler['filename'] = os.path.join(
-                    settings.DEBUSINE_LOG_DIRECTORY,
-                    os.path.basename(handler['filename']),
-                )
-
-    # default logging config handler
-    logging.config.dictConfig(config)
-
-
-LOGGING_CONFIG = 'debusine.project.settings.defaults.test_data_override'
+LOGGING_CONFIG = "debusine.django.django_utils.test_data_override"

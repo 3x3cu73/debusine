@@ -78,7 +78,7 @@ class TaskConfigKeyTests(TestCase):
                 TaskConfigKey(TaskTypes.WORKER, "noop", "subject", "context"),
             ),
         ):
-            with self.subTest(item=item):
+            with self.subTest(item=repr(item)):
                 self.assertEqual(TaskConfigKey.from_item(item), expected)
 
 

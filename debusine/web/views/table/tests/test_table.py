@@ -35,6 +35,7 @@ class TableTestCase(ViewTestMixin, TestCase, abc.ABC):
         table_class: type[Table[User]] | None = None,
         qstring: dict[str, str] | None = None,
         preview: bool = False,
+        fragment: str | None = None,
     ) -> Table[User]:
         """Instantiate a table."""
         url = "/"
@@ -50,6 +51,7 @@ class TableTestCase(ViewTestMixin, TestCase, abc.ABC):
             prefix=prefix,
             default_order=default_order,
             preview=preview,
+            fragment=fragment,
         )
 
 
@@ -266,3 +268,21 @@ class TableTests(TableTestCase):
 
         table = self._table(table_class=_Table, preview=True)
         self.assertEqual(list(table.filters.options.keys()), [])
+
+    def test_make_link(self) -> None:
+        table = self._table()
+        for kwargs, expected in (
+            ({}, ""),
+            ({"test": 1}, "test=1"),
+        ):
+            with self.subTest(kwargs=kwargs):
+                self.assertEqual(table.make_link(**kwargs), expected)
+
+    def test_make_link_fragment(self) -> None:
+        table = self._table(fragment="foo")
+        for kwargs, expected in (
+            ({}, "#foo"),
+            ({"test": 1}, "test=1#foo"),
+        ):
+            with self.subTest(kwargs=kwargs):
+                self.assertEqual(table.make_link(**kwargs), expected)

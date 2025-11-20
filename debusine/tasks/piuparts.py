@@ -23,22 +23,26 @@ import tarfile
 from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
-from subprocess import CalledProcessError
+from tempfile import TemporaryDirectory
 from typing import Any
 
-from debian.deb822 import Packages
 from debian.debian_support import Version
 
 import debusine.utils
+from debian import debfile
+from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
+    DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
+    get_source_package_version,
 )
+from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
@@ -59,6 +63,8 @@ class Piuparts(
 
     TASK_VERSION = 1
 
+    CAPTURE_OUTPUT_FILENAME = "piuparts.txt"
+
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -66,8 +72,13 @@ class Piuparts(
     ) -> None:
         """Initialize (constructor)."""
         super().__init__(task_data, dynamic_task_data)
-        # *.deb paths. Set by self.configure_for_execution()
+        # *.deb paths and versions. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
+        self._deb_versions: dict[str, str] | None = None
+
+        # Version of piuparts in the executor.
+        # Set by self.configure_for_execution()
+        self._piuparts_version: Version | None = None
 
         # --basetgz=... option for piuparts cmdline.
         # Set by self.configure_for_execution()
@@ -83,6 +94,7 @@ class Piuparts(
 
         :subject: space-separated list of source package names from
           ``input.binary_artifact``
+        :parameter_summary: same as subject with the version (if one package)
         :runtime_context: ``codename:host_architecture`` where ``codename``
           is from ``base_tgz``
         :configuration_context: ``codename`` from ``base_tgz``
@@ -107,6 +119,7 @@ class Piuparts(
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
         package_names = []
+        source_versions = set()
         for i, binary_artifact in enumerate(input_binary_artifacts):
             self.ensure_artifact_categories(
                 configuration_key=f"input.binary_artifacts[{i}]",
@@ -122,9 +135,21 @@ class Piuparts(
                 (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
             )
             package_names.append(get_source_package_name(binary_artifact.data))
+            source_versions.add(
+                get_source_package_version(binary_artifact.data)
+            )
 
         runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
         configuration_context = base_tgz.data.codename
+        package_names_sorted = sorted(package_names)
+
+        if len(package_names_sorted) == 1 and len(source_versions) == 1:
+            source_version = next(iter(source_versions))
+            parameter_summary = f"{package_names_sorted[0]}_{source_version}"
+        else:
+            parameter_summary = " ".join(package_names_sorted)
+
+        parameter_summary += f" ({self.host_architecture()})"
 
         return PiupartsDynamicData(
             environment_id=self.get_environment(
@@ -134,7 +159,8 @@ class Piuparts(
             ).id,
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
-            subject=" ".join(sorted(package_names)),
+            subject=" ".join(package_names_sorted),
+            parameter_summary=parameter_summary,
             runtime_context=runtime_context,
             configuration_context=configuration_context,
         )
@@ -189,6 +215,16 @@ class Piuparts(
             )
             return False
 
+        deb_versions: dict[str, str] = {}
+        for file in self._deb_files:
+            pkg = debfile.DebFile(file)
+            try:
+                control = pkg.control.debcontrol()
+                deb_versions[control["Package"]] = control["Version"]
+            finally:
+                pkg.close()
+        self._deb_versions = deb_versions
+
         # Prepare executor
         self._prepare_executor_instance()
 
@@ -203,14 +239,14 @@ class Piuparts(
             check=True,
         )
 
-        self._check_piuparts_version()
-
         self.run_executor_command(
             ["apt-get", "--yes", "install", "piuparts"],
             log_filename="install.log",
             run_as_root=True,
             check=True,
         )
+
+        self._check_piuparts_version()
 
         self._prepare_base_tgz(download_directory)
         self._scripts_dir = download_directory / "scripts"
@@ -226,42 +262,17 @@ class Piuparts(
             return
 
         # We are inside a container, and can't create device nodes (#638)
+        self._piuparts_version = self.get_package_version("piuparts")
         min_version = Version("1.5")
 
-        cmd = ["apt-cache", "show", "piuparts"]
-        assert self.executor_instance
-        try:
-            p = self.executor_instance.run(
-                cmd,
-                check=True,
-                run_as_root=True,
-                text=True,
+        if self._piuparts_version < min_version:
+            raise TaskConfigError(
+                f"The environment contains a version of piuparts "
+                f"({self._piuparts_version}) that is too old. "
+                f"Container-based backends require piuparts >= "
+                f"{min_version}. We recommend a >= trixie environment "
+                f"with an older base_tgz."
             )
-        except CalledProcessError as e:
-            with self.open_debug_log_file("install.log", mode="a") as log:
-                log.write(
-                    f"Failed to determine available piuparts version.\n"
-                    f"command: {shlex.join(cmd)}\n"
-                    f"exitcode: {e.returncode}\n"
-                    f"stdout: {e.stdout}\n"
-                    f"stderr: {e.stderr}\n"
-                )
-                raise
-        # `apt-cache show piuparts` will only produce a small number of
-        # paragraphs, so we don't need the fast parser.  With the default
-        # behaviour (`use_apt_pkg=True`), we got a "Parsing of Deb822 data
-        # with python3-apt's apt_pkg was requested but this cannot be done
-        # on non-file input" warning.
-        for package in Packages.iter_paragraphs(p.stdout, use_apt_pkg=False):
-            if package.source_version < min_version:
-                raise TaskConfigError(
-                    f"The environment contains a version of piuparts "
-                    f"({package.source_version}) that is too old. "
-                    f"Container-based backends require piuparts >= "
-                    f"{min_version}. We recommend a >= trixie environment "
-                    f"with an older base_tgz."
-                )
-            break
 
     def _prepare_base_tgz(self, download_directory: Path) -> None:
         """
@@ -418,35 +429,33 @@ class Piuparts(
                 "self._base_tar_data not set, call _prepare_base_tgz first."
             )
         codename = self._base_tar_data.codename
-        supports_deb822_sources = self.supports_deb822_sources(codename)
-        inline_signed_by = self.supports_inline_signed_by(codename)
         post_unpack_script = script_directory / "post_chroot_unpack_debusine"
-        with post_unpack_script.open("w") as f:
+        with (
+            TemporaryDirectory(
+                prefix="debusine-piuparts-"
+            ) as extra_repositories_dir,
+            post_unpack_script.open("w") as f,
+        ):
+            extra_repositories_path = Path(extra_repositories_dir)
+            self.write_extra_repository_config(
+                codename=codename, destination=extra_repositories_path
+            )
+
             f.write("#!/bin/sh\nset -eux\n")
-            if not inline_signed_by:
+            if self.extra_repository_keys:
                 f.write("mkdir -p /etc/apt/keyrings\n")
-            for i, repo in enumerate(self.data.extra_repositories):
-                signed_by = None
-                if not inline_signed_by and repo.signing_key:
-                    signed_by = f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
-                    signing_key = shlex.quote(repo.signing_key + "\n")
-                    f.write(f"printf %s {signing_key} > {signed_by}\n")
-
-                if supports_deb822_sources:
-                    source = repo.as_deb822_source(signed_by_filename=signed_by)
-                    source_file = (
-                        f"/etc/apt/sources.list.d/extra_repository_{i}.sources"
-                    )
-                else:
-                    source = (
-                        repo.as_oneline_source(signed_by_filename=signed_by)
-                        + "\n"
-                    )
-                    source_file = (
-                        f"/etc/apt/sources.list.d/extra_repository_{i}.list"
-                    )
-                f.write(f"printf %s {shlex.quote(source)} > {source_file}\n")
-
+            for key in self.extra_repository_keys:
+                f.write(
+                    f"printf %s {shlex.quote(key.read_text())}"
+                    f" > /etc/apt/keyrings/{key.name}\n"
+                )
+            for source in (
+                self.extra_repository_sources + self.extra_repository_lists
+            ):
+                f.write(
+                    f"printf %s {shlex.quote(source.read_text())}"
+                    f" > /etc/apt/sources.list.d/{source.name}\n"
+                )
             f.write("echo DONE\n")
         post_unpack_script.chmod(0o755)
 
@@ -490,15 +499,46 @@ class Piuparts(
         """Piuparts must run as root."""
         return True
 
+    def execution_consistency_errors(
+        self, build_directory: Path  # noqa: U100
+    ) -> list[str]:
+        """Return list of errors."""
+        if build_directory / self.CAPTURE_OUTPUT_FILENAME not in set(
+            build_directory.iterdir()
+        ):
+            return [f"{self.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"]
+
+        return []
+
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
-        """cmd-output.log is enough for now, upload nothing."""
+        """Upload a PiupartsArtifact with the files, data, and relationships."""
+        assert self.debusine is not None
+        assert self._deb_versions is not None
+        assert self._piuparts_version is not None
+        assert self._base_tar_data is not None
 
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"piuparts {subject}"
-            if (subject := self.get_subject())
-            else "piuparts"
+        base_tar_data = self._base_tar_data
+        piuparts_artifact = PiupartsArtifact.create(
+            piuparts_output=execute_directory / self.CAPTURE_OUTPUT_FILENAME,
+            data=DebianPiuparts(
+                piuparts_version=str(self._piuparts_version),
+                binary_packages=self._deb_versions,
+                architecture=self.data.host_architecture,
+                distribution=f"{base_tar_data.vendor}:{base_tar_data.codename}",
+            ),
         )
+
+        uploaded_piuparts_artifact = self.debusine.upload_artifact(
+            piuparts_artifact,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
+        )
+
+        for source_artifact_id in self._source_artifacts_ids:
+            self.debusine.relation_create(
+                uploaded_piuparts_artifact.id,
+                source_artifact_id,
+                RelationType.RELATES_TO,
+            )

@@ -300,15 +300,17 @@ Coding style
      sorted at the top, while the ``from foo import bar`` statements
      are grouped and sorted at the end.
 
+     ``datetime`` is imported as ``dt``; ``time`` is imported as ``tm``.
+
      Example:
 
 .. code-block:: python3
 
    from __future__ import print_function
 
-   import datetime
+   import datetime as dt
    import os
-   from datetime import timedelta
+   import time as tm
    from email.utils import getaddresses, parseaddr
 
    from django.conf import settings
@@ -355,25 +357,70 @@ the code which accesses it.
 
 Read more in `Push actions to the model layer <https://spookylukey.github.io/django-views-the-right-way/thin-views.html#example-push-actions-to-the-model-layer>`_.
 
+Managers
+********
+
+Custom managers and query sets may add additional methods, but should not
+perform any implicit filtering in their ``get_queryset`` method; it is
+better for filtering to be explicit, although it can be encapsulated in
+specialized methods.  Managers that do not perform any implicit filtering
+can safely be set as their model's base manager, which makes some things
+such as ``django-cte`` behave a little more conveniently.
+
+Define specialized filtering methods on a custom query set rather than
+directly on a custom manager.  This allows them to be chained.
+
+Follow this style:
+
+.. code-block:: python3
+
+    class ResourceQuerySet(QuerySet["Resource"]):
+        """Custom QuerySet for Resource."""
+
+        # specialized filtering methods go here
+
+
+    class ResourceManager(models.Manager["Resource"]):
+        """Manager for the Resource model."""
+
+        def get_queryset(self) -> ResourceQuerySet[Any]:
+            """Use the custom QuerySet."""
+            return ResourceQuerySet(self.model, using=self._db)
+
+        # specialized creation methods and other manager-level operations go here
+
+
+    class Resource(models.Model):
+        """Some kind of resource."""
+
+        objects = ResourceManager.from_queryset(ResourceQuerySet)()
+
+        class Meta(TypedModelMeta):
+            base_manager_name = "objects"
+
 .. _push-filtering-model-layer:
 
 Push filtering to the model layer
 *********************************
 
-In order to encapsulate logic for ``filter`` and other queries, add a ModelManager
-to the Model and do the filtering there. Do not do:
+In order to encapsulate logic for ``filter`` and other queries, add a custom
+query set to the model and do the filtering there. Do not do:
 
 .. code-block:: python3
 
-   worker.objects.filter(connected_at__isnull=False)
+   Worker.objects.filter(connected_at__isnull=False)
 
-Instead create a ``connected`` method in the Worker's Manager and use it:
+Instead create a ``connected`` method in ``WorkerQuerySet`` and use it:
 
 .. code-block:: python3
 
-   worker.objects.connected()
+   Worker.objects.connected()
 
 This allows the code base to be consistent in the filtering.
+
+Define such custom filtering methods on a custom query set, rather than
+directly on a custom manager.  This allows them to be chained, e.g.
+``Worker.objects.connected().active()``.
 
 Read more in `Push filtering to the model layer <https://spookylukey.github.io/django-views-the-right-way/thin-views.html#example-push-filtering-to-the-model-layer>`_.
 
@@ -383,7 +430,7 @@ Push Model.objects.create() to the model layer
 Similar to
 :ref:`Push filtering to the model layer <push-filtering-model-layer>`:
 avoid using ``Model.objects.create()`` (or ``.get_or_create()``) and add a method
-in the ModelManager describing the operation, such as:
+in the model's manager describing the operation, such as:
 
 .. code-block:: python3
 

@@ -1,0 +1,58 @@
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""Debusine command line interface, workflow management commands."""
+
+import argparse
+from typing import Any
+
+from debusine.client.commands.base import (
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+)
+from debusine.client.models import CreateWorkflowRequest
+
+
+class Start(RequiredInputDataCommand, WorkspaceCommand, group="workflow"):
+    """Start a workflow."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "template_name",
+            type=str,
+            help="Name of the workflow template"
+            " used to instantiate the workflow",
+        )
+
+    def run(self) -> None:
+        """Run the command."""
+        workflow = CreateWorkflowRequest(
+            template_name=self.args.template_name,
+            workspace=self.workspace,
+            task_data=self.input_data,
+        )
+
+        with self._api_call_or_fail():
+            workflow_created = self.debusine.workflow_create(workflow)
+
+        output: dict[str, Any] = {
+            "result": "success",
+            "message": f"Workflow created: {workflow_created.url}",
+            "workflow_id": workflow_created.id,
+        }
+        self.print_yaml_output(output)
+
+
+class LegacyStart(
+    Start, name="create-workflow", deprecated="see `workflow start`"
+):
+    """Create a workflow from a template."""

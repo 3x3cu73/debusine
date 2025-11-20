@@ -11,7 +11,7 @@
 
 
 import contextlib
-import datetime
+import datetime as dt
 import html
 import re
 from collections.abc import Generator, Sequence
@@ -250,7 +250,7 @@ class SalsaSignonViews(TestCase):
         ident = self._make_identity(
             user=self.scenario.user,
             subject="123",
-            last_used=timezone.now() - datetime.timedelta(days=1),
+            last_used=timezone.now() - dt.timedelta(days=1),
         )
 
         cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
@@ -286,7 +286,7 @@ class SalsaSignonViews(TestCase):
     def test_oidc_callback_login_twice(self) -> None:
         self.assertEqual(Identity.objects.count(), 0)
 
-        last_used = timezone.now() - datetime.timedelta(days=1)
+        last_used = timezone.now() - dt.timedelta(days=1)
         ident = self._make_identity(
             user=self.scenario.user,
             subject="123",
@@ -325,7 +325,7 @@ class SalsaSignonViews(TestCase):
 
         self.scenario.user.is_active = False
         self.scenario.user.save()
-        last_used = timezone.now() - datetime.timedelta(days=1)
+        last_used = timezone.now() - dt.timedelta(days=1)
         ident = self._make_identity(
             user=self.scenario.user,
             subject="123",
@@ -366,7 +366,7 @@ class SalsaSignonViews(TestCase):
 
         ident = self._make_identity(
             subject="123",
-            last_used=timezone.now() - datetime.timedelta(days=1),
+            last_used=timezone.now() - dt.timedelta(days=1),
         )
 
         cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
@@ -416,7 +416,7 @@ class SalsaSignonViews(TestCase):
         """Test user interaction when activating an identity fails."""
         ident = self._make_identity(
             subject="123",
-            last_used=timezone.now() - datetime.timedelta(days=1),
+            last_used=timezone.now() - dt.timedelta(days=1),
         )
         cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
         client = Client()
@@ -440,7 +440,7 @@ class SalsaSignonViews(TestCase):
         ident = self._make_identity(
             user=self.scenario.user,
             subject="123",
-            last_used=timezone.now() - datetime.timedelta(days=1),
+            last_used=timezone.now() - dt.timedelta(days=1),
         )
 
         cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})

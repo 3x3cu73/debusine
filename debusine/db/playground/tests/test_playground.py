@@ -9,6 +9,8 @@
 
 """Tests for the database playground."""
 
+import base64
+
 import django.test
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
@@ -52,6 +54,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.scopes import ScopeRole
 from debusine.db.playground import scenarios
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.worker_pools.models import (
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPoolSpecification,
@@ -456,7 +459,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user = User.objects.create_user(
             username="custom", email="custom@example.org"
         )
-        work_request = playground.create_work_request(created_by=user)
+        work_request = playground.create_worker_task(created_by=user)
         buildlog = playground.create_build_log_artifact(
             source="test",
             version="2.0",
@@ -487,7 +490,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user = User.objects.create_user(
             username="custom", email="custom@example.org"
         )
-        work_request = playground.create_work_request()
+        work_request = playground.create_worker_task()
         buildlog = playground.create_build_log_artifact(
             work_request=work_request,
             created_by=user,
@@ -541,11 +544,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNone(asset.created_by_work_request)
         data_model = asset.data_model
         assert isinstance(data_model, SigningKeyData)
-        self.assertEqual(data_model.purpose, KeyPurpose.OPENPGP)
+        self.assertEqual(data_model.purpose, KeyPurpose.OPENPGP_UPLOAD)
         self.assertGreater(len(data_model.fingerprint), 8)
         self.assertTrue(
-            data_model.public_key.startswith(
-                "-----BEGIN PGP PUBLIC KEY BLOCK-----"
+            base64.b64decode(data_model.public_key).startswith(
+                b"-----BEGIN PGP PUBLIC KEY BLOCK-----"
             )
         )
         self.assertEqual(data_model.description, "Test Key")
@@ -570,7 +573,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         assert isinstance(data_model, SigningKeyData)
         self.assertEqual(data_model.purpose, KeyPurpose.UEFI)
         self.assertEqual(data_model.fingerprint, "ABCDEF")
-        self.assertEqual(data_model.public_key, "PUBLIC KEY")
+        self.assertEqual(base64.b64decode(data_model.public_key), b"PUBLIC KEY")
         self.assertEqual(data_model.description, "Custom Asset")
 
     def test_create_cloud_provider_account_asset_defaults(self) -> None:
@@ -662,7 +665,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             env_item.data,
             {
                 'architecture': 'amd64',
-                'backend': 'unshare',
+                'backend': BackendType.UNSHARE,
                 'codename': 'bookworm',
                 'variant': None,
             },
@@ -709,7 +712,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             env_item.data,
             {
                 'architecture': 'amd64',
-                'backend': 'unshare',
+                'backend': BackendType.UNSHARE,
                 'codename': 'bookworm',
                 'variant': 'apt',
             },
@@ -763,7 +766,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             env_item.data,
             {
                 'architecture': 'amd64',
-                'backend': 'unshare',
+                'backend': BackendType.UNSHARE,
                 'codename': 'bookworm',
                 'variant': None,
             },
@@ -865,15 +868,17 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         source = Artifact.objects.get(
             pk=wr.task_data["input"]["source_artifact"]
         )
+        task_data = {
+            'backend': BackendType.UNSHARE,
+            'build_components': [SbuildBuildComponent.ANY],
+            'environment': environment.pk,
+            'host_architecture': 'amd64',
+            'input': {'source_artifact': source.pk},
+        }
+        assert wr.task_data == task_data
         self.assertEqual(
-            wr.task_data,
-            {
-                'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ANY],
-                'environment': environment.pk,
-                'host_architecture': 'amd64',
-                'input': {'source_artifact': source.pk},
-            },
+            wr.configured_task_data,
+            task_data | {"task_configuration": task_config_collection.id},
         )
         self.assertEqual(
             SbuildDynamicData.parse_obj(wr.dynamic_task_data),
@@ -884,9 +889,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
                 subject="hello",
+                parameter_summary="hello_1.0-1 (amd64)",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
-                task_configuration_id=task_config_collection.id,
             ),
         )
         self.assertIsNone(wr.parent)
@@ -927,6 +932,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     'Description': 'Example description',
                     'Maintainer': 'Example Maintainer <example@example.org>',
                     'Package': 'hello',
+                    'Priority': 'optional',
+                    'Section': 'unknown',
                     'Version': '1.0-1',
                 },
                 'srcpkg_name': 'hello',
@@ -1034,6 +1041,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
                 subject="test",
+                parameter_summary="test_2.0 (amd64)",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
             ),
@@ -1070,6 +1078,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     'Description': 'Example description',
                     'Maintainer': 'Example Maintainer <example@example.org>',
                     'Package': 'test',
+                    'Priority': 'optional',
+                    'Section': 'unknown',
                     'Version': '2.0',
                 },
                 'srcpkg_name': 'test',
@@ -1119,9 +1129,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(
             wr.event_reactions_json,
             {
-                "on_creation": [],
-                "on_unblock": [],
-                "on_assignment": [],
                 "on_success": [
                     {
                         "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
@@ -1129,7 +1136,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                             "category": ArtifactCategory.UPLOAD
                         },
                         "collection": "internal@collections",
-                        "created_at": None,
                         "name_template": "build-all",
                         "variables": {
                             "architecture": "all",
@@ -1138,7 +1144,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                         },
                     }
                 ],
-                "on_failure": [],
             },
         )
 
@@ -1152,7 +1157,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_work_request(self) -> None:
         """Test create_work_request return a saved work request."""
         playground = Playground()
-        work_request = playground.create_work_request()
+        work_request = playground.create_worker_task()
         work_request.refresh_from_db()
         self.assertIsInstance(work_request, WorkRequest)
         self.assertEqual(
@@ -1163,14 +1168,14 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         """Test create_work_request use created_by Token."""
         playground = Playground()
         user = playground.create_user("testuser")
-        work_request = playground.create_work_request(created_by=user)
+        work_request = playground.create_worker_task(created_by=user)
         work_request.refresh_from_db()
         self.assertEqual(work_request.created_by, user)
 
     def test_create_work_request_expired(self) -> None:
         """Test create_work_request expired=True."""
         playground = Playground()
-        work_request = playground.create_work_request(expired=True)
+        work_request = playground.create_worker_task(expired=True)
 
         self.assertIsNotNone(work_request.expire_at)
         assert work_request.expire_at is not None
@@ -1404,3 +1409,24 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             playground.build_scenario(scenario, scenario_name="test")
             self.assertEqual(playground.scenarios, {"test": scenario})
             self.assertIsNone(context.scope)
+
+    def test_assign_worker_invalid_type(self) -> None:
+        playground = Playground()
+        package = playground.create_upload_artifacts().upload
+        for wr in (
+            playground.create_internal_task(task_name="workflow"),
+            playground.create_wait_task(
+                task_name="externaldebsign",
+                task_data=ExternalDebsignData(unsigned=package.pk),
+                workflow_data=WorkRequestWorkflowData(needs_input=True),
+            ),
+            playground.create_workflow(),
+        ):
+            with (
+                self.subTest(task_type=str(wr.task_type)),
+                self.assertRaisesRegex(
+                    NotImplementedError,
+                    f"Cannot assign a worker to a {wr.task_type} work request",
+                ),
+            ):
+                playground.assign_worker(wr)

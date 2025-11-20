@@ -1,3 +1,1 @@
-<div id="{{ id }}" class="card mb-2">
-    <div class="card-body text-white bg-dark">{{ data }}</div>
-</div>
+<div id="{{ id }}" class="card mb-2">{% include "web/_card-body.html" with data=data only %}</div>

@@ -39,6 +39,8 @@ archive. Its ``name`` is the name of the suite.
     suite with, which must each have purpose ``openpgp``; if not set, then
     the containing :collection:`archive <debian:archive>` controls which
     signing keys are used
+  * ``exported`` (boolean, defaults to True): if False, do not generate
+    indexes for this suite and do not publish it via archive access views
 
 * Valid items:
 

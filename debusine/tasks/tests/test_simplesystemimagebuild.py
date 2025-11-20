@@ -117,6 +117,16 @@ class SimpleSystemImageBuildTests(
         super().setUp()
         self.configure_task()
 
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        super().configure_task(task_data, override, remove)
+        self.task_db = FakeTaskDatabase()
+
     def tearDown(self) -> None:
         """Delete objects."""
         if self.task._debug_log_files_directory:
@@ -175,11 +185,11 @@ class SimpleSystemImageBuildTests(
         )
 
     def test_compute_dynamic_data(self) -> None:
-        task_database = FakeTaskDatabase()
         self.assertEqual(
-            self.task.compute_dynamic_data(task_database),
+            self.task.compute_dynamic_data(self.task_db),
             BaseDynamicTaskData(
                 subject="stable",
+                parameter_summary="stable (amd64)",
                 runtime_context="amd64:None:hello",
                 configuration_context="amd64",
             ),
@@ -677,7 +687,3 @@ class SimpleSystemImageBuildTests(
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        self.assertEqual(self.task.get_label(), "bootstrap a system image")

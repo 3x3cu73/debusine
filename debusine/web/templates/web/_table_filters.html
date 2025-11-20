@@ -1,11 +1,11 @@
 {% load debusine %}
-<div class="d-flex bg-light p-2">
+<div class="d-flex bg-debusine-toolbar p-2">
     {% if filters %}
         {# Filtering and ordering container #}
         <div class="d-flex flex-grow-1 border">
             {# Filtering container #}
             {# Filters menu #}
-            <button class="btn btn-light dropdown-toggle debusine-dropdown-remote"
+            <button class="btn btn-debusine dropdown-toggle debusine-dropdown-remote"
                     type="button"
                     data-bs-target="#{{ filters.dom_id }}-menu"
                     aria-expanded="false">
@@ -48,7 +48,7 @@
     {% endif %}
     <div class="dropdown">
         {# What to order #}
-        <button class="btn btn-light dropdown-toggle"
+        <button class="btn btn-debusine dropdown-toggle"
                 type="button"
                 data-bs-toggle="dropdown"
                 aria-expanded="false">{{ table.orderings.current.label_what }}</button>
@@ -61,7 +61,7 @@
         {# How to order #}
         {{ filters.table.orderings.how_sort_icon }}
         <div class="dropdown">
-            <button class="btn btn-light dropdown-toggle dropdown-toggle-split"
+            <button class="btn btn-debusine dropdown-toggle dropdown-toggle-split"
                     type="button"
                     data-bs-toggle="dropdown"
                     aria-expanded="false">

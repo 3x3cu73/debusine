@@ -9,8 +9,10 @@
 
 """Tests for the Asset artifacts."""
 
+import base64
+
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError
 
 from debusine.assets import (
@@ -22,17 +24,88 @@ from debusine.assets import (
     SigningKeyData,
 )
 from debusine.db.context import context
-from debusine.db.models import Asset, Workspace
+from debusine.db.models import Asset, Scope, Workspace
 from debusine.db.models.assets import (
     AssetRoles,
     AssetUsage,
     AssetUsageRole,
+    AssetUsageRoleBase,
     AssetUsageRoles,
-    UnknownPermissionError,
 )
 from debusine.db.models.scopes import ScopeRoles
+from debusine.db.models.tests.utils import RolesTestCase
+from debusine.db.playground import scenarios
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
+
+
+class AssetUsageRolesTests(RolesTestCase[AssetUsageRoles]):
+    """Tests for the AssetUsageRoles class."""
+
+    roles_class = AssetUsageRoles
+
+    def test_invariants(self) -> None:
+        self.assertRolesInvariants()
+
+    def test_from_iterable(self) -> None:
+        for value, expected in (
+            ([], []),
+            (["signer"], [AssetUsage.Roles.SIGNER]),
+            (["repository_signer"], [AssetUsage.Roles.REPOSITORY_SIGNER]),
+            ([AssetUsage.Roles.SIGNER], [AssetUsage.Roles.SIGNER]),
+            (
+                [AssetUsage.Roles.REPOSITORY_SIGNER],
+                [AssetUsage.Roles.REPOSITORY_SIGNER],
+            ),
+            (["signer", "repository_signer"], [AssetUsage.Roles.SIGNER]),
+            (
+                [
+                    "signer",
+                    "signer",
+                    AssetUsage.Roles.SIGNER,
+                    AssetUsage.Roles.REPOSITORY_SIGNER,
+                ],
+                [AssetUsage.Roles.SIGNER],
+            ),
+        ):
+            with self.subTest(value=repr(value)):
+                self.assertEqual(
+                    AssetUsage.Roles.from_iterable(value),
+                    frozenset(expected),
+                )
+
+    def test_choices(self) -> None:
+        self.assertChoices()
+
+    def test_values(self) -> None:
+        role = AssetUsage.Roles.SIGNER
+        self.assertEqual(role.label, "Signer")
+        self.assertEqual(role.implied_by_scope_roles, frozenset([]))
+        self.assertEqual(role.implied_by_workspace_roles, frozenset([]))
+        self.assertEqual(role.implied_by_asset_usage_roles, frozenset([role]))
+        self.assertTrue(role.implies(AssetUsage.Roles.REPOSITORY_SIGNER))
+
+        role = AssetUsage.Roles.REPOSITORY_SIGNER
+        self.assertEqual(role.label, "Repository signer")
+        self.assertEqual(
+            role.implied_by_scope_roles, frozenset([Scope.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_workspace_roles, frozenset([Workspace.Roles.OWNER])
+        )
+        self.assertEqual(
+            role.implied_by_asset_usage_roles,
+            frozenset([role, AssetUsageRoles.SIGNER]),
+        )
+        self.assertFalse(role.implies(AssetUsage.Roles.SIGNER))
+
+    def test_init_invalid_implication(self) -> None:
+        r = AssetUsageRoleBase("test", implied_by=[None])
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            r"AssetUsage roles do not support implications by None",
+        ):
+            r._setup()
 
 
 class AssetManagerTests(TestCase):
@@ -122,8 +195,30 @@ class AssetManagerTests(TestCase):
 class AssetUsageManagerTests(TestCase):
     """Tests for AssetUsageManager."""
 
+    scenario = scenarios.DefaultContext()
+
     def test_get_roles_model(self) -> None:
         self.assertEqual(AssetUsage.objects.get_roles_model(), AssetUsageRole)
+
+    def test_with_role(self) -> None:
+        asset = self.playground.create_signing_key_asset()
+        asset_usage = self.playground.create_asset_usage(resource=asset)
+        self.playground.create_group_role(
+            asset_usage, AssetUsageRoles.SIGNER, users=[self.scenario.user]
+        )
+        other = self.playground.create_user("other")
+
+        for user, expected in (
+            (None, []),
+            (AnonymousUser(), []),
+            (other, []),
+            (self.scenario.user, [asset_usage]),
+        ):
+            with self.subTest(user=repr(user)):
+                self.assertQuerySetEqual(
+                    AssetUsage.objects.with_role(user, AssetUsage.Roles.SIGNER),
+                    expected,
+                )
 
 
 class AssetTests(TestCase):
@@ -135,9 +230,9 @@ class AssetTests(TestCase):
             category=AssetCategory.SIGNING_KEY,
             workspace=self.playground.get_default_workspace(),
             data=SigningKeyData(
-                purpose=KeyPurpose.OPENPGP,
+                purpose=KeyPurpose.OPENPGP_UPLOAD,
                 fingerprint="ABC123",
-                public_key="PUBLIC KEY",
+                public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                 description="A Description",
             ).dict(),
             created_by=self.playground.get_default_user(),
@@ -250,40 +345,6 @@ class AssetTests(TestCase):
         )
         self.assertFalse(asset.can_create(user))
 
-    def test_has_permission_direct(self) -> None:
-        asset = self.playground.create_signing_key_asset()
-        user = self.playground.get_default_user()
-        self.assertFalse(asset.has_permission("edit", user))
-        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
-        self.assertTrue(asset.has_permission("edit", user))
-
-    def test_has_permission_anonymous(self) -> None:
-        asset = self.playground.create_signing_key_asset()
-        self.assertFalse(asset.has_permission("edit", None))
-        self.assertFalse(asset.has_permission("edit", AnonymousUser()))
-
-    def test_has_permission_in_workspace(self) -> None:
-        asset = self.playground.create_signing_key_asset()
-        user = self.playground.get_default_user()
-        workspace = self.playground.get_default_workspace()
-        usage = self.playground.create_asset_usage(asset, workspace)
-        self.assertFalse(
-            asset.has_permission("sign_with", user, workspace=workspace)
-        )
-        self.playground.create_group_role(
-            usage, AssetUsageRoles.SIGNER, users=[user]
-        )
-        self.assertTrue(
-            asset.has_permission("sign_with", user, workspace=workspace)
-        )
-
-    def test_has_permission_unknown(self) -> None:
-        asset = self.playground.create_signing_key_asset()
-        user = self.playground.get_default_user()
-        workspace = self.playground.get_default_workspace()
-        with self.assertRaises(UnknownPermissionError):
-            asset.has_permission("unknown", user, workspace=workspace)
-
     def test_data_model(self) -> None:
         """Test data_model validations: No data."""
         asset = self.playground.create_signing_key_asset()
@@ -347,3 +408,61 @@ class AssetTests(TestCase):
                 "Workspace: debusine/System"
             ),
         )
+
+
+class AssetUsageTests(TestCase):
+    """Tests for AssetUsage."""
+
+    scenario = scenarios.DefaultContext()
+
+    def test_can_sign_with(self) -> None:
+        user = self.scenario.user
+        asset = self.playground.create_signing_key_asset()
+        asset_usage = self.playground.create_asset_usage(resource=asset)
+        for u, workspace_roles, asset_usage_roles, expected in (
+            (AnonymousUser(), [], [], False),
+            (user, [], [], False),
+            (user, [Workspace.Roles.OWNER], [], False),
+            (user, [], [AssetUsage.Roles.SIGNER], True),
+            (user, [], [AssetUsage.Roles.REPOSITORY_SIGNER], False),
+        ):
+            with (
+                self.subTest(
+                    user=repr(u),
+                    workspace_roles=repr(workspace_roles),
+                    asset_usage_roles=repr(asset_usage_roles),
+                ),
+                self.scenario.assign_role(
+                    self.scenario.workspace, *workspace_roles
+                ),
+                self.scenario.assign_role(asset_usage, *asset_usage_roles),
+            ):
+                self.assertPermissionPredicate(
+                    asset_usage.can_sign_with, u, expected
+                )
+
+    def test_can_sign_repository_with(self) -> None:
+        user = self.scenario.user
+        asset = self.playground.create_signing_key_asset()
+        asset_usage = self.playground.create_asset_usage(resource=asset)
+        for u, workspace_roles, asset_usage_roles, expected in (
+            (AnonymousUser(), [], [], False),
+            (user, [], [], False),
+            (user, [Workspace.Roles.OWNER], [], True),
+            (user, [], [AssetUsage.Roles.SIGNER], True),
+            (user, [], [AssetUsage.Roles.REPOSITORY_SIGNER], True),
+        ):
+            with (
+                self.subTest(
+                    user=repr(u),
+                    workspace_roles=repr(workspace_roles),
+                    asset_usage_roles=repr(asset_usage_roles),
+                ),
+                self.scenario.assign_role(
+                    self.scenario.workspace, *workspace_roles
+                ),
+                self.scenario.assign_role(asset_usage, *asset_usage_roles),
+            ):
+                self.assertPermissionPredicate(
+                    asset_usage.can_sign_repository_with, u, expected
+                )

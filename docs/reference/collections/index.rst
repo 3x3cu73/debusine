@@ -21,5 +21,4 @@ below for technical details.
     data-models
     lookup
     singleton
-    derived
     specs

@@ -24,11 +24,15 @@ class YamlEditorTests(TestCase):
     """Tests for the :py:class:`YamlEditor` class."""
 
     def _editor(
-        self, value: dict[str, Any] | None = None
+        self,
+        value: dict[str, Any] | None = None,
+        help_text: list[str] | None = None,
     ) -> YamlEditor[dict[str, Any]]:
         if value is None:
             value = {}
-        return YamlEditor(value)
+        editor = YamlEditor(value, help_text=help_text)
+        self.addCleanup(editor.cleanup)
+        return editor
 
     def test_init(self) -> None:
         editor = self._editor()
@@ -75,7 +79,7 @@ class YamlEditorTests(TestCase):
 
     def test_read_edited_empty(self) -> None:
         for data_type in (list, dict):
-            with self.subTest(data_type=data_type):
+            with self.subTest(data_type=repr(data_type)):
                 editor: YamlEditor[Any] = YamlEditor(data_type())
                 editor.value = data_type([("test", 1)])
                 editor.editor_file.write_text("")
@@ -132,6 +136,21 @@ class YamlEditorTests(TestCase):
         ) as mock_input:
             self.assertTrue(editor.confirm("prompt"))
             mock_input.assert_has_calls([mock.call("prompt (y/n)> ")] * 2)
+
+    def test_help_text(self) -> None:
+        def mock_editor(self: YamlEditor[dict[str, Any]]) -> None:
+            with self.editor_file.open() as edited:
+                lines = list(edited)
+            assert lines == ["# line1\n", "# line2\n", "\n", "test: 1\n"]
+
+        editor = self._editor({"test": 1}, help_text=["line1", "line2"])
+        with mock.patch(
+            "debusine.utils.input.YamlEditor.open_editor",
+            side_effect=mock_editor,
+            autospec=True,
+        ):
+            self.assertTrue(editor.edit())
+        self.assertEqual(editor.value, {"test": 1})
 
     def test_edit(self) -> None:
         def write_file(self: YamlEditor[dict[str, Any]]) -> None:
@@ -219,9 +238,22 @@ class YamlEditorTests(TestCase):
             mock.patch(
                 "debusine.utils.input.YamlEditor.confirm", return_value=True
             ),
+            mock.patch(
+                "debusine.utils.input.YamlEditor.message",
+                autospec=True,
+            ) as mock_message,
         ):
             self.assertTrue(editor.edit())
         self.assertEqual(editor.value, {"test": 42})
 
         mock_open_editor.assert_has_calls([mock.call()] * 2)
+        self.assertFalse(editor.editor_file.exists())
+
+        mock_message.assert_has_calls(
+            [mock.call(mock.ANY, "Error reading metadata: test")]
+        )
+
+    def test_cleanup(self) -> None:
+        editor = self._editor()
+        editor.cleanup()
         self.assertFalse(editor.editor_file.exists())

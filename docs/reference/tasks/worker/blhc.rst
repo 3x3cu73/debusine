@@ -17,6 +17,13 @@ The ``task_data`` associated to this task can contain the following keys:
   command, such as ``--bindnow`` or ``--pie``. If an unsupported flag is
   passed then the request will fail.
 
+* ``environment`` (:ref:`lookup-single` with default category
+  :collection:`debian:environments`, required): artifact that will be used
+  to run ``blhc`` (it will be installed if necessary).
+
+* ``host_architecture`` (required): the architecture that we want to run
+  ``blhc``.
+
 The ``blhc`` output will be provided as a new :artifact:`debian:blhc`
 artifact.
 

@@ -9,8 +9,8 @@
 
 """debusine-admin to perform storage maintenance."""
 
+import datetime as dt
 from collections.abc import Callable
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -79,7 +79,7 @@ class Command(DebusineBaseCommand):
     def _delete_unreferenced_files(self, *, dry_run: bool) -> None:
         """Delete files in stores that are not referenced by the DB."""
         self.print_verbose("Checking orphan files from stores")
-        one_day_ago = timezone.now() - timedelta(days=1)
+        one_day_ago = timezone.now() - dt.timedelta(days=1)
 
         # We consider only files older than a day old in order to allow a
         # grace period for files that are in the process of being created,
@@ -109,8 +109,8 @@ class Command(DebusineBaseCommand):
 
     @staticmethod
     def _path_older_than_one_day(path: Path) -> bool:
-        one_day_ago = datetime.now() - timedelta(days=1)
-        file_modification_time = datetime.fromtimestamp(path.stat().st_mtime)
+        one_day_ago = dt.datetime.now() - dt.timedelta(days=1)
+        file_modification_time = dt.datetime.fromtimestamp(path.stat().st_mtime)
         return file_modification_time < one_day_ago
 
     def _delete_empty_directories_in_the_store_directory(
@@ -518,7 +518,7 @@ class Command(DebusineBaseCommand):
         """Delete artifacts that are incomplete and created > 1 day ago."""
         self.print_verbose("Checking incomplete artifacts")
 
-        one_day_ago = timezone.now() - timedelta(days=1)
+        one_day_ago = timezone.now() - dt.timedelta(days=1)
 
         to_delete = (
             Artifact.objects.filter(created_at__lt=one_day_ago)
@@ -585,8 +585,8 @@ class Command(DebusineBaseCommand):
         for store in FileStore.objects.order_by("id"):
             # TODO: We should do this in a way that doesn't require holding
             # both sets in memory.
-            entries_in_storage = set(store.get_backend_object().list_entries())
             entries_in_db = self._entries_from_files_in_file_store_db(store)
+            entries_in_storage = set(store.get_backend_object().list_entries())
             orphan_entries = entries_in_db - entries_in_storage
 
             for orphan_entry in orphan_entries:

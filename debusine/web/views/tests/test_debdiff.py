@@ -36,8 +36,8 @@ from debusine.web.views.debdiff import DebDiffViewWorkRequestPlugin
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class DebDiffViewTests(ViewTestMixin, TestCase):
-    """Tests for DebDiffView."""
+class DebDiffViewArtifactPluginTests(ViewTestMixin, TestCase):
+    """Tests for DebDiffViewArtifactPlugin."""
 
     workspace: ClassVar[Workspace]
     work_request: ClassVar[WorkRequest]
@@ -524,8 +524,9 @@ class DebDiffViewTests(ViewTestMixin, TestCase):
         # Assert context data is correct
         assert isinstance(response, SimpleTemplateResponse)
         assert response.context_data is not None
+        context = response.context_data
         self.assertEqual(
-            response.context_data["debdiff_source_summary"],
+            context["debdiff_source_summary"],
             [
                 {
                     "diff_line_number": 2,
@@ -541,6 +542,75 @@ class DebDiffViewTests(ViewTestMixin, TestCase):
                     "diff_line_number": 14,
                     "operation": "removed",
                     "path": "new/removed.txt",
+                },
+            ],
+        )
+
+        # Context has the debdiff_file_tag
+        self.assertEqual(context["debdiff_file_tag"], "debdiff")
+
+        # Links to the lines are done correctly
+        self.assertEqual(files.li[0].a.attrib["href"], "#L2-debdiff")
+        self.assertEqual(files.li[1].a.attrib["href"], "#L7-debdiff")
+        self.assertEqual(files.li[2].a.attrib["href"], "#L14-debdiff")
+
+    def test_source_with_binary_files(self) -> None:
+        debdiff_report = textwrap.dedent(
+            """\
+            diff -u -N original/added.txt new/added.txt
+            --- original/added.txt	1970-01-01 01:00:00.000000000 +0100
+            +++ new/added.txt	2025-03-26 12:42:27.672906377 +0000
+            @@ -0,0 +1 @@
+            +new file
+            Binary files Binary files /t/p1/a.png and /t/p2/a.png differ
+            Binary files Binary files /t/p1/b.png and /t/p2/b.png differ
+        """
+        ).encode("utf-8")
+        artifact, _ = self.playground.create_artifact(
+            paths={DebDiff.CAPTURE_OUTPUT_FILENAME: debdiff_report},
+            category=ArtifactCategory.DEBDIFF,
+            create_files=True,
+            data={"original": "hello-1.dsc", "new": "hello-2.dsc"},
+        )
+        self.create_artifact_with_relates(
+            artifact, ArtifactCategory.SOURCE_PACKAGE
+        )
+        response = self.client.get(artifact.get_absolute_url())
+
+        tree = self.assertResponseHTML(response)
+
+        # Assert files basic templating
+        summary_changes = self.assertHasElement(
+            tree, "//h2[@id='source-summary-of-changes']"
+        )
+        files = self.assertHasElement(
+            summary_changes, "following-sibling::ul[1]"
+        )
+
+        self.assertTextContentEqual(
+            files, "new/added.txt /t/p2/a.png /t/p2/b.png"
+        )
+
+        # Assert context data is correct
+        assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
+        self.assertEqual(
+            response.context_data["debdiff_source_summary"],
+            [
+                {
+                    "diff_line_number": 2,
+                    "operation": "added",
+                    "path": "new/added.txt",
+                },
+                {
+                    "diff_line_number": 6,
+                    "operation": "modified",
+                    "path": "/t/p2/a.png",
+                },
+                {
+                    "diff_line_number": 7,
+                    "operation": "modified",
+                    "path": "/t/p2/b.png",
                 },
             ],
         )
@@ -618,6 +688,55 @@ class DebDiffViewTests(ViewTestMixin, TestCase):
             no_changes_reported, "DebDiff did not report any differences."
         )
 
+    def test_get_context_data_related_to_renders_warning(self) -> None:
+        artifact, _ = self.playground.create_artifact(
+            paths={DebDiff.CAPTURE_OUTPUT_FILENAME: b""},
+            category=ArtifactCategory.DEBDIFF,
+            create_files=True,
+            data={"original": "hello-1.dsc", "new": "hello-2.dsc"},
+        )
+        self.create_artifact_with_relates(
+            artifact, ArtifactCategory.SOURCE_PACKAGE
+        )
+        artifact.relations.all().delete()
+
+        response = self.client.get(artifact.get_absolute_url())
+
+        tree = self.assertResponseHTML(response)
+
+        error_paragraph = self.assertHasElement(
+            tree, "//div[@id='error-artifact']"
+        )
+
+        self.assertTextContentEqual(
+            error_paragraph,
+            "Cannot display debdiff: "
+            "Artifact is not complete (missing 'relates-to' relation)",
+        )
+
+    def test_get_context_data_no_debdiff_txt(self) -> None:
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.DEBDIFF,
+            create_files=True,
+            data={"original": "hello-1.dsc", "new": "hello-2.dsc"},
+        )
+
+        response = self.client.get(artifact.get_absolute_url())
+
+        tree = self.assertResponseHTML(response)
+
+        error_paragraph = self.assertHasElement(
+            tree, "//div[@id='error-artifact']"
+        )
+
+        self.assertTextContentEqual(
+            error_paragraph,
+            "Cannot display debdiff: Artifact does not contain debdiff.txt",
+        )
+
+        # Assert text report no differences
+        self.assertFalse(tree.xpath("//p[@id='debdiff-report-no-differences']"))
+
 
 class DebDiffViewWorkRequestPluginTests(TestCase):
     """Tests for DebDiffViewWorkRequestPlugin."""
@@ -630,11 +749,12 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
     }
 
     def test_get_context_data_no_artifacts(self) -> None:
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="debdiff",
             task_data=self.SAMPLE_TASK_DATA,
-            dynamic_task_data={"environment_id": 1},
         )
+        work_request.dynamic_task_data = {"environment_id": 1}
+        work_request.save()
         plugin = DebDiffViewWorkRequestPlugin(work_request)
 
         self.assertEqual(
@@ -649,7 +769,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
         )
 
     def test_get_context_data(self) -> None:
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="debdiff", task_data=self.SAMPLE_TASK_DATA
         )
         work_request.dynamic_task_data = {
@@ -690,8 +810,8 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
         )
         self.assertTextContentEqual(
             source_artifacts,
-            f"Compare source packages {artifact_link(2)} and "
-            f"{artifact_link(3)} with debdiff",
+            f"Compare source package {artifact_link(2)} with "
+            f"{artifact_link(3)} using debdiff",
         )
 
         self.assertFalse(tree.xpath("//p[@id='description-binary_artifacts']"))
@@ -712,7 +832,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
 
     def test_get_context_data_description_data_empty(self) -> None:
         """'description_data' is {}: 'dynamic_data' is None."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             task_name="debdiff", task_data=self.SAMPLE_TASK_DATA
         )
         self.assertIsNone(work_request.dynamic_task_data)

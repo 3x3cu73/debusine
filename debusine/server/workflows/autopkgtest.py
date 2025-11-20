@@ -9,22 +9,19 @@
 
 """Autopkgtest workflow."""
 
-from datetime import datetime, timedelta
-from datetime import timezone as tz
+import datetime as dt
 from functools import cached_property
 from typing import Any, TypeAlias
 
-from django.db.models import Window
-from django.db.models.fields.json import KT
-from django.db.models.functions import Rank
 from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    DebianAutopkgtest,
     DebianAutopkgtestResultStatus,
     TaskTypes,
 )
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -54,9 +51,8 @@ class AutopkgtestWorkflow(
 
     TASK_NAME = "autopkgtest"
 
-    def __init__(self, work_request: WorkRequest) -> None:
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Workflow initialization."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
@@ -120,10 +116,10 @@ class AutopkgtestWorkflow(
             and latest_result.data["version"] == source_data.version
             and (
                 self.qa_suite_changed is None
-                or datetime.fromtimestamp(
-                    latest_result.data["timestamp"], tz=tz.utc
+                or dt.datetime.fromtimestamp(
+                    latest_result.data["timestamp"], tz=dt.timezone.utc
                 )
-                >= self.qa_suite_changed - timedelta(days=30)
+                >= self.qa_suite_changed - dt.timedelta(days=30)
             )
         )
 
@@ -187,7 +183,7 @@ class AutopkgtestWorkflow(
             # failures never cause the parent workflow or dependent tasks to
             # fail.
             workflow_data_kwargs["allow_failure"] = True
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="autopkgtest",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
@@ -200,11 +196,7 @@ class AutopkgtestWorkflow(
         self.requires_artifact(wr, filtered_binary_artifacts)
         self.requires_artifact(wr, filtered_context_artifacts)
         promise_name = f"{self.data.prefix}autopkgtest-{architecture}"
-        self.provides_artifact(
-            wr,
-            ArtifactCategory.AUTOPKGTEST,
-            f"{self.data.prefix}autopkgtest-{architecture}",
-        )
+        self.provides_artifact(wr, ArtifactCategory.AUTOPKGTEST, promise_name)
 
         if self.data.update_qa_results:
             # Checked by a model validator.
@@ -241,11 +233,14 @@ class AutopkgtestWorkflow(
             # Checked by a model validator.
             assert self.data.reference_prefix
 
-            regression_analysis = WorkRequest.objects.create_workflow_callback(
-                parent=self.work_request,
-                step="regression-analysis",
-                display_name=f"Regression analysis for {architecture}",
-                visible=False,
+            regression_analysis = self.work_request_ensure_child_internal(
+                task_name="workflow",
+                workflow_data=WorkRequestWorkflowData(
+                    allow_dependency_failures=True,
+                    step="regression-analysis",
+                    display_name=f"Regression analysis for {architecture}",
+                    visible=False,
+                ),
             )
             try:
                 self.requires_artifact(
@@ -256,12 +251,15 @@ class AutopkgtestWorkflow(
             except KeyError:
                 pass
             regression_analysis.add_dependency(wr)
+            self.orchestrate_child(regression_analysis)
 
     def populate(self) -> None:
         """Create autopkgtest work requests for all architectures."""
         assert self.work_request is not None
 
-        children = self.work_request.children.all()
+        children = self.work_request.children.filter(
+            task_type=TaskTypes.WORKER, task_name="autopkgtest"
+        )
         existing_architectures = {
             child.task_data["host_architecture"] for child in children
         }
@@ -275,8 +273,27 @@ class AutopkgtestWorkflow(
             )
 
         if new_architectures := self.architectures - existing_architectures:
-            for architecture in new_architectures:
+            for architecture in sorted(new_architectures):
                 self._populate_single(architecture)
+
+    def _extract_artifact_details(
+        self, artifact: Artifact | None
+    ) -> tuple[str | None, str | None, WorkRequest | None]:
+        """Extract details from a ``debian:autopkgtest`` artifact."""
+        source_version: str | None
+        url: str | None
+        wr: WorkRequest | None
+        if artifact is None:
+            source_version = None
+            url = None
+            wr = None
+        else:
+            data = artifact.create_data()
+            assert isinstance(data, DebianAutopkgtest)
+            source_version = data.source_package.version
+            url = artifact.get_absolute_url()
+            wr = artifact.created_by_work_request
+        return source_version, url, wr
 
     @staticmethod
     def compare_qa_results_fine_grained(
@@ -305,7 +322,7 @@ class AutopkgtestWorkflow(
                     details[test_name] = "stable"
         return details
 
-    def callback_regression_analysis(self) -> None:
+    def callback_regression_analysis(self) -> bool:
         """
         Analyze regressions compared to reference results.
 
@@ -316,45 +333,11 @@ class AutopkgtestWorkflow(
         to handle cases where there isn't a one-to-one mapping between the
         reference results and the new results.
         """
-        # This workflow callback is only created when
-        # enable_regression_tracking is true, in which case this is checked
-        # by a model validator.
-        assert self.reference_qa_results is not None
-
-        source_data = workflow_utils.source_package_data(self)
         # Select the newest result for each architecture.
-        reference_artifacts = {
-            result.data["architecture"]: result.artifact
-            for result in self.reference_qa_results.child_items.filter(
-                child_type=CollectionItem.Types.ARTIFACT,
-                artifact__isnull=False,
-                data__task_name="autopkgtest",
-                data__package=source_data.name,
-                data__version=source_data.version,
-                data__has_key="architecture",
-            )
-            .annotate(
-                rank_by_architecture=Window(
-                    Rank(),
-                    partition_by=KT("data__architecture"),
-                    order_by="-data__timestamp",
-                )
-            )
-            .filter(rank_by_architecture=1)
-            .select_related("artifact")
-        }
-        new_artifacts = {
-            artifact.data["architecture"]: artifact
-            for artifact in Artifact.objects.filter(
-                created_by_work_request__in=(
-                    self.work_request.children.unsuperseded()
-                    .terminated()
-                    .filter(task_type=TaskTypes.WORKER, task_name="autopkgtest")
-                ),
-                category=ArtifactCategory.AUTOPKGTEST,
-                data__has_key="architecture",
-            ).select_related("created_by_work_request")
-        }
+        reference_artifacts = self.find_reference_artifacts("autopkgtest")
+        new_artifacts = self.find_new_artifacts(
+            "autopkgtest", ArtifactCategory.AUTOPKGTEST
+        )
 
         output_data = self.work_request.output_data or OutputData()
         output_data.regression_analysis = {}
@@ -362,11 +345,13 @@ class AutopkgtestWorkflow(
             set(reference_artifacts) | set(new_artifacts)
         ):
             reference = reference_artifacts.get(architecture)
-            reference_wr = (
-                None if reference is None else reference.created_by_work_request
+            reference_source_version, reference_url, reference_wr = (
+                self._extract_artifact_details(reference)
             )
             new = new_artifacts.get(architecture)
-            new_wr = None if new is None else new.created_by_work_request
+            new_source_version, new_url, new_wr = (
+                self._extract_artifact_details(new)
+            )
 
             status = self.compare_qa_results(reference_wr, new_wr)
             details = self.compare_qa_results_fine_grained(reference, new)
@@ -379,16 +364,17 @@ class AutopkgtestWorkflow(
                     status = RegressionAnalysisStatus.STABLE
 
             output_data.regression_analysis[architecture] = RegressionAnalysis(
-                original_url=(
-                    None if reference is None else reference.get_absolute_url()
-                ),
-                new_url=(None if new is None else new.get_absolute_url()),
+                original_source_version=reference_source_version,
+                original_url=reference_url,
+                new_source_version=new_source_version,
+                new_url=new_url,
                 status=status,
                 details=details,
             )
 
         self.work_request.output_data = output_data
         self.work_request.save()
+        return True
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
@@ -403,9 +389,3 @@ class AutopkgtestWorkflow(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "run autopkgtests"

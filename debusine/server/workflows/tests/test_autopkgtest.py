@@ -9,17 +9,26 @@
 
 """Unit tests for the autopkgtest workflow."""
 
+import datetime as dt
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar, TypeAlias
 
 from django.test import override_settings
 from django.utils import timezone
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianAutopkgtest,
+    DebianAutopkgtestResult,
+    DebianAutopkgtestResultStatus,
+    DebianAutopkgtestSource,
     DebusinePromise,
     TaskTypes,
 )
@@ -46,34 +55,53 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import SampleWorkflow
+from debusine.server.workflows.tests.helpers import (
+    SampleWorkflow,
+    WorkflowTestBase,
+)
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks.models import (
+    ActionSkipIfLookupResultChanged,
+    ActionUpdateCollectionWithArtifacts,
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
     ExtraRepository,
     LookupMultiple,
     OutputData,
-    RegressionAnalysis,
     RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
 )
-from debusine.test.django import TestCase
 from debusine.test.test_utils import preserve_task_registry
 
 
-class AutopkgtestWorkflowTests(TestCase):
+class AutopkgtestWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[AutopkgtestWorkflow]
+):
     """Unit tests for :py:class:`AutopkgtestWorkflow`."""
+
+    source_artifact: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
 
     def create_autopkgtest_workflow(
         self,
         extra_task_data: dict[str, Any] | None = None,
         parent: WorkRequest | None = None,
+        validate: bool = True,
     ) -> AutopkgtestWorkflow:
         """Create an autopkgtest workflow."""
         task_data = {
-            "source_artifact": 1,
+            "source_artifact": self.source_artifact.pk,
             "binary_artifacts": ["internal@collections/name:build-amd64"],
             "vendor": "debian",
             "codename": "sid",
@@ -84,9 +112,9 @@ class AutopkgtestWorkflowTests(TestCase):
             task_name="autopkgtest",
             task_data=task_data,
             parent=parent,
-            validate=False,
+            validate=validate,
         )
-        return AutopkgtestWorkflow(wr)
+        return self.get_workflow(wr)
 
     def create_binary_upload(
         self, architecture: str, filenames: list[str]
@@ -129,9 +157,14 @@ class AutopkgtestWorkflowTests(TestCase):
         version: str,
         architecture: str,
         *,
-        timestamp: datetime | None = None,
+        timestamp: dt.datetime | None = None,
     ) -> CollectionItem:
         """Add an autopkgtest result to a ``debian:qa-results`` collection."""
+        work_request = self.playground.create_worker_task(
+            task_name="autopkgtest",
+            result=WorkRequest.Results.SUCCESS,
+            validate=False,
+        )
         return qa_results.manager.add_artifact(
             self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST
@@ -142,9 +175,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 "version": version,
                 "architecture": architecture,
                 "timestamp": int((timestamp or timezone.now()).timestamp()),
-                "work_request_id": self.playground.create_work_request(
-                    task_name="autopkgtest", result=WorkRequest.Results.SUCCESS
-                ).id,
+                "work_request_id": work_request.id,
             },
         )
 
@@ -164,10 +195,9 @@ class AutopkgtestWorkflowTests(TestCase):
 
             TASK_NAME = pipeline_task_name
 
-            def populate(self) -> None:
+            def populate(self_) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                sbuild = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(
@@ -176,18 +206,19 @@ class AutopkgtestWorkflowTests(TestCase):
                         target_distribution="debian:sid",
                         architectures=["all", *architectures],
                     ),
-                    status=WorkRequest.Statuses.PENDING,
                 )
+                sbuild_workflow = sbuild.get_task()
+                assert isinstance(sbuild_workflow, SbuildWorkflow)
                 source_artifact = (
                     workflow_utils.locate_debian_source_package_lookup(
-                        SbuildWorkflow(sbuild),
+                        sbuild_workflow,
                         "input.source_artifact",
                         task_data.source_artifact,
                     )
                 )
-                sbuild.mark_running()
+                self.playground.advance_work_request(sbuild, mark_running=True)
                 for architecture in ("all", *architectures):
-                    child = sbuild.create_child(
+                    child = sbuild.create_child_worker(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(source_artifact=source_artifact),
@@ -195,7 +226,7 @@ class AutopkgtestWorkflowTests(TestCase):
                             environment="debian/match:codename=sid",
                         ),
                     )
-                    self.provides_artifact(
+                    self_.provides_artifact(
                         child,
                         ArtifactCategory.UPLOAD,
                         f"build-{architecture}",
@@ -203,38 +234,25 @@ class AutopkgtestWorkflowTests(TestCase):
                     )
                 sbuild.unblock_workflow_children()
 
-                autopkgtest = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW,
+                autopkgtest = self_.work_request.create_child_workflow(
                     task_name="autopkgtest",
                     task_data=task_data,
-                    status=WorkRequest.Statuses.PENDING,
                 )
-                autopkgtest.mark_running()
-                AutopkgtestWorkflow(autopkgtest).populate()
+                self.playground.advance_work_request(
+                    autopkgtest, mark_pending=True
+                )
+                self_.orchestrate_child(autopkgtest)
 
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-
-        root.mark_running()
-        orchestrate_workflow(root)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 
-    def assertRunsWorkflowCallback(self, parent: WorkRequest) -> None:
-        """Assert that the scheduler runs a workflow callback."""
-        with self.captureOnCommitCallbacks() as on_commit:
-            [workflow_callback] = schedule()
-            self.assertEqual(workflow_callback.task_type, TaskTypes.INTERNAL)
-            self.assertEqual(workflow_callback.task_name, "workflow")
-            self.assertEqual(workflow_callback.parent, parent)
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
-            for callback in on_commit:
-                callback()
-
     def test_create_orchestrator(self) -> None:
         """An AutopkgtestWorkflow can be instantiated."""
-        source_artifact = 2
+        source_artifact = self.source_artifact.pk
         binary_artifacts = ["internal@collections/name:build-arm64"]
         vendor = "debian"
         codename = "trixie"
@@ -244,7 +262,8 @@ class AutopkgtestWorkflowTests(TestCase):
                 "binary_artifacts": binary_artifacts,
                 "vendor": vendor,
                 "codename": codename,
-            }
+            },
+            validate=False,
         )
 
         self.assertEqual(w.data.source_artifact, source_artifact)
@@ -258,7 +277,7 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_create_orchestrator_explicit_backend(self) -> None:
         """An AutopkgtestWorkflow can be instantiated with a backend."""
         w = self.create_autopkgtest_workflow(
-            extra_task_data={"backend": "incus-lxc"}
+            extra_task_data={"backend": BackendType.INCUS_LXC}, validate=False
         )
 
         self.assertEqual(w.data.backend, BackendType.INCUS_LXC)
@@ -272,7 +291,8 @@ class AutopkgtestWorkflowTests(TestCase):
                     f"internal@collections/name:build-{architecture}"
                     for architecture in architectures
                 ]
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, architectures)
 
@@ -287,7 +307,8 @@ class AutopkgtestWorkflowTests(TestCase):
                     f"internal@collections/name:build-{architecture}"
                     for architecture in architectures
                 ]
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, architectures)
 
@@ -298,7 +319,8 @@ class AutopkgtestWorkflowTests(TestCase):
         w = self.create_autopkgtest_workflow(
             extra_task_data={
                 "binary_artifacts": ["internal@collections/name:build-all"]
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, ["all"])
 
@@ -312,7 +334,8 @@ class AutopkgtestWorkflowTests(TestCase):
             extra_task_data={
                 "binary_artifacts": ["internal@collections/name:build-all"],
                 "arch_all_host_architecture": "s390x",
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, ["all"])
 
@@ -328,7 +351,8 @@ class AutopkgtestWorkflowTests(TestCase):
                     for architecture in architectures
                 ],
                 "architectures": ["amd64", "i386"],
-            }
+            },
+            validate=False,
         )
         self.add_uploads(w.work_request, architectures)
 
@@ -336,7 +360,7 @@ class AutopkgtestWorkflowTests(TestCase):
 
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
-        w = self.create_autopkgtest_workflow()
+        w = self.create_autopkgtest_workflow(validate=False)
         self.add_uploads(w.work_request, ("amd64",))
 
         w.validate_input()
@@ -344,7 +368,8 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         w = self.create_autopkgtest_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"}
+            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -358,7 +383,8 @@ class AutopkgtestWorkflowTests(TestCase):
         w = self.create_autopkgtest_workflow(
             extra_task_data={
                 "reference_qa_results": "nonexistent@debian:qa-results"
-            }
+            },
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -369,7 +395,7 @@ class AutopkgtestWorkflowTests(TestCase):
 
     def test_validate_input_architecture_errors(self) -> None:
         """validate_input raises errors in computing architectures."""
-        w = self.create_autopkgtest_workflow()
+        w = self.create_autopkgtest_workflow(validate=False)
         assert w.work_request.internal_collection is not None
         # Create a promise with no architecture.
         self.playground.create_bare_data_item(
@@ -415,7 +441,7 @@ class AutopkgtestWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_different_version(self) -> None:
@@ -444,7 +470,7 @@ class AutopkgtestWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_too_old(self) -> None:
@@ -461,7 +487,7 @@ class AutopkgtestWorkflowTests(TestCase):
             "hello",
             "1.0-1",
             "amd64",
-            timestamp=now - timedelta(days=31),
+            timestamp=now - dt.timedelta(days=31),
         )
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
@@ -489,7 +515,7 @@ class AutopkgtestWorkflowTests(TestCase):
         )
 
         self.assertFalse(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     def test_has_current_reference_qa_result_current(self) -> None:
@@ -518,7 +544,7 @@ class AutopkgtestWorkflowTests(TestCase):
         )
 
         self.assertTrue(
-            AutopkgtestWorkflow(wr)._has_current_reference_qa_result("amd64")
+            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
     @preserve_task_registry()
@@ -555,9 +581,7 @@ class AutopkgtestWorkflowTests(TestCase):
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest", parent=root
         )
         children = list(
-            WorkRequest.objects.filter(parent=autopkgtest).order_by(
-                "task_data__host_architecture"
-            )
+            WorkRequest.objects.filter(parent=autopkgtest).order_by("id")
         )
         self.assertEqual(len(children), len(architectures))
         for child, architecture in zip(children, architectures):
@@ -589,7 +613,7 @@ class AutopkgtestWorkflowTests(TestCase):
                             "components": ["main"],
                         }
                     ],
-                    "backend": "unshare",
+                    "backend": BackendType.UNSHARE,
                     "include_tests": [],
                     "exclude_tests": [],
                     "debug_level": 0,
@@ -602,16 +626,13 @@ class AutopkgtestWorkflowTests(TestCase):
             self.assert_work_request_event_reactions(
                 child,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": f"autopkgtest-{architecture}",
-                        "variables": None,
-                        "artifact_filters": {
+                    ActionUpdateCollectionWithArtifacts(
+                        collection="internal@collections",
+                        name_template=f"autopkgtest-{architecture}",
+                        artifact_filters={
                             "category": ArtifactCategory.AUTOPKGTEST
                         },
-                        "created_at": None,
-                    }
+                    )
                 ],
             )
             self.assertQuerySetEqual(
@@ -633,7 +654,7 @@ class AutopkgtestWorkflowTests(TestCase):
             )
 
         # Population is idempotent.
-        AutopkgtestWorkflow(autopkgtest).populate()
+        self.get_workflow(autopkgtest).populate()
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
@@ -673,9 +694,7 @@ class AutopkgtestWorkflowTests(TestCase):
             parent=root,
         )
         children = list(
-            WorkRequest.objects.filter(parent=autopkgtest).order_by(
-                "task_data__host_architecture"
-            )
+            WorkRequest.objects.filter(parent=autopkgtest).order_by("id")
         )
         self.assertEqual(len(children), len(architectures))
         for child, architecture in zip(children, architectures):
@@ -707,7 +726,7 @@ class AutopkgtestWorkflowTests(TestCase):
                             "components": ["main"],
                         }
                     ],
-                    "backend": "unshare",
+                    "backend": BackendType.UNSHARE,
                     "include_tests": [],
                     "exclude_tests": [],
                     "debug_level": 0,
@@ -720,16 +739,13 @@ class AutopkgtestWorkflowTests(TestCase):
             self.assert_work_request_event_reactions(
                 child,
                 on_success=[
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": "internal@collections",
-                        "name_template": f"autopkgtest-{architecture}",
-                        "variables": None,
-                        "artifact_filters": {
+                    ActionUpdateCollectionWithArtifacts(
+                        collection="internal@collections",
+                        name_template=f"autopkgtest-{architecture}",
+                        artifact_filters={
                             "category": ArtifactCategory.AUTOPKGTEST
                         },
-                        "created_at": None,
-                    }
+                    )
                 ],
             )
             self.assertQuerySetEqual(
@@ -751,7 +767,7 @@ class AutopkgtestWorkflowTests(TestCase):
             )
 
         # Population is idempotent.
-        AutopkgtestWorkflow(autopkgtest).populate()
+        self.get_workflow(autopkgtest).populate()
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
@@ -773,7 +789,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 codename="experimental",
             ),
         )
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
         children = list(wr.children.all())
         self.assertEqual(len(children), 1)
         child = children[0]
@@ -813,7 +829,7 @@ class AutopkgtestWorkflowTests(TestCase):
             ),
         )
 
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), [])
 
@@ -830,7 +846,7 @@ class AutopkgtestWorkflowTests(TestCase):
             "hello",
             "1.0-1",
             "amd64",
-            timestamp=timezone.now() - timedelta(days=31),
+            timestamp=timezone.now() - dt.timedelta(days=31),
         )
 
         source_artifact = self.playground.create_source_artifact(
@@ -862,7 +878,7 @@ class AutopkgtestWorkflowTests(TestCase):
             ),
         )
 
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         [child] = wr.children.all()
         self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
@@ -879,7 +895,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 "host_architecture": "amd64",
                 "environment": "debian/match:codename=sid",
                 "extra_repositories": None,
-                "backend": "unshare",
+                "backend": BackendType.UNSHARE,
                 "include_tests": [],
                 "exclude_tests": [],
                 "debug_level": 0,
@@ -889,55 +905,47 @@ class AutopkgtestWorkflowTests(TestCase):
                 "timeout": None,
             },
         )
-        qa_result_action = {
-            "action": "update-collection-with-artifacts",
-            "collection": f"sid@{CollectionCategory.QA_RESULTS}",
-            "name_template": None,
-            "variables": {
+        qa_result_action = ActionUpdateCollectionWithArtifacts(
+            collection=f"sid@{CollectionCategory.QA_RESULTS}",
+            variables={
                 "package": "hello",
                 "version": "1.0-1",
                 "architecture": "amd64",
                 "timestamp": int(source_item.created_at.timestamp()),
                 "work_request_id": child.id,
             },
-            "artifact_filters": {"category": ArtifactCategory.AUTOPKGTEST},
-            "created_at": None,
-        }
+            artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+        )
         self.assert_work_request_event_reactions(
             child,
             on_assignment=[
-                {
-                    "action": "skip-if-lookup-result-changed",
-                    "lookup": (
+                ActionSkipIfLookupResultChanged(
+                    lookup=(
                         f"sid@{CollectionCategory.QA_RESULTS}/"
                         f"latest:autopkgtest_hello_amd64"
                     ),
-                    "collection_item_id": old_qa_result.id,
-                    "promise_name": "reference-qa-result|autopkgtest-amd64",
-                }
+                    collection_item_id=old_qa_result.id,
+                    promise_name="reference-qa-result|autopkgtest-amd64",
+                )
             ],
             on_failure=[qa_result_action],
             on_success=[
-                {
-                    "action": "update-collection-with-artifacts",
-                    "collection": "internal@collections",
-                    "name_template": ("reference-qa-result|autopkgtest-amd64"),
-                    "variables": None,
-                    "artifact_filters": {
-                        "category": ArtifactCategory.AUTOPKGTEST
-                    },
-                    "created_at": None,
-                },
+                ActionUpdateCollectionWithArtifacts(
+                    collection="internal@collections",
+                    name_template="reference-qa-result|autopkgtest-amd64",
+                    artifact_filters={"category": ArtifactCategory.AUTOPKGTEST},
+                ),
                 qa_result_action,
             ],
         )
 
         # Completing the work request stores the QA result.
-        self.assertTrue(child.mark_pending())
         result, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST, work_request=child
         )
-        self.assertTrue(child.mark_completed(WorkRequest.Results.SUCCESS))
+        self.playground.advance_work_request(
+            child, mark_pending=True, result=WorkRequest.Results.SUCCESS
+        )
         self.assertEqual(
             lookup_single(
                 f"sid@{CollectionCategory.QA_RESULTS}/"
@@ -983,13 +991,13 @@ class AutopkgtestWorkflowTests(TestCase):
             ),
         )
 
-        AutopkgtestWorkflow(wr).populate()
+        self.get_workflow(wr).populate()
 
         racing_qa_result = self.add_qa_result(
             sid_qa_results, "hello", "1.0-1", "amd64"
         )
         [child] = wr.children.all()
-        self.assertTrue(child.mark_pending())
+        self.playground.advance_work_request(child, mark_pending=True)
 
         with self.assertRaises(SkipWorkRequest):
             child.assign_worker(self.playground.create_worker())
@@ -1017,6 +1025,7 @@ class AutopkgtestWorkflowTests(TestCase):
             racing_qa_result,
         )
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     @preserve_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
@@ -1029,10 +1038,14 @@ class AutopkgtestWorkflowTests(TestCase):
             "riscv64",
             "s390x",
         ]
-        source_artifact = self.playground.create_source_artifact()
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
 
-        root = self.playground.create_workflow()
-        root.mark_running()
+        root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
@@ -1040,7 +1053,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
                 architectures=architectures,
-                source_artifact=source_artifact.id,
+                source_artifact=reference_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"
@@ -1062,7 +1075,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 enable_regression_tracking=True,
                 architectures=architectures,
-                source_artifact=source_artifact.id,
+                source_artifact=new_source_artifact.id,
                 binary_artifacts=LookupMultiple.parse_obj(
                     [
                         f"internal@collections/name:build-{arch}"
@@ -1080,14 +1093,23 @@ class AutopkgtestWorkflowTests(TestCase):
         for sbuild in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
-            self.assertTrue(sbuild.mark_completed(WorkRequest.Results.SUCCESS))
+            self.playground.advance_work_request(
+                sbuild, result=WorkRequest.Results.SUCCESS
+            )
+
+        DARS: TypeAlias = DebianAutopkgtestResultStatus
 
         reference_autopkgtest_workflow = reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        reference_source_url = (
+            f"http://example.com/{reference_source_artifact.get_absolute_url()}"
         )
         reference_tasks = {
             wr.task_data["host_architecture"]: wr
@@ -1098,26 +1120,38 @@ class AutopkgtestWorkflowTests(TestCase):
         reference_results = {
             architecture: self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST,
-                data={
-                    "results": {
-                        name: {"status": status}
+                data=DebianAutopkgtest(
+                    results={
+                        name: DebianAutopkgtestResult(status=status)
                         for name, status in statuses.items()
                     },
-                    "architecture": architecture,
-                },
+                    cmdline="unused",
+                    source_package=DebianAutopkgtestSource(
+                        name="hello",
+                        version="1.0-1",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, reference_source_url
+                        ),
+                    ),
+                    architecture=architecture,
+                    distribution="sid",
+                ),
                 workspace=reference.workspace,
                 work_request=reference_tasks[architecture],
             )[0]
             for architecture, statuses in (
-                ("amd64", {"upstream": "PASS", "old": "PASS"}),
-                ("arm64", {"upstream": "PASS"}),
-                ("i386", {"upstream": "FAIL"}),
-                ("riscv64", {"upstream": "FAIL", "performance": "FAIL"}),
-                ("s390x", {"upstream": "FAIL"}),
+                ("amd64", {"upstream": DARS.PASS, "old": DARS.PASS}),
+                ("arm64", {"upstream": DARS.PASS}),
+                ("i386", {"upstream": DARS.FAIL}),
+                ("riscv64", {"upstream": DARS.FAIL, "performance": DARS.FAIL}),
+                ("s390x", {"upstream": DARS.FAIL}),
             )
         }
         new_autopkgtest_workflow = new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
+        )
+        new_source_url = (
+            f"http://example.com/{new_source_artifact.get_absolute_url()}"
         )
         new_tasks = {
             wr.task_data["host_architecture"]: wr
@@ -1128,131 +1162,153 @@ class AutopkgtestWorkflowTests(TestCase):
         new_results = {
             architecture: self.playground.create_artifact(
                 category=ArtifactCategory.AUTOPKGTEST,
-                data={
-                    "results": {
-                        name: {"status": status}
+                data=DebianAutopkgtest(
+                    results={
+                        name: DebianAutopkgtestResult(status=status)
                         for name, status in statuses.items()
                     },
-                    "architecture": architecture,
-                },
+                    cmdline="unused",
+                    source_package=DebianAutopkgtestSource(
+                        name="hello",
+                        version="1.0-2",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, new_source_url
+                        ),
+                    ),
+                    architecture=architecture,
+                    distribution="sid",
+                ),
                 workspace=new.workspace,
                 work_request=new_tasks[architecture],
             )[0]
             for architecture, statuses in (
-                ("amd64", {"upstream": "PASS"}),
-                ("arm64", {"upstream": "FAIL"}),
-                ("i386", {"upstream": "PASS"}),
-                ("ppc64el", {"new": "PASS"}),
-                ("riscv64", {"upstream": "FAIL", "performance": "PASS"}),
-                ("s390x", {"upstream": "PASS", "new": "FAIL"}),
+                ("amd64", {"upstream": DARS.PASS}),
+                ("arm64", {"upstream": DARS.FAIL}),
+                ("i386", {"upstream": DARS.PASS}),
+                ("ppc64el", {"new": DARS.PASS}),
+                ("riscv64", {"upstream": DARS.FAIL, "performance": DARS.PASS}),
+                ("s390x", {"upstream": DARS.PASS, "new": DARS.FAIL}),
             )
         }
 
         self.assertIsNone(new_autopkgtest_workflow.output_data)
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            reference_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            reference_tasks["amd64"], result=WorkRequest.Results.SUCCESS
         )
         self.assertEqual(schedule(), [])
-        self.assertTrue(
-            new_tasks["amd64"].mark_completed(WorkRequest.Results.SUCCESS)
+        self.playground.advance_work_request(
+            new_tasks["amd64"], result=WorkRequest.Results.SUCCESS
         )
-        self.assertRunsWorkflowCallback(new_autopkgtest_workflow)
 
+        self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
+
+        expected_analysis: list[
+            tuple[str, RegressionAnalysisStatus, dict[str, str]]
+        ] = [
+            (
+                "amd64",
+                RegressionAnalysisStatus.STABLE,
+                {"upstream": "stable", "old": "stable"},
+            )
+        ]
         new_autopkgtest_workflow.refresh_from_db()
-        assert new_autopkgtest_workflow.output_data is not None
-        self.assertEqual(
-            new_autopkgtest_workflow.output_data.regression_analysis,
-            {
-                "amd64": RegressionAnalysis(
-                    original_url=(
-                        f"/debusine/System/artifact"
-                        f"/{reference_results['amd64'].id}/"
-                    ),
-                    new_url=(
-                        f"/debusine/System/artifact"
-                        f"/{new_results['amd64'].id}/"
-                    ),
-                    status=RegressionAnalysisStatus.STABLE,
-                    details={"upstream": "stable", "old": "stable"},
-                )
-            },
+        self.assert_regression_analysis(
+            new_autopkgtest_workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
         )
 
-        for architecture, reference_result, new_result in (
-            ("arm64", WorkRequest.Results.SUCCESS, WorkRequest.Results.FAILURE),
-            ("i386", WorkRequest.Results.FAILURE, WorkRequest.Results.SUCCESS),
-            ("ppc64el", None, WorkRequest.Results.SUCCESS),
+        expected_callback_statuses = {
+            "amd64": WorkRequest.Statuses.COMPLETED,
+            "arm64": WorkRequest.Statuses.BLOCKED,
+            "i386": WorkRequest.Statuses.BLOCKED,
+            "ppc64el": WorkRequest.Statuses.BLOCKED,
+            "riscv64": WorkRequest.Statuses.BLOCKED,
+            "s390x": WorkRequest.Statuses.BLOCKED,
+        }
+        self.assert_callback_statuses(
+            new_autopkgtest_workflow, expected_callback_statuses
+        )
+
+        for architecture, reference_result, new_result, status, details in (
+            (
+                "arm64",
+                WorkRequest.Results.SUCCESS,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+                {"upstream": "regression"},
+            ),
+            (
+                "i386",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.IMPROVEMENT,
+                {"upstream": "improvement"},
+            ),
+            (
+                "ppc64el",
+                None,
+                WorkRequest.Results.SUCCESS,
+                RegressionAnalysisStatus.NO_RESULT,
+                {"new": "stable"},
+            ),
             (
                 "riscv64",
                 WorkRequest.Results.FAILURE,
                 WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.IMPROVEMENT,
+                {"upstream": "stable", "performance": "improvement"},
             ),
-            ("s390x", WorkRequest.Results.FAILURE, WorkRequest.Results.FAILURE),
+            (
+                "s390x",
+                WorkRequest.Results.FAILURE,
+                WorkRequest.Results.FAILURE,
+                RegressionAnalysisStatus.REGRESSION,
+                {"upstream": "improvement", "new": "regression"},
+            ),
         ):
             if reference_result is not None:
-                self.assertTrue(
-                    reference_tasks[architecture].mark_completed(
-                        reference_result
-                    )
+                self.playground.advance_work_request(
+                    reference_tasks[architecture], result=reference_result
                 )
-            self.assertTrue(new_tasks[architecture].mark_completed(new_result))
+            self.playground.advance_work_request(
+                new_tasks[architecture], result=new_result
+            )
+            expected_analysis.append((architecture, status, details))
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.PENDING
+            )
 
-        self.assertRunsWorkflowCallback(new_autopkgtest_workflow)
-
-        new_autopkgtest_workflow.refresh_from_db()
-        assert new_autopkgtest_workflow.output_data is not None
-        self.assertEqual(
-            new_autopkgtest_workflow.output_data.regression_analysis,
-            {
-                architecture: RegressionAnalysis(
-                    original_url=(
-                        f"/debusine/System/artifact"
-                        f"/{reference_results[architecture].id}/"
-                        if architecture != "ppc64el"
-                        else None
-                    ),
-                    new_url=(
-                        f"/debusine/System/artifact"
-                        f"/{new_results[architecture].id}/"
-                    ),
-                    status=status,
-                    details=details,
-                )
-                for architecture, status, details in (
-                    (
-                        "amd64",
-                        RegressionAnalysisStatus.STABLE,
-                        {"upstream": "stable", "old": "stable"},
-                    ),
-                    (
-                        "arm64",
-                        RegressionAnalysisStatus.REGRESSION,
-                        {"upstream": "regression"},
-                    ),
-                    (
-                        "i386",
-                        RegressionAnalysisStatus.IMPROVEMENT,
-                        {"upstream": "improvement"},
-                    ),
-                    (
-                        "ppc64el",
-                        RegressionAnalysisStatus.NO_RESULT,
-                        {"new": "stable"},
-                    ),
-                    (
-                        "riscv64",
-                        RegressionAnalysisStatus.IMPROVEMENT,
-                        {"upstream": "stable", "performance": "improvement"},
-                    ),
-                    (
-                        "s390x",
-                        RegressionAnalysisStatus.REGRESSION,
-                        {"upstream": "improvement", "new": "regression"},
-                    ),
-                )
-            },
+        self.assert_callback_statuses(
+            new_autopkgtest_workflow, expected_callback_statuses
         )
+
+        # Running any one of the pending callbacks is enough, but in fact
+        # one is scheduled for each architecture and the scheduler will
+        # catch up with them over multiple runs.  Simulate this and check
+        # that the result is correct at each stage.
+        for architecture in ("arm64", "i386", "ppc64el", "riscv64", "s390x"):
+            self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
+
+            new_autopkgtest_workflow.refresh_from_db()
+            self.assert_regression_analysis(
+                new_autopkgtest_workflow,
+                "1.0-1",
+                reference_results,
+                "1.0-2",
+                new_results,
+                expected_analysis,
+            )
+            expected_callback_statuses[architecture] = (
+                WorkRequest.Statuses.COMPLETED
+            )
+            self.assert_callback_statuses(
+                new_autopkgtest_workflow, expected_callback_statuses
+            )
 
     def test_compute_dynamic_data(self) -> None:
         source_artifact = self.playground.create_source_artifact(
@@ -1270,7 +1326,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 codename="trixie",
             ),
         )
-        workflow = AutopkgtestWorkflow(wr)
+        workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
@@ -1278,8 +1334,3 @@ class AutopkgtestWorkflowTests(TestCase):
                 subject="hello", parameter_summary="hello_1.0-1"
             ),
         )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        w = self.create_autopkgtest_workflow()
-        self.assertEqual(w.get_label(), "run autopkgtests")

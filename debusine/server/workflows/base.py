@@ -37,7 +37,10 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.db.models.work_requests import InternalTaskError
+from debusine.db.models.work_requests import (
+    InternalTaskError,
+    StatusChangeError,
+)
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import (
@@ -92,13 +95,21 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     work_request: WorkRequest
     workspace: Workspace
 
-    def __init__(self, work_request: "WorkRequest"):
-        """Instantiate a Workflow with its database instance."""
+    def __init__(
+        self,
+        *,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
+        """Initialize Workflow."""
         super().__init__(
-            task_data=work_request.used_task_data,
-            dynamic_task_data=work_request.dynamic_task_data,
+            task_data=task_data, dynamic_task_data=dynamic_task_data
         )
-        self.set_work_request(work_request)
+        self.post_init()
+
+    def post_init(self) -> None:
+        """Specific post-init code."""
+        pass
 
     @classmethod
     def from_name(cls, name: str) -> type['Workflow[Any, Any]']:
@@ -148,7 +159,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         :py:class:`WorkRequest` structure as calling it once.
         """
 
-    def callback(self, work_request: "WorkRequest") -> None:
+    def callback(self, work_request: "WorkRequest") -> bool:
         """
         Perform an orchestration step.
 
@@ -166,6 +177,8 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         Subclasses may provide ``callback_{step.replace('-', '_')}`` methods
         to implement workflow callbacks with the corresponding ``step`` set
         in their workflow data.
+
+        :return: True if the callback succeeded, otherwise False.
         """
         step = work_request.workflow_data.step
         if step is None:
@@ -179,7 +192,31 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             raise NotImplementedError(
                 f"Unhandled workflow callback step: {step}"
             )
-        callback_method()
+        succeeded = callback_method()
+        assert isinstance(succeeded, bool)
+        return succeeded
+
+    def orchestrate_child(self, work_request: WorkRequest) -> None:
+        """
+        Orchestrate a child work request in whatever way is appropriate.
+
+        Silently skips non-pending/running work requests.
+        """
+        if (
+            work_request.status == WorkRequest.Statuses.BLOCKED
+            and work_request.can_be_automatically_unblocked()
+        ):
+            work_request.mark_pending()
+
+        if work_request.status in {
+            WorkRequest.Statuses.PENDING,
+            WorkRequest.Statuses.RUNNING,
+        }:
+            # This may result in orchestrator errors, but if so the errors
+            # will be logged.  Workflows should not immediately propagate
+            # the error; they will eventually be marked as COMPLETED/ERROR
+            # once all their children have completed or aborted.
+            orchestrate_workflow(work_request)
 
     @staticmethod
     def provides_artifact(
@@ -229,7 +266,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 f"internal@collections/name:{name}",
                 work_request.workspace,
                 user=work_request.created_by or AnonymousUser(),
-                workflow_root=work_request.get_workflow_root(),
+                workflow_root=work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
         except KeyError:
@@ -284,7 +321,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         lookup_kwargs: LookupKwargs = {
             "workspace": work_request.workspace,
             "user": work_request.created_by or AnonymousUser(),
-            "workflow_root": work_request.get_workflow_root(),
+            "workflow_root": work_request.workflow_root,
             "expect_type": LookupChildType.ARTIFACT_OR_PROMISE,
         }
 
@@ -306,20 +343,50 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 )
                 work_request.add_dependency(work_request_dependency)
 
-    def work_request_ensure_child(
+    def work_request_ensure_child_worker(
         self,
         *,
-        task_type: TaskTypes = TaskTypes.WORKER,
         task_name: str,
-        task_data: BaseTaskData,
-        task_data_filter: Q | None = None,
+        task_data: BaseTaskData | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
     ) -> WorkRequest:
         """
+        Create a child WORKER work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.WORKER,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_worker(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+                relative_priority=relative_priority,
+            )
+
+    def work_request_ensure_child_server(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        task_data_filter: Q | None = None,
+        workflow_data: WorkRequestWorkflowData,
+    ) -> WorkRequest:
+        """
         Create a child work request if one does not already exist.
 
-        :param task_type: the task type for the child work request.
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
         :param task_data_filter: if given, use these conditions to test
@@ -327,15 +394,12 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
           default, look for work requests that exactly match the given
           ``task_data``.
         :param workflow_data: the workflow data for the child work request.
-        :param relative_priority: if creating a new work request, set the
-          base priority of the child to the effective priority of this
-          workflow plus this relative priority.
         :return: new or existing :py:class:`WorkRequest`.
         """
         if task_data_filter is None:
             task_data_filter = Q(
                 task_data=model_to_json_serializable_dict(
-                    task_data, exclude_unset=True
+                    task_data or BaseTaskData(), exclude_unset=True
                 )
             )
         try:
@@ -343,30 +407,140 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_data_filter,
                 task_name=task_name,
                 workflow_data_json=workflow_data.dict(exclude_unset=True),
-                task_type=task_type,
+                task_type=TaskTypes.SERVER,
             )
         except WorkRequest.DoesNotExist:
-            return self.work_request.create_child(
+            return self.work_request.create_child_server(
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-                task_type=task_type,
-                # If we're creating a sub-workflow, then the parent must
-                # already be running and therefore the child should be
-                # unblocked.  In most cases dependencies will be handled at
-                # the level of individual non-workflow work requests;
-                # however, in some cases the sub-workflow itself needs a
-                # dependency because it needs more information before being
-                # able to create its own child work requests, so we leave
-                # the sub-workflow pending to give the parent orchestrator a
-                # chance to add those dependencies before marking the
-                # sub-workflow running.
-                status=(
-                    WorkRequest.Statuses.PENDING
-                    if task_type == TaskTypes.WORKFLOW
-                    else WorkRequest.Statuses.BLOCKED
-                ),
+            )
+
+    def work_request_ensure_child_internal(
+        self,
+        *,
+        task_name: str,
+        workflow_data: WorkRequestWorkflowData,
+        relative_priority: int = 0,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.INTERNAL,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_internal(
+                task_name=task_name,
+                workflow_data=workflow_data,
                 relative_priority=relative_priority,
+            )
+
+    def work_request_ensure_child_workflow(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        task_data_filter: Q | None = None,
+        workflow_data: WorkRequestWorkflowData,
+        relative_priority: int = 0,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param task_data_filter: if given, use these conditions to test
+          whether an existing work request has matching task data.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_data_filter or Q(),
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.WORKFLOW,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_workflow(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+                relative_priority=relative_priority,
+            )
+
+    def work_request_ensure_child_signing(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        workflow_data: WorkRequestWorkflowData,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :param relative_priority: if creating a new work request, set the
+          base priority of the child to the effective priority of this
+          workflow plus this relative priority.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.SIGNING,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_signing(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+            )
+
+    def work_request_ensure_child_wait(
+        self,
+        *,
+        task_name: str,
+        task_data: BaseTaskData | None = None,
+        workflow_data: WorkRequestWorkflowData,
+    ) -> WorkRequest:
+        """
+        Create a child work request if one does not already exist.
+
+        :param task_name: the task name for the child work request.
+        :param task_data: the task data for the child work request.
+        :param workflow_data: the workflow data for the child work request.
+        :return: new or existing :py:class:`WorkRequest`.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                task_type=TaskTypes.WAIT,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child_wait(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
             )
 
     def lookup_singleton_collection(
@@ -380,7 +554,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             f"_@{category}",
             workspace=workspace or self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
@@ -393,24 +567,36 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()
 
-    def get_label(self) -> str:
-        """Return the workflow label."""
-        return (
-            self.work_request.workflow_display_name_parameters
-            or self.work_request.workflow_display_name
-        )
+
+def describe_exc(exception: Exception) -> str:
+    """User-facing description of exception."""
+    message = str(exception)
+    if not message:
+        return repr(exception)
+    return message
 
 
-def orchestrate_workflow(work_request: WorkRequest) -> None:
+def orchestrate_workflow(work_request: WorkRequest) -> bool:
     """
     Orchestrate a workflow in whatever way is appropriate.
 
     For a workflow callback, run ``callback`` and mark the work request as
     completed.  For a workflow, run ``populate`` and unblock workflow
     children, but leave the workflow running until all its children have
-    finished.  For any other work request, raise an error.
+    finished.  For any other work request, log an error.
+
+    Return False if any errors were logged, otherwise True.
     """
     try:
+        try:
+            work_request.mark_running()
+        except StatusChangeError:
+            raise WorkflowRunError(
+                work_request,
+                "Failed to mark work request as running",
+                "status-change-failed",
+            )
+
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
                 try:
@@ -454,56 +640,49 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                     ) from exc
 
                 try:
-                    orchestrator.callback(work_request)
+                    succeeded = orchestrator.callback(work_request)
                 except Exception as exc:
+                    message = describe_exc(exc)
                     raise WorkflowRunError(
                         work_request,
-                        f"Orchestrator failed: {exc}",
+                        f"Orchestrator failed: {message}",
                         "orchestrator-failed",
                     ) from exc
 
-                work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                work_request.mark_completed(
+                    WorkRequest.Results.SUCCESS
+                    if succeeded
+                    else WorkRequest.Results.FAILURE
+                )
 
             case (TaskTypes.WORKFLOW, _):
-                try:
-                    orchestrator.ensure_dynamic_data(
-                        TaskDatabase(orchestrator.work_request)
-                    )
-                except Exception as exc:
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Failed to compute dynamic data: {exc}",
-                        "dynamic-data-failed",
-                    ) from exc
-
-                match work_request.status:
-                    case (
-                        WorkRequest.Statuses.RUNNING
-                        | WorkRequest.Statuses.COMPLETED
-                        | WorkRequest.Statuses.ABORTED
-                    ):
-                        pass
-                    case _:
+                with work_request.running_workflow_orchestrator():
+                    try:
+                        orchestrator.ensure_dynamic_data(
+                            TaskDatabase(orchestrator.work_request)
+                        )
+                    except Exception as exc:
+                        message = describe_exc(exc)
                         raise WorkflowRunError(
                             work_request,
-                            f"Work request is in status {work_request.status}, "
-                            f"not running",
-                            "wrong-status",
-                        )
+                            f"Failed to compute dynamic data: {message}",
+                            "dynamic-data-failed",
+                        ) from exc
 
-                try:
-                    orchestrator.populate()
-                except Exception as exc:
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Orchestrator failed: {exc}",
-                        "orchestrator-failed",
-                    ) from exc
+                    try:
+                        orchestrator.populate()
+                    except Exception as exc:
+                        message = describe_exc(exc)
+                        raise WorkflowRunError(
+                            work_request,
+                            f"Orchestrator failed: {message}",
+                            "orchestrator-failed",
+                        ) from exc
 
-                if work_request.children.exists():
-                    orchestrator.work_request.unblock_workflow_children()
-                else:
-                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
+                    if work_request.children.exists():
+                        orchestrator.work_request.unblock_workflow_children()
+
+                work_request.maybe_finish_workflow()
 
                 # The workflow is left running until all its children have
                 # finished.
@@ -515,6 +694,8 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                     f"{work_request.task_type}/{work_request.task_name}"
                 )
 
+        return True
+
     except WorkflowRunError as exc:
         logger.warning(
             "Error running work request %s/%s (%s): %s",
@@ -522,11 +703,15 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
             exc.work_request.task_name,
             exc.work_request.id,
             exc.message,
+            exc_info=True,
         )
-        work_request.mark_completed(
-            WorkRequest.Results.ERROR,
-            output_data=OutputData(
-                errors=[OutputDataError(message=exc.message, code=exc.code)]
-            ),
-        )
-        raise
+        try:
+            work_request.mark_completed(
+                WorkRequest.Results.ERROR,
+                output_data=OutputData(
+                    errors=[OutputDataError(message=exc.message, code=exc.code)]
+                ),
+            )
+        except StatusChangeError:
+            pass
+        return False

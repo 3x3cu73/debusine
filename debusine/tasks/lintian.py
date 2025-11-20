@@ -27,6 +27,7 @@ from debusine.artifacts.models import (
     DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
+    get_source_package_version,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
@@ -95,6 +96,7 @@ class Lintian(
 
         :subject: name of source package of ``input.source_artifact`` or
           ``input.binary_artifacts``
+        :parameter_summary: source package name and Version
         :runtime_context: ``what:distribution`` where ``what`` is what
           got analyzed (``source``, ``binary-all`` or ``binary-any``) and
           ``distribution`` is ``codename`` of ``environment``.
@@ -121,6 +123,7 @@ class Lintian(
                 input_source_artifact.data, (DebianSourcePackage, DebianUpload)
             )
             subject = get_source_package_name(input_source_artifact.data)
+            version = get_source_package_version(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
         for i, binary_artifact in enumerate(input_binary_artifacts):
@@ -140,6 +143,7 @@ class Lintian(
 
             if subject is None:
                 subject = get_source_package_name(binary_artifact.data)
+                version = get_source_package_version(binary_artifact.data)
 
         what = {"source", "binary-all", "binary-any"}
 
@@ -183,6 +187,7 @@ class Lintian(
             ),
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             subject=subject,
+            parameter_summary=f"{subject}_{version}",
             runtime_context=runtime_context,
             configuration_context=configuration_context,
         )
@@ -680,11 +685,3 @@ class Lintian(
         ).stdout
 
         return out.strip()
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return (
-            f"lintian {subject}"
-            if (subject := self.get_subject())
-            else "lintian"
-        )

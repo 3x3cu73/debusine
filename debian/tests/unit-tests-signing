@@ -15,4 +15,4 @@ cat << EOF >> /etc/debusine/signing/test.py
 from .pkg_paths import *  # noqa
 EOF
 
-runuser -u debusine-signing -- pytest --rootdir=/usr/lib/python3/dist-packages -c pyproject.toml --ds=debusine.signing.settings -v --pyargs debusine.signing
+runuser -u debusine-signing -- pytest --rootdir=/usr/lib/python3/dist-packages -c pyproject.toml -o asyncio_default_fixture_loop_scope=function --ds=debusine.signing.settings -v --pyargs debusine.signing

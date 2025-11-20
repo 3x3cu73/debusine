@@ -21,6 +21,8 @@ from debusine.worker.config import ConfigHandler
 if TYPE_CHECKING:
     from aiohttp.client import _RequestContextManager
 
+CLIENT_TIMEOUT = 60  # seconds
+
 
 class DebusineAsyncHttpClient:
     """HTTP Client to interact with the debusine server."""
@@ -111,7 +113,10 @@ class DebusineAsyncHttpClient:
         self, loop: asyncio.AbstractEventLoop | None = None
     ) -> None:
         if self._client_session is None:
-            self._client_session = aiohttp.ClientSession(loop=loop)
+            timeout = aiohttp.ClientTimeout(total=CLIENT_TIMEOUT)
+            self._client_session = aiohttp.ClientSession(
+                loop=loop, timeout=timeout
+            )
 
     async def close(self) -> None:
         """Close the client session if needed."""

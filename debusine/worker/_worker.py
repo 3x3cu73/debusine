@@ -47,14 +47,14 @@ import logging
 import secrets
 import signal
 import socket
-import time
+import time as tm
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
 import aiohttp
-from aiohttp.web_exceptions import HTTPCreated, HTTPOk
+from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
 
 try:
     from pydantic.v1 import ValidationError
@@ -88,6 +88,9 @@ class Worker:
     """Worker class: waits for commands from the debusine server."""
 
     DEFAULT_LOG_LEVEL = logging.INFO
+    AFTER_WORK_REQUEST_HOOK_DIR = Path(
+        "/etc/debusine/worker/hooks/after-work-request.d"
+    )
 
     def __init__(
         self,
@@ -167,10 +170,15 @@ class Worker:
         # Set to True if the retry_attempt_number should be reset
         self._reset_retry_attempt_number: bool = False
 
-    @functools.cached_property
-    def _debusine(self) -> Debusine:
+        # Set to True to stop the main loop from looping
+        self._shutting_down: bool = False
+
+    def _create_client(self, scope: str | None = None) -> Debusine:
         return Debusine(
-            self._config.api_url, self._config.token, logger=logging.getLogger()
+            self._config.api_url,
+            self._config.token,
+            logger=logging.getLogger(),
+            scope=scope,
         )
 
     def _setup_logging(self) -> None:
@@ -235,6 +243,7 @@ class Worker:
 
     async def close(self) -> None:
         """Close the AioHTTP session."""
+        self._shutting_down = True
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
 
@@ -285,14 +294,6 @@ class Worker:
 
         if status == HTTPCreated.status_code:
             self._config.write_token(token)
-
-            # If we already had a cached client, invalidate it so that we
-            # start using the new token.
-            try:
-                del self._debusine
-            except AttributeError:
-                pass
-
             return True
         else:
             self._log_server_error(status, body)
@@ -342,6 +343,7 @@ class Worker:
             headers = {'token': self._config.token}
 
             try:
+                client = self._create_client()
                 # Set at the top of Worker.connect.
                 assert self._aiohttp_client_session is not None
                 async with self._aiohttp_client_session.ws_connect(
@@ -350,10 +352,11 @@ class Worker:
                     self._reset_retry_attempt_number = True
                     msg: aiohttp.WSMessage
                     async for msg in ws:  # pragma: no branch
-                        await self._process_message(msg)
+                        await self._process_message(msg, client)
 
-                    # The server disconnected the worker
-                    self._raise_try_again()
+                    if not self._shutting_down:
+                        # The server disconnected the worker
+                        self._raise_try_again()
 
             except TokenDisabledError as exc:
                 # The server disconnected the worker because the token is
@@ -421,12 +424,17 @@ class Worker:
 
         work_request = await self._request_work_request()
         if work_request:
-            await self._execute_work_request_and_submit_result(work_request)
+            client = self._create_client(scope=work_request.scope)
+            await self._execute_work_request_and_submit_result(
+                work_request, client
+            )
         else:
             logging.debug('No work request available')
             self._task_lock.release()
 
-    async def _process_message(self, msg: aiohttp.WSMessage) -> bool:
+    async def _process_message(
+        self, msg: aiohttp.WSMessage, client: Debusine
+    ) -> bool:
         """
         Process messages pushed by the debusine server to the client.
 
@@ -442,7 +450,7 @@ class Worker:
         ) -> None:
             await self._request_and_execute_work_request()
 
-        return await self._debusine.process_async_message(
+        return await client.process_async_message(
             msg,
             {
                 "connected": connected,
@@ -453,26 +461,38 @@ class Worker:
 
     async def _request_work_request(self) -> WorkRequestResponse | None:
         """Request a work request and returns it."""
-        work_request = await self._async_http_client.get(
-            '/1.0/work-request/get-next-for-worker/'
-        )
 
-        if work_request.status == HTTPOk.status_code:
-            try:
-                work_request_obj = WorkRequestResponse.parse_raw(
-                    await work_request.text()
-                )
-            except ValidationError as exc:
-                logging.warning(  # noqa: G200
-                    'Invalid WorkRequest received from'
-                    ' /get-next-for-worker/: %s',
-                    exc,
-                )
+        @tenacity.retry(
+            sleep=self._asyncio_sleep,
+            wait=tenacity.wait_exponential(multiplier=1, min=1, max=60 * 5),
+            retry=tenacity.retry_if_exception_type(
+                aiohttp.client_exceptions.ClientError
+            )
+            | tenacity.retry_if_exception_type(ConnectionError),
+        )
+        async def inner() -> WorkRequestResponse | None:
+            work_request = await self._async_http_client.get(
+                '/1.0/work-request/get-next-for-worker/'
+            )
+            if work_request.status == HTTPOk.status_code:
+                try:
+                    work_request_obj = WorkRequestResponse.parse_raw(
+                        await work_request.text()
+                    )
+                except ValidationError as exc:
+                    logging.warning(  # noqa: G200
+                        'Invalid WorkRequest received from'
+                        ' /get-next-for-worker/: %s',
+                        exc,
+                    )
+                    return None
+
+                return work_request_obj
+            else:
+                work_request.raise_for_status()
                 return None
 
-            return work_request_obj
-        else:
-            return None
+        return await inner()
 
     async def _send_dynamic_metadata(
         self, msg_content: dict[Any, Any]  # noqa: U100
@@ -488,12 +508,18 @@ class Worker:
         response = await self._async_http_client.put(
             dynamic_metadata_path, json=metadata
         )
-
-        logging.debug(
-            'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
-            response.status,
-            metadata,
-        )
+        if response.status == HTTPNoContent.status_code:
+            logging.debug(
+                'Sent dynamic_metadata (response: %d) Dynamic metadata: %s',
+                response.status,
+                metadata,
+            )
+        else:
+            logging.info(
+                'Failed to send dynamic_metadata: (response: %d): %s',
+                response.status,
+                await response.text(),
+            )
 
     def _gather_statistics(self) -> None:
         if self._task_statistics is None:
@@ -560,11 +586,11 @@ class Worker:
         self._task_statistics_poller = asyncio.create_task(
             self._poll_statistics()
         )
-        self._task_start_time = time.monotonic()
+        self._task_start_time = tm.monotonic()
         self._task_start_cpu_time = cpu_time()
 
     async def _execute_work_request_and_submit_result(
-        self, work_request: WorkRequestResponse
+        self, work_request: WorkRequestResponse, client: Debusine
     ) -> None:
         task_type = TaskTypes(work_request.task_type)
         match self._worker_type:
@@ -580,7 +606,7 @@ class Worker:
             error_args = (work_request.task_name, task_type, expected_task_type)
             logging.error(error_message, *error_args)
             await asyncio.to_thread(
-                self._debusine.work_request_completed_update,
+                client.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -604,7 +630,7 @@ class Worker:
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
             await asyncio.to_thread(
-                self._debusine.work_request_completed_update,
+                client.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -628,7 +654,7 @@ class Worker:
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
             await asyncio.to_thread(
-                self._debusine.work_request_completed_update,
+                client.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -646,11 +672,7 @@ class Worker:
         assert self._task_running.TASK_TYPE == work_request.task_type
         assert isinstance(self._task_running, BaseExternalTask)
 
-        logger = logging.getLogger()
-
-        self._task_running.configure_server_access(
-            Debusine(self._config.api_url, self._config.token, logger=logger)
-        )
+        self._task_running.configure_server_access(client)
         self._task_running.work_request_id = work_request.id
         self._task_running.workspace_name = work_request.workspace
         self._task_running.worker_host_architecture = host_architecture()
@@ -665,7 +687,9 @@ class Worker:
         def send_task_result(task_exec_future: Future[bool]) -> None:
             assert self._main_event_loop is not None
             asyncio.run_coroutine_threadsafe(
-                self._send_task_result(work_request.id, task_exec_future),
+                self._send_task_result(
+                    work_request.id, task_exec_future, client
+                ),
                 self._main_event_loop,
             )
 
@@ -694,7 +718,10 @@ class Worker:
         raise SystemExit(1)
 
     async def _send_task_result(
-        self, work_request_id: int, task_exec_future: Future[bool]
+        self,
+        work_request_id: int,
+        task_exec_future: Future[bool],
+        client: Debusine,
     ) -> None:
         """
         Send the result of the task to the debusine server.
@@ -716,7 +743,7 @@ class Worker:
             self._task_statistics_poller.cancel()
 
             self._task_statistics.duration = int(
-                time.monotonic() - self._task_start_time
+                tm.monotonic() - self._task_start_time
             )
             self._task_statistics.cpu_time = int(
                 cpu_time() - self._task_start_cpu_time
@@ -743,11 +770,12 @@ class Worker:
 
             try:
                 await asyncio.to_thread(
-                    self._debusine.work_request_completed_update,
+                    client.work_request_completed_update,
                     work_request_id,
                     result,
                     output_data,
                 )
+                logging.info('Task: %i completed (%s)', work_request_id, result)
             except Exception:
                 # Log this, but leave the work request running.  The server
                 # will retry it when this worker next manages to connect and
@@ -759,7 +787,34 @@ class Worker:
                 # Exit so that the worker will try to reconnect.
                 self._exit_worker()
         finally:
+            await self._run_after_work_request_hook()
             self._reset_state()
+
+    async def _run_after_work_request_hook(self) -> None:
+        """Run any sysadmin configured post-work-request hooks."""
+        hook_dir = self.AFTER_WORK_REQUEST_HOOK_DIR
+        if not hook_dir.exists() or not any(hook_dir.iterdir()):
+            logging.debug("No hooks in %r, skipping execution", str(hook_dir))
+            return
+
+        p = await asyncio.create_subprocess_exec(
+            "run-parts",
+            str(hook_dir),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await p.communicate()
+        if p.returncode != 0:
+            logging.warning(
+                "Hooks failed to execute in %r .\n"
+                "stdout:\n"
+                "%s\n"
+                "stderr:\n"
+                "%s",
+                str(hook_dir),
+                stdout.decode("utf-8", errors="replace"),
+                stderr.decode("utf-8", errors="replace"),
+            )
 
     @staticmethod
     def log_forced_exit(signum: signal.Signals) -> None:

@@ -9,9 +9,9 @@
 
 """Task to upload Debian packages to an upload queue."""
 
+import datetime as dt
 import shutil
 import tempfile
-from datetime import timedelta
 from ftplib import FTP
 from pathlib import Path
 from typing import cast
@@ -36,7 +36,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 # At some point it might be useful to make this configurable, but hardcoding
 # it will do for now.
-_TIMEOUT = timedelta(seconds=15)
+_TIMEOUT = dt.timedelta(seconds=15)
 
 
 class PackageUpload(

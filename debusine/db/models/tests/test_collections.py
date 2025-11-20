@@ -9,15 +9,16 @@
 
 """Unit tests for the collection models."""
 
-from datetime import datetime, timedelta
-from datetime import timezone as tz
+import datetime as dt
 from typing import ClassVar
 from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.utils import IntegrityError
+from django.test import RequestFactory
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -36,6 +37,7 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebianSuiteManager
+from debusine.tasks.models import BackendType
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -165,6 +167,16 @@ class CollectionTests(TestCase):
             str(singleton), f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
         )
 
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.collections import CollectionUI
+
+        collection = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
+        request = RequestFactory().get("/")
+        ui = collection.ui(request)
+        self.assertIsInstance(ui, CollectionUI)
+
     def test_get_absolute_url(self) -> None:
         """Test get_absolute_url results."""
         name = "Environments"
@@ -259,6 +271,32 @@ class CollectionTests(TestCase):
                 category=CollectionCategory.ENVIRONMENTS,
                 workspace=self.scenario.workspace,
             )
+
+    def test_name_validation(self) -> None:
+        Collection(
+            name="foo",
+            category=CollectionCategory.TEST,
+            workspace=self.scenario.workspace,
+        ).full_clean()
+        Collection(
+            name="foo_",
+            category=CollectionCategory.TEST,
+            workspace=self.scenario.workspace,
+        ).full_clean()
+        with self.assertRaises(ValidationError) as exc:
+            Collection(
+                name="_foo",
+                category=CollectionCategory.TEST,
+                workspace=self.scenario.workspace,
+            ).full_clean()
+        self.assertEqual(
+            exc.exception.message_dict,
+            {'name': ["'_foo' is not a valid collection name"]},
+        )
+        Collection.objects.get_or_create_singleton(
+            category=CollectionCategory.ARCHIVE,
+            workspace=self.scenario.workspace,
+        )[0].full_clean()
 
     def test_category_not_empty(self) -> None:
         """Cannot create Collection with an empty category."""
@@ -407,6 +445,27 @@ class CollectionTests(TestCase):
                 denied=[collection] + standard_collections,
             )
 
+    def test_can_configure_delegate_to_workspace(self) -> None:
+        """Test the can_configure predicate on public workspaces."""
+        standard_collections = list(
+            Collection.objects.filter(workspace=self.scenario.workspace)
+        )
+        collection = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+        with override_permission(Workspace, "can_configure", AllowAll):
+            self.assertPermission(
+                "can_configure",
+                users=self.scenario.user,
+                allowed=[collection] + standard_collections,
+            )
+        with override_permission(Workspace, "can_configure", DenyAll):
+            self.assertPermission(
+                "can_configure",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=[collection] + standard_collections,
+            )
+
 
 class CollectionItemManagerTests(TestCase):
     """Tests for CollectionItemManager class."""
@@ -427,7 +486,7 @@ class CollectionItemManagerTests(TestCase):
             category=CollectionCategory.ENVIRONMENTS,
             workspace=cls.workspace,
         )
-        cls.workflow = cls.playground.create_work_request(task_name="noop")
+        cls.workflow = cls.playground.create_worker_task(task_name="noop")
 
     def test_create_from_bare_data(self) -> None:
         """Verify create_from_bare_data method."""
@@ -506,7 +565,7 @@ class CollectionItemManagerTests(TestCase):
             )
 
     def test_create_from_bare_data_created_at(self) -> None:
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         collection_item = CollectionItem.objects.create_from_bare_data(
             BareDataCategory.TEST,
@@ -530,7 +589,7 @@ class CollectionItemManagerTests(TestCase):
             created_by_user=self.user,
             created_by_workflow=self.workflow,
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         old_item = CollectionItem.objects.create_from_bare_data(
             BareDataCategory.TEST,
@@ -578,7 +637,7 @@ class CollectionItemManagerTests(TestCase):
 
     def test_create_from_artifact_created_at(self) -> None:
         artifact, _ = self.playground.create_artifact()
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         collection_item = CollectionItem.objects.create_from_artifact(
             artifact,
@@ -603,7 +662,7 @@ class CollectionItemManagerTests(TestCase):
             created_by_user=self.user,
             created_by_workflow=self.workflow,
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         old_artifact, _ = self.playground.create_artifact()
         old_item = CollectionItem.objects.create_from_artifact(
@@ -660,7 +719,7 @@ class CollectionItemManagerTests(TestCase):
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         collection_item = CollectionItem.objects.create_from_collection(
             collection,
@@ -687,7 +746,7 @@ class CollectionItemManagerTests(TestCase):
             created_by_user=self.user,
             created_by_workflow=self.workflow,
         )
-        created_at = timezone.now() - timedelta(days=1)
+        created_at = timezone.now() - dt.timedelta(days=1)
 
         old_collection = self.playground.create_collection(
             "test-old", CollectionCategory.TEST
@@ -715,7 +774,7 @@ class CollectionItemManagerTests(TestCase):
         data = {"a": "b"}
         artifact, _ = self.playground.create_artifact(data=data)
 
-        self.collection.full_history_retention_period = timedelta(days=2)
+        self.collection.full_history_retention_period = dt.timedelta(days=2)
         self.collection.save()
 
         collection_item_removed = CollectionItem.objects.create(
@@ -726,7 +785,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -737,7 +796,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -774,7 +833,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -785,7 +844,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -814,8 +873,8 @@ class CollectionItemManagerTests(TestCase):
         data = {"a": "b"}
         artifact, _ = self.playground.create_artifact(data=data)
 
-        self.collection.full_history_retention_period = timedelta(days=1)
-        self.collection.metadata_only_retention_period = timedelta(days=1)
+        self.collection.full_history_retention_period = dt.timedelta(days=1)
+        self.collection.metadata_only_retention_period = dt.timedelta(days=1)
         self.collection.save()
 
         collection_item_removed = CollectionItem.objects.create(
@@ -826,7 +885,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -837,7 +896,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -874,7 +933,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - dt.timedelta(days=3),
         )
 
         collection_item_young = CollectionItem.objects.create(
@@ -885,7 +944,7 @@ class CollectionItemManagerTests(TestCase):
             category=artifact.category,
             data=data,
             created_by_user=self.user,
-            removed_at=timezone.now() - timedelta(days=1),
+            removed_at=timezone.now() - dt.timedelta(days=1),
         )
 
         collection_item_keep = CollectionItem.objects.create(
@@ -915,13 +974,13 @@ class CollectionItemManagerTests(TestCase):
         item = self.playground.create_debian_environment(
             collection=self.collection, codename="bookworm"
         )
-        item.created_at = datetime(2024, 12, 1, tzinfo=tz.utc)
+        item.created_at = dt.datetime(2024, 12, 1, tzinfo=dt.timezone.utc)
         item.save()
         items.append(item)
         for timestamp in (
-            datetime(2025, 1, 1, tzinfo=tz.utc),
-            datetime(2025, 2, 1, tzinfo=tz.utc),
-            datetime(2025, 3, 1, tzinfo=tz.utc),
+            dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 2, 1, tzinfo=dt.timezone.utc),
+            dt.datetime(2025, 3, 1, tzinfo=dt.timezone.utc),
         ):
             CollectionItem.objects.active().filter(
                 parent_collection=self.collection, data__codename="trixie"
@@ -939,20 +998,38 @@ class CollectionItemManagerTests(TestCase):
             parent_collection=self.collection, data__codename="trixie"
         ).update(
             removed_by_user=self.playground.get_default_user(),
-            removed_at=datetime(2025, 4, 1, tzinfo=tz.utc),
+            removed_at=dt.datetime(2025, 4, 1, tzinfo=dt.timezone.utc),
         )
 
         for timestamp, expected_items in (
-            (datetime(2024, 11, 30, tzinfo=tz.utc), []),
-            (datetime(2024, 12, 1, tzinfo=tz.utc), [items[0]]),
-            (datetime(2024, 12, 15, tzinfo=tz.utc), [items[0]]),
-            (datetime(2025, 1, 1, tzinfo=tz.utc), [items[0], items[1]]),
-            (datetime(2025, 1, 15, tzinfo=tz.utc), [items[0], items[1]]),
-            (datetime(2025, 2, 1, tzinfo=tz.utc), [items[0], items[2]]),
-            (datetime(2025, 2, 15, tzinfo=tz.utc), [items[0], items[2]]),
-            (datetime(2025, 3, 1, tzinfo=tz.utc), [items[0], items[3]]),
-            (datetime(2025, 3, 15, tzinfo=tz.utc), [items[0], items[3]]),
-            (datetime(2025, 4, 1, tzinfo=tz.utc), [items[0]]),
+            (dt.datetime(2024, 11, 30, tzinfo=dt.timezone.utc), []),
+            (dt.datetime(2024, 12, 1, tzinfo=dt.timezone.utc), [items[0]]),
+            (dt.datetime(2024, 12, 15, tzinfo=dt.timezone.utc), [items[0]]),
+            (
+                dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc),
+                [items[0], items[1]],
+            ),
+            (
+                dt.datetime(2025, 1, 15, tzinfo=dt.timezone.utc),
+                [items[0], items[1]],
+            ),
+            (
+                dt.datetime(2025, 2, 1, tzinfo=dt.timezone.utc),
+                [items[0], items[2]],
+            ),
+            (
+                dt.datetime(2025, 2, 15, tzinfo=dt.timezone.utc),
+                [items[0], items[2]],
+            ),
+            (
+                dt.datetime(2025, 3, 1, tzinfo=dt.timezone.utc),
+                [items[0], items[3]],
+            ),
+            (
+                dt.datetime(2025, 3, 15, tzinfo=dt.timezone.utc),
+                [items[0], items[3]],
+            ),
+            (dt.datetime(2025, 4, 1, tzinfo=dt.timezone.utc), [items[0]]),
         ):
             self.assertQuerySetEqual(
                 CollectionItem.objects.active_at(timestamp).filter(
@@ -1289,7 +1366,7 @@ class CollectionItemTests(TestCase):
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_4,
             created_by_user=self.user,
-            data={**data, "backend": "unshare"},
+            data={**data, "backend": BackendType.UNSHARE},
         )
 
         # Can be created: duplicated but in a different collection
@@ -1386,6 +1463,21 @@ class CollectionItemTests(TestCase):
         self.assertEqual(
             collection_item.parent_category, self.collection.category
         )
+
+    def test_ui(self) -> None:
+        from debusine.web.views.ui.collections import CollectionItemUI
+
+        item = CollectionItem.objects.create(
+            name="Name of the item",
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            child_type=CollectionItem.Types.BARE,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        request = RequestFactory().get("/")
+        ui = item.ui(request)
+        self.assertIsInstance(ui, CollectionItemUI)
 
     def test_get_absolute_url(self) -> None:
         """Test get_absolute_url results."""

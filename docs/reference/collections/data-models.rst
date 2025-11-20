@@ -80,8 +80,3 @@ within a single database transaction.  This may be impractical for some
 long-running tasks, and they might need to break up the updates into chunks
 instead; in such cases they must still be careful that the state of the
 collection at each transaction boundary is consistent.
-
-To support automated QA at the scale of a distribution, some collections are
-derived automatically from other collections, and there are special
-arrangements for keeping those collections up to date.  See
-:ref:`collection-derived`.

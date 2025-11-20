@@ -11,6 +11,7 @@
 
 import json
 import logging
+import unittest
 from unittest import mock
 
 from rest_framework import status
@@ -21,6 +22,47 @@ from debusine.server.exceptions import (
 )
 from debusine.server.views import ProblemResponse
 from debusine.test.django import TestCase
+
+
+class DebusineAPIExceptionTests(unittest.TestCase):
+    """Tests for DebusineAPIException."""
+
+    def test_simple(self) -> None:
+        e = DebusineAPIException(
+            title="Title",
+            detail="Detail",
+            status_code=418,
+            rollback_transaction=False,
+            validation_errors={"foo": ["bar"]},
+        )
+        self.assertEqual(e.debusine_title, "Title")
+        self.assertEqual(e.debusine_detail, "Detail")
+        self.assertEqual(e.debusine_status_code, 418)
+        self.assertEqual(e.debusine_validation_errors, {"foo": ["bar"]})
+        self.assertEqual(e.rollback_transaction, False)
+
+    def test_pydantic_validation_errors(self) -> None:
+        e = DebusineAPIException(
+            title="Title",
+            pydantic_validation_errors=[
+                {"loc": ("foo",), "msg": "bar", "type": "baz"}
+            ],
+        )
+        self.assertEqual(e.debusine_validation_errors, {"foo": ["bar"]})
+
+    def test_both_validation_errors(self) -> None:
+        with self.assertRaises(
+            ValueError,
+            msg=(
+                "Cannot accept both validation_errors and "
+                "pydantic_validation_errors."
+            ),
+        ):
+            DebusineAPIException(
+                title="Title",
+                validation_errors={},
+                pydantic_validation_errors=[],
+            )
 
 
 class DebusineExceptionHandler(TestCase):

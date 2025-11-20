@@ -9,9 +9,9 @@
 
 """Utility code for testing views."""
 
+import datetime as dt
 import re
 from collections.abc import Callable
-from datetime import datetime
 from typing import Any, TypeVar
 from unittest import mock
 
@@ -228,15 +228,11 @@ class ViewTestMixin(BaseDjangoTestCase):
         target.assert_not_called()
 
     def assertNavCommonElements(
-        self, tree: lxml.objectify.ObjectifiedElement, is_homepage: bool = False
+        self, tree: lxml.objectify.ObjectifiedElement
     ) -> None:
         """Check that the common elements in the navbar are present."""
-        el = self.assertHasElement(tree, "//a[@class='navbar-brand']")
-
-        if is_homepage:
-            self.assertEqual(el.get("href"), reverse("homepage:homepage"))
-        else:
-            self.assertEqual(el.get("href"), reverse("scopes:detail"))
+        el = self.assertHasElement(tree, "//a[@id='navbar-homepage-link']")
+        self.assertEqual(el.get("href"), reverse("homepage:homepage"))
 
     def assertNavNoWorkspaces(
         self, tree: lxml.objectify.ObjectifiedElement
@@ -399,6 +395,6 @@ def html_check_icon(value: bool) -> str:
         return '<i style="color:red;" class="bi bi-x"></i>'
 
 
-def date_format(dt: datetime) -> str:
+def date_format(d: dt.datetime) -> str:
     """Return dt datetime formatted with the Django template format."""
-    return django_date_format(dt, "DATETIME_FORMAT")
+    return django_date_format(d, "DATETIME_FORMAT")

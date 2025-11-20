@@ -11,7 +11,7 @@
 
 from functools import cached_property
 
-from debusine.artifacts.models import ArtifactCategory, TaskTypes
+from debusine.artifacts.models import ArtifactCategory
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
@@ -20,7 +20,6 @@ from debusine.server.collections.lookup import (
     reconstruct_lookup,
 )
 from debusine.server.workflows import Workflow, workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
     SbuildWorkflowData,
@@ -49,10 +48,6 @@ class MakeSignedSourceWorkflow(
 
     TASK_NAME = "make_signed_source"
 
-    def __init__(self, work_request: WorkRequest):
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
-
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
@@ -60,24 +55,32 @@ class MakeSignedSourceWorkflow(
         Compute dynamic data.
 
         :subject: source package names separated by spaces
+        :parameter_summary: source package names separated by spaces followed
+          by "for ``vendor``:``codename``"
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             workspace=self.workspace,
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        source_package_names = workflow_utils.get_source_package_names(
-            binaries,
-            configuration_key="binary_artifacts",
-            artifact_expected_categories=(
-                ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.UPLOAD,
-            ),
+        source_package_names = " ".join(
+            workflow_utils.get_source_package_names(
+                binaries,
+                configuration_key="binary_artifacts",
+                artifact_expected_categories=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.UPLOAD,
+                ),
+            )
         )
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
+        return BaseDynamicTaskData(
+            subject=source_package_names,
+            parameter_summary=f"{source_package_names} for "
+            f"{self.data.vendor}:{self.data.codename}",
+        )
 
     @cached_property
     def architectures(self) -> set[str]:
@@ -96,7 +99,7 @@ class MakeSignedSourceWorkflow(
 
     def populate(self) -> None:
         """Create work requests and sub-workflows."""
-        workflow_root = self.work_request.get_workflow_root()
+        workflow_root = self.work_request.workflow_root
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
         signing_templates = lookup_multiple(
@@ -107,7 +110,7 @@ class MakeSignedSourceWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        for arch in self.architectures:
+        for arch in sorted(self.architectures):
             signing_template_lookups_by_name = {
                 workflow_utils.lookup_result_binary_package_name(
                     result
@@ -187,7 +190,7 @@ class MakeSignedSourceWorkflow(
         :returns: A tuple of the ExtractForSigning work request and a lookup
           of the extracted artifacts in the collection.
         """
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="extractforsigning",
             task_data=ExtractForSigningData(
                 environment=environment,
@@ -249,8 +252,7 @@ class MakeSignedSourceWorkflow(
         :returns: A tuple of the Sign work request and a lookup of the
           signed artifacts in the collection.
         """
-        wr = self.work_request_ensure_child(
-            task_type=TaskTypes.SIGNING,
+        wr = self.work_request_ensure_child_signing(
             task_name="sign",
             task_data=SignData(purpose=purpose, unsigned=unsigned, key=key),
             workflow_data=WorkRequestWorkflowData(
@@ -305,7 +307,7 @@ class MakeSignedSourceWorkflow(
 
         :returns: Lookup of the assembled signed artifact
         """
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name="assemblesignedsource",
             task_data=AssembleSignedSourceData(
                 environment=environment, template=template, signed=signed
@@ -335,8 +337,7 @@ class MakeSignedSourceWorkflow(
         template_name: str,
     ) -> None:
         """Populate SbuildWorkflow."""
-        wr = self.work_request_ensure_child(
-            task_type=TaskTypes.WORKFLOW,
+        wr = self.work_request_ensure_child_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
                 prefix=f"signed-source-{architecture}-{template_name}|",
@@ -353,13 +354,5 @@ class MakeSignedSourceWorkflow(
                 step=f"sbuild-{architecture}-{template_name}",
             ),
         )
-
         self.requires_artifact(wr, assembled)
-
-        if wr.status == WorkRequest.Statuses.PENDING:
-            wr.mark_running()
-            orchestrate_workflow(wr)
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "run sign source"
+        self.orchestrate_child(wr)

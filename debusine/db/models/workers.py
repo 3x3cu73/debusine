@@ -10,6 +10,7 @@
 """Data models for db workers."""
 
 import copy
+import datetime as dt
 import hashlib
 from typing import (
     Any,
@@ -45,7 +46,10 @@ from debusine.db.models.worker_pools import WorkerPool
 from debusine.tasks.models import WorkerType
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.web.views.ui.workers import WorkerUI
 else:
     TypedModelMeta = object
 
@@ -57,7 +61,19 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
 
     def connected(self) -> "WorkerQuerySet[Any]":
         """Return connected workers."""
-        return self.filter(connected_at__isnull=False).order_by('connected_at')
+        # WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS = 3600, so this
+        # seems like a reasonable threshold beyond which to assume that a
+        # worker is no longer really connected even if it hasn't explicitly
+        # disconnected.
+        threshold = Now() - dt.timedelta(hours=1, minutes=5)
+        return (
+            self.filter(connected_at__isnull=False)
+            .filter(
+                Q(worker_type=WorkerType.CELERY)
+                | Q(dynamic_metadata_updated_at__gte=threshold)
+            )
+            .order_by("-dynamic_metadata_updated_at")
+        )
 
     def active(self) -> "WorkerQuerySet[Any]":
         """Exclude inactive workers from worker pools."""
@@ -88,7 +104,7 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
             ),
         )
         workers = (
-            self.filter(connected_at__isnull=False)
+            self.connected()
             .order_by(F('worker_pool').asc(nulls_first=True), 'connected_at')
             .annotate(count_running=running_work_request_count)
             .filter(count_running__lt=F("concurrency"))
@@ -317,6 +333,7 @@ class Worker(models.Model):
     objects = WorkerManager.from_queryset(WorkerQuerySet)()
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             # Non-Celery workers must have a token.
             CheckConstraint(
@@ -393,6 +410,12 @@ class Worker(models.Model):
     def __str__(self) -> str:
         """Return the id and name of the Worker."""
         return f"Id: {self.id} Name: {self.name}"
+
+    def ui(self, request: "HttpRequest") -> "WorkerUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.workers import WorkerUI
+
+        return WorkerUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this worker."""

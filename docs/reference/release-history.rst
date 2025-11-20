@@ -6,6 +6,516 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.13.0:
+
+0.13.0 (2025-11-16)
+-------------------
+
+This will be the final release that supports Debian 12 (Bookworm). Future
+versions will target Debian 13 (Trixie) and later.
+
+Server
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Remove ``debian:suite-lintian`` collection and
+  ``UpdateSuiteLintianCollection`` server task. (:issue:`911`)
+
+
+Features
+^^^^^^^^
+
+- Report ``task_data`` validation failures back to the client. (:issue:`182`)
+- Add ``completed_by`` field to work requests, used for ``WAIT`` tasks that
+  were explicitly completed by a user action. (:issue:`573`)
+- Add :task:`Confirm` task. (:issue:`573`)
+- Log warnings on invalid work request state transitions, in preparation for
+  raising exceptions instead. (:issue:`1094`)
+- Add HTTP request/response metrics using `django-prometheus
+  <https://github.com/django-commons/django-prometheus>`__. (:issue:`1098`)
+- Improve error logging and messages for orchestrator failures. (:issue:`1127`)
+- Add ``allow_dependency_failures`` workflow data parameter. (:issue:`1133`)
+- Add a ``links`` section to API response records.
+
+  A ``links`` section, mapping link names to URLs or a dict with link details,
+  has been added to serialized responses for work requests, artifacts, workflow
+  templates and collections. Links records include both API links and links to
+  the web UI (link names prefixed with ``webui_``)
+
+  This allows the Debusine client to show convenience links to the web UI,
+  without reimplementing link construction client-side. This also makes the
+  debusine client resilient should web UI URLs change.
+
+  Old clients ignore the extra field while parsing responses from the server.
+
+  This is an attempt to move towards the `HATEOAS
+  <https://en.wikipedia.org/wiki/HATEOAS>`_ pattern. (:issue:`1134`)
+- Switch to ``uvicorn`` (via ``gunicorn``) as our ASGI runner. (:issue:`1148`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Lock entire workflows when updating any work request in them, to avoid
+  deadlocks. (:issue:`1050`)
+- :task:`CreateExperimentWorkspace` now creates the usual :ref:`singleton
+  collections <collection-singleton>` in the new workspace. (:issue:`1114`)
+- Fix possible deadlock when updating expensive properties of workflows.
+  (:issue:`1131`)
+- Only consider workers as connected if they have sent their dynamic metadata
+  recently. (:issue:`1152`)
+- Stop marking workers as disconnected on server startup. (:issue:`1152`)
+- :task:`GenerateSuiteIndexes`: Set correct ``Content-Type`` for ``Release``
+  files.
+
+
+Web UI
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Changed the base template structures, moving the title into its own block.
+  (:issue:`444`)
+- Change footer template structure, reorganizing content and adding ``id``\ s.
+
+
+Features
+^^^^^^^^
+
+- Work request view detail: hide "Output" tab for workflows. (:issue:`929`)
+- Export :collection:`debian:suite` collections in archive access views even if
+  they are not in a :collection:`debian:archive`, unless they have ``exported``
+  set to False. (:issue:`1101`)
+- Add archive access views to show some useful information for archives and
+  suites. (:issue:`1115`)
+- Web UI now has a dark mode.
+
+  By default, light/dark mode is selected based on browser preferences, and
+  there
+  are buttons in the footer to pick between light, dark, and autodetect.
+
+  The footer had to be refactored to fit the new buttons, which should also
+  improve flexibility of customization. Please see the new structure of
+  ``footer.html`` if you are customizing the footer in your instance.
+  (:issue:`1158`)
+- Show output data from workflows if available.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- DebDiff artifacts: fix server errors if missing relations, binary changes in
+  source artifacts, link correctly to the lines. (:issue:`1083`)
+- Task configuration inspector: show the matching workspace for the collections
+  shown. (:issue:`1141`)
+- Significantly improve the performance of some views, including the homepage.
+  (:issue:`1150`)
+- Serve ``Release``, ``Release.gpg`` and ``InRelease`` files as text.
+
+
+Client
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- CLI: uniform behaviour of ``--workspace``.
+
+  Arguments that require a workspace now take a ``--workspace`` argument,
+  defaulting to:
+
+  * ``Playground`` for ``localhost``
+  * ``developers`` for ``debusine.debian.net``
+  * ``sandbox`` for ``debusine.freexian.com``
+  * ``System`` for all other cases
+
+  ``debusine setup`` can now be used to configure a different default workspace
+  for each server.
+
+  This introduces a uniform handling, but adds some subtle differences in
+  behaviour:
+
+  * ``debusine asset create``: ``--workspace`` changes from mandatory to optional.
+  * ``debusine workspace inheritance`` now takes a ``--workspace`` argument,
+    deprecating its positional version, which becomes optional.
+    The positional argument for a workspace, if given, overrides the
+    ``--workspace`` one (or its default).
+  * ``debusine task-config pull`` does not require ``--workspace`` to be
+    set for a first checkout, as it uses the configured default server.
+    However, if a checkout exists and ``--workspace`` is provided, it
+    raises an error if the argument provided does not match the
+    workspace in the checkout metadata.
+  * In all other cases when ``--workspace`` was optional, the server assigned a
+    default value taken from the settings on the remote site. Now the client
+    assigns a default value, as described above.
+
+
+Features
+^^^^^^^^
+
+- CLI: added ``debusine collection create``. (:issue:`787`)
+- Implemented ``debusine collection show`` and ``debusine collection manage``.
+  (:issue:`788`)
+- Implemented ``debusine workflow-template list``, ``show`` and ``manage``.
+  (:issue:`871`)
+- Refactored command line interface to use a ``debusine object verb`` syntax.
+
+  Previous commands are hidden from command line help but still work: see for
+  example ``debusine show-artifact --help``.
+
+  This is the full list of deprecation and changes:
+
+  .. table:: Command line redesign
+     :widths: auto
+
+     =============================  =============================
+     Deprecated syntax              New syntax
+     =============================  =============================
+     ``create-artifact``            ``artifact create``
+     ``show-artifact``              ``artifact show``
+     ``show-artifact-relations``    ``artifact show-relations``
+     ``import-debian-artifact``     ``artifact import-debian``
+     ``download-artifact``          ``artifact download``
+     ``create-asset``               ``asset create``
+     ``list-assets``                ``asset list``
+     ``task-config-pull``           ``task-config pull``
+     ``task-config-push``           ``task-config push``
+     ``list-work-requests``         ``work-request list``
+     ``show-work-request``          ``work-request show``
+     ``create-work-request``        ``work-request create``
+     ``manage-work-request``        ``work-request manage``
+     ``retry-work-request``         ``work-request retry``
+     ``abort-work-request``         ``work-request abort``
+     ``provide-signature``          ``work-request sign``
+     ``on-work-request-completed``  ``work-request on-completed``
+     ``create-workflow-template``   ``workflow-template create``
+     ``create-workflow``            ``workflow start``
+     ``workspace-inheritance``      ``workspace inheritance``
+     =============================  =============================
+
+  Note that, to have a consistent ordering across all commands, ``debusine
+  create-workflow-template`` changed from ``debusine create-workflow-template
+  template_name task_name`` to ``debusine workflow-template create task_name
+  template_name`` (inverting ``task_name`` and ``template_name``).
+  (:issue:`1064`)
+- Allow using ``DEBUSINE_SERVER_NAME`` instead of ``--server``.
+
+  For convenience in scripts, ``debusine`` now supports the
+  ``DEBUSINE_SERVER_NAME`` environment variable as an alternative to specifying
+  ``--server``. When both are used, ``--server`` has priority. (:issue:`1119`)
+- CLI: cleanup behaviour of ``--data``.
+
+  The following commands read from stdin when ``--data`` is not specified:
+
+  * ``work-request create``
+  * ``workflow start``
+  * ``collection create`` (it used to assume ``{}`` instead)
+  * ``workflow-template create`` (it used to assume ``{}`` instead)
+  * ``asset create`` (it used to require the ``--data`` argument, now it
+    defaults to ``--data=-`` when not specified)
+
+  The following commands assume ``{}`` when ``--data`` is not specified:
+
+  * ``artifact create``
+  * ``collection manage``
+  * ``workflow-template manage``
+
+  When reading data from stdin, and both stdin and stdout are a TTY, to avoid
+  giving the impression that the command has halted ``debusine`` now prints a
+  colorful prompt explaining that it's waiting for YAML on stdin.
+  (:issue:`1129`)
+- CLI: Added ``--yaml`` option to get machine readable YAML output.
+
+  Without ``--yaml``, ``debusine`` will, at least in the commands that
+  have been ported to it, show colorful output formatted for humans,
+  whether the output is a tty or not (so that piping to pagers still
+  work).
+
+  Well known error types now are also shown formatted and colored.
+  (:issue:`1138`)
+- Implemented ``debusine collection list``, with tabular output and clickable
+  links when not run on a pipe.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- ``workspace-inheritance``: if the inheritance chain is not valid (e.g.
+  workspace does not exist): user can edit the chain again. (:issue:`1060`)
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- :workflow:`debian_pipeline`: Implement ``enable_confirmation`` parameter.
+  (:issue:`573`)
+- :workflow:`piuparts`: When preparing reference QA results, store the new
+  :artifact:`debian:piuparts` artifact rather than bare data items.
+  (:issue:`907`)
+- :workflow:`piuparts`, :workflow:`qa`,
+  :workflow:`reverse_dependencies_autopkgtest`: Implement
+  ``enable_regression_tracking`` parameter to perform regression analysis
+  against reference results. (:issue:`908`)
+- :workflow:`qa`: Implement ``fail_on`` parameter. (:issue:`909`)
+- :workflow:`debian_pipeline`: Implement ``qa_failure_policy``,
+  ``regression_tracking_qa_results``, and ``enable_regression_tracking``
+  parameters. (:issue:`910`)
+- Generate indexes for :collection:`debian:suite` collections even if they are
+  not in a :collection:`debian:archive`, unless they have ``exported`` set to
+  False. (:issue:`1101`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Don't propagate workflow orchestrator errors to their parent workflow; just
+  log them (in the system log and in the work request's output data) and carry
+  on. (:issue:`1126`)
+- Don't prematurely complete workflows during orchestration if one of their
+  sub-workflows is empty. (:issue:`1130`)
+- Don't abort ``regression-analysis`` callbacks due to failures.
+  (:issue:`1133`)
+
+
+Tasks
+~~~~~
+
+Features
+^^^^^^^^
+
+- Unify task labels using subject/parameter_summary. (:issue:`687`)
+
+
+Worker
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Cleanly shut down both the signing and external workers. (:issue:`1082`)
+- Sanitize the environment of command execution under ``unshare``.
+  Set ``PATH`` under ``unshare`` to support pre-usr-merge environments.
+  (:issue:`1084`)
+- Recommend ``iproute2`` in the ``debusine-worker`` package and require it for
+  the ``unshare`` backend, as ``sbuild`` needs it. (:issue:`1092`)
+
+
+Signing
+~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- :task:`SignRepositoryIndex`: Set correct ``Content-Type`` for ``Release.gpg``
+  and ``InRelease`` files.
+
+
+General
+~~~~~~~
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- :issue:`502`
+
+
+.. _release-0.12.2:
+
+0.12.2 (2025-09-22)
+-------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- :task:`APTMirror`: Reuse source and binary packages from other suites in the
+  same archive. (:issue:`392`)
+- Add a new ``REPOSITORY_SIGNER`` role on signing keys, which is currently
+  implied by the ``OWNER`` role on workspaces using the key. (:issue:`756`)
+- Added an API to change the name or configuration of a collection.
+  (:issue:`788`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- ``debusine-admin vacuum_storage`` does not report missing files added during
+  the vacuum process. (:issue:`933`)
+- Filter out more null labels in the open-metrics endpoint, fixing a 500.
+  (:issue:`1022`)
+- Do not fail task configuration when deleted entries exist. (:issue:`1054`)
+- Enable console-based logging for daphne to have better diagnosis information
+  in systemd's journal for debusine-server.service.
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Improved OIDC documentation, fixing some mistakes.
+- Provide basic documentation for configuration with alternative webservers.
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Integrate the new logo. (:issue:`593`)
+- Wrap work request errors for readability. (:issue:`821`)
+- Added web UI to edit a workspace inheritance chain. (:issue:`978`)
+- Improve layout of toasts for error messages.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Improve messages when configured or dynamic task data are missing.
+  (:issue:`1012`)
+- Fix server error (HTTP 500) when browsing server tasks. (:issue:`1029`)
+- Only show statistics of bare data in a collection view. (:issue:`1038`)
+- Render empty files as text. (:issue:`1069`)
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Parse the scope in work request responses, when available (server >= 0.12).
+  (:issue:`1080`)
+- Support uploading to ``trixie`` and ``trixie-security`` in the ``dput-ng``
+  profile.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Improve error handling in ``debusine workspace-inheritance``. (:issue:`1057`)
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :workflow:`blhc`: Require ``vendor`` and ``codename`` parameters, used to
+  build the ``environment`` lookup for :task:`Blhc`. (:issue:`1052`)
+
+
+Features
+^^^^^^^^
+
+- :workflow:`debian_pipeline`: Support publishing to a Debusine-managed
+  :collection:`debian:suite` collection. (:issue:`577`)
+- :workflow:`package_publish`: Default component/section/priority to the values
+  in the packages being published. (:issue:`577`)
+- Improve workflow labels. (:issue:`687`)
+- :workflow:`update_suites`: Implement signing of repository indexes, using a
+  new :workflow:`update_suite` sub-workflow. (:issue:`756`)
+- :workflow:`package_publish`: Update repository indexes after the items have
+  been copied. (:issue:`758`)
+- :workflow:`blhc`, :workflow:`lintian`: Implement
+  ``enable_regression_tracking`` parameter to perform regression analysis
+  against reference results. (:issue:`908`)
+- :workflow:`blhc`: Support updating a :collection:`debian:qa-results`
+  collection with reference QA results. (:issue:`1047`)
+- :workflow:`autopkgtest`, :workflow:`blhc`, :workflow:`debdiff`,
+  :workflow:`debian_pipeline`, :workflow:`lintian`,
+  :workflow:`make_signed_source`: Sort child work requests by architecture when
+  populating them, where possible. (:issue:`1072`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :workflow:`debdiff`: Include new architecture ``all`` artifacts in the
+  parameters to :task:`DebDiff`. (:issue:`1053`)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :task:`Blhc`: Require ``environment`` and ``host_architecture`` parameters.
+  (:issue:`1052`)
+
+
+Features
+^^^^^^^^
+
+- :task:`Piuparts`: Generate :artifact:`debian:piuparts` artifacts.
+  (:issue:`805`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :task:`MakeSourcePackageUpload`: Ensure that ``dpkg-dev`` is installed in the
+  environment. (:issue:`1036`)
+- :task:`Blhc`: Only use the ``--debian`` option if we have a new enough
+  ``blhc`` version. (:issue:`1067`)
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- :issue:`1055`
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add a mechanism for sysadmins to execute scripts after worker task
+  completion. (:issue:`1070`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Retry requests for new work from the server, if they fail. (:issue:`1030`)
+- Workaround an `sbuild bug <https://bugs.debian.org/1110102>`__ with its
+  autopkgtest backend. (:issue:`1056`)
+- Allow executing tasks in a non-default scope (requires server >= 0.12).
+  (:issue:`1080`)
+
+
+Signing
+~~~~~~~
+
+Features
+^^^^^^^^
+
+- Restrict the ``openpgp`` key purpose to signing Debian upload ``.changes``
+  files.
+  Add a new key purpose ``openpgp-repository`` for signing Debian repository
+  indexes using OpenPGP.
+
+
+General
+~~~~~~~
+
+Documentation
+^^^^^^^^^^^^^
+
+- Update installation tutorial to be based on Debian 13 trixie.
+
+
 .. _release-0.12.1:
 
 0.12.1 (2025-08-21)
@@ -2116,7 +2626,7 @@ Server
 
 * Add infrastructure for collections.
 * Implement :collection:`debian:environments` collection.
-* Implement :collection:`debian:suite-lintian` collection.
+* Implement ``debian:suite-lintian`` collection.
 * Add ``debusine-admin create_collection`` command.
 * Store tokens only in a hashed form.
 * Implement :collection:`debian:suite` collection.
@@ -2135,8 +2645,7 @@ Server
 * Implement collection item lookup syntax and semantics.
 * Implement ``aptmirror`` server task.
 * Implement ``updatesuitelintiancollection`` task to update a
-  :collection:`debian:suite-lintian` collection from
-  :collection:`debian:suite`.
+  ``debian:suite-lintian`` collection from :collection:`debian:suite`.
 * Implement :collection:`debusine:workflow-internal` collection.
 * Add ``debusine-admin create_work_request`` command.
 * Implement ``sbuild`` and ``update_environments`` workflows.

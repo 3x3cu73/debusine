@@ -42,6 +42,11 @@ urlpatterns = [
         name="unblock",
     ),
     path(
+        "<int:pk>/confirm/",
+        views.WorkRequestConfirmView.as_view(),
+        name="confirm",
+    ),
+    path(
         "create/",
         views.WorkRequestCreateView.as_view(),
         name="create",

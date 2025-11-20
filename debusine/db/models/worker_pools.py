@@ -36,9 +36,11 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.workers import Worker
+    from debusine.web.views.ui.worker_pools import WorkerPoolUI
 else:
     TypedModelMeta = object
 
@@ -73,9 +75,18 @@ class WorkerPool(models.Model):
 
     objects = WorkerPoolManager()
 
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
+
     def __str__(self) -> str:
         """Return the id and name of the WorkerPool."""
         return f"Id: {self.id} Name: {self.name}"
+
+    def ui(self, request: "HttpRequest") -> "WorkerPoolUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.worker_pools import WorkerPoolUI
+
+        return WorkerPoolUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this WorkerPool."""

@@ -69,7 +69,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         # OpenPGP support is implemented in Python and is always available.
         # Other key purposes require external tools.
-        if self.data.purpose != KeyPurpose.OPENPGP:
+        if self.data.purpose != KeyPurpose.OPENPGP_UPLOAD:
             available_key = self.prefix_with_task_name(
                 f"available:{self.data.purpose}"
             )
@@ -201,8 +201,13 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     match self.data.purpose:
                         case KeyPurpose.UEFI:
                             mode = SigningMode.DETACHED
-                        case KeyPurpose.OPENPGP:
+                        case KeyPurpose.OPENPGP_UPLOAD:
                             mode = SigningMode.CLEAR
+                        case KeyPurpose.OPENPGP_REPOSITORY:  # pragma: no cover
+                            raise AssertionError(
+                                f"Sign task does not support "
+                                f"{KeyPurpose.OPENPGP_REPOSITORY} keys"
+                            )
                         case _ as unreachable:
                             assert_never(unreachable)
                     permission_check = self._permission_checks[unsigned_id]

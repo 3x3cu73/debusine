@@ -9,10 +9,10 @@
 
 """Data models for db workspaces."""
 
+import datetime as dt
 import enum
 import re
 from collections.abc import Generator, Sequence
-from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
@@ -66,9 +66,11 @@ from debusine.db.models.scopes import Scope, ScopeRoles
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models import Collection, User
+    from debusine.web.views.ui.workspaces import WorkspaceUI
 else:
     TypedModelMeta = object
 
@@ -223,7 +225,9 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
 
     def with_role(self, user: PermissionUser, role: WorkspaceRoles) -> Self:
         """Keep only resources where the user has the given role."""
-        return self.filter(role.q(user)).distinct()
+        return self.filter(
+            pk__in=self.model.objects.filter(role.q(user)).distinct()
+        )
 
     def in_current_scope(self) -> Self:
         """Filter to workspaces in the current scope."""
@@ -247,6 +251,11 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     def can_create_artifacts(self, user: PermissionUser) -> Self:
         """Keep only Workspaces where the user can create artifacts."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
+
+    @permission_filter()
+    def can_create_collections(self, user: PermissionUser) -> Self:
+        """Keep only Workspaces where the user can create collections."""
+        return self.with_role(user, Workspace.Roles.OWNER)
 
     @permission_filter()
     def can_create_work_requests(self, user: PermissionUser) -> Self:
@@ -443,7 +452,7 @@ class Workspace(models.Model):
     )
     public = models.BooleanField(default=False)
     default_expiration_delay = models.DurationField(
-        default=timedelta(0),
+        default=dt.timedelta(0),
         help_text="minimal time that a new artifact is kept in the"
         " workspace before being expired",
     )
@@ -472,12 +481,19 @@ class Workspace(models.Model):
     )
 
     class Meta(TypedModelMeta):
+        base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
                 fields=["scope", "name"],
                 name="%(app_label)s_%(class)s_unique_scope_name",
             ),
         ]
+
+    def ui(self, request: "HttpRequest") -> "WorkspaceUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.workspaces import WorkspaceUI
+
+        return WorkspaceUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this workspace."""
@@ -492,6 +508,15 @@ class Workspace(models.Model):
 
         with urlconf_scope(self.scope.name):
             return reverse("workspaces:update", kwargs={"wname": self.name})
+
+    def get_absolute_url_configure_inheritance(self) -> str:
+        """Return an absolute URL to configure the inheritance chain."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.scope.name):
+            return reverse(
+                "workspaces:update_inheritance", kwargs={"wname": self.name}
+            )
 
     @copy_signature_from(models.Model.save)
     def save(self, **kwargs: Any) -> None:
@@ -594,6 +619,11 @@ class Workspace(models.Model):
         """Check if the user can create artifacts."""
         return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
+    @permission_check("{user} cannot create collections in {resource}")
+    def can_create_collections(self, user: PermissionUser) -> bool:
+        """Check if the user can create collections."""
+        return self.has_role(user, Workspace.Roles.OWNER)
+
     @permission_check(
         "{user} cannot create work requests in {resource}",
     )
@@ -692,7 +722,7 @@ class Workspace(models.Model):
         return WorkspaceRoles.from_iterable(roles)
 
     @property
-    def expire_at(self) -> datetime | None:
+    def expire_at(self) -> dt.datetime | None:
         """Return computed expiration date."""
         if self.expiration_delay is None:
             return None
@@ -711,7 +741,7 @@ class Workspace(models.Model):
             setattr(self, "expiration_time", expiration_time)
 
         return cast(
-            datetime, self.expiration_time  # type: ignore[attr-defined]
+            dt.datetime, self.expiration_time  # type: ignore[attr-defined]
         )
 
     def file_needs_upload(self, fileobj: File) -> bool:

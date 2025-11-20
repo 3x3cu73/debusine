@@ -14,11 +14,13 @@ from typing import Any, Generic, TypeVar
 
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    BlhcWorkflowData,
     DebianPipelineWorkflowData,
     ExperimentWorkspaceData,
     LintianWorkflowData,
     PackagePublishWorkflowData,
     PiupartsWorkflowData,
+    QAFailOn,
     QAWorkflowData,
     RegressionTrackingWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
@@ -26,6 +28,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.tasks.models import (
     LookupMultiple,
+    LookupSingle,
     SbuildInput,
     empty_lookup_multiple,
 )
@@ -209,6 +212,47 @@ class LintianWorkflowDataTests(
         )
 
 
+class BlhcWorkflowDataTests(
+    RegressionTrackingWorkflowDataTests[BlhcWorkflowData]
+):
+    """Tests for :py:class:`BlhcWorkflowData`."""
+
+    def make_data(
+        self, source_artifact: LookupSingle | None = 1, **kwargs: Any
+    ) -> BlhcWorkflowData:
+        """Make a `BlhcWorkflowData`."""
+        return BlhcWorkflowData(
+            source_artifact=source_artifact,
+            package_build_logs=LookupMultiple.parse_obj([2]),
+            vendor="debian",
+            codename="sid",
+            **kwargs,
+        )
+
+    def test_source_artifact(self) -> None:
+        """Test validation of ``source_artifact``."""
+        self.make_data(source_artifact=None)
+        self.make_data(
+            reference_prefix="reference-qa-result|",
+            qa_suite="sid@debian:suite",
+            reference_qa_results="sid@debian:qa-results",
+            enable_regression_tracking=True,
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"source_artifact" is required if "enable_regression_tracking" is '
+            'set',
+        ):
+            self.make_data(
+                source_artifact=None,
+                reference_prefix="reference-qa-result|",
+                qa_suite="sid@debian:suite",
+                reference_qa_results="sid@debian:qa-results",
+                enable_regression_tracking=True,
+            )
+
+
 class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
     """Tests for :py:class:`QAWorkflowData`."""
 
@@ -263,6 +307,19 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
         ):
             self.make_data(package_build_logs=None, enable_blhc=True)
 
+    def test_default_fail_on(self) -> None:
+        """Test default for ``fail_on``."""
+        self.assertEqual(self.make_data().fail_on, QAFailOn.FAILURE)
+        self.assertEqual(
+            self.make_data(
+                reference_prefix="reference-qa-result|",
+                qa_suite="sid@debian:suite",
+                reference_qa_results="sid@debian:qa-results",
+                enable_regression_tracking=True,
+            ).fail_on,
+            QAFailOn.REGRESSION,
+        )
+
 
 class DebianPipelineWorkflowDataTests(TestCase):
     """Tests for :py:class:`DebianPipelineWorkflowData`."""
@@ -307,6 +364,43 @@ class DebianPipelineWorkflowDataTests(TestCase):
                 enable_debdiff=True,
                 vendor="debian",
                 codename="sid",
+            )
+
+    def test_regression_tracking_consistency(self) -> None:
+        """Test regression-tracking validation."""
+        DebianPipelineWorkflowData(
+            source_artifact=1, vendor="debian", codename="sid"
+        )
+        DebianPipelineWorkflowData(
+            source_artifact=1,
+            vendor="debian",
+            codename="sid",
+            qa_suite="sid@debian:suite",
+            regression_tracking_qa_results="sid@debian:qa-results",
+            enable_regression_tracking=True,
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            '"qa_suite" is required if "enable_regression_tracking" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                vendor="debian",
+                codename="sid",
+                enable_regression_tracking=True,
+            )
+        with self.assertRaisesRegex(
+            ValueError,
+            '"regression_tracking_qa_results" is required if '
+            '"enable_regression_tracking" is set',
+        ):
+            DebianPipelineWorkflowData(
+                source_artifact=1,
+                vendor="debian",
+                codename="sid",
+                qa_suite="sid@debian:suite",
+                enable_regression_tracking=True,
             )
 
 

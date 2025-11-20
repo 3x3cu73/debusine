@@ -172,7 +172,7 @@ class UpdateEnvironmentsWorkflow(
         step = f"{task_name}-{codename}-{architecture}"
         display_name = f"{display_name_prefix} for {codename}/{architecture}"
 
-        wr = self.work_request_ensure_child(
+        wr = self.work_request_ensure_child_worker(
             task_name=task_name,
             task_data=task_data_class(**task_data),
             workflow_data=WorkRequestWorkflowData(
@@ -192,8 +192,20 @@ class UpdateEnvironmentsWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """Compute dynamic data for this workflow."""
-        return BaseDynamicTaskData(subject=self.data.vendor)
+        """
+        Compute dynamic data for this workflow.
+
+        :subject: ``vendor``
+        :parameter_summary: ``vendor`` being updated and number of targets
+        """
+        if (targets_count := len(self.data.targets)) == 1:
+            summary = f"{self.data.vendor} (1 target)"
+        else:
+            summary = f"{self.data.vendor} ({targets_count} targets)"
+
+        return BaseDynamicTaskData(
+            subject=self.data.vendor, parameter_summary=summary
+        )
 
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""
@@ -281,13 +293,3 @@ class UpdateEnvironmentsWorkflow(
                             action_variables=action_variables,
                             architecture=architecture,
                         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        if len(self.data.targets) == 1:
-            return f"update 1 {self.data.vendor} environment"
-        else:
-            return (
-                f"update {len(self.data.targets)}"
-                f" {self.data.vendor} environments"
-            )

@@ -33,7 +33,7 @@ class LoginTests(ViewTestMixin, TestCase):
 
         # Has "next" form hidden field
         input_next = tree.xpath(
-            ".//form//input[@name='next' and @type='hidden']"
+            ".//form[@id='login-form']//input[@name='next' and @type='hidden']"
         )
 
         self.assertEqual(len(input_next), 1)

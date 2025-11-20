@@ -1,7 +1,6 @@
 {% extends base_template %}
 {% load debusine %}
 {% block content %}
-    <h1>{{ title }}</h1>
     <p id="info-role">
         {% if role %}
             You have role <b>{{ role }}</b>.
@@ -10,7 +9,7 @@
         {% endif %}
     </p>
     {% if group.ephemeral %}
-        <p id="info-ephemeral">The group will be automatically deleted when no longer used."</p>
+        <p id="info-ephemeral">The group will be automatically deleted when no longer used.</p>
     {% endif %}
     <h2>Users</h2>
     {% widget members %}

@@ -235,7 +235,7 @@ class TestBaseAPIView(TestCase):
                 "Workspace does-not-exist not found in scope debusine",
             ),
         ):
-            with self.subTest(workspace=workspace), context.local():
+            with self.subTest(workspace=repr(workspace)), context.local():
                 if not error:
                     view.set_current_workspace(workspace)
                 else:

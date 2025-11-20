@@ -9,8 +9,8 @@
 
 """The collection manager for debian:qa-results collections."""
 
+import datetime as dt
 import re
-from datetime import datetime
 from typing import Any
 
 from django.db import IntegrityError
@@ -43,6 +43,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
             ArtifactCategory.AUTOPKGTEST,
             ArtifactCategory.BLHC,
             ArtifactCategory.LINTIAN,
+            ArtifactCategory.PIUPARTS,
         }
     )
 
@@ -86,7 +87,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
         data: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add bare data into the managed collection."""
@@ -166,7 +167,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""

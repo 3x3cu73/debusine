@@ -7,7 +7,7 @@ Install your first Debusine instance
 In this tutorial, you will install your first Debusine server and your
 first Debusine worker. To provide a reproducible experience in a well
 defined environment, you will install both in the same virtual machine
-running Debian 12 (bookworm).
+running Debian 13 (trixie).
 
 .. note::
 
@@ -34,14 +34,6 @@ If you have never used Incus, you have to install it and configure it:
 
    $ sudo incus admin init --auto
 
-.. warning::
-
-   Incus is very recent and is not present in any stable Debian releases.
-   You can find the package in Debian Testing and Debian Unstable, and
-   in bookworm-backports (backports for Debian 12).
-   You can also use the upstream packages from
-   https://github.com/zabbly/incus.
-
 To make the system-wide incus daemon fully controllable by your user, run
 this command:
 
@@ -67,10 +59,9 @@ command:
 
 .. code-block:: console
 
-   $ incus launch images:debian/bookworm/cloud debusine --vm \
+   $ incus launch images:debian/trixie/cloud debusine --vm \
        -c limits.memory=2GiB --device root,size=50GiB
-   Creating debusine
-   Starting debusine
+   Launching debusine
 
 From there, you can execute any command within the virtual machine
 with ``incus exec debusine -- $COMMAND`` (replacing ``$COMMAND`` with
@@ -81,7 +72,7 @@ virtual machine:
 
    $ incus shell debusine
    root@debusine:~# cat /etc/debian_version
-   12.7
+   13.0
 
 .. warning::
 
@@ -107,25 +98,26 @@ plain unqualified hostname (``debusine``):
 Install the packages
 --------------------
 
-First you want to configure APT with the bookworm-backports repository:
+First you want to configure APT with the trixie-backports repository:
 
 .. code-block:: console
 
-   root@debusine:~# cat >/etc/apt/sources.list.d/bookworm-backports.list <<END
-   deb http://deb.debian.org/debian bookworm-backports main
+   root@debusine:~# cat >/etc/apt/sources.list.d/trixie-backports.list <<END
+   deb http://deb.debian.org/debian trixie-backports main
    END
    root@debusine:~# apt update
    […]
 
 Then you install a bunch of packages:
 
+* the postgresql database server (install it first so that automatic
+  database configuration works when you install the debusine packages)
+* the redis database server
+* the nginx webserver
 * the three packages for the Debusine server, the worker, and the signing
   worker
 * some Debian tools that are required for the worker to be able to perform
   some useful tasks
-* the postgresql database server
-* the redis database server
-* the nginx webserver
 
 This will prompt for database configuration for ``debusine-signing`` and
 ``debusine-server``; you can press Enter at each prompt to accept the
@@ -133,14 +125,15 @@ defaults.
 
 .. code-block:: console
 
-   root@debusine:~# apt install \
-    debusine-server debusine-worker debusine-signing \
-    libjs-bootstrap5/bookworm-backports python3-django/bookworm-backports \
-    postgresql redis nginx \
-    sbuild uidmap autopkgtest lintian piuparts mmdebstrap qemu-system \
-    sbsigntool
+   root@debusine:~# apt install postgresql redis nginx
    […]
-   root@debusine:~# apt install --no-install-recommends devscripts
+   root@debusine:~# apt install --no-install-recommends \
+    devscripts
+   […]
+   root@debusine:~# apt install debusine-server/trixie-backports \
+    debusine-worker/trixie-backports debusine-signing/trixie-backports
+   […]
+   root@debusine:~# apt install piuparts blhc
    […]
 
 .. note::
@@ -187,8 +180,8 @@ machine, associate it with the same hostname by creating an entry in
 
    $ DEBUSINE_HOSTNAME=$(incus exec debusine -- hostname -f)
    $ IPV4=$(incus list debusine -c 4 -f csv | awk '{print $1}')
-   $ echo "$IPV4 $DEBUSINE_HOSTNAME" | sudo tee -a /etc/hosts
-   10.178.127.31 debusine.internal
+   $ echo "$IPV4 $DEBUSINE_HOSTNAME deb.$DEBUSINE_HOSTNAME" | sudo tee -a /etc/hosts
+   10.178.127.31 debusine.internal deb.debusine.internal
    $ xdg-open http://$DEBUSINE_HOSTNAME/
 
 If you want to be able to connect to Debusine over HTTPS (optional), extract
@@ -246,12 +239,13 @@ Finally, you approve the worker on the server side:
 .. code-block:: console
 
    root@debusine:~# sudo -u debusine-server debusine-admin worker list
-                      ╷          ╷                                  ╷                                  ╷                                                                  ╷
-    Name              │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
-   ═══════════════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
-    celery            │ celery   │ 2024-10-21T16:35:51.794049+00:00 │ 2024-10-21T16:35:57.421756+00:00 │ -                                                                │ True
-    debusine-internal │ external │ 2024-10-21T16:38:35.055060+00:00 │ -                                │ f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad │ False
-                      ╵          ╵                                  ╵                                  ╵                                                                  ╵
+                       ╷          ╷                      ╷                      ╷                      ╷
+                       │          │                      │                      │ Token hash (do not   │
+     Name              │ Type     │ Registered           │ Connected            │ copy)                │ Enabled
+    ═══════════════════╪══════════╪══════════════════════╪══════════════════════╪══════════════════════╪═════════
+     celery            │ celery   │ 2025-08-15T09:48:06… │ 2025-08-15T09:48:07… │ -                    │ -
+     debusine-internal │ external │ 2025-08-15T10:11:58… │ -                    │ fd31ea45e97ed7dacd3… │ False
+                       ╵          ╵                      ╵                      ╵                      ╵
    root@debusine:~# sudo -u debusine-server \
         debusine-admin worker enable debusine-internal
 
@@ -296,13 +290,14 @@ Approve the signing worker on the server side:
 .. code-block:: console
 
    root@debusine:~# sudo -u debusine-server debusine-admin worker list
-                        ╷          ╷                                  ╷                                  ╷                                                                  ╷
-    Name                │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
-   ═════════════════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
-    celery              │ celery   │ 2024-10-21T16:35:51.794049+00:00 │ 2024-10-21T16:35:57.421756+00:00 │ -                                                                │ True
-    debusine-internal   │ external │ 2024-10-21T16:38:35.055060+00:00 │ 2024-10-21T16:39:31.317862+00:00 │ f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad │ True
-    debusine-internal-2 │ signing  │ 2024-10-21T16:39:57.351233+00:00 │ -                                │ 568cd68b5834da9bf223c7760226ff739caf2a461dbff2b524c35da26db2f280 │ False
-                        ╵          ╵                                  ╵                                  ╵                                                                  ╵
+                         ╷          ╷                     ╷                      ╷                     ╷
+                         │          │                     │                      │ Token hash (do not  │
+     Name                │ Type     │ Registered          │ Connected            │ copy)               │ Enabled
+    ═════════════════════╪══════════╪═════════════════════╪══════════════════════╪═════════════════════╪═════════
+     celery              │ celery   │ 2025-08-15T09:48:0… │ 2025-08-15T09:48:07… │ -                   │ -
+     debusine-internal   │ external │ 2025-08-15T10:11:5… │ 2025-08-15T10:17:23… │ fd31ea45e97ed7dacd… │ True
+     debusine-internal-2 │ signing  │ 2025-08-15T10:19:1… │ -                    │ 44202a269f40715cb7… │ False
+                         ╵          ╵                     ╵                      ╵                     ╵
    root@debusine:~# sudo -u debusine-server \
         debusine-admin worker enable --worker-type signing debusine-internal-2
 

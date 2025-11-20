@@ -10,9 +10,9 @@
 """debusine-admin command to delete expired objects."""
 
 import contextlib
+import datetime as dt
 import io
 from collections.abc import Generator
-from datetime import datetime
 from typing import Any, NoReturn
 
 import django
@@ -114,7 +114,7 @@ class DeleteOperation:
         self._verbosity: int = verbosity
         self.dry_run: bool = dry_run
         # datetime where all delete operations started
-        self.initial_time: datetime = (
+        self.initial_time: dt.datetime = (
             timezone.now()
         )  # time used for all the checks
 

@@ -6,7 +6,6 @@ include:
 # Extend the stages defined by salsa-ci
 stages:
   - upstream-tests  # Added to run upstream tests first
-  - provisioning
   - build
   - publish
   - test
@@ -158,6 +157,8 @@ unit-tests-pip:
     - $DROP_PRIVS python3 -m venv venv
     - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
     - $DROP_PRIVS venv/bin/pip install -e .[server,client,signing,tests] coverage
+    # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
+    - $DROP_PRIVS venv/bin/pip install standard-imghdr
     # We have to symlink some modules in from the system rather than
     # installing them from PyPI.
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/apt_pkg.*.so venv/lib/python*/site-packages/
@@ -173,8 +174,8 @@ unit-tests-pip:
 
 # Pass git-derived version information through to the generated tarball.
 # This requires complete history.
-extract-source:
-  extends: .provisioning-extract-source
+build:
+  extends: .build-definition
   before_script:
     - apt-get update
     - apt-get -y install python3-hatch-vcs python3-hatchling
@@ -183,6 +184,7 @@ extract-source:
     - hatchling version >debian/.salsa-ci-hatchling-version
   variables:
     SALSA_CI_GBP_BUILDPACKAGE_ARGS: "--git-export=WC"
+  needs: []
 
 reprotest:
   extends: .test-reprotest
@@ -207,7 +209,7 @@ autopkgtest:
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-generic"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-signing"
-          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-workflow-debian-pipeline"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
           - "--setup-commands=ci/pin-bookworm-backports.sh --test-name=integration-tests-task-aptmirror"
 
@@ -221,7 +223,7 @@ autopkgtest-trixie:
           - "--test-name=unit-tests-tasks --test-name=unit-tests-client --test-name=unit-tests-worker --test-name=unit-tests-server --test-name=unit-tests-signing --test-name=smoke-test-server"
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-task-signing"
-          - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--test-name=integration-tests-workflow-debian-pipeline"
           - "--test-name=integration-tests-task-simplesystemimagebuild"
           - "--test-name=integration-tests-task-aptmirror"
   allow_failure: true

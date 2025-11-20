@@ -9,14 +9,15 @@
 
 """Tests for the work request views."""
 import copy
+import datetime as dt
 import json
 import textwrap
 from collections.abc import Iterable
-from datetime import timedelta
 from itertools import zip_longest
 from typing import Any, ClassVar, Literal
-from unittest.mock import patch
+from unittest import mock
 
+import django
 import lxml
 import yaml
 from django.conf import settings
@@ -25,7 +26,9 @@ from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.base import Message
 from django.core.validators import ProhibitNullCharactersValidator
+from django.db import transaction
 from django.template.response import SimpleTemplateResponse
+from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timesince import timesince
@@ -47,6 +50,12 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.playground import scenarios
+from debusine.server.tasks.wait import Confirm
+from debusine.server.tasks.wait.models import (
+    ConfirmData,
+    DenyAction,
+    ExternalDebsignData,
+)
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
@@ -56,14 +65,23 @@ from debusine.server.workflows.models import (
 from debusine.tasks import Lintian, Noop
 from debusine.tasks.models import (
     BaseDynamicTaskData,
+    Confirmation,
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
     NoopData,
     OutputData,
     OutputDataError,
+    RegressionAnalysis,
+    RegressionAnalysisStatus,
     SystemBootstrapRepository,
 )
-from debusine.test.django import AllowAll, TestCase, override_permission
+from debusine.test.django import (
+    AllowAll,
+    TestCase,
+    TransactionTestCase,
+    override_permission,
+)
+from debusine.web.icons import Icons
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -77,6 +95,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`WorkRequestDetailView`."""
 
     scenario = scenarios.DefaultContext()
+    environment: ClassVar[Artifact]
     source: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
 
@@ -88,13 +107,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         super().setUpTestData()
         started_at = timezone.now()
         duration = 73
-        completed_at = started_at + timedelta(seconds=duration)
+        completed_at = started_at + dt.timedelta(seconds=duration)
 
         environment_item = cls.playground.create_debian_environment(
             workspace=cls.scenario.workspace
         )
         assert environment_item.artifact is not None
-        environment = environment_item.artifact
+        cls.environment = environment_item.artifact
 
         cls.source = cls.playground.create_source_artifact(
             workspace=cls.scenario.workspace
@@ -102,12 +121,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
             architecture="amd64",
-            environment=environment,
+            environment=cls.environment,
             workspace=cls.scenario.workspace,
         )
-        cls.work_request.mark_running()
-        cls.work_request.assign_worker(cls.playground.create_worker())
-        cls.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        cls.playground.advance_work_request(
+            cls.work_request,
+            mark_running=True,
+            result=WorkRequest.Results.SUCCESS,
+        )
         cls.work_request.started_at = started_at
         cls.work_request.completed_at = completed_at
         cls.work_request.save()
@@ -122,11 +143,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def assertArtifacts(
         self,
         tree: lxml.objectify.ObjectifiedElement,
-        table_id: Literal["input-artifacts", "output-artifacts"],
+        table_id: Literal[
+            "input_artifacts-artifact-list", "built_artifacts-artifact-list"
+        ],
         artifacts: Iterable[Artifact],
     ) -> None:
         """Ensure that the given artifacts are listed."""
-        table = tree.xpath(f"//table[@id='{table_id}']")[0]
+        table = self.assertHasElement(tree, f"//table[@id='{table_id}']")
         tbody = table.tbody[0]
 
         for tr, artifact in zip_longest(tbody.tr, artifacts):
@@ -160,14 +183,18 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         metadata = self.assertHasElement(tree, f"//div[@id='{div_id}']")
         return json.loads("".join(metadata.div[0].itertext()))
 
-    def test_get_title(self) -> None:
-        """Test get_title method."""
+    def test_get_place(self) -> None:
         view = WorkRequestDetailView()
         view.object = self.work_request
+        view.request = RequestFactory().get("/")
+        place = view.get_place()
         self.assertEqual(
-            view.get_title(),
+            place.title,
             f"{self.work_request.pk}: {self.work_request.get_label()}",
         )
+        self.assertEqual(place.url, self.work_request.get_absolute_url())
+        self.assertEqual(place.icon, Icons.WORK_REQUEST)
+        self.assertEqual(place.icon_title, self.work_request.task_name)
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
@@ -179,7 +206,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         sidebar = response.context["sidebar_items"]
-        self.assertEqual(sidebar[0].value, "build hello")
+        self.assertEqual(sidebar[0].value, "sbuild: hello_1.0-1 (amd64)")
         self.assertEqual(
             sidebar[0].detail,
             f'{self.work_request.task_type} {self.work_request.task_name} task',
@@ -200,16 +227,16 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertArtifacts(
             tree,
-            "input-artifacts",
+            "input_artifacts-artifact-list",
             Artifact.objects.filter(
                 pk__in=self.work_request.get_task().get_input_artifacts_ids()
-            ).order_by("id"),
+            ).order_by("category", "id"),
         )
         self.assertEqual(
             tree.xpath("//p[@id='generic-description']")[0],
             "Task implementing a Debian package build with sbuild.",
         )
-        self.assertArtifacts(tree, "output-artifacts", [artifact])
+        self.assertArtifacts(tree, "built_artifacts-artifact-list", [artifact])
 
         # Not in a workflow
         self.assertNotContains(
@@ -221,7 +248,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//p[@id='task_data_not_configured']"))
 
     def test_get_work_request_no_input_output_artifacts(self) -> None:
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
@@ -247,7 +274,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
         self.assertIn("task_data", response.context)
-        self.assertTrue(response.context["task_data_configured"])
+        self.assertIn("task_data_configured", response.context)
+        self.assertTrue(response.context["show_task_data_configured"])
         orig = self.assertHasCardYaml(tree, div_id="card-task_data")
         configured = self.assertHasCardYaml(
             tree, div_id="card-configured_task_data"
@@ -277,7 +305,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, "//p[@id='task_data_not_configured']"
         )
         self.assertTextContentEqual(
-            task_data_not_configured_p, "Work request is not configured."
+            task_data_not_configured_p, "Task has not yet been configured."
         )
         self.assertFalse(tree.xpath("//p[@id='dynamic_data_not_available']"))
 
@@ -288,11 +316,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
-        task_dynamic_data_not_available_p = self.assertHasElement(
+        dynamic_data_not_configured_p = self.assertHasElement(
             tree, "//p[@id='dynamic_data_not_available']"
         )
         self.assertTextContentEqual(
-            task_dynamic_data_not_available_p, "No dynamic task data."
+            dynamic_data_not_configured_p,
+            "Dynamic task data has not yet been computed.",
         )
 
     def test_get_work_request_dynamic_data(self) -> None:
@@ -319,12 +348,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertArtifacts(
             tree,
-            "input-artifacts",
+            "input_artifacts-artifact-list",
             Artifact.objects.filter(
                 pk__in=self.work_request.get_task().get_input_artifacts_ids()
-            ).order_by("id"),
+            ).order_by("category", "id"),
         )
-        self.assertArtifacts(tree, "output-artifacts", [artifact])
+        self.assertArtifacts(tree, "built_artifacts-artifact-list", [artifact])
 
     def test_get_work_request_private_workspace_unauthenticated(self) -> None:
         """Work requests in private workspaces 403 to the unauthenticated."""
@@ -465,7 +494,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[1].url, self.work_request.get_absolute_url())
 
     def test_get_work_request_expire_at(self) -> None:
-        self.work_request.expiration_delay = timedelta(days=2)
+        self.work_request.expiration_delay = dt.timedelta(days=2)
         self.work_request.save()
         response = self.client.get(self.work_request.get_absolute_url())
 
@@ -482,7 +511,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """Check that elapsed execution time displays."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.result = WorkRequest.Results.NONE
-        self.work_request.started_at = timezone.now() - timedelta(minutes=10)
+        self.work_request.started_at = timezone.now() - dt.timedelta(minutes=10)
         self.work_request.completed_at = None
         self.work_request.save()
 
@@ -527,8 +556,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         errors = tree.xpath("//ul[@id='errors']")[0]
         self.assertEqual(len(errors.li), 2)
-        self.assertTextContentEqual(errors.li[0], "One error")
-        self.assertTextContentEqual(errors.li[1], "Another error")
+        self.assertTextContentEqual(errors.li[0].div, "One error")
+        self.assertTextContentEqual(errors.li[1].div, "Another error")
 
     def make_work_request_lintian(self, work_request: WorkRequest) -> None:
         """Change work_request to "lintian", create source artifact."""
@@ -619,12 +648,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
         )
+        child.workflow_data = WorkRequestWorkflowData(expanded=False)
+        child.save()
         WorkRequest.objects.create_workflow_callback(
             parent=root, step="invisible", visible=False
         )
         grandchildren = []
         for i in range(2):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 parent=child,
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Lintian {i + 1}",
@@ -637,7 +668,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         # There's still room for improvement, but the important thing is
         # that this doesn't make a query for each child work request.
-        with self.assertNumQueries(24):
+        # Django >= 5.2 makes an extra two queries to put a savepoint around
+        # constraint checks.
+        with self.assertNumQueries(28 if django.VERSION >= (5, 2) else 26):
             response = self.client.get(root.get_absolute_url())
         self.assertResponseHTML(response)
 
@@ -666,7 +699,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                             <summary>{root_link} ({pending})</summary>
                             <ul>
                                 <li>
-                                    <details open>
+                                    <details>
                                         <summary>
                                             {child_link} ({pending})
                                         </summary>
@@ -711,7 +744,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         grandchildren = []
         for i in range(2):
-            wr = self.playground.create_work_request(
+            wr = self.playground.create_worker_task(
                 parent=child,
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Lintian {i + 1}",
@@ -725,7 +758,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         # There's still room for improvement, but the important thing is
         # that this doesn't make a query for each child work request.
-        with self.assertNumQueries(29):
+        # Django >= 5.2 makes an extra two queries to put a savepoint around
+        # constraint checks.
+        with self.assertNumQueries(33 if django.VERSION >= (5, 2) else 31):
             response = self.client.get(child.get_absolute_url())
         self.assertResponseHTML(response)
 
@@ -780,7 +815,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         template = self.playground.create_workflow_template("test", "noop")
         root = self.playground.create_workflow(
-            template, task_data={}, status=WorkRequest.Statuses.RUNNING
+            template, task_data={}, mark_running=True
         )
         work_request = WorkRequest.objects.create_synchronization_point(
             parent=root, step="test", status=WorkRequest.Statuses.BLOCKED
@@ -831,12 +866,54 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             [tag.get("value") for tag in submit_buttons],
         )
 
+    def test_output_tab_not_displayed_workflows_without_output_data(
+        self,
+    ) -> None:
+        nav_output_tab_xpath = "//button[@id='nav-output-tab']"
+        nav_output_xpath = "//div[@id='nav-output']"
+
+        # For work request: it's displayed
+        work_request = self.playground.create_worker_task(task_name="noop")
+
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertHasElement(tree, nav_output_tab_xpath)
+        self.assertHasElement(tree, nav_output_xpath)
+
+        # For workflows without output data: not displayed
+        workflow = self.playground.create_workflow()
+
+        response = self.client.get(workflow.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertFalse(tree.xpath(nav_output_tab_xpath))
+        self.assertFalse(tree.xpath(nav_output_xpath))
+
+        # For workflows with output data: it's displayed
+        workflow.mark_completed(
+            WorkRequest.Results.SUCCESS,
+            output_data=OutputData(
+                regression_analysis={
+                    "upstream": RegressionAnalysis(
+                        status=RegressionAnalysisStatus.STABLE
+                    )
+                }
+            ),
+        )
+
+        response = self.client.get(workflow.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertHasElement(tree, nav_output_tab_xpath)
+        self.assertHasElement(tree, nav_output_xpath)
+
     def test_external_debsign_requires_signature(self) -> None:
         """A running `ExternalDebsign` work request shows a prompt."""
         user = self.playground.get_default_user()
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=self.source.pk),
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
@@ -872,9 +949,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_external_debsign_wrong_user(self) -> None:
         """A running `ExternalDebsign` only shows a prompt to its creator."""
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.WAIT,
+        work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=self.source.pk),
             status=WorkRequest.Statuses.RUNNING,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
@@ -886,6 +963,108 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
         self.assertEqual(tree.xpath("//div[@id='requires-signature']"), [])
+
+    def test_confirm_requires_confirmation(self) -> None:
+        """A running ``Confirm`` work request shows a prompt."""
+        work_request = self.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            mark_running=True,
+        )
+
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        confirm = tree.xpath("//div[@id='confirm']")[0]
+        self.assertTextContentEqual(confirm.div[0], "Confirm")
+        form = confirm.xpath("//form[@id='confirm-form']")[0]
+        self.assertEqual(
+            form.get("action"), work_request.get_absolute_url_confirm()
+        )
+        self.assertEqual(
+            [
+                ("confirm", "Continue the workflow"),
+                ("deny", "Abort the workflow"),
+            ],
+            [(tag.get("value"), tag.text) for tag in form.button],
+        )
+
+    def test_confirm_wrong_user(self) -> None:
+        """A running ``Confirm`` only shows a prompt for the creator role."""
+        work_request = self.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            mark_running=True,
+        )
+        other_user = self.playground.create_user(username="another")
+
+        self.client.force_login(other_user)
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        self.assertEqual(tree.xpath("//div[@id='confirm']"), [])
+
+    def test_confirmed(self) -> None:
+        """Show a confirmed ``Confirm`` work request."""
+        work_request = self.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            mark_running=True,
+        )
+        task = work_request.get_task()
+        assert isinstance(task, Confirm)
+        task.respond(user=self.scenario.user, confirm=True)
+        work_request.refresh_from_db()
+        assert work_request.completed_at is not None
+
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        confirmation = tree.xpath("//div[@id='confirmation']")[0]
+        self.assertEqual(len(list(confirmation.p)), 1)
+        self.assertTextContentEqual(
+            confirmation.p[0],
+            f"Confirmed"
+            f" at {work_request.completed_at.strftime('%Y-%m-%d %H:%M')} "
+            f" by {self.scenario.user}.",
+        )
+
+    def test_denied(self) -> None:
+        """Show a denied ``Confirm`` work request."""
+        for deny_action, deny_action_message in (
+            (DenyAction.FAIL, "Failed the work request."),
+            (DenyAction.ABORT, "Aborted the work request."),
+            (DenyAction.ABORT_WORKFLOW, "Aborted the workflow."),
+        ):
+            with self.subTest(deny_action=deny_action.value):
+                work_request = self.playground.create_wait_task(
+                    task_name="confirm",
+                    task_data=ConfirmData(deny_action=deny_action),
+                    workflow_data=WorkRequestWorkflowData(needs_input=True),
+                    mark_running=True,
+                )
+                task = work_request.get_task()
+                assert isinstance(task, Confirm)
+                task.respond(
+                    user=self.scenario.user, confirm=False, comment="Broken"
+                )
+                work_request.refresh_from_db()
+                assert work_request.completed_at is not None
+
+                self.client.force_login(self.scenario.user)
+                response = self.client.get(work_request.get_absolute_url())
+                tree = self.assertResponseHTML(response)
+                confirmation = tree.xpath("//div[@id='confirmation']")[0]
+                self.assertEqual(len(list(confirmation.p)), 3)
+                self.assertTextContentEqual(
+                    confirmation.p[0],
+                    f"Denied at"
+                    f" {work_request.completed_at.strftime('%Y-%m-%d %H:%M')} "
+                    f" by {self.scenario.user}. {deny_action_message}",
+                )
+                self.assertTextContentEqual(
+                    confirmation.p[1], f"Comment left by {self.scenario.user}:"
+                )
+                self.assertTextContentEqual(confirmation.p[2], "Broken")
 
     def test_internals_event_reactions_json(self) -> None:
         """Assert event_reactions_json card in "Internals" tab."""
@@ -948,15 +1127,19 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         workflow = self.playground.create_workflow(parent=root_workflow)
 
-        self.work_request.internal_collection = (
-            self.playground.create_collection(
-                name="Collection", category=CollectionCategory.TEST
-            )
+        work_request = self.playground.create_sbuild_work_request(
+            source=self.source,
+            architecture="amd64",
+            environment=self.environment,
+            workflow=workflow,
+            workspace=self.scenario.workspace,
         )
-        self.work_request.parent = workflow
-        self.work_request.save()
+        work_request.internal_collection = self.playground.create_collection(
+            name="Collection", category=CollectionCategory.TEST
+        )
+        work_request.save()
 
-        response = self.client.get(self.work_request.get_absolute_url())
+        response = self.client.get(work_request.get_absolute_url())
         tree = self.assertResponseHTML(response)
 
         collection_p = self.assertHasElement(
@@ -1036,7 +1219,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
     def test_dependencies_tab_dependencies(self) -> None:
-        dependency = self.playground.create_work_request()
+        dependency = self.playground.create_worker_task()
         self.work_request.dependencies.add(dependency)
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -1048,7 +1231,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertWorkRequestRow(table.tbody.tr[0], dependency)
 
     def test_dependencies_tab_reverse_dependencies(self) -> None:
-        dependent = self.playground.create_work_request()
+        dependent = self.playground.create_worker_task()
         dependent.dependencies.add(self.work_request)
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -1058,6 +1241,21 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, "//table[@id='reverse_dependencies-work_request-list']"
         )
         self.assertWorkRequestRow(table.tbody.tr[0], dependent)
+
+    def test_validation_error_message(self) -> None:
+        wr = self.playground.create_worker_task()
+        wr.task_data = {"invalid": True}
+        wr.save()
+        response = self.client.get(wr.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        el = self.assertHasElement(tree, "//div[@id='validation-error']")
+        self.assertTextContentEqual(
+            el,
+            "{'task_data': ['invalid Worker task data: 1 validation error"
+            " for NoopData\\ninvalid\\n  extra fields not permitted"
+            " (type=value_error.extra)']}",
+            dump_on_error=True,
+        )
 
 
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
@@ -1104,11 +1302,11 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_get_work_requests_workspace_filter(self) -> None:
         """Two work requests in different workspaces."""
         private_workspace = self.playground.create_workspace(name="Private")
-        public_work_request = self.playground.create_work_request(
+        public_work_request = self.playground.create_worker_task(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
         )
-        private_work_request = self.playground.create_work_request(
+        private_work_request = self.playground.create_worker_task(
             task_name="noop", workspace=private_workspace
         )
 
@@ -1166,7 +1364,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_pagination(self) -> None:
         """Pagination is set up and rendered by the template."""
-        self.playground.create_work_request(task_name="noop")
+        self.playground.create_worker_task(task_name="noop")
 
         response = self.client.get(
             reverse(
@@ -1182,23 +1380,21 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_filter_by_status(self) -> None:
         """Test get_queryset() with status=XX returns expected WorkRequests."""
         work_requests = {
-            "pending": self.playground.create_work_request(
+            "pending": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.PENDING,
                 task_name="noop",
             ),
-            "running": self.playground.create_work_request(
+            "running": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.RUNNING,
                 task_name="noop",
             ),
-            "completed": self.playground.create_work_request(
-                status=WorkRequest.Statuses.COMPLETED,
-                task_name="noop",
+            "completed": self.playground.create_worker_task(
+                task_name="noop", result=WorkRequest.Results.SUCCESS
             ),
-            "aborted": self.playground.create_work_request(
-                status=WorkRequest.Statuses.ABORTED,
-                task_name="noop",
+            "aborted": self.playground.create_worker_task(
+                task_name="noop", mark_aborted=True
             ),
-            "blocked": self.playground.create_work_request(
+            "blocked": self.playground.create_worker_task(
                 status=WorkRequest.Statuses.BLOCKED,
                 task_name="noop",
             ),
@@ -1225,7 +1421,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         It also adds a Message to the page.
         """
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
         )
@@ -1258,7 +1454,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_queryset_filter_by_architecture_wrong_status(self) -> None:
         """Test get_queryset() filters by architecture only for pending."""
-        work_request = self.playground.create_work_request(
+        work_request = self.playground.create_worker_task(
             status=WorkRequest.Statuses.RUNNING,
             task_name="noop",
         )
@@ -1293,15 +1489,16 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_filter_by_architecture(self) -> None:
         """Test filtering by architecture."""
         # Create two amd64 work requests
-        work_request_amd64_1 = self.playground.create_work_request(
+        work_request_amd64_1 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
             task_data={"host_architecture": "amd64"},
+            validate=False,
         )
         bootstrap_repository = SystemBootstrapRepository(
             mirror="https://deb.debian.org/debian", suite="stable"
         )
-        work_request_amd64_2 = self.playground.create_work_request(
+        work_request_amd64_2 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="mmdebstrap",
             task_data=MmDebstrapData(
@@ -1317,13 +1514,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
         # Create two i386 work requests
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
             task_data={"host_architecture": "i386"},
+            validate=False,
         )
 
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="mmdebstrap",
             task_data=MmDebstrapData(
@@ -1336,9 +1534,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         # Create a work request for which "WorkRequest.get_task()" raise
         # TaskConfigError.
-        self.playground.create_work_request(
+        self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="sbuild",
+            validate=False,
         )
 
         response = self.client.get(
@@ -1484,11 +1683,9 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
         # Get the error message
         try:
-            work_request = WorkRequest.objects.create(
+            work_request = self.playground.create_worker_task(
                 task_name=name,
-                workspace=workspace,
                 task_data=yaml.safe_load(task_data_yaml),
-                created_by=self.scenario.user,
             )
             work_request.get_task().compute_dynamic_data(
                 TaskDatabase(work_request)
@@ -1512,11 +1709,11 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(),
-            status=WorkRequest.Statuses.ABORTED,
         )
+        cls.work_request.mark_aborted()
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""
@@ -1599,7 +1796,7 @@ class WorkRequestAbortViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop", task_data=NoopData()
         )
 
@@ -1672,6 +1869,37 @@ class WorkRequestAbortViewTests(ViewTestMixin, TestCase):
         self.assertRedirects(response, self.work_request.get_absolute_url())
 
 
+class WorkRequestAbortViewTransactionTests(ViewTestMixin, TransactionTestCase):
+    """Test transactional behaviour of WorkRequestAbortView."""
+
+    scenario = scenarios.DefaultContext()
+
+    def test_locks_workflow(self) -> None:
+        """The view locks all work requests in the workflow."""
+        with transaction.atomic():
+            workflow = self.playground.create_workflow()
+            work_requests = [
+                workflow.create_child_worker("noop") for _ in range(2)
+            ]
+            self.playground.advance_work_request(
+                work_requests[0], mark_pending=True
+            )
+            unrelated = self.playground.create_worker_task()
+
+        with transaction.atomic():
+            self.client.force_login(self.scenario.user)
+            with override_permission(WorkRequest, "can_abort", AllowAll):
+                self.client.post(work_requests[0].get_absolute_url_abort())
+
+            work_requests[0].refresh_from_db()
+            self.assertEqual(
+                work_requests[0].status, WorkRequest.Statuses.ABORTED
+            )
+            self.assert_work_requests_locked(
+                locked=[workflow, *work_requests], unlocked=[unrelated]
+            )
+
+
 class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestUnblockView."""
 
@@ -1685,9 +1913,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         super().setUpTestData()
         template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = cls.playground.create_workflow(
-            template,
-            task_data={},
-            status=WorkRequest.Statuses.RUNNING,
+            template, task_data={}, mark_running=True
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(
             parent=cls.workflow,
@@ -1856,6 +2082,149 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.assertIsNone(manual_unblock.log[0].action)
 
 
+class WorkRequestConfirmViewTests(ViewTestMixin, TestCase):
+    """Tests for WorkRequestConfirmView."""
+
+    scenario = scenarios.DefaultContext()
+    workflow: ClassVar[WorkRequest]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.workflow = cls.playground.create_workflow(mark_running=True)
+        cls.work_request = cls.playground.create_wait_task(
+            task_name="confirm",
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+            parent=cls.workflow,
+            mark_running=True,
+        )
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.work_request.get_absolute_url_confirm(),
+            method="post",
+        )
+
+        self.assertEnforcesPermission(
+            self.work_request.can_confirm,
+            self.work_request.get_absolute_url_confirm(),
+            "confirm_or_deny",
+            method="post",
+        )
+
+    def test_no_get(self) -> None:
+        """Test that GET requests are rejected."""
+        response = self.client.get(self.work_request.get_absolute_url_confirm())
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+    def test_does_not_exist(self) -> None:
+        """Try confirming a nonexistent work request."""
+        url = self.work_request.get_absolute_url_confirm()
+        self.work_request.delete()
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_confirm", AllowAll):
+            response = self.client.post(url, {"action": "confirm"})
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"],
+            "No work request found matching the query",
+        )
+
+    def test_invalid_form(self) -> None:
+        """The view returns 400 if the form is invalid."""
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_confirm", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_confirm(),
+                {"comment": "\0"},
+            )
+
+        self.assertContains(
+            response,
+            str(ProhibitNullCharactersValidator.message),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_invalid_action(self) -> None:
+        """The view returns 400 if the action parameter is invalid."""
+        self.client.force_login(self.scenario.user)
+
+        with override_permission(WorkRequest, "can_confirm", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_confirm(),
+                {"action": "Nonsense"},
+            )
+
+        self.assertContains(
+            response,
+            "Invalid action parameter: 'Nonsense'",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            html=True,
+        )
+
+    def test_wrong_work_request(self) -> None:
+        """The view returns 400 for the wrong kind of work request."""
+        work_request = self.playground.create_worker_task(task_name="noop")
+
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_confirm", AllowAll):
+            response = self.client.post(
+                work_request.get_absolute_url_confirm(),
+                {"action": "Accept"},
+            )
+
+        self.assertContains(
+            response,
+            "Expected work request to be Wait/Confirm; got Worker/noop",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            html=True,
+        )
+
+    def test_confirm(self) -> None:
+        """Confirm a work request."""
+        url = self.work_request.get_absolute_url_confirm()
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_confirm", AllowAll):
+            response = self.client.post(url, {"action": "confirm"})
+
+        self.assertRedirects(response, self.work_request.get_absolute_url())
+        self.work_request.refresh_from_db()
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(confirmation=Confirmation(confirmed=True)),
+        )
+
+    def test_deny(self) -> None:
+        """Deny a work request."""
+        url = self.work_request.get_absolute_url_confirm()
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_confirm", AllowAll):
+            response = self.client.post(
+                url, {"comment": "Oops", "action": "deny"}
+            )
+
+        self.assertRedirects(response, self.work_request.get_absolute_url())
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(
+            self.work_request.output_data,
+            OutputData(
+                confirmation=Confirmation(confirmed=False, comment="Oops")
+            ),
+        )
+
+
 class WorkRequestPluginTests(TestCase):
     """Tests for WorkRequestPlugin."""
 
@@ -1873,7 +2242,7 @@ class WorkRequestPluginTests(TestCase):
             task_type = TaskTypes.WORKER
             task_name = "noop"
 
-        work_request = self.playground.create_work_request(task_name="noop")
+        work_request = self.playground.create_worker_task(task_name="noop")
         self.plugin = NoopPlugin(work_request)
 
     def tearDown(self) -> None:
@@ -1885,7 +2254,7 @@ class WorkRequestPluginTests(TestCase):
         """Return value from do_get_description_data() (dynamic_data is set)."""
         self.plugin.task.dynamic_data = BaseDynamicTaskData()
 
-        with patch.object(
+        with mock.patch.object(
             self.plugin, "do_get_description_data", return_value="X"
         ) as mocked:
             self.assertEqual(self.plugin.get_description_data(), "X")
@@ -1895,7 +2264,9 @@ class WorkRequestPluginTests(TestCase):
         """Return empty dictionary (dynamic data is None)."""
         self.plugin.task.dynamic_data = None
 
-        with patch.object(self.plugin, "do_get_description_data") as mocked:
+        with mock.patch.object(
+            self.plugin, "do_get_description_data"
+        ) as mocked:
             result = self.plugin.get_description_data()
             self.assertEqual(result, {})
             mocked.assert_not_called()

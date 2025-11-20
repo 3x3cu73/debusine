@@ -36,13 +36,11 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianSourcePackage,
     DebianUpload,
-    TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Collection, CollectionItem, WorkRequest
+from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
@@ -164,9 +162,8 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
     TASK_NAME = "reverse_dependencies_autopkgtest"
 
-    def __init__(self, work_request: "WorkRequest") -> None:
-        """Instantiate a Workflow with its database instance."""
-        super().__init__(work_request)
+    def post_init(self) -> None:
+        """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
@@ -186,7 +183,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self.data.binary_artifacts,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         ):
             if result.artifact is not None:
@@ -223,7 +220,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self.data.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
+            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
         source_artifact = workflow_utils.locate_debian_source_package(
@@ -398,11 +395,14 @@ class ReverseDependenciesAutopkgtestWorkflow(
             + _lookup_multiple_to_list(self.data.context_artifacts)
         )
 
-        wr = self.work_request_ensure_child(
-            task_type=TaskTypes.WORKFLOW,
+        wr = self.work_request_ensure_child_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 prefix=f"{self.data.prefix}{source.name}_{source.version}|",
+                reference_prefix=(
+                    f"{self.data.reference_prefix}"
+                    f"{source.name}_{source.version}|"
+                ),
                 source_artifact=source.to_lookup(),
                 binary_artifacts=LookupMultiple.parse_obj(
                     sorted([binary.to_lookup() for binary in binaries])
@@ -410,6 +410,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 context_artifacts=context_lookup,
                 qa_suite=self.data.qa_suite,
                 reference_qa_results=self.data.reference_qa_results,
+                enable_regression_tracking=self.data.enable_regression_tracking,
                 update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
@@ -429,8 +430,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
         )
         # The sub-workflow adds appropriate dependencies, and provides
         # results in the internal collection.
-        wr.mark_running()
-        orchestrate_workflow(wr)
+        self.orchestrate_child(wr)
 
     def populate(self) -> None:
         """Create autopkgtest sub-workflows for all reverse-dependencies."""
@@ -440,19 +440,14 @@ class ReverseDependenciesAutopkgtestWorkflow(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
-        """
+        r"""
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
+        :parameter_summary: package name of ``source_artifact``\_"version"
         """
         source_data = workflow_utils.source_package_data(self)
         return BaseDynamicTaskData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
         )
-
-    def get_label(self) -> str:
-        """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "run autopkgtests of reverse-dependencies"

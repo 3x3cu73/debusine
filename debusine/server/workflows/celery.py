@@ -15,11 +15,9 @@ from celery import shared_task
 from django.db import transaction
 
 from debusine.artifacts.models import TaskTypes
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
-from debusine.server.workflows.base import (
-    WorkflowRunError,
-    orchestrate_workflow,
-)
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.tasks.models import OutputData, OutputDataError
 
 logger = logging.getLogger(__name__)
@@ -32,10 +30,36 @@ logger = logging.getLogger(__name__)
 def run_workflow_task(work_request_id: int) -> bool:
     """Run a workflow callback or workflow in Celery."""
     try:
-        work_request = WorkRequest.objects.get(pk=work_request_id)
+        work_request = (
+            WorkRequest.objects.filter(id=work_request_id)
+            .lock_workflows_for_update()
+            .get()
+        )
     except WorkRequest.DoesNotExist:
         logger.error("Work request %d does not exist", work_request_id)
         raise
+
+    # orchestrate_workflow will mark the workflow running, but we need to
+    # make sure that that was already done before dispatching the Celery
+    # task in order that it's visible outside this transaction.
+    if work_request.status != WorkRequest.Statuses.RUNNING:
+        message = (
+            f"Work request is in status {work_request.status}, not running"
+        )
+        logger.error(
+            "Error running work request %s/%s (%s): %s",
+            work_request.task_type,
+            work_request.task_name,
+            work_request.id,
+            message,
+        )
+        work_request.mark_completed(
+            WorkRequest.Results.ERROR,
+            output_data=OutputData(
+                errors=[OutputDataError(message=message, code="wrong-status")]
+            ),
+        )
+        return False
 
     if (
         work_request.task_type == TaskTypes.WORKFLOW
@@ -61,11 +85,7 @@ def run_workflow_task(work_request_id: int) -> bool:
         )
         return False
 
-    try:
-        orchestrate_workflow(work_request)
-    except WorkflowRunError:
-        # The details have been recorded in the work request's output data,
-        # so we don't need to fail the Celery task.
-        return False
-    else:
-        return True
+    context.reset()
+    work_request.set_current()
+
+    return orchestrate_workflow(work_request)

@@ -11,11 +11,14 @@
 import functools
 from collections.abc import Collection as AbcCollection
 from collections.abc import Iterable, Sequence
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, get_args
+
+from django.db.models import QuerySet
 
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
+    ArtifactDataWithArch,
     BareDataCategory,
     CollectionCategory,
     DebianBinaryPackage,
@@ -25,6 +28,7 @@ from debusine.artifacts.models import (
     DebianSystemTarball,
     DebianUpload,
     DebusinePromise,
+    get_architecture,
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
@@ -76,7 +80,7 @@ def source_package(workflow: "Workflow[Any, Any]") -> Artifact:
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT,
     ).artifact
     return locate_debian_source_package(configuration_key, artifact)
@@ -111,38 +115,24 @@ def lookup_result_artifact_category(result: LookupResult) -> str:
         )
 
 
-class ArtifactHasNoArchitecture(Exception):
-    """Raised if it's not possible to determine the artifact's architecture."""
-
-
 def lookup_result_architecture(result: LookupResult) -> str:
     """Get architecture from result of looking up an artifact."""
-    architecture: str | None
-
     if result.artifact is not None:
         artifact_data = result.artifact.create_data()
-        match artifact_data:
-            case DebianBinaryPackages() | DebianPackageBuildLog():
-                architecture = artifact_data.architecture
-            case DebianBinaryPackage():
-                architecture = artifact_data.deb_fields.get("Architecture")
-            case DebianUpload():
-                architecture = artifact_data.changes_fields.get("Architecture")
-            case _:
-                raise ArtifactHasNoArchitecture(f"{type(artifact_data)}")
+        if not isinstance(artifact_data, get_args(ArtifactDataWithArch)):
+            raise ValueError(f"Unexpected type: {type(artifact_data).__name__}")
+        return get_architecture(artifact_data)
     elif result.collection_item is not None:
         architecture = result.collection_item.data.get("architecture")
+        if type(architecture) is not str:
+            raise ValueError(
+                f"Cannot determine architecture for lookup result: {result}"
+            )
+        return architecture
     else:
         raise ValueError(
             "Unexpected result: must have collection_item or artifact"
         )
-
-    if not isinstance(architecture, str):
-        raise ValueError(
-            f"Cannot determine architecture for lookup result: {result}"
-        )
-
-    return architecture
 
 
 class ArtifactHasNoBinaryPackageName(Exception):
@@ -183,12 +173,11 @@ def filter_artifact_lookup_by_arch(
     architectures: Iterable[str],
 ) -> LookupMultiple:
     """Filter an artifact lookup by architecture."""
-    workflow_root = workflow.work_request.get_workflow_root()
     results = lookup_multiple(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow_root,
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
     )
     relevant: list[str] = []
@@ -196,7 +185,9 @@ def filter_artifact_lookup_by_arch(
         arch_in_lookup = lookup_result_architecture(result)
         if arch_in_lookup in architectures:
             relevant.append(
-                reconstruct_lookup(result, workflow_root=workflow_root)
+                reconstruct_lookup(
+                    result, workflow_root=workflow.work_request.workflow_root
+                )
             )
 
     return LookupMultiple.parse_obj(sorted(relevant))
@@ -215,20 +206,40 @@ def get_architectures(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
     )
 
     return {lookup_result_architecture(result) for result in results}
 
 
+def follow_artifact_relations(
+    artifact: Artifact,
+    relation_type: ArtifactRelation.Relations,
+    category: ArtifactCategory,
+) -> QuerySet[Artifact]:
+    """Follow relations from artifact to find artifacts of category."""
+    return Artifact.objects.filter(
+        targeted_by__artifact=artifact,
+        targeted_by__type=relation_type,
+        category=category,
+    ).order_by("id")
+
+
 def locate_debian_source_package(
     configuration_key: str, artifact: Artifact
 ) -> Artifact:
     """
-    Accept a debian:upload or debian:source-package in a workflow.
+    Find a :artifact:`debian:source-package` artifact for a workflow.
 
-    Resolve to the :artifact:`debian:source-package`.
+    :param configuration_key: The key in the workflow's task data from which
+      the given artifact was looked up.
+    :param artifact: A :artifact:`debian:source-package` or
+      :artifact:`debian:upload` artifact.
+    :return: If ``artifact`` is a
+      :artifact:`debian:source-package`, return it; if it is a
+      :artifact:`debian:upload`, return the related
+      :artifact:`debian:source-package`.
     """
     BaseTask.ensure_artifact_categories(
         configuration_key=configuration_key,
@@ -239,44 +250,36 @@ def locate_debian_source_package(
         case ArtifactCategory.SOURCE_PACKAGE:
             return artifact
         case ArtifactCategory.UPLOAD:
-            return follow_artifact_relation(
+            source_packages = follow_artifact_relations(
                 artifact,
                 ArtifactRelation.Relations.EXTENDS,
                 ArtifactCategory.SOURCE_PACKAGE,
             )
+            try:
+                return source_packages.get()
+            except Artifact.DoesNotExist:
+                raise TaskConfigError(
+                    f"Unable to find an artifact of category "
+                    f"{ArtifactCategory.SOURCE_PACKAGE} with a relationship "
+                    f"of type {ArtifactRelation.Relations.EXTENDS} from "
+                    f'"{artifact}"'
+                )
+            except Artifact.MultipleObjectsReturned:
+                raise TaskConfigError(
+                    f"Multiple artifacts of category "
+                    f"{ArtifactCategory.SOURCE_PACKAGE} with a relationship "
+                    f"of type {ArtifactRelation.Relations.EXTENDS} from "
+                    f'"{artifact}" found'
+                )
         case _ as unreachable:  # pragma: no cover
             raise AssertionError(f"Unexpected artifact category: {unreachable}")
-
-
-def follow_artifact_relation(
-    artifact: Artifact,
-    relation_type: ArtifactRelation.Relations,
-    category: ArtifactCategory,
-) -> Artifact:
-    """Follow relations from artifact to find an artifact of category."""
-    try:
-        relation = artifact.relations.get(
-            type=relation_type, target__category=category
-        )
-    except ArtifactRelation.DoesNotExist:
-        raise TaskConfigError(
-            f"Unable to find an artifact of category {category.value} with "
-            f'a relationship of type {relation_type} from "{artifact}"'
-        )
-    except ArtifactRelation.MultipleObjectsReturned:
-        raise TaskConfigError(
-            f"Multiple artifacts of category {category.value} with "
-            f'a relationship of type {relation_type} from "{artifact}" '
-            f"found"
-        )
-    return relation.target
 
 
 def locate_debian_source_package_lookup(
     workflow: "Workflow[Any, Any]", configuration_key: str, lookup: LookupSingle
 ) -> LookupSingle:
     """
-    Return a lookup to a debian:source-package.
+    Return a lookup to a :artifact:`debian:source-package`.
 
     If the specified lookup returns a :artifact:`debian:source-package`,
     return it.  If it returns a :artifact:`debian:upload`, find the related
@@ -286,7 +289,7 @@ def locate_debian_source_package_lookup(
         lookup,
         workflow.workspace,
         user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.get_workflow_root(),
+        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT,
     ).artifact
     if artifact.category == ArtifactCategory.UPLOAD:
@@ -300,6 +303,44 @@ def locate_debian_source_package_lookup(
         expected=[ArtifactCategory.SOURCE_PACKAGE],
     )
     return lookup
+
+
+def locate_debian_binary_packages(
+    configuration_key: str, artifacts: Sequence[Artifact]
+) -> list[Artifact]:
+    """
+    Find :artifact:`debian:binary-package` artifacts for a workflow.
+
+    :param configuration_key: The key in the workflow's task data from which
+      the given artifacts were looked up.
+    :param artifacts: A sequence of :artifact:`debian:binary-package` or
+      :artifact:`debian:upload` artifacts.
+    :return: A list of artifacts: for each element of ``artifacts``, if it
+      is a :artifact:`debian:binary-package`, return it; if it is a
+      :artifact:`debian:upload`, return all the related
+      :artifact:`debian:binary-package` artifacts.
+    """
+    binary_packages: list[Artifact] = []
+    for i, artifact in enumerate(artifacts):
+        BaseTask.ensure_artifact_categories(
+            configuration_key=f"{configuration_key}[{i}]",
+            category=artifact.category,
+            expected=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+        )
+        match artifact.category:
+            case ArtifactCategory.BINARY_PACKAGE:
+                binary_packages.append(artifact)
+            case ArtifactCategory.UPLOAD:
+                binary_packages += follow_artifact_relations(
+                    artifact,
+                    ArtifactRelation.Relations.EXTENDS,
+                    ArtifactCategory.BINARY_PACKAGE,
+                )
+            case _ as unreachable:  # pragma: no cover
+                raise AssertionError(
+                    f"Unexpected artifact category: {unreachable}"
+                )
+    return binary_packages
 
 
 def get_source_package_names(

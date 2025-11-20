@@ -22,7 +22,12 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
-from debusine.db.models import DEFAULT_FILE_STORE_NAME, FileStore, User
+from debusine.db.models import (
+    DEFAULT_FILE_STORE_NAME,
+    FileStore,
+    User,
+    WorkRequest,
+)
 
 
 def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
@@ -513,3 +518,248 @@ class MigrationTests(TestCase):
                 ("debian_pipeline", {"qa_suite": "bookworm@debian:suite"}),
             ],
         )
+
+    def test_moving_task_configuration_id(self) -> None:
+        """Test moving task_configuration_id from dynamic to configured data."""
+        migrate_from = [
+            ("db", "0019_workflowtemplate_db_workflowtemplate_update_suites")
+        ]
+        migrate_to = [("db", "0020_move_task_configuration_id")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        common_kwargs = {
+            "created_by_id": self.get_test_user_for_apps(old_apps).id,
+            "task_name": "noop",
+            "workspace": workspace,
+            "task_data": {},
+        }
+
+        pre: dict[str, WorkRequest] = {}
+
+        pre["no_id1"] = OldWorkRequest.objects.create(**common_kwargs)
+        pre["no_id2"] = OldWorkRequest.objects.create(
+            dynamic_task_data={}, **common_kwargs
+        )
+        pre["no_id3"] = OldWorkRequest.objects.create(
+            configured_task_data={}, **common_kwargs
+        )
+        pre["no_id4"] = OldWorkRequest.objects.create(
+            dynamic_task_data={}, configured_task_data={}, **common_kwargs
+        )
+        pre["no_id5"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"test": 1},
+            configured_task_data={"test": 2},
+            **common_kwargs,
+        )
+
+        pre["null_id1"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": None}, **common_kwargs
+        )
+        pre["null_id2"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": None},
+            configured_task_data={},
+            **common_kwargs,
+        )
+        pre["null_id3"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": None},
+            configured_task_data={"task_configuration": None},
+            **common_kwargs,
+        )
+        pre["null_id4"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": None},
+            configured_task_data={"task_configuration": 3},
+            **common_kwargs,
+        )
+        pre["null_id5"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": None, "test": 1},
+            configured_task_data={"task_configuration": 3, "test": 2},
+            **common_kwargs,
+        )
+
+        pre["valid_id1"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": 3}, **common_kwargs
+        )
+        pre["valid_id2"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": 3},
+            configured_task_data={},
+            **common_kwargs,
+        )
+        pre["valid_id3"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": 3},
+            configured_task_data={"task_configuration": None},
+            **common_kwargs,
+        )
+        pre["valid_id4"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": 3},
+            configured_task_data={"task_configuration": 1},
+            **common_kwargs,
+        )
+        pre["valid_id5"] = OldWorkRequest.objects.create(
+            dynamic_task_data={"task_configuration_id": 3, "test": 1},
+            configured_task_data={"task_configuration": 1, "test": 2},
+            **common_kwargs,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        for name, expected_configured in (
+            ("no_id1", None),
+            ("no_id2", None),
+            ("no_id3", {}),
+            ("no_id4", {}),
+            ("no_id5", {"test": 2}),
+            ("null_id1", None),
+            ("null_id2", {}),
+            ("null_id3", {"task_configuration": None}),
+            ("null_id4", {"task_configuration": 3}),
+            ("null_id5", {"task_configuration": 3, "test": 2}),
+            ("valid_id1", {"task_configuration": 3}),
+            ("valid_id2", {"task_configuration": 3}),
+            ("valid_id3", {"task_configuration": 3}),
+            ("valid_id4", {"task_configuration": 1}),
+            ("valid_id5", {"task_configuration": 1, "test": 2}),
+        ):
+            with self.subTest(name=name):
+                old = pre[name]
+                new = NewWorkRequest.objects.get(pk=old.pk)
+                if new.dynamic_task_data is not None:
+                    self.assertNotIn(
+                        "task_configuration_id", new.dynamic_task_data
+                    )
+                    old_dynamic = (old.dynamic_task_data or {}).copy()
+                    old_dynamic.pop("task_configuration_id", None)
+                    self.assertEqual(new.dynamic_task_data, old_dynamic)
+                self.assertEqual(new.configured_task_data, expected_configured)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        for name, expected_dynamic in (
+            ("no_id1", None),
+            ("no_id2", {}),
+            ("no_id3", None),
+            ("no_id4", {}),
+            ("no_id5", {"test": 1}),
+            ("null_id1", {}),
+            ("null_id2", {}),
+            ("null_id3", {}),
+            ("null_id4", {"task_configuration_id": 3}),
+            ("null_id5", {"task_configuration_id": 3, "test": 1}),
+            ("valid_id1", {"task_configuration_id": 3}),
+            ("valid_id2", {"task_configuration_id": 3}),
+            ("valid_id3", {"task_configuration_id": 3}),
+            ("valid_id4", {"task_configuration_id": 1}),
+            ("valid_id5", {"task_configuration_id": 1, "test": 1}),
+        ):
+            with self.subTest(name=name):
+                old = pre[name]
+                newold = OldWorkRequest.objects.get(pk=old.pk)
+                if newold.configured_task_data is not None:
+                    self.assertNotIn(
+                        "task_configuration", newold.configured_task_data
+                    )
+                    old_configured = (old.configured_task_data or {}).copy()
+                    old_configured.pop("task_configuration", None)
+                    self.assertEqual(
+                        newold.configured_task_data, old_configured
+                    )
+                self.assertEqual(newold.dynamic_task_data, expected_dynamic)
+
+    def test_work_request_set_workflow_root(self) -> None:
+        migrate_from = [("db", "0022_workrequest_workflow_root")]
+        migrate_to = [("db", "0023_workrequest_workflow_root_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        common_kwargs = {
+            "created_by_id": self.get_test_user_for_apps(old_apps).id,
+            "task_name": "noop",
+            "workspace": workspace,
+            "task_data": {},
+        }
+
+        pre: dict[str, WorkRequest] = {}
+        expected_root_pks: dict[str, int | None] = {}
+
+        for path, is_workflow, expected_root_path in (
+            ("1", True, "1"),
+            ("1-1", True, "1"),
+            ("1-1-1", False, "1"),
+            ("1-1-2", True, "1"),
+            ("1-1-2-1", False, "1"),
+            ("1-1-3", False, "1"),
+            ("1-2", True, "1"),
+            ("1-2-1", True, "1"),
+            ("1-2-1-1", False, "1"),
+            ("2", True, "2"),
+            ("2-1", True, "2"),
+            ("2-1-1", True, "2"),
+            ("2-1-1-1", False, "2"),
+            ("2-2", True, "2"),
+            ("3", True, "3"),
+            ("3-1", False, "3"),
+            ("4", True, "4"),
+            ("5", False, None),
+        ):
+            parent = pre.get("-".join(path.split("-")[:-1]))
+            if parent is not None:
+                self.assertEqual(parent.task_type, TaskTypes.WORKFLOW)
+            pre[path] = OldWorkRequest.objects.create(
+                task_type=(
+                    TaskTypes.WORKFLOW if is_workflow else TaskTypes.WORKER
+                ),
+                parent=pre.get("-".join(path.split("-")[:-1])),
+                **common_kwargs,
+            )
+            expected_root_pks[path] = (
+                None
+                if expected_root_path is None
+                else pre[expected_root_path].pk
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        for path, expected_root_pk in expected_root_pks.items():
+            with self.subTest(path=path, state="after"):
+                self.assertEqual(
+                    NewWorkRequest.objects.get(
+                        pk=pre[path].pk
+                    ).workflow_root_id,
+                    expected_root_pk,
+                )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        for path in pre:
+            with self.subTest(path=path, state="before"):
+                self.assertIsNone(
+                    OldWorkRequest.objects.get(pk=pre[path].pk).workflow_root_id
+                )

@@ -13,9 +13,10 @@ import logging
 import random
 import string
 import subprocess
+import sys
 import tarfile
 import textwrap
-import time
+import time as tm
 from abc import abstractmethod
 from copy import copy
 from io import BytesIO
@@ -46,6 +47,7 @@ from debusine.tasks.executors.base import (
     InstanceNotRunning,
 )
 from debusine.tasks.executors.images import ImageCache
+from debusine.tasks.models import BackendType
 
 # https://linuxcontainers.org/incus/docs/main/architectures/
 DEB_TO_INCUS_ARCH = {
@@ -254,7 +256,7 @@ class IncusImageCache(ImageCache):
 class IncusLXCImageCache(IncusImageCache):
     """Process LXC container images on import."""
 
-    backend = "incus-lxc"
+    backend = BackendType.INCUS_LXC
 
     def prepare_incus_image(
         self, source: Path, dest: TarFile, artifact: ArtifactResponse
@@ -345,7 +347,7 @@ class IncusLXCImageCache(IncusImageCache):
 class IncusVMImageCache(IncusImageCache):
     """Process VM container images on import."""
 
-    backend = "incus-vm"
+    backend = BackendType.INCUS_VM
 
     def convert_raw_image(self, source: Path) -> Path:
         """Convert a raw image to qcow2."""
@@ -361,7 +363,12 @@ class IncusVMImageCache(IncusImageCache):
                 raise AssertionError(
                     "Raw image tarballs must not include any directories"
                 )
-            tar.extract(name, path=workdir, set_attrs=False)
+            kwargs: dict[str, Any] = {}
+            # TODO: Remove this once we require Python >= 3.14, since it's
+            # the new default.
+            if sys.version_info >= (3, 12):  # pragma: no cover
+                kwargs["filter"] = "data"
+            tar.extract(name, path=workdir, set_attrs=False, **kwargs)
             raw = workdir / name
 
         dest = workdir / "image.qcow2"
@@ -540,7 +547,7 @@ class IncusExecutorMixin:
 
 
 class IncusLXCExecutor(
-    IncusExecutorMixin, ExecutorInterface, backend_name="incus-lxc"
+    IncusExecutorMixin, ExecutorInterface, backend_name=BackendType.INCUS_LXC
 ):
     """Support the Incus LXC Container executor."""
 
@@ -555,7 +562,7 @@ class IncusLXCExecutor(
 
 
 class IncusVMExecutor(
-    IncusExecutorMixin, ExecutorInterface, backend_name="incus-vm"
+    IncusExecutorMixin, ExecutorInterface, backend_name=BackendType.INCUS_VM
 ):
     """Support the Incus VM executor."""
 
@@ -609,9 +616,9 @@ class IncusInstance(InstanceInterface):
     ) -> None:
         """Wait for an instance to become ready."""
         assert self._instance is not None
-        start_time = time.monotonic()
+        start_time = tm.monotonic()
         end_time = start_time + timeout
-        while time.monotonic() < end_time:
+        while tm.monotonic() < end_time:
             p = subprocess.run(
                 [
                     "incus",
@@ -646,7 +653,7 @@ class IncusInstance(InstanceInterface):
                     p.stdout,
                     p.stderr,
                 )
-            time.sleep(sleep_time)
+            tm.sleep(sleep_time)
         raise InstanceNotRunning(
             f"Incus Instance {self._instance} hasn't booted "
             "or is missing incus-agent"

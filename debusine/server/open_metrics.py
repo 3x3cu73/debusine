@@ -9,8 +9,8 @@
 
 """OpenMetrics statistics for Debusine."""
 
+import datetime as dt
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timedelta
 from functools import cache
 from itertools import product
 from typing import Any, cast
@@ -255,7 +255,7 @@ class DebusineCollector(Collector):
             buckets[f'b{days}d'] = Count(
                 "created_by",
                 distinct=True,
-                filter=Q(created_at__gte=now - timedelta(days=days)),
+                filter=Q(created_at__gte=now - dt.timedelta(days=days)),
             )
         buckets['binf'] = Count("created_by", distinct=True)
         return buckets
@@ -264,10 +264,13 @@ class DebusineCollector(Collector):
         self, histogram: HistogramMetricFamily, labels: tuple[str, ...]
     ) -> None:
         """Count user activity into histogram."""
+        label_null_filters = {f"{label}__isnull": False for label in labels}
+
         for stat in (
             WorkRequest.objects.filter(
                 task_type=TaskTypes.WORKFLOW, parent__isnull=True
             )
+            .filter(**label_null_filters)
             .values(*labels)
             .annotate(**self._histogram_buckets())
         ):
@@ -433,8 +436,8 @@ class DebusineCollector(Collector):
                 "dynamic_metadata__system:architectures",
             )
             .annotate(
-                connected=ExpressionWrapper(
-                    Q(connected_at__isnull=False), output_field=BooleanField()
+                connected=Exists(
+                    Worker.objects.connected().filter(pk=OuterRef("pk"))
                 ),
                 busy=Exists(
                     WorkRequest.objects.filter(
@@ -494,7 +497,7 @@ class DebusineCollector(Collector):
         )
         now = timezone.now()
         runtime = cast(
-            Combinable, now - cast(datetime, F("instance_created_at"))
+            Combinable, now - cast(dt.datetime, F("instance_created_at"))
         )
         # We are summing two separate joins, so do it in subqueries to
         # avoid cartesian explosion

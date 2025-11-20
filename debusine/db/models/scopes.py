@@ -29,10 +29,12 @@ from debusine.db.models.permissions import (
 )
 
 if TYPE_CHECKING:
+    from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
     from debusine.server.file_backend.interface import FileBackendInterface
+    from debusine.web.views.ui.scopes import ScopeUI
 else:
     TypedModelMeta = object
 
@@ -115,7 +117,9 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
         """Keep only resources where the user has the given role."""
         if not user or not user.is_authenticated:
             return self.none()
-        return self.filter(role.q(user))
+        return self.filter(
+            pk__in=self.model.objects.filter(role.q(user)).distinct()
+        )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.ALWAYS)
     def can_display(self, user: PermissionUser) -> Self:  # noqa: U100
@@ -176,9 +180,18 @@ class Scope(models.Model):
         FileStore, related_name="scopes", through="db.FileStoreInScope"
     )
 
+    class Meta(TypedModelMeta):
+        base_manager_name = "objects"
+
     def __str__(self) -> str:
         """Return basic information of Scope."""
         return self.name
+
+    def ui(self, request: "HttpRequest") -> "ScopeUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.scopes import ScopeUI
+
+        return ScopeUI.get(request, self)
 
     @permission_check(
         "{user} cannot display scope {resource}",
@@ -228,7 +241,8 @@ class Scope(models.Model):
         """
         Find the file stores in this scope where `fileobj` can be uploaded.
 
-        The returned query set is in descending order of upload priority.
+        The returned query set is in descending order of upload priority,
+        breaking ties by ascending file store IDs.
 
         :param enforce_soft_limits: Enforce `soft_max_size` policies as well
           as `max_size`.
@@ -242,7 +256,8 @@ class Scope(models.Model):
             self.file_stores.exclude(filestoreinscope__read_only=True)
             .exclude(max_size__lt=F("total_size") + fileobj.size)
             .order_by(
-                F("filestoreinscope__upload_priority").desc(nulls_last=True)
+                F("filestoreinscope__upload_priority").desc(nulls_last=True),
+                "id",
             )
         )
         if enforce_soft_limits:
@@ -267,7 +282,8 @@ class Scope(models.Model):
         Find the file stores in this scope that have `fileobj`, if any.
 
         The returned query set is in descending order of download priority,
-        breaking ties in descending order of upload priority.
+        breaking ties in descending order of upload priority and then by
+        ascending file store IDs.
         """
         return (
             self.file_stores.exclude(filestoreinscope__write_only=True)
@@ -275,6 +291,7 @@ class Scope(models.Model):
             .order_by(
                 F("filestoreinscope__download_priority").desc(nulls_last=True),
                 F("filestoreinscope__upload_priority").desc(nulls_last=True),
+                "id",
             )
         )
 

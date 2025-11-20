@@ -38,7 +38,7 @@ class AuditLog(models.Model):
         SIGN = "sign", "Sign"
         REGISTER = "register", "Register an externally-generated key"
 
-    purpose = models.CharField(max_length=7, choices=KeyPurpose.choices)
+    purpose = models.CharField(max_length=32, choices=KeyPurpose.choices)
     fingerprint = models.CharField(max_length=64)
     event = models.CharField(max_length=8, choices=Event.choices)
     data = models.JSONField()
@@ -74,7 +74,7 @@ class KeyManager(models.Manager["Key"]):
         match purpose:
             case KeyPurpose.UEFI:
                 return x509_fingerprint(public_key, log_file=log_file)
-            case KeyPurpose.OPENPGP:
+            case KeyPurpose.OPENPGP_UPLOAD | KeyPurpose.OPENPGP_REPOSITORY:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_fingerprint
@@ -101,7 +101,7 @@ class KeyManager(models.Manager["Key"]):
                 private_key, public_key = openssl_generate(
                     description, days, log_file=log_file
                 )
-            case KeyPurpose.OPENPGP:
+            case KeyPurpose.OPENPGP_UPLOAD | KeyPurpose.OPENPGP_REPOSITORY:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_generate
@@ -139,7 +139,7 @@ class Key(models.Model):
 
     Purpose: TypeAlias = KeyPurpose
 
-    purpose = models.CharField(max_length=7, choices=Purpose.choices)
+    purpose = models.CharField(max_length=32, choices=Purpose.choices)
     fingerprint = models.CharField(max_length=64)
     private_key = models.JSONField()
     public_key = models.BinaryField()
@@ -192,7 +192,10 @@ def sign(
                 detached=(mode == SigningMode.DETACHED),
                 log_file=log_file,
             )
-        case KeyPurpose.OPENPGP, SigningMode.DETACHED | SigningMode.CLEAR:
+        case (
+            KeyPurpose.OPENPGP_UPLOAD | KeyPurpose.OPENPGP_REPOSITORY,
+            SigningMode.DETACHED | SigningMode.CLEAR,
+        ):
             # Imported late because the gpg module has to be installed as a
             # .deb.
             from debusine.signing.gnupg import gpg_sign
@@ -203,7 +206,7 @@ def sign(
                 signature_path=signature_path,
                 mode=mode,
             )
-        case KeyPurpose.OPENPGP, SigningMode.DEBSIGN:
+        case KeyPurpose.OPENPGP_UPLOAD, SigningMode.DEBSIGN:
             # Imported late because the gpg module has to be installed as a
             # .deb.
             from debusine.signing.gnupg import gpg_debsign

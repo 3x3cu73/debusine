@@ -27,6 +27,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.client.models import Link
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -43,7 +44,8 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import ArtifactSerializerResponse
 from debusine.server.views.artifacts import UploadFileView
-from debusine.test.django import TestCase, TestResponseType
+from debusine.server.views.tests.base import TestCase
+from debusine.test.django import TestResponseType
 from debusine.test.test_utils import data_generator
 
 
@@ -317,7 +319,7 @@ class ArtifactViewTests(TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True, ALLOWED_HOSTS=["*"])
     def test_create_artifact_created_by_work_request(self) -> None:
         """Request include a work request id. Artifact get created with it."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
         token = self.playground.create_worker_token()
 
         response = self.post_artifact_create(
@@ -337,7 +339,7 @@ class ArtifactViewTests(TestCase):
 
         Only workers can set the Artifact.created_by_work_request().
         """
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_worker_task()
 
         response = self.post_artifact_create(
             token_key=self.scenario.user_token.key,
@@ -875,6 +877,23 @@ class ArtifactViewTests(TestCase):
 
         data = self.assertAPIResponseOk(response)
         self.assertEqual(data, expected)
+
+    def test_debusine_artifact_get(self) -> None:
+        artifact, _ = self.playground.create_artifact()
+        debusine = self.get_debusine()
+        result = debusine.artifact_get(artifact.pk)
+        self.assertEqual(result.id, artifact.id)
+        self.assertEqual(result.workspace, artifact.workspace.name)
+        self.assertEqual(
+            result.links["webui_self"], artifact.get_absolute_url()
+        )
+        self.assertEqual(
+            result.links["download_tar_gz"],
+            Link(
+                href=artifact.get_absolute_url_download() + "?archive=tar.gz",
+                type="application/tar+gzip",
+            ),
+        )
 
 
 class UploadFileViewTests(TestCase):
@@ -1836,7 +1855,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Get relations for a non-existing artifact: return 404."""
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 artifact_id = 0
                 response = self.get_relations(
                     artifact_id=artifact_id, token=token
@@ -1852,7 +1871,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Get target relations for a non-existing artifact: return 404."""
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 artifact_id = 0
                 response = self.get_relations(
                     target_artifact_id=artifact_id, token=token
@@ -1898,7 +1917,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 response = self.get_relations(
                     target_artifact_id=self.artifact_target.id, token=token
                 )
@@ -1921,7 +1940,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         worker_token = self.playground.create_worker_token()
         for token in (None, self.scenario.user_token, worker_token):
-            with self.subTest(token=token):
+            with self.subTest(token=repr(token)):
                 response = self.get_relations(
                     artifact_id=self.artifact.id, token=token
                 )

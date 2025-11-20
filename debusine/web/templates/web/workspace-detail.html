@@ -1,7 +1,6 @@
 {% extends "web/_base.html" %}
 {% load debusine %}
 {% block content %}
-    <h1>{{ title }}</h1>
     <h2>Details</h2>
     <table class="table table-hover table-striped" id="workspace-details">
         <tbody>
@@ -37,11 +36,13 @@
                     </td>
                 </tr>
             {% endif %}
-            {% if workspace|has_perm:"can_create_artifacts" %}
+            {% if workspace|has_perm:"can_configure" %}
                 <tr id="workspace-details-configure">
                     <td colspan="2">
                         <a class="btn btn-primary"
                            href="{{ workspace.get_absolute_url_configure }}">Configure</a>
+                        <a class="btn btn-primary"
+                           href="{{ workspace.get_absolute_url_configure_inheritance }}">Configure inheritance</a>
                     </td>
                 </tr>
             {% endif %}

@@ -18,7 +18,7 @@ repos:
       - id: file-contents-sorter
         files: ^\.codespell-ignore
   - repo: https://github.com/asottile/pyupgrade
-    rev: v3.20.0
+    rev: v3.21.0
     hooks:
       - id: pyupgrade
         args:
@@ -35,7 +35,7 @@ repos:
     hooks:
       - id: isort
   - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: 25.1.0
+    rev: 25.9.0
     hooks:
       - id: black
   - repo: https://github.com/djlint/djLint
@@ -53,6 +53,7 @@ repos:
         additional_dependencies:
           - flake8-absolute-import
           - flake8-builtins
+          - flake8-datetime-import==0.1.0
           - flake8-docstrings
           - flake8-logging-format
           - flake8-rst-docstrings
@@ -88,12 +89,12 @@ repos:
           - channels
           - channels_redis
           - cryptography
-          - daphne
           - Django>=4.2,<5.3
           - django-celery-results
           - django-cte
           - django-pglocks
           - django-pgtrigger
+          - django-prometheus
           - djangorestframework
           - email_validator
           - fabric
@@ -104,6 +105,7 @@ repos:
           - lxml
           - packaging
           - paramiko
+          - pgpy
           - prometheus-client
           - psycopg2
           - psutil
@@ -116,7 +118,7 @@ repos:
           - python-magic
           - PyYAML
           - requests
-          - requests-file
+          - requests-file>=3.0.1
           - requests-oauthlib
           - requests-toolbelt
           - responses!=0.25.5
@@ -137,8 +139,10 @@ repos:
           - types-python-dateutil
           - types-PyYAML
           - types-requests
+          # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
+          - standard-imghdr
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: v0.11.0.1
     hooks:
       - id: shellcheck
         # Always pass this as input, since it's sourced by other scripts.

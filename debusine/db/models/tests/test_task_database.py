@@ -40,7 +40,7 @@ class TaskDatabaseTests(TestCase):
         cls.workspace = cls.playground.create_workspace(
             name="test", public=True
         )
-        cls.work_request = cls.playground.create_work_request(
+        cls.work_request = cls.playground.create_worker_task(
             task_name="noop", workspace=cls.workspace
         )
 

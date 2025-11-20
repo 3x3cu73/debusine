@@ -9,26 +9,32 @@
 
 """The collection manager for debian:suite collections."""
 
+import datetime as dt
 import re
 from collections.abc import Generator
-from datetime import datetime
 from typing import Any
 
 from debian.debian_support import Version
 from django.db import IntegrityError
+from django.db.models import QuerySet
 from django.db.models.fields.json import KT
 from django.utils import timezone
+from pgpy import PGPKey
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.asset_utils import ExportablePGPKeyring
+from debusine.assets.models import AssetCategory, KeyPurpose
 from debusine.db.models import (
     Artifact,
+    Asset,
     Collection,
     CollectionItem,
     CollectionItemMatchConstraint,
     User,
     WorkRequest,
 )
+from debusine.db.models.assets import get_public_keys
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -73,6 +79,51 @@ class DebianSuiteManager(CollectionManagerInterface):
             ArtifactCategory.REPOSITORY_INDEX,
         }
     )
+
+    def get_signing_keys(self) -> QuerySet[Asset]:
+        """Return signing keys for this suite."""
+        if self.collection.data.get("signing_keys") is not None:
+            fingerprints = self.collection.data["signing_keys"]
+        else:
+            try:
+                archive = self.collection.parent_collections.get(
+                    category=CollectionCategory.ARCHIVE
+                )
+            except Collection.DoesNotExist:
+                return Asset.objects.none()
+            else:
+                fingerprints = archive.data.get("signing_keys", [])
+        # TODO: This might not be quite right for snapshots; we always just
+        # return the current signing keys.  However, at the moment we only
+        # track the creation time of assets, but we don't track when asset
+        # usage records are created or removed and we don't retain removed
+        # assets; so it's hard to do much better.
+        return Asset.objects.filter(
+            category=AssetCategory.SIGNING_KEY,
+            data__purpose=KeyPurpose.OPENPGP_REPOSITORY,
+            data__fingerprint__in=fingerprints,
+            usage__workspace=self.collection.workspace,
+        )
+
+    def export_signing_keys(self) -> str | None:
+        """Export signing keys for this suite as an ASCII-armored keyring."""
+        signing_keys = self.get_signing_keys()
+        if not signing_keys:
+            return None
+        # PGPy's upstream maintenance status is currently unclear; see e.g.
+        # https://github.com/SecurityInnovation/PGPy/issues/462.  Since it's
+        # pure-Python the risk is relatively low, but it's still possible
+        # that it might be confused into producing misleading keyrings.
+        # Think more carefully before allowing untrusted users to upload
+        # their own signing keys.
+        return str(
+            ExportablePGPKeyring(
+                *(
+                    PGPKey.from_blob(public_key)[0]
+                    for public_key in get_public_keys(signing_keys)
+                )
+            )
+        )
 
     def make_constraints(
         self, item: CollectionItem, source_package_name: str, component: str
@@ -123,7 +174,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
-        created_at: datetime | None = None,
+        created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:
         """Add the artifact into the managed collection."""

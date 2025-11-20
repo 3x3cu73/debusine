@@ -59,7 +59,7 @@ class TestStorePendingState(TransactionTestCase):
     def test_result_states(self) -> None:
         """The task's state can be tracked in the database."""
         with (
-            mock.patch("debusine.project.settings.defaults.test_data_override"),
+            mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(self.app, perform_ping_check=False) as celery_worker,
         ):
             # Schedule a task, but with a lock held so that we get a chance
@@ -101,7 +101,7 @@ class TestStorePendingState(TransactionTestCase):
     def test_result_states_no_arguments(self) -> None:
         """A task with no arguments is tracked correctly in the database."""
         with (
-            mock.patch("debusine.project.settings.defaults.test_data_override"),
+            mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(self.app, perform_ping_check=False) as celery_worker,
         ):
             # Schedule a task, but with a lock held so that we get a chance
@@ -156,7 +156,7 @@ class TestConnectWorker(TransactionTestCase):
             self.patch_anon_nodename(
                 hostname=nodename("celery", gethostname())
             ),
-            mock.patch("debusine.project.settings.defaults.test_data_override"),
+            mock.patch("debusine.django.django_utils.test_data_override"),
             # Set a concurrency that's unlikely to be the actual number of
             # CPUs we have.
             start_worker(
@@ -181,7 +181,7 @@ class TestConnectWorker(TransactionTestCase):
             self.patch_anon_nodename(
                 hostname=nodename("scheduler", gethostname())
             ),
-            mock.patch("debusine.project.settings.defaults.test_data_override"),
+            mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(
                 app, concurrency=1, perform_ping_check=False
             ) as celery_worker,
@@ -202,7 +202,7 @@ class TestConnectWorker(TransactionTestCase):
             self.patch_anon_nodename(
                 hostname=nodename("provisioner", gethostname())
             ),
-            mock.patch("debusine.project.settings.defaults.test_data_override"),
+            mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(
                 app, concurrency=1, perform_ping_check=False
             ) as celery_worker,

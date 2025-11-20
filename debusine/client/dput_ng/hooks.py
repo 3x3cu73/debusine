@@ -81,7 +81,9 @@ def create_workflow(
     try:
         workflow_created = debusine.workflow_create(workflow)
     except Exception as e:
-        raise HookException(str(e)) from e
+        raise HookException(
+            f"Failed to create workflow {workflow_template_name}: {e}"
+        ) from e
     logger.info(
         "Created workflow: %s",
         # TODO: Ideally we wouldn't have to hardcode the URL structure here.
