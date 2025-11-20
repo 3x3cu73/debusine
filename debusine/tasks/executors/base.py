@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """Interface for executor backends."""
+
+import os
 from abc import ABC, abstractmethod
 from enum import StrEnum
 from pathlib import Path, PurePath
@@ -412,6 +414,7 @@ class InstanceInterface(ABC):
         args: list[str],
         *,
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -422,6 +425,7 @@ class InstanceInterface(ABC):
         args: list[str],
         *,
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -450,6 +454,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -460,6 +465,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -469,6 +475,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:

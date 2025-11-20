@@ -10,6 +10,7 @@
 """The incus executor backend."""
 import importlib.resources
 import logging
+import os
 import random
 import string
 import subprocess
@@ -744,6 +745,7 @@ class IncusInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -753,6 +755,7 @@ class IncusInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -761,6 +764,7 @@ class IncusInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
@@ -771,6 +775,13 @@ class IncusInstance(InstanceInterface):
         """
         assert self._instance is not None
         cmd = ["incus", "exec", self._instance]
+
+        if cwd is not None:
+            # --cwd defaults to /root, so interpret relative paths as
+            # relative to that.
+            if not PurePath(cwd).is_absolute():
+                cwd = PurePath("/root", cwd)
+            cmd += ["--cwd", str(cwd)]
 
         if not run_as_root:
             uid = self.create_user()

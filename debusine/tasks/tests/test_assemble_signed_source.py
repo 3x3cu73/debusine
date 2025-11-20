@@ -446,14 +446,7 @@ class AssembleSignedSourceTests(
             self.task._pull_from_executor(source, target)
 
         self.task.executor_instance.run.assert_called_once_with(
-            [
-                "tar",
-                "-C",
-                str(self.task._remote_execute_directory),
-                "-cf",
-                f"{source}.tar",
-                "directory",
-            ],
+            ["tar", "-cf", f"{source}.tar", "directory"],
             run_as_root=False,
             cwd=self.task._remote_execute_directory,
             env=None,
@@ -497,14 +490,7 @@ class AssembleSignedSourceTests(
             source_tar, target_tar
         )
         self.task.executor_instance.run.assert_called_once_with(
-            [
-                "tar",
-                "-C",
-                str(self.task._remote_execute_directory),
-                "--one-top-level",
-                "-xf",
-                f"{target}.tar",
-            ],
+            ["tar", "--one-top-level", "-xf", f"{target}.tar"],
             run_as_root=False,
             cwd=self.task._remote_execute_directory,
             env=None,
@@ -878,36 +864,27 @@ class AssembleSignedSourceTests(
         )
         mock_run_cmd.assert_has_calls(
             [
+                mock.call(["dpkg-source", "-b", "."], remote_source_path),
                 mock.call(
                     [
-                        "sh",
-                        "-c",
-                        f"cd {remote_source_path} && dpkg-source -b .",
-                    ],
-                    local_source_path,
-                ),
-                mock.call(
-                    [
-                        "sh",
-                        "-c",
-                        f"cd {remote_source_path} && "
-                        f"dpkg-genchanges -S -DDistribution=unstable -UCloses "
+                        "dpkg-genchanges",
+                        "-S",
+                        "-DDistribution=unstable",
+                        "-UCloses",
                         f"-O{expected_changes_path}",
                     ],
-                    local_source_path,
+                    remote_source_path,
                 ),
             ]
         )
         self.assertEqual(
             log.output,
             [
-                f"INFO:debusine.tasks:Executing: "
-                f"sh -c 'cd {remote_source_path} && dpkg-source -b .'",
+                "INFO:debusine.tasks:Executing: dpkg-source -b .",
                 "INFO:debusine.tasks:dpkg-source exited with code 0",
                 f"INFO:debusine.tasks:Executing: "
-                f"sh -c 'cd {remote_source_path} && "
                 f"dpkg-genchanges -S -DDistribution=unstable -UCloses "
-                f"-O{expected_changes_path}'",
+                f"-O{expected_changes_path}",
                 "INFO:debusine.tasks:dpkg-genchanges exited with code 0",
             ],
         )

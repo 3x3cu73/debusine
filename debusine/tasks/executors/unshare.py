@@ -291,6 +291,7 @@ class UnshareInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -300,6 +301,7 @@ class UnshareInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -308,6 +310,7 @@ class UnshareInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
@@ -316,6 +319,15 @@ class UnshareInstance(InstanceInterface):
 
         Arguments behave as if passed to `subprocess.run`.
         """
+        if cwd is not None:
+            # TODO: Once we can require environments to have coreutils >=
+            # 2.28 (Debian 10 or newer), we can use `env --chdir` instead.
+            args = [
+                "sh",
+                "-c",
+                f"cd {shlex.quote(str(cwd))} && {shlex.join(args)}",
+            ]
+
         if not run_as_root:
             username = self.non_root_user
             self.create_user()
