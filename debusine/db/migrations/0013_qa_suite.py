@@ -39,19 +39,11 @@ class Migration(migrations.Migration):
         ),
         make_work_request_task_data_field_renamer(
             TaskTypes.WORKFLOW,
-            "qa",
+            {"qa", "debian_pipeline"},
             [("reverse_dependencies_autopkgtest_suite", "qa_suite")],
         ),
         make_workflow_template_task_data_field_renamer(
-            "qa", [("reverse_dependencies_autopkgtest_suite", "qa_suite")]
-        ),
-        make_work_request_task_data_field_renamer(
-            TaskTypes.WORKFLOW,
-            "debian_pipeline",
-            [("reverse_dependencies_autopkgtest_suite", "qa_suite")],
-        ),
-        make_workflow_template_task_data_field_renamer(
-            "debian_pipeline",
+            {"qa", "debian_pipeline"},
             [("reverse_dependencies_autopkgtest_suite", "qa_suite")],
         ),
     ]
