@@ -16,6 +16,10 @@ This builds on the existing :workflow:`sbuild` workflow.
     :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
     representing the source package to test
 
+  * ``suite`` (:ref:`lookup-single`, optional): a :collection:`debian:suite`
+    collection to publish packages to; if set, this may also be used to
+    infer reasonable defaults for other properties of the build
+
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
   * ``codename`` (string, required): the distribution codename on which to
@@ -142,8 +146,6 @@ This builds on the existing :workflow:`sbuild` workflow.
     the upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
 
-  * ``publish_target`` (:ref:`lookup-single`, optional): a
-    :collection:`debian:suite` collection to publish packages to
   * ``publish_replace`` (boolean, defaults to False): if True, replace
     existing similar items, if the target suite allows it
 
@@ -227,8 +229,8 @@ based on its own task data:
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
-* if ``publish_target`` is set, a :workflow:`package_publish` sub-workflow
-  for each source package being published (at least the top-level
+* if ``suite`` is set, a :workflow:`package_publish` sub-workflow for each
+  source package being published (at least the top-level
   ``source_artifact``, but also each assembled signed source package from
   the :workflow:`make_signed_source` sub-workflow if one exists), with task
   data:
@@ -240,7 +242,7 @@ based on its own task data:
     top-level source artifact or
     ``signed-source-{architecture}-{binary_package_name}|`` if publishing an
     assembled signed source package
-  * ``target_suite``: ``{publish_target}``
+  * ``target_suite``: ``{suite}``
   * ``replace``: ``{publish_replace}``
 
 The dependencies between these sub-workflows differ based on the value of

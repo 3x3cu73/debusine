@@ -367,7 +367,7 @@ class DebianPipelineWorkflow(
                     qa_confirmation=qa_confirmation,
                 )
 
-        if self.data.publish_target:
+        if self.data.suite:
             for (
                 upload_source_artifact,
                 upload_binary_artifacts,
@@ -377,7 +377,7 @@ class DebianPipelineWorkflow(
                 self._populate_package_publish(
                     source_artifact=upload_source_artifact,
                     binary_artifacts=upload_binary_artifacts,
-                    target_suite=self.data.publish_target,
+                    target_suite=self.data.suite,
                     replace=self.data.publish_replace,
                     subject=upload_subject,
                     qa_confirmation=qa_confirmation,
