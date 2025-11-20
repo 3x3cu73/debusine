@@ -413,6 +413,7 @@ class IntegrationWorkflowDebianPipelineTests(
 
         template_name = "test-publish"
         template_data = {
+            "suite": f"{suite_name}@{CollectionCategory.SUITE}",
             "vendor": "debian",
             "codename": "trixie",
             "architectures": [self.architecture],
@@ -421,7 +422,6 @@ class IntegrationWorkflowDebianPipelineTests(
             "enable_lintian": False,
             "enable_piuparts": False,
             "enable_blhc": False,
-            "publish_target": f"{suite_name}@{CollectionCategory.SUITE}",
         }
         workflow_template_result = Client.execute_command(
             "workflow-template",

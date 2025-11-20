@@ -515,6 +515,8 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     source_artifact: LookupSingle
 
+    suite: LookupSingle | None = None
+
     vendor: str
     codename: str
 
@@ -574,7 +576,6 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     )
     upload_delayed_days: int | None = None
 
-    publish_target: LookupSingle | None = None
     publish_replace: bool = False
 
     @pydantic.root_validator(allow_reuse=True)

@@ -1880,8 +1880,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "architectures": architectures,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -1994,6 +1994,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "architectures": architectures,
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.UEFI,
@@ -2001,7 +2002,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                     "amd64": ["hello-amd64-signed-template"]
                 },
                 "make_signed_source_key": "ABC123",
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -2300,8 +2300,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "architectures": ["amd64"],
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
                 "publish_replace": True,
             }
         )
@@ -2338,9 +2338,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_autopkgtest": True,
                 "qa_failure_policy": QAFailurePolicy.FAIL,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -2371,9 +2371,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_autopkgtest": True,
                 "qa_failure_policy": QAFailurePolicy.CONFIRM,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -2415,8 +2415,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_confirmation": True,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 

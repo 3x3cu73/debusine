@@ -763,3 +763,52 @@ class MigrationTests(TestCase):
                 self.assertIsNone(
                     OldWorkRequest.objects.get(pk=pre[path].pk).workflow_root_id
                 )
+
+    def test_rename_publish_target_to_suite(self) -> None:
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0025_base_manager_name",
+            migrate_to="0026_rename_publish_target_to_suite",
+            old_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                (TaskTypes.WORKFLOW, "debian_pipeline", {"vendor": "debian"}),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"suite": "bookworm@debian:suite"},
+                ),
+                (TaskTypes.WORKFLOW, "debian_pipeline", {"vendor": "debian"}),
+            ],
+        )
+        self.assert_workflow_template_task_data_renamed(
+            migrate_from="0025_base_manager_name",
+            migrate_to="0026_rename_publish_target_to_suite",
+            old_workflow_templates=[
+                ("foo", {"publish_target": "bookworm@debian:suite"}),
+                (
+                    "debian_pipeline",
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                ("debian_pipeline", {"vendor": "debian"}),
+            ],
+            new_workflow_templates=[
+                ("foo", {"publish_target": "bookworm@debian:suite"}),
+                ("debian_pipeline", {"suite": "bookworm@debian:suite"}),
+                ("debian_pipeline", {"vendor": "debian"}),
+            ],
+        )
