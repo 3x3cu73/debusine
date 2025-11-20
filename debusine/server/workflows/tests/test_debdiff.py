@@ -172,7 +172,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         override_source_artifact: LookupSingle | None = None,
         add_new_binary_artifacts_archs: Iterable[str] | None = None,
         override_binary_artifacts: list[LookupSingle] | None = None,
-        arch_all_host_architecture: str | None = None,
+        arch_all_build_architecture: str | None = None,
         original: str | None = None,
         extra_flags: list[DebDiffFlags] | None = None,
         expect_success: bool = True,
@@ -192,8 +192,8 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
           If None: adds all of them
         :param override_binary_artifacts: if not None: for binary_artifacts
           use this LookupSingle (ignoring add_new_binary_artifacts_archs)
-        :param arch_all_host_architecture: if None: does nothing. Else add
-           "arch_all_host_architecture" in the "task_data"
+        :param arch_all_build_architecture: if None: does nothing. Else add
+           "arch_all_build_architecture" in the "task_data"
         :param original: collection to use as "original". If it's None, use
           self.debian_collection
         :param extra_flags: if not None add "extra_flags" in the task data
@@ -253,8 +253,10 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             "codename": "bookworm",
         }
 
-        if arch_all_host_architecture is not None:
-            task_data["arch_all_host_architecture"] = arch_all_host_architecture
+        if arch_all_build_architecture is not None:
+            task_data["arch_all_build_architecture"] = (
+                arch_all_build_architecture
+            )
 
         if extra_flags is not None:
             task_data["extra_flags"] = extra_flags
@@ -374,7 +376,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             wraps=DebDiffWorkflow.requires_artifact,
         ) as requires_artifact:
             work_request = self.create_debdiff_workflow(
-                arch_all_host_architecture="arm64",
+                arch_all_build_architecture="arm64",
                 extra_flags=[DebDiffFlags.IGNORE_SPACE],
             )
 
@@ -557,7 +559,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def test_populate_new_binary_artifacts_only_all_arch(self) -> None:
         work_request = self.create_debdiff_workflow(
             add_new_binary_artifacts_archs=["all"],
-            arch_all_host_architecture="arm64",
+            arch_all_build_architecture="arm64",
         )
 
         debdiff_work_requests = work_request.children.all()

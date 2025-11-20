@@ -412,8 +412,8 @@ class SbuildWorkflowTests(
         children = list(WorkRequest.objects.filter(parent=wr))
         self.assertEqual(len(children), len(expected_children))
 
-    def test_create_work_request_arch_all_host_architecture(self) -> None:
-        """Test using a non-default `arch_all_host_architecture`."""
+    def test_create_work_request_arch_all_build_architecture(self) -> None:
+        """Test using a non-default `arch_all_build_architecture`."""
         environments = self.playground.create_debian_environments_collection()
         tarballs = {
             arch: self.playground.create_artifact(
@@ -443,7 +443,7 @@ class SbuildWorkflowTests(
                 "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
-                "arch_all_host_architecture": "s390x",
+                "arch_all_build_architecture": "s390x",
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
@@ -887,7 +887,7 @@ class SbuildWorkflowTests(
                     source_artifact=source_artifact.id,
                 ),
                 target_distribution="debian:experimental",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
                 architectures=["all"],
             ),
         )

@@ -874,3 +874,87 @@ class MigrationTests(TestCase):
             ),
             old_workers,
         )
+
+    def test_rename_arch_all_build_architecture(self) -> None:
+        affected_workflows = {
+            "autopkgtest",
+            "blhc",
+            "debdiff",
+            "debian_pipeline",
+            "lintian",
+            "package_upload",
+            "piuparts",
+            "qa",
+            "reverse_dependencies_autopkgtest",
+            "sbuild",
+        }
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0027_rename_worker_static_native_architecture",
+            migrate_to="0028_rename_arch_all_build_architecture",
+            old_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"arch_all_host_architecture": "amd64"},
+                ),
+                *(
+                    (
+                        TaskTypes.WORKFLOW,
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_host_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"arch_all_host_architecture": "amd64"},
+                ),
+                *(
+                    (
+                        TaskTypes.WORKFLOW,
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_build_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+        )
+        self.assert_workflow_template_task_data_renamed(
+            migrate_from="0027_rename_worker_static_native_architecture",
+            migrate_to="0028_rename_arch_all_build_architecture",
+            old_workflow_templates=[
+                ("foo", {"arch_all_host_architecture": "amd64"}),
+                *(
+                    (
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_host_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+            new_workflow_templates=[
+                ("foo", {"arch_all_host_architecture": "amd64"}),
+                *(
+                    (
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_build_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+        )

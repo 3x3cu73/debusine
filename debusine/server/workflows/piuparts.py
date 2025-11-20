@@ -106,10 +106,10 @@ class PiupartsWorkflow(
             )
         )
 
-        # The concrete architecture, or {arch_all_host_architecture} if only
+        # The concrete architecture, or {arch_all_build_architecture} if only
         # Architecture: all binary packages are being checked by this task
         host_architecture = (
-            self.data.arch_all_host_architecture
+            self.data.arch_all_build_architecture
             if architecture == "all"
             else architecture
         )
@@ -226,7 +226,7 @@ class PiupartsWorkflow(
         if architectures == {"all"}:
             # If only Architecture: all binary packages are provided
             # in binary_artifacts, then piuparts will be run once for
-            # arch-all on {arch_all_host_architecture}.
+            # arch-all on {arch_all_build_architecture}.
             pass
         else:
             # piuparts will be run grouping arch-all + arch-any

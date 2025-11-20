@@ -760,7 +760,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     "codename": "sid",
                     "backend": BackendType.UNSHARE,
                     "architectures": [],
-                    "arch_all_host_architecture": "amd64",
+                    "arch_all_build_architecture": "amd64",
                     "debug_level": 0,
                     "extra_repositories": [
                         {
@@ -924,7 +924,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 "codename": "sid",
                 "backend": BackendType.UNSHARE,
                 "architectures": [],
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "debug_level": 0,
                 "extra_repositories": None,
             },
@@ -1049,7 +1049,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 "codename": "sid",
                 "backend": BackendType.UNSHARE,
                 "architectures": [],
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "debug_level": 0,
                 "extra_repositories": None,
             },

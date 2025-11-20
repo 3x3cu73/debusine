@@ -181,7 +181,7 @@ class BlhcWorkflow(
                 input=BlhcInput(artifact=package_build_log_lookup),
                 extra_flags=extra_flags,
                 host_architecture=(
-                    self.data.arch_all_host_architecture
+                    self.data.arch_all_build_architecture
                     if architecture == "all"
                     else architecture
                 ),

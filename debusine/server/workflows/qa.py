@@ -107,7 +107,9 @@ class QAWorkflow(
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
                 architectures=effective_architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 allow_failure=allow_failure,
             )
 
@@ -128,7 +130,9 @@ class QAWorkflow(
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
                 architectures=effective_architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 allow_failure=allow_failure,
             )
 
@@ -146,7 +150,9 @@ class QAWorkflow(
                 codename=self.data.codename,
                 backend=self.data.lintian_backend,
                 architectures=effective_architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 fail_on_severity=self.data.lintian_fail_on_severity,
                 allow_failure=allow_failure,
             )
@@ -166,7 +172,9 @@ class QAWorkflow(
                 architectures=effective_architectures,
                 backend=self.data.piuparts_backend,
                 environment=self.data.piuparts_environment,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 allow_failure=allow_failure,
             )
 
@@ -180,7 +188,9 @@ class QAWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 original=self.data.qa_suite,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 allow_failure=allow_failure,
             )
 
@@ -199,7 +209,9 @@ class QAWorkflow(
                 update_qa_results=self.data.update_qa_results,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 allow_failure=allow_failure,
             )
 
@@ -221,7 +233,7 @@ class QAWorkflow(
         codename: str,
         backend: BackendType,
         architectures: list[str],
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
         """Create work request for autopkgtest workflow."""
@@ -240,7 +252,7 @@ class QAWorkflow(
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
-                arch_all_host_architecture=arch_all_host_architecture,
+                arch_all_build_architecture=arch_all_build_architecture,
                 extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
@@ -270,7 +282,7 @@ class QAWorkflow(
         codename: str,
         backend: BackendType,
         architectures: list[str],
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
         """Create work request for reverse_dependencies_autopkgtest workflow."""
@@ -289,7 +301,7 @@ class QAWorkflow(
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
-                arch_all_host_architecture=arch_all_host_architecture,
+                arch_all_build_architecture=arch_all_build_architecture,
                 extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
@@ -319,7 +331,7 @@ class QAWorkflow(
         codename: str,
         backend: BackendType,
         architectures: list[str],
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         fail_on_severity: LintianFailOnSeverity,
         allow_failure: bool,
     ) -> None:
@@ -339,7 +351,7 @@ class QAWorkflow(
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
-                arch_all_host_architecture=arch_all_host_architecture,
+                arch_all_build_architecture=arch_all_build_architecture,
                 fail_on_severity=fail_on_severity,
             ),
             workflow_data=WorkRequestWorkflowData(
@@ -370,7 +382,7 @@ class QAWorkflow(
         architectures: list[str],
         backend: BackendType,
         environment: LookupSingle | None,
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
         data = PiupartsWorkflowData(
@@ -386,7 +398,7 @@ class QAWorkflow(
             codename=codename,
             architectures=architectures,
             backend=backend,
-            arch_all_host_architecture=arch_all_host_architecture,
+            arch_all_build_architecture=arch_all_build_architecture,
             extra_repositories=self.data.extra_repositories,
         )
         if environment is not None:
@@ -413,7 +425,7 @@ class QAWorkflow(
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         original: LookupSingle,
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
         data = DebDiffWorkflowData(
@@ -422,7 +434,7 @@ class QAWorkflow(
             binary_artifacts=binary_artifacts,
             vendor=vendor,
             codename=codename,
-            arch_all_host_architecture=arch_all_host_architecture,
+            arch_all_build_architecture=arch_all_build_architecture,
         )
 
         wr = self.work_request_ensure_child_workflow(
@@ -455,7 +467,7 @@ class QAWorkflow(
         update_qa_results: bool,
         vendor: str,
         codename: str,
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
         wr = self.work_request_ensure_child_workflow(
@@ -471,7 +483,7 @@ class QAWorkflow(
                 update_qa_results=update_qa_results,
                 vendor=vendor,
                 codename=codename,
-                arch_all_host_architecture=arch_all_host_architecture,
+                arch_all_build_architecture=arch_all_build_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="build log hardening check",

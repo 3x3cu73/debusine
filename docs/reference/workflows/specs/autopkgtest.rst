@@ -44,7 +44,7 @@ architectures.
   * ``extra_repositories`` (optional): see :task:`Autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``include_tests``, ``exclude_tests``, ``debug_level``,
@@ -59,7 +59,7 @@ The workflow computes dynamic metadata as:
 Tests will be run on the intersection of the provided list of architectures
 (if any) and the architectures provided in ``binary_artifacts``.  If only
 ``Architecture: all`` binary packages are provided in ``binary_artifacts``,
-then tests are run on ``{arch_all_host_architecture}``.
+then tests are run on ``{arch_all_build_architecture}``.
 
 The workflow creates an :task:`Autopkgtest` for each concrete architecture,
 with task data:

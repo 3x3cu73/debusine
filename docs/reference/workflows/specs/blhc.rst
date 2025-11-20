@@ -43,7 +43,7 @@ A single :task:`Blhc` is scheduled for each artifact.
   * ``codename`` (string, required): the distribution codename, used to
     build ``environment`` for :task:`Blhc`
 
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for binary packages with
     ``Architecture: all``.
 

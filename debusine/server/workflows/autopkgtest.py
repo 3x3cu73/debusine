@@ -70,12 +70,12 @@ class AutopkgtestWorkflow(
             raise WorkflowValidationError(str(e)) from e
 
         # If the input only contains architecture-independent binary
-        # packages, then run tests on {arch_all_host_architecture}.  If it
+        # packages, then run tests on {arch_all_build_architecture}.  If it
         # contains a mix of architecture-independent and
         # architecture-dependent binary packages, then running tests on any
         # of the concrete architectures will do.
         if architectures == {"all"}:
-            architectures = {self.data.arch_all_host_architecture}
+            architectures = {self.data.arch_all_build_architecture}
         architectures.discard("all")
 
         if self.data.architectures:

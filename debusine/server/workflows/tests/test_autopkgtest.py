@@ -326,14 +326,14 @@ class AutopkgtestWorkflowTests(
 
         self.assertEqual(w.architectures, {"amd64"})
 
-    def test_architectures_arch_indep_only_arch_all_host_architecture(
+    def test_architectures_arch_indep_only_arch_all_build_architecture(
         self,
     ) -> None:
-        """Workflow honours `arch_all_host_architecture`."""
+        """Workflow honours `arch_all_build_architecture`."""
         w = self.create_autopkgtest_workflow(
             extra_task_data={
                 "binary_artifacts": ["internal@collections/name:build-all"],
-                "arch_all_host_architecture": "s390x",
+                "arch_all_build_architecture": "s390x",
             },
             validate=False,
         )

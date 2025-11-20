@@ -147,7 +147,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             self._populate_source_artifact_debdiff(
                 original=original_source_lookup,
                 new=self.data.source_artifact,
-                host_architecture=self.data.arch_all_host_architecture,
+                host_architecture=self.data.arch_all_build_architecture,
                 environment=environment,
                 extra_flags=self.data.extra_flags,
             )
@@ -199,7 +199,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
 
         if original_relevants and new_relevants:
             host_arch = (
-                self.data.arch_all_host_architecture
+                self.data.arch_all_build_architecture
                 if architecture == "all"
                 else architecture
             )

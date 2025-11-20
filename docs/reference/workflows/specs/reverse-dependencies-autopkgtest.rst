@@ -49,7 +49,7 @@ package in a suite.
   * ``extra_repositories`` (optional): see :task:`Autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only consider
     reverse-dependencies on any of these architecture names
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
   * ``packages_allowlist`` (list of strings, optional): restrict tests to
     packages from this list
@@ -90,7 +90,7 @@ task data as follows:
   other binary packages used to satisfy dependencies of tests)
 * ``qa_suite``, ``reference_qa_results``, ``update_qa_results``, ``vendor``,
   ``codename``, ``backend``, ``architectures``,
-  ``arch_all_host_architecture``, ``debug_level``: copied from workflow task
+  ``arch_all_build_architecture``, ``debug_level``: copied from workflow task
   data parameters of the same names
 
 Any of the lookups in ``binary_artifacts`` or ``context_artifacts`` may
