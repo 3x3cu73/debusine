@@ -76,7 +76,7 @@ class ServiceStatusViewTests(TestCase):
         # 1 connected amd64 worker
         worker_amd64_1 = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             }
         )
@@ -85,13 +85,13 @@ class ServiceStatusViewTests(TestCase):
         # 2 arm64 workers, 1 connected
         self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         ).mark_connected()
         self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         )

@@ -1,0 +1,1 @@
+Rename ``system:host_architecture`` to ``system:native_architecture`` in worker metadata.

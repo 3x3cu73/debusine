@@ -115,7 +115,7 @@ class WorkerStatusTests(TestCase):
         worker = self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             },
         )
@@ -285,14 +285,14 @@ class WorkerStatusTests(TestCase):
         """Workers are not counted if they are disabled."""
         self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch1",
+                "system:native_architecture": "arch1",
                 "system:architectures": ["arch1", "arch2"],
             }
         )
 
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch3",
+                "system:native_architecture": "arch3",
                 "system:architectures": ["arch3"],
             }
         )
@@ -308,7 +308,7 @@ class WorkerStatusTests(TestCase):
         """Registered and connected workers are counted."""
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch1",
+                "system:native_architecture": "arch1",
                 "system:architectures": ["arch1", "arch2"],
             }
         )
@@ -316,7 +316,7 @@ class WorkerStatusTests(TestCase):
 
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch3",
+                "system:native_architecture": "arch3",
                 "system:architectures": ["arch3"],
             }
         )
@@ -364,7 +364,7 @@ class WorkerStatusTests(TestCase):
         """Assigned RUNNING tasks count as a busy worker."""
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch1",
+                "system:native_architecture": "arch1",
                 "system:architectures": ["arch1", "arch2"],
             }
         )
@@ -391,7 +391,7 @@ class WorkerStatusTests(TestCase):
         """Assigned PENDING tasks count as a busy worker."""
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch1",
+                "system:native_architecture": "arch1",
                 "system:architectures": ["arch1", "arch2"],
             }
         )
@@ -418,14 +418,14 @@ class WorkerStatusTests(TestCase):
         """Connected workers without assigned tasks are idle."""
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch1",
+                "system:native_architecture": "arch1",
                 "system:architectures": ["arch1"],
             }
         )
         worker.mark_connected()
         worker = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arch2",
+                "system:native_architecture": "arch2",
                 "system:architectures": ["arch2"],
             }
         )
@@ -469,7 +469,7 @@ class WorkerStatusTests(TestCase):
             cm.output,
             [
                 "WARNING:debusine.server.status:Worker computer-lan missing "
-                "system:host_architecture"
+                "system:native_architecture"
             ],
         )
 
@@ -498,7 +498,7 @@ class WorkerStatusTests(TestCase):
         # Create three connected workers
         worker_amd64_1 = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             }
         )
@@ -506,7 +506,7 @@ class WorkerStatusTests(TestCase):
 
         worker_arm64_1 = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         )
@@ -514,7 +514,7 @@ class WorkerStatusTests(TestCase):
 
         worker_arm64_2 = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         )
@@ -524,7 +524,7 @@ class WorkerStatusTests(TestCase):
         # worker in the count for arm64)
         self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         )

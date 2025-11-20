@@ -2301,8 +2301,12 @@ class WorkRequest(models.Model):
                 )
 
         if worker is not None:
-            task.worker_native_architecture = worker.metadata().get(
-                "system:host_architecture"
+            worker_metadata = worker.metadata()
+            # TODO: Drop system:host_architecture fallback once all workers
+            # have been updated.
+            task.worker_native_architecture = worker_metadata.get(
+                "system:native_architecture",
+                worker_metadata.get("system:host_architecture"),
             )
 
         return task

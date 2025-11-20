@@ -2534,7 +2534,7 @@ class WorkRequestTests(TestCase):
         """get_task() sets worker_native_architecture if it has a worker."""
         wr = self.playground.create_worker_task(task_name="noop")
         worker = self.playground.create_worker(
-            extra_dynamic_metadata={"system:host_architecture": "i386"}
+            extra_dynamic_metadata={"system:native_architecture": "i386"}
         )
 
         task = wr.get_task(worker=worker)

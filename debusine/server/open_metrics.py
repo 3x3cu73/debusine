@@ -30,7 +30,7 @@ from django.db.models import (
     Sum,
 )
 from django.db.models.expressions import Combinable
-from django.db.models.functions import Extract
+from django.db.models.functions import Coalesce, Extract
 from django.utils import timezone
 from prometheus_client.core import (
     GaugeMetricFamily,
@@ -394,24 +394,36 @@ class DebusineCollector(Collector):
             "worker_pool",
             "native_architecture",
         ]
+        # TODO: Drop system:host_architecture fallback once all workers have
+        # been updated.
+        workers = Worker.objects.annotate(
+            static_native_architecture=Coalesce(
+                "static_metadata__system:native_architecture",
+                "static_metadata__system:host_architecture",
+            ),
+            dynamic_native_architecture=Coalesce(
+                "dynamic_metadata__system:native_architecture",
+                "dynamic_metadata__system:host_architecture",
+            ),
+        )
         architectures: set[str] = set()
         native_architectures: set[str] = set()
         for archs, native_arch in (
-            Worker.objects.values_list(
+            workers.values_list(
                 "static_metadata__system:architectures",
-                "static_metadata__system:host_architecture",
+                "static_native_architecture",
             )
             .distinct(
                 "static_metadata__system:architectures",
-                "static_metadata__system:host_architecture",
+                "static_native_architecture",
             )
             .union(
-                Worker.objects.values_list(
+                workers.values_list(
                     "dynamic_metadata__system:architectures",
-                    "dynamic_metadata__system:host_architecture",
+                    "dynamic_native_architecture",
                 ).distinct(
                     "dynamic_metadata__system:architectures",
-                    "dynamic_metadata__system:host_architecture",
+                    "dynamic_native_architecture",
                 )
             )
         ):
@@ -427,11 +439,11 @@ class DebusineCollector(Collector):
         gauge = ZeroGauge(name, description, labels=labels)
 
         for stat in (
-            Worker.objects.values(
+            workers.values(
                 "worker_type",
                 "worker_pool__name",
-                "static_metadata__system:host_architecture",
-                "dynamic_metadata__system:host_architecture",
+                "static_native_architecture",
+                "dynamic_native_architecture",
                 "static_metadata__system:architectures",
                 "dynamic_metadata__system:architectures",
             )
@@ -456,8 +468,8 @@ class DebusineCollector(Collector):
                 str(int(stat["busy"])),
                 stat["worker_type"],
                 stat["worker_pool__name"] or "",
-                stat["static_metadata__system:host_architecture"]
-                or stat["dynamic_metadata__system:host_architecture"]
+                stat["static_native_architecture"]
+                or stat["dynamic_native_architecture"]
                 or "",
             ]
             stat_archs = (

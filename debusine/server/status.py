@@ -273,7 +273,7 @@ class WorkerStatus:
         dict[str, WorkerSummary]
     ):
         """
-        Return number of connected external workers by system:host_architecture.
+        Return number of connected external workers by native architecture.
 
         The same worker might be able to execute tasks for multiple
         architectures, but this only returns the worker's native
@@ -285,10 +285,16 @@ class WorkerStatus:
             token__enabled=True,
             worker_type=WorkerType.EXTERNAL,
         ):
-            arch = worker.metadata().get("system:host_architecture")
+            worker_metadata = worker.metadata()
+            # TODO: Drop system:host_architecture fallback once all workers
+            # have been updated.
+            arch = worker_metadata.get(
+                "system:native_architecture",
+                worker_metadata.get("system:host_architecture"),
+            )
             if not arch:
                 log.warning(
-                    "Worker %s missing system:host_architecture", worker.name
+                    "Worker %s missing system:native_architecture", worker.name
                 )
                 continue
             result[arch].registered += 1

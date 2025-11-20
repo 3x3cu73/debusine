@@ -164,7 +164,7 @@ class SchedulerTestCase(PlaygroundTestCase):
         worker.set_dynamic_metadata(
             {
                 "system:worker_type": worker_type,
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64"],
                 "sbuild:version": Sbuild.TASK_VERSION,
                 "sbuild:available": True,
@@ -754,7 +754,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         """schedule_for_worker() uses worker arch to compute dynamic data."""
         self.worker.dynamic_metadata.update(
             {
-                "system:host_architecture": "i386",
+                "system:native_architecture": "i386",
                 "system:architectures": ["amd64", "i386"],
                 "lintian:version": Lintian.TASK_VERSION,
             }

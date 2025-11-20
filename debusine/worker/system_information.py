@@ -69,11 +69,11 @@ def system_metadata(worker_type: WorkerType) -> dict[str, Any]:
         "system:total_physical_memory": total_physical_memory(),
         "system:worker_type": worker_type,
     }
-    if host_arch := native_architecture():
+    if native_arch := native_architecture():
         metadata.update(
             {
-                "system:host_architecture": host_arch,
-                "system:architectures": [host_arch],
+                "system:native_architecture": native_arch,
+                "system:architectures": [native_arch],
             }
         )
 

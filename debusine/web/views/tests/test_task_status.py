@@ -57,7 +57,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             },
         ).mark_connected()
@@ -74,7 +74,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         worker = self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             },
         )

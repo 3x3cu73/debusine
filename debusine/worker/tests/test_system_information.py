@@ -120,7 +120,7 @@ class TestSystemInformation(TestCase):
             system_information.kernel_supported_architectures(), architectures
         )
 
-    def test_system_metadata_without_host_kernel_supported_architectures(
+    def test_system_metadata_without_native_kernel_supported_architectures(
         self,
     ) -> None:
         """
@@ -145,7 +145,7 @@ class TestSystemInformation(TestCase):
         architecture_mocked.assert_called()
         kernel_supported_architectures_mocked.assert_called()
 
-        self.assertNotIn("system:host_architecture", metadata)
+        self.assertNotIn("system:native_architecture", metadata)
         self.assertNotIn("system:architectures", metadata)
 
     def test_system_metadata_architectures_same_as_native_architecture(
@@ -171,7 +171,7 @@ class TestSystemInformation(TestCase):
                     "system:cpu_count": cpu_count,
                     "system:total_physical_memory": total_physical_memory,
                     "system:worker_type": WorkerType.EXTERNAL,
-                    "system:host_architecture": native_architecture,
+                    "system:native_architecture": native_architecture,
                     "system:architectures": [native_architecture],
                 },
             )
@@ -189,7 +189,7 @@ class TestSystemInformation(TestCase):
             self.assertDictContainsAll(
                 system_information.system_metadata(WorkerType.EXTERNAL),
                 {
-                    "system:host_architecture": native_architecture,
+                    "system:native_architecture": native_architecture,
                     "system:architectures": kernel_supported_architectures,
                 },
             )
@@ -211,7 +211,7 @@ class TestSystemInformation(TestCase):
                 "system:cpu_count": cpu_count,
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.CELERY,
-                "system:host_architecture": native_architecture,
+                "system:native_architecture": native_architecture,
             },
         )
 
@@ -232,6 +232,6 @@ class TestSystemInformation(TestCase):
                 "system:cpu_count": cpu_count,
                 "system:total_physical_memory": total_physical_memory,
                 "system:worker_type": WorkerType.SIGNING,
-                "system:host_architecture": native_architecture,
+                "system:native_architecture": native_architecture,
             },
         )
