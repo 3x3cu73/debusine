@@ -124,6 +124,7 @@ class Push(DebusineCommand, group="task-config"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "--workdir",
             type=Path,

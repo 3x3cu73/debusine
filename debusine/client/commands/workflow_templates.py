@@ -11,12 +11,14 @@
 
 import abc
 import argparse
+import logging
 from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
 
 import rich
 import rich.json
+import rich.markup
 from rich.table import Table
 
 from debusine.client.commands.base import (
@@ -27,6 +29,8 @@ from debusine.client.commands.base import (
 )
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
 from debusine.utils.input import YamlEditor
+
+log = logging.getLogger("debusine")
 
 
 class WorkflowTemplateCommand(
@@ -284,5 +288,11 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
                 instance = self.debusine.workflow_template_update(
                     self.workspace, instance
                 )
+        else:
+            self.feedback(
+                f"Workflow template [i]{rich.markup.escape(instance.name)}[/i]"
+                " is left unchanged.",
+                highlight=False,
+            )
 
         self.show(instance)

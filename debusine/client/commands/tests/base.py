@@ -35,6 +35,7 @@ class BaseCliTests(base.BaseCliTests):
         kwargs.setdefault("scope", None)
         kwargs.setdefault("silent", False)
         kwargs.setdefault("debug", False)
+        kwargs.setdefault("yaml", False)
         if "config_file" not in kwargs:  # pragma: no cover
             kwargs["config_file"] = self.create_config_file()
 

@@ -525,12 +525,15 @@ class EditTests(BaseCliTests):
         ):
             stderr, stdout = self.capture_output(command.run)
 
-        self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         if unchanged:
             update.assert_not_called()
+            self.assertEqual(
+                stdout, "Workflow template sample is left unchanged.\n"
+            )
         else:
             update.assert_called_once_with("workspace", self.edited)
+            self.assertEqual(stdout, "")
         show.assert_called_once_with(self.edited)
 
     def test_edit_unchanged(self) -> None:
