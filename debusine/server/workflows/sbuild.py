@@ -128,7 +128,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         """
         # TODO (#358): possibly support XS-Build-Indep-Architecture
         return (
-            self.data.arch_all_host_architecture
+            self.data.arch_all_build_architecture
             if architecture == "all"
             else architecture
         )

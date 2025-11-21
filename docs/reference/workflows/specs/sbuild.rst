@@ -21,7 +21,7 @@ requests to build it for a set of architectures.
   * ``backend`` (optional string): see :task:`PackageBuild`
   * ``architectures`` (required list of strings): list of architectures to
     build. It can include ``all`` to build a binary for ``Architecture: all``
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to build ``Architecture: all`` packages
   * ``extra_repositories`` (optional, default unset): enable extra APT
     repositories, see :task:`PackageBuild`.
@@ -48,7 +48,7 @@ The workflow computes dynamic metadata as:
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field
 of the source package. Architecture ``all`` packages are built on
-``arch_all_host_architecture``.
+``arch_all_build_architecture``.
 
 The ``extra_repositories`` are copied from the workflow task, and
 extended with overlay repositories (e.g. ``experimental``) if

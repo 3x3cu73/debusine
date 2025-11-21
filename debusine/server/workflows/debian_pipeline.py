@@ -195,7 +195,9 @@ class DebianPipelineWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 architectures=effective_architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 qa_suite=self.data.qa_suite,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
@@ -401,7 +403,9 @@ class DebianPipelineWorkflow(
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 environment_variant=environment_variant,
                 signing_template_names=signing_template_names,
                 extra_repositories=self.data.extra_repositories,
@@ -424,7 +428,7 @@ class DebianPipelineWorkflow(
         vendor: str,
         codename: str,
         architectures: list[str],
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
         qa_suite: LookupSingle | None,
         reference_qa_results: LookupSingle | None = None,
         enable_regression_tracking: bool = False,
@@ -453,7 +457,7 @@ class DebianPipelineWorkflow(
             vendor=vendor,
             codename=codename,
             architectures=architectures,
-            arch_all_host_architecture=arch_all_host_architecture,
+            arch_all_build_architecture=arch_all_build_architecture,
             extra_repositories=self.data.extra_repositories,
             qa_suite=qa_suite,
             reference_qa_results=reference_qa_results,
@@ -635,7 +639,9 @@ class DebianPipelineWorkflow(
                 delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"package upload ({subject})",

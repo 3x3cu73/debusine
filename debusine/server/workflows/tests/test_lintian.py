@@ -633,10 +633,10 @@ class LintianWorkflowTests(
         )
 
     @preserve_task_registry()
-    def test_populate_without_architectures_arch_all_host_architecture(
+    def test_populate_without_architectures_arch_all_build_architecture(
         self,
     ) -> None:
-        """Workflow honours `arch_all_host_architecture`."""
+        """Workflow honours `arch_all_build_architecture`."""
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 "hello", "1.0.0", "hello", "1.0.0", "all"
@@ -649,7 +649,7 @@ class LintianWorkflowTests(
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="s390x",
+                arch_all_build_architecture="s390x",
             ),
             architectures=("all",),
         )
@@ -681,7 +681,7 @@ class LintianWorkflowTests(
         )
 
     @preserve_task_registry()
-    def test_populate_mixed_without_arch_all_host_architecture(self) -> None:
+    def test_populate_mixed_without_arch_all_build_architecture(self) -> None:
         """Mixed all/any binaries but without the usual arch-all arch."""
         binary_artifacts = {
             "all": self.playground.create_minimal_binary_package_artifact(
@@ -700,7 +700,7 @@ class LintianWorkflowTests(
                 ),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
             ),
             architectures=("all", "i386"),
         )
@@ -739,7 +739,9 @@ class LintianWorkflowTests(
         )
 
     @preserve_task_registry()
-    def test_populate_arch_dep_without_arch_all_host_architecture(self) -> None:
+    def test_populate_arch_dep_without_arch_all_build_architecture(
+        self,
+    ) -> None:
         """``Architecture: any`` binaries without the usual arch-all arch."""
         binary_artifacts = {
             "i386": self.playground.create_minimal_binary_package_artifact(
@@ -758,7 +760,7 @@ class LintianWorkflowTests(
                 ),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
             ),
             architectures=("i386", "s390x"),
         )
@@ -849,7 +851,7 @@ class LintianWorkflowTests(
                 ),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
                 output=LintianOutput(binary_any_analysis=False),
             ),
             architectures=("all", "amd64", "i386"),

@@ -37,7 +37,7 @@ This builds on the existing :workflow:`sbuild` workflow.
     architecture names or ``all``): if set, do not run on any of these
     architecture names; this field is intended to be provided via
     :ref:`task-configuration`
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``signing_template_names`` (dictionary, optional): mapping from
@@ -169,7 +169,7 @@ based on its own task data:
   * ``target_distribution``: ``{vendor}:{codename}``
   * ``backend``: ``{sbuild_backend}``
   * ``architectures``: the effective set of architectures
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``, if set
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``, if set
   * ``environment_variant``: ``{sbuild_environment_variant}``, if set
   * ``signing_template_names``: ``{signing_template_names}``, if set
 
@@ -226,7 +226,7 @@ based on its own task data:
   * ``target``: ``{upload_target}``
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
 * if ``suite`` is set, a :workflow:`package_publish` sub-workflow for each

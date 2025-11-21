@@ -125,15 +125,15 @@ class LintianWorkflow(
         source_all_analysis_architecture: str | None = None
         if "all" in architectures:
             source_all_analysis_architecture = "all"
-        elif self.data.arch_all_host_architecture in architectures:
+        elif self.data.arch_all_build_architecture in architectures:
             source_all_analysis_architecture = (
-                self.data.arch_all_host_architecture
+                self.data.arch_all_build_architecture
             )
         elif architectures:
             # Alphabetical sorting doesn't necessarily produce good results
             # here, but this is already a last-ditch fallback case so we
             # don't worry about it too much.  If it turns out to be wrong,
-            # it's probably best to just set `arch_all_host_architecture`.
+            # it's probably best to just set `arch_all_build_architecture`.
             source_all_analysis_architecture = sorted(architectures)[0]
 
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
@@ -167,7 +167,7 @@ class LintianWorkflow(
                 binary_artifacts=filtered_binary_artifacts,
                 output=output,
                 host_architecture=(
-                    self.data.arch_all_host_architecture
+                    self.data.arch_all_build_architecture
                     if arch == "all"
                     else arch
                 ),

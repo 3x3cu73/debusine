@@ -518,7 +518,7 @@ class PiupartsWorkflowTests(
 
         # If only Architecture: all binary packages are provided
         # in binary_artifacts, then piuparts will be run once for
-        # arch-all on {arch_all_host_architecture}.
+        # arch-all on {arch_all_build_architecture}.
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={

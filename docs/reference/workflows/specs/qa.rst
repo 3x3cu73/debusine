@@ -56,7 +56,7 @@ Workflow ``qa``
     architecture names or ``all``): if set, do not run on any of these
     architecture names; this field is intended to be provided via
     :ref:`task-configuration`
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``qa_suite`` (:ref:`lookup-single`, required if
@@ -145,7 +145,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``
   * ``architectures``: the effective set of architectures
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``
 
 * if ``enable_reverse_dependencies_autopkgtest`` is set, a
   :workflow:`reverse_dependencies_autopkgtest` sub-workflow, with task data:
@@ -159,7 +159,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``
   * ``architectures``: the effective set of architectures
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``
 
 * if ``enable_lintian`` is set, a :workflow:`lintian` sub-workflow, with
   task data:
@@ -172,7 +172,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{lintian_backend}``
   * ``architectures``: the effective set of architectures
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``
   * ``fail_on_severity``: ``{lintian_fail_on_severity}``
 
 * if ``enable_piuparts`` is set, a :workflow:`piuparts` sub-workflow, with
@@ -185,7 +185,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{piuparts_backend}``
   * ``architectures``: the effective set of architectures
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``
 
 .. todo::
 

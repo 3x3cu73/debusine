@@ -341,7 +341,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             autopkgtest.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -408,7 +408,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             lintian.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -461,7 +461,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             piuparts.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -669,7 +669,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "codename": "bookworm",
                 "backend": BackendType.AUTO,
                 "architectures": ["amd64"],
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "extra_repositories": None,
             },
         )
@@ -799,7 +799,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             autopkgtest.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -867,7 +867,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 "codename": "bookworm",
                 "backend": BackendType.AUTO,
                 "architectures": ["amd64"],
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "extra_repositories": None,
             },
         )
@@ -916,7 +916,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             lintian.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -970,7 +970,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             piuparts.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -1006,7 +1006,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             blhc.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "codename": "bookworm",
                 "enable_regression_tracking": False,
                 "package_build_logs": [
@@ -1318,7 +1318,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             autopkgtest.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [f"{binary_artifact_i386.id}@artifacts"],
@@ -1371,7 +1371,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             autopkgtest.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [f"{binary_artifact_amd.id}@artifacts"],
@@ -1507,7 +1507,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             debdiff_workflow.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "codename": "bookworm",
                 "original": "trixie@debian:suite",

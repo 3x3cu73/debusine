@@ -261,7 +261,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             sbuild.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -337,7 +337,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             sbuild.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["all", "amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -364,7 +364,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["all", "amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -428,7 +428,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -487,7 +487,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -546,7 +546,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -613,7 +613,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             qa.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -683,7 +683,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -973,7 +973,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             sbuild.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -1258,7 +1258,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1393,7 +1393,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload_source.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1485,7 +1485,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload_signed_amd64.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1648,7 +1648,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [],
                 "codename": "trixie",
                 "delayed_days": None,
@@ -1696,7 +1696,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",

@@ -24,8 +24,8 @@ This can be handled through ``architectures_allowlist`` and
 ``architectures_denylist`` options on the ``debian-pipeline`` workflow
 and the task-configuration mechanism.
 
-Host architecture for arch-all builds
--------------------------------------
+Build architecture for arch-all builds
+--------------------------------------
 
 We want to be able to control the architecture of the worker used to build
 ``Architecture: all`` packages. Currently, amd64 is hardcoded.
@@ -39,7 +39,7 @@ architecture of our choice in ``host_architecture`` and set
 ``build_components`` to ``all``.
 
 Thus it's at the level of the debian-pipeline and sbuild workflows that we
-need a new ``arch_all_host_architecture`` field.
+need a new ``arch_all_build_architecture`` field.
 
 Control the build backend and the associated build environment
 --------------------------------------------------------------
