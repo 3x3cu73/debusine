@@ -9,19 +9,17 @@
 
 """debusine Web forms."""
 import datetime as dt
-import functools
 import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
+from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast, override
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.forms import (
-    BaseForm,
     BaseFormSet,
     BooleanField,
     CharField,
@@ -40,6 +38,7 @@ from django.forms import (
     Textarea,
     formset_factory,
 )
+from django.forms.fields import InvalidJSONInput, JSONString
 
 try:
     import pydantic.v1 as pydantic
@@ -49,7 +48,13 @@ except ImportError:
 import yaml
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import BareDataCategory, TaskTypes
+from debusine.artifacts.models import (
+    BareDataCategory,
+    CollectionCategory,
+    SINGLETON_COLLECTION_CATEGORIES,
+    TaskTypes,
+)
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -242,51 +247,92 @@ class WorkspaceChoiceField(ModelChoiceFieldBase[Workspace]):
         return obj.name
 
 
-class YamlMixin:
-    """
-    Mixin that handles fields and validate/convert from YAML to a dict.
+class YAMLField(CharField):
+    """Edit structured data, such as a JSONField, as YAML."""
 
-    Usage:
-    In the class inheriting from YamlMixin:
+    # Note: this is mostly copied from django.forms.fields.JSONField
 
-    yaml_fields = ["task_data", "some_other_field"]
-    """
+    default_error_messages = {
+        "invalid": "Enter valid YAML data.",
+    }
+    widget = Textarea
+    dump_kwargs: dict[str, Any] = {
+        "allow_unicode": True,
+        "explicit_end": False,
+        "explicit_start": False,
+        "sort_keys": False,
+    }
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """For each self.yaml_fields: create the CharField."""
-        super().__init__(*args, **kwargs)
+    @override
+    def __init__(
+        self,
+        encoder: Any = None,  # noqa: U100
+        decoder: Any = None,  # noqa: U100
+        **kwargs: Any,
+    ) -> None:
+        if kwargs.get("empty_value") in (dict, list):
+            kwargs["empty_value"] = kwargs["empty_value"]()
+        super().__init__(**kwargs)
+        encoder  # fake usage for Vulture
+        decoder  # fake usage for Vulture
 
-        assert isinstance(self, BaseForm)
-        assert hasattr(self, "yaml_fields")
-        for name in self.yaml_fields:
-            self.fields[name] = CharField(
-                widget=Textarea,
-                required=False,
-                # This might need to change if it's possible to edit
-                # a form loading data from the database.
-                initial="",
-            )
-
-            self.__setattr__(
-                f"clean_{name}", functools.partial(self._clean_data_yaml, name)
-            )
-
-    def _clean_data_yaml(self, field_name: str) -> Any:
-        """Return object representing the YAML input."""
-        data_yaml = cast(BaseForm, self).cleaned_data[field_name]
-
+    @override
+    def to_python(self, value: Any) -> Any:
+        if self.disabled:
+            return value
+        if value in self.empty_values:
+            return self.empty_value
+        elif isinstance(value, (list, dict, int, float, JSONString)):
+            return value
         try:
-            task_data = yaml.safe_load(data_yaml)
-        except yaml.YAMLError as exc:
-            raise ValidationError(f"Invalid YAML: {exc}")
+            converted = yaml.safe_load(value)
+        except yaml.YAMLError:
+            raise ValidationError(
+                self.error_messages["invalid"],
+                code="invalid",
+                params={"value": value},
+            )
+        if isinstance(converted, str):
+            return JSONString(converted)
+        else:
+            return converted
 
-        return {} if task_data is None else task_data
+    @override
+    def bound_data(self, data: Any, initial: Any) -> Any:
+        if self.disabled:
+            return initial
+        if data is None:
+            return None
+        try:
+            return yaml.safe_load(data)
+        except yaml.YAMLError:
+            return InvalidJSONInput(data)
+
+    @override
+    def prepare_value(self, value: Any) -> str:
+        if isinstance(value, InvalidJSONInput):
+            return value
+        if value in ("", None):
+            value = self.empty_value
+        res = yaml.safe_dump(value, **self.dump_kwargs)
+        assert isinstance(res, str)
+        return res
+
+    @override
+    def has_changed(self, initial: Any, data: Any) -> bool:
+        if super().has_changed(initial, data):
+            return True
+        # For purposes of seeing whether something has changed, True isn't the
+        # same as 1 and the order of keys doesn't matter.
+        return yaml.safe_dump(initial, sort_keys=True) != yaml.safe_dump(
+            self.to_python(data), sort_keys=True
+        )
 
 
-class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
+class WorkRequestForm(BootstrapMixin, ModelFormBase[WorkRequest]):
     """Form for creating a Work Request."""
 
-    yaml_fields = ["task_data"]
+    task_data = YAMLField(empty_value=dict, required=False)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize WorkRequestForm."""
@@ -360,7 +406,7 @@ class MultipleFileField(FileField):
         return [single_file_clean(file, initial) for file in data]
 
 
-class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
+class ArtifactForm(BootstrapMixin, ModelFormBase[Artifact]):
     """Form for creating artifacts."""
 
     # Deliberately incompatible with BaseForm.files.
@@ -370,14 +416,15 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         min_value=0, initial=None, required=False
     )
 
-    yaml_fields = ["data"]
-
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize object."""
         self.user = kwargs.pop("user")
         self.workspace = kwargs.pop("workspace")
 
         super().__init__(*args, **kwargs)
+
+        # Avoid conflicting with Form.data
+        self.fields["data"] = YAMLField(required=False, empty_value=dict)
 
         assert isinstance(self.fields["category"], ChoiceField)
         self.fields["category"].choices = [
@@ -747,3 +794,139 @@ class TaskConfigurationInspectorForm(BootstrapMixin, Form):
             if context is not None:
                 context_choices.append((context, context))
         cast(ChoiceField, self.fields["context"]).choices = context_choices
+
+
+class CollectionFormBase(BootstrapMixin, ModelFormBase[Collection]):
+    """Common functions for collection forms."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize object."""
+        super().__init__(*args, **kwargs)
+        # Add measurement unit to interval fields
+        for field_name in (
+            "full_history_retention_period",
+            "metadata_only_retention_period",
+        ):
+            if field := self.fields.get(field_name):
+                field.help_text = field.help_text + " (in days)"
+
+    def check_name(
+        self,
+        workspace: Workspace,
+        name: str,
+        category: CollectionCategory,
+        instance: Collection | None = None,
+    ) -> None:
+        """Check that the name field matches collection constraints."""
+        conflicts = Collection.objects.filter(
+            name=name, workspace=workspace, category=category
+        )
+        if instance is not None:
+            conflicts = conflicts.exclude(pk=instance.pk)
+        if conflicts.exists():
+            self.add_error(
+                "name",
+                f"A collection called {name}@{category}"
+                f" already exists in workspace {workspace}",
+            )
+
+        if category in SINGLETON_COLLECTION_CATEGORIES and name != "_":
+            self.add_error(
+                "name", 'A singleton collection needs to be named "_"'
+            )
+        if category not in SINGLETON_COLLECTION_CATEGORIES and name.startswith(
+            "_"
+        ):
+            self.add_error(
+                "name",
+                'The name of a non-singleton collection cannot start with "_"',
+            )
+
+
+class CollectionUpdateForm(CollectionFormBase):
+    """Form for configuring a collection."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize object."""
+        super().__init__(*args, **kwargs)
+        # Avoid conflicting with Form.data
+        self.fields["data"] = YAMLField(required=False, empty_value=dict)
+
+    def clean(self) -> dict[str, Any]:
+        """Enforce collection name constraints."""
+        cleaned_data = super().clean()
+        assert cleaned_data is not None
+        self.check_name(
+            self.instance.workspace,
+            cleaned_data["name"],
+            CollectionCategory(self.instance.category),
+            instance=self.instance,
+        )
+        return cleaned_data
+
+    class Meta:
+        model = Collection
+        fields = [
+            "name",
+            "full_history_retention_period",
+            "metadata_only_retention_period",
+            "data",
+        ]
+        field_classes = {
+            "full_history_retention_period": DaysField,
+            "metadata_only_retention_period": DaysField,
+        }
+
+
+class CollectionCreateForm(CollectionFormBase):
+    """Form for creating a collection."""
+
+    category = ChoiceField()
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize object."""
+        super().__init__(*args, **kwargs)
+        # Avoid conflicting with Form.data
+        self.fields["data"] = YAMLField(required=False, empty_value=dict)
+
+        assert isinstance(self.fields["category"], ChoiceField)
+        self.fields["category"].choices = [
+            (c, c)
+            for c in sorted(CollectionCategory)
+            if c != CollectionCategory.WORKFLOW_INTERNAL
+        ]
+
+    def clean(self) -> dict[str, Any]:
+        """Enforce collection name constraints."""
+        cleaned_data = super().clean()
+        assert cleaned_data is not None
+        if "name" in cleaned_data and "category" in cleaned_data:
+            self.check_name(
+                context.require_workspace(),
+                str(cleaned_data["name"]),
+                CollectionCategory(cleaned_data["category"]),
+            )
+        return cleaned_data
+
+    @override
+    def save(self, commit: bool = True) -> Collection:
+        instance = super().save(commit=False)
+        instance.workspace = context.require_workspace()
+        instance.retains_artifacts = Collection.RetainsArtifacts.ALWAYS
+        if commit:
+            instance.save()
+        return instance
+
+    class Meta:
+        model = Collection
+        fields = [
+            "name",
+            "category",
+            "full_history_retention_period",
+            "metadata_only_retention_period",
+            "data",
+        ]
+        field_classes = {
+            "full_history_retention_period": DaysField,
+            "metadata_only_retention_period": DaysField,
+        }

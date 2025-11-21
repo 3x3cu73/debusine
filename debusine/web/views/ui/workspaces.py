@@ -116,6 +116,27 @@ class WorkspaceUI(UI[Workspace]):
         )
 
     @cached_property
+    def place_collection_create(self) -> IndexPlace:
+        """Return a place to create a collection in this workspace."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.instance.scope.name):
+            url = reverse(
+                "workspaces:collections:create",
+                kwargs={"wname": self.instance.name},
+            )
+
+        parent = self.place
+        assert parent.description is not None
+        place = IndexPlace(
+            title="Create collection",
+            url=url,
+            description="Create a new collection in " + parent.description,
+            parent=parent,
+        )
+        return place
+
+    @cached_property
     def place_collection_list(self) -> ContainerPlace:
         """Return a place to list this workspace's collections."""
         from debusine.server.scopes import urlconf_scope

@@ -11,6 +11,8 @@
 
 from functools import cached_property
 
+from django.urls import reverse
+
 from debusine.db.models import Collection, CollectionItem
 from debusine.web.views.places import IndexPlace, ResourcePlace
 from debusine.web.views.ui.base import UI
@@ -44,6 +46,38 @@ class CollectionUI(UI[Collection]):
             parent=self.instance.workspace.ui(
                 self.request
             ).place_collection_list,
+        )
+
+    @cached_property
+    def place_update(self) -> IndexPlace:
+        """Return a place to configure this collection."""
+        return IndexPlace(
+            title="Configure",
+            url=reverse(
+                "workspaces:collections:update",
+                kwargs={
+                    "wname": self.instance.workspace.name,
+                    "cname": self.instance.name,
+                    "ccat": self.instance.category,
+                },
+            ),
+            parent=self.place,
+        )
+
+    @cached_property
+    def place_delete(self) -> IndexPlace:
+        """Return a place to delete this collection."""
+        return IndexPlace(
+            title="Delete",
+            url=reverse(
+                "workspaces:collections:delete",
+                kwargs={
+                    "wname": self.instance.workspace.name,
+                    "cname": self.instance.name,
+                    "ccat": self.instance.category,
+                },
+            ),
+            parent=self.place,
         )
 
 

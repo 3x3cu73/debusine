@@ -50,14 +50,23 @@
             {% include "web/_card-body.html" with data=data only %}
         </div>
     {% endif %}
-    <h2>Contents</h2>
+    {% if coll.can_configure or coll.can_delete %}
+        <div class="btn-group"
+             role="group"
+             aria-label="Collection actions"
+             id="collection-actions">
+            {% if coll.can_configure %}{{ coll.place_update.as_button }}{% endif %}
+            {% if coll.can_delete %}{{ coll.place_delete.as_button }}{% endif %}
+        </div>
+    {% endif %}
+    <h2 class="mt-4">Contents</h2>
     {% if not collections and not artifacts and not bare %}
         <p>The collection is empty</p>
     {% else %}
         <p>{% place coll search as_button label="Search" %}</p>
     {% endif %}
     {% if collections %}
-        <h3>Collections</h3>
+        <h3 class="mt-4">Collections</h3>
         <table class="table table-sm table-hover table-striped">
             <thead>
                 <tr>
@@ -82,7 +91,7 @@
         </table>
     {% endif %}
     {% if artifacts %}
-        <h3>Artifacts</h3>
+        <h3 class="mt-4">Artifacts</h3>
         <table class="table table-sm table-hover table-striped">
             <thead>
                 <tr>
@@ -105,7 +114,7 @@
         </table>
     {% endif %}
     {% if bare %}
-        <h3>Bare data</h3>
+        <h3 class="mt-4">Bare data</h3>
         <table id="stats-bare-data" class="table table-sm table-hover table-striped">
             <thead>
                 <tr>
