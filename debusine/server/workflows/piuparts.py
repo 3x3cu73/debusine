@@ -108,7 +108,7 @@ class PiupartsWorkflow(
 
         # The concrete architecture, or {arch_all_build_architecture} if only
         # Architecture: all binary packages are being checked by this task
-        host_architecture = (
+        build_architecture = (
             self.data.arch_all_build_architecture
             if architecture == "all"
             else architecture
@@ -121,7 +121,7 @@ class PiupartsWorkflow(
             codename=self.data.codename,
             environment=environment,
             backend=self.data.backend,
-            architecture=host_architecture,
+            architecture=build_architecture,
             try_variant="piuparts",
         )
 
@@ -140,7 +140,7 @@ class PiupartsWorkflow(
                 input=PiupartsDataInput(
                     binary_artifacts=arch_subset_binary_artifacts
                 ),
-                host_architecture=host_architecture,
+                build_architecture=build_architecture,
                 base_tgz=base_tgz,
                 extra_repositories=extra_repositories,
             ),

@@ -1774,7 +1774,7 @@ class Playground(ArtifactPlayground):
         *,
         source: Artifact,
         architecture: str = "all",
-        host_architecture: str | None = None,
+        build_architecture: str | None = None,
         environment: Artifact,
         workflow: WorkRequest | None = None,
         workspace: Workspace | None = None,
@@ -1782,7 +1782,7 @@ class Playground(ArtifactPlayground):
         """Create a sbuild work request."""
         task_data = SbuildData(
             input=SbuildInput(source_artifact=source.pk),
-            host_architecture=host_architecture or architecture,
+            build_architecture=build_architecture or architecture,
             environment=environment.pk,
             backend=BackendType.UNSHARE,
             build_components=[
@@ -1803,8 +1803,8 @@ class Playground(ArtifactPlayground):
                 ),
             )
         else:
-            assert task_data.host_architecture != "all", (
-                "For an Sbuild task (not workflow): host_architecture must "
+            assert task_data.build_architecture != "all", (
+                "For an Sbuild task (not workflow): build_architecture must "
                 "be a real architecture (e.g. amd64)"
             )
             return self.create_worker_task(
@@ -1820,7 +1820,7 @@ class Playground(ArtifactPlayground):
         *,
         binary_name: str | None = None,
         architecture: str = "all",
-        host_architecture: str | None = None,
+        build_architecture: str | None = None,
         workflow: WorkRequest | None = None,
         environment: Artifact | None = None,
         worker: Worker | None = None,
@@ -1841,7 +1841,7 @@ class Playground(ArtifactPlayground):
         work_request = self.create_sbuild_work_request(
             source=source,
             architecture=architecture,
-            host_architecture=host_architecture,
+            build_architecture=build_architecture,
             environment=environment,
             workflow=workflow,
             workspace=workspace,

@@ -115,7 +115,7 @@ class SampleBaseTask2Data(BaseTaskData):
 
     foo: str
     bar: float | None = None
-    host_architecture: str | None = None
+    build_architecture: str | None = None
 
 
 class SampleBaseTask2(
@@ -131,9 +131,9 @@ class SampleBaseTask2(
 
 
 class SampleBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
-    """BaseTaskDataWithExecutor with a host architecture."""
+    """BaseTaskDataWithExecutor with a build architecture."""
 
-    host_architecture: str | None = None
+    build_architecture: str | None = None
 
 
 class SampleBaseTaskWithExecutorAndArchitecture(
@@ -142,7 +142,7 @@ class SampleBaseTaskWithExecutorAndArchitecture(
         BaseDynamicTaskDataWithExecutor,
     ],
 ):
-    """Test BaseTaskWithExecutor with a host architecture."""
+    """Test BaseTaskWithExecutor with a build architecture."""
 
     TASK_VERSION = 1
 
@@ -396,24 +396,24 @@ class BaseTaskTests(TestCase):
         # Assert that metadata contains data
         self.assertNotEqual(metadata, {})
 
-    def test_host_architecture_from_task(self) -> None:
-        """host_architecture() passes through a value from task data if set."""
-        self.task2.data.host_architecture = "i386"
+    def test_build_architecture_from_task(self) -> None:
+        """build_architecture() passes through a value from task data if set."""
+        self.task2.data.build_architecture = "i386"
 
-        self.assertEqual(self.task2.host_architecture(), "i386")
+        self.assertEqual(self.task2.build_architecture(), "i386")
 
-    def test_host_architecture_from_task_and_worker(self) -> None:
-        """host_architecture() prefers information from the task."""
-        self.task2.data.host_architecture = "i386"
+    def test_build_architecture_from_task_and_worker(self) -> None:
+        """build_architecture() prefers information from the task."""
+        self.task2.data.build_architecture = "i386"
         self.task2.worker_native_architecture = "amd64"
 
-        self.assertEqual(self.task2.host_architecture(), "i386")
+        self.assertEqual(self.task2.build_architecture(), "i386")
 
-    def test_host_architecture_from_worker(self) -> None:
-        """host_architecture() falls back to a value from the worker."""
+    def test_build_architecture_from_worker(self) -> None:
+        """build_architecture() falls back to a value from the worker."""
         self.task2.worker_native_architecture = "amd64"
 
-        self.assertEqual(self.task2.host_architecture(), "amd64")
+        self.assertEqual(self.task2.build_architecture(), "amd64")
 
     def test_class_for_name_invalid_type(self) -> None:
         """class_from_name raises a ValueError exception."""
@@ -848,7 +848,7 @@ class BaseExternalTaskTests(TestCase):
         """Task wants amd64, no amd64 in system:architectures."""
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:architectures"] = ["arm64"]
-        self.task2.data.host_architecture = "amd64"
+        self.task2.data.build_architecture = "amd64"
         self.assertFalse(self.task2.can_run_on(metadata))
 
     def test_temporary_directory(self) -> None:
@@ -2118,7 +2118,7 @@ class BaseTaskWithExecutorTests(TestCase):
             {
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
             }
         )
         assert task.data.environment
@@ -2207,7 +2207,7 @@ class BaseTaskWithExecutorTests(TestCase):
             {
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
             }
         )
         assert task.data.environment
@@ -2255,7 +2255,7 @@ class BaseTaskWithExecutorTests(TestCase):
             {
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
             }
         )
         assert task.data.environment

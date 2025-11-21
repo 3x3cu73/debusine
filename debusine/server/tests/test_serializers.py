@@ -95,7 +95,7 @@ class WorkRequestSerializerTests(TestCase):
             task_name='sbuild',
             task_data=SbuildData(
                 input=SbuildInput(source_artifact=cls.source_artifact.pk),
-                host_architecture="amd64",
+                build_architecture="amd64",
                 environment="debian/match:codename=sid",
             ),
             created_by=cls.token.user,

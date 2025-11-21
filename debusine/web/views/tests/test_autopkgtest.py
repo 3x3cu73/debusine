@@ -72,7 +72,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         return self.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS,
             task_data=AutopkgtestData(
-                host_architecture="amd64",
+                build_architecture="amd64",
                 environment=environment_lookup,
                 input=task_data_input,
             ),
@@ -170,6 +170,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                             },
                         ],
                     },
+                    "build_architecture": "amd64",
                     "codename": "bookworm",
                     "context_artifacts": {"lookup": [], "artifacts": []},
                     "debug_level": 0,
@@ -177,7 +178,6 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                     "extra_repositories": None,
                     "extra_environment": {},
                     "fail_on_scenarios": ["failed"],
-                    "host_architecture": "amd64",
                     "include_tests": [],
                     "needs_internet": "run",
                     "source_artifact": {
@@ -706,15 +706,15 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
-            context_data["request_data"]["host_architecture"], "amd64"
+            context_data["request_data"]["build_architecture"], "amd64"
         )
 
         # Try configured
         work_request.configured_task_data = work_request.task_data.copy()
-        work_request.configured_task_data["host_architecture"] = "arm64"
+        work_request.configured_task_data["build_architecture"] = "arm64"
         work_request.save()
         autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
-            context_data["request_data"]["host_architecture"], "arm64"
+            context_data["request_data"]["build_architecture"], "arm64"
         )

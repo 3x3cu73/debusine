@@ -64,7 +64,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "source_artifact": 5,
         },
         "environment": "debian/match:codename=bookworm",
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "build_components": [
             "any",
             "all",
@@ -153,9 +153,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ),
         )
 
-    def test_build_architecture(self) -> None:
+    def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [
-            ({"host_architecture": "arm64"}, "arm64"),
+            ({"build_architecture": "arm64"}, "arm64"),
             ({"build_components": [SbuildBuildComponent.ALL]}, "all"),
             ({"build_components": [SbuildBuildComponent.SOURCE]}, "source"),
         ]
@@ -163,7 +163,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         for override, expected in cases:
             with self.subTest(override=repr(override)):
                 self.configure_task(override=override)
-                self.assertEqual(self.task._build_architecture, expected)
+                self.assertEqual(self.task._host_architecture, expected)
 
     def test_compute_dynamic_data_build_profiles_runtime_context(self) -> None:
         """
@@ -205,7 +205,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_configure_fails_with_missing_required_data(self) -> None:
         """Configure fails with missing required keys in task_data."""
-        for key in ("input", "host_architecture"):
+        for key in ("input", "build_architecture"):
             with self.subTest(f"Configure with key {key} missing"):
                 with self.assertRaises(TaskConfigError):
                     self.configure_task(remove=[key])
@@ -520,7 +520,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
-        self.configure_task(override={"host_architecture": "mipsel"})
+        self.configure_task(override={"build_architecture": "mipsel"})
         self.task_db.single_lookups[
             (
                 "debian/match:codename=bookworm:architecture=mipsel:"
@@ -1456,7 +1456,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
-                        architecture=self.task._build_architecture,
+                        architecture=self.task._host_architecture,
                     ),
                     workspace=self.task.workspace_name,
                     work_request=None,
@@ -1502,7 +1502,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
-                        architecture=self.task._build_architecture,
+                        architecture=self.task._host_architecture,
                     ),
                     workspace=self.task.workspace_name,
                     work_request=self.task.work_request_id,
@@ -1544,7 +1544,7 @@ broken-packages: 4
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
-                        architecture=self.task._build_architecture,
+                        architecture=self.task._host_architecture,
                         bd_uninstallable=DoseDistCheck.parse_obj(
                             {
                                 "output-version": "1.2",
@@ -1901,7 +1901,7 @@ broken-packages: 4
 
         source = dsc_data["Source"]
         version = dsc_data["Version"]
-        architecture = self.task._build_architecture
+        architecture = self.task._host_architecture
 
         calls = [
             call(
@@ -2054,7 +2054,7 @@ broken-packages: 4
             build_directory,
             dsc_data["Source"],
             dsc_data["Version"],
-            self.task._build_architecture,
+            self.task._host_architecture,
             execution_success=False,
         )
 
@@ -2154,7 +2154,7 @@ broken-packages: 4
                     file=build_log_file,
                     source=dsc_data["Source"],
                     version=dsc_data["Version"],
-                    architecture=self.task._build_architecture,
+                    architecture=self.task._host_architecture,
                 ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
@@ -2300,15 +2300,15 @@ broken-packages: 4
 
     @staticmethod
     def configuration(
-        host_architecture: str, build_components: list[str]
+        build_architecture: str, build_components: list[str]
     ) -> dict[str, Any]:
-        """Return configuration with host_architecture and build_components."""
+        """Return configuration with build_architecture and build_components."""
         return {
             "input": {
                 "source_artifact": 5,
             },
             "environment": "debian/match:codename=bookworm",
-            "host_architecture": host_architecture,
+            "build_architecture": build_architecture,
             "build_components": build_components,
         }
 
@@ -2321,7 +2321,7 @@ broken-packages: 4
 
     def create_and_upload_binary_packages(
         self,
-        host_architecture: str,
+        build_architecture: str,
         build_components: list[str],
         *,
         create_debs_for_architectures: list[str],
@@ -2343,7 +2343,7 @@ broken-packages: 4
             )
 
         self.configure_task(
-            self.configuration(host_architecture, build_components)
+            self.configuration(build_architecture, build_components)
         )
 
         dsc = utils.read_dsc(dsc_file)

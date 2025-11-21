@@ -47,7 +47,7 @@ should be used).
 Many tasks look up their execution environment from a
 :collection:`debian:environments` collection.  These lookups have
 ``architecture``, ``format``, and ``backend`` filters automatically added to
-them based on the task data's ``host_architecture`` and ``backend`` fields,
+them based on the task data's ``build_architecture`` and ``backend`` fields,
 and they will automatically try ``variant={task_name}`` followed by
 ``variant=``, so it is normally only necessary to specify ``codename`` (e.g.
 ``debian/match:codename=bookworm``).
@@ -108,10 +108,10 @@ The ``task_data`` associated to this task can contain the following keys:
     * ``signing_key`` (optional): ASCII-armored public key used to
       authenticate this suite
 
-* ``host_architecture`` (required): the architecture that we want to build
-  for, it defines the architecture of the resulting architecture-specific
-  .deb (if any)
-* ``build_architecture`` (optional, defaults to the host architecture):
+* ``host_architecture`` (optional, defaults to the build architecture): the
+  architecture that we want to build for, it defines the architecture of the
+  resulting architecture-specific .deb (if any)
+* ``build_architecture`` (required):
   the architecture on which we want to build the package (implies
   cross-compilation if different from the host architecture). Can be
   explicitly set to the undefined value (Python's ``None`` or JavaScript's

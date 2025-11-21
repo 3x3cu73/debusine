@@ -43,7 +43,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"artifact": 421},
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "environment": "debian/match:codename=bookworm",
     }
 

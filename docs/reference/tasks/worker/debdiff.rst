@@ -40,7 +40,7 @@ The task computes dynamic metadata as:
   :collection:`debian:environments`, required): artifact that will be used
   to run ``debdiff`` (it will be installed if necessary).
 
-* ``host_architecture`` (required): the architecture that we want to run
+* ``build_architecture`` (required): the architecture that we want to run
   ``debdiff``.
 
 The ``debdiff`` output will be provided as a new :artifact:`debian:debdiff`

@@ -35,7 +35,7 @@ directly. But for now, we want to be able to control that architecture
 through the task-configuration mechanism.
 
 The :task:`Sbuild` task doesn't require any change. We can already feed the
-architecture of our choice in ``host_architecture`` and set
+architecture of our choice in ``build_architecture`` and set
 ``build_components`` to ``all``.
 
 Thus it's at the level of the debian-pipeline and sbuild workflows that we

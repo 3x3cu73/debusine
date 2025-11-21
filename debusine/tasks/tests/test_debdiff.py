@@ -42,7 +42,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"source_artifacts": [421, 123]},
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "environment": "debian/match:codename=bookworm",
     }
 

@@ -24,7 +24,7 @@ The ``task_data`` associated to this task can contain the following keys:
     artifacts are one of the reverse dependencies whose autopkgtests will be
     executed.
 
-* ``host_architecture`` (required): the Debian architecture that will be
+* ``build_architecture`` (required): the Debian architecture that will be
   used in the chroot or VM where tests are going to be run.  The
   packages submitted in ``input:binary_artifacts`` usually have a matching
   architecture (but need not in the case of cross-architecture package

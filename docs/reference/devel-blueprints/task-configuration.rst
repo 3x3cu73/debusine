@@ -49,7 +49,7 @@ consistent configuration across all work requests sharing the same
 .. todo:: Decide whether we want to support multiple configuration
    contexts? A task could return multiple contexts and typically
    the sbuild task could usefully have parameters related to the
-   host_architecture and to the target suite, on top of parameters
+   build_architecture and to the target suite, on top of parameters
    related to the source package.
 
    It could be achieved with context values like ``suite=jessie`` and

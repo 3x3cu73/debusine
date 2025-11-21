@@ -329,7 +329,7 @@ class DebusineCollectorTests(TestCase):
         self.playground.create_worker_task(
             task_name="noop",
             task_data={
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "backend": BackendType.UNSHARE,
             },
             status=WorkRequest.Statuses.RUNNING,
@@ -345,6 +345,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.PENDING,
+            build_architecture="",
             host_architecture="",
             backend="",
         )
@@ -355,6 +356,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.RUNNING,
+            build_architecture="",
             host_architecture="",
             backend="",
         )
@@ -365,6 +367,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.RUNNING,
+            build_architecture="amd64",
             host_architecture="amd64",
             backend=BackendType.UNSHARE,
         )
@@ -375,6 +378,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.RUNNING,
+            build_architecture="amd64",
             host_architecture="amd64",
             backend=BackendType.QEMU,
         )

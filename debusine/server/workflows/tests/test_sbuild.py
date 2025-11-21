@@ -309,25 +309,25 @@ class SbuildWorkflowTests(
             (
                 "all",
                 {
+                    "build_architecture": "amd64",
                     "build_components": ["all"],
                     "build_profiles": None,
-                    "host_architecture": "amd64",
                 },
             ),
             (
                 "amd64",
                 {
+                    "build_architecture": "amd64",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "amd64",
                 },
             ),
             (
                 "s390x",
                 {
+                    "build_architecture": "s390x",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "s390x",
                 },
             ),
         ]
@@ -453,25 +453,25 @@ class SbuildWorkflowTests(
             (
                 "all",
                 {
+                    "build_architecture": "s390x",
                     "build_components": ["all"],
                     "build_profiles": None,
-                    "host_architecture": "s390x",
                 },
             ),
             (
                 "amd64",
                 {
+                    "build_architecture": "amd64",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "amd64",
                 },
             ),
             (
                 "s390x",
                 {
+                    "build_architecture": "s390x",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "s390x",
                 },
             ),
         ]
@@ -529,7 +529,7 @@ class SbuildWorkflowTests(
             child.task_data,
             {
                 "input": {"source_artifact": source.pk},
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,
@@ -664,7 +664,7 @@ class SbuildWorkflowTests(
             child.task_data,
             {
                 "input": {"source_artifact": source.pk},
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,

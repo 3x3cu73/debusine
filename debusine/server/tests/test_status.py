@@ -130,11 +130,11 @@ class WorkerStatusTests(TestCase):
         # and by type:
         self.assertWorkers(status, WorkerType.EXTERNAL, "connected", 1)
 
-    def test_work_request_counts_host_architecture_data(self) -> None:
+    def test_work_request_counts_build_architecture_data(self) -> None:
         """
-        Test that a work request is counted against its host_architecture.
+        Test that a work request is counted against its build_architecture.
 
-        For a WorkRequest with host_architecture specified in task_data.
+        For a WorkRequest with build_architecture specified in task_data.
         """
         for wr_status in (
             WorkRequest.Statuses.PENDING,
@@ -142,7 +142,7 @@ class WorkerStatusTests(TestCase):
         ):
             self.playground.create_worker_task(
                 task_name="noop",
-                task_data={"host_architecture": "amd64"},
+                task_data={"build_architecture": "amd64"},
                 status=wr_status,
                 validate=False,
             )
@@ -153,7 +153,7 @@ class WorkerStatusTests(TestCase):
         ):
             self.playground.create_signing_task(
                 task_name="noop",
-                task_data={"host_architecture": "amd64"},
+                task_data={"build_architecture": "amd64"},
                 status=wr_status,
                 validate=False,
             )
@@ -173,12 +173,12 @@ class WorkerStatusTests(TestCase):
     def test_work_request_filters_by_task_type(self) -> None:
         """Test that worker_tasks_arch only includes WORKER work requests."""
 
-    def test_work_request_counts_host_architecture_method(self) -> None:
+    def test_work_request_counts_build_architecture_method(self) -> None:
         """
-        Test that a work request is counted against its host_architecture.
+        Test that a work request is counted against its build_architecture.
 
-        For a WorkRequest with host_architecture not specified in task_data.
-        Instead the Tasks's .host_architecture() method is called to determine
+        For a WorkRequest with build_architecture not specified in task_data.
+        Instead the Tasks's .build_architecture() method is called to determine
         the architecture.
         """
         task_data = MmDebstrapData(
@@ -214,8 +214,8 @@ class WorkerStatusTests(TestCase):
         """
         Test that a work request without an architecture counts as arch:None.
 
-        Work request without "host_architecture" in task_data and
-        host_architecture() returns None.
+        Work request without "build_architecture" in task_data and
+        build_architecture() returns None.
         """
         self.playground.create_worker_task(
             task_name="noop",
@@ -242,7 +242,7 @@ class WorkerStatusTests(TestCase):
         """
         Test that a work request that fails to configure counts as arch:None.
 
-        Work request without "host_architecture" in task_data and fails to
+        Work request without "build_architecture" in task_data and fails to
         configure. Will immediately fail, without even getting scheduled.
         """
         self.playground.create_worker_task(
@@ -372,7 +372,7 @@ class WorkerStatusTests(TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"host_architecture": "arch1"},
+            task_data={"build_architecture": "arch1"},
             status=WorkRequest.Statuses.RUNNING,
             worker=worker,
             validate=False,
@@ -399,7 +399,7 @@ class WorkerStatusTests(TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"host_architecture": "arch1"},
+            task_data={"build_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
             validate=False,
@@ -409,7 +409,7 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
         # the arch2 slot is also busy:
         self.assertExternalWorkersArch(status, "arch2", "busy", 1)
-        # host_arch is busy:
+        # build_arch is busy:
         self.assertExternalWorkersNativeArch(status, "arch1", "busy", 1)
         # and by type:
         self.assertWorkers(status, WorkerType.EXTERNAL, "busy", 1)
@@ -433,7 +433,7 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersArch(status, "arch1", "idle", 1)
         self.assertExternalWorkersArch(status, "arch2", "registered", 1)
         self.assertExternalWorkersArch(status, "arch2", "idle", 0)
-        # host_arch should be identical:
+        # build_arch should be identical:
         self.assertExternalWorkersNativeArch(status, "arch1", "idle", 1)
         self.assertExternalWorkersNativeArch(status, "arch2", "registered", 1)
         self.assertExternalWorkersNativeArch(status, "arch2", "idle", 0)
@@ -445,7 +445,7 @@ class WorkerStatusTests(TestCase):
         """We populate external_workers_arch for all queued architectures."""
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"host_architecture": "arch1"},
+            task_data={"build_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
             validate=False,
         )
@@ -478,19 +478,19 @@ class WorkerStatusTests(TestCase):
         # Create three work requests of type sbuild
         self.playground.create_worker_task(
             task_name="sbuild",
-            task_data={"host_architecture": "amd64"},
+            task_data={"build_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
             validate=False,
         )
         self.playground.create_worker_task(
             task_name="sbuild",
-            task_data={"host_architecture": "amd64"},
+            task_data={"build_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
             validate=False,
         )
         self.playground.create_worker_task(
             task_name="sbuild",
-            task_data={"host_architecture": "arm64"},
+            task_data={"build_architecture": "arm64"},
             status=WorkRequest.Statuses.PENDING,
             validate=False,
         )
@@ -536,7 +536,7 @@ class WorkerStatusTests(TestCase):
         # Create a running task
         self.playground.create_worker_task(
             task_name="sbuild",
-            task_data={"host_architecture": "arm64"},
+            task_data={"build_architecture": "arm64"},
             status=WorkRequest.Statuses.RUNNING,
             worker=worker_arm64_1,
             validate=False,

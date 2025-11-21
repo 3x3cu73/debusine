@@ -958,3 +958,42 @@ class MigrationTests(TestCase):
                 ),
             ],
         )
+
+    def test_rename_build_architecture(self) -> None:
+        affected_tasks = {
+            "autopkgtest",
+            "lintian",
+            "blhc",
+            "debdiff",
+            "piuparts",
+            "sbuild",
+            "extractforsigning",
+            "assemblesignedsource",
+            "makesourcepackageupload",
+        }
+        self.assert_work_request_task_data_renamed(
+            migrate_from="0028_rename_arch_all_build_architecture",
+            migrate_to="0029_rename_build_architecture",
+            old_work_requests=[
+                (TaskTypes.WORKER, "foo", {"host_architecture": "amd64"}),
+                *(
+                    (
+                        TaskTypes.WORKER,
+                        task,
+                        {"backend": "unshare", "host_architecture": "amd64"},
+                    )
+                    for task in affected_tasks
+                ),
+            ],
+            new_work_requests=[
+                (TaskTypes.WORKER, "foo", {"host_architecture": "amd64"}),
+                *(
+                    (
+                        TaskTypes.WORKER,
+                        task,
+                        {"backend": "unshare", "build_architecture": "amd64"},
+                    )
+                    for task in affected_tasks
+                ),
+            ],
+        )

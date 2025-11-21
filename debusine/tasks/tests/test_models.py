@@ -583,7 +583,7 @@ class AutopkgtestDataTests(TestCase):
                 "source_artifact": 1,
                 "binary_artifacts": [1, 2],
             },
-            "host_architecture": "amd64",
+            "build_architecture": "amd64",
             "environment": 1,
         }
 

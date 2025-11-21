@@ -66,7 +66,7 @@ class DebianQAResultsManagerTests(TestCase):
         # Task data that passes validation, useful to create mock autopkgtest
         # work requests
         self.autopkgtest_data = AutopkgtestData(
-            host_architecture="amd64",
+            build_architecture="amd64",
             environment=1,
             input=self.autopkgtest_data_input,
         )
@@ -76,7 +76,7 @@ class DebianQAResultsManagerTests(TestCase):
         )
         self.piuparts_data = PiupartsData(
             input=self.piuparts_data_input,
-            host_architecture="amd64",
+            build_architecture="amd64",
             base_tgz=1,
             environment=1,
         )

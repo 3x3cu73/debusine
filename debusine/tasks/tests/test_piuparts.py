@@ -67,7 +67,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"binary_artifacts": [421]},
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "environment": "debian/match:codename=bookworm",
         "base_tgz": 44,
     }
@@ -148,10 +148,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["base_tgz"])
 
-    def test_configure_host_architecture_is_required(self) -> None:
-        """Missing required field "host_architecture": raise exception."""
+    def test_configure_build_architecture_is_required(self) -> None:
+        """Missing required field "build_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["host_architecture"])
+            self.configure_task(remove=["build_architecture"])
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

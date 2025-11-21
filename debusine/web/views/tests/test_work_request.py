@@ -279,7 +279,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.configured_task_data = (
             self.work_request.task_data.copy()
         )
-        self.work_request.configured_task_data["host_architecture"] = "arm64"
+        self.work_request.configured_task_data["build_architecture"] = "arm64"
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -292,9 +292,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, div_id="card-configured_task_data"
         )
 
-        self.assertEqual(orig["host_architecture"], "amd64")
-        self.assertEqual(configured["host_architecture"], "arm64")
-        self.assertEqual(orig["host_architecture"], "amd64")
+        self.assertEqual(orig["build_architecture"], "amd64")
+        self.assertEqual(configured["build_architecture"], "arm64")
+        self.assertEqual(orig["build_architecture"], "amd64")
 
         dynamic_data = self.assertHasCardYaml(tree, div_id="card-dynamic_data")
         configured_task_data = self.assertHasCardYaml(
@@ -1503,7 +1503,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         work_request_amd64_1 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            task_data={"host_architecture": "amd64"},
+            task_data={"build_architecture": "amd64"},
             validate=False,
         )
         bootstrap_repository = SystemBootstrapRepository(
@@ -1521,14 +1521,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
         # Assert architecture is as expected
         self.assertEqual(
-            work_request_amd64_2.get_task().host_architecture(), "amd64"
+            work_request_amd64_2.get_task().build_architecture(), "amd64"
         )
 
         # Create two i386 work requests
         self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            task_data={"host_architecture": "i386"},
+            task_data={"build_architecture": "i386"},
             validate=False,
         )
 
@@ -1612,11 +1612,11 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
         task_data_yaml = textwrap.dedent(
             f"""
+        build_architecture: amd64
         build_components:
         - any
         - all
         environment: debian/match:codename=bookworm
-        host_architecture: amd64
         input:
           source_artifact: {source_artifact.id}
         """
@@ -1659,13 +1659,13 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
         task_data_yaml = textwrap.dedent(
             """
+            build_architecture: amd64
             build_components:
             - any
             - all
-            host_architecture: amd64
+            environment: does-not-exist/match:codename=trixie:variant=sbuild
             input:
                 source_artifact: 536
-            environment: does-not-exist/match:codename=trixie:variant=sbuild
             """
         )
 

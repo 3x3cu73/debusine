@@ -1340,7 +1340,7 @@ class WorkRequestTests(TestCase):
         def make_task_data() -> dict[str, Any]:
             return {
                 "build_components": ["any", "all"],
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "environment": (
                     "debian/match:codename=bookworm:architecture=amd64"
                 ),
@@ -5066,7 +5066,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_name="sbuild",
             task_data=SbuildData(
                 input=SbuildInput(source_artifact=source_artifact.id),
-                host_architecture="amd64",
+                build_architecture="amd64",
                 environment=environment.artifact_id,
             ),
         )
@@ -5961,7 +5961,7 @@ class ConfigureForWorkerTests(TestCase):
             "backend": BackendType.UNSHARE,
             "build_components": ["any"],
             "environment": self.environment.pk,
-            "host_architecture": "amd64",
+            "build_architecture": "amd64",
             "input": {"source_artifact": self.source.pk},
             "task_configuration": "test@debusine:task-configuration",
         }
@@ -5994,7 +5994,7 @@ class ConfigureForWorkerTests(TestCase):
             task_type=TaskTypes.WORKER,
             task_name="sbuild",
             subject="hello",
-            default_values={"host_architecture": "arm64"},
+            default_values={"build_architecture": "arm64"},
             override_values={"build_profiles": ["nodoc"]},
         )
         self._add_config(entry)
@@ -6003,7 +6003,7 @@ class ConfigureForWorkerTests(TestCase):
             "backend": BackendType.UNSHARE,
             "build_components": ["any"],
             "environment": self.environment.pk,
-            "host_architecture": "amd64",
+            "build_architecture": "amd64",
             "input": {"source_artifact": self.source.pk},
             "task_configuration": "test@debusine:task-configuration",
         }
@@ -6063,7 +6063,7 @@ class ConfigureForWorkerTests(TestCase):
                 "build_components": ["any"],
                 "build_profiles": None,
                 "environment": self.environment.pk,
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"source_artifact": self.source.pk},
                 "task_configuration": "test@debusine:task-configuration",
             },
@@ -6077,7 +6077,7 @@ class ConfigureForWorkerTests(TestCase):
                 "build_components": ["any"],
                 "build_profiles": ["nodoc"],
                 "environment": self.environment.pk,
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"source_artifact": self.source.pk},
                 "task_configuration": self.config_collection.pk,
             },

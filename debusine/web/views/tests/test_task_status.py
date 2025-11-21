@@ -82,14 +82,14 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"host_architecture": "amd64"},
+            task_data={"build_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
             validate=False,
         )
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"host_architecture": "i386"},
+            task_data={"build_architecture": "i386"},
             status=WorkRequest.Statuses.RUNNING,
             validate=False,
         )

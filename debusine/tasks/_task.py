@@ -434,14 +434,14 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         return metadata
 
-    def host_architecture(self) -> str | None:
+    def build_architecture(self) -> str | None:
         """
-        Return host_architecture.
+        Return the architecture to run this task on.
 
-        Tasks where host_architecture is not determined by
-        self.data.host_architecture should re-implement this method.
+        Tasks where build_architecture is not determined by
+        self.data.build_architecture should re-implement this method.
         """
-        task_architecture = getattr(self.data, "host_architecture", None)
+        task_architecture = getattr(self.data, "build_architecture", None)
         if task_architecture is not None:
             assert isinstance(task_architecture, str)
             return task_architecture
@@ -489,8 +489,8 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         if worker_metadata.get(version_key_name) != self.TASK_VERSION:
             return False
 
-        # Some tasks might not have "host_architecture"
-        task_architecture = self.host_architecture()
+        # Some tasks might not have "build_architecture"
+        task_architecture = self.build_architecture()
 
         if (
             task_architecture is not None
@@ -987,7 +987,7 @@ def get_environment(
     :param task_database: the :py:class:`TaskDatabaseInterface` used to
       perform the lookup
     :param lookup: the base lookup provided by the task data
-    :param architecture: the task's host architecture, if available
+    :param architecture: the task's build architecture, if available
     :param backend: the task's backend, or None if the environment lookup
       does not need to be constrained to a particular backend
     :param default_category: the default category to use for the first
@@ -1119,7 +1119,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         return get_environment(
             task_database=task_database,
             lookup=lookup,
-            architecture=self.host_architecture(),
+            architecture=self.build_architecture(),
             backend=self.backend if set_backend else None,
             default_category=default_category,
             image_category=image_category,

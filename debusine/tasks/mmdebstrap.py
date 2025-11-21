@@ -35,7 +35,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
 
         return metadata
 
-    def host_architecture(self) -> str:
+    def build_architecture(self) -> str:
         """Return architecture."""
         return self.data.bootstrap_options.architecture
 
@@ -48,7 +48,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         if not worker_metadata.get(available_key, False):
             return False
 
-        return self.host_architecture() in worker_metadata.get(
+        return self.build_architecture() in worker_metadata.get(
             "system:architectures", []
         )
 

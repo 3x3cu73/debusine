@@ -222,7 +222,7 @@ class AutopkgtestWorkflowTests(
                         task_name="sbuild",
                         task_data=SbuildData(
                             input=SbuildInput(source_artifact=source_artifact),
-                            host_architecture=architecture,
+                            build_architecture=architecture,
                             environment="debian/match:codename=sid",
                         ),
                     )
@@ -604,7 +604,7 @@ class AutopkgtestWorkflowTests(
                         ),
                         "context_artifacts": [],
                     },
-                    "host_architecture": architecture,
+                    "build_architecture": architecture,
                     "environment": "debian/match:codename=sid",
                     "extra_repositories": [
                         {
@@ -641,7 +641,7 @@ class AutopkgtestWorkflowTests(
                     WorkRequest.objects.filter(
                         task_type=TaskTypes.WORKER,
                         task_name="sbuild",
-                        task_data__host_architecture__in={architecture, "all"},
+                        task_data__build_architecture__in={architecture, "all"},
                     )
                 ),
             )
@@ -717,7 +717,7 @@ class AutopkgtestWorkflowTests(
                         ),
                         "context_artifacts": [],
                     },
-                    "host_architecture": architecture,
+                    "build_architecture": architecture,
                     "environment": "debian/match:codename=sid",
                     "extra_repositories": [
                         {
@@ -754,7 +754,7 @@ class AutopkgtestWorkflowTests(
                     WorkRequest.objects.filter(
                         task_type=TaskTypes.WORKER,
                         task_name="sbuild",
-                        task_data__host_architecture__in={architecture, "all"},
+                        task_data__build_architecture__in={architecture, "all"},
                     )
                 ),
             )
@@ -892,7 +892,7 @@ class AutopkgtestWorkflowTests(
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
                     "context_artifacts": [],
                 },
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=sid",
                 "extra_repositories": None,
                 "backend": BackendType.UNSHARE,
@@ -1112,7 +1112,7 @@ class AutopkgtestWorkflowTests(
             f"http://example.com/{reference_source_artifact.get_absolute_url()}"
         )
         reference_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in reference_autopkgtest_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="autopkgtest"
             )
@@ -1154,7 +1154,7 @@ class AutopkgtestWorkflowTests(
             f"http://example.com/{new_source_artifact.get_absolute_url()}"
         )
         new_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in new_autopkgtest_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="autopkgtest"
             )

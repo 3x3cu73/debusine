@@ -140,7 +140,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                                 input=SbuildInput(
                                     source_artifact=source_artifact_id
                                 ),
-                                host_architecture=arch,
+                                build_architecture=arch,
                                 environment="debian/match:codename=sid",
                             ),
                             workflow_data=WorkRequestWorkflowData(
@@ -1549,9 +1549,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             debdiff_source_work_request.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "source_artifacts": [
                         "trixie@debian:suite/name:hello_1.0.0-1",
@@ -1564,9 +1564,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             debdiff_binary_work_request.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "binary_artifacts": [
                         ["trixie@debian:suite/name:hello_1.0.0-1_amd64"],
@@ -1621,9 +1621,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             blhc_work_request.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "artifact": "internal@collections/name:buildlog-amd64"
                 },

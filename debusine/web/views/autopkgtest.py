@@ -99,7 +99,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
                 "lookup": task_data.input.context_artifacts.export(),
                 "artifacts": [],
             },
-            "host_architecture": task_data.host_architecture,
+            "build_architecture": task_data.build_architecture,
             "vendor": None,
             "codename": None,
             "backend": task_data.backend,
@@ -185,7 +185,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
         request_data["task_description"] = (
             f"{request_data['source_name'] or 'UNKNOWN'}_"
             f"{request_data['source_version'] or 'UNKNOWN'}_"
-            f"{request_data['host_architecture']}"
+            f"{request_data['build_architecture']}"
         )
         if request_data["vendor"] and request_data["codename"]:
             request_data[

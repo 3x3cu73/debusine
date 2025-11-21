@@ -65,7 +65,7 @@ task data:
 * ``input.source_artifact``: ``{source_artifact}``
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``host_architecture``: the concrete architecture, or
+* ``build_architecture``: the concrete architecture, or
   ``{arch_all_build_architecture}`` if only ``Architecture: all`` binary
   packages were provided
 * ``environment``: ``{vendor}/match:codename={codename}``

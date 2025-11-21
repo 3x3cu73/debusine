@@ -94,7 +94,7 @@ class Sbuild(
         :parameter_summary: package name of
           ``input.source_artifact``\_"version" ("architecture")
         :runtime_context:
-          ``$build_components:$host_architecture:$build_architecture`` or
+          ``$build_components:$build_architecture:$host_architecture`` or
           None if ``build_options`` is provided
         :configuration_context: codename of ``environment``
         """
@@ -135,8 +135,8 @@ class Sbuild(
 
             runtime_context = (
                 f"{build_components}:"
-                f"{self.data.host_architecture}:"
-                f"{self._build_architecture}"
+                f"{self.data.build_architecture}:"
+                f"{self._host_architecture}"
             )
 
         source_package_name = input_source_artifact.data.name
@@ -154,22 +154,22 @@ class Sbuild(
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
             subject=source_package_name,
             parameter_summary=f"{source_package_name}_{source_version} "
-            f"({self._build_architecture})",
+            f"({self._host_architecture})",
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )
 
     @property
-    def _build_architecture(self) -> str:
-        # Currently defining build_architecture for Sbuild is not
-        # supported. It uses "host_architecture" (or "all" or "source")
+    def _host_architecture(self) -> str:
+        # Currently defining host_architecture for Sbuild is not
+        # supported. It uses "build_architecture" (or "all" or "source")
         match self.data.build_components:
             case [SbuildBuildComponent.ALL]:
                 return "all"
             case [SbuildBuildComponent.SOURCE]:
                 return "source"
             case _:
-                return self.data.host_architecture
+                return self.data.build_architecture
 
     def get_input_artifacts_ids(self) -> list[int]:
         """
@@ -308,7 +308,9 @@ class Sbuild(
         else:
             cmd.append("--no-source")
 
-        cmd.append("--arch=" + self.data.host_architecture)
+        # TODO: This should probably be host_architecture, if it isn't "all"
+        # or "source".
+        cmd.append("--arch=" + self.data.build_architecture)
         cmd += self._cmdline_backend()
         cmd += self._cmdline_extra_repository()
         cmd += self._cmdline_binnmu()
@@ -595,7 +597,7 @@ class Sbuild(
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
-        host_arch = self.data.host_architecture
+        host_arch = self._host_architecture
 
         packages = []
 
@@ -720,7 +722,7 @@ class Sbuild(
                 directory,
                 dsc["source"],
                 dsc["version"],
-                self._build_architecture,
+                self._host_architecture,
                 execution_success,
             )
 

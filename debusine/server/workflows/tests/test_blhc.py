@@ -142,7 +142,7 @@ class BlhcWorkflowTests(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
-                            host_architecture=arch,
+                            build_architecture=arch,
                             environment="debian/match:codename=trixie",
                         ),
                     )
@@ -477,7 +477,7 @@ class BlhcWorkflowTests(
                     "blhc",
                     {
                         "environment": "debian/match:codename=bookworm",
-                        "host_architecture": (
+                        "build_architecture": (
                             "amd64" if architecture == "all" else architecture
                         ),
                         "input": {"artifact": f"{artifact.id}@artifacts"},
@@ -572,7 +572,7 @@ class BlhcWorkflowTests(
             child.task_data,
             {
                 "environment": "debian/match:codename=sid",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"artifact": f"{build_log.id}@artifacts"},
                 "extra_flags": [],
             },
@@ -765,7 +765,7 @@ class BlhcWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="blhc"
         )
         reference_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in reference_blhc_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="blhc"
             )
@@ -786,7 +786,7 @@ class BlhcWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="blhc"
         )
         new_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in new_blhc_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="blhc"
             )
