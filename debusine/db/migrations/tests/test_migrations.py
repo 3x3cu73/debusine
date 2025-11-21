@@ -9,6 +9,7 @@
 
 """Unit tests for the migrations."""
 
+import hashlib
 from typing import Any, cast
 
 from django.conf import settings
@@ -16,6 +17,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import StateApps
 from django.test import TestCase
+from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -811,4 +813,64 @@ class MigrationTests(TestCase):
                 ("debian_pipeline", {"suite": "bookworm@debian:suite"}),
                 ("debian_pipeline", {"vendor": "debian"}),
             ],
+        )
+
+    def test_rename_worker_static_native_architecture(self) -> None:
+        migrate_from = [("db", "0026_rename_publish_target_to_suite")]
+        migrate_to = [("db", "0027_rename_worker_static_native_architecture")]
+        old_workers = [
+            ("worker-1", {}),
+            (
+                "worker-2",
+                {
+                    "system:host_architecture": "amd64",
+                    "system:architectures": ["amd64", "i386"],
+                },
+            ),
+        ]
+        new_workers = [
+            ("worker-1", {}),
+            (
+                "worker-2",
+                {
+                    "system:native_architecture": "amd64",
+                    "system:architectures": ["amd64", "i386"],
+                },
+            ),
+        ]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        for name, static_metadata in old_workers:
+            old_apps.get_model("db", "Worker").objects.create(
+                name=name,
+                registered_at=timezone.now(),
+                token=old_apps.get_model("db", "Token").objects.create(
+                    hash=hashlib.sha256(name.encode()).hexdigest()
+                ),
+                static_metadata=static_metadata,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "Worker").objects.values_list(
+                "name", "static_metadata"
+            ),
+            new_workers,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "Worker").objects.values_list(
+                "name", "static_metadata"
+            ),
+            old_workers,
         )

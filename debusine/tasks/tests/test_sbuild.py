@@ -1320,7 +1320,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         return {
             "system:worker_type": WorkerType.EXTERNAL,
             "system:architectures": ["amd64"],
-            "system:host_architecture": "amd64",
+            "system:native_architecture": "amd64",
             "sbuild:version": self.task.TASK_VERSION,
             "sbuild:available": True,
         }

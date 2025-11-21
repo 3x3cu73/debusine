@@ -32,7 +32,7 @@ class ServiceStatusViewTests(TestCase):
         self.assertServiceStatus(
             {
                 "external_workers_arch": {},
-                "external_workers_host_arch": {},
+                "external_workers_native_arch": {},
                 "tasks": {
                     "Internal": {"pending": 0, "running": 0},
                     "Server": {"pending": 0, "running": 0},
@@ -76,7 +76,7 @@ class ServiceStatusViewTests(TestCase):
         # 1 connected amd64 worker
         worker_amd64_1 = self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             }
         )
@@ -85,13 +85,13 @@ class ServiceStatusViewTests(TestCase):
         # 2 arm64 workers, 1 connected
         self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         ).mark_connected()
         self.playground.create_worker(
             extra_dynamic_metadata={
-                "system:host_architecture": "arm64",
+                "system:native_architecture": "arm64",
                 "system:architectures": ["arm64"],
             }
         )
@@ -146,7 +146,7 @@ class ServiceStatusViewTests(TestCase):
                         "registered": 1,
                     },
                 },
-                "external_workers_host_arch": {
+                "external_workers_native_arch": {
                     "amd64": {
                         "busy": 1,
                         "connected": 1,

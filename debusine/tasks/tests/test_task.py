@@ -405,13 +405,13 @@ class BaseTaskTests(TestCase):
     def test_host_architecture_from_task_and_worker(self) -> None:
         """host_architecture() prefers information from the task."""
         self.task2.data.host_architecture = "i386"
-        self.task2.worker_host_architecture = "amd64"
+        self.task2.worker_native_architecture = "amd64"
 
         self.assertEqual(self.task2.host_architecture(), "i386")
 
     def test_host_architecture_from_worker(self) -> None:
         """host_architecture() falls back to a value from the worker."""
-        self.task2.worker_host_architecture = "amd64"
+        self.task2.worker_native_architecture = "amd64"
 
         self.assertEqual(self.task2.host_architecture(), "amd64")
 
@@ -758,19 +758,19 @@ class BaseTaskTests(TestCase):
 
         self.assertIsNone(task.work_request_id)
         self.assertIsNone(task.workspace_name)
-        self.assertIsNone(task.worker_host_architecture)
+        self.assertIsNone(task.worker_native_architecture)
 
     def test_instantiate_with_new_data_copy_attrs(self) -> None:
         """instantiate_with_new_data copies extra attributes."""
         self.task2.work_request_id = 42
         self.task2.workspace_name = "test_workspace"
-        self.task2.worker_host_architecture = "arm64"
+        self.task2.worker_native_architecture = "arm64"
 
         task = self.task2.instantiate_with_new_data({"foo": "bar"})
 
         self.assertEqual(task.work_request_id, 42)
         self.assertEqual(task.workspace_name, "test_workspace")
-        self.assertEqual(task.worker_host_architecture, "arm64")
+        self.assertEqual(task.worker_native_architecture, "arm64")
 
     def test_instantiate_with_new_data_ignores_old_data(self) -> None:
         """instantiate_with_new_data ignores existing task data."""
@@ -2143,7 +2143,7 @@ class BaseTaskWithExecutorTests(TestCase):
         )
 
     def test_get_environment_with_architecture_from_worker(self) -> None:
-        """`get_environment` falls back to the worker's host architecture."""
+        """`get_environment` falls back to the worker's native architecture."""
         task = SampleBaseTaskWithExecutorAndArchitecture(
             {
                 "backend": BackendType.UNSHARE,
@@ -2151,7 +2151,7 @@ class BaseTaskWithExecutorTests(TestCase):
             }
         )
         assert task.data.environment
-        task.worker_host_architecture = "amd64"
+        task.worker_native_architecture = "amd64"
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
         artifact_info = ArtifactInfo(
             id=3,

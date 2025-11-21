@@ -65,7 +65,7 @@ class QueueStatus(PydanticBase):
 
     # by architecture
     external_workers_arch: dict[str, WorkerSummary] = {}
-    external_workers_host_arch: dict[str, WorkerSummary] = {}
+    external_workers_native_arch: dict[str, WorkerSummary] = {}
     worker_tasks_arch: dict[str | None, TaskQueueSummary] = {}
 
 
@@ -82,8 +82,8 @@ class WorkerStatus:
         result.external_workers_arch = (
             cls._count_external_workers_by_architecture()
         )
-        result.external_workers_host_arch = (
-            cls._count_external_workers_by_host_architecture()
+        result.external_workers_native_arch = (
+            cls._count_external_workers_by_native_architecture()
         )
         result.worker_tasks = cls._count_task_by_worker_type(result.tasks)
 
@@ -269,14 +269,15 @@ class WorkerStatus:
         return dict(result)
 
     @staticmethod
-    def _count_external_workers_by_host_architecture() -> (
+    def _count_external_workers_by_native_architecture() -> (
         dict[str, WorkerSummary]
     ):
         """
-        Return number of connected external workers by system:host_architecture.
+        Return number of connected external workers by native architecture.
 
         The same worker might be able to execute tasks for multiple
-        architectures, but this only returns the host's architecture.
+        architectures, but this only returns the worker's native
+        architecture.
         """
         result: defaultdict[str, WorkerSummary] = defaultdict(WorkerSummary)
 
@@ -284,10 +285,16 @@ class WorkerStatus:
             token__enabled=True,
             worker_type=WorkerType.EXTERNAL,
         ):
-            arch = worker.metadata().get("system:host_architecture")
+            worker_metadata = worker.metadata()
+            # TODO: Drop system:host_architecture fallback once all workers
+            # have been updated.
+            arch = worker_metadata.get(
+                "system:native_architecture",
+                worker_metadata.get("system:host_architecture"),
+            )
             if not arch:
                 log.warning(
-                    "Worker %s missing system:host_architecture", worker.name
+                    "Worker %s missing system:native_architecture", worker.name
                 )
                 continue
             result[arch].registered += 1
