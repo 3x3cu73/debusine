@@ -279,13 +279,10 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
                 self.workspace, self.args.name
             )
 
-        if not self.edit_task_data(instance):
-            # TODO: show "instance not modified"?
-            return
-
-        with self._api_call_or_fail():
-            instance = self.debusine.workflow_template_update(
-                self.workspace, instance
-            )
+        if self.edit_task_data(instance):
+            with self._api_call_or_fail():
+                instance = self.debusine.workflow_template_update(
+                    self.workspace, instance
+                )
 
         self.show(instance)
