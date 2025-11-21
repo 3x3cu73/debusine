@@ -117,6 +117,7 @@ class Show(DebusineCommand, group="artifact"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "id", type=int, help="Show information of the artifact"
         )
@@ -138,6 +139,7 @@ class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "id", type=int, help="Show the relations of an artifact"
         )
@@ -263,6 +265,7 @@ class Download(DebusineCommand, group="artifact"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument("id", type=int, help="Artifact to download")
         parser.add_argument(
             "--target-directory",

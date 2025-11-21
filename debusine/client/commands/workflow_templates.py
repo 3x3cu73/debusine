@@ -11,12 +11,14 @@
 
 import abc
 import argparse
+import logging
 from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
 
 import rich
 import rich.json
+import rich.markup
 from rich.table import Table
 
 from debusine.client.commands.base import (
@@ -26,6 +28,9 @@ from debusine.client.commands.base import (
     WorkspaceCommand,
 )
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
+from debusine.utils.input import YamlEditor
+
+log = logging.getLogger("debusine")
 
 
 class WorkflowTemplateCommand(
@@ -234,6 +239,60 @@ class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
         with self._api_call_or_fail():
             instance = self.debusine.workflow_template_update(
                 self.workspace, instance
+            )
+
+        self.show(instance)
+
+
+class Edit(WorkflowTemplateCommand, group="workflow-template"):
+    """Edit a workflow template data in an editor."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "name", type=str, default="_", help="workflow template name or id"
+        )
+
+    def edit_task_data(self, instance: WorkflowTemplateData) -> bool:
+        """
+        Edit the instance's task data in an editor.
+
+        :returns: True if the task data was changed, False otherwise
+        """
+        editor: YamlEditor[dict[str, Any]] = YamlEditor(
+            instance.task_data,
+            help_text=[
+                f"Here you can edit the task data of the {instance.name}"
+                f" workflow template in workspace {self.workspace}."
+            ],
+        )
+
+        if not editor.edit():
+            return False
+        if editor.value == instance.task_data:
+            return False
+        instance.task_data = editor.value
+        return True
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            instance = self.debusine.workflow_template_get(
+                self.workspace, self.args.name
+            )
+
+        if self.edit_task_data(instance):
+            with self._api_call_or_fail():
+                instance = self.debusine.workflow_template_update(
+                    self.workspace, instance
+                )
+        else:
+            self.feedback(
+                f"Workflow template [i]{rich.markup.escape(instance.name)}[/i]"
+                " is left unchanged.",
+                highlight=False,
             )
 
         self.show(instance)

@@ -10,6 +10,7 @@
 """Tests for the debusine Cli WorkflowTemplate commands."""
 
 import abc
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 from unittest import mock
@@ -22,6 +23,7 @@ from debusine.client.commands.workflow_templates import WorkflowTemplateCommand
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
+from debusine.utils.input import YamlEditor
 
 
 class WorkflowTemplateCommandTests(BaseCliTests):
@@ -468,3 +470,94 @@ class ManageTests(BaseCliTests):
         self.enterContext(self.patch_sys_stdin_read("{'test': 7}"))
         self.edited.task_data = {"test": 7}
         self.assertManages("--data=-")
+
+
+class EditTests(BaseCliTests):
+    """Tests for the :py:class:`workflow_templates.Edit` class."""
+
+    def setUp(self) -> None:
+        """Set up the test case."""
+        super().setUp()
+        self.sample = WorkflowTemplateData(
+            id=42,
+            name="sample",
+            task_name="noop",
+            task_data={"test": 2},
+            priority=42,
+        )
+        self.edited = self.sample.copy()
+
+    def assertEdits(
+        self,
+        *args: str,
+        mock_edit: Callable[[YamlEditor[dict[str, Any]]], bool],
+        unchanged: bool = False,
+    ) -> None:
+        """Call workflow-template edit and match self.edited."""
+        command = self.create_command(
+            [
+                "workflow-template",
+                "edit",
+                "--workspace=workspace",
+                "sample",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_get",
+                return_value=self.sample,
+            ),
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_update",
+                return_value=self.edited,
+            ) as update,
+            mock.patch.object(command, "show") as show,
+            mock.patch(
+                "debusine.utils.input.YamlEditor.edit",
+                side_effect=mock_edit,
+                autospec=True,
+            ),
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stderr, "")
+        if unchanged:
+            update.assert_not_called()
+            self.assertEqual(
+                stdout, "Workflow template sample is left unchanged.\n"
+            )
+        else:
+            update.assert_called_once_with("workspace", self.edited)
+            self.assertEqual(stdout, "")
+        show.assert_called_once_with(self.edited)
+
+    def test_edit_unchanged(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = self.sample.task_data
+            self_.cleanup()
+            return True
+
+        self.assertEdits(mock_edit=mock_edit, unchanged=True)
+
+    def test_edit_changed(self) -> None:
+        self.edited.task_data = {"edited": True}
+
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = self.edited.task_data
+            self_.cleanup()
+            return True
+
+        self.assertEdits(mock_edit=mock_edit)
+
+    def test_edit_aborted(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = {"edited": True}
+            self_.cleanup()
+            return False
+
+        self.assertEdits(mock_edit=mock_edit, unchanged=True)

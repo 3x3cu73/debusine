@@ -39,6 +39,7 @@ class List(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             '--limit',
             type=int,
@@ -71,6 +72,7 @@ class Show(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             'work_request_id',
             type=int,
@@ -173,6 +175,7 @@ class Manage(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "work_request_id", type=int, help="Work request id to manage"
         )
@@ -208,6 +211,7 @@ class Retry(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "work_request_id", type=int, help="Work request id to retry"
         )
@@ -230,6 +234,7 @@ class Abort(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "work_request_id", type=int, help="Work request id to retry"
         )
@@ -252,6 +257,7 @@ class Sign(DebusineCommand, group="work-request"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "work_request_id",
             type=int,
@@ -405,6 +411,7 @@ class OnCompleted(DebusineCommand, group="work-request", name="on-completed"):
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
         parser.add_argument(
             "--workspace",
             "-w",
