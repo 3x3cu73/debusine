@@ -17,6 +17,7 @@ from typing import (
     ClassVar,
     Generic,
     Optional,
+    Self,
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
@@ -103,23 +104,29 @@ class _CollectionRetainsArtifacts(models.TextChoices):
 class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
     """Custom QuerySet for Collection."""
 
-    def in_current_scope(self) -> "CollectionQuerySet[A]":
+    def in_current_scope(self) -> Self:
         """Filter to collections in the current scope."""
         return self.filter(workspace__scope=context.require_scope())
 
-    def in_current_workspace(self) -> "CollectionQuerySet[A]":
+    def in_current_workspace(self) -> Self:
         """Filter to collections in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(self, user: PermissionUser) -> "CollectionQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
     @permission_filter()
-    def can_configure(self, user: PermissionUser) -> "CollectionQuerySet[A]":
+    def can_configure(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be configured."""
+        # Delegate to workspace can_configure check
+        return self.filter(workspace__in=Workspace.objects.can_configure(user))
+
+    @permission_filter()
+    def can_delete(self, user: PermissionUser) -> Self:
+        """Keep only Collections that can be deleted."""
         # Delegate to workspace can_configure check
         return self.filter(workspace__in=Workspace.objects.can_configure(user))
 
@@ -280,6 +287,13 @@ class Collection(models.Model):
     )
     def can_configure(self, user: PermissionUser) -> bool:
         """Check if the collection can be configured."""
+        return self.workspace.can_configure(user)
+
+    @permission_check(
+        "{user} cannot delete collection {resource}",
+    )
+    def can_delete(self, user: PermissionUser) -> bool:
+        """Check if the collection can be deleted."""
         return self.workspace.can_configure(user)
 
     def __str__(self) -> str:

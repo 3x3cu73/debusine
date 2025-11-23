@@ -466,6 +466,27 @@ class CollectionTests(TestCase):
                 denied=[collection] + standard_collections,
             )
 
+    def test_can_delete_delegate_to_workspace(self) -> None:
+        """Test the can_delete predicate on public workspaces."""
+        standard_collections = list(
+            Collection.objects.filter(workspace=self.scenario.workspace)
+        )
+        collection = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+        with override_permission(Workspace, "can_configure", AllowAll):
+            self.assertPermission(
+                "can_delete",
+                users=self.scenario.user,
+                allowed=[collection] + standard_collections,
+            )
+        with override_permission(Workspace, "can_configure", DenyAll):
+            self.assertPermission(
+                "can_delete",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=[collection] + standard_collections,
+            )
+
 
 class CollectionItemManagerTests(TestCase):
     """Tests for CollectionItemManager class."""
