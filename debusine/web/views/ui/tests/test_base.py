@@ -9,13 +9,14 @@
 
 """Tests the UI helper infrastructure."""
 
-from typing import cast
+from typing import Any, cast
 from unittest import mock
 
 from django.db.models import Model
 from django.http import HttpRequest
 from django.test import RequestFactory
 
+from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.views.ui.base import UI, _helper_registry
 
@@ -29,6 +30,11 @@ def make_mock_model(label: str = "test") -> type[Model]:
 
         def __init__(self, pk: int = 1) -> None:
             self.pk = pk
+            self.can_always_args: Any = None
+
+        def can_always(self, *args: Any, **kwargs: Any) -> bool:
+            self.can_always_args = (args, kwargs)
+            return True
 
     return cast(type[Model], _MockModel)
 
@@ -44,6 +50,8 @@ def make_helper(model_class: type[Model]) -> type[UI[Model]]:
 
 class UITests(TestCase):
     """Test the UI base class."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
 
     def setUp(self) -> None:
         super().setUp()
@@ -124,3 +132,36 @@ class UITests(TestCase):
         self.assertIsNot(helperA, helperB)
         self.assertIs(Helper.get(requestA, instance), helperA)
         self.assertIs(Helper.get(requestB, instance), helperB)
+
+    def test_predicate_proxy(self) -> None:
+        request = self.request()
+        MockModel = make_mock_model()
+        make_helper(MockModel)
+        instance = MockModel(pk=1)
+        helper = UI.for_instance(request, instance)
+        self.assertTrue(helper.can_always)
+        assert hasattr(instance, "can_always_args")
+        self.assertEqual(instance.can_always_args, ((self.scenario.user,), {}))
+
+    def test_predicate_proxy_missing(self) -> None:
+        request = self.request()
+        MockModel = make_mock_model()
+        make_helper(MockModel)
+        instance = MockModel(pk=1)
+        helper = UI.for_instance(request, instance)
+        with self.assertRaisesRegex(
+            AttributeError,
+            r"'_MockModel' object has no attribute 'can_invalid'",
+        ):
+            helper.can_invalid
+
+    def test_attribute_error(self) -> None:
+        request = self.request()
+        MockModel = make_mock_model()
+        make_helper(MockModel)
+        instance = MockModel(pk=1)
+        helper = UI.for_instance(request, instance)
+        with self.assertRaisesRegex(
+            AttributeError, r"'Helper' object has no attribute 'invalid_member'"
+        ):
+            helper.invalid_member

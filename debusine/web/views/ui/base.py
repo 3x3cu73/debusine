@@ -16,6 +16,7 @@ from typing import Any, Generic, Self, TypeVar, cast
 from django.db.models import Model
 from django.http import HttpRequest
 
+from debusine.db.context import context
 from debusine.utils import extract_generic_type_arguments
 
 M = TypeVar("M", bound=Model)
@@ -75,6 +76,17 @@ class UI(Generic[M]):
         self.request = request
         #: Model instance to wrap
         self.instance = instance
+
+    def __getattr__(self, name: str) -> Any:
+        """Proxy well-known model methods."""
+        # Proxy and cache permission predicate checks
+        if name.startswith("can_"):
+            value = getattr(self.instance, name)(context.user)
+            setattr(self, name, value)
+            return value
+        # The attribute doesn't exist; let __getattribute__ raise
+        # AssertionError with a suitable message.
+        return self.__getattribute__(name)
 
     @classmethod
     def get(cls, request: HttpRequest, instance: M) -> Self:
