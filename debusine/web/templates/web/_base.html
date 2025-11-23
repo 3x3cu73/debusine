@@ -92,14 +92,14 @@
                     <a class="dropdown-item"
                        href="{% url "workspaces:work-requests:list" wname=workspace.name %}">Work requests</a>
                 </li>
-                {% if workspace and workspace|has_perm:"can_create_artifacts" %}
+                {% if workspaceui.can_create_artifacts %}
                     <li>
                         <a id="nav-create-artifact"
                            class="dropdown-item"
                            href="{% url "workspaces:artifacts:create" wname=workspace.name %}">Create artifact</a>
                     </li>
                 {% endif %}
-                {% if workspace and workspace|has_perm:"can_create_work_requests" %}
+                {% if workspaceui.can_create_work_requests %}
                     <li>
                         <a id="nav-create-work-request"
                            class="dropdown-item"

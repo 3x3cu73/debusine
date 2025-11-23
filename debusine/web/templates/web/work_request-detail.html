@@ -146,7 +146,7 @@
                     </div>
                 </div>
             {% endif %}
-            {% if work_request.requires_confirmation and work_request|has_perm:"can_confirm" %}
+            {% if work_request.requires_confirmation and work_request_ui.can_confirm %}
                 <div id="confirm" class="card mb-2">
                     <div class="card-header">Confirm</div>
                     <div class="card-body">

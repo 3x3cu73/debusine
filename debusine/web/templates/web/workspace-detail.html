@@ -1,6 +1,7 @@
 {% extends "web/_base.html" %}
 {% load debusine %}
 {% block content %}
+    {% ui workspace as ws %}
     <h2>Details</h2>
     <table class="table table-hover table-striped" id="workspace-details">
         <tbody>
@@ -36,7 +37,7 @@
                     </td>
                 </tr>
             {% endif %}
-            {% if workspace|has_perm:"can_configure" %}
+            {% if ws.can_configure %}
                 <tr id="workspace-details-configure">
                     <td colspan="2">
                         <a class="btn btn-primary"
