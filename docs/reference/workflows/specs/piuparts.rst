@@ -65,7 +65,7 @@ with task data:
 
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``host_architecture``: the concrete architecture, or
+* ``build_architecture``: the concrete architecture, or
   ``{arch_all_build_architecture}`` if only ``Architecture: all`` binary
   packages are being checked by this task
 * ``environment``: ``{environment}`` if specified, falling back to

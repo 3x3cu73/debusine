@@ -37,7 +37,7 @@ The ``task_data`` associated to this task can contain the following keys:
   has ``with_dev: True``, the task will remove the files ``/dev/*`` before
   using it.
 
-* ``host_architecture`` (required): the architecture that we want to
+* ``build_architecture`` (required): the architecture that we want to
   test on.
 
 * ``extra_repositories`` (optional): a list of extra repositories to enable.

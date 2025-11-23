@@ -284,11 +284,11 @@ class WorkRequestFormTests(TestCase):
         task_name = "sbuild"
         task_data = textwrap.dedent(
             """
+        build_architecture: amd64
         build_components:
         - any
         - all
         environment: debian/match:codename=bookworm
-        host_architecture: amd64
         input:
             source_artifact: 5
         """  # noqa: E501
@@ -374,10 +374,10 @@ class WorkRequestFormTests(TestCase):
         """Raise forms.ValidationError: invalid task data."""
         task_data_yaml = textwrap.dedent(
             """
+        build_architecture: amd64
         build_components:
         - any
         - all
-        host_architecture: amd64
         input:
           source_artifact: 5
         """  # noqa: E501
@@ -404,7 +404,7 @@ class WorkRequestFormTests(TestCase):
             "input": {
                 "source_artifact": 1,
             },
-            "host_architecture": "amd64",
+            "build_architecture": "amd64",
             "environment": "debian/match:codename=bookworm",
             "build_components": ["all"],
         }

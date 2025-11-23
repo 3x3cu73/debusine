@@ -270,7 +270,7 @@ class LintianViewWorkRequestPlugin(WorkRequestPlugin):
             "binary_artifacts_ids": dynamic_data.input_binary_artifacts_ids,
             "environment_id": dynamic_data.environment_id,
             "fail_on_severity": data.fail_on_severity,
-            "host_architecture": data.host_architecture,
+            "build_architecture": data.build_architecture,
             "target_distribution": data.target_distribution,
             "include_tags": data.include_tags,
             "exclude_tags": data.exclude_tags,

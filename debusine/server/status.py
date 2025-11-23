@@ -162,10 +162,10 @@ class WorkerStatus:
         pending_work_requests = (
             WorkRequest.objects.pending()
             .filter(
-                task_data__host_architecture__isnull=False,
+                task_data__build_architecture__isnull=False,
                 task_type=TaskTypes.WORKER,
             )
-            .values("task_data__host_architecture")
+            .values("task_data__build_architecture")
             .annotate(count=Count("id"))
             .order_by()
         )
@@ -175,55 +175,55 @@ class WorkerStatus:
         )
 
         # Add architectures with pending work requests if their
-        # "task_data" contains "host_architecture"
+        # "task_data" contains "build_architecture"
 
         # TODO: count work requests by architecture using WorkRequest tags
         # (when tags are implemented in Debusine) instead of using
-        # task_data__host_architecture or instantiating Tasks and calling
-        # host_architecture() method
+        # task_data__build_architecture or instantiating Tasks and calling
+        # build_architecture() method
 
-        for pending_host_architecture in pending_work_requests:
+        for pending_build_architecture in pending_work_requests:
             result[
-                pending_host_architecture["task_data__host_architecture"]
-            ].pending = pending_host_architecture["count"]
+                pending_build_architecture["task_data__build_architecture"]
+            ].pending = pending_build_architecture["count"]
 
         # Add architectures with pending work requests if their
-        # "task_data" does not contain "host_architecture".
-        pending_work_requests_no_host_architecture = (
+        # "task_data" does not contain "build_architecture".
+        pending_work_requests_no_build_architecture = (
             WorkRequest.objects.pending()
             .filter(
-                task_data__host_architecture__isnull=True,
+                task_data__build_architecture__isnull=True,
                 task_type=TaskTypes.WORKER,
             )
             .order_by()
         )
 
-        for work_request in pending_work_requests_no_host_architecture:
-            host_architecture = cls._task_host_architecture(work_request)
-            result[host_architecture].pending += 1
+        for work_request in pending_work_requests_no_build_architecture:
+            build_architecture = cls._task_build_architecture(work_request)
+            result[build_architecture].pending += 1
 
         for work_request in WorkRequest.objects.running().filter(
             task_type=TaskTypes.WORKER
         ):
-            host_architecture = cls._task_host_architecture(work_request)
-            result[host_architecture].running += 1
+            build_architecture = cls._task_build_architecture(work_request)
+            result[build_architecture].running += 1
 
         return dict(result)
 
     @staticmethod
-    def _task_host_architecture(work_request: WorkRequest) -> str | None:
-        """Determine the host_architecture of work_request."""
-        if "host_architecture" in work_request.task_data:
-            host_architecture = work_request.task_data["host_architecture"]
-            assert isinstance(host_architecture, str)
-            return host_architecture
+    def _task_build_architecture(work_request: WorkRequest) -> str | None:
+        """Determine the build_architecture of work_request."""
+        if "build_architecture" in work_request.task_data:
+            build_architecture = work_request.task_data["build_architecture"]
+            assert isinstance(build_architecture, str)
+            return build_architecture
         try:
             task = work_request.get_task()
         except TaskConfigError:
             # When the scheduler picks this work request: will mark it
             # as aborted
             return None
-        return task.host_architecture()
+        return task.build_architecture()
 
     @staticmethod
     def _count_workers_by_type() -> dict[WorkerType, WorkerSummary]:

@@ -740,7 +740,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.worker._task_running = Sbuild(
             SbuildData(
                 input=SbuildInput(source_artifact=1),
-                host_architecture="amd64",
+                build_architecture="amd64",
                 backend=BackendType.UNSHARE,
                 environment="debian/match:codename=sid",
             ).dict()

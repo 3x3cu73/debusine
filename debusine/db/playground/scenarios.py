@@ -326,7 +326,7 @@ class UIPlayground(DefaultContext):
             self.source_dpkg,
             binary_name="dpkg-doc",
             architecture="all",
-            host_architecture="amd64",
+            build_architecture="amd64",
             worker=self.worker_static,
         )
         self.add_results_to_suite(wr)

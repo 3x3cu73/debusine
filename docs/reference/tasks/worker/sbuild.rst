@@ -9,7 +9,7 @@ the possible options at this time.
 
 Currently unsupported :task:`PackageBuild` task keys:
 
-* ``build_architecture``
+* ``host_architecture``
 * ``build_options``
 * ``build_path``
 

@@ -110,7 +110,7 @@ class Autopkgtest(
 
         :subject: source package name out of ``input:source_artifact``
         :parameter_summary: ``source_package_name_version (architecture)``
-        :runtime_context: ``host_architecture:executor_backend``
+        :runtime_context: ``build_architecture:executor_backend``
         :configuration_context: codename of ``environment``
         """
         input_source_artifact = task_database.lookup_single_artifact(
@@ -180,9 +180,12 @@ class Autopkgtest(
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             input_context_artifacts_ids=input_context_artifacts.get_ids(),
             subject=package_name,
+            # TODO: It would probably be better to get the architecture of
+            # the input binary artifacts and use that in the parameter
+            # summary.
             parameter_summary=f"{package_name}_{package_version} "
-            f"({self.data.host_architecture})",
-            runtime_context=f"{self.host_architecture()}:{self.backend}",
+            f"({self.data.build_architecture})",
+            runtime_context=f"{self.build_architecture()}:{self.backend}",
             configuration_context=environment.data.codename,
         )
 
@@ -483,7 +486,11 @@ class Autopkgtest(
                         pydantic.AnyUrl, self._source_package_url
                     ),
                 ),
-                architecture=self.data.host_architecture,
+                # TODO: Should this be the architecture of the binary
+                # packages instead?  If we're testing `Architecture: all`
+                # binary packages on amd64, "all" seems like a better value
+                # here.
+                architecture=self.data.build_architecture,
                 distribution=f"{img_data['vendor']}:{img_data['codename']}",
             ),
         )

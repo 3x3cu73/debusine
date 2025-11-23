@@ -102,7 +102,7 @@ class SchedulerTestCase(PlaygroundTestCase):
     SAMPLE_TASK_DATA = SbuildData(
         input=SbuildInput(source_artifact=10),
         environment="debian/match:codename=sid",
-        host_architecture="amd64",
+        build_architecture="amd64",
         build_components=[
             SbuildBuildComponent("any"),
             SbuildBuildComponent.ANY,

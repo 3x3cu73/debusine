@@ -230,8 +230,8 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         self.assertEqual(
             make_source.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bullseye",
-                "host_architecture": "amd64",
                 "input": {"source_artifact": source.id},
                 "since_version": "1.0",
                 "target_distribution": "debian:bookworm",
@@ -354,7 +354,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 task_name="sbuild",
                 task_data=SbuildData(
                     input=SbuildInput(source_artifact=source.id),
-                    host_architecture=architecture,
+                    build_architecture=architecture,
                     environment="debian/match:codename=bookworm",
                 ),
                 workflow_data=WorkRequestWorkflowData(

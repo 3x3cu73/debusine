@@ -133,7 +133,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                                 source_artifact=source_artifact.id
                             ),
                             environment=target_distribution,
-                            host_architecture="amd64",
+                            build_architecture="amd64",
                         ),
                         workflow_data=WorkRequestWorkflowData(
                             display_name=f"Build {arch}", step=f"build-{arch}"
@@ -397,7 +397,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             source_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "arm64",
+                "build_architecture": "arm64",
                 "extra_flags": [DebDiffFlags.IGNORE_SPACE],
                 "input": {
                     "source_artifacts": [
@@ -436,7 +436,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             amd64_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "extra_flags": [DebDiffFlags.IGNORE_SPACE],
                 "input": {
                     "binary_artifacts": [
@@ -497,9 +497,9 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         self.assertEqual(
             work_request_source.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "source_artifacts": [
                         "bookworm@debian:suite/name:hello_1.0.0",
@@ -516,9 +516,9 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         self.assertEqual(
             work_request_binary.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "binary_artifacts": [
                         [
@@ -583,7 +583,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             all_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "arm64",
+                "build_architecture": "arm64",
                 "extra_flags": [],
                 "input": {
                     "binary_artifacts": [
@@ -655,7 +655,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             all_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "extra_flags": [],
                 "input": {
                     "binary_artifacts": [
@@ -697,7 +697,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             amd64_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "extra_flags": [],
                 "input": {
                     "binary_artifacts": [

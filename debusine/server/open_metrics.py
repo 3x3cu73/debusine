@@ -340,6 +340,9 @@ class DebusineCollector(Collector):
                 "task_name",
                 "scope",
                 "status",
+                "build_architecture",
+                # TODO: For compatibility; remove this once existing graphs
+                # have been updated.
                 "host_architecture",
                 "backend",
             ),
@@ -350,7 +353,7 @@ class DebusineCollector(Collector):
             "task_name",
             "workspace__scope__name",
             "status",
-            "task_data__host_architecture",
+            "task_data__build_architecture",
             "task_data__backend",
         ).annotate(count=Count("id")):
             gauge.add_metric(
@@ -359,13 +362,16 @@ class DebusineCollector(Collector):
                     stat["task_name"],
                     stat["workspace__scope__name"],
                     stat["status"],
-                    stat["task_data__host_architecture"] or "",
+                    stat["task_data__build_architecture"] or "",
+                    # TODO: For compatibility; remove this once existing
+                    # graphs have been updated.
+                    stat["task_data__build_architecture"] or "",
                     stat["task_data__backend"] or "",
                 ),
                 stat["count"],
             )
-            if stat["task_data__host_architecture"]:
-                seen_architectures.add(stat["task_data__host_architecture"])
+            if stat["task_data__build_architecture"]:
+                seen_architectures.add(stat["task_data__build_architecture"])
         for task_type in TaskTypes:
             architectures: Iterable[str] = ("",)
             backends: Iterable[str] = ("",)
@@ -377,6 +383,9 @@ class DebusineCollector(Collector):
                 BaseTask.task_names(task_type),
                 self._scopes(),
                 WorkRequest.Statuses,
+                architectures,
+                # TODO: For compatibility; remove this once existing graphs
+                # have been updated.
                 architectures,
                 backends,
             )

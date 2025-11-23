@@ -165,7 +165,7 @@ class AutopkgtestWorkflow(
                 binary_artifacts=filtered_binary_artifacts,
                 context_artifacts=filtered_context_artifacts,
             ),
-            host_architecture=architecture,
+            build_architecture=architecture,
             environment=environment,
             backend=self.data.backend,
             include_tests=self.data.include_tests,
@@ -261,7 +261,7 @@ class AutopkgtestWorkflow(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
         existing_architectures = {
-            child.task_data["host_architecture"] for child in children
+            child.task_data["build_architecture"] for child in children
         }
 
         # We don't expect there to be a scenario where there are existing

@@ -624,7 +624,7 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     # Not all executor-based tasks strictly require this, but it can
     # nevertheless be useful to constrain a task to run on an architecture
     # for which we know that a suitable environment exists.
-    host_architecture: str | None = None
+    build_architecture: str | None = None
 
 
 class BaseTaskDataWithExtraRepositories(BaseTaskData):
@@ -781,7 +781,7 @@ class AutopkgtestData(
     input: AutopkgtestInput
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
@@ -893,7 +893,7 @@ class BlhcData(BaseTaskDataWithExecutor):
 
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle
@@ -959,7 +959,7 @@ class DebDiffData(BaseTaskDataWithExecutor):
     extra_flags: list[DebDiffFlags] = pydantic.Field(default_factory=list)
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle
@@ -1173,7 +1173,7 @@ class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     input: PiupartsDataInput
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     base_tgz: LookupSingle
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
@@ -1238,7 +1238,7 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     input: SbuildInput
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )

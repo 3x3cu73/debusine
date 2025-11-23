@@ -69,7 +69,7 @@ with task data:
   for the concrete architecture or ``all``
 * ``input.context_artifacts``: the subset of ``{context_artifacts}`` that
   are for the concrete architecture or ``all``
-* ``host_architecture``: the concrete architecture
+* ``build_architecture``: the concrete architecture
 * ``environment``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``
 * ``extra_repositories`` copied from the workflow task, and extended

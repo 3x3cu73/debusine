@@ -68,7 +68,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             "source_artifact": 5,
             "binary_artifacts": [10, 11],
         },
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "environment": "debian/match:codename=bookworm",
     }
 
@@ -329,10 +329,10 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"something": "test"})
 
-    def test_configure_host_architecture_is_required(self) -> None:
-        """Missing required field "host_architecture": raise exception."""
+    def test_configure_build_architecture_is_required(self) -> None:
+        """Missing required field "build_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["host_architecture"])
+            self.configure_task(remove=["build_architecture"])
 
     def test_configure_environment_is_required(self) -> None:
         """Missing required field "environment": raise exception."""
@@ -513,7 +513,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_can_run_on(self) -> None:
         """can_run_on returns True if unshare and autopkgtest are available."""
-        architecture = self.task.data.host_architecture
+        architecture = self.task.data.build_architecture
         self.assertTrue(
             self.task.can_run_on(
                 {
@@ -1316,7 +1316,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                         pydantic.AnyUrl, "https://some-url.com/test"
                     ),
                 ),
-                architecture=self.task.data.host_architecture,
+                architecture=self.task.data.build_architecture,
                 distribution="debian:bookworm",
             ),
         )
