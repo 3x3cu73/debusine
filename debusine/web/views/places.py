@@ -115,6 +115,18 @@ class Place(abc.ABC):
             """<h1 class="mb-4">{title}</h1>""", title=self.title
         )
 
+    def as_button(self) -> str:
+        """Render as a button."""
+        # TODO: we need a way for templates to pass at least class information
+        return format_html(
+            """<a class="btn btn-primary" href="{url}"{tooltip}>"""
+            """{icon}{title}</a>""",
+            url=self.url,
+            title=self.title,
+            icon=self.as_icon(),
+            tooltip=self.as_tooltip(),
+        )
+
 
 class IndexPlace(Place):
     """Place showing an overview or a list of resources."""

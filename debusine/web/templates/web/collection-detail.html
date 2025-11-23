@@ -1,10 +1,12 @@
 {% extends base_template %}
+{% load debusine %}
 {% block navbar_left %}
     {{ block.super }}
     {% include "web/_collection-menu.html" with collection=collection only %}
 {% endblock %}
 {% block title %}Collection {{ collection.name }}@{{ collection.category }}{% endblock %}
 {% block content %}
+    {% ui collection as coll %}
     <h2>Details</h2>
     <table class="table table-hover table-striped" id="collection-details-table">
         <tbody>
@@ -52,10 +54,7 @@
     {% if not collections and not artifacts and not bare %}
         <p>The collection is empty</p>
     {% else %}
-        <p>
-            <a class="btn btn-primary"
-               href="{% url 'workspaces:collections:search' wname=collection.workspace.name cname=collection.name ccat=collection.category %}">Browse collection</a>
-        </p>
+        <p>{{ coll.place_search.as_button }}</p>
     {% endif %}
     {% if collections %}
         <h3>Collections</h3>

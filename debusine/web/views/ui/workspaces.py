@@ -43,10 +43,9 @@ class WorkspaceUI(UI[Workspace]):
         parent = self.place
         assert parent.description is not None
         return IndexPlace(
-            title="Configure workspace",
+            title="Configure",
             url=self.instance.get_absolute_url_configure(),
             description=parent.description + " configuration",
-            icon=parent.icon,
             parent=parent,
         )
 
@@ -67,7 +66,6 @@ class WorkspaceUI(UI[Workspace]):
             title="Task configuration inspector",
             url=url,
             description=parent.description + " task configuration inspector",
-            icon=parent.icon,
             parent=parent,
         )
 
@@ -85,10 +83,9 @@ class WorkspaceUI(UI[Workspace]):
         parent = self.place
         assert parent.description is not None
         return IndexPlace(
-            title="Inheritance configuration",
+            title="Configure inheritance",
             url=url,
             description=parent.description + " inheritance configuration",
-            icon=parent.icon,
             parent=parent,
         )
 
@@ -109,7 +106,6 @@ class WorkspaceUI(UI[Workspace]):
             title="Workflow list",
             url=url,
             description=parent.description + " workflow list",
-            icon=parent.icon,
             parent=parent,
         )
 

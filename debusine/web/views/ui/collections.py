@@ -38,7 +38,7 @@ class CollectionUI(UI[Collection]):
         parent = self.place
         assert parent.description is not None
         return ResourcePlace(
-            title=f"Search {self.instance.name} collection",
+            title="Browse collection",
             url=self.instance.get_absolute_url_search(),
             description=parent.description + " search",
             icon=parent.icon,
