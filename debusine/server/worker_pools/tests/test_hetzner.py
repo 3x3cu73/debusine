@@ -160,7 +160,7 @@ class TestHetznerCloudWorkerPool(TestCase):
         worker_pool.specifications.labels = {"role": "debusine-worker"}
         worker_pool.specifications.enable_ipv4 = True
         worker_pool.specifications.enable_ipv6 = True
-        responses.add(
+        response = responses.add(
             responses.POST,
             "https://api.hetzner.cloud/v1/servers",
             json={
@@ -178,10 +178,8 @@ class TestHetznerCloudWorkerPool(TestCase):
             )
         self.assertEqual(server_id, 42)
 
-        # With responses >= 0.21, we can assert against the response we
-        # configured above, rather than the global calls list
-        assert responses.calls[0].request.body
-        body = json.loads(responses.calls[0].request.body)
+        assert response.calls[0].request.body
+        body = json.loads(response.calls[0].request.body)
         self.assertEqual(body["name"], "hetzner-001")
         self.assertEqual(body["image"], worker_pool.specifications.image_name)
         self.assertEqual(body["ssh_keys"], worker_pool.specifications.ssh_keys)
@@ -209,7 +207,7 @@ class TestHetznerCloudWorkerPool(TestCase):
         worker_pool.specifications.labels = {}
         worker_pool.specifications.enable_ipv4 = False
         worker_pool.specifications.enable_ipv6 = False
-        responses.add(
+        response = responses.add(
             responses.POST,
             "https://api.hetzner.cloud/v1/servers",
             json={
@@ -224,10 +222,8 @@ class TestHetznerCloudWorkerPool(TestCase):
         )
         self.assertEqual(server_id, 42)
 
-        # With responses >= 0.21, we can assert against the response we
-        # configured above, rather than the global calls list
-        assert responses.calls[0].request.body
-        body = json.loads(responses.calls[0].request.body)
+        assert response.calls[0].request.body
+        body = json.loads(response.calls[0].request.body)
         self.assertEqual(body["name"], "hetzner-001")
         self.assertEqual(body["image"], worker_pool.specifications.image_name)
         self.assertEqual(body["ssh_keys"], worker_pool.specifications.ssh_keys)
