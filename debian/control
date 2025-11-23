@@ -39,7 +39,7 @@ Build-Depends:
  python3-django-pglocks <!nodoc>,
  python3-django-pgtrigger <!nodoc>,
  python3-django-prometheus <!nodoc>,
- python3-djangorestframework <!nodoc>,
+ python3-djangorestframework (>= 3.16.0) <!nodoc>,
  python3-doc <!nocheck> <!nodoc>,
  python3-email-validator <!nodoc>,
  python3-fabric <!nocheck> <!nodoc>,
