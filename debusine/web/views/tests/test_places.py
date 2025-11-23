@@ -9,12 +9,41 @@
 
 """Tests the Place system."""
 
+import lxml
+
 from debusine.test.django import TestCase
 from debusine.web.views.places import IndexPlace, ResourcePlace
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class TestIndexPlace(ViewTestMixin, TestCase):
+class PlaceTestBase(ViewTestMixin, TestCase):
+    """Common assertions for testing Place objects."""
+
+    def assertNoIcon(self, element: lxml.objectify.ObjectifiedElement) -> None:
+        """Ensure the element does not have an icon."""
+        self.assertFalse(element.xpath("span"))
+
+    def assertHasIcon(
+        self,
+        element: lxml.objectify.ObjectifiedElement,
+        value: str,
+        dump_on_error: bool = False,
+    ) -> None:
+        """Ensure the element contains the given icon."""
+        span = self.assertHasElement(
+            element, "span", dump_on_error=dump_on_error
+        )
+        self.assertEqual(span.get("class"), f"bi bi-{value}")
+        self.assertTextContentEqual(span, "")
+
+    def assertHasTooltip(
+        self, element: lxml.objectify.ObjectifiedElement, value: str
+    ) -> None:
+        """Ensure the element contains the given icon."""
+        self.assertEqual(element.get("title"), value)
+
+
+class TestIndexPlace(PlaceTestBase):
     """Tests for the :py:class:`IndexPlace` class."""
 
     def test_as_nav(self) -> None:
@@ -57,8 +86,9 @@ class TestIndexPlace(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(place.as_page_title())
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "test title")
+        self.assertNoIcon(h1)
 
-    def test_as_page_title_icon_title(self) -> None:
+    def test_as_page_title_icon_description(self) -> None:
         place = IndexPlace(
             title="test title",
             url="url",
@@ -68,9 +98,40 @@ class TestIndexPlace(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(place.as_page_title())
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "test title")
+        self.assertNoIcon(h1)
+        self.assertIsNone(h1.get("title"))
+
+    def test_as_button(self) -> None:
+        place = IndexPlace(title="test title", url="url")
+        tree = self.assertHTMLValid(place.as_button())
+        a = self.assertHasElement(tree, "//a")
+        self.assertTextContentEqual(a, "test title")
+        self.assertEqual(a.get("href"), "url")
+        self.assertNoIcon(a)
+
+    def test_as_button_icon(self) -> None:
+        place = IndexPlace(title="test title", url="url", icon="icon")
+        tree = self.assertHTMLValid(place.as_button())
+        a = self.assertHasElement(tree, "//a")
+        self.assertTextContentEqual(a, "test title")
+        self.assertEqual(a.get("href"), "url")
+        self.assertHasIcon(a, "icon")
+
+    def test_as_button_description(self) -> None:
+        place = IndexPlace(
+            title="test title",
+            url="url",
+            description="description",
+        )
+        tree = self.assertHTMLValid(place.as_button())
+        a = self.assertHasElement(tree, "//a")
+        self.assertTextContentEqual(a, "test title")
+        self.assertEqual(a.get("href"), "url")
+        self.assertHasTooltip(a, "description")
+        self.assertNoIcon(a)
 
 
-class TestResourcePlace(ViewTestMixin, TestCase):
+class TestResourcePlace(PlaceTestBase):
     """Tests for the :py:class:`ResourcePlace` class."""
 
     def test_as_nav(self) -> None:
@@ -94,10 +155,8 @@ class TestResourcePlace(ViewTestMixin, TestCase):
         a = self.assertHasElement(tree, "//a")
         self.assertTextContentEqual(a, "test title")
         self.assertEqual(a.get("href"), "/test-url")
-
-        span = self.assertHasElement(a, "span")
-        self.assertTextContentEqual(span, "")
-        self.assertEqual(span.get("class"), "bi bi-icon")
+        self.assertHasIcon(a, "icon")
+        self.assertHasTooltip(a, "description")
 
     def test_as_head_title(self) -> None:
         place = ResourcePlace(title="test title", url="url", breadcrumb="test")
@@ -108,8 +167,9 @@ class TestResourcePlace(ViewTestMixin, TestCase):
     def test_as_page_title(self) -> None:
         place = ResourcePlace(title="test title", url="url", breadcrumb="test")
         tree = self.assertHTMLValid(place.as_page_title())
-        title = self.assertHasElement(tree, "//h1")
-        self.assertTextContentEqual(title, "test title")
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, "test title")
+        self.assertNoIcon(h1)
 
     def test_as_page_title_icon(self) -> None:
         place = ResourcePlace(
@@ -118,6 +178,7 @@ class TestResourcePlace(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(place.as_page_title())
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "test title")
+        self.assertNoIcon(h1)
 
     def test_as_page_title_icon_title(self) -> None:
         place = ResourcePlace(
@@ -126,3 +187,4 @@ class TestResourcePlace(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(place.as_page_title())
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "test title")
+        self.assertNoIcon(h1)

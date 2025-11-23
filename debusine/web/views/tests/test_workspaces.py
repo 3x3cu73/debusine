@@ -182,7 +182,7 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
-        self.assertHasElement(tree, "//tr[@id='workspace-details-configure']")
+        self.assertHasElement(tree, "//div[@id='workspace-actions']")
 
     def test_private(self) -> None:
         """Unauthenticated detail view cannot access private workspaces."""
@@ -383,7 +383,7 @@ class WorkspaceUpdateTests(ViewTestMixin, TestCase):
         ws = self.scenario.workspace
         self.client.force_login(self.scenario.user)
 
-        title_text = "Configure workspace"
+        title_text = "Configure"
         response = self.client.get(ws.get_absolute_url_configure())
         tree = self.assertResponseHTML(response)
         title = self.assertHasElement(tree, "//head//title")
@@ -720,7 +720,7 @@ class WorkspaceUpdateInheritanceViewTests(ViewTestMixin, TestCase):
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_title(self) -> None:
-        expected_title = "Inheritance configuration"
+        expected_title = "Configure inheritance"
 
         response = self.get()
         tree = self.assertResponseHTML(response)
