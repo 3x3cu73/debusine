@@ -11,11 +11,10 @@
 
 import json
 from collections import deque
-from importlib.metadata import version
 from io import BytesIO
 from itertools import count
 from typing import Any
-from unittest import mock, skipIf
+from unittest import mock
 
 import requests
 import responses
@@ -315,10 +314,6 @@ class DebusineHttpClientTests(TestCase):
         ):
             debusine_client._api_request("GET", self.api_url, SampleResponse)
 
-    @skipIf(
-        [int(part) for part in version("responses").split(".")] < [0, 21],
-        "Requires responses >= 0.21 that supports testing Retry",
-    )
     def test_api_request_retry_errors(self) -> None:  # pragma: no cover
         """Some HTTP error responses are retried."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
@@ -350,10 +345,6 @@ class DebusineHttpClientTests(TestCase):
                     )
                     rsps.reset()
 
-    @skipIf(
-        [int(part) for part in version("responses").split(".")] < [0, 21],
-        "Requires responses >= 0.21 that supports testing Retry",
-    )
     def test_api_request_dont_retry_error(self) -> None:  # pragma: no cover
         """Many HTTP error responses are not retried, test a few."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)

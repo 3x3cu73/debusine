@@ -71,7 +71,7 @@ Build-Depends:
  python3-requests-file <!nocheck> <!nodoc>,
  python3-requests-oauthlib <!nocheck>,
  python3-requests-toolbelt <!nodoc>,
- python3-responses <!nocheck>,
+ python3-responses (>= 0.21.0) <!nocheck>,
  python3-rich <!nocheck>,
  python3-sphinx <!nodoc>,
  python3-sphinx-copybutton <!nodoc>,
