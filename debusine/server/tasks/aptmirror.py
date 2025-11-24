@@ -95,20 +95,6 @@ def _run_and_log_errors(
         raise
 
 
-class _StringWithFilenoHack(str):
-    """
-    A string with a useless ``fileno`` method.
-
-    This works around https://bugs.debian.org/1086512.  Once Debusine can
-    require python-debian >= 1.0.0 (which is in trixie), we can just pass
-    filenames directly to ``iter_paragraphs`` rather than having to wrap
-    them in this class.
-    """
-
-    def fileno(self) -> int:
-        return -1
-
-
 class APTMirror(
     BaseServerTask[APTMirrorData, BaseDynamicTaskData],
     DefaultDynamicData[APTMirrorData],
@@ -269,7 +255,7 @@ class APTMirror(
         for paragraph in self.get_indextargets(temp_path, "Sources"):
             component = paragraph.get("Component", "main")
             for source in Sources.iter_paragraphs(
-                _StringWithFilenoHack(paragraph["Filename"]), use_apt_pkg=True
+                paragraph["Filename"], use_apt_pkg=True
             ):
                 name = "{Package}_{Version}".format(**source)
                 if name in indexes:
@@ -526,7 +512,7 @@ class APTMirror(
         for paragraph in self.get_indextargets(temp_path, "Packages"):
             component = paragraph.get("Component", "main")
             for binary in Packages.iter_paragraphs(
-                _StringWithFilenoHack(paragraph["Filename"]), use_apt_pkg=True
+                paragraph["Filename"], use_apt_pkg=True
             ):
                 name = "{Package}_{Version}_{Architecture}".format(**binary)
                 if name in indexes:
