@@ -9,6 +9,10 @@
 
 """pytest fixtures and hooks for Debusine."""
 
+import os
+import shutil
+from tempfile import TemporaryDirectory
+
 import pytest
 
 from debusine.django.django_utils import cleanup_temp_directory
@@ -23,7 +27,19 @@ except ImportError:  # integration tests
 
 
 @pytest.hookimpl()
-def pytest_sessionfinish() -> None:
-    """Clean up any DEBUSINE_DATA_PATH that we created."""
+def pytest_configure() -> None:
+    """Configure the Prometheus client for multi-process collection."""
+    os.environ["PROMETHEUS_MULTIPROC_DIR"] = TemporaryDirectory(
+        prefix="debusine-server-prometheus-multiproc-", delete=False
+    ).name
+
+
+@pytest.hookimpl()
+def pytest_unconfigure() -> None:
+    """Clean up any paths that we created."""
     if django_settings_is_configured():
         cleanup_temp_directory()
+
+    if "PROMETHEUS_MULTIPROC_DIR" in os.environ:
+        shutil.rmtree(os.environ["PROMETHEUS_MULTIPROC_DIR"])
+        del os.environ["PROMETHEUS_MULTIPROC_DIR"]

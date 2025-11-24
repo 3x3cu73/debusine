@@ -11,6 +11,10 @@
 
 import os
 
+from gunicorn.arbiter import Arbiter
+from gunicorn.workers.base import Worker
+from prometheus_client import multiprocess
+
 from debusine.project.settings.pkg_paths import DEBUSINE_DATA_PATH
 
 bind = f"unix:{DEBUSINE_DATA_PATH}/debusine.sock"
@@ -19,3 +23,8 @@ bind = f"unix:{DEBUSINE_DATA_PATH}/debusine.sock"
 # need tuning for individual systems.
 workers = os.cpu_count() * 2 + 1
 worker_class = "uvicorn.workers.UvicornWorker"
+
+
+def child_exit(server: Arbiter, worker: Worker) -> None:  # noqa: U100
+    """Tell the Prometheus client that a worker has died."""
+    multiprocess.mark_process_dead(worker.pid)

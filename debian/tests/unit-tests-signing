@@ -6,7 +6,7 @@ service postgresql start
 
 runuser -u postgres -- createuser --createdb debusine-signing
 
-cp -a pyproject.toml "$AUTOPKGTEST_TMP/"
+cp -a conftest.py pyproject.toml "$AUTOPKGTEST_TMP/"
 cd "$AUTOPKGTEST_TMP"
 
 cat << EOF >> /etc/debusine/signing/test.py

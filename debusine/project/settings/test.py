@@ -1,5 +1,7 @@
 """Appropriate settings to run the test suite."""
 
+import os
+
 from debusine.project.settings import defaults
 from debusine.project.settings.development import *  # noqa: F401, F403
 
@@ -37,3 +39,10 @@ if "." not in defaults.DEBUSINE_FQDN:
 CHANNEL_LAYERS = {
     "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
 }
+
+# prometheus_client.values.get_value_class only constructs
+# multi-process-capable metric values if this environment variable is set,
+# so do so here.  This is just a placeholder value; to avoid pytest-xdist
+# workers interfering with each other, we'll point it to a real directory
+# instead in a pytest_configure hook.
+os.environ.setdefault("PROMETHEUS_MULTIPROC_DIR", os.devnull)
