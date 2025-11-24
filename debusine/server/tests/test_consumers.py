@@ -43,7 +43,8 @@ class WebSocketURLTests(TestCase):
 
     def test_websocket_urlpatterns(self) -> None:
         """Ensure websocket_urlpatterns provides a valid URLRouter config."""
-        URLRouter(websocket_urlpatterns)
+        # https://github.com/python/typeshed/pull/15080
+        URLRouter(websocket_urlpatterns)  # type: ignore[arg-type]
 
 
 class WorkerConsumerMixin(BaseDjangoTestCase):
@@ -64,9 +65,7 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
         "text": "work_request_available",
     }
 
-    # mypy complains that database_sync_to_async is untyped, which is true,
-    # but we can't fix that here.
-    @database_sync_to_async  # type: ignore[misc]
+    @database_sync_to_async
     def acreate_worker(self) -> Worker:
         """Async version to return a new Worker."""
         return self._create_worker()
@@ -122,6 +121,7 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
     ) -> tuple[WebsocketCommunicator, Worker]:
         """Return a communicator connected to a new worker."""
         worker = await self.acreate_worker()
+        assert worker.token is not None
         communicator = await self.connect(token_key=worker.token.key)
 
         # Assert that only a request for dynamic metadata is sent
@@ -253,6 +253,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     async def test_connect_valid_token(self) -> None:
         """Connect succeeds and a request for dynamic metadata is received."""
         worker = await self.acreate_worker()
+        assert worker.token is not None
 
         await self.assert_messages_send_on_connect(
             worker.token.key, [self.REQUEST_DYNAMIC_METADATA_PAYLOAD]
@@ -261,6 +262,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     async def test_connected_send_work_request_available_running(self) -> None:
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
+        assert worker.token is not None
 
         await database_sync_to_async(self.playground.create_worker_task)(
             status=WorkRequest.Statuses.PENDING, worker=worker
@@ -277,6 +279,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     async def test_connected_send_work_request_available_pending(self) -> None:
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
+        assert worker.token is not None
 
         await database_sync_to_async(self.playground.create_worker_task)(
             status=WorkRequest.Statuses.RUNNING, worker=worker
@@ -398,6 +401,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     async def test_request_dynamic_metadata_after_connect(self) -> None:
         """Debusine sends request_dynamic_metadata_updated after connect."""
         worker = await self.acreate_worker()
+        assert worker.token is not None
 
         self.patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast()
 
@@ -519,7 +523,9 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
         token = '1fb371ea69dca7b'
 
-        worker.scope = {'headers': [(b'token', token.encode('utf-8'))]}
+        worker.scope = {
+            'headers': [(b'token', token.encode('utf-8'))],
+        }  # type: ignore[typeddict-item]
 
         self.assertEqual(worker.get_header_value('token'), token)
 
@@ -527,7 +533,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         """WorkerConsumer.get_header_value return None when key not found."""
         worker = WorkerConsumer()
 
-        worker.scope = {'headers': []}
+        worker.scope = {'headers': []}  # type: ignore[typeddict-item]
 
         self.assertIsNone(worker.get_header_value('token'))
 
@@ -672,6 +678,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
             mark_running=True,
             result=result,
         )
+        assert work_request_to_notify.completed_at is not None
 
         communicator = await self.connect(
             token_key=self.token.key, query_params={"completed_at_since": now}

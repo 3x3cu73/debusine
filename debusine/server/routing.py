@@ -9,19 +9,36 @@
 
 """Routes for the server application."""
 
+from typing import TYPE_CHECKING, cast
+
 from django.urls import path
 
 from debusine.server import consumers
 
+if TYPE_CHECKING:
+    from channels.routing import _ExtendedURLPattern
+
+    _ExtendedURLPattern  # fake usage for vulture
+
 websocket_urlpatterns = [
-    path(
-        "api/ws/1.0/worker/connect/",
-        consumers.WorkerConsumer.as_asgi(),
-        name='ws-connect',
+    cast(
+        "_ExtendedURLPattern",
+        path(
+            "api/ws/1.0/worker/connect/",
+            # TODO: Is this a bug in django-stubs?  as_asgi returns a callable
+            # returning None, not HTTPResponseBase.
+            consumers.WorkerConsumer.as_asgi(),  # type: ignore[arg-type]
+            name='ws-connect',
+        ),
     ),
-    path(
-        "api/ws/1.0/work-request/on-completed/",
-        consumers.OnWorkRequestCompletedConsumer.as_asgi(),
-        name="ws-work-request-on-completed",
+    cast(
+        "_ExtendedURLPattern",
+        path(
+            "api/ws/1.0/work-request/on-completed/",
+            # TODO: Is this a bug in django-stubs?  as_asgi returns a callable
+            # returning None, not HTTPResponseBase.
+            consumers.OnWorkRequestCompletedConsumer.as_asgi(),  # type: ignore[arg-type]  # noqa: E501
+            name="ws-work-request-on-completed",
+        ),
     ),
 ]

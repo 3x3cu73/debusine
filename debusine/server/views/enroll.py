@@ -96,6 +96,7 @@ class EnrollView(View):
     async def long_poll(self, nonce: str) -> AsyncGenerator[str]:
         """Handle long polling as a StreamingHttpResponse generator."""
         channel_layer = get_channel_layer()
+        assert channel_layer is not None
 
         try:
             channel_name = f"enroll.{nonce}"
