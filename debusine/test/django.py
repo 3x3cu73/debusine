@@ -371,10 +371,11 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         status_description = http.client.responses.get(
             response.status_code, 'unknown'
         )
-        content_type = response["content-type"]
+        content_type = response.get("content-type")
         res = f"{response.status_code} {status_description} ({content_type}): "
 
         if hasattr(response, "content"):
+            assert content_type is not None
             content = response.content.decode(response.charset)
             if content_type == "application/problem+json":
                 # Format a ProblemResponse
@@ -417,6 +418,11 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         try:
             self.assertEqual(response.status_code, status_code)
 
+            if status_code == status.HTTP_204_NO_CONTENT:
+                assert (
+                    not hasattr(response, "content") or response.content == b""
+                )
+                return None
             content_type = response.get("Content-Type")
             if content_type is None:
                 self.fail("response has no content type")

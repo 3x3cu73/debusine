@@ -1061,6 +1061,7 @@ class CollectionSerializer(
     metadata_only_retention_period = DurationInDays(
         allow_null=True, required=False
     )
+    stats = serializers.SerializerMethodField()
 
     def get_links(self, instance: Collection) -> dict[str, Link]:
         """Get links to add to the serialized record."""
@@ -1077,13 +1078,28 @@ class CollectionSerializer(
         res["webui_self"] = Link(href=instance.get_absolute_url())
         return res
 
+    def get_stats(self, instance: Collection) -> list[dict[str, Any]] | None:
+        """Get statistics on the collections if requested."""
+        if not self.context.get("with_stats"):
+            return None
+        return [
+            {
+                "type": x["type"].name.lower(),
+                "category": x["category"],
+                "active": x["active"],
+                "count": x["count"],
+            }
+            for x in instance.get_item_stats()
+        ]
+
     class Meta:
         model = Collection
         fields = [
-            'id',
-            'category',
-            'name',
-            'full_history_retention_period',
-            'metadata_only_retention_period',
-            'data',
+            "id",
+            "category",
+            "name",
+            "full_history_retention_period",
+            "metadata_only_retention_period",
+            "data",
+            "stats",
         ]

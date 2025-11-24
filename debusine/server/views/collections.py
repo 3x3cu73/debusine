@@ -13,7 +13,7 @@ import heapq
 import logging
 import re
 from functools import cached_property, total_ordering
-from typing import Any
+from typing import Any, override
 
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
@@ -306,6 +306,7 @@ class CollectionViewSet(
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
     mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
     GenericViewSetBase[Collection],
 ):
     """Provide access to collections."""
@@ -326,6 +327,12 @@ class CollectionViewSet(
             .filter(workspace=context.require_workspace())
             .order_by("name")
         )
+
+    @override
+    def get_serializer_context(self) -> dict[str, Any]:
+        context = super().get_serializer_context()
+        context['with_stats'] = self.request.GET.get("stats") == "1"
+        return context
 
     @action(
         detail=False,
@@ -426,8 +433,8 @@ class CollectionViewSet(
         collection.data = value
         return True
 
+    @override
     def perform_create(self, serializer: BaseSerializerBase[Any]) -> None:
-        """Create a new collection."""
         self.enforce(context.require_workspace().can_create_collections)
         try:
             serializer.save(workspace=context.require_workspace())
@@ -440,8 +447,8 @@ class CollectionViewSet(
                 title="Cannot create collection", detail=detail
             )
 
+    @override
     def perform_update(self, serializer: BaseSerializerBase[Any]) -> None:
-        """Perform updates on the collection."""
         assert isinstance(serializer, CollectionSerializer)
         collection = serializer.instance
         assert isinstance(collection, Collection)
@@ -483,3 +490,8 @@ class CollectionViewSet(
 
         if changed:
             collection.save()
+
+    @override
+    def perform_destroy(self, instance: Collection) -> None:
+        self.enforce(instance.can_delete)
+        instance.delete_collection()

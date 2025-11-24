@@ -12,6 +12,7 @@
 import base64
 import datetime as dt
 from typing import Any, ClassVar
+from unittest import mock
 
 from django.conf import settings
 from django.db import transaction
@@ -29,6 +30,7 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
+    CollectionItem,
     File,
     FileInArtifact,
     Token,
@@ -1104,3 +1106,51 @@ class CollectionSerializerTests(TestCase):
                         else None
                     ),
                 )
+
+    def test_get_stats_disabled_in_context(self) -> None:
+        serializer = CollectionSerializer(self.sid)
+        with mock.patch.object(
+            self.sid,
+            "get_item_stats",
+            return_value={
+                ((CollectionItem.Types.BARE, True), 4),
+                ((CollectionItem.Types.BARE, False), 5),
+            },
+        ):
+            assert serializer.get_stats(self.sid) is None
+
+    def test_get_stats(self) -> None:
+        serializer = CollectionSerializer(self.sid)
+        serializer.context["with_stats"] = True
+        with mock.patch.object(
+            self.sid,
+            "get_item_stats",
+            return_value=[
+                {
+                    "type": CollectionItem.Types.BARE,
+                    "category": "category",
+                    "active": True,
+                    "count": 4,
+                },
+                {
+                    "type": CollectionItem.Types.BARE,
+                    "category": "category",
+                    "active": False,
+                    "count": 5,
+                },
+            ],
+        ):
+            assert serializer.get_stats(self.sid) == [
+                {
+                    "type": "bare",
+                    "category": "category",
+                    "active": True,
+                    "count": 4,
+                },
+                {
+                    "type": "bare",
+                    "category": "category",
+                    "active": False,
+                    "count": 5,
+                },
+            ]

@@ -11,6 +11,7 @@
 
 import datetime as dt
 import re
+from collections.abc import Generator
 from functools import cached_property
 from typing import (
     Any,
@@ -31,6 +32,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import (
     CheckConstraint,
+    Count,
     F,
     JSONField,
     Q,
@@ -310,6 +312,25 @@ class Collection(models.Model):
         """Return id, name, category."""
         # Stringify using a valid lookup syntax
         return f"<Collection: {self.name}@{self.category} ({self.pk})>"
+
+    def get_item_stats(
+        self,
+    ) -> Generator[dict[str, Any]]:
+        """Return a dict of item counts for each item type."""
+        for rec in (
+            self.child_items.values(
+                "child_type", "category", active=Q(removed_at__isnull=True)
+            )
+            .annotate(count=Count("id"))
+            .order_by("child_type", "category", "active")
+        ):
+            child_type = CollectionItem.Types(rec["child_type"])
+            yield {
+                "type": child_type,
+                "category": rec["category"],
+                "active": rec["active"],
+                "count": rec["count"],
+            }
 
     def delete_collection(self) -> None:
         """

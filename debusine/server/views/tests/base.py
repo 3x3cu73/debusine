@@ -53,6 +53,7 @@ class DjangoDebusineHttpClient(DebusineHttpClient):
             'POST': self.client.post,
             'PUT': self.client.put,
             'PATCH': self.client.patch,
+            'DELETE': self.client.delete,
         }
         return method_to_func[method]
 

@@ -956,12 +956,14 @@ class Debusine:
         )
 
     def collection_get(
-        self, workspace: str, category: str, name: str
+        self, workspace: str, category: str, name: str, with_stats: bool = False
     ) -> CollectionData:
         """Fetch information about a collection."""
+        url = f"/collection/{quote(workspace)}/{quote(category)}/{quote(name)}/"
+        if with_stats:
+            url += "?stats=1"
         return self._debusine_http_client.get(
-            f"/collection/{quote(workspace)}/{quote(category)}/{quote(name)}/",
-            expected_class=CollectionData,
+            url, expected_class=CollectionData
         )
 
     def collection_create(
@@ -983,6 +985,13 @@ class Debusine:
             f"/collection/{quote(workspace)}/{data.id}/",
             data=model_to_json_serializable_dict(data),
             expected_class=CollectionData,
+        )
+
+    def collection_delete(self, workspace: str, data: CollectionData) -> None:
+        """Delete a collection."""
+        self._debusine_http_client.delete(
+            f"/collection/{quote(workspace)}/{data.id}/",
+            expected_statuses=[requests.codes.no_content],
         )
 
     def collection_iter(self, workspace: str) -> Iterable[CollectionData]:
