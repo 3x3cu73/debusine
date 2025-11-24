@@ -14,6 +14,13 @@ Collections have the following properties:
   optional time intervals to configure the retention of items in the
   collection after removal; see :ref:`explanation-collection-item-retention`
   for details
+* ``retains_artifacts``: one of ``always`` (default), ``never``, and
+  ``workflow`` (only for :collection:`debusine:workflow-internal`
+  collections).
+  Should artifacts in this collection be retained rather than being
+  allowed to expire?
+  When set to ``workflow``, artifacts are allowed to expire when the
+  workflow has completed.
 
 Each item in a collection is a combination of some metadata and an optional
 reference to an artifact or another collection. The permitted categories for
