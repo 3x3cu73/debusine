@@ -18,11 +18,7 @@ from unittest import mock
 
 import requests
 import responses
-
-# Exported from top-level urllib3 module in >= 2.0.0, but that isn't in
-# bookworm.
-from urllib3.response import HTTPHeaderDict  # type: ignore[attr-defined]
-from urllib3.response import HTTPResponse
+from urllib3 import HTTPHeaderDict, HTTPResponse
 
 from debusine.client import exceptions
 from debusine.client.debusine_http_client import DebusineHttpClient
