@@ -110,6 +110,7 @@ repos:
           - pyftpdlib
           - PyNaCl
           - pytest
+          - pytest-django
           - python-dateutil
           - python_debian
           - python-magic

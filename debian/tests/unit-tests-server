@@ -7,7 +7,7 @@ service redis-server start
 
 runuser -u postgres -- createuser --createdb debusine-server
 
-cp -a conftest.py pyproject.toml "$AUTOPKGTEST_TMP/"
+cp -a pyproject.toml "$AUTOPKGTEST_TMP/"
 cd "$AUTOPKGTEST_TMP"
 
 cat << EOF >> /etc/debusine/server/test.py
