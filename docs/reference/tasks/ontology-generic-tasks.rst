@@ -26,18 +26,18 @@ There are some ``task_data`` keys that apply to all tasks:
       may change for other notification methods):
 
       * ``from`` (optional): the email address to send this notification
-	from (defaults to the channel's ``from`` property)
+        from (defaults to the channel's ``from`` property)
       * ``to`` (optional): a list of email addresses to send this
-	notification to (defaults to the channel's ``to`` property)
+        notification to (defaults to the channel's ``to`` property)
       * ``cc`` (optional): a list of email addresses to CC this notification
-	to (defaults to the channel's ``cc`` property, if any)
+        to (defaults to the channel's ``cc`` property, if any)
       * ``subject`` (optional): the subject line for this notification
-	(defaults to the channel's ``subject`` property, or failing that to
-	``WorkRequest $work_request_id completed in $work_request_result``);
-	the strings ``${work_request_id}`` and ``${work_request_result}``
-	(or ``$work_request_id`` and ``$work_request_result``, provided that
-	they are not followed by valid identifier characters) are replaced
-	by their values
+        (defaults to the channel's ``subject`` property, or failing that to
+        ``WorkRequest $work_request_id completed in $work_request_result``);
+        the strings ``${work_request_id}`` and ``${work_request_result}``
+        (or ``$work_request_id`` and ``$work_request_result``, provided that
+        they are not followed by valid identifier characters) are replaced
+        by their values
 
 Task data key names are used in ``pydantic`` models, and must therefore be
 :external+python:ref:`syntactically valid Python identifiers <identifiers>`

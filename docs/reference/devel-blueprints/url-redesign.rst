@@ -114,7 +114,7 @@ Restructure ``accounts``
 restructured (see also #553):
 
 * ``/<scope>/accounts/accounts/bind_identity/<name>/``: move to ``/-/signon/bind_identity/<name>``
-* ``/<scope>/accounts/accounts/oidc_callback/<name>/``:	move to ``/-/signon/oidc_callback/<name>/``
+* ``/<scope>/accounts/accounts/oidc_callback/<name>/``: move to ``/-/signon/oidc_callback/<name>/``
 * ``/<scope>/accounts/login/``: move to ``/-/login``
 * ``/<scope>/accounts/logout/``: move to ``/-/user/logout``
 

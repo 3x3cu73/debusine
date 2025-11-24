@@ -476,7 +476,7 @@ example:
 .. code-block:: python3
 
     try:
-    	collection = Collection(...)
+        collection = Collection(...)
         collection.full_clean()
         collection.save()
     except ValidationError as exc:

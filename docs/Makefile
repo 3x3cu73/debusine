@@ -6,7 +6,7 @@ SPHINXOPTS    =
 SPHINXBUILD   = sphinx-build
 SOURCEDIR     = .
 BUILDDIR      = _build
-LINKCHECKOUTPUTDIR	= $(BUILDDIR)/linkcheck
+LINKCHECKOUTPUTDIR = $(BUILDDIR)/linkcheck
 
 # Put it first so that "make" without argument is like "make help".
 help:
