@@ -49,6 +49,9 @@ from typing import Any, TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     import django.http
     import jwcrypto.jwk
+    from requests_oauthlib.oauth2_session import _Token
+
+    _Token  # fake usage for vulture
 
 # Note: this module is supposed to be imported from settings.py
 #
@@ -188,7 +191,7 @@ class BoundOIDCProvider(BoundProvider):
                 reverse("signon:oidc_callback", args=(self.name,))
             ),
         )
-        self.tokens = None
+        self.tokens: "_Token" | None = None
         self.id_token_claims: dict[str, Any] | None = None
         self.options: Collection[str] | None = None
 

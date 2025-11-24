@@ -132,6 +132,7 @@ repos:
           - djangorestframework-stubs
           - pydantic[email]
           - types-channels
+          - types-jwcrypto
           - types-lxml
           - types-paramiko
           - types-psutil
@@ -139,6 +140,8 @@ repos:
           - types-python-dateutil
           - types-PyYAML
           - types-requests
+          - types-requests-oauthlib
+          - types-unidiff
           # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
           - standard-imghdr
   - repo: https://github.com/shellcheck-py/shellcheck-py

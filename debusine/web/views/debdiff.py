@@ -97,6 +97,10 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
                     # Avoid splitting for each binary file
                     lines = debdiff.splitlines()
 
+                # Always true in practice, but the type system doesn't know
+                # that.
+                assert file.patch_info is not None
+
                 diff_line_number = (
                     lines.index(file.patch_info[0].rstrip(), last_binary_line)
                     + 1
@@ -111,6 +115,10 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
                     }
                 )
             else:
+                # Always true in practice, but the type system doesn't know
+                # that.
+                assert file[0][0].diff_line_no is not None
+
                 # first diff line number of the first hunk of the file
                 #
                 # subtracts 3: skip back over the one-line hunk header (@@)
