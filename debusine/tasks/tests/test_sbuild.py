@@ -872,6 +872,13 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             cmdline,
         )
 
+    def test_cmdline_resolve_alternatives(self) -> None:
+        self.configure_task(override={"resolve_alternatives": True})
+        self.set_dynamic_data()
+        self.patch_executor(codename="jessie")
+        cmdline = self.task._cmdline()
+        self.assertIn("--resolve-alternatives", cmdline)
+
     def test_cmdline_contains_extra_packages(self) -> None:
         """Ensure cmdline has the arguments --extra-package=."""
         self.configure_task()

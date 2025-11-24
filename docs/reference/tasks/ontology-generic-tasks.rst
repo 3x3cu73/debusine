@@ -142,6 +142,8 @@ The ``task_data`` associated to this task can contain the following keys:
   specified dependency resolver.
 * ``aspcud_criteria`` (optional): Optimization criteria for the
   ``aspcud`` ``build_dep_resolver``.
+* ``resolve_alternatives`` (optional, default is ``False``): Allow
+  resolving alternative build dependencies.
 
 .. task:: SystemBootstrap
 
