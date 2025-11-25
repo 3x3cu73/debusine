@@ -393,16 +393,14 @@ class PiupartsWorkflowTests(
         source = self.playground.create_source_artifact(
             name="hello", version="1.0.0"
         )
-        binaries_all = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "all"
+        binaries_all = self.playground.create_minimal_binary_package_artifact(
+            architecture="all",
         )
-        binaries_amd64 = (
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0.0", "1.0.0", "amd64"
-            )
+        binaries_amd64 = self.playground.create_minimal_binary_package_artifact(
+            architecture="amd64",
         )
-        binaries_i386 = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "i386"
+        binaries_i386 = self.playground.create_minimal_binary_package_artifact(
+            architecture="i386",
         )
 
         o = self.playground.create_workflow(
@@ -1092,7 +1090,7 @@ class PiupartsWorkflowTests(
     def test_compute_dynamic_data_binary_packages(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
             )
         )
@@ -1117,12 +1115,12 @@ class PiupartsWorkflowTests(
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact_1 = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
             )
         )
         binary_artifact_2 = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="linux-base"
             )
         )

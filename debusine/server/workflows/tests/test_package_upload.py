@@ -101,8 +101,8 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         source = self.create_source_package()
         binaries = [
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0-1", "1.0-1", architecture
+            self.playground.create_minimal_binary_package_artifact(
+                architecture=architecture,
             )
             for architecture in architectures
         ]
@@ -110,7 +110,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             CollectionItem.objects.create_from_artifact(
                 binary,
                 parent_collection=collection,
-                name=f"binary-{binary.data['architecture']}",
+                name=f"binary-{binary.data['deb_fields']['Architecture']}",
                 created_by_user=self.playground.get_default_user(),
                 data={},
                 created_by_workflow=None,

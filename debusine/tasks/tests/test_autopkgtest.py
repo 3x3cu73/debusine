@@ -32,7 +32,6 @@ from debusine.artifacts.models import DebianAutopkgtestResultStatus as rs
 from debusine.artifacts.models import (
     DebianAutopkgtestSource,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianSourcePackage,
     DebianUpload,
 )
@@ -123,8 +122,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 (LookupMultiple.parse_obj([10, 11]), None): [
                     ArtifactInfo(
                         id=10,
-                        category=ArtifactCategory.BINARY_PACKAGES,
-                        data=self.create_binary_packages_data("hello"),
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=self.create_binary_package_data("hello"),
                     ),
                     ArtifactInfo(
                         id=11,
@@ -580,18 +579,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             deb_control_files=[],
         )
 
-    def create_binary_packages_data(
-        self, srcpkg_name: str
-    ) -> DebianBinaryPackages:
-        """Create sample `debian:binary-packages` artifact data."""
-        return DebianBinaryPackages(
-            srcpkg_name=srcpkg_name,
-            srcpkg_version="1.0",
-            version="1.0",
-            architecture="amd64",
-            packages=[],
-        )
-
     def create_upload_data(self, name: str) -> DebianUpload:
         """Create sample `debian:upload` artifact data."""
         return DebianUpload(
@@ -631,11 +618,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 data=self.create_binary_package_data("hello"),
             ),
             ArtifactInfo(
-                id=11,
-                category=ArtifactCategory.BINARY_PACKAGES,
-                data=self.create_binary_packages_data("hello"),
-            ),
-            ArtifactInfo(
                 id=12,
                 category=ArtifactCategory.UPLOAD,
                 data=self.create_upload_data("hello"),
@@ -650,11 +632,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 data=self.create_binary_package_data("context"),
             ),
             ArtifactInfo(
-                id=3,
-                category=ArtifactCategory.BINARY_PACKAGES,
-                data=self.create_binary_packages_data("context"),
-            ),
-            ArtifactInfo(
                 id=4,
                 category=ArtifactCategory.UPLOAD,
                 data=self.create_upload_data("context"),
@@ -666,8 +643,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             AutopkgtestDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
-                input_binary_artifacts_ids=[10, 11, 12],
-                input_context_artifacts_ids=[2, 3, 4],
+                input_binary_artifacts_ids=[10, 12],
+                input_context_artifacts_ids=[2, 4],
                 subject="hello",
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context="amd64:unshare",
@@ -699,8 +676,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         ] = [
             ArtifactInfo(
                 id=2,
-                category=ArtifactCategory.BINARY_PACKAGES,
-                data=self.create_binary_packages_data("context"),
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=self.create_binary_package_data("context"),
             ),
             ArtifactInfo(
                 id=3,
