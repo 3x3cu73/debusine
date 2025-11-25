@@ -3,6 +3,7 @@ usr/lib/python3*/dist-packages/debusine/__init__.py
 usr/lib/python3*/dist-packages/debusine/artifacts/
 usr/lib/python3*/dist-packages/debusine/assets/
 usr/lib/python3*/dist-packages/debusine/client/
+usr/lib/python3*/dist-packages/debusine/conftest.py
 usr/lib/python3*/dist-packages/debusine/py.typed
 usr/lib/python3*/dist-packages/debusine/tasks/
 usr/lib/python3*/dist-packages/debusine/test/

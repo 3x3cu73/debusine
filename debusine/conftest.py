@@ -15,13 +15,11 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from debusine.django.django_utils import cleanup_temp_directory
-
 try:
     from pytest_django.lazy_django import django_settings_is_configured
 except ImportError:  # integration tests
 
-    def django_settings_is_configured() -> None:
+    def django_settings_is_configured() -> bool:
         """pytest_django has not configured Django."""
         return False
 
@@ -35,9 +33,11 @@ def pytest_configure() -> None:
 
 
 @pytest.hookimpl()
-def pytest_unconfigure() -> None:
+def pytest_unconfigure() -> None:  # pragma: no cover
     """Clean up any paths that we created."""
     if django_settings_is_configured():
+        from debusine.django.django_utils import cleanup_temp_directory
+
         cleanup_temp_directory()
 
     if "PROMETHEUS_MULTIPROC_DIR" in os.environ:
