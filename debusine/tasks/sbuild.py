@@ -24,13 +24,11 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-import debian.deb822 as deb822
 import yaml
 
 import debusine.utils
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     PackageBuildLog,
     SigningInputArtifact,
     Upload,
@@ -570,30 +568,20 @@ class Sbuild(
     def _create_binary_package_local_artifacts(
         self,
         build_directory: Path,
-        dsc: deb822.Dsc,
-        architecture: str,
         suffixes: list[str],
-    ) -> list[BinaryPackage | BinaryPackages]:
+    ) -> list[BinaryPackage]:
         deb_paths = debusine.utils.find_files_suffixes(
             build_directory, suffixes
         )
 
-        artifacts: list[BinaryPackage | BinaryPackages] = []
+        artifacts: list[BinaryPackage] = []
         for deb_path in deb_paths:
             artifacts.append(BinaryPackage.create(file=deb_path))
-        artifacts.append(
-            BinaryPackages.create(
-                srcpkg_name=dsc["source"],
-                srcpkg_version=dsc["version"],
-                version=dsc["version"],
-                architecture=architecture,
-                files=deb_paths,
-            )
-        )
         return artifacts
 
     def _upload_binary_packages(
-        self, build_directory: Path, dsc: deb822.Dsc
+        self,
+        build_directory: Path,
     ) -> list[RemoteArtifact]:
         r"""Upload \*.deb and \*.udeb files."""
         if not self.debusine:
@@ -608,8 +596,6 @@ class Sbuild(
             packages.extend(
                 self._create_binary_package_local_artifacts(
                     build_directory,
-                    dsc,
-                    host_arch,
                     [prefix + ".deb", prefix + ".udeb"],
                 )
             )
@@ -619,22 +605,19 @@ class Sbuild(
             packages.extend(
                 self._create_binary_package_local_artifacts(
                     build_directory,
-                    dsc,
-                    "all",
                     [prefix + ".deb", prefix + ".udeb"],
                 )
             )
 
         remote_artifacts: list[RemoteArtifact] = []
         for package in packages:
-            if package.files:
-                remote_artifacts.append(
-                    self.debusine.upload_artifact(
-                        package,
-                        workspace=self.workspace_name,
-                        work_request=self.work_request_id,
-                    )
+            remote_artifacts.append(
+                self.debusine.upload_artifact(
+                    package,
+                    workspace=self.workspace_name,
+                    work_request=self.work_request_id,
                 )
+            )
 
         return remote_artifacts
 
@@ -738,9 +721,7 @@ class Sbuild(
 
             if execution_success:
                 # Upload the *.deb/*.udeb files (BinaryPackages)
-                remote_binary_packages = self._upload_binary_packages(
-                    directory, dsc
-                )
+                remote_binary_packages = self._upload_binary_packages(directory)
 
                 # Upload the .changes and the rest of the files
                 remote_binary_changes = self._upload_binary_upload(directory)

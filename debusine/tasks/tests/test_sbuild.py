@@ -19,7 +19,6 @@ from unittest.mock import MagicMock, call
 from debusine import utils
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     PackageBuildLog,
     SigningInputArtifact,
     Upload,
@@ -28,7 +27,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianSourcePackage,
     DoseDistCheck,
     EmptyArtifactData,
@@ -2090,7 +2088,7 @@ broken-packages: 4
         """upload_artifacts() called with a .deb but no .changes file."""
         build_directory = self.create_temporary_directory()
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
-        dsc_data = self.write_dsc_example_file(self.task._dsc_file)
+        self.write_dsc_example_file(self.task._dsc_file)
         self.write_deb_file(build_directory / "hello_1.0_amd64.deb")
         debusine_mock = self.patch_sbuild_debusine()
         self.task.work_request_id = 8
@@ -2102,17 +2100,6 @@ broken-packages: 4
             call(
                 BinaryPackage.create(
                     file=build_directory / "hello_1.0_amd64.deb",
-                ),
-                workspace=workspace_name,
-                work_request=self.task.work_request_id,
-            ),
-            call(
-                BinaryPackages.create(
-                    srcpkg_name=dsc_data["Source"],
-                    srcpkg_version=dsc_data["Version"],
-                    version=dsc_data["Version"],
-                    architecture="amd64",
-                    files=[build_directory / "hello_1.0_amd64.deb"],
                 ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
@@ -2141,7 +2128,7 @@ broken-packages: 4
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        # Add two files: BinaryPackages is uploaded with them
+        # Add two files: BinaryPackages are uploaded with them
         self.write_deb_file(file1 := temp_directory / "hello_1.0_amd64.deb")
         self.write_deb_file(file2 := temp_directory / "hello_1.0_amd64.udeb")
 
@@ -2173,17 +2160,6 @@ broken-packages: 4
             ),
             call(
                 BinaryPackage.create(file=file2),
-                workspace=workspace_name,
-                work_request=self.task.work_request_id,
-            ),
-            call(
-                BinaryPackages.create(
-                    srcpkg_name=dsc_data["Source"],
-                    srcpkg_version=dsc_data["Version"],
-                    version=dsc_data["Version"],
-                    architecture="amd64",
-                    files=[file1, file2],
-                ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
             ),
@@ -2358,12 +2334,12 @@ broken-packages: 4
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        self.task._upload_binary_packages(temp_directory, dsc)
+        self.task._upload_binary_packages(temp_directory)
 
         return debusine_mock.upload_artifact, temp_directory
 
     def assert_upload_binary_packages_with_files(
-        self, upload_artifact_mock: MagicMock, expected_files: list[list[Path]]
+        self, upload_artifact_mock: MagicMock, expected_files: list[Path]
     ) -> None:
         """
         Assert debusine.upload_artifact() was called with expected artifacts.
@@ -2373,41 +2349,35 @@ broken-packages: 4
         sub-lists of paths; and assert that the file names on each
         upload_artifact() are the expected ones (expected_files[i]).
         """
-        self.assertEqual(
-            upload_artifact_mock.call_count,
-            sum(len(files) for files in expected_files) + len(expected_files),
-        )
+        self.assertEqual(upload_artifact_mock.call_count, len(expected_files))
 
         # coverage 7.6.0 complains that the zero-item case is uncovered,
         # which is true, but this is a test helper method so we don't care.
-        for call_args, files in zip(
+        for call_args, file in zip(
             upload_artifact_mock.call_args_list,
-            itertools.chain.from_iterable(
-                [[file] for file in files] + [files] for files in expected_files
-            ),
+            expected_files,
         ):  # pragma: no cover
-            expected_filenames = {file.name for file in files}
-            self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
+            self.assertEqual(list(call_args[0][0].files.keys()), [file.name])
 
     def assert_upload_binary_packages_architectures(
-        self, upload_artifact_mock: MagicMock, expected_architectures: list[str]
+        self, upload_artifact_mock: MagicMock, expected_architectures: set[str]
     ) -> None:
         """
         Assert debusine.upload_artifact() was called with expected arches.
 
         Assert that the debian:binary-packages artifacts uploaded via
-        upload_artifact_mock have the architecture data fields given in
-        expected_architectures.
+        upload_artifact_mock match expected_architectures.
         """
         artifacts = [
             call_args[0][0]
             for call_args in upload_artifact_mock.call_args_list
-            if call_args[0][0].category == ArtifactCategory.BINARY_PACKAGES
+            if call_args[0][0].category == ArtifactCategory.BINARY_PACKAGE
         ]
-        self.assertEqual(
-            [artifact.data.architecture for artifact in artifacts],
-            expected_architectures,
-        )
+        seen_architectures = set()
+        for artifact in artifacts:
+            seen_architectures.add(artifact.data.deb_fields["Architecture"])
+
+        self.assertEqual(seen_architectures, expected_architectures)
 
     def test_upload_binary_packages_build_components_any(self) -> None:
         r"""
@@ -2425,10 +2395,10 @@ broken-packages: 4
         expected_files = sorted(temp_directory.glob("*_amd64.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files]
+            upload_artifact_mock, expected_files
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["amd64"]
+            upload_artifact_mock, {"amd64"}
         )
 
     def test_upload_binary_packages_build_components_all(self) -> None:
@@ -2448,10 +2418,10 @@ broken-packages: 4
         expected_files = sorted(temp_directory.glob("*_all.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files]
+            upload_artifact_mock, expected_files
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["all"]
+            upload_artifact_mock, {"all"}
         )
 
     def test_upload_binary_packages_build_components_any_all(self) -> None:
@@ -2469,10 +2439,10 @@ broken-packages: 4
         expected_files_all = sorted(temp_directory.glob("*_all.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files_amd64, expected_files_all]
+            upload_artifact_mock, expected_files_amd64 + expected_files_all
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["amd64", "all"]
+            upload_artifact_mock, {"amd64", "all"}
         )
 
     def test_upload_binary_packages_build_components_any_all_without_all(
@@ -2493,18 +2463,17 @@ broken-packages: 4
         expected_files_amd64 = sorted(temp_directory.glob("*_amd64.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files_amd64]
+            upload_artifact_mock, expected_files_amd64
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["amd64"]
+            upload_artifact_mock, {"amd64"}
         )
 
     def test_create_binary_package_local_artifacts(self) -> None:
         """
-        _create_binary_package_local_artifact(): return BinaryPackage(s).
+        _create_binary_package_local_artifact(): return BinaryPackages.
 
-        Assert that it returns the expected BinaryPackage and BinaryPackages
-        artifacts.
+        Assert that it returns the expected BinaryPackage artifacts.
         """
         build_directory = self.create_temporary_directory()
 
@@ -2523,8 +2492,6 @@ broken-packages: 4
 
         artifacts = self.task._create_binary_package_local_artifacts(
             build_directory,
-            dsc,
-            architecture="amd64",
             suffixes=[".deb"],
         )
 
@@ -2551,19 +2518,6 @@ broken-packages: 4
                                 ),
                             },
                             "deb_control_files": ["control"],
-                        }
-                    ),
-                ),
-                BinaryPackages(
-                    category=BinaryPackages._category,
-                    files={package_file.name: package_file},
-                    data=DebianBinaryPackages.parse_obj(
-                        {
-                            "srcpkg_name": dsc_data["Source"],
-                            "srcpkg_version": dsc_data["Version"],
-                            "version": dsc_data["Version"],
-                            "architecture": "amd64",
-                            "packages": ["package"],
                         }
                     ),
                 ),

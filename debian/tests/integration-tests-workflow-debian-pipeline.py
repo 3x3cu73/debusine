@@ -126,24 +126,25 @@ class IntegrationWorkflowDebianPipelineTests(
             "show-work-request", sbuild_task_id
         )
 
-        debian_binary_packages_artifacts = 0
+        debian_binary_package_artifacts = 0
         debian_upload_artifacts = 0
+        debian_binary_packages_seen = set()
         for artifact in sbuild_task["artifacts"]:
-            if artifact["category"] == ArtifactCategory.BINARY_PACKAGES:
-                debian_binary_packages_artifacts += 1
+            if artifact["category"] == ArtifactCategory.BINARY_PACKAGE:
+                debian_binary_package_artifacts += 1
 
                 self.assertEqual(artifact["data"]["srcpkg_name"], "hello")
                 self.assertEqual(
-                    artifact["data"]["architecture"], self.architecture
+                    artifact["data"]["deb_fields"]["Architecture"],
+                    self.architecture,
                 )
 
-                version = artifact["data"]["version"]
-                self.assertCountEqual(
-                    artifact["files"].keys(),
-                    [
-                        f"hello_{version}_{self.architecture}.deb",
-                        f"hello-dbgsym_{version}_{self.architecture}.deb",
-                    ],
+                package = artifact["data"]["deb_fields"]["Package"]
+                debian_binary_packages_seen.add(package)
+                version = artifact["data"]["deb_fields"]["Version"]
+                self.assertEqual(
+                    set(artifact["files"].keys()),
+                    {f"{package}_{version}_{self.architecture}.deb"},
                 )
             elif artifact["category"] == ArtifactCategory.UPLOAD:
                 debian_upload_artifacts += 1
@@ -164,7 +165,8 @@ class IntegrationWorkflowDebianPipelineTests(
                     ],
                 )
 
-        self.assertEqual(debian_binary_packages_artifacts, 1)
+        self.assertEqual(debian_binary_package_artifacts, 2)
+        self.assertEqual(debian_binary_packages_seen, {"hello", "hello-dbgsym"})
         self.assertEqual(debian_upload_artifacts, 1)
 
     def verify_autopkgtest_artifacts(self, qa_workflow_id: int) -> None:
