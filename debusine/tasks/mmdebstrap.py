@@ -121,6 +121,12 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"'
         )
 
+        # We can rely on policy-rc.d to stop daemons from starting.
+        # Avoids breaking checksums on /usr/sbin/start-stop-daemon when there
+        # is a dpkg security update.
+        # https://bugs.debian.org/1121344
+        cmd.append('--skip=chroot/start-stop-daemon')
+
         # customization_script
         if script := self._customization_script:
             script_name = script.name
