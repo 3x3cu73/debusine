@@ -163,13 +163,12 @@ class AssetPermissionCheckView(BaseAPIView):
                 match artifact.data["type"]:
                     case "dpkg":
                         changes_fields = artifact.data["changes_fields"]
-                        # coverage 6.5.0 gets confused here
                         for key in (
                             "Architecture",
                             "Source",
                             "Version",
                             "Distribution",
-                        ):  # pragma: no cover
+                        ):
                             resource[key.lower()] = changes_fields[key]
                     case _:
                         raise NotImplementedError(

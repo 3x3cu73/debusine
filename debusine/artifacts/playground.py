@@ -365,8 +365,6 @@ class ArtifactPlayground:
                         )
                         + "\n"
                     )
-                # bookworm's coverage.py seems to get confused here
-                pass  # pragma: no cover
             case _ as unreachable:
                 raise NotImplementedError(
                     f"{unreachable!r} not supported:"
