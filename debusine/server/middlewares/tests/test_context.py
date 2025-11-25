@@ -13,6 +13,11 @@ from collections.abc import Mapping
 from typing import Any, TYPE_CHECKING, cast
 from unittest import IsolatedAsyncioTestCase
 
+from asgiref.typing import (
+    ASGIReceiveCallable,
+    ASGISendCallable,
+    WebSocketReceiveEvent,
+)
 from django.http import HttpRequest, HttpResponse
 
 from debusine.db.context import context
@@ -23,12 +28,9 @@ from debusine.server.middlewares.context import (
 from debusine.test.django import TestCase
 
 if TYPE_CHECKING:
-    from django.core.handlers.asgi import _ReceiveCallback, _SendCallback
+    from channels.consumer import _ChannelScope
 
     from debusine.db.models import Scope
-
-    _ReceiveCallback  # fake usage for vulture
-    _SendCallback  # fake usage for vulture
 
 
 class ContextMiddlewareTests(TestCase):
@@ -66,9 +68,11 @@ class ContextMiddlewareChannelsTests(IsolatedAsyncioTestCase, TestCase):
     """Test ContextMiddlewareChannels."""
 
     @classmethod
-    async def _noop_receive(cls) -> dict[str, Any]:  # pragma: no cover
+    async def _noop_receive(cls) -> WebSocketReceiveEvent:  # pragma: no cover
         """No-op receive callback for testing."""
-        return {}
+        return WebSocketReceiveEvent(
+            type="websocket.receive", bytes=None, text=""
+        )
 
     @classmethod
     async def _noop_send(cls, message: Mapping[str, Any]) -> None:
@@ -80,9 +84,9 @@ class ContextMiddlewareChannelsTests(IsolatedAsyncioTestCase, TestCase):
         mock_scope_old = cast("Scope", 41)
 
         async def view(
-            scope: dict[str, Any],  # noqa: U100
-            receive: "_ReceiveCallback",  # noqa: U100
-            send: "_SendCallback",  # noqa: U100
+            scope: "_ChannelScope",  # noqa: U100
+            receive: ASGIReceiveCallable,  # noqa: U100
+            send: ASGISendCallable,  # noqa: U100
         ) -> None:
             # Application context is reset at the beginning of the view
             self.assertIsNone(context.scope)
@@ -97,7 +101,7 @@ class ContextMiddlewareChannelsTests(IsolatedAsyncioTestCase, TestCase):
 
             wrapped_view = ContextMiddlewareChannels(view)
             await wrapped_view(
-                cast(dict[str, Any], None), self._noop_receive, self._noop_send
+                cast("_ChannelScope", None), self._noop_receive, self._noop_send
             )
 
             # Application context is left set

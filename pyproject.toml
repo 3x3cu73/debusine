@@ -57,6 +57,7 @@ dependencies = [
 
 [project.optional-dependencies]
 server = [
+  "asgiref >= 3.4.1",               # deb: python3-asgiref (>= 3.4.1)
   "boto3",                          # deb: python3-boto3
   "botocore",                       # deb: python3-botocore
   "celery[redis]",                  # deb: python3-celery
@@ -206,10 +207,6 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "celery.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "channels.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

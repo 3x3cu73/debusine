@@ -82,6 +82,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
         except ValueError:
             return HttpResponseServerError("Invalid payload in database")
         channel_layer = get_channel_layer()
+        assert channel_layer is not None
         channel_name = f"enroll.{payload.nonce}"
 
         try:

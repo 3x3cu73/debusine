@@ -1159,6 +1159,7 @@ class ChannelsHelpersMixin(TestMixinBase):
         """Flush the channel layer."""
         super().tearDown()
         channel_layer = get_channel_layer()
+        assert channel_layer is not None
         async_to_sync(channel_layer.flush)()
 
     # TODO: coverage is confused by something here, possibly
@@ -1172,6 +1173,7 @@ class ChannelsHelpersMixin(TestMixinBase):
         Return dict with layer and name.
         """
         channel_layer = get_channel_layer()
+        assert channel_layer is not None
         channel_name = await channel_layer.new_channel()
         await channel_layer.group_add(group_name, channel_name)
 

@@ -131,6 +131,7 @@ repos:
           - django-stubs[compatible-mypy]<5.2.0
           - djangorestframework-stubs
           - pydantic[email]
+          - types-channels
           - types-lxml
           - types-paramiko
           - types-psutil

@@ -13,9 +13,10 @@ import asyncio
 import datetime as dt
 import json
 import logging
-from typing import Any
+from typing import Any, TYPE_CHECKING, cast
 from urllib.parse import parse_qsl
 
+from asgiref.typing import WebSocketScope
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from rest_framework.fields import DateTimeField
@@ -29,13 +30,28 @@ from debusine.server.views.rest import (
     IsWorkerAuthenticated,
 )
 
+if TYPE_CHECKING:
+    from channels.consumer import _ChannelScope
+else:
+    _ChannelScope = WebSocketScope
+
 logger = logging.getLogger(__name__)
+
+
+class ChannelScopeWithToken(_ChannelScope):
+    """
+    A channel websocket scope with an additional token.
+
+    The token is stored by ``TokenLastSeenAtMiddlewareChannels``.
+    """
+
+    token: Token | None
 
 
 class RequestAdaptor:
     """Minimal class used when helper classes expect a Request."""
 
-    def __init__(self, scope: dict[str, Any]) -> None:
+    def __init__(self, scope: ChannelScopeWithToken) -> None:
         """Initialize RequestAdaptor."""
         self.auth = scope["token"]
 
@@ -43,11 +59,9 @@ class RequestAdaptor:
 class ConsumerMixin:
     """Mixin used for different consumer classes."""
 
-    scope: dict[str, Any]
+    scope: "_ChannelScope"
 
-    def get_header_value(
-        self: AsyncWebsocketConsumer, header_field_name: str
-    ) -> str | None:
+    def get_header_value(self, header_field_name: str) -> str | None:
         """
         Return the value of header_field_name from self.scope['headers'].
 
@@ -65,10 +79,7 @@ class ConsumerMixin:
         return None
 
     async def reject_connection(
-        self: AsyncWebsocketConsumer,
-        reason: str,
-        *,
-        reason_code: str | None = None,
+        self, reason: str, *, reason_code: str | None = None
     ) -> None:
         """Send JSON rejecting the connection and logs it."""
         msg = {
@@ -78,6 +89,7 @@ class ConsumerMixin:
         if reason_code is not None:
             msg["reason_code"] = reason_code
 
+        assert isinstance(self, AsyncWebsocketConsumer)
         await self.send(text_data=json.dumps(msg), close=True)
 
         logger.info("Consumer rejected. %s", reason)
@@ -86,20 +98,24 @@ class ConsumerMixin:
         self, permission_class: type[BasePermission]
     ) -> bool:
         """Return bool checking if the request has permission to connect."""
-        request_adaptor = RequestAdaptor(self.scope)
+        request_adaptor = RequestAdaptor(
+            cast(ChannelScopeWithToken, self.scope)
+        )
 
         has_permission = await database_sync_to_async(
             permission_class().has_permission
-        )(request_adaptor, None)
+        )(
+            # These arguments don't have the correct types, but we know that
+            # our `has_permission` implementations only care about
+            # `request.auth`.
+            request_adaptor,  # type: ignore[arg-type]
+            None,  # type: ignore[arg-type]
+        )
         assert isinstance(has_permission, bool)
         return has_permission
 
 
-# mypy complains that AsyncWebsocketConsumer is untyped, which is true, but
-# we can't fix that here.
-class WorkerConsumer(
-    ConsumerMixin, AsyncWebsocketConsumer  # type: ignore[misc]
-):
+class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     """
     Implement server-side of a Worker.
 
@@ -246,11 +262,7 @@ class WorkerConsumer(
         await self._send_work_request_available()
 
 
-# mypy complains that AsyncWebsocketConsumer is untyped, which is true, but
-# we can't fix that here.
-class OnWorkRequestCompletedConsumer(
-    ConsumerMixin, AsyncWebsocketConsumer  # type: ignore[misc]
-):
+class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
     """Send work_request_completed notifications."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
