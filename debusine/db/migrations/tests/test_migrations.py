@@ -177,6 +177,76 @@ class MigrationTests(TestCase):
             old_work_requests,
         )
 
+    def assert_work_request_all_task_data_renamed(
+        self,
+        migrate_from: str,
+        migrate_to: str,
+        old_work_requests: list[
+            tuple[
+                TaskTypes, str, dict[str, Any], dict[str, Any], dict[str, Any]
+            ]
+        ],
+        new_work_requests: list[
+            tuple[
+                TaskTypes, str, dict[str, Any], dict[str, Any], dict[str, Any]
+            ]
+        ],
+    ) -> None:
+        """Assert that migrations rename all task data in work requests."""
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate([("db", migrate_from)])
+        old_apps = executor.loader.project_state([("db", migrate_from)]).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        for (
+            task_type,
+            task_name,
+            task_data,
+            dynamic_task_data,
+            configured_task_data,
+        ) in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
+                task_type=task_type,
+                task_name=task_name,
+                workspace=workspace,
+                task_data=task_data,
+                dynamic_task_data=dynamic_task_data,
+                configured_task_data=configured_task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_to)])
+        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "dynamic_task_data",
+                "configured_task_data",
+            ),
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_from)])
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "dynamic_task_data",
+                "configured_task_data",
+            ),
+            old_work_requests,
+        )
+
     def assert_workflow_template_task_data_renamed(
         self,
         migrate_from: str,
@@ -971,26 +1041,42 @@ class MigrationTests(TestCase):
             "assemblesignedsource",
             "makesourcepackageupload",
         }
-        self.assert_work_request_task_data_renamed(
+        self.assert_work_request_all_task_data_renamed(
             migrate_from="0028_rename_arch_all_build_architecture",
-            migrate_to="0029_rename_build_architecture",
+            migrate_to="0030_rename_more_build_architecture",
             old_work_requests=[
-                (TaskTypes.WORKER, "foo", {"host_architecture": "amd64"}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                ),
                 *(
                     (
                         TaskTypes.WORKER,
                         task,
+                        {"backend": "unshare", "host_architecture": "amd64"},
+                        {"backend": "unshare", "host_architecture": "amd64"},
                         {"backend": "unshare", "host_architecture": "amd64"},
                     )
                     for task in affected_tasks
                 ),
             ],
             new_work_requests=[
-                (TaskTypes.WORKER, "foo", {"host_architecture": "amd64"}),
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                ),
                 *(
                     (
                         TaskTypes.WORKER,
                         task,
+                        {"backend": "unshare", "build_architecture": "amd64"},
+                        {"backend": "unshare", "build_architecture": "amd64"},
                         {"backend": "unshare", "build_architecture": "amd64"},
                     )
                     for task in affected_tasks
