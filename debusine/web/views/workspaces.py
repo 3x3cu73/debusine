@@ -12,7 +12,7 @@
 import itertools
 import json
 from functools import cached_property
-from typing import Any, cast
+from typing import Any
 
 from django.contrib import messages
 from django.db.models import Count, QuerySet
@@ -167,14 +167,10 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
             if len(collections) == 1:
                 collection = collections[0]
         else:
-            # Without the cast, we get:
-            # > Incompatible types in assignment
-            # > (expression has type "A", variable has type "Collection | None")
-            collection = cast(
-                Collection,
+            collection = (
                 Collection.objects.can_display(self.request.user)
                 .select_related("workspace")
-                .get(pk=collection_id),
+                .get(pk=collection_id)
             )
 
         if collection is not None:
