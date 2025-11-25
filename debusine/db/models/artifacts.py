@@ -52,7 +52,6 @@ else:
 ARTIFACT_CATEGORY_ICON_NAMES = {
     ArtifactCategory.AUTOPKGTEST: "folder",
     ArtifactCategory.BINARY_PACKAGE: "folder",
-    ArtifactCategory.BINARY_PACKAGES: "folder",
     ArtifactCategory.BLHC: "folder",
     ArtifactCategory.DEBDIFF: "folder",
     ArtifactCategory.LINTIAN: "folder",
@@ -69,7 +68,6 @@ ARTIFACT_CATEGORY_ICON_NAMES = {
 ARTIFACT_CATEGORY_SHORT_NAMES = {
     ArtifactCategory.AUTOPKGTEST: "autopkgtest",
     ArtifactCategory.BINARY_PACKAGE: "binary package",
-    ArtifactCategory.BINARY_PACKAGES: "binary packages",
     ArtifactCategory.BLHC: "blhc report",
     ArtifactCategory.DEBDIFF: "debdiff report",
     ArtifactCategory.LINTIAN: "lintian report",

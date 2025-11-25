@@ -578,55 +578,6 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
         return files
 
 
-class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
-    r"""BinaryPackages: encapsulates a group of \*.deb / \*.udeb."""
-
-    _category = data_models.ArtifactCategory.BINARY_PACKAGES
-
-    @classmethod
-    def create(
-        cls,
-        *,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-        files: list[Path],
-    ) -> Self:
-        """Return a BinaryPackages setting files and data."""
-        data = data_models.DebianBinaryPackages(
-            srcpkg_name=srcpkg_name,
-            srcpkg_version=srcpkg_version,
-            version=version,
-            architecture=architecture,
-            # It might be better to get this from the metadata in the
-            # package, but that would be rather more effort and isn't
-            # currently vital.
-            packages=[path.name.split("_", 1)[0] for path in files],
-        )
-
-        return cls._create(
-            data=data, files=[NewLocalFile(file=file) for file in files]
-        )
-
-    @pydantic.field_validator("files", mode="after")
-    @classmethod
-    def files_must_end_in_deb_or_udeb(
-        cls, files: dict[str, Path]
-    ) -> dict[str, Path]:
-        """Raise ValueError if a file does not end in .deb or .udeb."""
-        return super()._validate_files_end_in(files, [".deb", ".udeb"])
-
-    @pydantic.field_validator("files", mode="after")
-    @classmethod
-    def files_more_than_zero(cls, files: dict[str, Path]) -> dict[str, Path]:
-        """Raise ValueError if len(files) == 0."""
-        if len(files) == 0:
-            raise ValueError("Must have at least one file")
-
-        return files
-
-
 class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
     """LintianArtifact: encapsulate result of the Lintian run."""
 

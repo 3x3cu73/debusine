@@ -260,7 +260,6 @@ class ArtifactCategory(enum.StrEnum):
     UPLOAD = "debian:upload"
     SOURCE_PACKAGE = "debian:source-package"
     BINARY_PACKAGE = "debian:binary-package"
-    BINARY_PACKAGES = "debian:binary-packages"
     LINTIAN = "debian:lintian"
     AUTOPKGTEST = "debian:autopkgtest"
     PIUPARTS = "debian:piuparts"
@@ -575,20 +574,6 @@ class DebianBinaryPackage(ArtifactData):
         )
 
 
-class DebianBinaryPackages(ArtifactData):
-    """Data for debian:binary-packages artifacts."""
-
-    srcpkg_name: str
-    srcpkg_version: str
-    version: str
-    architecture: str
-    packages: list[str]
-
-    def get_label(self) -> str:
-        """Return a short human-readable label for the artifact."""
-        return f"{self.srcpkg_name}_{self.srcpkg_version}"
-
-
 class DebianSystemTarball(ArtifactData):
     """Data for debian:system-tarball artifacts."""
 
@@ -801,7 +786,6 @@ class DebianRepositoryIndex(ArtifactData):
 ARTIFACT_DATA_MODELS_BY_CATEGORY: dict[ArtifactCategory, type[ArtifactData]] = {
     ArtifactCategory.AUTOPKGTEST: DebianAutopkgtest,
     ArtifactCategory.BINARY_PACKAGE: DebianBinaryPackage,
-    ArtifactCategory.BINARY_PACKAGES: DebianBinaryPackages,
     ArtifactCategory.BLHC: DebianBlhc,
     ArtifactCategory.DEBDIFF: DebDiff,
     ArtifactCategory.LINTIAN: DebianLintian,
@@ -824,7 +808,6 @@ def get_source_package_name(
         DebianSourcePackage
         | DebianUpload
         | DebianBinaryPackage
-        | DebianBinaryPackages
         | DebianPackageBuildLog
     ),
 ) -> str:
@@ -834,7 +817,7 @@ def get_source_package_name(
             return artifact_data.name
         case DebianUpload():
             return cast(str, artifact_data.changes_fields["Source"])
-        case DebianBinaryPackage() | DebianBinaryPackages():
+        case DebianBinaryPackage():
             return artifact_data.srcpkg_name
         case DebianPackageBuildLog():
             return artifact_data.source
@@ -846,7 +829,6 @@ def get_source_package_version(
     artifact_data: (
         DebianSourcePackage
         | DebianBinaryPackage
-        | DebianBinaryPackages
         | DebianUpload
         | DebianPackageBuildLog
     ),
@@ -855,7 +837,7 @@ def get_source_package_version(
     match artifact_data:
         case DebianSourcePackage():
             return artifact_data.version
-        case DebianBinaryPackage() | DebianBinaryPackages():
+        case DebianBinaryPackage():
             return artifact_data.srcpkg_version
         case DebianUpload():
             return cast(str, artifact_data.changes_fields["Version"])
@@ -888,10 +870,7 @@ def get_binary_package_version(
 
 
 ArtifactDataWithArch: TypeAlias = (
-    DebianBinaryPackages
-    | DebianBinaryPackage
-    | DebianPackageBuildLog
-    | DebianUpload
+    DebianBinaryPackage | DebianPackageBuildLog | DebianUpload
 )
 
 
@@ -899,7 +878,7 @@ def get_architectures(artifact_data: ArtifactDataWithArch) -> set[str]:
     """Retrieve the architecture of the package."""
     architectures: set[str] = set()
     match artifact_data:
-        case DebianBinaryPackages() | DebianPackageBuildLog():
+        case DebianPackageBuildLog():
             assert artifact_data.architecture is not None
             architectures.add(artifact_data.architecture)
         case DebianBinaryPackage():

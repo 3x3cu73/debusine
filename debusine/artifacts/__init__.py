@@ -11,7 +11,6 @@
 from debusine.artifacts.local_artifact import (
     AutopkgtestArtifact,
     BinaryPackage,
-    BinaryPackages,
     BlhcArtifact,
     DebDiffArtifact,
     DebianSystemTarballArtifact,
@@ -30,7 +29,6 @@ from debusine.artifacts.local_artifact import (
 __all__ = [
     "AutopkgtestArtifact",
     "BinaryPackage",
-    "BinaryPackages",
     "BlhcArtifact",
     "DebDiffArtifact",
     "DebianSystemTarballArtifact",

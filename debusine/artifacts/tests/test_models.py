@@ -446,21 +446,6 @@ class DebianBinaryPackageTests(TestCase):
         self.assertEqual(data.get_label(), "test-bin_1.0-1+b1_amd64")
 
 
-class DebianBinaryPackagesTests(TestCase):
-    """Test the DebianBinaryPackages model."""
-
-    def test_get_label(self) -> None:
-        """get_label returns srcpkg_name."""
-        data = data_models.DebianBinaryPackages(
-            srcpkg_name="test",
-            srcpkg_version="1.0-1",
-            version="1.0",
-            architecture="amd64",
-            packages=[],
-        )
-        self.assertEqual(data.get_label(), "test_1.0-1")
-
-
 class DebianSystemTarballTests(TestCase):
     """Test the DebianSystemTarball model."""
 
@@ -745,18 +730,6 @@ class GetSourcePackageNameTests(TestCase):
             data_models.get_source_package_name(artifact_data), "hello"
         )
 
-    def test_DebianBinaryPackages(self) -> None:
-        artifact_data = data_models.DebianBinaryPackages(
-            srcpkg_name="hello",
-            srcpkg_version="1.0-1",
-            version="1.0",
-            architecture="amd64",
-            packages=[],
-        )
-        self.assertEqual(
-            data_models.get_source_package_name(artifact_data), "hello"
-        )
-
     def test_invalid_type(self) -> None:
         artifact_data = data_models.EmptyArtifactData()
 
@@ -805,19 +778,6 @@ class GetSourcePackageVersionTests(TestCase):
             deb_control_files=[],
         )
         self.assertEqual(artifact_data.get_label(), "test-bin_1.0-1+b1_amd64")
-
-        self.assertEqual(
-            data_models.get_source_package_version(artifact_data), "1.0"
-        )
-
-    def test_DebianBinaryPackages(self) -> None:
-        artifact_data = data_models.DebianBinaryPackages(
-            srcpkg_name="test",
-            srcpkg_version="1.0",
-            version="1.0-1",
-            architecture="amd64",
-            packages=[],
-        )
 
         self.assertEqual(
             data_models.get_source_package_version(artifact_data), "1.0"
@@ -910,22 +870,6 @@ class GetBinaryPackageVersionTests(TestCase):
 
 class GetArchitecturesTests(TestCase):
     """Tests for function get_architectures."""
-
-    def test_DebianBinaryPackages(self) -> None:
-        artifact_data = data_models.DebianBinaryPackage(
-            srcpkg_name="test",
-            srcpkg_version="1.0-1",
-            deb_fields={
-                "Package": "test-bin",
-                "Version": "1.0-1+b1",
-                "Architecture": "amd64",
-            },
-            deb_control_files=[],
-        )
-
-        self.assertEqual(
-            data_models.get_architectures(artifact_data), {"amd64"}
-        )
 
     def test_DebianPackageBuildLog(self) -> None:
         data = data_models.DebianPackageBuildLog(

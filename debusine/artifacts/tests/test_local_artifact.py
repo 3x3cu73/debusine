@@ -20,7 +20,6 @@ import debian.deb822 as deb822
 import debusine.artifacts.models as data_models
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     BlhcArtifact,
     DebDiffArtifact,
     LintianArtifact,
@@ -705,99 +704,6 @@ class BinaryPackageTests(TestCase):
         file = directory / "hello_2.10-2_amd64.deb"
         self.write_deb_file(file)
         artifact = BinaryPackage.create(file=file)
-
-        # This is to verify that serialize_local_artifact() is not returning
-        # some object that might raise an exception on json.dumps, e.g. if
-        # it returned (as a value of the dictionary) a set().
-        json.dumps(
-            serialize_local_artifact(artifact, workspace="some workspace")
-        )
-
-
-class BinaryPackagesTests(TestCase):
-    """Tests for BinaryPackages."""
-
-    def test_create(self) -> None:
-        """create() return the expected package: correct data and files."""
-        srcpkg_name = "hello"
-        srcpkg_version = "2.10-2"
-        version = "1.1.1"
-        architecture = "amd64"
-        directory = self.create_temporary_directory()
-        files = [
-            directory / f"hello-traditional_{version}_amd64.deb",
-            directory / f"hello-dbg_{version}_amd64.deb",
-        ]
-        for file in files:
-            file.touch()
-
-        artifact = BinaryPackages.create(
-            srcpkg_name=srcpkg_name,
-            srcpkg_version=srcpkg_version,
-            version=version,
-            architecture=architecture,
-            files=files,
-        )
-
-        expected_data = data_models.DebianBinaryPackages(
-            srcpkg_name=srcpkg_name,
-            srcpkg_version=srcpkg_version,
-            version=version,
-            architecture=architecture,
-            packages=["hello-traditional", "hello-dbg"],
-        )
-        expected_files = {
-            files[0].name: files[0],
-            files[1].name: files[1],
-        }
-
-        self.assertEqual(artifact.category, BinaryPackages._category)
-        self.assertEqual(artifact.data, expected_data)
-        self.assertEqual(artifact.files, expected_files)
-
-    def test_files_must_end_in_deb_or_udeb(self) -> None:
-        """files_must_end_in_deb_or_udeb() return the files."""
-        files = {
-            name: Path(name)
-            for name in ("hello_2.10-2_amd64.deb", "hello_2.10-2_amd64.udeb")
-        }
-        self.assertEqual(
-            BinaryPackages.files_must_end_in_deb_or_udeb(files),
-            files,
-        )
-
-    def test_files_must_end_in_deb_raise_value_error(self) -> None:
-        """files_must_end_in_deb_or_udeb() raise ValueError."""
-        filename = "README.txt"
-        files = {filename: Path(filename)}
-        with self.assertRaisesRegex(
-            ValueError,
-            rf"^Valid file suffixes: \['.deb', '.udeb'\]. "
-            rf"Invalid filename: \"{filename}\"$",
-        ):
-            BinaryPackages.files_must_end_in_deb_or_udeb(files)
-
-    def test_files_more_than_zero(self) -> None:
-        """files_more_than_zero() return the files."""
-        files = {name: Path(name) for name in ("hello.deb", "hello2.deb")}
-
-        self.assertEqual(BinaryPackages.files_more_than_zero(files), files)
-
-    def test_files_more_than_zero_raise_value_error(self) -> None:
-        """files_more_than_zero() raise ValueError: zero files."""
-        with self.assertRaisesRegex(ValueError, "Must have at least one file"):
-            BinaryPackages.files_more_than_zero({})
-
-    def test_json_serializable(self) -> None:
-        """Artifact returned by create is JSON serializable."""
-        file = self.create_temporary_file(suffix=".deb")
-        artifact = BinaryPackages.create(
-            srcpkg_name="hello",
-            srcpkg_version="2.10-2",
-            version="2.10-2",
-            architecture="amd64",
-            files=[file],
-        )
 
         # This is to verify that serialize_local_artifact() is not returning
         # some object that might raise an exception on json.dumps, e.g. if

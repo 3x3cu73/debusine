@@ -1414,31 +1414,6 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
-    def create_minimal_binary_packages_artifact(
-        self,
-        srcpkg_name: str = "hello",
-        srcpkg_version: str = "1.0-1",
-        version: str = "1.0-1",
-        architecture: str = "all",
-        *,
-        paths: list[str] | dict[str, bytes] | None = None,
-        create_files: bool = False,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-            paths=paths,
-            create_files=create_files,
-        )
-        return artifact
-
     def create_minimal_binary_package_artifact(
         self,
         srcpkg_name: str = "hello",

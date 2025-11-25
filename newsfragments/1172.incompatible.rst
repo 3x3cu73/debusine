@@ -1,0 +1,1 @@
+Completely remove ``debian:binary-packages`` artifacts, including a migration to delete any known artifacts of this category. They are a vestige of the early ``sbuild`` implementation in Debusine. While widely accepted in tasks and workflows, they have never been actively used in any workflows.

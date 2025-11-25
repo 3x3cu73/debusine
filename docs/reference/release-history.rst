@@ -788,7 +788,7 @@ Incompatible Changes
   Workflow Template creation now accept ``static_parameters`` and
   ``runtime_parameters`` during creation and editing. These are passed as a
   single YAML data block. (:issue:`869`)
-- Stop generating :artifact:`debian:binary-packages` artifacts in ``debusine
+- Stop generating ``debian:binary-packages`` artifacts in ``debusine
   artifact import-debian``. (:issue:`1172`)
 
 
@@ -840,9 +840,9 @@ Incompatible Changes
 
 - Rename ``host_architecture`` to ``build_architecture`` in several tasks.
   (:issue:`995`)
-- Stop generating :artifact:`debian:binary-packages` artifacts in
+- Stop generating ``debian:binary-packages`` artifacts in
   :task:`Sbuild`.
-  Stop accepting :artifact:`debian:binary-packages` artifacts in all tasks and
+  Stop accepting ``debian:binary-packages`` artifacts in all tasks and
   workflows. (:issue:`1172`)
 
 
@@ -1828,7 +1828,7 @@ Bug Fixes
 - :task:`MergeUploads`: Fix ineffective overlapping-files check when multiple
   input uploads share the same ``.changes`` file name. (:issue:`954`)
 - Fix an ``AssertionError`` in the :task:`Piuparts` task, when using
-  :artifact:`debian:binary-packages` as input.
+  ``debian:binary-packages`` as input.
 - Install ``passwd`` if we need ``useradd`` to create a non-root user inside
   task executors.
 
@@ -2288,7 +2288,7 @@ Documentation
 ^^^^^^^^^^^^^
 
 - :workflow:`make_signed_source`: No longer document
-  :artifact:`debian:binary-packages` artifacts as being accepted in
+  ``debian:binary-packages`` artifacts as being accepted in
   ``binary_artifacts``; they never worked. (:issue:`747`)
 
 
@@ -3220,7 +3220,7 @@ Worker
 
   * Support ``build_profiles``.
   * Don't permit architecture-independent binary-only NMUs.
-  * Fix ``architecture`` field of created :artifact:`debian:binary-packages`
+  * Fix ``architecture`` field of created ``debian:binary-packages``
     artifacts.
   * Export ``DEB_BUILD_OPTIONS`` for ``nocheck`` and ``nodoc`` profiles.
   * Set a default maintainer for binary-only NMUs.
