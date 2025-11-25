@@ -256,10 +256,6 @@ module = "jsonpath_rw.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = "jwcrypto.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = "pgpy.*"
 ignore_missing_imports = true
 
@@ -272,15 +268,7 @@ module = "pytest.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = "requests_oauthlib"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = "requests_toolbelt.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "unidiff.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
