@@ -128,7 +128,9 @@ class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
     def can_delete(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be deleted."""
         # Delegate to workspace can_configure check
-        return self.filter(workspace__in=Workspace.objects.can_configure(user))
+        return self.filter(
+            workspace__in=Workspace.objects.can_configure(user)
+        ).exclude(category=CollectionCategory.WORKFLOW_INTERNAL)
 
     def exported_suites(self) -> "CollectionQuerySet[Any]":
         """Filter to exported ``debian:suite`` collections."""
@@ -294,7 +296,10 @@ class Collection(models.Model):
     )
     def can_delete(self, user: PermissionUser) -> bool:
         """Check if the collection can be deleted."""
-        return self.workspace.can_configure(user)
+        return (
+            self.category != CollectionCategory.WORKFLOW_INTERNAL
+            and self.workspace.can_configure(user)
+        )
 
     def __str__(self) -> str:
         """Return id, name, category."""
