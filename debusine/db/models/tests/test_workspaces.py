@@ -1915,11 +1915,11 @@ class WorkspaceDeleteTests(TestCase):
             [self.scenario.template_sbuild, self.scenario.template_noop],
             ordered=False,
         )
-        self.assertEqual(operation.artifacts.count(), 24)
-        self.assertEqual(operation.work_requests.count(), 19)
-        self.assertEqual(operation.collection_items.count(), 12)
-        self.assertEqual(operation.collections.count(), 13)
-        self.assertEqual(operation.file_in_artifacts.count(), 30)
+        self.assertEqual(operation.artifacts.count(), 26)
+        self.assertEqual(operation.work_requests.count(), 20)
+        self.assertEqual(operation.collection_items.count(), 13)
+        self.assertEqual(operation.collections.count(), 14)
+        self.assertEqual(operation.file_in_artifacts.count(), 31)
         self.assertEqual(operation.artifact_relations.count(), 22)
         self.assertEqual(operation.asset_usages.count(), 1)
         self.assertEqual(operation.assets.count(), 1)

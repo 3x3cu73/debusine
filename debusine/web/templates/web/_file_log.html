@@ -35,7 +35,9 @@
         {% for section in sections %}
             {% if section.title %}
                 {#                This section has a title: can be collapsed#}
-                <details {% if section.expanded %}open{% endif %} class="m-0 p-0">
+                <details {% if section.expanded %}open{% endif %}
+                         class="m-0 p-0"
+                         id="{{ section.id }}">
                     <summary class="d-flex flex-nowrap align-items-start"
                              style="cursor:pointer;
                                     font-family:monospace">
