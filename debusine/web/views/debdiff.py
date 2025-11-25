@@ -248,20 +248,6 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
 
         return result
 
-    @staticmethod
-    def _read_file(file_in_artifact: FileInArtifact) -> str:
-        """Read debdiff.txt file from debdiff_artifact and return it."""
-        artifact = file_in_artifact.artifact
-        scope = artifact.workspace.scope
-        file = file_in_artifact.file
-
-        with (
-            scope.download_file_backend(file)
-            .get_entry(file)
-            .get_temporary_local_path() as path
-        ):
-            return path.read_text()
-
     def get_context_data(self) -> dict[str, Any]:
         """Return the context."""
         slug = "debdiff"
@@ -285,8 +271,9 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
                 f"{DebDiff.CAPTURE_OUTPUT_FILENAME} ",
             }
 
-        debdiff_contents = self._read_file(debdiff_txt_file_in_artifact)
-
+        debdiff_contents = self.read_file(debdiff_txt_file_in_artifact).decode(
+            errors="replace"
+        )
         debdiff_absolute_path = debdiff_txt_file_in_artifact.get_absolute_url()
 
         related_to = self.artifact.relations.filter(

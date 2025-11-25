@@ -202,5 +202,15 @@ class UIPlaygroundTest(DefaultContextTestBase[scenarios.UIPlayground]):
         # is done, the resulting expectations can be encoded here
 
 
+class PackageBuildLogTests(DefaultContextTestBase[scenarios.PackageBuildLog]):
+    """Test PackageBuildLog scenario."""
+
+    def test_members(self) -> None:
+        """Ensure we get the default members."""
+        super().test_members()
+        self.assertEqual(self.scenario.workspace.name, "System")
+        self.assertTrue(self.scenario.workspace.public)
+
+
 del DefaultScopeUserTestBase
 del DefaultContextTestBase

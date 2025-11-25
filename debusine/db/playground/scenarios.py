@@ -16,10 +16,19 @@ from typing import TYPE_CHECKING
 
 from django.db.models import Model
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianAutopkgtest,
+    DebianAutopkgtestResult,
+    DebianAutopkgtestResultStatus,
+    DebianAutopkgtestSource,
     DebianSourcePackage,
     DebianUpload,
 )
@@ -41,7 +50,10 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import Identity
 from debusine.tasks import DebDiff
-from debusine.tasks.models import BackendType, WorkerType
+from debusine.tasks.models import (
+    BackendType,
+    WorkerType,
+)
 
 if TYPE_CHECKING:
     from debusine.db.playground.playground import Playground
@@ -172,7 +184,156 @@ class DefaultContextAPI(DefaultScopeUserAPI, DefaultContext):
     """DefaultContext, plus a user token."""
 
 
-class UIPlayground(DefaultContext):
+class PackageBuildLog(DefaultContext):
+    """Workspace with a package build log."""
+
+    def build(self, playground: "Playground") -> None:
+        """Build the scenario."""
+        super().build(playground)
+
+        auotpkgtest_logs_collection, _ = Collection.objects.get_or_create(
+            workspace=self.workspace,
+            name="autopkgtest-logs",
+            category=CollectionCategory.QA_RESULTS,
+        )
+
+        # Create an AutopkgtestLog artifact
+        self.autopkgtest_log = textwrap.dedent(
+            """\
+            0s autopkgtest [19:23:39]: starting date and time: 2025-09-17 19:23:39+0000
+            0s autopkgtest [19:23:39]: version 5.47~bpo12+1
+            0s autopkgtest [19:23:39]: host debusine-worker-amd64-hades-04; command line: /usr/bin/autopkgtest --apt-upgrade --output-dir=artifact-dir --summary=artifact-dir/summary --no-built-binaries --needs-internet=run /tmp/debusine-fetch-exec-upload-6fvpyw4c/phing_3.1.0-1_all.deb /tmp/debusine-fetch-exec-upload-6fvpyw4c/phing_3.1.0-1.dsc -- incus artifact/2482231 -- --profile debusine
+            7s autopkgtest [19:23:46]: testbed dpkg architecture: amd64
+            7s autopkgtest [19:23:46]: testbed apt version: 3.1.5
+            7s autopkgtest [19:23:46]: @@@@@@@@@@@@@@@@@@@@ test bed setup
+            7s autopkgtest [19:23:46]: testbed release detected to be: None
+            7s autopkgtest [19:23:46]: updating testbed package index (apt update)
+            7s Get:1 http://deb.debian.org/debian sid InRelease [216 kB]
+            78s autopkgtest [22:28:32]: @@@@@@@@@@@@@@@@@@@@ apt-source debci
+            81s Get:1 http://deb.debian.org/debian unstable/main debci 3.12 (dsc) [2949 B]
+            81s Get:2 http://deb.debian.org/debian unstable/main debci 3.12 (tar) [164 kB]
+            81s dpkg-source: warning: cannot verify inline signature for ./debci_3.12.dsc: no acceptable signature found
+            ...
+            32s autopkgtest [12:16:27]: test pybuild-autopkgtest: preparing testbed
+            32s Ign:1 file:/tmp/autopkgtest.0wEqIN/binaries  InRelease
+            32s Get:2 file:/tmp/autopkgtest.0wEqIN/binaries  Release [816 B]
+            32s Get:2 file:/tmp/autopkgtest.0wEqIN/binaries  Release [816 B]
+            33s Ign:3 file:/tmp/autopkgtest.0wEqIN/binaries  Release.gpg
+            33s Reading package lists...
+            33s Reading package lists...
+            33s Building dependency tree...
+            102s autopkgtest [22:28:56]: test ruby-test-suite: [-----------------------
+            102s + tmpdir=/tmp/autopkgtest.4eb2Ze/autopkgtest_tmp
+            102s + cp -r spec /tmp/autopkgtest.4eb2Ze/autopkgtest_tmp
+            102s + cd /tmp/autopkgtest.4eb2Ze/autopkgtest_tmp
+            102s + export COVERAGE=no
+            102s + rspec
+            430s autopkgtest [22:34:24]: test test-suite:  - - - - - - - - - - results - - - - - - - - - -
+            430s test-suite           PASS
+            109s autopkgtest [22:29:03]: test test-suite: preparing testbed
+            109s qemu-system-x86_64: terminating on signal 15 from pid 2264680 (/usr/bin/python3)
+            129s autopkgtest [22:29:23]: testbed dpkg architecture: amd64
+            129s autopkgtest [22:29:23]: testbed apt version: 3.1.6
+            130s autopkgtest [22:29:24]: @@@@@@@@@@@@@@@@@@@@ test bed setup
+            130s autopkgtest [22:29:24]: updating testbed package index (apt update)
+            130s Get:1 http://deb.debian.org/debian unstable InRelease [207 kB]
+            130s Get:2 http://deb.debian.org/debian unstable/main Sources.diff/Index [63.6 kB]
+            131s Get:3 http://deb.debian.org/debian unstable/contrib Sources.diff/Index [63.3 kB]
+            131s Get:4 http://deb.debian.org/debian unstable/main amd64 Packages.diff/Index [63.6 kB]
+            131s Get:5 http://deb.debian.org/debian unstable/main Sources T-2025-09-28-2013.43-F-2025-09-28-0810.40.pdiff [69.0 kB]
+            131s Get:6 http://deb.debian.org/debian unstable/contrib Sources T-2025-09-28-1412.22-F-2025-09-28-1412.22.pdiff [31 B]
+            102s autopkgtest [22:28:56]: test ruby-test-suite: [-----------------------
+            102s + tmpdir=/tmp/autopkgtest.4eb2Ze/autopkgtest_tmp
+            102s + cp -r spec /tmp/autopkgtest.4eb2Ze/autopkgtest_tmp
+            102s + cd /tmp/autopkgtest.4eb2Ze/autopkgtest_tmp
+            102s + export COVERAGE=no
+            115s ruby-test-suite       FAIL
+            201s autopkgtest [22:28:56]: test test-suite-skip: [-----------------------
+            200s autopkgtest [22:29:03]: test test-suite-skip: preparing testbed
+            some lines
+            201s test-suite-skip       SKIP
+            1079s autopkgtest [22:45:13]: @@@@@@@@@@@@@@@@@@@@ summary
+            1079s ruby-test-suite      FAIL
+            1079s test-suite           PASS
+            1080s test-suite-skip      SKIP
+            1079s qemu-system-x86_64: terminating on signal 15 from pid 2264680 (/usr/bin/python3)
+        """  # noqa: E501
+        ).encode("utf-8")
+
+        self.autopkgtest_log_artifact, _ = playground.create_artifact(
+            category=ArtifactCategory.AUTOPKGTEST,
+            data=DebianAutopkgtest(
+                architecture="amd64",
+                cmdline=textwrap.dedent(
+                    """\
+                    autopkgtest --apt-upgrade --output-dir=artifact-dir
+                     --summary=artifact-d/summary --no-built-binaries
+                     --needs-internet=run /tmp/debusine-d/phing_3.1.0-1_all.deb
+                    /tmp/dir/phing_3.1.0-1.dsc -- incus artifact/2482231 --
+                    --profile debusine
+                    """
+                ),
+                distribution="debian:sid",
+                results={
+                    "help": DebianAutopkgtestResult(
+                        details="(superficial)",
+                        status=DebianAutopkgtestResultStatus.PASS,
+                    ),
+                    "php-lint": DebianAutopkgtestResult(
+                        details="(superficial)",
+                        status=DebianAutopkgtestResultStatus.PASS,
+                    ),
+                    "phpunit": DebianAutopkgtestResult(
+                        details="(superficial)",
+                        status=DebianAutopkgtestResultStatus.PASS,
+                    ),
+                    "version": DebianAutopkgtestResult(
+                        details="(superficial)",
+                        status=DebianAutopkgtestResultStatus.PASS,
+                    ),
+                },
+                source_package=DebianAutopkgtestSource(
+                    name="phing",
+                    url=pydantic.parse_obj_as(
+                        pydantic.AnyUrl,
+                        "https://debusine.debian.net/debian/developers/"
+                        "artifact/2489330/download/phing_3.1.0-1.dsc",
+                    ),
+                    version="3.1.0-1",
+                ),
+            ),
+            paths={"log": self.autopkgtest_log},
+            create_files=True,
+        )
+        autopkgtest_log_file = (
+            self.autopkgtest_log_artifact.fileinartifact_set.get(path="log")
+        )
+        autopkgtest_log_file.content_type = "text/plain; charset=utf-8"
+        autopkgtest_log_file.save()
+
+        # Add artifact to the collection
+        environment = playground.create_debian_environment().artifact
+        assert environment is not None
+        work_request = playground.create_sbuild_work_request(
+            environment=environment,
+            source=playground.create_source_artifact(),
+            build_architecture="amd64",
+        )
+
+        auotpkgtest_logs_collection.manager.add_artifact(
+            self.autopkgtest_log_artifact,
+            user=self.user,
+            variables={
+                "package": "hello",
+                "version": "1.0.0-1",
+                "architecture": "amd64",
+                "timestamp": "10000000",
+                "work_request_id": work_request.id,
+            },
+        )
+
+
+class UIPlayground(PackageBuildLog, DefaultContext):
     """
     Base scenario for UI tests.
 

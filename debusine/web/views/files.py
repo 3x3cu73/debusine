@@ -26,7 +26,7 @@ from django.http import FileResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.template import Context
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.http import parse_header_parameters
 from django.utils.safestring import SafeString
 from django.views.generic.base import View
@@ -260,6 +260,7 @@ class LogFileWidget(FileWidget):
     class RenderedSection(pydantic.BaseModel):
         """Rendered section."""
 
+        id: str
         title: str | None
         expanded: bool
         linenumbers: SafeString
@@ -279,24 +280,27 @@ class LogFileWidget(FileWidget):
 
         self._sections = sections
 
+    def _suffix(self) -> str:
+        """Return suffix for the ids: "-{self.file_tag}" or ""."""
+        return f"-{self.file_tag}" if self.file_tag else ""
+
     def _generate_linenumbers_list(
         self, number_of_lines: int
     ) -> list[SafeString]:
         width = len(str(number_of_lines))
-        suffix = f"-{self.file_tag}" if self.file_tag else ""
 
         return [
             format_html(
                 "<a id='L{n}{suffix}' href='#L{n}{suffix}'>{n_padded}</a>",
                 n=n,
-                suffix=suffix,
+                suffix=self._suffix(),
                 n_padded=str(n).rjust(width),
             )
             for n in range(1, number_of_lines + 1)
         ]
 
-    @staticmethod
     def _create_section(
+        self,
         *,
         title: str | None = None,
         start_line: int,
@@ -305,19 +309,21 @@ class LogFileWidget(FileWidget):
         linenumbers: list[SafeString],
         content: list[str],
     ) -> RenderedSection:
+        lines = content[start_line - 1 : end_line]
         return LogFileWidget.RenderedSection(
             title=title,
             expanded=expanded,
             linenumbers=SafeString(
                 "\n".join(linenumbers[start_line - 1 : end_line])
             ),
+            id=f"L{start_line}{self._suffix()}-section",
             content=format_html(
                 '<div class="file_highlighted">'
                 '<pre class="m-0 p-0"><span></span>'
                 "{}"
                 '</pre>'
                 '</div>',
-                "\n".join(content[start_line - 1 : end_line]),
+                format_html_join("\n", "{}", ((line,) for line in lines)),
             ),
         )
 

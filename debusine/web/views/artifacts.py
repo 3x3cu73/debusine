@@ -491,6 +491,20 @@ class ArtifactPlugin(abc.ABC):
         """Return ArtifactPlugin for artifact_category or None."""
         return cls._artifact_plugins.get(artifact_category)
 
+    @staticmethod
+    def read_file(file_in_artifact: FileInArtifact) -> bytes:
+        """Read contents of the file."""
+        artifact = file_in_artifact.artifact
+        scope = artifact.workspace.scope
+        file = file_in_artifact.file
+
+        with (
+            scope.download_file_backend(file)
+            .get_entry(file)
+            .get_temporary_local_path() as path
+        ):
+            return path.read_bytes()
+
     @abc.abstractmethod
     def get_context_data(self) -> dict[str, Any]:
         """Return context data for rendering the artifact view."""
