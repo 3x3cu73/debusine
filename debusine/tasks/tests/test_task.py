@@ -1654,19 +1654,12 @@ class RunCommandTaskTests(
                     # Usually not triggered: the processes are killed very fast
                     # hence the no cover statement.
                     alive_pids = True
-                else:  # pragma: no cover
-                    # Usually triggered, "no cover" needed because of the issue
-                    # explained in
-                    # https://github.com/nedbat/coveragepy/issues/1025
-                    pass
 
             if alive_pids:  # pragma: no cover
                 # Usually not triggered because processes are killed very fast
                 # hence the no cover statement.
                 pass
-            else:  # pragma: no cover
-                # Usually triggered, "no cover" needed because of the issue
-                # explained in https://github.com/nedbat/coveragepy/issues/1025
+            else:
                 break  # All processes are gone
 
         self.assertLess(

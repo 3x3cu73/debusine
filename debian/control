@@ -27,7 +27,7 @@ Build-Depends:
  python3-celery <!nodoc>,
  python3-channels-redis <!nodoc>,
  python3-configobj <!nodoc>,
- python3-coverage <!nocheck>,
+ python3-coverage (>= 7.6.0) <!nocheck>,
  python3-cryptography <!nocheck>,
  python3-daphne <!nodoc>,
  python3-dateutil <!nocheck>,

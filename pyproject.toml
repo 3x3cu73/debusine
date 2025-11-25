@@ -124,7 +124,7 @@ tests = [
 ]
 dev = [
   "black >= 23.1",                  # deb: black (>= 23.1)
-  "coverage >= 6.5.0",              # deb: python3-coverage (>= 6.5.0)
+  "coverage >= 7.6.0",              # deb: python3-coverage (>= 7.6.0)
   "django_debug_toolbar >= 3.8.1",  # deb: python3-django-debug-toolbar (>= 1:3.8.1)
   "selenium >= 4.8.3",              # deb: python3-selenium (>= 4.8.3)
   "tox >= 3.28.0",                  # deb: tox (>= 3.28.0)

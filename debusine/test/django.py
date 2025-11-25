@@ -1162,11 +1162,7 @@ class ChannelsHelpersMixin(TestMixinBase):
         assert channel_layer is not None
         async_to_sync(channel_layer.flush)()
 
-    # TODO: coverage is confused by something here, possibly
-    # https://github.com/python/cpython/issues/106749
-    async def create_channel(
-        self, group_name: str
-    ) -> dict[str, Any]:  # pragma: no cover
+    async def create_channel(self, group_name: str) -> dict[str, Any]:
         """
         Create a channel and add it to the group named ``group_name``.
 

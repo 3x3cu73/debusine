@@ -816,11 +816,7 @@ class TestCaseTests(TestCase):
         mock_other_loader.reset.assert_not_called()
 
 
-# TODO: coverage is confused by something here, possibly
-# https://github.com/python/cpython/issues/106749
-class TestChannelsHelpersMixinTests(
-    ChannelsHelpersMixin, TestCase
-):  # pragma: no cover
+class TestChannelsHelpersMixinTests(ChannelsHelpersMixin, TestCase):
     """Tests for methods in ChannelsHelpersMixin."""
 
     # Default channel name to be used during the tests.
