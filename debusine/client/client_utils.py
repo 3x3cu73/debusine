@@ -12,7 +12,6 @@
 import hashlib
 import logging
 import os
-import re
 import sys
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
@@ -28,7 +27,6 @@ from requests_file import FileAdapter
 
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     LocalArtifact,
     SourcePackage,
     Upload,
@@ -335,28 +333,10 @@ def prepare_changes_for_upload(changes: Path) -> list[LocalArtifact[Any]]:
                 )
                 raise SystemExit(3)
 
-            srcpkg_name = parsed["Source"]
-            srcpkg_version = parsed["Version"]
-            m = re.match(r"^(?P<name>\S+) \((?P<version>\S+)\)$", srcpkg_name)
-            if m:
-                srcpkg_name = m.group("name")
-                srcpkg_version = m.group("version")
-
             # Create artifacts for each individual .deb.
             for deb in debs:
                 artifact_factories.append(partial(prepare_deb_for_upload, deb))
-            # For convenience, also create a grouped artifact for all
-            # the .debs.
-            artifact_factories.append(
-                partial(
-                    BinaryPackages.create,
-                    srcpkg_name=srcpkg_name,
-                    srcpkg_version=srcpkg_version,
-                    version=parsed["Version"],
-                    architecture=architecture,
-                    files=debs,
-                )
-            )
+
     artifacts: list[LocalArtifact[Any]] = [
         Upload.create(changes_file=changes)
     ] + [factory() for factory in artifact_factories]
