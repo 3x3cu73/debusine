@@ -17,8 +17,8 @@ This builds on the existing :workflow:`sbuild` workflow.
     representing the source package to test
 
   * ``suite`` (:ref:`lookup-single`, optional): a :collection:`debian:suite`
-    collection to publish packages to; if set, this may also be used to
-    infer reasonable defaults for other properties of the build
+    collection to publish packages to; if set, this suite is also added to
+    the start of ``extra_repositories``
 
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests

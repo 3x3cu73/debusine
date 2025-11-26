@@ -10,6 +10,11 @@
 """Unit tests for the debian pipeline workflow."""
 from typing import Any, ClassVar
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -36,6 +41,8 @@ from debusine.tasks.models import (
     BackendType,
     CollectionItemMatcherKind,
     DebianPipelineWorkflowDynamicData,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
     LintianFailOnSeverity,
     OutputData,
     OutputDataError,
@@ -190,6 +197,83 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             workflow.get_input_artifacts_ids(), [upload_artifacts.upload.id]
         )
 
+    def test_get_extra_repositories_none(self) -> None:
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertIsNone(workflow.get_extra_repositories())
+
+    def test_get_extra_repositories_explicit(self) -> None:
+        external = ExtraExternalRepository(
+            url=pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.com/"),
+            suite="sid",
+            components=["main"],
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                vendor="debian",
+                codename="sid",
+                extra_repositories=[external],
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(workflow.get_extra_repositories(), [external])
+
+    def test_get_extra_repositories_suite(self) -> None:
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                suite=f"sid@{CollectionCategory.SUITE}",
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(
+            workflow.get_extra_repositories(),
+            [ExtraDebusineRepository(suite=f"sid@{CollectionCategory.SUITE}")],
+        )
+
+    def test_get_extra_repositories_suite_and_external(self) -> None:
+        external = ExtraExternalRepository(
+            url=pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.com/"),
+            suite="sid",
+            components=["main"],
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                suite=f"sid@{CollectionCategory.SUITE}",
+                vendor="debian",
+                codename="sid",
+                extra_repositories=[external],
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(
+            workflow.get_extra_repositories(),
+            [
+                ExtraDebusineRepository(
+                    suite=f"sid@{CollectionCategory.SUITE}"
+                ),
+                external,
+            ],
+        )
+
     def test_source_package_upload(self) -> None:
         """`source_artifact` can be an upload."""
         upload_artifacts = self.playground.create_upload_artifacts()
@@ -285,6 +369,25 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             workflow.children.filter(
                 task_name="qa", task_type=TaskTypes.WORKFLOW
             ).exists()
+        )
+
+    def test_populate_sbuild_with_suite(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "suite": f"bookworm@{CollectionCategory.SUITE}",
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+            }
+        )
+
+        sbuild = workflow.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKFLOW
+        )
+
+        self.assertEqual(sbuild.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            sbuild.task_data["extra_repositories"],
+            [{"suite": f"bookworm@{CollectionCategory.SUITE}"}],
         )
 
     def assert_qa(
@@ -954,6 +1057,23 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 ),
             ],
             ordered=False,
+        )
+
+    def test_populate_qa_with_suite(self) -> None:
+        workflow = self.orchestrate(
+            extra_data={
+                "suite": f"bookworm@{CollectionCategory.SUITE}",
+                "architectures": ["all", "amd64"],
+                "source_artifact": f"{self.source_artifact.id}@artifacts",
+                "enable_lintian": True,
+            }
+        )
+
+        qa = workflow.children.get(task_name="qa", task_type=TaskTypes.WORKFLOW)
+        self.assertEqual(qa.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            qa.task_data["extra_repositories"],
+            [{"suite": f"bookworm@{CollectionCategory.SUITE}"}],
         )
 
     def test_populate_architectures_allow_deny(self) -> None:
