@@ -56,10 +56,8 @@ class RequestAdaptor:
         self.auth = scope["token"]
 
 
-class ConsumerMixin:
-    """Mixin used for different consumer classes."""
-
-    scope: "_ChannelScope"
+class DebusineAsyncWebsocketConsumer(AsyncWebsocketConsumer):
+    """Asynchronous websocket consumer with Debusine customizations."""
 
     def get_header_value(self, header_field_name: str) -> str | None:
         """
@@ -115,7 +113,7 @@ class ConsumerMixin:
         return has_permission
 
 
-class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
+class WorkerConsumer(DebusineAsyncWebsocketConsumer):
     """
     Implement server-side of a Worker.
 
@@ -140,7 +138,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def connect(self) -> None:
         """Worker client is connecting."""
-        await self.accept()
+        await super().connect()
 
         if not await self.has_permission(IsWorkerAuthenticated):
             await self.reject_connection(
@@ -220,6 +218,8 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code: Any) -> None:
         """Worker has disconnected. Cancel tasks, mark as disconnect, etc."""
+        await super().disconnect(close_code)
+
         if self._request_dynamic_metadata_task:
             self._request_dynamic_metadata_task.cancel()
 
@@ -262,7 +262,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         await self._send_work_request_available()
 
 
-class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
+class OnWorkRequestCompletedConsumer(DebusineAsyncWebsocketConsumer):
     """Send work_request_completed notifications."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -317,7 +317,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             parse_qsl(self.scope["query_string"].decode("utf-8"))
         )
 
-        await self.accept()
+        await super().connect()
 
         if not await self.has_permission(IsTokenUserAuthenticated):
             await self.reject_connection(
@@ -349,6 +349,8 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code: Any) -> None:  # noqa: U100
         """Client is disconnecting, clean-up."""
+        await super().disconnect(close_code)
+
         if self._channel_added_to_group:
             await self.channel_layer.group_discard(
                 "work_request_completed", self.channel_name
