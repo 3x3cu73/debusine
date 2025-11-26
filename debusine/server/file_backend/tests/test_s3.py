@@ -296,7 +296,12 @@ class S3FileBackendTests(TestCase):
         stubber.add_response(
             "put_object",
             {},
-            {"Bucket": "test-bucket", "Key": identifier, "Body": stub.ANY},
+            {
+                "Bucket": "test-bucket",
+                "Key": identifier,
+                "Body": stub.ANY,
+                "ChecksumAlgorithm": "SHA256",
+            },
         )
 
         with stubber:

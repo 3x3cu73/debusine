@@ -58,7 +58,7 @@ dependencies = [
 [project.optional-dependencies]
 server = [
   "asgiref >= 3.4.1",               # deb: python3-asgiref (>= 3.4.1)
-  "boto3",                          # deb: python3-boto3
+  "boto3 >= 1.36.0",                # deb: python3-boto3 (>= 1.36.0)
   "botocore",                       # deb: python3-botocore
   "celery[redis]",                  # deb: python3-celery
   "channels",                       # deb: python3-django-channels
