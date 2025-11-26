@@ -104,7 +104,10 @@ class OpenMetricsViewTests(TestCase):
         self.assertNotIn("python_info", metrics)
         self.assertNotIn("process_virtual_memory_bytes", metrics)
 
-    def test_django_prometheus_metrics_registered(self) -> None:
+    def test_non_database_metrics_registered(self) -> None:
+        # Ensure that websocket metrics are registered.
+        import debusine.server.consumers  # noqa: F401
+
         self.client.get(reverse("homepage:homepage"))
 
         metrics = self.get_metrics()
@@ -121,3 +124,4 @@ class OpenMetricsViewTests(TestCase):
         self.assertGreaterEqual(
             responses[("200", "homepage:homepage", "GET")], 1.0
         )
+        self.assertIn("debusine_active_websocket_connections", metrics)

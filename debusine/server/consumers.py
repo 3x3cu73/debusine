@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl
 from asgiref.typing import WebSocketScope
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
+from prometheus_client import Counter, Gauge
 from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer
@@ -56,10 +57,41 @@ class RequestAdaptor:
         self.auth = scope["token"]
 
 
-class ConsumerMixin:
-    """Mixin used for different consumer classes."""
+websocket_connect_requests = Counter(
+    "debusine_websocket_connect_requests",
+    "Incoming websocket connections",
+    labelnames=("view",),
+)
+active_websocket_connections = Gauge(
+    "debusine_active_websocket_connections",
+    "Active websocket connections",
+    labelnames=("view",),
+    multiprocess_mode="livesum",
+)
 
-    scope: "_ChannelScope"
+
+class DebusineAsyncWebsocketConsumer(AsyncWebsocketConsumer):
+    """Asynchronous websocket consumer with Debusine customizations."""
+
+    # In theory we could figure this out from the URL routing process, but
+    # websocket consumers don't have access to a ResolverMatch object, so
+    # we'd have to rerun the routing process and that seems unnecessarily
+    # heavyweight for metrics.  Just require consumers to declare their view
+    # name, which should match `debusine.server.routing`.
+    view_name: str
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Initialize metrics."""
+        super().__init_subclass__(**kwargs)
+
+        active_websocket_connections.labels(view=cls.view_name).set(0)
+
+    async def connect(self) -> None:
+        """Record the connection."""
+        await super().connect()
+
+        websocket_connect_requests.labels(view=self.view_name).inc()
+        active_websocket_connections.labels(view=self.view_name).inc()
 
     def get_header_value(self, header_field_name: str) -> str | None:
         """
@@ -114,14 +146,22 @@ class ConsumerMixin:
         assert isinstance(has_permission, bool)
         return has_permission
 
+    async def disconnect(self, close_code: Any) -> None:
+        """Record the disconnection."""
+        active_websocket_connections.labels(view=self.view_name).dec()
 
-class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
+        await super().disconnect(close_code)
+
+
+class WorkerConsumer(DebusineAsyncWebsocketConsumer):
     """
     Implement server-side of a Worker.
 
     After the client worker connects to the server: WorkerConsumer
     requests information, send tasks, etc.
     """
+
+    view_name = "ws-connect"
 
     # Call self._send_dynamic_metadata_request() every
     # REQUEST_DYNAMIC_METADATA_SECONDS
@@ -140,7 +180,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def connect(self) -> None:
         """Worker client is connecting."""
-        await self.accept()
+        await super().connect()
 
         if not await self.has_permission(IsWorkerAuthenticated):
             await self.reject_connection(
@@ -220,6 +260,8 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code: Any) -> None:
         """Worker has disconnected. Cancel tasks, mark as disconnect, etc."""
+        await super().disconnect(close_code)
+
         if self._request_dynamic_metadata_task:
             self._request_dynamic_metadata_task.cancel()
 
@@ -262,8 +304,10 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         await self._send_work_request_available()
 
 
-class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
+class OnWorkRequestCompletedConsumer(DebusineAsyncWebsocketConsumer):
     """Send work_request_completed notifications."""
+
+    view_name = "ws-work-request-on-completed"
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize OnWorkRequestCompletedConsumer."""
@@ -317,7 +361,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             parse_qsl(self.scope["query_string"].decode("utf-8"))
         )
 
-        await self.accept()
+        await super().connect()
 
         if not await self.has_permission(IsTokenUserAuthenticated):
             await self.reject_connection(
@@ -349,6 +393,8 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code: Any) -> None:  # noqa: U100
         """Client is disconnecting, clean-up."""
+        await super().disconnect(close_code)
+
         if self._channel_added_to_group:
             await self.channel_layer.group_discard(
                 "work_request_completed", self.channel_name
