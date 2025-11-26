@@ -21,11 +21,17 @@ from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.conf import settings
 from django.utils import timezone
+from prometheus_client import Counter, Gauge, Metric
+from prometheus_client.metrics import MetricWrapperBase
 from rest_framework.fields import DateTimeField
 
 from debusine.db.models import Token, WorkRequest, Worker, Workspace
 from debusine.server import consumers
-from debusine.server.consumers import WorkerConsumer
+from debusine.server.consumers import (
+    WorkerConsumer,
+    active_websocket_connections,
+    websocket_connect_requests,
+)
 from debusine.server.middlewares.token_last_seen_at import (
     TokenLastSeenAtMiddlewareChannels,
 )
@@ -47,6 +53,44 @@ class WebSocketURLTests(TestCase):
         URLRouter(websocket_urlpatterns)  # type: ignore[arg-type]
 
 
+class MetricsTestMixin:
+    """Methods used by metrics tests."""
+
+    def reset_counter(self, counter: Counter) -> None:
+        """
+        Reset all label sets in a counter.
+
+        This is useful to clear out leftovers from previous tests.
+        """
+        [collected] = counter.collect()
+        for sample in collected.samples:
+            counter.labels(**sample.labels).reset()
+
+    def reset_gauge(self, gauge: Gauge) -> None:
+        """
+        Reset all label sets in a gauge.
+
+        This is useful to clear out leftovers from previous tests.
+        """
+        [collected] = gauge.collect()
+        for sample in collected.samples:
+            gauge.labels(**sample.labels).set(0)
+
+    def sample_by_label(self, metric: Metric, labels: dict[str, str]) -> float:
+        """Find the sample for labels in metric."""
+        for sample in metric.samples:
+            if sample.labels == labels:
+                return sample.value
+        raise AssertionError(f"{labels} not found in {metric}")
+
+    def assert_metric_equals(
+        self, metric: MetricWrapperBase, value: float, **labels: str
+    ) -> None:
+        """Assert that there is a sample for labels in metric with value."""
+        [collected] = metric.collect()
+        assert self.sample_by_label(collected, labels) == value
+
+
 class WorkerConsumerMixin(BaseDjangoTestCase):
     """Methods used by different WorkerConsumer tests classes."""
 
@@ -66,14 +110,14 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
     }
 
     @database_sync_to_async
-    def acreate_worker(self) -> Worker:
+    def acreate_worker(self, fqdn: str | None = None) -> Worker:
         """Async version to return a new Worker."""
-        return self._create_worker()
+        return self._create_worker(fqdn=fqdn)
 
-    def _create_worker(self) -> Worker:
+    def _create_worker(self, fqdn: str | None = None) -> Worker:
         """Return a new Worker."""
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan",
+            fqdn or "computer.lan",
             token=cast(TestCase, self).playground.create_bare_token(),
         )
         worker.set_dynamic_metadata(
@@ -117,10 +161,10 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
         return communicator
 
     async def connect_to_new_worker(
-        self,
+        self, fqdn: str | None = None
     ) -> tuple[WebsocketCommunicator, Worker]:
         """Return a communicator connected to a new worker."""
-        worker = await self.acreate_worker()
+        worker = await self.acreate_worker(fqdn=fqdn)
         assert worker.token is not None
         communicator = await self.connect(token_key=worker.token.key)
 
@@ -196,8 +240,12 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
+        await communicator.disconnect()
 
-class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
+
+class WorkerConsumerTransactionTests(
+    WorkerConsumerMixin, MetricsTestMixin, TransactionTestCase
+):
     """
     Tests for WorkerConsumer class.
 
@@ -501,6 +549,54 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             reason_code="TOKEN_DISABLED",
         )
 
+    async def test_metrics(self) -> None:
+        self.reset_counter(websocket_connect_requests)
+        self.reset_gauge(active_websocket_connections)
+
+        communicator1, worker1 = await self.connect_to_new_worker(
+            fqdn="worker1.example"
+        )
+        self.assert_metric_equals(
+            websocket_connect_requests, 1, view="ws-connect"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 1, view="ws-connect"
+        )
+
+        communicator2, worker2 = await self.connect_to_new_worker(
+            fqdn="worker2.example"
+        )
+        self.assert_metric_equals(
+            websocket_connect_requests, 2, view="ws-connect"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 2, view="ws-connect"
+        )
+
+        await self.test_connect_invalid_token()
+        self.assert_metric_equals(
+            websocket_connect_requests, 3, view="ws-connect"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 2, view="ws-connect"
+        )
+
+        await communicator1.disconnect()
+        self.assert_metric_equals(
+            websocket_connect_requests, 3, view="ws-connect"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 1, view="ws-connect"
+        )
+
+        await communicator2.disconnect()
+        self.assert_metric_equals(
+            websocket_connect_requests, 3, view="ws-connect"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 0, view="ws-connect"
+        )
+
 
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
     """Tests for the WorkerConsumer class."""
@@ -548,7 +644,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
         await worker.disconnect(0)
 
 
-class WorkRequestCompletedConsumerTests(TransactionTestCase):
+class WorkRequestCompletedConsumerTests(MetricsTestMixin, TransactionTestCase):
     """Tests for OnWorkRequestCompletedConsumer class."""
 
     CONNECTED_PAYLOAD = {
@@ -908,3 +1004,59 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         )
 
         await communicator.disconnect()
+
+    async def test_metrics(self) -> None:
+        self.reset_counter(websocket_connect_requests)
+        self.reset_gauge(active_websocket_connections)
+        users = [
+            await database_sync_to_async(self.playground.create_user)(
+                username=username
+            )
+            for username in ("user1", "user2")
+        ]
+        tokens = [
+            await database_sync_to_async(self.playground.create_user_token)(
+                user=user
+            )
+            for user in users
+        ]
+
+        communicator1 = await self.connect(token_key=tokens[0].key)
+        self.assert_metric_equals(
+            websocket_connect_requests, 1, view="ws-work-request-on-completed"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 1, view="ws-work-request-on-completed"
+        )
+
+        communicator2 = await self.connect(token_key=tokens[1].key)
+        self.assert_metric_equals(
+            websocket_connect_requests, 2, view="ws-work-request-on-completed"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 2, view="ws-work-request-on-completed"
+        )
+
+        await self.test_connect_rejected_no_token_header()
+        self.assert_metric_equals(
+            websocket_connect_requests, 3, view="ws-work-request-on-completed"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 2, view="ws-work-request-on-completed"
+        )
+
+        await communicator1.disconnect()
+        self.assert_metric_equals(
+            websocket_connect_requests, 3, view="ws-work-request-on-completed"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 1, view="ws-work-request-on-completed"
+        )
+
+        await communicator2.disconnect()
+        self.assert_metric_equals(
+            websocket_connect_requests, 3, view="ws-work-request-on-completed"
+        )
+        self.assert_metric_equals(
+            active_websocket_connections, 0, view="ws-work-request-on-completed"
+        )

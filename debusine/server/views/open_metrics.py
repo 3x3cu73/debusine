@@ -142,7 +142,7 @@ class OpenMetricsView(BaseAPIView):
             non_database_registry = REGISTRY
         non_database_registry = FilteredCollector(
             non_database_registry,
-            lambda metric: metric.name.startswith("django_"),
+            lambda metric: metric.name.startswith(("django_", "debusine_")),
         )
 
         # Registry of metrics based on the database.
