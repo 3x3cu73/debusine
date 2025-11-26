@@ -1,1 +1,3 @@
 :workflow:`debian_pipeline`: Rename ``publish_target`` parameter to ``suite``.
+
+:workflow:`debian_pipeline`: If ``suite`` is set, automatically use it during builds and tests.

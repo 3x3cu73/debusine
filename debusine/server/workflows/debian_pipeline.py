@@ -46,6 +46,8 @@ from debusine.server.workflows.models import (
 from debusine.tasks.models import (
     BackendType,
     DebianPipelineWorkflowDynamicData,
+    ExtraDebusineRepository,
+    ExtraRepository,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
@@ -110,6 +112,21 @@ class DebianPipelineWorkflow(
 
         return [artifact_id]
 
+    def get_extra_repositories(self) -> list[ExtraRepository] | None:
+        """Decide which extra repositories to use for this workflow."""
+        extra_repositories = (
+            None
+            if self.data.extra_repositories is None
+            else list(self.data.extra_repositories)
+        )
+        if self.data.suite is not None:
+            if extra_repositories is None:
+                extra_repositories = []
+            extra_repositories.insert(
+                0, ExtraDebusineRepository(suite=self.data.suite)
+            )
+        return extra_repositories
+
     def populate(self) -> None:  # noqa: C901
         """Create work requests."""
         assert self.dynamic_data is not None
@@ -138,12 +155,15 @@ class DebianPipelineWorkflow(
 
         effective_architectures = sorted(architectures)
 
+        extra_repositories = self.get_extra_repositories()
+
         self._populate_sbuild(
             source_artifact=self.data.source_artifact,
             target_distribution=target_distribution,
             backend=self.data.sbuild_backend,
             architectures=effective_architectures,
             environment_variant=self.data.sbuild_environment_variant,
+            extra_repositories=extra_repositories,
             signing_template_names=self.data.signing_template_names,
         )
 
@@ -198,6 +218,7 @@ class DebianPipelineWorkflow(
                 arch_all_build_architecture=(
                     self.data.arch_all_build_architecture
                 ),
+                extra_repositories=extra_repositories,
                 qa_suite=self.data.qa_suite,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
@@ -393,6 +414,7 @@ class DebianPipelineWorkflow(
         backend: BackendType,
         architectures: list[str],
         environment_variant: str | None,
+        extra_repositories: list[ExtraRepository] | None = None,
         signing_template_names: dict[str, list[str]],
     ) -> None:
         """Create work request for sbuild workflow."""
@@ -407,8 +429,8 @@ class DebianPipelineWorkflow(
                     self.data.arch_all_build_architecture
                 ),
                 environment_variant=environment_variant,
+                extra_repositories=extra_repositories,
                 signing_template_names=signing_template_names,
-                extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="sbuild",
@@ -429,6 +451,7 @@ class DebianPipelineWorkflow(
         codename: str,
         architectures: list[str],
         arch_all_build_architecture: str,
+        extra_repositories: list[ExtraRepository] | None = None,
         qa_suite: LookupSingle | None,
         reference_qa_results: LookupSingle | None = None,
         enable_regression_tracking: bool = False,
@@ -458,7 +481,7 @@ class DebianPipelineWorkflow(
             codename=codename,
             architectures=architectures,
             arch_all_build_architecture=arch_all_build_architecture,
-            extra_repositories=self.data.extra_repositories,
+            extra_repositories=extra_repositories,
             qa_suite=qa_suite,
             reference_qa_results=reference_qa_results,
             enable_regression_tracking=enable_regression_tracking,
