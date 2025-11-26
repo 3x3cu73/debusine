@@ -14,6 +14,7 @@ from django.db import migrations
 from debusine.artifacts.models import TaskTypes
 from debusine.db.migrations._utils import make_data_field_renamer
 
+# Same as in 0029_rename_build_architecture.
 affected_tasks = {
     "autopkgtest",
     "lintian",
