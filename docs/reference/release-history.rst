@@ -6,13 +6,25 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.13.1:
+
+0.13.1 (2025-11-17)
+-------------------
+
+* Minor update to resolve autopkgtest failures in Debian:
+
+  * Fix the debian-pipeline workflow autopkgtest on non-amd64.
+  * Fix an artifact sorting bug in the server workflow.
+  * Fix a regression in dark-mode.
+  * Depend on iproute2 for integration-tests-task-signing.
+
 .. _release-0.13.0:
 
 0.13.0 (2025-11-16)
 -------------------
 
-This will be the final release that supports Debian 12 (Bookworm). Future
-versions will target Debian 13 (Trixie) and later.
+The 0.13.x series will be the final release that supports Debian 12
+(Bookworm). Future versions will target Debian 13 (Trixie) and later.
 
 Server
 ~~~~~~
