@@ -837,34 +837,54 @@ class MigrationTests(TestCase):
                 )
 
     def test_rename_publish_target_to_suite(self) -> None:
-        self.assert_work_request_task_data_renamed(
+        self.assert_work_request_all_task_data_renamed(
             migrate_from="0025_base_manager_name",
-            migrate_to="0026_rename_publish_target_to_suite",
+            migrate_to="0031_rename_more_arch_all_build_architecture_and_suite",
             old_work_requests=[
                 (
                     TaskTypes.WORKFLOW,
                     "foo",
+                    {"publish_target": "bookworm@debian:suite"},
+                    {},
                     {"publish_target": "bookworm@debian:suite"},
                 ),
                 (
                     TaskTypes.WORKFLOW,
                     "debian_pipeline",
                     {"publish_target": "bookworm@debian:suite"},
+                    {},
+                    {"publish_target": "bookworm@debian:suite"},
                 ),
-                (TaskTypes.WORKFLOW, "debian_pipeline", {"vendor": "debian"}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"vendor": "debian"},
+                    {},
+                    {"vendor": "debian"},
+                ),
             ],
             new_work_requests=[
                 (
                     TaskTypes.WORKFLOW,
                     "foo",
                     {"publish_target": "bookworm@debian:suite"},
+                    {},
+                    {"publish_target": "bookworm@debian:suite"},
                 ),
                 (
                     TaskTypes.WORKFLOW,
                     "debian_pipeline",
                     {"suite": "bookworm@debian:suite"},
+                    {},
+                    {"suite": "bookworm@debian:suite"},
                 ),
-                (TaskTypes.WORKFLOW, "debian_pipeline", {"vendor": "debian"}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"vendor": "debian"},
+                    {},
+                    {"vendor": "debian"},
+                ),
             ],
         )
         self.assert_workflow_template_task_data_renamed(
@@ -958,19 +978,26 @@ class MigrationTests(TestCase):
             "reverse_dependencies_autopkgtest",
             "sbuild",
         }
-        self.assert_work_request_task_data_renamed(
+        self.assert_work_request_all_task_data_renamed(
             migrate_from="0027_rename_worker_static_native_architecture",
-            migrate_to="0028_rename_arch_all_build_architecture",
+            migrate_to="0031_rename_more_arch_all_build_architecture_and_suite",
             old_work_requests=[
                 (
                     TaskTypes.WORKFLOW,
                     "foo",
+                    {"arch_all_host_architecture": "amd64"},
+                    {},
                     {"arch_all_host_architecture": "amd64"},
                 ),
                 *(
                     (
                         TaskTypes.WORKFLOW,
                         workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_host_architecture": "amd64",
+                        },
+                        {},
                         {
                             "vendor": "debian",
                             "arch_all_host_architecture": "amd64",
@@ -984,11 +1011,18 @@ class MigrationTests(TestCase):
                     TaskTypes.WORKFLOW,
                     "foo",
                     {"arch_all_host_architecture": "amd64"},
+                    {},
+                    {"arch_all_host_architecture": "amd64"},
                 ),
                 *(
                     (
                         TaskTypes.WORKFLOW,
                         workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_build_architecture": "amd64",
+                        },
+                        {},
                         {
                             "vendor": "debian",
                             "arch_all_build_architecture": "amd64",
