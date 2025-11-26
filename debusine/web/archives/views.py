@@ -38,6 +38,7 @@ from debusine.server.collections.debian_suite import (
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.views.base import BaseAPIView
 from debusine.web.archives.converters import SnapshotConverter
+from debusine.web.archives.negotiation import IgnoreClientContentNegotiation
 from debusine.web.archives.renderers import SigningKeysRenderer
 from debusine.web.views.files import FileDownloadMixin, FileUI
 
@@ -254,6 +255,8 @@ class SigningKeysView(ArchiveView):
 
 class ArchiveFileView(ArchiveView, FileDownloadMixin, ABC):
     """A file in an archive."""
+
+    content_negotiation_class = IgnoreClientContentNegotiation
 
     @abstractmethod
     def get_collection_items(self) -> QuerySet[CollectionItem]:
