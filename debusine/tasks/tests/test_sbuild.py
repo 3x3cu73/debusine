@@ -184,14 +184,14 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Raise TaskConfigError: invalid input_source_artifact."""
         self.task_db.single_lookups[(5, None)] = ArtifactInfo(
             id=5,
-            category=ArtifactCategory.BINARY_PACKAGES,
+            category=ArtifactCategory.BINARY_PACKAGE,
             data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
             TaskConfigError,
             "^input.source_artifact: unexpected artifact category: "
-            r"'debian:binary-packages'. Valid categories: "
+            r"'debian:binary-package'. Valid categories: "
             r"\['debian:source-package'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
