@@ -12,9 +12,10 @@
 import datetime as dt
 import hashlib
 from abc import ABC
+from collections.abc import Mapping
 from operator import attrgetter
 from pathlib import PurePath
-from typing import ClassVar, overload
+from typing import Any, ClassVar, overload
 
 from debian.copyright import parse_multiline
 from debian.deb822 import Deb822
@@ -78,6 +79,7 @@ class ArchiveViewTests(TestCase, ABC):
         workspace_name: str | None = None,
         snapshot: dt.datetime | None = None,
         path: str,
+        headers: Mapping[str, Any] | None = None,
     ) -> TestResponseType:
         """Get a file from an archive."""
         fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
@@ -88,7 +90,7 @@ class ArchiveViewTests(TestCase, ABC):
         if snapshot is not None:
             url += "/" + self.format_snapshot(snapshot)
         url += f"/{path}"
-        return self.client.get(url, HTTP_HOST=fqdn)
+        return self.client.get(url, HTTP_HOST=fqdn, headers=headers)
 
     def assert_has_caching_headers(
         self, response: TestResponseType, *, mutable: bool
@@ -356,6 +358,19 @@ class ArchiveRootViewTests(ArchiveViewTests):
                 f"{workspace.scope.name}/{workspace.name}",
             )
 
+    def test_honours_content_negotiation(self) -> None:
+        response = self.archive_file_get(
+            path="", headers={"Accept": "text/html"}
+        )
+
+        self.assertResponseHTML(response)
+
+        response = self.archive_file_get(
+            path="", headers={"Accept": "application/octet-stream"}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_406_NOT_ACCEPTABLE)
+
 
 class SuiteRootViewTests(ArchiveViewTests):
     """Test retrieving the root of a suite."""
@@ -535,6 +550,20 @@ class SuiteRootViewTests(ArchiveViewTests):
                     response, mutable=snapshot is None
                 )
 
+    def test_honours_content_negotiation(self) -> None:
+        response = self.archive_file_get(
+            path="dists/bookworm/", headers={"Accept": "text/html"}
+        )
+
+        self.assertResponseHTML(response)
+
+        response = self.archive_file_get(
+            path="dists/bookworm/",
+            headers={"Accept": "application/octet-stream"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_406_NOT_ACCEPTABLE)
+
 
 class SigningKeysViewTests(ArchiveViewTests):
     """Test retrieving signing keys for an archive or a suite."""
@@ -605,6 +634,25 @@ class SigningKeysViewTests(ArchiveViewTests):
             {key.fingerprint for key in keys},
         )
         self.assert_has_caching_headers(response, mutable=True)
+
+    def test_honours_content_negotiation(self) -> None:
+        response = self.archive_file_get(
+            path="dists/bookworm/signing-keys.asc",
+            headers={"Accept": "application/pgp-keys"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Type"],
+            "application/pgp-keys; charset=utf-8",
+        )
+
+        response = self.archive_file_get(
+            path="dists/bookworm/signing-keys.asc",
+            headers={"Accept": "application/octet-stream"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_406_NOT_ACCEPTABLE)
 
 
 class DistsByHashFileViewTests(ArchiveFileViewTests):
@@ -761,6 +809,24 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         )
         self.assert_has_caching_headers(response, mutable=False)
 
+    def test_ignores_content_negotiation(self) -> None:
+        contents = b"Sources file"
+        sha256 = hashlib.sha256(contents).hexdigest()
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_repository_index("Sources.xz", contents=contents),
+            user=self.scenario.user,
+            variables={"path": "main/source/Sources.xz"},
+        )
+
+        response = self.archive_file_get(
+            path=f"dists/bookworm/main/source/by-hash/SHA256/{sha256}",
+            headers={"Accept": "application/octet-stream"},
+        )
+
+        self.assert_response_ok(
+            response, contents=b"Sources file", mutable=False
+        )
+
 
 class DistsFileViewTests(ArchiveFileViewTests):
     """Test retrieving non-``by-hash`` files from ``dists/``."""
@@ -883,6 +949,22 @@ class DistsFileViewTests(ArchiveFileViewTests):
             status_code=status.HTTP_404_NOT_FOUND,
         )
         self.assert_has_caching_headers(response, mutable=True)
+
+    def test_ignores_content_negotiation(self) -> None:
+        self.suites["bookworm"].manager.add_artifact(
+            self.create_repository_index("Release", contents=b"Release file"),
+            user=self.scenario.user,
+            variables={"path": "Release"},
+        )
+
+        response = self.archive_file_get(
+            path="dists/bookworm/Release",
+            headers={"Accept": "application/octet-stream"},
+        )
+
+        self.assert_response_ok(
+            response, contents=b"Release file", mutable=True
+        )
 
 
 class PoolFileViewTests(ArchiveFileViewTests):
@@ -1207,6 +1289,27 @@ class PoolFileViewTests(ArchiveFileViewTests):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
+    def test_ignores_content_negotiation(self) -> None:
+        self.suites["bookworm"].manager.add_artifact(
+            self.playground.create_minimal_source_package_artifact(
+                "hello",
+                "1.0",
+                paths={"hello_1.0.dsc": b"Contents of hello_1.0.dsc"},
+                create_files=True,
+            ),
+            user=self.scenario.user,
+            variables={"component": "main", "section": "devel"},
+        )
+
+        response = self.archive_file_get(
+            path="pool/main/h/hello/hello_1.0.dsc",
+            headers={"Accept": "application/octet-stream"},
+        )
+
+        self.assert_response_ok(
+            response, contents=b"Contents of hello_1.0.dsc", mutable=False
+        )
+
 
 class TopLevelFileViewTests(ArchiveFileViewTests):
     """Test retrieving top-level files, not in any suite."""
@@ -1297,6 +1400,19 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
                     self.assert_response_ok(
                         response, contents=expected_contents, mutable=False
                     )
+
+    def test_ignores_content_negotiation(self) -> None:
+        self.archive.manager.add_artifact(
+            self.create_repository_index("README", contents=b"Read me"),
+            user=self.scenario.user,
+            variables={"path": "README"},
+        )
+
+        response = self.archive_file_get(
+            path="README", headers={"Accept": "application/octet-stream"}
+        )
+
+        self.assert_response_ok(response, contents=b"Read me", mutable=True)
 
 
 # Avoid running tests from common base classes.
