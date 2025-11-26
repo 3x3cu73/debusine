@@ -29,6 +29,7 @@ from debusine.artifacts.models import (
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
+    Artifact,
     Collection,
     CollectionItem,
     User,
@@ -503,6 +504,68 @@ class CollectionTests(TestCase):
                 allowed=[collection] + standard_collections,
                 denied=internal_collection,
             )
+
+    def test_delete_collection_empty(self) -> None:
+        source = self.playground.create_source_artifact()
+        sid = self.playground.create_collection(
+            "sid", category=CollectionCategory.SUITE
+        )
+        item = sid.manager.add_artifact(
+            source,
+            user=self.scenario.user,
+            variables={"component": "main", "section": "extra"},
+        )
+        test = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+        test.delete_collection()
+        self.assertFalse(Collection.objects.filter(pk=test.pk).exists())
+        self.assertTrue(Collection.objects.filter(pk=sid.pk).exists())
+        self.assertTrue(CollectionItem.objects.filter(pk=item.pk).exists())
+
+    def test_delete_collection_with_items(self) -> None:
+        source = self.playground.create_source_artifact()
+        sid = self.playground.create_collection(
+            "sid", category=CollectionCategory.SUITE
+        )
+        item = sid.manager.add_artifact(
+            source,
+            user=self.scenario.user,
+            variables={"component": "main", "section": "extra"},
+        )
+        test = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+        sid.delete_collection()
+        self.assertFalse(Collection.objects.filter(pk=sid.pk).exists())
+        self.assertFalse(CollectionItem.objects.filter(pk=item.pk).exists())
+        self.assertTrue(Collection.objects.filter(pk=test.pk).exists())
+        self.assertTrue(Artifact.objects.filter(pk=source.pk).exists())
+
+    def test_delete_collection_with_subcollections(self) -> None:
+        source = self.playground.create_source_artifact()
+        debian = Collection.objects.get(
+            name="_", category=CollectionCategory.ARCHIVE
+        )
+        item_collection = sid = self.playground.create_collection(
+            "sid", category=CollectionCategory.SUITE
+        )
+        item_artifact = sid.manager.add_artifact(
+            source,
+            user=self.scenario.user,
+            variables={"component": "main", "section": "extra"},
+        )
+        debian.manager.add_collection(sid, user=self.scenario.user)
+        debian.delete_collection()
+        self.assertFalse(Collection.objects.filter(pk=debian.pk).exists())
+        self.assertFalse(
+            CollectionItem.objects.filter(pk=item_collection.pk).exists()
+        )
+        self.assertTrue(Collection.objects.filter(pk=sid.pk).exists())
+        self.assertTrue(
+            CollectionItem.objects.filter(pk=item_artifact.pk).exists()
+        )
+        self.assertTrue(Artifact.objects.filter(pk=source.pk).exists())
 
 
 class CollectionItemManagerTests(TestCase):
