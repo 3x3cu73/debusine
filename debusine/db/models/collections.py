@@ -311,6 +311,15 @@ class Collection(models.Model):
         # Stringify using a valid lookup syntax
         return f"<Collection: {self.name}@{self.category} ({self.pk})>"
 
+    def delete_collection(self) -> None:
+        """
+        Delete this collection, and all its CollectionItem entries.
+
+        Does not delete the associated Collections or Artifacts.
+        """
+        self.child_items.all().delete()
+        self.delete()
+
 
 class CollectionItemQuerySet(QuerySet["CollectionItem"]):
     """Custom QuerySet for CollectionItem."""
