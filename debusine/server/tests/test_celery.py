@@ -10,7 +10,6 @@
 """Unit tests for Celery integration."""
 
 import logging
-import threading
 from typing import Any
 from unittest import mock
 
@@ -18,6 +17,7 @@ from django.db import connections, transaction
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.work_requests import workflow_ancestors
+from debusine.db.tests.utils import RunInThreadAndCloseDBConnections
 from debusine.server.celery import (
     WorkRequestNotPending,
     run_server_task,
@@ -426,9 +426,10 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
         def create_workflow_needs_update_in_thread(
             *args: Any, **kwargs: Any
         ) -> Any:
-            thread = threading.Thread(target=create_workflow_needs_update)
-            thread.start()
-            thread.join()
+            thread = RunInThreadAndCloseDBConnections(
+                create_workflow_needs_update
+            )
+            thread.run_and_wait()
             return mock.DEFAULT
 
         with mock.patch(
