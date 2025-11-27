@@ -12,8 +12,7 @@ workspaces.
 
 .. code-block:: console
 
-   $ sudo -u debusine-server \
-       debusine-admin create_work_request signing generatekey --data - <<END
+   $ sudo debusine-admin create_work_request signing generatekey --data - <<END
    purpose: uefi
    description: Some description of the new key
    END

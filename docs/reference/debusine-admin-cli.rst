@@ -11,18 +11,23 @@ of a Django project, but Debusine adds many `custom management commands
 that are documented on this page.
 
 This command must be executed on the server while connected as the
-``debusine-server`` user. For example, to run the command ``check``:
+``debusine-server`` user.
+If it is run as root, it will automatically switch to the
+``debusine-server`` user.
+For example, to run the command ``check``:
 
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin check
+  or, more simply
+  $ sudo debusine-admin check
 
 For commands that are currently undocumented, you can still explore their
 features by using the ``--help`` command line option:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker edit_metadata --help
+  $ sudo debusine-admin worker edit_metadata --help
 
 Command output
 --------------
@@ -48,7 +53,7 @@ worker enable``. To enable the worker ``worker-01``:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker enable worker-01
+  $ sudo debusine-admin worker enable worker-01
 
 ``worker disable``
 ..................
@@ -78,7 +83,7 @@ worker metadata for ``worker-01`` you would run:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker edit_metadata worker-01
+  $ sudo debusine-admin worker edit_metadata worker-01
 
 This launches ``sensible-editor`` on a file with the current metadata.
 The worker metadata is presented (and expected to be formatted) in YAML.
@@ -102,7 +107,7 @@ that file with ``--set``:
   - amd64
   - i386
   END
-  $ sudo -u debusine-server debusine-admin worker edit_metadata worker-01 --set /tmp/metadata
+  $ sudo debusine-admin worker edit_metadata worker-01 --set /tmp/metadata
   debusine: metadata set for debusine-internal
 
 ``worker list``
@@ -112,7 +117,7 @@ List workers with information:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker list
+  $ sudo debusine-admin worker list
              ╷          ╷                                  ╷                                  ╷                                                                  ╷
    Name      │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
   ═══════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
@@ -140,7 +145,7 @@ new user will be printed.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_user john.doe john@example.org
+  $ sudo debusine-admin create_user john.doe john@example.org
   m;Ag[2BcyItI..=M
 
 A user can login on the website and then create tokens to be used by Debusine
@@ -157,7 +162,7 @@ Users can be managed using ``manage_user``. To change the email of the
 
 .. code-block:: console
 
-  sudo -u debusine-server debusine-admin manage_user change-email john.doe johnd@example.org
+  sudo debusine-admin manage_user change-email john.doe johnd@example.org
 
 ``changepassword``
 ~~~~~~~~~~~~~~~~~~
@@ -166,7 +171,7 @@ Change the password for a user. The password is asked interactively:
 
 .. code-block:: console
 
-  sudo -u debusine-server debusine-admin changepassword john.doe
+  sudo debusine-admin changepassword john.doe
 
 ``create_super_user``
 ~~~~~~~~~~~~~~~~~~~~~
@@ -176,7 +181,7 @@ debusine-server (currently not used).
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin createsuperuser
+  $ sudo debusine-admin createsuperuser
 
 The username is asked interactively.
 
@@ -187,7 +192,7 @@ List the users with their `email` and `date_joined`.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_users
+  $ sudo debusine-admin list_users
 
               ╷                   ╷
    User       │ Email             │ Joined
@@ -225,7 +230,7 @@ To create a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace \
+  $ sudo debusine-admin workspace \
       define debian/Debian Owners-debian --default-expiration-delay 10
 
 Workspaces are created ``Private`` by default (only registered users
@@ -238,21 +243,21 @@ preserving other parameters:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace define debian/Debian --public
+  $ sudo debusine-admin workspace define debian/Debian --public
 
 
 To rename a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace rename debian/Debian Ubuntu
+  $ sudo debusine-admin workspace rename debian/Debian Ubuntu
 
 
 List the workspaces with information:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspaces list
+  $ sudo debusine-admin workspaces list
                    ╷        ╷                                 ╷                    ╷
    Name            │ Public │ Default Expiration Delay (days) │ Default File Store │ # Other File Stores
   ═════════════════╪════════╪═════════════════════════════════╪════════════════════╪═════════════════════
@@ -271,7 +276,7 @@ To delete a workspace (and associated resources):
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace delete debian/Debian
+  $ sudo debusine-admin workspace delete debian/Debian
   Would you like to delete workspace debian/Debian? [yN] y
 
 You can skip the interactive prompt with ``--yes``.
@@ -281,21 +286,21 @@ To grant a new role to one or more groups on a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace grant_role debian/Debian contributor QA-Team Security-Team
+  $ sudo debusine-admin workspace grant_role debian/Debian contributor QA-Team Security-Team
 
 
 To revoke such roles:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace revoke_role debian/Debian contributor Security-Team
+  $ sudo debusine-admin workspace revoke_role debian/Debian contributor Security-Team
 
 
 To list roles:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace list_roles debian/Debian
+  $ sudo debusine-admin workspace list_roles debian/Debian
                   ╷        
     Group         │ Role   
    ═══════════════╪═══════ 
@@ -317,7 +322,7 @@ using the web interface of Debusine.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_work_requests
+  $ sudo debusine-admin list_work_requests
       ╷                 ╷                                  ╷                                  ╷                                  ╷           ╷
    ID │ Worker          │ Created                          │ Started                          │ Completed                        │ Status    │ Result
   ════╪═════════════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════╪═══════════╪═════════
@@ -340,7 +345,7 @@ Create a notification channel:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_notification_channel Debian-LTS email << EOF
+  $ sudo debusine-admin create_notification_channel Debian-LTS email << EOF
   {
     "from": "admin@example.org",
     "to": ["lts@example.org"]
@@ -360,13 +365,13 @@ To change the name of a notification channel from ``Debian`` to ``Debian-LTS``:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin manage_notification_channel change-name Debian Debian-LTS
+  $ sudo debusine-admin manage_notification_channel change-name Debian Debian-LTS
 
 To change the associated data to the notification channel:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin manage_notification_channel change-data Debian-LTS << EOF
+  $ sudo debusine-admin manage_notification_channel change-data Debian-LTS << EOF
   {
     "from": "admin@example.org",
     "to": ["new-to@example.org"]
@@ -380,7 +385,7 @@ List the notification channels with their information.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_notification_channels
+  $ sudo debusine-admin list_notification_channels
 
                ╷        ╷
    Name        │ Method │ Data
@@ -397,7 +402,7 @@ Deletes a notification channel.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin delete_notification_channel Debian-LTS
+  $ sudo debusine-admin delete_notification_channel Debian-LTS
 
 Managing tokens
 ---------------
@@ -410,7 +415,7 @@ stdout. Users can also create tokens using the web interface.
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_token john.doe
+  $ sudo debusine-admin create_token john.doe
   ed73404d2edd232bc20955a2316a16c41e9b0bf2c240d6aceb7bf0706cb6d78f
   debian@debusine:~$
 
@@ -428,8 +433,8 @@ or ``--token``, for example:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin list_tokens --owner OWNER
-  $ sudo -u debusine-server debusine-admin list_tokens --token TOKEN
+  $ sudo debusine-admin list_tokens --owner OWNER
+  $ sudo debusine-admin list_tokens --token TOKEN
 
 You can get a machine-readable version of this output with the ``--yaml`` option.
 
@@ -441,7 +446,7 @@ for interactive confirmation unless ``--yes`` is used. See the options using:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin delete_tokens --help
+  $ sudo debusine-admin delete_tokens --help
 
 Administrative commands
 -----------------------
@@ -455,7 +460,7 @@ Delete expired resources
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin delete_expired
+  $ sudo debusine-admin delete_expired
 
 The ``debusine-server`` package installs a systemd timer to run this
 command daily.
@@ -469,7 +474,7 @@ Perform regular maintenance on Debusine's storage.
 
 .. code-block::
 
-  $ sudo -u debusine-server debusine-admin vacuum_storage
+  $ sudo debusine-admin vacuum_storage
 
 The ``debusine-server`` package installs a systemd timer to run this
 command daily.

@@ -34,7 +34,7 @@ by providing a list of task names in the ``tasks_allowlist`` metadata:
   - sbuild
   - lintian
   END
-  $ sudo -u debusine-server debusine-admin worker edit_metadata \
+  $ sudo debusine-admin worker edit_metadata \
     debusine-internal --set /tmp/metadata
 
 .. note::
@@ -55,7 +55,7 @@ forbidden tasks in the ``tasks_denylist`` metadata.
   - sbuild
   - simplesystemimagebuild
   END
-  $ sudo -u debusine-server debusine-admin worker edit_metadata \
+  $ sudo debusine-admin worker edit_metadata \
     debusine-internal --set /tmp/metadata
 
 .. _howto-configure-worker-architectures:
@@ -76,7 +76,7 @@ document the list of compatible architectures in its
   - amd64
   - i386
   END
-  $ sudo -u debusine-server debusine-admin worker edit_metadata \
+  $ sudo debusine-admin worker edit_metadata \
     debusine-internal --set /tmp/metadata
 
 Most typical installations will use the following lists:
