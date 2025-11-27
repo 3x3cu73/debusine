@@ -39,9 +39,17 @@ CACHES = {
 XHR_SIMULATED_DELAY = 0.5
 
 INSTALLED_APPS = defaults.INSTALLED_APPS.copy()
-# INSTALLED_APPS.append('debug_toolbar')
-
 MIDDLEWARE = defaults.MIDDLEWARE.copy()
-# MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
+for optional_app, middleware in (
+    ("debug_toolbar", "debug_toolbar.middleware.DebugToolbarMiddleware"),
+):
+    try:
+        __import__(optional_app)
+    except ImportError:
+        pass
+    else:
+        INSTALLED_APPS.append(optional_app)
+        if middleware:
+            MIDDLEWARE.insert(0, middleware)
 
 INTERNAL_IPS = ['127.0.0.1']
