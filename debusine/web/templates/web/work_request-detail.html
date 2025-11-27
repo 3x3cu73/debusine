@@ -136,7 +136,13 @@
                 <div id="requires-signature" class="card mb-2">
                     <div class="card-header">Waiting for signature</div>
                     <div class="card-body">
-                        Run <code>debusine --server {{ DEBUSINE_FQDN }}/{{ scope }} provide-signature {{ work_request.id }}</code> to sign this request.
+                        <button class="btn btn-secondary btn-sm position-absolute top-0 end-0 m-1 debusine-clipboard-copy"
+                                type="button"
+                                aria-label="Copy provide-signature command to clipboard"
+                                data-copy-target="#provide-signature-command">
+                            <i class="bi bi-clipboard-plus" title="Copy to clipboard"></i>
+                        </button>
+                        <span>Run <code id="provide-signature-command">debusine --server {{ DEBUSINE_FQDN }}/{{ scope }} provide-signature {{ work_request.id }}</code> to sign this request.</span>
                         <form method="post" action="{{ work_request.get_absolute_url_abort }}">
                             {% csrf_token %}
                             If you do not want to sign it, you can
