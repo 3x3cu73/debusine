@@ -8,22 +8,85 @@ Manage task configuration for a workspace
 
    This is only available to workspace owners.
 
-Pulling and pushing
-===================
+Introduction
+============
+
+Configuration that is common across *all* workflows in a workspace can
+be configured in the workspace's :ref:`Workflow Templates
+<explanation-workflow-template>`.
+The Task Configuration collection can specify more complex
+configuration.
+It can provide defaults and enforce values in tasks, based on the
+*subject* or *configuration context* of the task.
 
 Data is stored in :bare-data:`debusine:task-configuration` entries in a
 :collection:`debusine:task-configuration` collection.
 
-Debusine allows maintaining it by checking it out to a local directory, editing
-it, and pushing it back to Debusine. If the local checkout is a git working
-directory, Debusine will take advantage of that to perform extra consistency
-checks, and help prevent conflicts with other ways of updating it.
+Editing through text files
+==========================
 
-You can use ``debusine task-config-pull`` to check out a collection, and
-``debusine task-config-push`` to push updates to a collection. Collection
-information is stored locally, so that once a collection has been checked out,
-push and pull work with no extra arguments.
+Debusine allows maintaining the collection in text files in a local
+directory, preferably a ``git`` repository.
 
+To initialize a task configuration git repository, follow these steps.
+If you wish, you can follow the same process without using git, just
+creating an empty directory to work in, and skipping the git steps.
+
+#. Create a new git repository:
+
+   .. code-block:: console
+
+    $ git init task-config
+    $ cd task-config
+
+#. Pull the current collection contents into the repository:
+
+   .. code-block:: console
+
+    $ debusine --server NAME task-config pull --workspace WORKSPACE
+    0 added, 0 updated, 0 deleted, 0 unchanged
+
+#. This will create a ``METADATA`` file, and YAML files for any existing
+   configuration.
+   The workspace name is saved in this file, so we won't need to specify
+   it again, when working with this repository.
+#. Commit all of this to git:
+
+   .. code-block:: console
+
+    $ git add .
+    $ git commit -m "Initialize workspace configuration repository"
+
+#. Add configuration by making new YAML files, or editing existing files.
+#. Commit the changes.
+#. Push them back to the configuration collection:
+
+   .. code-block:: console
+
+    $ debusine --server NAME task-config push
+    Pushing data to server...
+    0 added, 0 updated, 0 removed, 1 unchanged
+
+#. Push your git repo to somewhere that's shared with the other
+   workspace admins.
+
+The client will protect you from overwriting configuration if the
+current server configuration is not in your git repository's history:
+
+.. code-block:: console
+
+    $ debusine --server NAME task-config push
+    server collection was pushed from commit 148a8269de622667b7635d63c505b15a9ab8381d which is not known to ~/task-config
+
+If you need to override this (maybe because you rewrote git history),
+you can:
+
+.. code-block:: console
+
+    $ debusine --server NAME task-config push --force
+    server collection was pushed from commit 148a8269de622667b7635d63c505b15a9ab8381d which is not known to ~/task-config
+    Pushing data to server...
+    0 added, 0 updated, 0 removed, 1 unchanged
 
 Naming of files
 ---------------
@@ -32,6 +95,9 @@ Naming of files
 YAML files. The file names are ignored when matching remote entries with local
 ones, so you can rename files and organize them into directories as you find it
 convenient.
+
+Multiple rules can be contained in a single file, by making a YAML list
+of rules in one file.
 
 When new entries are found on the server during a pull, they are stored inside
 a ``new/`` directory from which they can be safely dispatched to a more
