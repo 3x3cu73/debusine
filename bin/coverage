@@ -307,7 +307,8 @@ class Coverage:
             "--include",
             ",".join(t.include for t in self.targets),
         ]
-        self.run("html", *report_args)
+        if os.environ.get("HTML_COVERAGE") == "1":
+            self.run("html", *report_args)
         self.run("report", "--skip-covered", "--show-missing", *report_args)
 
 
