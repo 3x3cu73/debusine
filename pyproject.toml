@@ -228,6 +228,10 @@ module = "debusine.signing.settings.local"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "debug_toolbar.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "django_celery_results.*"
 ignore_missing_imports = true
 
