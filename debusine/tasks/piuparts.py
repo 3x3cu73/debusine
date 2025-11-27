@@ -15,7 +15,6 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 """
 
 import gzip
-import os
 import re
 import shlex
 import shutil
@@ -466,13 +465,7 @@ class Piuparts(
 
     def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""
-        cmdline = []
-
-        path_env = os.environ["PATH"].split(":")
-        if "/usr/sbin" not in path_env:
-            path_env.insert(0, "/usr/sbin")
-
-        cmdline.extend(["env", f"PATH={':'.join(path_env)}", "piuparts"])
+        cmdline = ["piuparts"]
 
         # Use --keep-sources-list (not --distribution=dist-variant /
         # --mirror / --extra-repo): we feed pre-generated tarballs and
