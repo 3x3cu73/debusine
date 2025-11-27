@@ -42,6 +42,7 @@ INSTALLED_APPS = defaults.INSTALLED_APPS.copy()
 MIDDLEWARE = defaults.MIDDLEWARE.copy()
 for optional_app, middleware in (
     ("debug_toolbar", "debug_toolbar.middleware.DebugToolbarMiddleware"),
+    ("django_extensions", None),
 ):
     try:
         __import__(optional_app)
