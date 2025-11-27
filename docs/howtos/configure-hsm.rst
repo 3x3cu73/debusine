@@ -166,7 +166,7 @@ Register a UEFI signing key stored in the HSM
 
    .. code-block:: console
 
-      $ sudo -u debusine-signing debusine-signing register_pkcs11_static_key \
+      $ sudo debusine-signing register_pkcs11_static_key \
           uefi KEY-URI /etc/debusine/signing/certificates/KEY-NAME.crt \
           'some description of the new key'
 

@@ -16,6 +16,18 @@ See also:
 
   * :ref:`set-up-debusine-signing`
 
+This command must be executed on the server while connected as the
+``debusine-signing`` user.
+If it is run as root, it will automatically switch to the
+``debusine-signing`` user.
+For example, to run the command ``check``:
+
+.. code-block:: console
+
+  $ sudo -u debusine-signing debusine-signing check
+  or, more simply
+  $ sudo debusine-signing check
+
 Command output
 --------------
 
@@ -55,8 +67,7 @@ security module.
 
 .. code-block:: console
 
-   $ sudo -u debusine-signing \
-       debusine-signing generate_service_key /etc/debusine/signing/0.key
+   $ sudo debusine-signing generate_service_key /etc/debusine/signing/0.key
 
 ``register_pkcs11_static_key``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -68,8 +79,7 @@ URI.
 
 .. code-block:: console
 
-   $ sudo -u debusine-signing \
-       debusine-signing register_pkcs11_static_key \
+   $ sudo debusine-signing register_pkcs11_static_key \
        uefi \
        'pkcs11:model=YubiHSM;serial=12345678;pin-source=/run/credentials/debusine-signing.service/yubihsm-pin;id=1234' \
        /etc/debusine/signing/certificates/some-key.crt \

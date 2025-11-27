@@ -40,7 +40,7 @@ for any user:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_token john-smith --comment "Testing Debusine"
+  $ sudo debusine-admin create_token john-smith --comment "Testing Debusine"
 
 The token will be printed to the standard output. The token can then be sent to
 the user.

@@ -22,11 +22,9 @@ default workspace in order to be allowed to create workflow templates in it.
 
 .. code-block:: console
 
-    $ sudo -u debusine-server debusine-admin group create debusine/Admins
-    $ sudo -u debusine-server debusine-admin workspace grant_role \
-        debusine/System owner Admins
-    $ sudo -u debusine-server debusine-admin group members debusine/Admins \
-        --add YOUR-USER-NAME
+    $ sudo debusine-admin group create debusine/Admins
+    $ sudo debusine-admin workspace grant_role debusine/System owner Admins
+    $ sudo debusine-admin group members debusine/Admins --add YOUR-USER-NAME
 
 You will also need to :ref:`set up the Debusine client
 <set-up-debusine-client>`.
@@ -42,8 +40,7 @@ server:
 
 .. code-block:: console
 
-    $ sudo -u debusine-server debusine-admin create_collection \
-        debian debian:environments </dev/null
+    $ sudo debusine-admin create_collection debian debian:environments </dev/null
 
 Then, on your client, create a suitable workflow template and start it
 running:
