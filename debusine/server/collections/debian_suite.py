@@ -80,19 +80,26 @@ class DebianSuiteManager(CollectionManagerInterface):
         }
     )
 
+    def get_archive(self) -> Collection | None:
+        """Get the parent archive, if there is one."""
+        try:
+            return Collection.objects.get(
+                workspace=self.collection.workspace,
+                category=CollectionCategory.ARCHIVE,
+                name="_",
+            )
+        except Collection.DoesNotExist:
+            return None
+
     def get_signing_keys(self) -> QuerySet[Asset]:
         """Return signing keys for this suite."""
         if self.collection.data.get("signing_keys") is not None:
             fingerprints = self.collection.data["signing_keys"]
         else:
-            try:
-                archive = self.collection.parent_collections.get(
-                    category=CollectionCategory.ARCHIVE
-                )
-            except Collection.DoesNotExist:
-                return Asset.objects.none()
-            else:
+            if (archive := self.get_archive()) is not None:
                 fingerprints = archive.data.get("signing_keys", [])
+            else:
+                return Asset.objects.none()
         # TODO: This might not be quite right for snapshots; we always just
         # return the current signing keys.  However, at the moment we only
         # track the creation time of assets, but we don't track when asset

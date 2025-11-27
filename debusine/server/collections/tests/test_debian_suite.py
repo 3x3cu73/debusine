@@ -155,6 +155,19 @@ class DebianSuiteManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteManager(collection)
 
+    def test_get_archive(self) -> None:
+        self.assertEqual(
+            self.manager.get_archive(),
+            self.workspace.collections.get(category=CollectionCategory.ARCHIVE),
+        )
+
+    def test_get_archive_none(self) -> None:
+        self.workspace.collections.filter(
+            category=CollectionCategory.ARCHIVE
+        ).delete()
+
+        self.assertIsNone(self.manager.get_archive())
+
     def test_get_signing_keys_from_suite(self) -> None:
         """Signing keys may be configured directly on the suite."""
         self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
@@ -202,7 +215,10 @@ class DebianSuiteManagerTests(TestCase):
 
     def test_get_signing_keys_no_parent_archive(self) -> None:
         """``get_signing_keys`` returns None if there is no parent archive."""
-        self.assertQuerySetEqual(self.collection.parent_collections.all(), [])
+        self.workspace.collections.filter(
+            category=CollectionCategory.ARCHIVE
+        ).delete()
+
         self.assertQuerySetEqual(self.manager.get_signing_keys(), [])
 
     def test_get_signing_keys_no_asset_usage(self) -> None:

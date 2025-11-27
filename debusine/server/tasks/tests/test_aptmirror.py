@@ -432,7 +432,10 @@ class APTMirrorTests(TestCase):
 
     def test_parent_archive_no_parent_archive(self) -> None:
         """`parent_archive` returns None if there is no parent archive."""
-        self.create_suite_collection("bookworm")
+        bookworm = self.create_suite_collection("bookworm")
+        bookworm.workspace.collections.filter(
+            category=CollectionCategory.ARCHIVE
+        ).delete()
         task = self.create_apt_mirror_task("bookworm")
         self.assertIsNone(task.parent_archive)
 
