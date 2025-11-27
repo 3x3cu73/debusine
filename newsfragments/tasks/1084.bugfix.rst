@@ -1,0 +1,1 @@
+Fix ``piuparts`` when working with pre-usr-merge environments.

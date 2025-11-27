@@ -9,7 +9,6 @@
 
 """Unit tests for the piuparts task support on the worker."""
 import datetime as dt
-import os
 import shlex
 import tarfile
 import textwrap
@@ -307,24 +306,6 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             r"'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
-
-    def test_cmdline_without_usr_sbin(self) -> None:
-        """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
-        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
-            self.assertEqual(
-                self.task._cmdline()[:3],
-                ["env", "PATH=/usr/sbin:/usr/bin:/bin", "piuparts"],
-            )
-
-    def test_cmdline_with_usr_sbin(self) -> None:
-        """_cmdline doesn't add `/usr/sbin` to `PATH` if it's already there."""
-        with mock.patch.dict(
-            os.environ, {"PATH": "/usr/sbin:/sbin:/usr/bin:/bin"}
-        ):
-            self.assertEqual(
-                self.task._cmdline()[:3],
-                ["env", "PATH=/usr/sbin:/sbin:/usr/bin:/bin", "piuparts"],
-            )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -1035,23 +1016,20 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             self.task._deb_versions,
             {"file1": "1.0", "file2": "1.0", "makedev": "2.3.1-97"},
         )
-        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
-            self.assertEqual(
-                self.task._cmdline(),
-                [
-                    "env",
-                    "PATH=/usr/sbin:/usr/bin:/bin",
-                    "piuparts",
-                    "--keep-sources-list",
-                    "--allow-database",
-                    "--warn-on-leftovers-after-purge",
-                    f"--basetgz={self.task._base_tar}",
-                    f"--scriptsdir={self.task._scripts_dir}",
-                    str(file1),
-                    str(file2),
-                    str(file3),
-                ],
-            )
+        self.assertEqual(
+            self.task._cmdline(),
+            [
+                "piuparts",
+                "--keep-sources-list",
+                "--allow-database",
+                "--warn-on-leftovers-after-purge",
+                f"--basetgz={self.task._base_tar}",
+                f"--scriptsdir={self.task._scripts_dir}",
+                str(file1),
+                str(file2),
+                str(file3),
+            ],
+        )
 
         (download_directory / self.task.CAPTURE_OUTPUT_FILENAME).write_text(
             "piuparts output\n"
