@@ -103,6 +103,7 @@ class CollectionCommandTests(BaseCliTests):
             mock.patch(
                 "debusine.client.commands.collections.rich.print"
             ) as rich_print,
+            mock.patch("rich.json.JSON.from_data", side_effect=lambda x: x),
         ):
             stderr, stdout = self.capture_output(
                 partial(command._show_rich, self.data)
@@ -132,6 +133,53 @@ class CollectionCommandTests(BaseCliTests):
         )
         self.assertEqual(rows[3], ("Full history retention:", "7 days"))
         self.assertEqual(rows[4], ("Metadata only retention:", "14 days"))
+        self.assertEqual(rows[5], ("Data:", self.data.data))
+
+    def test_show_rich_stats(self) -> None:
+        self.data.stats = [
+            {"type": "test", "category": "test", "active": True, "count": 2}
+        ]
+        command = self._command()
+        with (
+            mock.patch(
+                "debusine.client.commands.collections.Table",
+                return_value=(table := mock.MagicMock()),
+            ),
+            mock.patch(
+                "debusine.client.commands.collections.rich.print"
+            ) as rich_print,
+            mock.patch("rich.json.JSON.from_data", side_effect=lambda x: x),
+        ):
+            stderr, stdout = self.capture_output(
+                partial(command._show_rich, self.data)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        rich_print.assert_called_once()
+
+        self.assertEqual(table.add_row.call_count, 7)
+        url = (
+            "https://debusine.debian.org/debian/workspace/"
+            "collection/debian%3Asuite/sid/"
+        )
+        category_url = (
+            "https://debusine.debian.org/debian/workspace/"
+            "collection/debian%3Asuite/"
+        )
+        rows = [
+            call_args_list.args
+            for call_args_list in table.add_row.call_args_list
+        ]
+        self.assertEqual(rows[0], ("ID:", "#42"))
+        self.assertEqual(rows[1], ("Name:", f"[link={url}]sid[/]"))
+        self.assertEqual(
+            rows[2], ("Category:", f"[link={category_url}]debian:suite[/]")
+        )
+        self.assertEqual(rows[3], ("Full history retention:", "7 days"))
+        self.assertEqual(rows[4], ("Metadata only retention:", "14 days"))
+        self.assertEqual(rows[5], ("Data:", self.data.data))
+        self.assertEqual(rows[6], ("Stats:", self.data.stats))
 
 
 class ListTests(BaseCliTests):
@@ -194,7 +242,9 @@ class ShowTests(BaseCliTests):
 
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
-        collection_get.assert_called_once_with("workspace", "category", "name")
+        collection_get.assert_called_once_with(
+            "workspace", "category", "name", with_stats=True
+        )
         show.assert_called_once_with(data)
 
 
@@ -390,3 +440,149 @@ class ManageTests(BaseCliTests):
             stderr,
             r"error: retention period must be a number or '-'",
         )
+
+
+class DeleteTests(BaseCliTests):
+    """Tests for the :py:class:`collections.Delete` class."""
+
+    def setUp(self) -> None:
+        """Set up the test case."""
+        super().setUp()
+        self.sample = CollectionData(
+            id=42,
+            name="sid",
+            category=CollectionCategory.SUITE,
+            full_history_retention_period=7,
+            metadata_only_retention_period=14,
+            data={"test": 2},
+            stats=[],
+        )
+
+    def test_delete(self, *args: str) -> None:
+        command = self.create_command(
+            [
+                "collection",
+                "delete",
+                "--workspace=workspace",
+                "category",
+                "name",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine, "collection_get", return_value=self.sample
+            ),
+            mock.patch.object(
+                command.debusine,
+                "collection_delete",
+            ) as collection_delete,
+            mock.patch.object(command, "feedback") as feedback,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        collection_delete.assert_called_once_with("workspace", self.sample)
+        feedback.assert_called_once_with("Collection deleted.")
+
+    def test_delete_nonempty(self, *args: str) -> None:
+        assert self.sample.stats is not None
+        self.sample.stats = [
+            {
+                "type": "artifact",
+                "category": "debusine:test",
+                "active": True,
+                "count": 1,
+            },
+            {
+                "type": "artifact",
+                "category": "debusine:test",
+                "active": False,
+                "count": 15,
+            },
+        ]
+        command = self.create_command(
+            [
+                "collection",
+                "delete",
+                "--workspace=workspace",
+                "category",
+                "name",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine, "collection_get", return_value=self.sample
+            ),
+            mock.patch.object(
+                command.debusine,
+                "collection_delete",
+            ) as collection_delete,
+            mock.patch.object(command, "feedback") as feedback,
+        ):
+            stderr, stdout = self.capture_output(
+                command.run, assert_system_exit_code=3
+            )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(
+            stderr,
+            "Collection is not empty"
+            " (active debusine:test artifact: 1,"
+            " deleted debusine:test artifact: 15):"
+            " use --force to delete it.\n",
+        )
+        collection_delete.assert_not_called()
+        feedback.assert_not_called()
+
+    def test_delete_nonempty_force(self, *args: str) -> None:
+        assert self.sample.stats is not None
+        self.sample.stats += [
+            {
+                "type": "artifact",
+                "category": "test",
+                "active": True,
+                "count": 1,
+            },
+            {
+                "type": "artifact",
+                "category": "test",
+                "active": False,
+                "count": 15,
+            },
+        ]
+        command = self.create_command(
+            [
+                "collection",
+                "delete",
+                "--workspace=workspace",
+                "category",
+                "name",
+                "--force",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine, "collection_get", return_value=self.sample
+            ),
+            mock.patch.object(
+                command.debusine,
+                "collection_delete",
+            ) as collection_delete,
+            mock.patch.object(command, "feedback") as feedback,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        collection_delete.assert_called_once_with("workspace", self.sample)
+        feedback.assert_called_once_with("Collection deleted.")

@@ -606,6 +606,7 @@ class CollectionData(ServerObject):
     full_history_retention_period: int | None = None
     metadata_only_retention_period: int | None = None
     data: dict[str, Any]
+    stats: list[dict[str, Any]] | None = None
 
 
 def model_to_json_serializable_dict(

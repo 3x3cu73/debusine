@@ -12,6 +12,7 @@
 import abc
 import argparse
 from collections.abc import Iterable
+from typing import override
 from urllib.parse import quote
 
 import rich
@@ -105,6 +106,8 @@ class CollectionCommand(
         table.add_row("Full history retention:", full)
         table.add_row("Metadata only retention:", meta)
         table.add_row("Data:", rich.json.JSON.from_data(collection.data))
+        if collection.stats:
+            table.add_row("Stats:", rich.json.JSON.from_data(collection.stats))
         rich.print(table)
 
 
@@ -134,7 +137,10 @@ class Show(CollectionCommand, group="collection"):
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
-                self.workspace, self.args.category, self.args.name
+                self.workspace,
+                self.args.category,
+                self.args.name,
+                with_stats=True,
             )
         self.show(collection)
 
@@ -260,3 +266,51 @@ class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
             )
 
         self.show(collection)
+
+
+class Delete(WorkspaceCommand, group="collection"):
+    """Delete a collection."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument("category", type=str, help="collection category")
+        parser.add_argument(
+            "name", type=str, default="_", help="collection name"
+        )
+        parser.add_argument(
+            "-f",
+            "--force",
+            action="store_true",
+            help="force deleting non-empty collections",
+        )
+
+    @override
+    def run(self) -> None:
+        with self._api_call_or_fail():
+            collection = self.debusine.collection_get(
+                self.workspace,
+                self.args.category,
+                self.args.name,
+                with_stats=not self.args.force,
+            )
+
+        if not self.args.force:
+            assert collection.stats is not None
+            items: list[str] = []
+            for s in collection.stats:
+                state = "active" if s["active"] else "deleted"
+                items.append(
+                    f"{state} {s["category"]} {s["type"]}: {s["count"]}"
+                )
+            if items:
+                self._fail(
+                    f"Collection is not empty ({", ".join(items)}):"
+                    " use --force to delete it."
+                )
+
+        with self._api_call_or_fail():
+            self.debusine.collection_delete(self.workspace, collection)
+
+        self.feedback("Collection deleted.")

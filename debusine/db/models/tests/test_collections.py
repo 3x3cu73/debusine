@@ -567,6 +567,38 @@ class CollectionTests(TestCase):
         )
         self.assertTrue(Artifact.objects.filter(pk=source.pk).exists())
 
+    def test_get_item_stats(self) -> None:
+        source = self.playground.create_source_artifact()
+        debian = Collection.objects.get(
+            name="_", category=CollectionCategory.ARCHIVE
+        )
+        sid = self.playground.create_collection(
+            "sid", category=CollectionCategory.SUITE
+        )
+        sid.manager.add_artifact(
+            source,
+            user=self.scenario.user,
+            variables={"component": "main", "section": "extra"},
+        )
+        debian.manager.add_collection(sid, user=self.scenario.user)
+
+        assert list(debian.get_item_stats()) == [
+            {
+                "type": CollectionItem.Types.COLLECTION,
+                "category": "debian:suite",
+                "active": True,
+                "count": 1,
+            }
+        ]
+        assert list(sid.get_item_stats()) == [
+            {
+                "type": CollectionItem.Types.ARTIFACT,
+                "category": "debian:source-package",
+                "active": True,
+                "count": 1,
+            }
+        ]
+
 
 class CollectionItemManagerTests(TestCase):
     """Tests for CollectionItemManager class."""

@@ -319,6 +319,10 @@ class TestCaseTests(TestCase):
                 HttpResponseBase(),
                 "200 OK (text/html; charset=utf-8): content not available",
             ),
+            (
+                HttpResponseBase(content_type=None),
+                "200 OK (text/html; charset=utf-8): content not available",
+            ),
         ):
             with self.subTest(response=repr(response)):
                 self.assertEqual(self.format_api_response(response), expected)
