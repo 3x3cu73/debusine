@@ -117,7 +117,7 @@ class IntegrationTestHelpersMixin(TestCase):
         Create an artifact.
 
         :param artifact_type: type of artifact (e.g. debian:source-package,
-          debian:binary-packages).
+          debian:binary-package).
         :param data: type-specific data to attach to the artifact.
         :param files: list of paths to files to attach to the artifact.
         :param base_directory: base directory for files to upload (to allow
@@ -157,7 +157,7 @@ class IntegrationTestHelpersMixin(TestCase):
         :param package_name: package contained in the artifact.
         :param apt_get_command: e.g. "source", "download".
         :param artifact_type: type of artifact (e.g. debian:source-package,
-          debian:binary-packages).
+          debian:binary-package).
         """
         with cls._temporary_directory() as temp_path:
             subprocess.check_call(

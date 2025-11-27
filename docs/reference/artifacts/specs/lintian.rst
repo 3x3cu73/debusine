@@ -94,5 +94,4 @@ Category ``debian:lintian``
 
   * ``relates-to``: the corresponding artifacts that have been analyzed.
     They can be of type :artifact:`debian:source-package`,
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload`.
+    :artifact:`debian:binary-package`, or :artifact:`debian:upload`.

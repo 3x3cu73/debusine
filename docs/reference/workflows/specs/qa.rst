@@ -16,9 +16,8 @@ Workflow ``qa``
     :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
     representing the source package to test
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts representing the binary packages
-    to test
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts representing the binary packages to test
 
   * ``package_build_logs`` (:ref:`lookup-multiple`, optional): the
     :artifact:`debian:package-build-log` artifacts representing the build logs.

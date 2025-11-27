@@ -22,7 +22,6 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianPackageBuildLog,
     DebianSourcePackage,
     DebianSystemTarball,
@@ -393,7 +392,6 @@ def get_source_package_names(
                         DebianSourcePackage,
                         DebianUpload,
                         DebianBinaryPackage,
-                        DebianBinaryPackages,
                         DebianPackageBuildLog,
                     ),
                 )

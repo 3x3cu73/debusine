@@ -19,6 +19,5 @@ Category ``debian:piuparts``
 
 * Relationships:
 
-  * ``relates-to``: each of the :artifact:`debian:binary-package`,
-    :artifact:`debian:binary-packages`, or :artifact:`debian:upload`
-    artifacts that were tested.
+  * ``relates-to``: each of the :artifact:`debian:binary-package` or
+    :artifact:`debian:upload` artifacts that were tested.

@@ -719,15 +719,13 @@ class BaseTaskTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
-            r"Valid categories: "
-            r"\['debian:binary-package', 'debian:binary-packages'\]$",
+            r"Valid categories: \['debian:binary-package'\]$",
         ):
             BaseTask.ensure_artifact_categories(
                 configuration_key="source_artifact",
                 category=ArtifactCategory.TEST,
                 expected=[
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                 ],
             )
 

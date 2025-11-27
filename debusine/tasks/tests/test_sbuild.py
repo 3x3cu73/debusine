@@ -475,8 +475,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             (
                 "input.extra_binary_artifacts includes artifact 6, a "
                 "debian:source-package, not the expected "
-                "debian:binary-package, debian:binary-packages, or "
-                "debian:upload.\n"
+                "debian:binary-package, or debian:upload.\n"
             ),
         )
 

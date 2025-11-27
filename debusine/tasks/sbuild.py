@@ -243,7 +243,6 @@ class Sbuild(
             artifact = self.debusine.artifact_get(artifact_id)
             if artifact.category in (
                 ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.BINARY_PACKAGES,
                 ArtifactCategory.UPLOAD,
             ):
                 for file in artifact.files:
@@ -255,8 +254,7 @@ class Sbuild(
                     [
                         f"input.extra_binary_artifacts includes artifact "
                         f"{artifact_id}, a {artifact.category}, not the "
-                        f"expected {ArtifactCategory.BINARY_PACKAGE}, "
-                        f"{ArtifactCategory.BINARY_PACKAGES}, or "
+                        f"expected {ArtifactCategory.BINARY_PACKAGE}, or "
                         f"{ArtifactCategory.UPLOAD}."
                     ],
                 )

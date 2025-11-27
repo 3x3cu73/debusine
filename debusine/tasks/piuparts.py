@@ -34,7 +34,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
@@ -125,13 +124,12 @@ class Piuparts(
                 category=binary_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
             assert isinstance(
                 binary_artifact.data,
-                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+                (DebianBinaryPackage, DebianUpload),
             )
             package_names.append(get_source_package_name(binary_artifact.data))
             source_versions.add(
