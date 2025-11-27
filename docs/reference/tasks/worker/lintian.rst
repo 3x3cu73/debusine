@@ -13,10 +13,10 @@ The ``task_data`` associated to this task can contain the following keys:
     :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
     representing the source package to be tested with lintian
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts representing the binary packages
-    to be tested with lintian (they are expected to be part of the same
-    source package as the one identified with ``source_artifact``)
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts representing the binary packages to be tested with lintian
+    (they are expected to be part of the same source package as the one
+    identified with ``source_artifact``)
 
 The task computes dynamic metadata as:
 

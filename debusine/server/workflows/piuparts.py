@@ -16,7 +16,6 @@ from django.utils import timezone
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianUpload,
     get_source_package_version,
 )
@@ -258,7 +257,7 @@ class PiupartsWorkflow(
             analyzed_data = analyzed_artifact.create_data()
             assert isinstance(
                 analyzed_data,
-                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+                (DebianBinaryPackage, DebianUpload),
             )
             source_version = get_source_package_version(analyzed_data)
             url = artifact.get_absolute_url()
@@ -331,7 +330,6 @@ class PiupartsWorkflow(
                 configuration_key="binary_artifacts",
                 artifact_expected_categories=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )

@@ -249,8 +249,8 @@ class WorkflowUtilsTests(TestCase):
 
     def test_lookup_result_architecture_binary_packages_artifact(self) -> None:
         """lookup_result_architecture with a binary-packages artifact."""
-        artifact = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0-1", "1.0-1", "i386"
+        artifact = self.playground.create_minimal_binary_package_artifact(
+            architecture="i386",
         )
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
@@ -267,8 +267,8 @@ class WorkflowUtilsTests(TestCase):
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
-        artifact = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0-1", "1.0-1", "i386"
+        artifact = self.playground.create_minimal_binary_package_artifact(
+            architecture="i386",
         )
         item = CollectionItem.objects.create_from_artifact(
             artifact,
@@ -982,16 +982,12 @@ class WorkflowUtilsTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^testing: unexpected artifact category: 'debian:source-package'. "
-            r"Valid categories: "
-            r"\['debian:binary-package', 'debian:binary-packages'\]$",
+            r"Valid categories: \['debian:binary-package'\]$",
         ):
             workflow_utils.get_source_package_names(
                 lookup_result,
                 configuration_key="testing",
-                artifact_expected_categories=(
-                    ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
-                ),
+                artifact_expected_categories=(ArtifactCategory.BINARY_PACKAGE,),
             )
 
     def test_get_source_package_names_invalid_artifact_in_promise_category(
@@ -1032,7 +1028,7 @@ class WorkflowUtilsTests(TestCase):
             )
         )
         binaries_artifact = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="linux-base"
             )
         )
@@ -1084,7 +1080,6 @@ class WorkflowUtilsTests(TestCase):
                 configuration_key="testing",
                 artifact_expected_categories=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             ),

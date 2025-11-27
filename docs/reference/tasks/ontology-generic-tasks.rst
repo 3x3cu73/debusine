@@ -70,9 +70,9 @@ The ``task_data`` associated to this task can contain the following keys:
 
   * ``extra_binary_artifacts``: (:ref:`lookup-multiple`, optional). List of
     artifacts.  If provided these binary package artifacts
-    (:artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload`) are downloaded and made available to apt
-    when installing build-dependencies.
+    (:artifact:`debian:binary-package` or :artifact:`debian:upload`)
+    are downloaded and made available to apt when installing
+    build-dependencies.
 
 * ``environment`` (:ref:`lookup-single` with default category
   :collection:`debian:environments`, required):

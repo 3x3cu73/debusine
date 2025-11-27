@@ -25,7 +25,6 @@ for traceability and for diagnostic purposes.
 
 * Relationships:
 
-  * relates-to: one (or more) :artifact:`debian:binary-package` and/or
-    :artifact:`debian:binary-packages` built
+  * relates-to: one (or more) :artifact:`debian:binary-package` built
   * relates-to: the corresponding :artifact:`debian:source-package` (if
     built from a source package)

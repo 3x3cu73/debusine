@@ -140,7 +140,6 @@ class Autopkgtest(
                 category=binary_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
@@ -151,7 +150,6 @@ class Autopkgtest(
                 category=context_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )

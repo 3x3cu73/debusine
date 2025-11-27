@@ -12,7 +12,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, ClassVar
 
-from debusine.artifacts.local_artifact import BinaryPackages, Upload
+from debusine.artifacts.local_artifact import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -261,32 +261,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
 
         self.assertEqual(workflow.get_binary_names(), {"single"})
-
-    def test_get_binary_names_binary_packages(self) -> None:
-        """Get binary names from a `debian:binary-packages` artifact."""
-        temp_dir = self.create_temporary_directory()
-        paths = [
-            temp_dir / "hello_1.0_amd64.deb",
-            temp_dir / "hello-dev_1.0_amd64.deb",
-        ]
-        for path in paths:
-            self.playground.write_deb_file(
-                path, source_name="hello", source_version="1.0"
-            )
-        binary_packages = self.playground.create_artifact_from_local(
-            BinaryPackages.create(
-                srcpkg_name="hello",
-                srcpkg_version="1.0",
-                version="1.0",
-                architecture="amd64",
-                files=paths,
-            )
-        )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"binary_artifacts": [binary_packages.id]}
-        )
-
-        self.assertEqual(workflow.get_binary_names(), {"hello", "hello-dev"})
 
     def test_get_binary_names_upload(self) -> None:
         """Get binary names from a `debian:upload` artifact."""

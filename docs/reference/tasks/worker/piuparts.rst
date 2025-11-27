@@ -18,10 +18,10 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``input`` (required): a dictionary describing the input data
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts representing the binary packages
-    to be tested. Multiple artifacts can be provided so as to support e.g.
-    testing binary packages from split indep/arch builds.
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts representing the binary packages to be tested. Multiple
+    artifacts can be provided so as to support e.g. testing binary
+    packages from split indep/arch builds.
 
 * ``backend`` (optional, defaults to ``unshare``).
   If ``auto``, the task uses the default.

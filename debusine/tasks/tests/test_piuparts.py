@@ -303,8 +303,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             TaskConfigError,
             r"^input.binary_artifacts\[0\]: unexpected artifact category: "
             r"'debian:system-tarball'. Valid categories: "
-            r"\['debian:binary-package', 'debian:binary-packages', "
-            r"'debian:upload'\]$",
+            r"\['debian:binary-package', 'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
 

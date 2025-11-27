@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianLintianSummary,
     DebianSourcePackage,
     DebianSystemTarball,
@@ -132,13 +131,12 @@ class Lintian(
                 category=binary_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
             assert isinstance(
                 binary_artifact.data,
-                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+                (DebianBinaryPackage, DebianUpload),
             )
 
             if subject is None:

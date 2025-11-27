@@ -18,7 +18,6 @@ from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianSourcePackage,
     DebianUpload,
     get_source_package_version,
@@ -334,7 +333,6 @@ class LintianWorkflow(
                 (
                     DebianSourcePackage,
                     DebianBinaryPackage,
-                    DebianBinaryPackages,
                     DebianUpload,
                 ),
             )

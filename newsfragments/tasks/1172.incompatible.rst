@@ -1,1 +1,2 @@
 Stop generating :artifact:`debian:binary-packages` artifacts in :task:`Sbuild`.
+Stop accepting :artifact:`debian:binary-packages` artifacts in all tasks and workflows.
