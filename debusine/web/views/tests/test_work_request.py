@@ -940,13 +940,22 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         csrf_token = requires_signature.div[1].xpath(
             '//input[@name="csrfmiddlewaretoken"]/@value'
         )[0]
+        copy_button, prompt, abort_form = requires_signature.div[
+            1
+        ].getchildren()
+        self.assertElementHasClass(copy_button, "debusine-clipboard-copy")
+        self.assertEqual(
+            copy_button.get("data-copy-target"), "#provide-signature-command"
+        )
         self.assertHTMLContentsEquivalent(
-            requires_signature.div[1],
-            f'<div class="card-body">'
-            f'Run <code>debusine --server '
+            prompt,
+            f'<span>Run <code id="provide-signature-command">debusine --server '
             f'{settings.DEBUSINE_FQDN}/{work_request.workspace.scope.name} '
             f'provide-signature {work_request.id}</code> '
-            f'to sign this request. '
+            f'to sign this request.</span>',
+        )
+        self.assertHTMLContentsEquivalent(
+            abort_form,
             f'<form method="post"'
             f' action="{work_request.get_absolute_url_abort()}">'
             f'<input type="hidden" name="csrfmiddlewaretoken"'
@@ -954,8 +963,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             f'If you do not want to sign it, you can '
             f'<button class="btn btn-link in-running-text" type="submit">'
             f'abort</button> it instead.'
-            f'</form>'
-            f'</div>',
+            f'</form>',
         )
 
     def test_external_debsign_wrong_user(self) -> None:

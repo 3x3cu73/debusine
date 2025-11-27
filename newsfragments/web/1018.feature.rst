@@ -1,0 +1,1 @@
+Add a button to copy ``debusine provide-signature`` commands to the clipboard.
