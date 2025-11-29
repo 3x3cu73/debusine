@@ -49,27 +49,28 @@ running:
 
     $ debusine workflow-template create \
         update_environments update-debian-environments <<END
-    vendor: "debian"
-    targets:
-    - codenames: ["trixie"]
-      architectures: ["amd64"]
-      backends: ["unshare"]
-      mmdebstrap_template:
-        bootstrap_options:
-          variant: "minbase"
-        bootstrap_repositories:
-        - mirror: "http://deb.debian.org/debian"
-          components: ["main"]
-    - codenames: ["trixie"]
-      architectures: ["amd64"]
-      variants: ["sbuild"]
-      backends: ["unshare"]
-      mmdebstrap_template:
-        bootstrap_options:
-          variant: "buildd"
-        bootstrap_repositories:
-        - mirror: "http://deb.debian.org/debian"
-          components: ["main"]
+    static_parameters:
+      vendor: "debian"
+      targets:
+      - codenames: ["trixie"]
+        architectures: ["amd64"]
+        backends: ["unshare"]
+        mmdebstrap_template:
+          bootstrap_options:
+            variant: "minbase"
+          bootstrap_repositories:
+          - mirror: "http://deb.debian.org/debian"
+            components: ["main"]
+      - codenames: ["trixie"]
+        architectures: ["amd64"]
+        variants: ["sbuild"]
+        backends: ["unshare"]
+        mmdebstrap_template:
+          bootstrap_options:
+            variant: "buildd"
+          bootstrap_repositories:
+          - mirror: "http://deb.debian.org/debian"
+            components: ["main"]
     END
 
     $ debusine workflow start update-debian-environments <<END
@@ -99,17 +100,30 @@ On your client, create a suitable workflow template:
 
     $ debusine workflow-template create \
         debian_pipeline debian-qa-unshare <<END
-    autopkgtest_backend: unshare
-    lintian_backend: unshare
-    piuparts_backend: unshare
-    sbuild_backend: unshare
-    upload_include_binaries: false
-    upload_merge_uploads: false
-    vendor: debian
+    static_parameters:
+      autopkgtest_backend: unshare
+      lintian_backend: unshare
+      piuparts_backend: unshare
+      sbuild_backend: unshare
+      upload_include_binaries: false
+      upload_merge_uploads: false
+      vendor: debian
+      codename: sid
+    runtime_parameters:
+      source_artifact: 'any'
+      codename: ['sid', 'forky']
+      autopkgtest_backend: ['unshare', 'incus-lxc', 'incus-vm']
+      lintian_backend: ['unshare', 'incus-lxc', 'incus-vm']
+      piuparts_backend: ['unshare', 'incus-lxc', 'incus-vm']
+      sbuild_backend: ['unshare', 'incus-lxc', 'incus-vm']
     END
 
-Any workflow parameters not set in your workflow template may be set when
-you create the workflow.
+Any workflow parameters specified in ``runtime_parameters`` may be set
+to any of the specified values when you create a workflow from the
+template.
+The special value ``'any'`` allows any value to be provided.
+A global ``runtime_parameters: any`` allows all workflow parameters to
+be specified at workflow creation time.
 
 You will then be able to run this workflow for a given source artifact, as
 shown in :ref:`tutorial-getting-started`.

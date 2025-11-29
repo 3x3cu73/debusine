@@ -65,6 +65,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             task_name=cls.sample.task_name,
             priority=cls.sample.priority,
             static_parameters=cls.sample.static_parameters,
+            runtime_parameters={},
         )
         cls.sample_client_with_links = cls.sample_client.copy()
         cls.sample_client_with_links.links = cls.get_links(cls.sample)

@@ -302,27 +302,29 @@ class IntegrationTestHelpersMixin(TestCase):
         :param suites: suites of the system images
         """
         template_data = {
-            "vendor": "debian",
-            "targets": [
-                {
-                    "codenames": suites,
-                    "backends": [backend],
-                    "architectures": [
-                        subprocess.check_output(
-                            ["dpkg", "--print-architecture"], text=True
-                        ).strip()
-                    ],
-                    "mmdebstrap_template": {
-                        "bootstrap_options": {"variant": "apt"},
-                        "bootstrap_repositories": [
-                            {
-                                "mirror": "http://deb.debian.org/debian",
-                                "components": ["main"],
-                            }
+            "static_parameters": {
+                "vendor": "debian",
+                "targets": [
+                    {
+                        "codenames": suites,
+                        "backends": [backend],
+                        "architectures": [
+                            subprocess.check_output(
+                                ["dpkg", "--print-architecture"], text=True
+                            ).strip()
                         ],
-                    },
-                }
-            ],
+                        "mmdebstrap_template": {
+                            "bootstrap_options": {"variant": "apt"},
+                            "bootstrap_repositories": [
+                                {
+                                    "mirror": "http://deb.debian.org/debian",
+                                    "components": ["main"],
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
         }
 
         workflow_template_result = Client.execute_command(

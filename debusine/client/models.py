@@ -144,6 +144,7 @@ class WorkflowTemplateDataNew(StrictBaseModel):
     name: str
     task_name: str
     static_parameters: dict[str, Any]
+    runtime_parameters: RuntimeParameters = {}
     priority: int = 0
 
 
@@ -154,6 +155,7 @@ class WorkflowTemplateData(ServerObject):
     name: str
     task_name: str
     static_parameters: dict[str, Any]
+    runtime_parameters: RuntimeParameters
     priority: int = 0
 
 
