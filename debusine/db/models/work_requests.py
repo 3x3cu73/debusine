@@ -372,6 +372,9 @@ class WorkflowTemplate(models.Model):
     static_parameters = JSONField(
         default=dict, blank=True, encoder=DjangoJSONEncoder
     )
+    runtime_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
     priority = models.IntegerField(
         default=0,
         help_text="Base priority for work requests created from this template",
@@ -383,7 +386,7 @@ class WorkflowTemplate(models.Model):
 
     def clean(self) -> None:
         """
-        Ensure that task_name and static parameters are valid.
+        Ensure that task_name, static & runtime parameters are valid.
 
         :raise ValidationError: for invalid data.
         """
@@ -397,15 +400,19 @@ class WorkflowTemplate(models.Model):
 
         # Instantiate the orchestrator and use it to validate static_parameters
         workflow_cls = Workflow.from_name(self.task_name)
-        try:
-            workflow_cls.validate_static_parameters(self.static_parameters)
-        except (
-            KeyError,
-            ValueError,
-            RuntimeError,
-            WorkflowValidationError,
-        ) as exc:
-            raise ValidationError({"static_parameters": str(exc)})
+        for parameter, validator in (
+            ("static_parameters", workflow_cls.validate_static_parameters),
+            ("runtime_parameters", workflow_cls.validate_runtime_parameters),
+        ):
+            try:
+                validator(getattr(self, parameter))
+            except (
+                KeyError,
+                ValueError,
+                RuntimeError,
+                WorkflowValidationError,
+            ) as exc:
+                raise ValidationError({parameter: str(exc)})
 
     @permission_check(
         "{user} cannot display {resource}",

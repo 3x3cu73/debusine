@@ -1,1 +1,2 @@
 The ``task_data`` field of workflow templates is renamed to ``static_parameters``.
+Add ``runtime_parameters`` field to workflow templates, to control which ``task_data`` values are available to the user.

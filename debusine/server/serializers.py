@@ -774,6 +774,7 @@ class WorkflowTemplateSerializer(
             "name",
             "task_name",
             "static_parameters",
+            "runtime_parameters",
             "priority",
         ]
 

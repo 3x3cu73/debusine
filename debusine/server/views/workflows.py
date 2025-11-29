@@ -10,7 +10,7 @@
 """Views for the server application: workflows."""
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from rest_framework import mixins, status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
@@ -20,6 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from debusine.client.models import RuntimeParameter
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.db.models.work_requests import WorkflowTemplateQuerySet
@@ -145,6 +146,22 @@ class WorkflowTemplateViewSet(
         instance.static_parameters = value
         return True
 
+    def set_runtime_parameters(
+        self,
+        instance: WorkflowTemplate,
+        value: dict[str, Any] | Literal[RuntimeParameter.ANY],
+    ) -> bool:
+        """
+        Set the runtime parameters.
+
+        :return: True if the value has been changed
+        """
+        if value == instance.runtime_parameters:
+            return False
+        # TODO: Like static_parameters above, we should perform full validation.
+        instance.runtime_parameters = value
+        return True
+
     def perform_create(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
@@ -189,6 +206,13 @@ class WorkflowTemplateViewSet(
             changed = (
                 self.set_static_parameters(
                     instance, serializer.validated_data["static_parameters"]
+                )
+                or changed
+            )
+        if "runtime_parameters" in serializer.validated_data:
+            changed = (
+                self.set_runtime_parameters(
+                    instance, serializer.validated_data["runtime_parameters"]
                 )
                 or changed
             )
