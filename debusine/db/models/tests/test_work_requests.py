@@ -44,7 +44,7 @@ from debusine.artifacts.models import (
     RuntimeStatistics,
     TaskTypes,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, RuntimeParameter
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
@@ -453,6 +453,7 @@ class WorkRequestManagerTests(TestCase):
             workspace=default_workspace(),
             task_name=workflow_name,
             static_parameters={"ivar": 2, "dvar": {"a": 1}},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         wr = self.playground.create_workflow(template, task_data={})
@@ -478,6 +479,7 @@ class WorkRequestManagerTests(TestCase):
             workspace=default_workspace(),
             task_name=workflow_name,
             static_parameters={},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         with self.assertRaisesRegex(
@@ -494,6 +496,7 @@ class WorkRequestManagerTests(TestCase):
             workspace=default_workspace(),
             task_name=workflow_name,
             static_parameters={},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         with self.assertRaisesRegex(ValueError, "Sentinel found"):

@@ -59,6 +59,7 @@ from debusine.assets import (
     SigningKeyData,
 )
 from debusine.client.models import (
+    RuntimeParameter,
     RuntimeParameters,
     model_to_json_serializable_dict,
 )
@@ -459,7 +460,7 @@ class Playground(ArtifactPlayground):
         *,
         workspace: Workspace | None = None,
         static_parameters: dict[str, Any] | None = None,
-        runtime_parameters: RuntimeParameters | None = None,
+        runtime_parameters: RuntimeParameters = RuntimeParameter.ANY,
         **kwargs: Any,
     ) -> WorkflowTemplate:
         """Create a workflow template."""
@@ -468,7 +469,7 @@ class Playground(ArtifactPlayground):
             workspace=workspace or self.get_default_workspace(),
             task_name=task_name,
             static_parameters=static_parameters or {},
-            runtime_parameters=runtime_parameters or {},
+            runtime_parameters=runtime_parameters,
             **kwargs,
         )
 

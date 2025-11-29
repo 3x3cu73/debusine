@@ -16,6 +16,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
+from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     TaskDatabase,
     WorkRequest,
@@ -49,6 +50,7 @@ class UpdateEnvironmentsWorkflowTests(
             workspace=default_workspace(),
             task_name="update_environments",
             static_parameters=static_parameters or {},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
     def test_create_orchestrator(self) -> None:

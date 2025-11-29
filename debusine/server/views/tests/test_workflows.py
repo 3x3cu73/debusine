@@ -227,7 +227,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, 0)
         self.assertEqual(self.sample.static_parameters, {})
-        self.assertEqual(self.sample.runtime_parameters, {})
+        self.assertEqual(self.sample.runtime_parameters, RuntimeParameter.ANY)
 
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
@@ -441,7 +441,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "name": "sample",
                         "priority": 0,
                         "static_parameters": {},
-                        "runtime_parameters": {},
+                        "runtime_parameters": RuntimeParameter.ANY,
                         "task_name": "noop",
                         "links": self.get_links(self.sample),
                     }
@@ -471,7 +471,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "name": other1.name,
                         "priority": 0,
                         "static_parameters": {},
-                        "runtime_parameters": {},
+                        "runtime_parameters": RuntimeParameter.ANY,
                         "task_name": "noop",
                         "links": self.get_links(other1),
                     },
@@ -480,7 +480,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "name": other2.name,
                         "priority": 0,
                         "static_parameters": {},
-                        "runtime_parameters": {},
+                        "runtime_parameters": RuntimeParameter.ANY,
                         "task_name": "noop",
                         "links": self.get_links(other2),
                     },
@@ -585,7 +585,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "task_name": "noop",
                 "priority": 0,
                 "static_parameters": {},
-                "runtime_parameters": {},
+                "runtime_parameters": RuntimeParameter.ANY,
             },
         )
         new_data = self.assertAPIResponseOk(response)
@@ -649,7 +649,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "priority": -3,
                 "task_name": "noop",
                 "static_parameters": {"changed": True},
-                "runtime_parameters": RuntimeParameter.ANY,
+                "runtime_parameters": {},
             }
         )
         new_data = self.assertAPIResponseOk(response)
@@ -660,14 +660,14 @@ class WorkflowTemplateViewSetTests(TestCase):
             "task_name": "noop",
             "priority": -3,
             "static_parameters": {"changed": True},
-            "runtime_parameters": RuntimeParameter.ANY,
+            "runtime_parameters": {},
             "links": self.get_links(self.sample),
         }
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, -3)
         self.assertEqual(self.sample.static_parameters, {"changed": True})
-        self.assertEqual(self.sample.runtime_parameters, RuntimeParameter.ANY)
+        self.assertEqual(self.sample.runtime_parameters, {})
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
     def test_patch_cannot_change_task_name(self) -> None:
@@ -823,6 +823,7 @@ class WorkflowViewTests(TestCase):
             workspace=default_workspace(),
             task_name="sbuild",
             static_parameters={"architectures": ["amd64", "arm64"]},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         response = self.post_workflow(
@@ -876,6 +877,7 @@ class WorkflowViewTests(TestCase):
             workspace=workspace,
             task_name="sbuild",
             static_parameters={"architectures": ["amd64", "arm64"]},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         response = self.post_workflow(

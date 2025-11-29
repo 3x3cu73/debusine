@@ -16,6 +16,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
+from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -61,6 +62,7 @@ class SbuildWorkflowTests(
             workspace=default_workspace(),
             task_name="sbuild",
             static_parameters=static_parameters or {},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
     def create_sbuild_workflow(

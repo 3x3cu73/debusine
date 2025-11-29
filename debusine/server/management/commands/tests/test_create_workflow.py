@@ -16,6 +16,7 @@ import yaml
 from django.core.management import CommandError
 
 from debusine.artifacts.models import TaskTypes
+from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     Artifact,
     WorkRequest,
@@ -51,6 +52,7 @@ class CreateWorkflowCommandTests(TestCase):
                 "input": {"source_artifact": cls.artifact.id},
                 "architectures": architectures,
             },
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
     def test_data_from_file(self) -> None:
