@@ -14,7 +14,7 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
-from typing import Any, TypeVar, TypedDict, cast
+from typing import Any, Literal, TypeVar, TypedDict, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
@@ -27,6 +27,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import (
     LookupChildType,
+    RuntimeParameter,
     model_to_json_serializable_dict,
 )
 from debusine.db.models import (
@@ -121,6 +122,34 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def validate_static_parameters(cls, data: dict[str, Any]) -> None:
         """Validate WorkflowTemplate static_parameters."""
         # By default nothing is enforced
+
+    @classmethod
+    def validate_runtime_parameters(
+        cls, data: dict[str, Any] | Literal[RuntimeParameter.ANY]
+    ) -> None:
+        """Validate WorkflowTemplate runtime_parameters."""
+        if data == RuntimeParameter.ANY:
+            return
+        assert isinstance(data, dict)
+        for key, value in data.items():
+            if key not in cls.task_data_type.__fields__:
+                raise WorkflowValidationError(
+                    f"{key} is not a task_data parameter for {cls.__name__}"
+                )
+            if value == RuntimeParameter.ANY:
+                continue
+            if isinstance(value, str):
+                raise WorkflowValidationError(
+                    f"{key} is set to a string ({value!r}), not a list of "
+                    f"valid values."
+                )
+            if isinstance(value, list) and all(
+                isinstance(x, str) for x in value
+            ):
+                continue
+            raise WorkflowValidationError(
+                f"{key} is set to {value!r}, not a list of valid values."
+            )
 
     def validate_input(self) -> None:
         """

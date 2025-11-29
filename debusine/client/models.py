@@ -125,6 +125,18 @@ class OnWorkRequestCompleted(ServerObject):
     result: str
 
 
+class RuntimeParameter(StrEnum):
+    """WorkflowTemplate ``runtime_parameter`` special values."""
+
+    ANY = "any"
+
+
+RuntimeParameters = (
+    dict[str, list[str] | Literal[RuntimeParameter.ANY]]
+    | Literal[RuntimeParameter.ANY]
+)
+
+
 class WorkflowTemplateDataNew(StrictBaseModel):
     """Data for a WorkflowTemplate to be created."""
 
