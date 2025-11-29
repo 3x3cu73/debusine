@@ -15,7 +15,7 @@ import logging
 import re
 from enum import ReprEnum
 from functools import partial
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -44,7 +44,11 @@ from debusine.artifacts.models import (
     RuntimeStatistics,
     TaskTypes,
 )
-from debusine.client.models import LookupChildType, RuntimeParameter
+from debusine.client.models import (
+    LookupChildType,
+    RuntimeParameter,
+    RuntimeParameters,
+)
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
@@ -310,6 +314,7 @@ class SampleWorkflowData(BaseWorkflowData):
 
     ivar: int = 1
     dvar: dict[str, Any] = pydantic.Field(default_factory=dict)
+    svar: str | None = None
 
 
 class WorkRequestManagerTestsTestWorkflow(
@@ -462,13 +467,7 @@ class WorkRequestManagerTests(TestCase):
         wr = self.playground.create_workflow(
             template, task_data={"ivar": 3, "dvar": {"b": 2}}
         )
-        self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
-
-        template.static_parameters = {"ivar": 1}
-        wr = self.playground.create_workflow(
-            template, task_data={"ivar": 3, "dvar": {"b": 2}}
-        )
-        self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
+        self.assertEqual(wr.task_data, {"ivar": 3, "dvar": {"b": 2}})
 
     def test_create_workflow_basic_validation(self) -> None:
         """Workflow parameters are validated against their model."""
@@ -503,6 +502,62 @@ class WorkRequestManagerTests(TestCase):
             self.playground.create_workflow(
                 template, task_data={"dvar": {"sentinel": True}}
             )
+
+    def test_enforce_runtime_parameters(self) -> None:
+        task_data = {"foo": "bar"}
+        for runtime_parameters in (
+            RuntimeParameter.ANY,
+            {"foo": RuntimeParameter.ANY},
+            {"foo": ["bar", "baz"]},
+        ):
+            with self.subTest(runtime_parameters=str(runtime_parameters)):
+                WorkRequest.objects._enforce_runtime_parameters(
+                    task_data, cast(RuntimeParameters, runtime_parameters)
+                )
+
+        for runtime_parameters in (
+            {"foo": ["quux"]},
+            {},
+            {"bar": ["quux"]},
+        ):
+            with self.subTest(runtime_parameters=str(runtime_parameters)):
+                with self.assertRaisesRegex(
+                    ValidationError,
+                    r"{'task_data': \[\"runtime_parameters do not permit 'foo'",
+                ):
+                    WorkRequest.objects._enforce_runtime_parameters(
+                        task_data, cast(RuntimeParameters, runtime_parameters)
+                    )
+
+    def test_create_workflow_permitted_parameter(self) -> None:
+        """Check validation of parameters on workflow instantiation."""
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            static_parameters={"svar": "foo"},
+            runtime_parameters={"svar": ["foo", "bar"]},
+        )
+
+        with self.subTest(permitted=True):
+            wf = self.playground.create_workflow(
+                template, task_data={"svar": "bar"}
+            )
+            self.assertEqual(wf.task_data["svar"], "bar")
+
+        with self.subTest(permitted=False):
+            with self.assertRaisesRegex(
+                ValidationError,
+                (
+                    r"{'task_data': \[\"runtime_parameters do not permit "
+                    r"'svar': 'baz', only \['foo', 'bar'\]\"\]\}"
+                ),
+            ):
+                self.playground.create_workflow(
+                    template, task_data={"svar": "baz"}
+                )
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""

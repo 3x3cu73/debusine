@@ -67,6 +67,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import (
     LookupChildType,
+    RuntimeParameter,
+    RuntimeParameters,
     model_to_json_serializable_dict,
 )
 from debusine.db.context import context
@@ -885,6 +887,38 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         else:
             return task_data or {}
 
+    @staticmethod
+    def _enforce_runtime_parameters(
+        task_data: dict[str, Any], runtime_parameters: RuntimeParameters
+    ) -> None:
+        """Ensure that task_data fits within runtime_parameters."""
+        if runtime_parameters == RuntimeParameter.ANY:
+            return
+        assert isinstance(runtime_parameters, dict)
+        for key, value in task_data.items():
+            if key in runtime_parameters:
+                permitted = runtime_parameters.get(key)
+                if permitted == RuntimeParameter.ANY:
+                    continue
+                assert isinstance(permitted, list)
+                if value not in permitted:
+                    raise ValidationError(
+                        {
+                            "task_data": (
+                                f"runtime_parameters do not permit {key!r}: "
+                                f"{value!r}, only {permitted!r}"
+                            )
+                        }
+                    )
+            else:
+                raise ValidationError(
+                    {
+                        "task_data": (
+                            f"runtime_parameters do not permit {key!r}"
+                        ),
+                    }
+                )
+
     def create_signing(
         self,
         *,
@@ -1069,8 +1103,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         )
 
         # Merge user provided data into template data
-        task_data = self._serialize_task_data(data)
-        task_data.update(template.static_parameters)
+        task_data = template.static_parameters
+        user_data = self._serialize_task_data(data)
+        self._enforce_runtime_parameters(user_data, template.runtime_parameters)
+        task_data.update(user_data)
 
         # Build the WorkRequest
         work_request = self.create(
