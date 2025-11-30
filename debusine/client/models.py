@@ -21,6 +21,7 @@ try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
+import yaml
 
 from debusine.artifacts.models import DebusineTaskConfiguration
 from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
@@ -622,3 +623,10 @@ def model_to_json_serializable_list(
     serializable = json.loads(model.json(exclude_unset=exclude_unset))
     assert isinstance(serializable, list)
     return serializable
+
+
+# Workarounds for https://github.com/yaml/pyyaml/issues/722
+yaml.SafeDumper.add_multi_representer(
+    StrEnum,
+    yaml.representer.SafeRepresenter.represent_str,
+)
