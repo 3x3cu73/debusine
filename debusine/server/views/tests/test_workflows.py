@@ -64,7 +64,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             name=cls.sample.name,
             task_name=cls.sample.task_name,
             priority=cls.sample.priority,
-            task_data=cls.sample.task_data,
+            static_parameters=cls.sample.static_parameters,
         )
         cls.sample_client_with_links = cls.sample_client.copy()
         cls.sample_client_with_links.links = cls.get_links(cls.sample)
@@ -224,7 +224,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertEqual(self.sample.name, "sample")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, 0)
-        self.assertEqual(self.sample.task_data, {})
+        self.assertEqual(self.sample.static_parameters, {})
 
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
@@ -312,7 +312,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 data={
                     "name": "test",
                     "task_name": "noop",
-                    "task_data": {},
+                    "static_parameters": {},
                     "priority": 0,
                 }
             )
@@ -332,7 +332,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             ):
                 response = getattr(self, method)(
                     data=WorkflowTemplateDataNew(
-                        name="test", task_name="noop", task_data={}
+                        name="test", task_name="noop", static_parameters={}
                     )
                 )
                 self.assertResponseProblem(
@@ -346,7 +346,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         with override_permission(Workspace, "can_configure", DenyAll):
             response = self.post(
                 data=WorkflowTemplateDataNew(
-                    name="test", task_name="noop", task_data={}
+                    name="test", task_name="noop", static_parameters={}
                 )
             )
             self.assertResponseProblem(
@@ -360,7 +360,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         with override_permission(Workspace, "can_configure", DenyAll):
             response = self.patch(
                 data=WorkflowTemplateDataNew(
-                    name="test", task_name="noop", task_data={}
+                    name="test", task_name="noop", static_parameters={}
                 )
             )
             self.assertResponseProblem(
@@ -378,7 +378,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "id": self.sample.id,
                 "name": self.sample.name,
                 "task_name": self.sample.task_name,
-                "task_data": self.sample.task_data,
+                "static_parameters": self.sample.static_parameters,
                 "priority": self.sample.priority,
                 "links": self.get_links(self.sample),
             },
@@ -393,7 +393,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "id": self.sample.id,
                 "name": self.sample.name,
                 "task_name": self.sample.task_name,
-                "task_data": self.sample.task_data,
+                "static_parameters": self.sample.static_parameters,
                 "priority": self.sample.priority,
                 "links": self.get_links(self.sample),
             },
@@ -407,7 +407,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             name=self.sample.name,
             workspace=workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
 
         response = self.get(workspace=workspace, workflow_template=template)
@@ -435,7 +435,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "id": self.sample.pk,
                         "name": "sample",
                         "priority": 0,
-                        "task_data": {},
+                        "static_parameters": {},
                         "task_name": "noop",
                         "links": self.get_links(self.sample),
                     }
@@ -464,7 +464,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "id": other1.pk,
                         "name": other1.name,
                         "priority": 0,
-                        "task_data": {},
+                        "static_parameters": {},
                         "task_name": "noop",
                         "links": self.get_links(other1),
                     },
@@ -472,7 +472,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                         "id": other2.pk,
                         "name": other2.name,
                         "priority": 0,
-                        "task_data": {},
+                        "static_parameters": {},
                         "task_name": "noop",
                         "links": self.get_links(other2),
                     },
@@ -483,7 +483,7 @@ class WorkflowTemplateViewSetTests(TestCase):
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_post_success(self) -> None:
         """Create a new workflow template."""
-        task_data = {
+        static_parameters = {
             "target_distribution": "debian:bookworm",
             "architectures": ["amd64", "arm64"],
         }
@@ -492,7 +492,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             data=WorkflowTemplateDataNew(
                 name="test",
                 task_name="sbuild",
-                task_data=task_data,
+                static_parameters=static_parameters,
             )
         )
         self.assertAPIResponseOk(response, status.HTTP_201_CREATED)
@@ -500,21 +500,21 @@ class WorkflowTemplateViewSetTests(TestCase):
             name="test", workspace=self.scenario.workspace
         )
         self.assertEqual(template.task_name, "sbuild")
-        self.assertEqual(template.task_data, task_data)
+        self.assertEqual(template.static_parameters, static_parameters)
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_post_different_workspace(self) -> None:
         workspace = self.playground.create_workspace(
             name="test-workspace", public=True
         )
-        task_data = {"target_distribution": "debian:bookworm"}
+        static_parameters = {"target_distribution": "debian:bookworm"}
 
         response = self.post(
             workspace=workspace,
             data=WorkflowTemplateDataNew(
                 name="test",
                 task_name="sbuild",
-                task_data=task_data,
+                static_parameters=static_parameters,
             ),
         )
         self.assertAPIResponseOk(response, status.HTTP_201_CREATED)
@@ -522,7 +522,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             name="test", workspace=workspace
         )
         self.assertEqual(template.task_name, "sbuild")
-        self.assertEqual(template.task_data, task_data)
+        self.assertEqual(template.static_parameters, static_parameters)
 
     @override_permission(Workspace, "can_configure", AllowAll)
     def test_post_positive_priority_without_permissions(self) -> None:
@@ -530,7 +530,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             data=WorkflowTemplateDataNew(
                 name="test",
                 task_name="noop",
-                task_data={},
+                static_parameters={},
                 priority=1,
             ),
         )
@@ -550,7 +550,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             data=WorkflowTemplateDataNew(
                 name="test",
                 task_name="noop",
-                task_data={},
+                static_parameters={},
                 priority=1,
             ),
         )
@@ -574,7 +574,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "name": "sample",
                 "task_name": "noop",
                 "priority": 0,
-                "task_data": {},
+                "static_parameters": {},
             },
         )
         new_data = self.assertAPIResponseOk(response)
@@ -593,17 +593,18 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, 0)
-        self.assertEqual(self.sample.task_data, {})
+        self.assertEqual(self.sample.static_parameters, {})
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
-    def test_patch_task_data(self) -> None:
-        task_data = {"changed": True}
+    def test_patch_static_parameters(self) -> None:
+        static_parameters = {"changed": True}
         response = self.patch(
-            workflow_template=self.sample, data={"task_data": task_data}
+            workflow_template=self.sample,
+            data={"static_parameters": static_parameters},
         )
         self.assertAPIResponseOk(response)
         self.sample.refresh_from_db()
-        self.assertEqual(self.sample.task_data, task_data)
+        self.assertEqual(self.sample.static_parameters, static_parameters)
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
     def test_patch_positive_priority_without_permissions(self) -> None:
@@ -636,7 +637,7 @@ class WorkflowTemplateViewSetTests(TestCase):
                 "name": "renamed",
                 "priority": -3,
                 "task_name": "noop",
-                "task_data": {"changed": True},
+                "static_parameters": {"changed": True},
             }
         )
         new_data = self.assertAPIResponseOk(response)
@@ -646,13 +647,13 @@ class WorkflowTemplateViewSetTests(TestCase):
             "name": "renamed",
             "task_name": "noop",
             "priority": -3,
-            "task_data": {"changed": True},
+            "static_parameters": {"changed": True},
             "links": self.get_links(self.sample),
         }
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, -3)
-        self.assertEqual(self.sample.task_data, {"changed": True})
+        self.assertEqual(self.sample.static_parameters, {"changed": True})
 
     @override_permission(WorkflowTemplate, "can_configure", AllowAll)
     def test_patch_cannot_change_task_name(self) -> None:
@@ -702,7 +703,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         request = WorkflowTemplateDataNew(
             name="test",
             task_name="noop",
-            task_data={},
+            static_parameters={},
             priority=0,
         )
         result = debusine.workflow_template_create(
@@ -713,7 +714,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         )
         self.assertEqual(result.id, created.id)
         self.assertEqual(result.name, "test")
-        self.assertEqual(result.task_data, {})
+        self.assertEqual(result.static_parameters, {})
         self.assertEqual(result.priority, 0)
 
     def test_debusine_workflow_template_get_pk(self) -> None:
@@ -741,7 +742,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         changed = copy.copy(self.sample_client)
         changed.name = "renamed"
         changed.priority = -2
-        changed.task_data = {"changed": True}
+        changed.static_parameters = {"changed": True}
         result = debusine.workflow_template_update(
             self.scenario.workspace.name, changed
         )
@@ -752,7 +753,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, -2)
-        self.assertEqual(self.sample.task_data, {"changed": True})
+        self.assertEqual(self.sample.static_parameters, {"changed": True})
 
 
 class WorkflowViewTests(TestCase):
@@ -805,7 +806,7 @@ class WorkflowViewTests(TestCase):
             name="test",
             workspace=default_workspace(),
             task_name="sbuild",
-            task_data={"architectures": ["amd64", "arm64"]},
+            static_parameters={"architectures": ["amd64", "arm64"]},
         )
 
         response = self.post_workflow(
@@ -858,7 +859,7 @@ class WorkflowViewTests(TestCase):
             name="test",
             workspace=workspace,
             task_name="sbuild",
-            task_data={"architectures": ["amd64", "arm64"]},
+            static_parameters={"architectures": ["amd64", "arm64"]},
         )
 
         response = self.post_workflow(
@@ -974,7 +975,7 @@ class WorkflowViewTests(TestCase):
                 name="test",
                 task_name="sbuild",
                 workspace=workspace,
-                task_data={"architectures": architectures},
+                static_parameters={"architectures": architectures},
             )
         task_data = {
             "input": {"source_artifact": artifact.id},

@@ -426,7 +426,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         sbuild_template = self.playground.create_workflow_template(
             name="Build package",
             task_name="sbuild",
-            task_data={},
+            static_parameters={},
             workspace=workspace,
         )
 

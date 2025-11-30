@@ -41,14 +41,14 @@ class UpdateEnvironmentsWorkflowTests(
     def create_update_environments_template(
         self,
         name: str = "update_environments",
-        task_data: dict[str, Any] | None = None,
+        static_parameters: dict[str, Any] | None = None,
     ) -> WorkflowTemplate:
         """Create an update_environments WorkflowTemplate."""
         return WorkflowTemplate.objects.create(
             name=name,
             workspace=default_workspace(),
             task_name="update_environments",
-            task_data=task_data or {},
+            static_parameters=static_parameters or {},
         )
 
     def test_create_orchestrator(self) -> None:
@@ -77,7 +77,7 @@ class UpdateEnvironmentsWorkflowTests(
     def test_create_work_requests(self) -> None:
         """Create specified work requests."""
         template = self.create_update_environments_template(
-            task_data={
+            static_parameters={
                 "vendor": "debian",
                 "targets": [
                     {
@@ -255,7 +255,7 @@ class UpdateEnvironmentsWorkflowTests(
     def test_event_reaction(self) -> None:
         """The event reaction created by the workflow can be handled."""
         template = self.create_update_environments_template(
-            task_data={
+            static_parameters={
                 "vendor": "debian",
                 "targets": [
                     {

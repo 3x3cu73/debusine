@@ -130,7 +130,7 @@ class WorkflowTemplateDataNew(StrictBaseModel):
 
     name: str
     task_name: str
-    task_data: dict[str, Any]
+    static_parameters: dict[str, Any]
     priority: int = 0
 
 
@@ -140,7 +140,7 @@ class WorkflowTemplateData(ServerObject):
     id: int
     name: str
     task_name: str
-    task_data: dict[str, Any]
+    static_parameters: dict[str, Any]
     priority: int = 0
 
 

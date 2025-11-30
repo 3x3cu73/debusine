@@ -51,7 +51,7 @@ class WorkflowTemplateCommand(
         table.add_column("Name")
         table.add_column("Task name")
         table.add_column("Priority")
-        table.add_column("Task data")
+        table.add_column("Static Parameters")
         for instance in instances:
             url = self._url(instance)
             table.add_row(
@@ -60,8 +60,8 @@ class WorkflowTemplateCommand(
                 instance.task_name,
                 str(instance.priority),
                 (
-                    rich.json.JSON.from_data(instance.task_data)
-                    if instance.task_data
+                    rich.json.JSON.from_data(instance.static_parameters)
+                    if instance.static_parameters
                     else None
                 ),
             )
@@ -77,7 +77,8 @@ class WorkflowTemplateCommand(
         table.add_row("Task name:", instance.task_name)
         table.add_row("Priority:", str(instance.priority))
         table.add_row(
-            "Task data:", rich.json.JSON.from_data(instance.task_data)
+            "Static parameters:",
+            rich.json.JSON.from_data(instance.static_parameters),
         )
         rich.print(table)
 
@@ -131,7 +132,7 @@ class Create(
         workflow_template = WorkflowTemplateDataNew(
             name=self.args.template_name,
             task_name=self.args.task_name,
-            task_data=self.input_data,
+            static_parameters=self.input_data,
             priority=self.new_priority or 0,
         )
         with self._api_call_or_fail():
@@ -193,7 +194,7 @@ class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
         if self.new_priority is not None:
             instance.priority = self.new_priority
         if self.input_data is not None:
-            instance.task_data = self.input_data
+            instance.static_parameters = self.input_data
         if (name := self.args.rename) is not None:
             instance.name = name
 
@@ -216,14 +217,14 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
             "name", type=str, default="_", help="workflow template name or id"
         )
 
-    def edit_task_data(self, instance: WorkflowTemplateData) -> bool:
+    def edit_static_parameters(self, instance: WorkflowTemplateData) -> bool:
         """
-        Edit the instance's task data in an editor.
+        Edit the instance's static_parameters in an editor.
 
         :returns: True if the task data was changed, False otherwise
         """
         editor: YamlEditor[dict[str, Any]] = YamlEditor(
-            instance.task_data,
+            instance.static_parameters,
             help_text=[
                 f"Here you can edit the task data of the {instance.name}"
                 f" workflow template in workspace {self.workspace}."
@@ -232,9 +233,9 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
 
         if not editor.edit():
             return False
-        if editor.value == instance.task_data:
+        if editor.value == instance.static_parameters:
             return False
-        instance.task_data = editor.value
+        instance.static_parameters = editor.value
         return True
 
     def run(self) -> None:
@@ -244,7 +245,7 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
                 self.workspace, self.args.name
             )
 
-        if self.edit_task_data(instance):
+        if self.edit_static_parameters(instance):
             with self._api_call_or_fail():
                 instance = self.debusine.workflow_template_update(
                     self.workspace, instance

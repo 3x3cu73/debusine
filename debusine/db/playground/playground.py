@@ -455,7 +455,7 @@ class Playground(ArtifactPlayground):
         task_name: str,
         *,
         workspace: Workspace | None = None,
-        task_data: dict[str, Any] | None = None,
+        static_parameters: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> WorkflowTemplate:
         """Create a workflow template."""
@@ -463,7 +463,7 @@ class Playground(ArtifactPlayground):
             name=name,
             workspace=workspace or self.get_default_workspace(),
             task_name=task_name,
-            task_data=task_data or {},
+            static_parameters=static_parameters or {},
             **kwargs,
         )
 

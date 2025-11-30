@@ -1,0 +1,1 @@
+The ``task_data`` field of workflow templates is renamed to ``static_parameters``.

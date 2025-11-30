@@ -34,7 +34,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
             priority=42,
         )
 
@@ -190,7 +190,7 @@ class CreateTests(BaseCliTests):
             "Testing",
             workspace="Testing",
             data=WorkflowTemplateDataNew(
-                name="sbuild-test", task_name="sbuild", task_data={}
+                name="sbuild-test", task_name="sbuild", static_parameters={}
             ),
         )
 
@@ -204,7 +204,7 @@ class CreateTests(BaseCliTests):
             f"--data={tempfile}",
             workspace="developers",
             data=WorkflowTemplateDataNew(
-                name="sbuild-test", task_name="sbuild", task_data={}
+                name="sbuild-test", task_name="sbuild", static_parameters={}
             ),
         )
 
@@ -216,7 +216,7 @@ class CreateTests(BaseCliTests):
             "sbuild-test",
             workspace="developers",
             data=WorkflowTemplateDataNew(
-                name="sbuild-test", task_name="sbuild", task_data={}
+                name="sbuild-test", task_name="sbuild", static_parameters={}
             ),
         )
 
@@ -237,10 +237,10 @@ class CreateTests(BaseCliTests):
         self.assertEqual(stdout, "")
 
     def test_yaml_errors_failed(self) -> None:
-        """cli.execute() deals with different invalid task_data."""
+        """cli.execute() deals with different invalid static_parameters."""
         workflow_templates = [
             {
-                "task_data": (
+                "static_parameters": (
                     "test:\n"
                     "  name: a-name\n"
                     "    first-name: some first name"
@@ -248,14 +248,19 @@ class CreateTests(BaseCliTests):
                 "comment": "yaml.safe_load raises ScannerError",
             },
             {
-                "task_data": "input:\n  source_url: https://example.com\n )",
+                "static_parameters": (
+                    "input:\n  source_url: https://example.com\n )"
+                ),
                 "comment": "yaml.safe_load raises ParserError",
             },
         ]
 
         for workflow_template in workflow_templates:
-            task_data = workflow_template["task_data"]
-            with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
+            static_parameters = workflow_template["static_parameters"]
+            with (
+                self.subTest(static_parameters),
+                self.patch_sys_stdin_read(static_parameters),
+            ):
                 cli = self.create_cli(
                     self.command("task-name", "template-name")
                 )
@@ -276,7 +281,7 @@ class ListTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
             priority=42,
         )
 
@@ -310,7 +315,7 @@ class ShowTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
             priority=42,
         )
 
@@ -365,7 +370,7 @@ class ManageTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
             priority=42,
         )
         self.edited = self.sample.copy()
@@ -414,12 +419,12 @@ class ManageTests(BaseCliTests):
     def test_set_data(self) -> None:
         infile = self.create_temporary_file()
         infile.write_text("{'test': 7}")
-        self.edited.task_data = {"test": 7}
+        self.edited.static_parameters = {"test": 7}
         self.assertManages(f"--data={infile}")
 
     def test_set_data_stdin(self) -> None:
         self.enterContext(self.patch_sys_stdin_read("{'test': 7}"))
-        self.edited.task_data = {"test": 7}
+        self.edited.static_parameters = {"test": 7}
         self.assertManages("--data=-")
 
 
@@ -433,7 +438,7 @@ class EditTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
             priority=42,
         )
         self.edited = self.sample.copy()
@@ -489,17 +494,17 @@ class EditTests(BaseCliTests):
 
     def test_edit_unchanged(self) -> None:
         def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
-            self_.value = self.sample.task_data
+            self_.value = self.sample.static_parameters
             self_.cleanup()
             return True
 
         self.assertEdits(mock_edit=mock_edit, unchanged=True)
 
     def test_edit_changed(self) -> None:
-        self.edited.task_data = {"edited": True}
+        self.edited.static_parameters = {"edited": True}
 
         def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
-            self_.value = self.edited.task_data
+            self_.value = self.edited.static_parameters
             self_.cleanup()
             return True
 

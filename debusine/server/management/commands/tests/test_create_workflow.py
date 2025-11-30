@@ -47,7 +47,7 @@ class CreateWorkflowCommandTests(TestCase):
             name="test",
             workspace=cls.playground.get_default_workspace(),
             task_name="sbuild",
-            task_data={
+            static_parameters={
                 "input": {"source_artifact": cls.artifact.id},
                 "architectures": architectures,
             },
@@ -73,7 +73,7 @@ class CreateWorkflowCommandTests(TestCase):
         self.assertEqual(workflow.workspace, default_workspace())
         self.assertEqual(workflow.created_by, system_user())
         self.assertEqual(
-            workflow.task_data, {**data, **self.template.task_data}
+            workflow.task_data, {**data, **self.template.static_parameters}
         )
 
     def test_data_from_stdin(self) -> None:
@@ -93,7 +93,7 @@ class CreateWorkflowCommandTests(TestCase):
         self.assertEqual(workflow.workspace, default_workspace())
         self.assertEqual(workflow.created_by, system_user())
         self.assertEqual(
-            workflow.task_data, {**data, **self.template.task_data}
+            workflow.task_data, {**data, **self.template.static_parameters}
         )
 
     def test_empty_data(self) -> None:

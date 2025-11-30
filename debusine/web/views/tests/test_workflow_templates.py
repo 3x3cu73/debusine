@@ -34,7 +34,7 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
             "name-1",
             "noop",
             workspace=cls.scenario.workspace,
-            task_data={"succeeds": "True"},
+            static_parameters={"succeeds": "True"},
         )
 
     def test_permissions(self) -> None:
@@ -78,7 +78,7 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
             self.template.name,
             "noop",
             workspace=self.playground.create_workspace(name="another"),
-            task_data={"succeeds": "True"},
+            static_parameters={"succeeds": "True"},
         )
         response = self.client.get(self.template.get_absolute_url())
 

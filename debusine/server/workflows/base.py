@@ -118,8 +118,8 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         return cast(type[Workflow[Any, Any]], res)
 
     @classmethod
-    def validate_template_data(cls, data: dict[str, Any]) -> None:
-        """Validate WorkflowTemplate data."""
+    def validate_static_parameters(cls, data: dict[str, Any]) -> None:
+        """Validate WorkflowTemplate static_parameters."""
         # By default nothing is enforced
 
     def validate_input(self) -> None:

@@ -369,7 +369,9 @@ class WorkflowTemplate(models.Model):
     task_name = models.CharField(
         max_length=100, verbose_name='Name of the Workflow orchestrator class'
     )
-    task_data = JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    static_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
     priority = models.IntegerField(
         default=0,
         help_text="Base priority for work requests created from this template",
@@ -381,29 +383,29 @@ class WorkflowTemplate(models.Model):
 
     def clean(self) -> None:
         """
-        Ensure that task_name and task data are valid.
+        Ensure that task_name and static parameters are valid.
 
         :raise ValidationError: for invalid data.
         """
         # Import here to prevent circular imports
         from debusine.server.workflows import Workflow, WorkflowValidationError
 
-        if not isinstance(self.task_data, dict):
+        if not isinstance(self.static_parameters, dict):
             raise ValidationError(
-                {"task_data": "task data must be a dictionary"}
+                {"static_parameters": "static parameters must be a dictionary"}
             )
 
-        # Instantiate the orchestrator and use it to validate task_data
+        # Instantiate the orchestrator and use it to validate static_parameters
         workflow_cls = Workflow.from_name(self.task_name)
         try:
-            workflow_cls.validate_template_data(self.task_data)
+            workflow_cls.validate_static_parameters(self.static_parameters)
         except (
             KeyError,
             ValueError,
             RuntimeError,
             WorkflowValidationError,
         ) as exc:
-            raise ValidationError({"task_data": str(exc)})
+            raise ValidationError({"static_parameters": str(exc)})
 
     @permission_check(
         "{user} cannot display {resource}",
@@ -1061,7 +1063,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         # Merge user provided data into template data
         task_data = self._serialize_task_data(data)
-        task_data.update(template.task_data)
+        task_data.update(template.static_parameters)
 
         # Build the WorkRequest
         work_request = self.create(

@@ -131,18 +131,18 @@ class WorkflowTemplateViewSet(
         instance.priority = value
         return True
 
-    def set_data(
+    def set_static_parameters(
         self, instance: WorkflowTemplate, value: dict[str, Any]
     ) -> bool:
         """
-        Set the task data.
+        Set the static parameters.
 
         :return: True if the value has been changed
         """
-        if value == instance.task_data:
+        if value == instance.static_parameters:
             return False
         # TODO: The key-value data should be validated, once we can (See #818)
-        instance.task_data = value
+        instance.static_parameters = value
         return True
 
     def perform_create(
@@ -185,9 +185,11 @@ class WorkflowTemplateViewSet(
                 )
                 or changed
             )
-        if "task_data" in serializer.validated_data:
+        if "static_parameters" in serializer.validated_data:
             changed = (
-                self.set_data(instance, serializer.validated_data["task_data"])
+                self.set_static_parameters(
+                    instance, serializer.validated_data["static_parameters"]
+                )
                 or changed
             )
 
