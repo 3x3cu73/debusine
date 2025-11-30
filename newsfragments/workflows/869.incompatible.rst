@@ -1,2 +1,5 @@
 The ``task_data`` field of workflow templates is renamed to ``static_parameters``.
 Workflows templates now allow the creator to specify which parameters may be specified when starting a workflow, through the new ``runtime_parameters`` field. This replaces the previous model, where workflow template data overrode any provided workflow data.
+The ``task_data`` field of Workflow Templates is renamed to ``static_parameters``.
+Workflows Templates now allow the creator to specify which bits of task_data may be overridden when starting a workflow. This replaces the previous model, where Workflow Template data overrode any provided workflow data.
+Existing workflow templates have been migrated to retain the same restrictions as before. They will need manual maintenance in future, as new fields are added.
