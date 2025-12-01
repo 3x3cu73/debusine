@@ -112,6 +112,24 @@ class DebianPipelineWorkflow(
 
         return [artifact_id]
 
+    def suite_has_active_indexes(self, suite_lookup: LookupSingle) -> bool:
+        """Return True if this suite has an active ``InRelease`` file."""
+        suite = lookup_single(
+            suite_lookup,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
+        return (
+            suite.child_items.active()
+            .filter(
+                category=ArtifactCategory.REPOSITORY_INDEX,
+                data__path="InRelease",
+            )
+            .exists()
+        )
+
     def get_extra_repositories(self) -> list[ExtraRepository] | None:
         """Decide which extra repositories to use for this workflow."""
         extra_repositories = (
@@ -119,7 +137,9 @@ class DebianPipelineWorkflow(
             if self.data.extra_repositories is None
             else list(self.data.extra_repositories)
         )
-        if self.data.suite is not None:
+        if self.data.suite is not None and self.suite_has_active_indexes(
+            self.data.suite
+        ):
             if extra_repositories is None:
                 extra_repositories = []
             extra_repositories.insert(
