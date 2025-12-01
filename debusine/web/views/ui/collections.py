@@ -12,7 +12,7 @@
 from functools import cached_property
 
 from debusine.db.models import Collection, CollectionItem
-from debusine.web.views.places import ResourcePlace
+from debusine.web.views.places import IndexPlace, ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -35,17 +35,15 @@ class CollectionUI(UI[Collection]):
         return place
 
     @cached_property
-    def place_search(self) -> ResourcePlace:
+    def place_search(self) -> IndexPlace:
         """Return a place to search this collection."""
-        parent = self.place
-        assert parent.description is not None
-        return ResourcePlace(
-            title="Browse collection",
+        return IndexPlace(
+            title=f"Search {self.instance.name}@{self.instance.category}",
             url=self.instance.get_absolute_url_search(),
-            description=parent.description + " search",
-            icon=parent.icon,
-            breadcrumb=parent.breadcrumb,
-            parent=parent,
+            description=f"{self.instance} collection search",
+            parent=self.instance.workspace.ui(
+                self.request
+            ).place_collection_list,
         )
 
 
