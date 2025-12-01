@@ -18,7 +18,7 @@ from typing import Any
 
 from django_pglocks import advisory_lock
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
 from debusine.db.playground import scenarios
@@ -473,16 +473,12 @@ class GenerateSuiteIndexesTests(TestCase):
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
         task = self.create_task(suite_collection=suite_collection)
         temp_path = self.create_temporary_directory()
-        sources_xz_artifact, _ = self.playground.create_artifact(
-            ["Sources.xz"],
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            create_files=True,
+        sources_xz_artifact = self.playground.create_repository_index(
+            "Sources.xz"
         )
         sources_xz = sources_xz_artifact.files.get()
-        packages_xz_artifact, _ = self.playground.create_artifact(
-            ["Sources.xz"],
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            create_files=True,
+        packages_xz_artifact = self.playground.create_repository_index(
+            "Packages.xz"
         )
         packages_xz = packages_xz_artifact.files.get()
         task.index_info = {
@@ -563,10 +559,8 @@ class GenerateSuiteIndexesTests(TestCase):
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
         task = self.create_task(suite_collection=suite_collection)
         temp_path = self.create_temporary_directory()
-        sources_xz_artifact, _ = self.playground.create_artifact(
-            ["Sources.xz"],
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            create_files=True,
+        sources_xz_artifact = self.playground.create_repository_index(
+            "Sources.xz"
         )
         sources_xz = sources_xz_artifact.files.get()
         task.index_info = {
@@ -820,9 +814,7 @@ class GenerateSuiteIndexesTests(TestCase):
             dt.datetime(2025, month, 1, tzinfo=dt.timezone.utc)
             for month in (1, 2, 3)
         ]
-        older_release, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX
-        )
+        older_release = self.playground.create_repository_index("Release")
         older_release_item = scenario.suite.manager.add_artifact(
             older_release,
             user=self.playground.get_default_user(),
@@ -832,9 +824,7 @@ class GenerateSuiteIndexesTests(TestCase):
         older_release_item.removed_by_user = self.playground.get_default_user()
         older_release_item.removed_at = dts[2]
         older_release_item.save()
-        newer_release, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX
-        )
+        newer_release = self.playground.create_repository_index("Release")
         newer_release_item = scenario.suite.manager.add_artifact(
             newer_release,
             user=self.playground.get_default_user(),

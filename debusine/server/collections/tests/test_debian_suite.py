@@ -131,16 +131,6 @@ class DebianSuiteManagerTests(TestCase):
         )
         return artifact
 
-    def create_repository_index(self, path: str) -> Artifact:
-        """Create a minimal ``debian:repository-index`` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            paths=[path],
-            create_files=True,
-            skip_add_files_in_store=True,
-        )
-        return artifact
-
     def test_init_wrong_collection_category_raise_value_error(self) -> None:
         """Init raise ValueError: wrong collection category."""
         category = "debian:something-else"
@@ -729,7 +719,9 @@ class DebianSuiteManagerTests(TestCase):
 
     def test_add_artifact_repository_index(self) -> None:
         """``add_artifact`` can add a repository index to the suite."""
-        packages_artifact = self.create_repository_index("Packages.xz")
+        packages_artifact = self.playground.create_repository_index(
+            "Packages.xz", skip_add_files_in_store=True
+        )
 
         collection_item = self.manager.add_artifact(
             packages_artifact,
@@ -747,13 +739,17 @@ class DebianSuiteManagerTests(TestCase):
 
     def test_add_artifact_repository_index_replace(self) -> None:
         """``add_artifact`` can replace an existing repository index."""
-        packages_artifact = self.create_repository_index("Packages.xz")
+        packages_artifact = self.playground.create_repository_index(
+            "Packages.xz", skip_add_files_in_store=True
+        )
         collection_item = self.manager.add_artifact(
             packages_artifact,
             user=self.user,
             variables={"path": "main/binary-amd64/Packages.xz"},
         )
-        packages_artifact2 = self.create_repository_index("Packages.xz")
+        packages_artifact2 = self.playground.create_repository_index(
+            "Packages.xz", skip_add_files_in_store=True
+        )
         collection_item2 = self.manager.add_artifact(
             packages_artifact2,
             user=self.user,
@@ -773,13 +769,17 @@ class DebianSuiteManagerTests(TestCase):
 
     def test_add_artifact_repository_index_already_replaced(self) -> None:
         """``add_artifact`` can add an already-replaced repository index."""
-        packages_artifact = self.create_repository_index("Packages.xz")
+        packages_artifact = self.playground.create_repository_index(
+            "Packages.xz", skip_add_files_in_store=True
+        )
         collection_item_new = self.manager.add_artifact(
             packages_artifact,
             user=self.user,
             variables={"path": "main/binary-amd64/Packages.xz"},
         )
-        packages_artifact2 = self.create_repository_index("Packages.xz")
+        packages_artifact2 = self.playground.create_repository_index(
+            "Packages.xz", skip_add_files_in_store=True
+        )
         yesterday = timezone.now() - dt.timedelta(days=1)
         collection_item_old = self.manager.add_artifact(
             packages_artifact2,
@@ -1232,14 +1232,18 @@ class DebianSuiteManagerTests(TestCase):
             "main/binary-amd64/Packages.xz",
             "Release",
         ):
-            index_artifact = self.create_repository_index(PurePath(path).name)
+            index_artifact = self.playground.create_repository_index(
+                PurePath(path).name, skip_add_files_in_store=True
+            )
             items.append(
                 self.manager.add_artifact(
                     index_artifact, user=self.user, variables={"path": path}
                 )
             )
 
-        index_artifact = self.create_repository_index("Packages.xz")
+        index_artifact = self.playground.create_repository_index(
+            "Packages.xz", skip_add_files_in_store=True
+        )
         items.append(
             self.manager.add_artifact(
                 index_artifact,
