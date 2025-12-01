@@ -59,4 +59,5 @@ class CollectionItemUI(UI[CollectionItem]):
             title=self.instance.name,
             breadcrumb=self.instance.name,
             url=self.instance.get_absolute_url(),
+            parent=self.instance.parent_collection.ui(self.request).place,
         )
