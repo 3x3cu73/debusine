@@ -27,9 +27,9 @@ from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 from rest_framework import status
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import CollectionCategory
 from debusine.assets.models import KeyPurpose
-from debusine.db.models import Artifact, Collection, CollectionItem
+from debusine.db.models import Collection, CollectionItem
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase, TestResponseType
 
@@ -153,18 +153,6 @@ class ArchiveViewTests(TestCase, ABC):
 
 class ArchiveFileViewTests(ArchiveViewTests, ABC):
     """Helper methods for testing archive file views."""
-
-    def create_repository_index(
-        self, path: str, contents: bytes | None = None
-    ) -> Artifact:
-        """Create a minimal ``debian:repository-index`` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            workspace=self.scenario.workspace,
-            paths=[path] if contents is None else {path: contents},
-            create_files=True,
-        )
-        return artifact
 
     def assert_response_ok(
         self, response: TestResponseType, *, contents: bytes, mutable: bool
@@ -666,25 +654,29 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         old_contents = b"Old Sources file\n"
         old_sha256 = hashlib.sha256(old_contents).hexdigest()
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz", contents=old_contents),
+            self.playground.create_repository_index(
+                "Sources.xz", contents=old_contents
+            ),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
         new_contents = b"New Sources file\n"
         new_sha256 = hashlib.sha256(new_contents).hexdigest()
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz", contents=new_contents),
+            self.playground.create_repository_index(
+                "Sources.xz", contents=new_contents
+            ),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
             replace=True,
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Packages.xz"),
+            self.playground.create_repository_index("Packages.xz"),
             user=self.scenario.user,
             variables={"path": "main/binary-amd64/Packages.xz"},
         )
         self.suites["trixie"].manager.add_artifact(
-            self.create_repository_index("Sources.xz"),
+            self.playground.create_repository_index("Sources.xz"),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
@@ -711,7 +703,9 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         old_contents = b"Old Sources file\n"
         old_sha256 = hashlib.sha256(old_contents).hexdigest()
         old_item = self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz", contents=old_contents),
+            self.playground.create_repository_index(
+                "Sources.xz", contents=old_contents
+            ),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
@@ -720,18 +714,20 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         new_contents = b"New Sources file\n"
         new_sha256 = hashlib.sha256(new_contents).hexdigest()
         new_item = self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz", contents=new_contents),
+            self.playground.create_repository_index(
+                "Sources.xz", contents=new_contents
+            ),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
             replace=True,
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Packages.xz"),
+            self.playground.create_repository_index("Packages.xz"),
             user=self.scenario.user,
             variables={"path": "main/binary-amd64/Packages.xz"},
         )
         self.suites["trixie"].manager.add_artifact(
-            self.create_repository_index("Sources.xz"),
+            self.playground.create_repository_index("Sources.xz"),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
@@ -783,7 +779,9 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         contents = b"Sources file\n"
         sha256 = hashlib.sha256(contents).hexdigest()
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz", contents=contents),
+            self.playground.create_repository_index(
+                "Sources.xz", contents=contents
+            ),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
             replace=True,
@@ -813,7 +811,9 @@ class DistsByHashFileViewTests(ArchiveFileViewTests):
         contents = b"Sources file"
         sha256 = hashlib.sha256(contents).hexdigest()
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz", contents=contents),
+            self.playground.create_repository_index(
+                "Sources.xz", contents=contents
+            ),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
@@ -837,14 +837,14 @@ class DistsFileViewTests(ArchiveFileViewTests):
 
     def test_current(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index(
+            self.playground.create_repository_index(
                 "Release", contents=b"Old Release file\n"
             ),
             user=self.scenario.user,
             variables={"path": "Release"},
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index(
+            self.playground.create_repository_index(
                 "Release", contents=b"New Release file\n"
             ),
             user=self.scenario.user,
@@ -852,12 +852,12 @@ class DistsFileViewTests(ArchiveFileViewTests):
             replace=True,
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz"),
+            self.playground.create_repository_index("Sources.xz"),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
         self.suites["trixie"].manager.add_artifact(
-            self.create_repository_index("Release"),
+            self.playground.create_repository_index("Release"),
             user=self.scenario.user,
             variables={"path": "Release"},
         )
@@ -877,7 +877,9 @@ class DistsFileViewTests(ArchiveFileViewTests):
         ).update(created_at=one_month_ago)
         old_contents = b"Old Release file\n"
         old_item = self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Release", contents=old_contents),
+            self.playground.create_repository_index(
+                "Release", contents=old_contents
+            ),
             user=self.scenario.user,
             variables={"path": "Release"},
         )
@@ -885,18 +887,20 @@ class DistsFileViewTests(ArchiveFileViewTests):
         old_item.save()
         new_contents = b"New Release file\n"
         new_item = self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Release", contents=new_contents),
+            self.playground.create_repository_index(
+                "Release", contents=new_contents
+            ),
             user=self.scenario.user,
             variables={"path": "Release"},
             replace=True,
         )
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Sources.xz"),
+            self.playground.create_repository_index("Sources.xz"),
             user=self.scenario.user,
             variables={"path": "main/source/Sources.xz"},
         )
         self.suites["trixie"].manager.add_artifact(
-            self.create_repository_index("Release"),
+            self.playground.create_repository_index("Release"),
             user=self.scenario.user,
             variables={"path": "Release"},
         )
@@ -928,7 +932,9 @@ class DistsFileViewTests(ArchiveFileViewTests):
     def test_suite_not_exported(self) -> None:
         contents = b"Release file\n"
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Release", contents=contents),
+            self.playground.create_repository_index(
+                "Release", contents=contents
+            ),
             user=self.scenario.user,
             variables={"path": "Release"},
             replace=True,
@@ -952,7 +958,9 @@ class DistsFileViewTests(ArchiveFileViewTests):
 
     def test_ignores_content_negotiation(self) -> None:
         self.suites["bookworm"].manager.add_artifact(
-            self.create_repository_index("Release", contents=b"Release file"),
+            self.playground.create_repository_index(
+                "Release", contents=b"Release file"
+            ),
             user=self.scenario.user,
             variables={"path": "Release"},
         )
@@ -1322,7 +1330,7 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         social_contract_contents = (
             b'"Social Contract" with the Free Software Community\n'
         )
-        artifact = self.create_repository_index(
+        artifact = self.playground.create_repository_index(
             "social-contract.txt", contents=social_contract_contents
         )
         self.archive.manager.add_artifact(
@@ -1331,7 +1339,7 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
             variables={"path": "doc/social-contract.txt"},
         )
         self.archive.manager.add_artifact(
-            self.create_repository_index("README"),
+            self.playground.create_repository_index("README"),
             user=self.scenario.user,
             variables={"path": "README"},
         )
@@ -1346,7 +1354,7 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         old_social_contract_contents = (
             b'"Social Contract" with the Free Software Community\n'
         )
-        old_artifact = self.create_repository_index(
+        old_artifact = self.playground.create_repository_index(
             "social-contract.txt", contents=old_social_contract_contents
         )
         old_item = self.archive.manager.add_artifact(
@@ -1361,7 +1369,7 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
         new_social_contract_contents = (
             b'"Social Contract" with the Free Software Community (v2)\n'
         )
-        new_artifact = self.create_repository_index(
+        new_artifact = self.playground.create_repository_index(
             "social-contract.txt", contents=new_social_contract_contents
         )
         new_item = self.archive.manager.add_artifact(
@@ -1403,7 +1411,9 @@ class TopLevelFileViewTests(ArchiveFileViewTests):
 
     def test_ignores_content_negotiation(self) -> None:
         self.archive.manager.add_artifact(
-            self.create_repository_index("README", contents=b"Read me"),
+            self.playground.create_repository_index(
+                "README", contents=b"Read me"
+            ),
             user=self.scenario.user,
             variables={"path": "README"},
         )

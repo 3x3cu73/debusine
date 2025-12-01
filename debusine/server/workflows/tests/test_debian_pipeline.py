@@ -229,7 +229,32 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         self.assertEqual(workflow.get_extra_repositories(), [external])
 
+    def test_get_extra_repositories_suite_without_active_indexes(self) -> None:
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                suite=f"sid@{CollectionCategory.SUITE}",
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertIsNone(workflow.get_extra_repositories())
+
     def test_get_extra_repositories_suite(self) -> None:
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        sid.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
         wr = self.playground.create_workflow(
             task_name="debian_pipeline",
             task_data=DebianPipelineWorkflowData(
@@ -247,6 +272,14 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
 
     def test_get_extra_repositories_suite_and_external(self) -> None:
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        sid.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
         external = ExtraExternalRepository(
             url=pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.com/"),
             suite="sid",
@@ -372,6 +405,15 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
 
     def test_populate_sbuild_with_suite(self) -> None:
+        bookworm = self.playground.create_collection(
+            name="bookworm", category=CollectionCategory.SUITE
+        )
+        bookworm.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
+
         workflow = self.orchestrate(
             extra_data={
                 "suite": f"bookworm@{CollectionCategory.SUITE}",
@@ -1060,6 +1102,15 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
 
     def test_populate_qa_with_suite(self) -> None:
+        bookworm = self.playground.create_collection(
+            name="bookworm", category=CollectionCategory.SUITE
+        )
+        bookworm.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
+
         workflow = self.orchestrate(
             extra_data={
                 "suite": f"bookworm@{CollectionCategory.SUITE}",

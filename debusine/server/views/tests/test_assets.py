@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import CollectionCategory
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.models import (
     Artifact,
@@ -480,11 +480,8 @@ class AssetPermissionCheckViewTests(TestCase):
         suite = self.playground.create_collection(
             "suite", CollectionCategory.SUITE
         )
-        index, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            paths=["Release"],
-            create_files=True,
-            skip_add_files_in_store=True,
+        index = self.playground.create_repository_index(
+            "Release", skip_add_files_in_store=True
         )
         work_request = self.create_sign_repository_index_work_request(
             asset, suite, index
@@ -718,11 +715,7 @@ class AssetPermissionCheckViewTests(TestCase):
         self.assertEqual(body["title"], "Unknown permission 'unknown'")
 
     def test_describe_artifact_repository_index(self) -> None:
-        artifact, _ = self.playground.create_artifact(
-            paths=["Release"],
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            create_files=True,
-        )
+        artifact = self.playground.create_repository_index("Release")
         result = AssetPermissionCheckView.describe_artifact(artifact)
         self.assertEqual(result, {"path": "Release"})
 

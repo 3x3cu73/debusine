@@ -1544,6 +1544,25 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    def create_repository_index(
+        self,
+        path: str,
+        contents: bytes | None = None,
+        workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
+        skip_add_files_in_store: bool = False,
+    ) -> Artifact:
+        """Create a minimal ``debian:repository-index`` artifact."""
+        artifact, _ = self.create_artifact(
+            paths=[path] if contents is None else {path: contents},
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            workspace=workspace,
+            work_request=work_request,
+            create_files=True,
+            skip_add_files_in_store=skip_add_files_in_store,
+        )
+        return artifact
+
     @context.disable_permission_checks()
     def create_asset(
         self,
