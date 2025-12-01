@@ -116,7 +116,7 @@ class WorkspaceUI(UI[Workspace]):
         )
 
     @cached_property
-    def place_collection_list(self) -> Place:
+    def place_collection_list(self) -> ContainerPlace:
         """Return a place to list this workspace's collections."""
         from debusine.server.scopes import urlconf_scope
 
@@ -128,11 +128,12 @@ class WorkspaceUI(UI[Workspace]):
 
         parent = self.place
         assert parent.description is not None
-        place = IndexPlace(
+        place = ContainerPlace(
             title="Collections",
             url=url,
             description=parent.description + " collection list",
             parent=parent,
+            breadcrumb="collections",
         )
         return place
 

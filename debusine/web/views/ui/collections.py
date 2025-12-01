@@ -29,7 +29,9 @@ class CollectionUI(UI[Collection]):
             description=f"{self.instance.name}@{self.instance.category}"
             " collection",
         )
-        place.parent = self.instance.workspace.ui(self.request).place
+        place.parent = self.instance.workspace.ui(
+            self.request
+        ).place_collection_list
         return place
 
     @cached_property
