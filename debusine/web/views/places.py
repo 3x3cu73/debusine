@@ -16,7 +16,7 @@ elements like page titles and breadcrumb elements.
 
 import abc
 from enum import StrEnum
-from typing import NotRequired, TypedDict, Unpack
+from typing import NotRequired, TypedDict, Unpack, override
 
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -27,6 +27,7 @@ class PlaceType(StrEnum):
 
     INDEX = "index"
     DETAIL = "detail"
+    CONTAINER = "container"
 
 
 class PlaceKwargs(TypedDict):
@@ -41,7 +42,7 @@ class PlaceKwargs(TypedDict):
     #: Icon
     icon: NotRequired[str | None]
     #: Parent place (used for breadcrumbs)
-    parent: NotRequired["ResourcePlace | None"]
+    parent: NotRequired["BreadcrumbPlace | None"]
 
 
 class Place(abc.ABC):
@@ -63,6 +64,10 @@ class Place(abc.ABC):
     @abc.abstractmethod
     def get_type(self) -> PlaceType:
         """Get the view type for this place."""
+
+    @abc.abstractmethod
+    def is_page_title_visible(self) -> bool:
+        """Return True if the page title should be shown."""
 
     def as_icon(self) -> str:
         """
@@ -109,11 +114,10 @@ class Place(abc.ABC):
             "<title>{prefix}{title}</title>", prefix=prefix, title=self.title
         )
 
+    @abc.abstractmethod
     def as_page_title(self) -> str:
         """Render as a page title."""
-        return format_html(
-            """<h1 class="mb-4">{title}</h1>""", title=self.title
-        )
+        return SafeString()
 
     def as_button(self) -> str:
         """Render as a button."""
@@ -128,11 +132,37 @@ class Place(abc.ABC):
         )
 
 
-class IndexPlace(Place):
+class PlaceWithoutPageTitle(Place):
+    """Place which does not render a page title."""
+
+    @override
+    def is_page_title_visible(self) -> bool:
+        return False
+
+    @override
+    def as_page_title(self) -> str:
+        return SafeString()
+
+
+class PlaceWithPageTitle(Place):
+    """Place which renders a page title."""
+
+    @override
+    def is_page_title_visible(self) -> bool:
+        return True
+
+    @override
+    def as_page_title(self) -> str:
+        return format_html(
+            """<h1 class="mb-4">{title}</h1>""", title=self.title
+        )
+
+
+class IndexPlace(PlaceWithoutPageTitle):
     """Place showing an overview or a list of resources."""
 
+    @override
     def get_type(self) -> PlaceType:
-        """Get the view type for this place."""
         return PlaceType.INDEX
 
     def as_breadcrumbs(self) -> str:
@@ -148,15 +178,15 @@ class IndexPlace(Place):
         )
 
 
-class ResourcePlaceKwargs(PlaceKwargs):
-    """Argument typing for Place constructor."""
+class BreadcrumbPlaceKwargs(PlaceKwargs):
+    """Argument typing for BreadcrumbPlace constructor."""
 
     #: Short label used for breadcrumbs
     breadcrumb: str
 
 
-class ResourcePlace(Place):
-    """Place showing details about a resource."""
+class BreadcrumbPlace(Place, abc.ABC):
+    """Place supporting showing in the breadcrumbs bar."""
 
     def __init__(
         self, *, breadcrumb: str, **kwargs: Unpack[PlaceKwargs]
@@ -166,7 +196,7 @@ class ResourcePlace(Place):
         #: Short label used for breadcrumbs
         self.breadcrumb = breadcrumb
 
-    def as_parents(self) -> list["ResourcePlace"]:
+    def as_parents(self) -> list["BreadcrumbPlace"]:
         """Build the parent chain as a list, topmost parent first, self last."""
         if self.parent is None:
             res = []
@@ -174,10 +204,6 @@ class ResourcePlace(Place):
             res = self.parent.as_parents()
         res.append(self)
         return res
-
-    def get_type(self) -> PlaceType:
-        """Get the view type for this place."""
-        return PlaceType.DETAIL
 
     def as_breadcrumb_parent(self) -> str:
         """Render as a parent in a breadcrumb list."""
@@ -195,8 +221,26 @@ class ResourcePlace(Place):
             breadcrumb=self.breadcrumb,
         )
 
+    @abc.abstractmethod
     def as_breadcrumbs(self) -> str:
         """Render as breadcrumbs leading to this Place."""
+
+
+class ResourcePlaceKwargs(BreadcrumbPlaceKwargs):
+    """Argument typing for ResourcePlace constructor."""
+
+    pass
+
+
+class ResourcePlace(BreadcrumbPlace, PlaceWithPageTitle):
+    """Place showing details about a resource."""
+
+    @override
+    def get_type(self) -> PlaceType:
+        return PlaceType.DETAIL
+
+    @override
+    def as_breadcrumbs(self) -> str:
         if self.parent:
             parent = self.parent.as_breadcrumb_parent()
         else:
@@ -207,4 +251,32 @@ class ResourcePlace(Place):
             parent=parent,
             tooltip=self.as_tooltip(),
             title=self.breadcrumb,
+        )
+
+
+class ContainerPlaceKwargs(BreadcrumbPlaceKwargs):
+    """Argument typing for ContainerPlace constructor."""
+
+    pass
+
+
+class ContainerPlace(BreadcrumbPlace, PlaceWithoutPageTitle):
+    """Place showing a group of resources."""
+
+    @override
+    def get_type(self) -> PlaceType:
+        return PlaceType.CONTAINER
+
+    @override
+    def as_breadcrumbs(self) -> str:
+        if self.parent:
+            parent = self.parent.as_breadcrumb_parent()
+        else:
+            parent = SafeString()
+        return format_html(
+            "{parent}"
+            """<span class="breadcrumb-current"{tooltip}>{title}</span>""",
+            parent=parent,
+            tooltip=self.as_tooltip(),
+            title=self.title,
         )
