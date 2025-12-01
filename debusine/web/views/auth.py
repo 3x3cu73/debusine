@@ -10,7 +10,6 @@
 """debusine auth views."""
 
 import abc
-import copy
 from collections import defaultdict
 from functools import cached_property
 from typing import Any, cast
@@ -347,14 +346,7 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
 
     def get_place(self) -> Place:
         """Return the Place for this page."""
-        parent = copy.copy(self.user.ui(self.request).place)
-        parent.parent = context.require_scope().ui(self.request).place
-        return ResourcePlace(
-            title=f"{self.user} group list in scope {context.scope}",
-            breadcrumb=f"{self.user.username} groups",
-            url=reverse("user:groups", kwargs={"username": self.user.username}),
-            parent=parent,
-        )
+        return context.require_scope().ui(self.request).place_group_list
 
     @cached_property
     def user(self) -> User:

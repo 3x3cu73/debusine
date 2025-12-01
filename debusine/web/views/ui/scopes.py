@@ -14,9 +14,14 @@ from functools import cached_property
 from django.urls import reverse
 from django.utils.html import format_html
 
+from debusine.db.context import context
 from debusine.db.models import Scope
 from debusine.web.icons import Icons
-from debusine.web.views.places import ResourcePlace, ResourcePlaceKwargs
+from debusine.web.views.places import (
+    ContainerPlace,
+    ResourcePlace,
+    ResourcePlaceKwargs,
+)
 from debusine.web.views.ui.base import UI
 
 
@@ -74,3 +79,25 @@ class ScopeUI(UI[Scope]):
             return ScopePlace(**kwargs)
         else:
             return ResourcePlace(**kwargs)
+
+    @cached_property
+    def place_group_list(self) -> ContainerPlace:
+        """Return a place for the current user group in this scope."""
+        from debusine.server.scopes import urlconf_scope
+
+        user = context.require_user()
+
+        with urlconf_scope(self.instance.name):
+            url = reverse(
+                "user:groups",
+                kwargs={"username": user.username},
+            )
+
+        return ContainerPlace(
+            title=f"Group list for {user} in scope {context.scope}",
+            breadcrumb="groups",
+            url=url,
+            description=f"Groups in scope {self.instance.name}"
+            " accessible by {context.user}",
+            parent=self.instance.ui(self.request).place,
+        )

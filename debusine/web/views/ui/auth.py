@@ -9,12 +9,11 @@
 
 """UI helpers for authentication models."""
 
-import copy
 from functools import cached_property
 
 from debusine.db.context import context
 from debusine.db.models import Group, User
-from debusine.web.views.places import ResourcePlace
+from debusine.web.views.places import BreadcrumbPlace, ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -45,10 +44,12 @@ class GroupUI(UI[Group]):
     @cached_property
     def place(self) -> ResourcePlace:
         """Return a place to show this group."""
+        parent: BreadcrumbPlace = (
+            context.require_scope().ui(self.request).place_group_list
+        )
         user = context.require_user()
         if user.is_authenticated:
-            parent = copy.copy(user.ui(self.request).place)
-            parent.parent = context.require_scope().ui(self.request).place
+            parent = context.require_scope().ui(self.request).place_group_list
         else:
             parent = context.require_scope().ui(self.request).place
         return ResourcePlace(
