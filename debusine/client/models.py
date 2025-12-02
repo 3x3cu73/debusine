@@ -21,6 +21,7 @@ try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
+import yaml
 
 from debusine.artifacts.models import DebusineTaskConfiguration
 from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
@@ -125,12 +126,25 @@ class OnWorkRequestCompleted(ServerObject):
     result: str
 
 
+class RuntimeParameter(StrEnum):
+    """WorkflowTemplate ``runtime_parameter`` special values."""
+
+    ANY = "any"
+
+
+RuntimeParameters = (
+    dict[str, list[str] | Literal[RuntimeParameter.ANY]]
+    | Literal[RuntimeParameter.ANY]
+)
+
+
 class WorkflowTemplateDataNew(StrictBaseModel):
     """Data for a WorkflowTemplate to be created."""
 
     name: str
     task_name: str
-    task_data: dict[str, Any]
+    static_parameters: dict[str, Any]
+    runtime_parameters: RuntimeParameters = {}
     priority: int = 0
 
 
@@ -140,7 +154,8 @@ class WorkflowTemplateData(ServerObject):
     id: int
     name: str
     task_name: str
-    task_data: dict[str, Any]
+    static_parameters: dict[str, Any]
+    runtime_parameters: RuntimeParameters
     priority: int = 0
 
 
@@ -610,3 +625,10 @@ def model_to_json_serializable_list(
     serializable = json.loads(model.json(exclude_unset=exclude_unset))
     assert isinstance(serializable, list)
     return serializable
+
+
+# Workarounds for https://github.com/yaml/pyyaml/issues/722
+yaml.SafeDumper.add_multi_representer(
+    StrEnum,
+    yaml.representer.SafeRepresenter.represent_str,
+)

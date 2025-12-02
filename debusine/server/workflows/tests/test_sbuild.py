@@ -16,6 +16,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
+from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -51,14 +52,17 @@ class SbuildWorkflowTests(
     """Unit tests for SbuildWorkflow class."""
 
     def create_sbuild_template(
-        self, name: str = "sbuild", task_data: dict[str, Any] | None = None
+        self,
+        name: str = "sbuild",
+        static_parameters: dict[str, Any] | None = None,
     ) -> WorkflowTemplate:
         """Create a sbuild WorkflowTemplate."""
         return WorkflowTemplate.objects.create(
             name=name,
             workspace=default_workspace(),
             task_name="sbuild",
-            task_data=task_data or {},
+            static_parameters=static_parameters or {},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
     def create_sbuild_workflow(

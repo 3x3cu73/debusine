@@ -28,7 +28,7 @@ from debusine.artifacts.models import (
     DebusinePromise,
     TaskTypes,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, RuntimeParameter
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -182,6 +182,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             name="package_upload",
             workspace=default_workspace(),
             task_name="package_upload",
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         wr = self.playground.create_workflow(

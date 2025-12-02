@@ -413,7 +413,7 @@ class UIPlayground(PackageBuildLog, DefaultContext):
 
         # Create a sbuild workflow template
         self.template_sbuild = self.playground.create_workflow_template(
-            name="Build package", task_name="sbuild", task_data={}
+            name="Build package", task_name="sbuild", static_parameters={}
         )
 
         # Create a debian:suite collection

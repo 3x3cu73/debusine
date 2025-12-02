@@ -647,14 +647,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             name="test",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         root = self.playground.create_workflow(template, task_data={})
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
@@ -741,14 +741,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             name="test",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         root = self.playground.create_workflow(template, task_data={})
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
@@ -1357,7 +1357,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         template = WorkflowTemplate.objects.create(
             name="test",
             task_name="noop",
-            task_data={},
+            static_parameters={},
             workspace=self.scenario.workspace,
         )
         root = self.playground.create_workflow(template, task_data={})

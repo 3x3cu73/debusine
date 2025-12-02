@@ -25,8 +25,6 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-import yaml
-
 from debusine.artifacts.models import (
     BareDataCategory,
     DebianPackageBuildLog,
@@ -1440,10 +1438,3 @@ class DebianPipelineWorkflowDynamicData(BaseDynamicTaskData):
     """Dynamic data for the DebianPipeline workflow."""
 
     input_source_artifact_id: int | None = None
-
-
-# Workarounds for https://github.com/yaml/pyyaml/issues/722
-yaml.SafeDumper.add_multi_representer(
-    StrEnum,
-    yaml.representer.SafeRepresenter.represent_str,
-)

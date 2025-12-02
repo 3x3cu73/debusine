@@ -13,10 +13,15 @@ import logging
 from typing import ClassVar
 from unittest import mock
 
+from debusine.client.models import RuntimeParameter
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait.models import ExternalDebsignData
-from debusine.server.workflows.base import Workflow, orchestrate_workflow
+from debusine.server.workflows.base import (
+    Workflow,
+    WorkflowValidationError,
+    orchestrate_workflow,
+)
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
@@ -733,3 +738,76 @@ class TaskConfigurationTests(TestCase):
         )
         self.assertIsNone(wr.configured_task_data)
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
+
+class RTExampleWorkflowData(BaseWorkflowData):
+    """Example Workflow Data for RuntimeParametersTests."""
+
+    dynamic: str
+    nested: dict[str, str]
+    multiple: list[str]
+
+
+class RuntimeParametersTests(TestCase):
+    """Test Workflow.validate_runtime_parameters()."""
+
+    workflow: ClassVar[
+        type[Workflow[RTExampleWorkflowData, BaseDynamicTaskData]]
+    ]
+
+    @classmethod
+    @preserve_task_registry()
+    def setUpTestData(cls) -> None:
+        """Add a sample Workflow to the test fixture."""
+        super().setUpTestData()
+
+        class RTExampleWorkflow(
+            SampleWorkflow[RTExampleWorkflowData, BaseDynamicTaskData]
+        ):
+            TASK_NAME = "example"
+
+        # [type-abstract]: https://github.com/python/mypy/issues/4717
+        cls.workflow = RTExampleWorkflow  # type: ignore
+
+    def test_validate_any(self) -> None:
+        self.workflow.validate_runtime_parameters(RuntimeParameter.ANY)
+
+    def test_validate_empty_dict(self) -> None:
+        self.workflow.validate_runtime_parameters({})
+
+    def test_validate_parameter_any(self) -> None:
+        self.workflow.validate_runtime_parameters(
+            {"dynamic": RuntimeParameter.ANY}
+        )
+
+    def test_validate_parameter_values(self) -> None:
+        self.workflow.validate_runtime_parameters({"dynamic": ["foo", "bar"]})
+
+    def test_validate_parameter_values_wrong_type(self) -> None:
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            r"dynamic is set to \[1\], not a list of valid values\.",
+        ):
+            self.workflow.validate_runtime_parameters({"dynamic": [1]})
+
+    def test_validate_parameter_single_value(self) -> None:
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            (
+                r"dynamic is set to a string \('foo'\), not a list of valid "
+                r"values\."
+            ),
+        ):
+            self.workflow.validate_runtime_parameters({"dynamic": "foo"})
+
+    def test_validate_unknown_parameter(self) -> None:
+        with self.assertRaisesRegex(
+            WorkflowValidationError,
+            (
+                r"unknown_parameter is not a task_data parameter for "
+                r"RTExampleWorkflow"
+            ),
+        ):
+            self.workflow.validate_runtime_parameters(
+                {"unknown_parameter": RuntimeParameter.ANY}
+            )

@@ -172,8 +172,8 @@ class CreateExperimentWorkspaceTests(TestCase):
             self.workflow_template_1.task_name,
         )
         self.assertEqual(
-            new_workflow_templates[0].task_data,
-            self.workflow_template_1.task_data,
+            new_workflow_templates[0].static_parameters,
+            self.workflow_template_1.static_parameters,
         )
         self.assertEqual(
             new_workflow_templates[0].priority,

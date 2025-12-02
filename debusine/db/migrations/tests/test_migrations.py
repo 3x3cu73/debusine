@@ -1117,3 +1117,58 @@ class MigrationTests(TestCase):
                 ),
             ],
         )
+
+    def test_add_runtime_parameters(self) -> None:
+        """Runtime parameters are generated on workflow templates."""
+        migrate_from = [
+            ("db", "0031_rename_more_arch_all_build_architecture_and_suite")
+        ]
+        migrate_to = [
+            ("db", "0034_workflow_template_configure_runtime_parameters")
+        ]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        OldWorkflowTemplate = old_apps.get_model("db", "WorkflowTemplate")
+
+        old_template = OldWorkflowTemplate.objects.create(
+            name="test",
+            workspace=workspace,
+            task_name="create_experiment_workspace",
+            task_data={
+                "public": True,
+                "workflow_template_names": ["upload-to-foo"],
+                "expiration_delay": 60,
+            },
+            priority=0,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkflowTemplate = new_apps.get_model("db", "WorkflowTemplate")
+
+        new_template = NewWorkflowTemplate.objects.get(pk=old_template.pk)
+        self.assertEqual(new_template.static_parameters, old_template.task_data)
+        self.assertEqual(
+            new_template.runtime_parameters,
+            {
+                "experiment_name": "any",
+                "owner_group": "any",
+                "task_configuration": "any",
+            },
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        new_old_template = OldWorkflowTemplate.objects.get(pk=old_template.pk)
+        self.assertEqual(new_old_template.task_data, old_template.task_data)

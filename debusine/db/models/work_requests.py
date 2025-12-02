@@ -67,6 +67,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import (
     LookupChildType,
+    RuntimeParameter,
+    RuntimeParameters,
     model_to_json_serializable_dict,
 )
 from debusine.db.context import context
@@ -369,7 +371,12 @@ class WorkflowTemplate(models.Model):
     task_name = models.CharField(
         max_length=100, verbose_name='Name of the Workflow orchestrator class'
     )
-    task_data = JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    static_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
+    runtime_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
     priority = models.IntegerField(
         default=0,
         help_text="Base priority for work requests created from this template",
@@ -381,29 +388,33 @@ class WorkflowTemplate(models.Model):
 
     def clean(self) -> None:
         """
-        Ensure that task_name and task data are valid.
+        Ensure that task_name, static & runtime parameters are valid.
 
         :raise ValidationError: for invalid data.
         """
         # Import here to prevent circular imports
         from debusine.server.workflows import Workflow, WorkflowValidationError
 
-        if not isinstance(self.task_data, dict):
+        if not isinstance(self.static_parameters, dict):
             raise ValidationError(
-                {"task_data": "task data must be a dictionary"}
+                {"static_parameters": "static parameters must be a dictionary"}
             )
 
-        # Instantiate the orchestrator and use it to validate task_data
+        # Instantiate the orchestrator and use it to validate static_parameters
         workflow_cls = Workflow.from_name(self.task_name)
-        try:
-            workflow_cls.validate_template_data(self.task_data)
-        except (
-            KeyError,
-            ValueError,
-            RuntimeError,
-            WorkflowValidationError,
-        ) as exc:
-            raise ValidationError({"task_data": str(exc)})
+        for parameter, validator in (
+            ("static_parameters", workflow_cls.validate_static_parameters),
+            ("runtime_parameters", workflow_cls.validate_runtime_parameters),
+        ):
+            try:
+                validator(getattr(self, parameter))
+            except (
+                KeyError,
+                ValueError,
+                RuntimeError,
+                WorkflowValidationError,
+            ) as exc:
+                raise ValidationError({parameter: str(exc)})
 
     @permission_check(
         "{user} cannot display {resource}",
@@ -876,6 +887,38 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         else:
             return task_data or {}
 
+    @staticmethod
+    def _enforce_runtime_parameters(
+        task_data: dict[str, Any], runtime_parameters: RuntimeParameters
+    ) -> None:
+        """Ensure that task_data fits within runtime_parameters."""
+        if runtime_parameters == RuntimeParameter.ANY:
+            return
+        assert isinstance(runtime_parameters, dict)
+        for key, value in task_data.items():
+            if key in runtime_parameters:
+                permitted = runtime_parameters.get(key)
+                if permitted == RuntimeParameter.ANY:
+                    continue
+                assert isinstance(permitted, list)
+                if value not in permitted:
+                    raise ValidationError(
+                        {
+                            "task_data": (
+                                f"runtime_parameters do not permit {key!r}: "
+                                f"{value!r}, only {permitted!r}"
+                            )
+                        }
+                    )
+            else:
+                raise ValidationError(
+                    {
+                        "task_data": (
+                            f"runtime_parameters do not permit {key!r}"
+                        ),
+                    }
+                )
+
     def create_signing(
         self,
         *,
@@ -1060,8 +1103,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         )
 
         # Merge user provided data into template data
-        task_data = self._serialize_task_data(data)
-        task_data.update(template.task_data)
+        task_data = template.static_parameters
+        user_data = self._serialize_task_data(data)
+        self._enforce_runtime_parameters(user_data, template.runtime_parameters)
+        task_data.update(user_data)
 
         # Build the WorkRequest
         work_request = self.create(

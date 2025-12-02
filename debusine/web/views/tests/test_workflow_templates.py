@@ -11,6 +11,7 @@
 
 from typing import ClassVar
 
+import yaml
 from rest_framework import status
 
 from debusine.db.models import WorkflowTemplate
@@ -34,7 +35,8 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
             "name-1",
             "noop",
             workspace=cls.scenario.workspace,
-            task_data={"succeeds": "True"},
+            static_parameters={"succeeds": "True"},
+            runtime_parameters={},
         )
 
     def test_permissions(self) -> None:
@@ -57,18 +59,36 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
         h1 = self.assertHasElement(tree, "//h1[1]")
         self.assertEqual(h1, f"Workflow template {self.template.name}")
 
-        div = self.assertHasElement(tree, '//div[@id="workflow-information"]')
-        self.assertTextContentEqual(
-            div.div,
-            f"{self.template.name} "
-            f"(type {self.template.task_name}, "
-            f"priority {self.template.priority})",
+        table = self.assertHasElement(
+            tree, '//table[@id="workflow-information"]'
         )
-        self.assertEqual(div.div.a, self.template.task_name)
+
+        name = self.assertHasElement(table, ".//tr[1]/td[1]")
+        self.assertTextContentEqual(name, self.template.name)
+
+        task_name = self.assertHasElement(table, ".//tr[2]/td[1]")
+        self.assertTextContentEqual(task_name, self.template.task_name)
+
+        self.assertEqual(task_name.a, self.template.task_name)
         self.assertEqual(
-            div.div.a.attrib["href"],
+            task_name.a.attrib["href"],
             f"https://freexian-team.pages.debian.net/debusine/"
             f"reference/workflows/specs/{self.template.task_name}.html",
+        )
+
+        priority = self.assertHasElement(table, ".//tr[3]/td[1]")
+        self.assertTextContentEqual(priority, str(self.template.priority))
+
+        static_parameters = self.assertHasElement(table, ".//tr[5]/td[1]")
+        self.assertEqual(
+            yaml.safe_load(self.get_node_text_normalized(static_parameters)),
+            self.template.static_parameters,
+        )
+
+        runtime_parameters = self.assertHasElement(table, ".//tr[7]/td[1]")
+        self.assertEqual(
+            yaml.safe_load(self.get_node_text_normalized(runtime_parameters)),
+            self.template.runtime_parameters,
         )
 
     def test_namespaced_by_workspace(self) -> None:
@@ -78,7 +98,7 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
             self.template.name,
             "noop",
             workspace=self.playground.create_workspace(name="another"),
-            task_data={"succeeds": "True"},
+            static_parameters={"succeeds": "True"},
         )
         response = self.client.get(self.template.get_absolute_url())
 

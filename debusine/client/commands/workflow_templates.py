@@ -13,7 +13,7 @@ import abc
 import argparse
 import logging
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 import rich
@@ -27,7 +27,11 @@ from debusine.client.commands.base import (
     RequiredInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
+from debusine.client.models import (
+    RuntimeParameters,
+    WorkflowTemplateData,
+    WorkflowTemplateDataNew,
+)
 from debusine.utils.input import YamlEditor
 
 log = logging.getLogger("debusine")
@@ -51,7 +55,8 @@ class WorkflowTemplateCommand(
         table.add_column("Name")
         table.add_column("Task name")
         table.add_column("Priority")
-        table.add_column("Task data")
+        table.add_column("Static parameters")
+        table.add_column("Runtime parameters")
         for instance in instances:
             url = self._url(instance)
             table.add_row(
@@ -60,8 +65,13 @@ class WorkflowTemplateCommand(
                 instance.task_name,
                 str(instance.priority),
                 (
-                    rich.json.JSON.from_data(instance.task_data)
-                    if instance.task_data
+                    rich.json.JSON.from_data(instance.static_parameters)
+                    if instance.static_parameters
+                    else None
+                ),
+                (
+                    rich.json.JSON.from_data(instance.runtime_parameters)
+                    if instance.runtime_parameters
                     else None
                 ),
             )
@@ -77,9 +87,52 @@ class WorkflowTemplateCommand(
         table.add_row("Task name:", instance.task_name)
         table.add_row("Priority:", str(instance.priority))
         table.add_row(
-            "Task data:", rich.json.JSON.from_data(instance.task_data)
+            "Static parameters:",
+            rich.json.JSON.from_data(instance.static_parameters),
+        )
+        table.add_row(
+            "Runtime parameters:",
+            rich.json.JSON.from_data(instance.runtime_parameters),
         )
         rich.print(table)
+
+    @classmethod
+    def _parse_input_data(
+        cls, input_data: dict[str, Any], optional: bool = False
+    ) -> tuple[dict[str, Any], RuntimeParameters]:
+        """
+        Extract static_parameters and runtime_parameters from input_data.
+
+        If optional is set, these values default to {}, otherwise they are both
+        required.
+        """
+        expected_keys = {"static_parameters", "runtime_parameters"}
+        found_keys = set(input_data.keys())
+        if optional:
+            if not found_keys <= expected_keys:
+                cls._fail(
+                    f"Error parsing input data: Expecting only 2 keys: "
+                    f"{sorted(expected_keys)}, found: {sorted(found_keys)}"
+                )
+        else:
+            if found_keys != expected_keys:
+                cls._fail(
+                    f"Error parsing input data: Expecting 2 keys: "
+                    f"{sorted(expected_keys)}, found: {sorted(found_keys)}"
+                )
+        static_parameters = input_data.get("static_parameters", {})
+        runtime_parameters = input_data.get("runtime_parameters", {})
+        if not isinstance(static_parameters, dict):
+            cls._fail(
+                f"Error: static_parameters must be a dictionary. "
+                f"It is: {type(static_parameters).__name__}"
+            )
+        if (data_type := type(runtime_parameters)) not in (dict, str):
+            cls._fail(
+                f"Error: runtime_parameters must be a dictionary or string. "
+                f"It is: {data_type.__name__}"
+            )
+        return (static_parameters, cast(RuntimeParameters, runtime_parameters))
 
 
 class InputBase(WorkflowTemplateCommand, abc.ABC):
@@ -128,10 +181,14 @@ class Create(
 
     def run(self) -> None:
         """Create the new workflow template and return the server response."""
+        static_parameters, runtime_parameters = self._parse_input_data(
+            self.input_data, optional=True
+        )
         workflow_template = WorkflowTemplateDataNew(
             name=self.args.template_name,
             task_name=self.args.task_name,
-            task_data=self.input_data,
+            static_parameters=static_parameters,
+            runtime_parameters=runtime_parameters,
             priority=self.new_priority or 0,
         )
         with self._api_call_or_fail():
@@ -193,7 +250,9 @@ class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
         if self.new_priority is not None:
             instance.priority = self.new_priority
         if self.input_data is not None:
-            instance.task_data = self.input_data
+            instance.static_parameters, instance.runtime_parameters = (
+                self._parse_input_data(self.input_data, optional=True)
+            )
         if (name := self.args.rename) is not None:
             instance.name = name
 
@@ -216,25 +275,32 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
             "name", type=str, default="_", help="workflow template name or id"
         )
 
-    def edit_task_data(self, instance: WorkflowTemplateData) -> bool:
+    def edit_parameters(self, instance: WorkflowTemplateData) -> bool:
         """
-        Edit the instance's task data in an editor.
+        Edit the instance's parameters in an editor.
 
         :returns: True if the task data was changed, False otherwise
         """
+        input_ = {
+            "static_parameters": instance.static_parameters,
+            "runtime_parameters": instance.runtime_parameters,
+        }
         editor: YamlEditor[dict[str, Any]] = YamlEditor(
-            instance.task_data,
+            input_,
             help_text=[
-                f"Here you can edit the task data of the {instance.name}"
+                f"Here you can edit the parameters of the {instance.name}"
                 f" workflow template in workspace {self.workspace}."
             ],
         )
 
         if not editor.edit():
             return False
-        if editor.value == instance.task_data:
+        if editor.value == input_:
             return False
-        instance.task_data = editor.value
+
+        instance.static_parameters, instance.runtime_parameters = (
+            self._parse_input_data(editor.value)
+        )
         return True
 
     def run(self) -> None:
@@ -244,7 +310,7 @@ class Edit(WorkflowTemplateCommand, group="workflow-template"):
                 self.workspace, self.args.name
             )
 
-        if self.edit_task_data(instance):
+        if self.edit_parameters(instance):
             with self._api_call_or_fail():
                 instance = self.debusine.workflow_template_update(
                     self.workspace, instance
