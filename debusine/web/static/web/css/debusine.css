@@ -1,3 +1,11 @@
+html {
+    /*
+    Make anchors visible when scrolling to them. E.g. when sending a link
+    to file with a line highlighted.
+    */
+    scroll-padding-top: 3rem;
+}
+
 :root[data-bs-theme=light] {
     --bs-tertiary-bg: rgb(238, 239, 240);
     --bs-tertiary-bg-rgb: 238, 239, 240;
