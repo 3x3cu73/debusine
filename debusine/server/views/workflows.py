@@ -26,62 +26,17 @@ from debusine.db.models.work_requests import WorkflowTemplateQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     CreateWorkflowRequestSerializer,
-    LegacyWorkflowTemplateSerializer,
     WorkRequestSerializer,
     WorkflowTemplateSerializer,
 )
 from debusine.server.views.base import (
     BaseAPIView,
     CanDisplayFilterBackend,
-    CreateAPIViewBase,
     GenericViewSetBase,
 )
 from debusine.server.views.rest import IsTokenUserAuthenticated
 
 logger = logging.getLogger(__name__)
-
-
-class WorkflowTemplateView(CreateAPIViewBase[WorkflowTemplate], BaseAPIView):
-    """
-    Return, create and delete workflow templates.
-
-    This is a legacy view for compatibility with debusine clients up to and
-    including the trixie version
-    """
-
-    permission_classes = [IsTokenUserAuthenticated]
-    serializer_class = LegacyWorkflowTemplateSerializer
-    filter_backends = [CanDisplayFilterBackend]
-    parser_classes = [JSONParser]
-    pagination_class = None
-
-    def _check_permissions(
-        self, serializer: BaseSerializer[WorkflowTemplate]
-    ) -> None:
-        """Only users with appropriate permissions may set priorities."""
-        priority = serializer.validated_data.get("priority")
-        if priority is not None and priority > 0:
-            token = self.request.auth
-            # TODO: This should be replaced by self.enforce with some
-            # appropriate debusine permission.
-            if (
-                token is None
-                or token.user is None
-                or not token.user.has_perm("db.manage_workrequest_priorities")
-            ):
-                raise DRFPermissionDenied(
-                    "You are not permitted to set positive priorities"
-                )
-
-    def perform_create(
-        self, serializer: BaseSerializer[WorkflowTemplate]
-    ) -> None:
-        """Create a workflow template."""
-        workspace = serializer.validated_data["workspace"]
-        self.set_current_workspace(workspace)
-        self.enforce(workspace.can_configure)
-        self._check_permissions(serializer)
-        super().perform_create(serializer)
 
 
 class WorkflowTemplateViewSet(

@@ -756,48 +756,6 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
     )
 
 
-class LegacyWorkflowTemplateSerializer(
-    DebusineSerializerMixin[WorkflowTemplate],
-    serializers.ModelSerializer[WorkflowTemplate],
-):
-    """Serializer for workflow templates."""
-
-    validation_error_title = "Cannot deserialize workflow template"
-
-    media_type = "application/json"
-
-    url = serializers.URLField(source="get_absolute_url", read_only=True)
-    scope = serializers.CharField(source="workspace.scope.name", read_only=True)
-    workspace = WorkspaceInCurrentScopeField(slug_field="name")
-
-    class Meta:
-        model = WorkflowTemplate
-        fields = [
-            "id",
-            "url",
-            "name",
-            "scope",
-            "workspace",
-            "task_name",
-            "task_data",
-            "priority",
-        ]
-
-    def validate_task_name(self, value: str) -> str:
-        """
-        Ensure that task_name is valid.
-
-        We don't currently validate task_data, since a template's task data
-        is allowed to be incomplete.
-        """
-        try:
-            Workflow.from_name(value)
-        except ValueError as exc:
-            raise serializers.ValidationError({"task_name": str(exc)})
-
-        return value
-
-
 class WorkflowTemplateSerializer(
     LinksSerializerMixin[WorkflowTemplate],
     DebusineSerializerMixin[WorkflowTemplate],

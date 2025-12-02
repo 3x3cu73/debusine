@@ -18,7 +18,7 @@ from debusine.server.views.artifacts import (
     UploadFileView,
 )
 from debusine.server.views.assets import AssetPermissionCheckView, AssetView
-from debusine.server.views.base import Whoami
+from debusine.server.views.base import SupersededAPIView, Whoami
 from debusine.server.views.collections import (
     CollectionViewSet,
     TaskConfigurationCollectionView,
@@ -42,7 +42,6 @@ from debusine.server.views.workers import (
     UpdateWorkerDynamicMetadataView,
 )
 from debusine.server.views.workflows import (
-    WorkflowTemplateView,
     WorkflowTemplateViewSet,
     WorkflowView,
 )
@@ -175,7 +174,11 @@ urlpatterns_1_0: list[URLPattern | URLResolver] = [
     # Deprecated: use the workflow-template viewset instead
     path(
         "workflow-template/",
-        WorkflowTemplateView.as_view(),
+        SupersededAPIView.as_view(),
+        {
+            "new_endpoint": "/1.0/workflow-template/<workspace>/",
+            "client_version": "0.13.0",
+        },
         name="workflow-templates",
     ),
 ]

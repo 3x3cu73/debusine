@@ -14,7 +14,6 @@ import datetime as dt
 from typing import Any, ClassVar
 from unittest import mock
 
-from django.conf import settings
 from django.db import transaction
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
@@ -37,7 +36,6 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     Workspace,
-    default_workspace,
 )
 from debusine.db.playground import scenarios
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -47,7 +45,6 @@ from debusine.server.serializers import (
     AssetSerializer,
     CollectionSerializer,
     FileSerializer,
-    LegacyWorkflowTemplateSerializer,
     LookupMultipleSerializer,
     LookupSingleSerializer,
     WorkRequestCompletedSerializer,
@@ -822,71 +819,6 @@ class LookupMultipleSerializerTests(TestCase):
                     serializer.validated_data["expect_type"],
                     validated_expect_type,
                 )
-
-
-class LegacyWorkflowTemplateSerializerTests(TestCase):
-    """Tests for LegacyWorkflowTemplateSerializer."""
-
-    def test_valid_data(self) -> None:
-        """Test valid data."""
-        context.set_scope(self.playground.get_default_scope())
-        data = {
-            "name": "wt",
-            "workspace": settings.DEBUSINE_DEFAULT_WORKSPACE,
-            "task_name": "noop",
-        }
-
-        serializer = LegacyWorkflowTemplateSerializer(data=data)
-
-        self.assertTrue(serializer.is_valid())
-        self.assertEqual(
-            serializer.validated_data,
-            {**data, "workspace": default_workspace()},
-        )
-
-    def test_invalid_task_name(self) -> None:
-        """The serializer rejects an invalid task name."""
-        context.set_scope(self.playground.get_default_scope())
-        data = {
-            "name": "wt",
-            "workspace": settings.DEBUSINE_DEFAULT_WORKSPACE,
-            "task_name": "nonexistent",
-        }
-
-        serializer = LegacyWorkflowTemplateSerializer(data=data)
-
-        self.assertFalse(serializer.is_valid())
-
-    def test_workspace_name_resolved_in_current_scope(self) -> None:
-        """The given workspace name is resolved in the current scope."""
-        scope1 = self.playground.get_or_create_scope("scope1")
-        scope2 = self.playground.get_or_create_scope("scope2")
-        scope3 = self.playground.get_or_create_scope("scope3")
-        workspace1 = self.playground.create_workspace(
-            scope=scope1, name="common-name", public=True
-        )
-        workspace2 = self.playground.create_workspace(
-            scope=scope2, name="common-name", public=True
-        )
-        data = {
-            "name": "wt",
-            "workspace": "common-name",
-            "task_name": "noop",
-        }
-
-        for workspace in (workspace1, workspace2):
-            with context.local():
-                context.set_scope(workspace.scope)
-                serializer = LegacyWorkflowTemplateSerializer(data=data)
-                self.assertTrue(serializer.is_valid())
-                self.assertEqual(
-                    serializer.validated_data["workspace"], workspace
-                )
-
-        with context.local():
-            context.set_scope(scope3)
-            serializer = LegacyWorkflowTemplateSerializer(data=data)
-            self.assertFalse(serializer.is_valid())
 
 
 class WorkflowTemplateSerializerTests(TestCase):
