@@ -1,3 +1,16 @@
+debusine (0.14.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Requires Python 3.13 (>= trixie)
+    - Introduced breadcrumbs in the UI design.
+    - Workflow Template creation now accept static_parameters and
+      runtime_parameters during creation and editing. They can no longer be
+      created with pre-0.14.0 clients.
+    - debian_pipeline: If suite is set, automatically use it during builds and
+      tests.
+
+ -- Stefano Rivera <stefanor@debian.org>  Wed, 03 Dec 2025 09:24:00 -0400
+
 debusine (0.13.1) unstable; urgency=medium
 
   * Minor update to resolve autopkgtest failures in Debian.
