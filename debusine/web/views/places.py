@@ -26,7 +26,7 @@ class PlaceType(StrEnum):
     """Supported place types."""
 
     INDEX = "index"
-    DETAIL = "detail"
+    RESOURCE = "resource"
     CONTAINER = "container"
 
 
@@ -117,7 +117,10 @@ class Place(abc.ABC):
     @abc.abstractmethod
     def as_page_title(self) -> str:
         """Render as a page title."""
-        return SafeString()
+
+    @abc.abstractmethod
+    def as_breadcrumbs(self) -> str:
+        """Render as breadcrumbs leading to this Place."""
 
     def as_button(self) -> str:
         """Render as a button."""
@@ -165,8 +168,8 @@ class IndexPlace(PlaceWithoutPageTitle):
     def get_type(self) -> PlaceType:
         return PlaceType.INDEX
 
+    @override
     def as_breadcrumbs(self) -> str:
-        """Render as breadcrumbs leading to this Place."""
         if self.parent:
             parent = self.parent.as_breadcrumb_parent()
         else:
@@ -221,10 +224,6 @@ class BreadcrumbPlace(Place, abc.ABC):
             breadcrumb=self.breadcrumb,
         )
 
-    @abc.abstractmethod
-    def as_breadcrumbs(self) -> str:
-        """Render as breadcrumbs leading to this Place."""
-
 
 class ResourcePlaceKwargs(BreadcrumbPlaceKwargs):
     """Argument typing for ResourcePlace constructor."""
@@ -237,7 +236,7 @@ class ResourcePlace(BreadcrumbPlace, PlaceWithPageTitle):
 
     @override
     def get_type(self) -> PlaceType:
-        return PlaceType.DETAIL
+        return PlaceType.RESOURCE
 
     @override
     def as_breadcrumbs(self) -> str:

@@ -11,9 +11,11 @@
 
 from functools import cached_property
 
+from django.core.exceptions import ImproperlyConfigured
+
 from debusine.db.context import context
 from debusine.db.models import Group, User
-from debusine.web.views.places import BreadcrumbPlace, ResourcePlace
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
 
@@ -44,17 +46,16 @@ class GroupUI(UI[Group]):
     @cached_property
     def place(self) -> ResourcePlace:
         """Return a place to show this group."""
-        parent: BreadcrumbPlace = (
-            context.require_scope().ui(self.request).place_group_list
-        )
-        user = context.require_user()
-        if user.is_authenticated:
-            parent = context.require_scope().ui(self.request).place_group_list
-        else:
-            parent = context.require_scope().ui(self.request).place
+        user = context.user
+        if user is None or not user.is_authenticated:
+            raise ImproperlyConfigured(
+                "GroupUI.place invoked without a current user"
+            )
+
+        scope_ui = context.require_scope().ui(self.request)
         return ResourcePlace(
             title=f"Group {self.instance}",
             breadcrumb=self.instance.name,
             url=self.instance.get_absolute_url(),
-            parent=parent,
+            parent=scope_ui.place_group_list,
         )

@@ -9,12 +9,16 @@
 
 """Tests the scopes UI helper."""
 
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory
 from django.urls import reverse
 
+from debusine.db.context import context
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.icons import Icons
+from debusine.web.views.places import ContainerPlace
 from debusine.web.views.ui.scopes import ScopePlace, ScopeUI
 
 
@@ -49,6 +53,35 @@ class ScopeUITests(TestCase):
         self.assertEqual(place.icon, "icon.png")
         self.assertIsNone(place.parent)
         self.assertEqual(place.breadcrumb, self.scenario.scope.name)
+
+    def test_place_group_list(self) -> None:
+        place = self.ui().place_group_list
+        self.assertIsInstance(place, ContainerPlace)
+        self.assertEqual(
+            place.title, "Group list for playground in scope debusine"
+        )
+        self.assertEqual(
+            place.description,
+            f"Groups in scope debusine accessible by {self.scenario.user}",
+        )
+        self.assertEqual(
+            place.url, reverse("user:groups", kwargs={"username": "playground"})
+        )
+        self.assertIsNone(place.icon)
+        self.assertEqual(place.breadcrumb, "groups")
+        assert place.parent is not None
+        self.assertEqual(place.parent.url, reverse("scopes:detail"))
+
+    @context.local()
+    def test_place_group_list_unauthenticated(self) -> None:
+        context.reset()
+        context.set_scope(self.scenario.scope)
+        context.set_user(AnonymousUser())
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            "ScopeUI.place_group_list invoked without a current user",
+        ):
+            self.ui().place_group_list
 
 
 class ScopePlaceTests(TestCase):

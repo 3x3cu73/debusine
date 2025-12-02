@@ -35,7 +35,7 @@ from debusine.web.views.collections import (
     CollectionItemDetailView,
     CollectionListView,
 )
-from debusine.web.views.places import IndexPlace
+from debusine.web.views.places import ContainerPlace
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -87,7 +87,7 @@ class CollectionListViewTests(CollectionViewsTestsBase):
         view = CollectionListView()
         view.request = RequestFactory().get("/")
         place = view.get_place()
-        self.assertIsInstance(place, IndexPlace)
+        self.assertIsInstance(place, ContainerPlace)
         self.assertEqual(place.title, "Collections")
         self.assertEqual(
             place.url,

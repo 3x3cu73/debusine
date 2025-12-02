@@ -19,6 +19,7 @@ from debusine.web.views.places import (
     ContainerPlace,
     IndexPlace,
     Place,
+    PlaceType,
     ResourcePlace,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -57,13 +58,13 @@ class PlaceTestBase(ViewTestMixin, TestCase, Generic[P]):
     def assertNoTooltip(
         self, element: lxml.objectify.ObjectifiedElement
     ) -> None:
-        """Ensure the element contains the given icon."""
+        """Ensure the element does not contain tooltips."""
         self.assertIsNone(element.get("title"))
 
     def assertHasTooltip(
         self, element: lxml.objectify.ObjectifiedElement, value: str
     ) -> None:
-        """Ensure the element contains the given icon."""
+        """Ensure the element contains the given tooltip."""
         self.assertEqual(element.get("title"), value)
 
     def make_place(self, **kwargs: Any) -> P:
@@ -106,6 +107,16 @@ class PlaceTestBase(ViewTestMixin, TestCase, Generic[P]):
         tree = self.assertHTMLValid(place.as_head_title())
         title = self.assertHasElement(tree, "//title")
         self.assertTextContentEqual(title, self.DEFAULT_TITLE)
+        self.assertNoIcon(title)
+        self.assertNoTooltip(title)
+
+    def test_as_head_title_with_parent(self) -> None:
+        place = self.make_place(
+            parent=ResourcePlace(title="t", url="u", breadcrumb="parent")
+        )
+        tree = self.assertHTMLValid(place.as_head_title())
+        title = self.assertHasElement(tree, "//title")
+        self.assertTextContentEqual(title, f"parent - {self.DEFAULT_TITLE}")
         self.assertNoIcon(title)
         self.assertNoTooltip(title)
 
@@ -193,26 +204,106 @@ class BreadcrumbPlaceTestBase(PlaceTestBase[BP]):
         return super().make_place(**kwargs)
 
 
-class TestIndexPlace(NoPageTitleMixin[IndexPlace], PlaceTestBase[IndexPlace]):
+class IndexPlaceTests(NoPageTitleMixin[IndexPlace], PlaceTestBase[IndexPlace]):
     """Tests for the :py:class:`IndexPlace` class."""
 
     place_class = IndexPlace
 
+    def test_get_type(self) -> None:
+        place = self.make_place()
+        self.assertEqual(place.get_type(), PlaceType.INDEX)
 
-class TestResourcePlace(
+    def test_breadcrumb_no_parent(self) -> None:
+        place = self.make_place()
+        tree = self.assertHTMLValid(place.as_breadcrumbs())
+        self.assertEqual([el.tag for el in tree.body.getchildren()], ["h1"])
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, self.DEFAULT_TITLE)
+        self.assertNoIcon(h1)
+        self.assertNoTooltip(h1)
+
+    def test_breadcrumb_parent(self) -> None:
+        place = self.make_place(
+            parent=ResourcePlace(title="t", url="u", breadcrumb="parent")
+        )
+        tree = self.assertHTMLValid(place.as_breadcrumbs())
+        self.assertEqual(
+            [el.tag for el in tree.body.getchildren()], ["a", "span", "h1"]
+        )
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, self.DEFAULT_TITLE)
+        self.assertNoIcon(h1)
+        self.assertNoTooltip(h1)
+
+
+class ResourcePlaceTests(
     PageTitleMixin[ResourcePlace], BreadcrumbPlaceTestBase[ResourcePlace]
 ):
     """Tests for the :py:class:`ResourcePlace` class."""
 
     place_class = ResourcePlace
 
+    def test_get_type(self) -> None:
+        place = self.make_place()
+        self.assertEqual(place.get_type(), PlaceType.RESOURCE)
 
-class TestContainerPlace(
+    def test_breadcrumb_no_parent(self) -> None:
+        place = self.make_place()
+        tree = self.assertHTMLValid(place.as_breadcrumbs())
+        self.assertEqual([el.tag for el in tree.body.getchildren()], ["span"])
+        span = self.assertHasElement(tree, "//span")
+        self.assertTextContentEqual(span, self.DEFAULT_BREADCRUMB)
+        self.assertNoIcon(span)
+        self.assertHasTooltip(span, self.DEFAULT_DESCRIPTION)
+
+    def test_breadcrumb_parent(self) -> None:
+        place = self.make_place(
+            parent=ResourcePlace(title="t", url="u", breadcrumb="parent")
+        )
+        tree = self.assertHTMLValid(place.as_breadcrumbs())
+        self.assertEqual(
+            [el.tag for el in tree.body.getchildren()],
+            ["a", "span", "span"],
+        )
+        span = tree.body.span[-1]
+        self.assertTextContentEqual(span, self.DEFAULT_BREADCRUMB)
+        self.assertNoIcon(span)
+        self.assertHasTooltip(span, self.DEFAULT_DESCRIPTION)
+
+
+class ContainerPlaceTests(
     NoPageTitleMixin[ContainerPlace], BreadcrumbPlaceTestBase[ContainerPlace]
 ):
     """Tests for the :py:class:`ContainerPlace` class."""
 
     place_class = ContainerPlace
+
+    def test_get_type(self) -> None:
+        place = self.make_place()
+        self.assertEqual(place.get_type(), PlaceType.CONTAINER)
+
+    def test_breadcrumb_no_parent(self) -> None:
+        place = self.make_place()
+        tree = self.assertHTMLValid(place.as_breadcrumbs())
+        self.assertEqual([el.tag for el in tree.body.getchildren()], ["span"])
+        span = self.assertHasElement(tree, "//span")
+        self.assertTextContentEqual(span, self.DEFAULT_TITLE)
+        self.assertNoIcon(span)
+        self.assertHasTooltip(span, self.DEFAULT_DESCRIPTION)
+
+    def test_breadcrumb_parent(self) -> None:
+        place = self.make_place(
+            parent=ResourcePlace(title="t", url="u", breadcrumb="parent")
+        )
+        tree = self.assertHTMLValid(place.as_breadcrumbs())
+        self.assertEqual(
+            [el.tag for el in tree.body.getchildren()],
+            ["a", "span", "span"],
+        )
+        span = tree.body.span[-1]
+        self.assertTextContentEqual(span, self.DEFAULT_TITLE)
+        self.assertNoIcon(span)
+        self.assertHasTooltip(span, self.DEFAULT_DESCRIPTION)
 
 
 del BreadcrumbPlaceTestBase

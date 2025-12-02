@@ -11,6 +11,7 @@
 
 from functools import cached_property
 
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse
 from django.utils.html import format_html
 
@@ -85,7 +86,11 @@ class ScopeUI(UI[Scope]):
         """Return a place for the current user group in this scope."""
         from debusine.server.scopes import urlconf_scope
 
-        user = context.require_user()
+        user = context.user
+        if user is None or not user.is_authenticated:
+            raise ImproperlyConfigured(
+                "ScopeUI.place_group_list invoked without a current user"
+            )
 
         with urlconf_scope(self.instance.name):
             url = reverse(
@@ -98,6 +103,6 @@ class ScopeUI(UI[Scope]):
             breadcrumb="groups",
             url=url,
             description=f"Groups in scope {self.instance.name}"
-            " accessible by {context.user}",
+            f" accessible by {context.user}",
             parent=self.instance.ui(self.request).place,
         )
