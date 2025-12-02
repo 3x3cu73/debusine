@@ -11,6 +11,13 @@ Release history
 debusine 0.14.0 (2025-12-03)
 ----------------------------
 
+The 0.14.x series requires Python >= 3.13 (available in Debian 13 "Trixie").
+
+The database migration to 0.14.0 will update many work requests'
+configuration, potentially breaking in-progress workflows.
+We recommend letting all currently executing workflows complete before
+upgrading to 0.14.0.
+
 Server
 ~~~~~~
 
