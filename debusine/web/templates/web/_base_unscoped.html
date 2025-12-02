@@ -163,9 +163,7 @@
                 </noscript>
             {% endif %}
             {% block main-layout %}
-                {% block pagetitle %}
-                    {% if place.get_type == "detail" %}{{ place.as_page_title }}{% endif %}
-                {% endblock %}
+                {% block pagetitle %}{{ place.as_page_title }}{% endblock %}
                 {% block content %}{% endblock %}
             {% endblock %}
         </div>

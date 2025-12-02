@@ -12,6 +12,7 @@
 from typing import ClassVar
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory
 from django.urls import reverse
 
@@ -45,13 +46,10 @@ class GroupUITests(TestCase):
     def test_place_unauthenticated(self) -> None:
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
-        place = self.get_helper(self.group).place
-        assert isinstance(place, ResourcePlace)
-        self.assertEqual(place.title, f"Group {self.group}")
-        self.assertEqual(place.breadcrumb, self.group.name)
-        self.assertEqual(place.url, self.group.get_absolute_url())
-        assert place.parent is not None
-        self.assertEqual(place.parent.url, reverse("scopes:detail"))
+        with self.assertRaisesRegex(
+            ImproperlyConfigured, "GroupUI.place invoked without a current user"
+        ):
+            self.get_helper(self.group).place
 
     def test_place_authenticated(self) -> None:
         self.scenario.set_current()
@@ -60,9 +58,13 @@ class GroupUITests(TestCase):
         self.assertEqual(place.title, f"Group {self.group}")
         self.assertEqual(place.breadcrumb, self.group.name)
         self.assertEqual(place.url, self.group.get_absolute_url())
+
         assert place.parent is not None
         self.assertEqual(
-            place.parent.url, self.scenario.user.get_absolute_url()
+            place.parent.url,
+            reverse(
+                "user:groups", kwargs={"username": self.scenario.user.username}
+            ),
         )
         assert place.parent.parent is not None
         self.assertEqual(place.parent.parent.url, reverse("scopes:detail"))

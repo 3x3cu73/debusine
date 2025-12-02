@@ -16,7 +16,12 @@ from django.urls import reverse
 from debusine.db.context import context
 from debusine.db.models import Workspace
 from debusine.web.icons import Icons
-from debusine.web.views.places import IndexPlace, Place, ResourcePlace
+from debusine.web.views.places import (
+    ContainerPlace,
+    IndexPlace,
+    Place,
+    ResourcePlace,
+)
 from debusine.web.views.ui.base import UI
 
 
@@ -90,7 +95,7 @@ class WorkspaceUI(UI[Workspace]):
         )
 
     @cached_property
-    def place_workflow_list(self) -> Place:
+    def place_workflow_list(self) -> ContainerPlace:
         """Return a place to list this workspace's workflows."""
         from debusine.server.scopes import urlconf_scope
 
@@ -102,15 +107,16 @@ class WorkspaceUI(UI[Workspace]):
 
         parent = self.place
         assert parent.description is not None
-        return IndexPlace(
+        return ContainerPlace(
             title="Workflow list",
             url=url,
+            breadcrumb="workflows",
             description=parent.description + " workflow list",
             parent=parent,
         )
 
     @cached_property
-    def place_collection_list(self) -> Place:
+    def place_collection_list(self) -> ContainerPlace:
         """Return a place to list this workspace's collections."""
         from debusine.server.scopes import urlconf_scope
 
@@ -122,11 +128,12 @@ class WorkspaceUI(UI[Workspace]):
 
         parent = self.place
         assert parent.description is not None
-        place = IndexPlace(
+        place = ContainerPlace(
             title="Collections",
             url=url,
             description=parent.description + " collection list",
             parent=parent,
+            breadcrumb="collections",
         )
         return place
 

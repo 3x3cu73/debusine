@@ -12,6 +12,7 @@
 from collections import defaultdict
 from functools import cached_property
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, WorkflowTemplate, work_requests
 from debusine.web.helps import DOCS_BASE_URL
 from debusine.web.icons import Icons
@@ -63,6 +64,10 @@ class WorkRequestUI(UI[WorkRequest]):
         )
         if self.instance.parent is not None:
             place.parent = self.instance.parent.ui(self.request).place
+        elif self.instance.task_type == TaskTypes.WORKFLOW:
+            place.parent = self.instance.workspace.ui(
+                self.request
+            ).place_workflow_list
         else:
             place.parent = self.instance.workspace.ui(self.request).place
         return place
