@@ -4,4 +4,3 @@ Introduced breadcrumbs in the UI design.
 * Breadcrumbs remain visible while scrolling
 * Scope has been moved from the navbar to the breadcrumbs
 * Moved "Work requests" link from the navbar to the plumbing menu
-
