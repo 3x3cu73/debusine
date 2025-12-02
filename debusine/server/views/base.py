@@ -24,7 +24,7 @@ from typing import (
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, QuerySet
-from django.http import Http404
+from django.http import Http404, HttpRequest, HttpResponseBase
 from rest_framework import status, viewsets
 from rest_framework.filters import BaseFilterBackend
 from rest_framework.generics import (
@@ -50,6 +50,7 @@ from debusine.server.exceptions import (
     DebusineAPIException,
     raise_workspace_not_found,
 )
+from debusine.server.views.rest import ProblemResponse
 
 if TYPE_CHECKING:
     from rest_framework.permissions import _PermissionClass
@@ -230,3 +231,50 @@ class Whoami(BaseAPIView):
                 "worker_token": bool(context.worker_token),
             }
         )
+
+
+class SupersededAPIView(APIView):
+    """
+    Simple view that replaces a removed API endpoint.
+
+    To use it, mount it in a URL conf with optional hints for the replacement::
+
+        path(
+            "superseded-endpoint/",
+            SupersededAPIView.as_view(),
+            {"new_endpoint": "/1.0/new-endpoint/", "client_version": "1.0"},
+        )
+    """
+
+    def dispatch(
+        self,
+        request: HttpRequest,
+        *args: Any,
+        new_endpoint: str | None = None,
+        client_version: str | None = None,
+        **kwargs: Any,
+    ) -> HttpResponseBase:
+        """Configure the instance and dispatch a respnose."""
+        self.new_endpoint = new_endpoint
+        self.client_version = client_version
+
+        if request.method in ("GET", "POST", "PATCH", "DELETE"):
+            return self.error_response(new_endpoint, client_version)
+        return super().dispatch(request, *args, **kwargs)
+
+    def error_response(
+        self, new_endpoint: str | None = None, client_version: str | None = None
+    ) -> HttpResponseBase:
+        """Return the view's superseded error."""
+        detail = "This endpoint is no longer supported."
+        if new_endpoint:
+            detail += f" It has been replaced by {new_endpoint}"
+            if client_version:
+                detail += (
+                    f", which is supported by debusine-client (>= "
+                    f"{client_version}). "
+                    f"Please upgrade your client"
+                )
+            detail += "."
+
+        return ProblemResponse(title="Superseded API Endpoint", detail=detail)

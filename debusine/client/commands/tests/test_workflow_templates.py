@@ -9,7 +9,6 @@
 
 """Tests for the debusine Cli WorkflowTemplate commands."""
 
-import abc
 from collections.abc import Callable
 from functools import partial
 from typing import Any
@@ -116,22 +115,14 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         self.assertEqual(rows[3], ("Priority:", "42"))
 
 
-class CreateTestsBase(BaseCliTests, abc.ABC):
-    """Base tests for the CLI workflow_template create commands."""
+class CreateTests(BaseCliTests):
+    """Tests for the CLI :py:class:`workflow_template.Create` class."""
 
-    base_command: list[str]
-
-    @abc.abstractmethod
-    def assertStdoutYaml(
-        self, workspace: str, stdout: str, result: WorkflowTemplateData
-    ) -> None:
-        """Ensure the program stdout matches the given result."""
-
-    @abc.abstractmethod
     def command(
         self, task_name: str, template_name: str, *args: str
     ) -> list[str]:
         """Build a command line."""
+        return ["workflow-template", "create", task_name, template_name, *args]
 
     def assert_create_success(
         self,
@@ -161,6 +152,16 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
         create.assert_called_with(workspace, data)
         self.assertEqual(stderr, "")
         self.assertStdoutYaml(workspace, stdout, result)
+
+    def assertStdoutYaml(
+        self,
+        workspace: str,  # noqa: U100
+        stdout: str,
+        result: WorkflowTemplateData,
+    ) -> None:
+        """Ensure the program stdout matches the given result."""
+        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
+        self.assertEqual(actual, result)
 
     def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
@@ -264,56 +265,6 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
 
                 self.assertRegex(stderr, "^Error parsing YAML:")
                 self.assertRegex(stderr, "Fix the YAML data\n$")
-
-
-class CreateTests(CreateTestsBase):
-    """Tests for the CLI :py:class:`workflow_template.Create` class."""
-
-    def assertStdoutYaml(
-        self,
-        workspace: str,  # noqa: U100
-        stdout: str,
-        result: WorkflowTemplateData,
-    ) -> None:
-        """Ensure the program stdout matches the given result."""
-        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
-        self.assertEqual(actual, result)
-
-    def command(
-        self, task_name: str, template_name: str, *args: str
-    ) -> list[str]:
-        """Build a command line."""
-        return ["workflow-template", "create", task_name, template_name, *args]
-
-
-class LegacyCreateTests(CreateTestsBase):
-    """Tests for the CLI :py:class:`workflow_template.LegacyCreate` class."""
-
-    def assertStdoutYaml(
-        self, workspace: str, stdout: str, result: WorkflowTemplateData
-    ) -> None:
-        """Ensure the program stdout matches the given result."""
-        url = (
-            f"https://debusine.debian.org/debian/{workspace}/"
-            f"workflow-template/{result.name}/"
-        )
-        self.assertEqual(
-            yaml.safe_load(stdout),
-            {
-                "workflow_template_id": result.id,
-                "result": "success",
-                "message": f"Workflow template registered: {url}",
-            },
-        )
-
-    def command(
-        self, task_name: str, template_name: str, *args: str
-    ) -> list[str]:
-        """Build a command line."""
-        return ["create-workflow-template", template_name, task_name, *args]
-
-
-del CreateTestsBase
 
 
 class ListTests(BaseCliTests):

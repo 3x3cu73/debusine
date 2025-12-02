@@ -33,7 +33,6 @@ from debusine.client.models import (
     RemoteArtifact,
     StrictBaseModel,
     WorkRequestResponse,
-    WorkflowTemplateResponse,
 )
 from debusine.tasks import BaseTask
 
@@ -174,33 +173,6 @@ def create_work_request_response(
     )
 
     return WorkRequestResponse(**defaults)
-
-
-def create_workflow_template_response(
-    base_url: str = "https://example.com/",
-    scope: str = "debusine",
-    **kwargs: Any,
-) -> WorkflowTemplateResponse:
-    """Return a WorkflowTemplateResponse. Use defaults for certain fields."""
-    defaults: dict[str, Any] = {
-        "id": 11,
-        "name": "noop",
-        "task_name": "noop",
-        "task_data": {},
-        "priority": 0,
-        "workspace": "Testing",
-    }
-    defaults.update(kwargs)
-    defaults.setdefault(
-        "url",
-        urljoin(
-            base_url,
-            f"{quote(scope)}/{quote(defaults['workspace'])}/"
-            f"workflow-template/{quote(defaults['name'])}/",
-        ),
-    )
-
-    return WorkflowTemplateResponse(**defaults)
 
 
 def create_listing_response(

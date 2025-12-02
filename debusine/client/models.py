@@ -125,28 +125,6 @@ class OnWorkRequestCompleted(ServerObject):
     result: str
 
 
-class WorkflowTemplateRequest(StrictBaseModel):
-    """Client sends a WorkflowTemplate to the server."""
-
-    name: str
-    task_name: str
-    workspace: str | None = None
-    task_data: dict[str, Any]
-    priority: int
-
-
-class WorkflowTemplateResponse(ServerObject):
-    """Server returns a WorkflowTemplate to the server."""
-
-    id: int
-    url: str
-    name: str
-    task_name: str
-    workspace: str
-    task_data: dict[str, Any]
-    priority: int
-
-
 class WorkflowTemplateDataNew(StrictBaseModel):
     """Data for a WorkflowTemplate to be created."""
 
