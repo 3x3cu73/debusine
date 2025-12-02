@@ -1,1 +1,0 @@
-Rename ``host_architecture`` to ``build_architecture`` in several tasks.

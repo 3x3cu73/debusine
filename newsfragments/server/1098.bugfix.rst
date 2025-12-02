@@ -1,1 +1,0 @@
-Fix django-prometheus metrics following our switch to gunicorn.

@@ -1,1 +1,0 @@
-``extra_repositories`` has an additional format for referring to Debusine repositories.
