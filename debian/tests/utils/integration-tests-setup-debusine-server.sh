@@ -48,6 +48,9 @@ cp /etc/ssl/certs/ssl-cert-snakeoil.pem \
 	"/usr/local/share/ca-certificates/$canonical_hostname.crt"
 update-ca-certificates
 
+# Limit the memory usage on multi-core machines
+echo "workers = 2" >> /etc/debusine/server/gunicorn.conf.py
+
 systemctl reset-failed debusine-server-migrate
 systemctl restart debusine-server-migrate
 systemctl restart debusine-server
