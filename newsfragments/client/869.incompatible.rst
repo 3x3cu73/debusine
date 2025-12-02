@@ -1,0 +1,1 @@
+Removed the deprecated ``create-workflow-template`` command. Use ``workflow-template create`` instead.

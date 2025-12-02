@@ -105,49 +105,11 @@ class InputBase(WorkflowTemplateCommand, abc.ABC):
         self.new_priority = self.args.priority
 
 
-class CreateBase(RequiredInputDataCommand, InputBase, abc.ABC):
-    """Base for both workflow template creation commands."""
-
-    def create_new(self) -> WorkflowTemplateData:
-        """Create the new workflow template and return the server response."""
-        workflow_template = WorkflowTemplateDataNew(
-            name=self.args.template_name,
-            task_name=self.args.task_name,
-            task_data=self.input_data,
-            priority=self.new_priority or 0,
-        )
-        with self._api_call_or_fail():
-            return self.debusine.workflow_template_create(
-                self.workspace, workflow_template
-            )
-
-
-class Create(CreateBase, WorkflowTemplateCommand, group="workflow-template"):
-    """Create a workflow template."""
-
-    @classmethod
-    def configure(cls, parser: argparse.ArgumentParser) -> None:
-        """Configure the ArgumentParser for this subcommand."""
-        super().configure(parser)
-        parser.add_argument(
-            "task_name",
-            type=str,
-            help="Name of the workflow task that the template will use",
-        )
-        parser.add_argument(
-            "template_name", type=str, help="Name of the new workflow template"
-        )
-
-    def run(self) -> None:
-        """Run the command."""
-        created = self.create_new()
-        self.show(created)
-
-
-class LegacyCreate(
-    CreateBase,
-    name="create-workflow-template",
-    deprecated="see `workflow-template create`",
+class Create(
+    RequiredInputDataCommand,
+    InputBase,
+    WorkflowTemplateCommand,
+    group="workflow-template",
 ):
     """Create a workflow template."""
 
@@ -156,28 +118,27 @@ class LegacyCreate(
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
         parser.add_argument(
-            "template_name", type=str, help="Name of the new workflow template"
-        )
-        parser.add_argument(
             "task_name",
             type=str,
             help="Name of the workflow task that the template will use",
         )
+        parser.add_argument(
+            "template_name", type=str, help="Name of the new workflow template"
+        )
 
     def run(self) -> None:
-        """Run the command."""
-        created = self.create_new()
-
-        output: dict[str, Any]
-        url = self.debusine.webui_url(
-            f"/{self.workspace}/workflow-template/{created.name}/"
+        """Create the new workflow template and return the server response."""
+        workflow_template = WorkflowTemplateDataNew(
+            name=self.args.template_name,
+            task_name=self.args.task_name,
+            task_data=self.input_data,
+            priority=self.new_priority or 0,
         )
-        output = {
-            "result": "success",
-            "message": f"Workflow template registered: {url}",
-            "workflow_template_id": created.id,
-        }
-        self.print_yaml_output(output)
+        with self._api_call_or_fail():
+            created = self.debusine.workflow_template_create(
+                self.workspace, workflow_template
+            )
+        self.show(created)
 
 
 class List(WorkflowTemplateCommand, group="workflow-template"):
