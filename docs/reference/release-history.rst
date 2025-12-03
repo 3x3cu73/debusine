@@ -6,6 +6,179 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.14.0:
+
+debusine 0.14.0 (2025-12-03)
+----------------------------
+
+The 0.14.x series requires Python >= 3.13 (available in Debian 13 "Trixie").
+
+The database migration to 0.14.0 will update many work requests'
+configuration, potentially breaking in-progress workflows.
+We recommend letting all currently executing workflows complete before
+upgrading to 0.14.0.
+
+Server
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Remove the old workflow template creation endpoint (used by debusine-client <
+  0.13). (:issue:`869`)
+
+
+Features
+^^^^^^^^
+
+- Port to Psycopg 3.
+- Record websocket metrics.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix django-prometheus metrics following our switch to gunicorn.
+  (:issue:`1098`)
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Introduced breadcrumbs in the UI design. (:issue:`444`)
+
+  * Added breadcrumbs bar below the navbar
+  * Breadcrumbs remain visible while scrolling
+  * Scope has been moved from the navbar to the breadcrumbs
+  * Moved "Work requests" link from the navbar to the plumbing menu
+- Add a button to copy ``debusine provide-signature`` commands to the
+  clipboard. (:issue:`1018`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Ignore content negotiation for archive views that return files.
+  (:issue:`1173`)
+- Return an error message instead of a 500 when displaying artifact details for
+  incomplete artifacts. (:issue:`1189`)
+
+
+Client
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Removed the deprecated ``create-workflow-template`` command. Use
+  ``workflow-template create`` instead.
+  Workflow Template creation now accept ``static_parameters`` and
+  ``runtime_parameters`` during creation and editing. These are passed as a
+  single YAML data block. (:issue:`869`)
+- Stop generating :artifact:`debian:binary-packages` artifacts in ``debusine
+  artifact import-debian``. (:issue:`1172`)
+
+
+Features
+^^^^^^^^
+
+- Implemented ``debusine workflow-template edit``. (:issue:`767`)
+- Add ``debusine collection delete`` command.
+
+  The command will return an error if the collection is not empty, including if
+  it only contains removed items: use ``--force`` to remove non-empty
+  collections.
+
+  ``debusine collection show`` will now show statistics about items in the
+  collection.
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Workflows templates now allow the creator to specify which parameters may be
+  specified when starting a workflow, through the new ``runtime_parameters``
+  field. This replaces the previous model, where workflow template data
+  overrode any provided workflow data.  (:issue:`869`)
+
+  * The ``task_data`` field of Workflow Templates is renamed to
+    ``static_parameters``.
+  * Existing workflow templates have been migrated to retain the same
+    restrictions as before. They will need manual maintenance in future,
+    as new fields are added.
+
+- Rename ``arch_all_host_architecture`` to ``arch_all_build_architecture`` in
+  several workflows. (:issue:`995`)
+- :workflow:`debian_pipeline`: Rename ``publish_target`` parameter to
+  ``suite``.
+
+  :workflow:`debian_pipeline`: If ``suite`` is set, automatically use it during
+  builds and tests. (:issue:`1122`)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Rename ``host_architecture`` to ``build_architecture`` in several tasks.
+  (:issue:`995`)
+- Stop generating :artifact:`debian:binary-packages` artifacts in
+  :task:`Sbuild`.
+  Stop accepting :artifact:`debian:binary-packages` artifacts in all tasks and
+  workflows. (:issue:`1172`)
+
+
+Features
+^^^^^^^^
+
+- Add ``resolve_alternatives`` parameter to the ``PackageBuild`` generic task
+  (and therefore ``sbuild``). (:issue:`627`)
+- ``extra_repositories`` has an additional format for referring to Debusine
+  repositories. (:issue:`1122`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix ``piuparts`` when working with pre-usr-merge environments.
+  (:issue:`1084`)
+
+
+Worker
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Rename ``system:host_architecture`` to ``system:native_architecture`` in
+  worker metadata. (:issue:`995`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Avoid ``debsums`` errors causing ``piuparts`` failures when there is a
+  ``dpkg`` security update in a suite.
+
+
+General
+~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Drop compatibility with Debian bookworm; Debusine now requires Python >=
+  3.13.
+
+
 .. _release-0.13.1:
 
 0.13.1 (2025-11-17)

@@ -1,1 +1,0 @@
-Ignore content negotiation for archive views that return files.

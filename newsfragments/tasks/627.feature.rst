@@ -1,1 +1,0 @@
-Add ``resolve_alternatives`` parameter to the ``PackageBuild`` generic task (and therefore ``sbuild``).

@@ -1,1 +1,0 @@
-Return an error message instead of a 500 when displaying artifact details for incomplete artifacts.

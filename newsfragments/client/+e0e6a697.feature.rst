@@ -1,8 +1,0 @@
-Add ``debusine collection delete`` command.
-
-The command will return an error if the collection is not empty, including if
-it only contains removed items: use ``--force`` to remove non-empty
-collections.
-
-``debusine collection show`` will now show statistics about items in the
-collection.
