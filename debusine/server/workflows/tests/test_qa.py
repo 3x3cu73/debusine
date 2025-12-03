@@ -40,6 +40,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     QAWorkflowData,
+    QAWorkflowDynamicData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
@@ -239,8 +240,44 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello_1.0-1"
+            QAWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello_1.0-1",
+                source_artifact_id=source_artifact.id,
+            ),
+        )
+
+    def test_compute_dynamic_data_reference_source_artifact(self) -> None:
+        reference_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        new_source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-2"
+        )
+        wr = self.playground.create_workflow(
+            task_name="qa",
+            task_data=QAWorkflowData(
+                source_artifact=new_source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    ["internal@collections/name:build-amd64"]
+                ),
+                package_build_logs=LookupMultiple.parse_obj(
+                    ["internal@collections/name:buildlog-amd64"]
+                ),
+                reference_source_artifact=reference_source_artifact.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            QAWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello_1.0-2",
+                source_artifact_id=new_source_artifact.id,
+                reference_source_artifact_id=reference_source_artifact.id,
             ),
         )
 
@@ -1622,6 +1659,53 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
+    def test_summarize_status(self) -> None:
+        for statuses, expected_status in (
+            (
+                {
+                    RegressionAnalysisStatus.REGRESSION,
+                    RegressionAnalysisStatus.ERROR,
+                    RegressionAnalysisStatus.IMPROVEMENT,
+                    RegressionAnalysisStatus.STABLE,
+                    RegressionAnalysisStatus.NO_RESULT,
+                },
+                RegressionAnalysisStatus.REGRESSION,
+            ),
+            (
+                {
+                    RegressionAnalysisStatus.ERROR,
+                    RegressionAnalysisStatus.IMPROVEMENT,
+                    RegressionAnalysisStatus.STABLE,
+                    RegressionAnalysisStatus.NO_RESULT,
+                },
+                RegressionAnalysisStatus.ERROR,
+            ),
+            (
+                {
+                    RegressionAnalysisStatus.IMPROVEMENT,
+                    RegressionAnalysisStatus.STABLE,
+                    RegressionAnalysisStatus.NO_RESULT,
+                },
+                RegressionAnalysisStatus.IMPROVEMENT,
+            ),
+            (
+                {
+                    RegressionAnalysisStatus.STABLE,
+                    RegressionAnalysisStatus.NO_RESULT,
+                },
+                RegressionAnalysisStatus.STABLE,
+            ),
+            (
+                {RegressionAnalysisStatus.NO_RESULT},
+                RegressionAnalysisStatus.NO_RESULT,
+            ),
+            (set(), RegressionAnalysisStatus.NO_RESULT),
+        ):
+            with self.subTest(statuses=repr(statuses)):
+                self.assertEqual(
+                    QAWorkflow._summarize_status(statuses), expected_status
+                )
+
     def _prepare_test_callback_regression_analysis(
         self,
     ) -> tuple[WorkRequest, Artifact, Artifact]:
@@ -1688,6 +1772,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 # in qa_suite, but that doesn't really matter for testing
                 # purposes.
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "reference_source_artifact": reference_source_artifact.id,
                 "architectures": ["amd64"],
                 "qa_suite": f"sid@{CollectionCategory.SUITE}",
                 "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
@@ -1776,6 +1861,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             workflow.output_data.regression_analysis,
             {
+                "": RegressionAnalysis(
+                    original_source_version="1.0-1",
+                    new_source_version="1.0-2",
+                    status=RegressionAnalysisStatus.STABLE,
+                ),
                 "autopkgtest:hello:amd64": RegressionAnalysis(
                     original_source_version="1.0-1",
                     original_url=(
@@ -1785,7 +1875,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     new_url=new_autopkgtest_artifact.get_absolute_url(),
                     status=RegressionAnalysisStatus.STABLE,
                     details={"upstream": "stable"},
-                )
+                ),
             },
         )
 
@@ -1857,6 +1947,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             workflow.output_data.regression_analysis,
             {
+                "": RegressionAnalysis(
+                    original_source_version="1.0-1",
+                    new_source_version="1.0-2",
+                    status=RegressionAnalysisStatus.REGRESSION,
+                ),
                 "autopkgtest:hello:amd64": RegressionAnalysis(
                     original_source_version="1.0-1",
                     original_url=(
@@ -1866,6 +1961,6 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     new_url=new_autopkgtest_artifact.get_absolute_url(),
                     status=RegressionAnalysisStatus.REGRESSION,
                     details={"upstream": "regression"},
-                )
+                ),
             },
         )

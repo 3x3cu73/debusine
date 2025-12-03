@@ -28,6 +28,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
     BackendType,
+    BaseDynamicTaskData,
     BaseTaskData,
     BlhcFlags,
     DebDiffFlags,
@@ -414,6 +415,8 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
     binary_artifacts: LookupMultiple
     package_build_logs: LookupMultiple | None = None
 
+    reference_source_artifact: LookupSingle | None = None
+
     vendor: str
     codename: str
     architectures: list[str] | None = None
@@ -500,6 +503,13 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
                 else QAFailOn.FAILURE
             )
         return values
+
+
+class QAWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the QA workflow."""
+
+    source_artifact_id: int | None = None
+    reference_source_artifact_id: int | None = None
 
 
 class QAFailurePolicy(StrEnum):
