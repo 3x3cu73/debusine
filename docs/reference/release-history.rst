@@ -41,13 +41,12 @@ Web UI
 Features
 ^^^^^^^^
 
-- Introduced breadcrumbs in the UI design.
+- Introduced breadcrumbs in the UI design. (:issue:`444`)
 
   * Added breadcrumbs bar below the navbar
   * Breadcrumbs remain visible while scrolling
   * Scope has been moved from the navbar to the breadcrumbs
   * Moved "Work requests" link from the navbar to the plumbing menu
-    (:issue:`444`)
 - Add a button to copy ``debusine provide-signature`` commands to the
   clipboard. (:issue:`1018`)
 
@@ -99,12 +98,14 @@ Incompatible Changes
 - Workflows templates now allow the creator to specify which parameters may be
   specified when starting a workflow, through the new ``runtime_parameters``
   field. This replaces the previous model, where workflow template data
-  overrode any provided workflow data.
-  The ``task_data`` field of Workflow Templates is renamed to
-  ``static_parameters``.
-  Existing workflow templates have been migrated to retain the same
-  restrictions as before. They will need manual maintenance in future, as new
-  fields are added. (:issue:`869`)
+  overrode any provided workflow data.  (:issue:`869`)
+
+  * The ``task_data`` field of Workflow Templates is renamed to
+    ``static_parameters``.
+  * Existing workflow templates have been migrated to retain the same
+    restrictions as before. They will need manual maintenance in future,
+    as new fields are added.
+
 - Rename ``arch_all_host_architecture`` to ``arch_all_build_architecture`` in
   several workflows. (:issue:`995`)
 - :workflow:`debian_pipeline`: Rename ``publish_target`` parameter to
