@@ -30,6 +30,7 @@ class WorkflowTemplateUI(UI[WorkflowTemplate]):
             title=f"Workflow template {self.instance.name}",
             url=self.instance.get_absolute_url(),
             breadcrumb=self.instance.name,
+            parent=self.instance.workspace.ui(self.request).place,
         )
 
     def get_help_url(self) -> str:
