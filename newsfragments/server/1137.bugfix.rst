@@ -1,0 +1,1 @@
+:collection:`debian:suite`: Forbid versions of source or binary package from going backwards by default.
