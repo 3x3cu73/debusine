@@ -415,6 +415,8 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
     binary_artifacts: LookupMultiple
     package_build_logs: LookupMultiple | None = None
 
+    # debian_pipeline sets this if enable_regression_tracking is set, but it
+    # wasn't present in older workflows.
     reference_source_artifact: LookupSingle | None = None
 
     vendor: str
