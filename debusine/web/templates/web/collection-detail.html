@@ -54,7 +54,7 @@
     {% if not collections and not artifacts and not bare %}
         <p>The collection is empty</p>
     {% else %}
-        <p>{{ coll.place_search.as_button }}</p>
+        <p>{% place coll search as_button label="Search" %}</p>
     {% endif %}
     {% if collections %}
         <h3>Collections</h3>
