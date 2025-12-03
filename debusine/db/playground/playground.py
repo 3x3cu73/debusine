@@ -1781,10 +1781,8 @@ class Playground(ArtifactPlayground):
             variables = {"backend": BackendType.UNSHARE, "variant": variant}
 
         try:
-            return CollectionItem.objects.active().get(
-                parent_collection=collection,
-                artifact=environment,
-                data__contains=variables,
+            return collection.child_items.active().get(
+                artifact=environment, data__contains=variables
             )
         except CollectionItem.DoesNotExist:
             pass

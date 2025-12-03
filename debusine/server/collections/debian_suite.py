@@ -295,9 +295,8 @@ class DebianSuiteManager(CollectionManagerInterface):
           possible for `source:` and `binary:` queries): return the one with
           the highest version.
         """
-        qs = CollectionItem.objects.active().filter(
-            parent_collection=self.collection,
-            child_type=CollectionItem.Types.ARTIFACT,
+        qs = self.collection.child_items.active().filter(
+            child_type=CollectionItem.Types.ARTIFACT
         )
         sort_by_version = True
 

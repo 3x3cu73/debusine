@@ -37,7 +37,6 @@ from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
-    CollectionItem,
     Group,
     Scope,
     Token,
@@ -691,11 +690,7 @@ class UIPlayground(PackageBuildLog, DefaultContext):
             pk=work_request.task_data["input"]["source_artifact"]
         )
 
-        if (
-            not CollectionItem.objects.active()
-            .filter(parent_collection=suite, artifact=source)
-            .exists()
-        ):
+        if not suite.child_items.active().filter(artifact=source).exists():
             suite.manager.add_artifact(
                 source,
                 user=self.user,

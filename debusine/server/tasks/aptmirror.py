@@ -268,9 +268,8 @@ class APTMirror(
         # Source packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
-            CollectionItem.objects.active()
+            self.collection.child_items.active()
             .filter(
-                parent_collection=self.collection,
                 child_type=CollectionItem.Types.ARTIFACT,
                 category=ArtifactCategory.SOURCE_PACKAGE,
             )
@@ -534,9 +533,8 @@ class APTMirror(
         # Binary packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
-            CollectionItem.objects.active()
+            self.collection.child_items.active()
             .filter(
-                parent_collection=self.collection,
                 child_type=CollectionItem.Types.ARTIFACT,
                 category=ArtifactCategory.BINARY_PACKAGE,
             )
@@ -676,9 +674,8 @@ class APTMirror(
         # Repository index files from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
-            CollectionItem.objects.active()
+            self.collection.child_items.active()
             .filter(
-                parent_collection=self.collection,
                 child_type=CollectionItem.Types.ARTIFACT,
                 category=ArtifactCategory.REPOSITORY_INDEX,
             )
