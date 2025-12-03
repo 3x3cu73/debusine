@@ -182,7 +182,12 @@ class SbuildWorkflowTests(
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
 
         o = self.get_workflow(wr)
-        self.assertEqual(workflow_utils.source_package(o), source)
+        self.assertEqual(
+            workflow_utils.source_package(
+                o, configuration_key="input.source_artifact"
+            ),
+            source,
+        )
         self.assertEqual(o.architectures, {"all"})
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
