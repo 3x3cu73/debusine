@@ -1,0 +1,1 @@
+Amazon EC2 Worker Pools: Ignore ``InsufficientInstanceCapacity``, which seems to be non-fatal.

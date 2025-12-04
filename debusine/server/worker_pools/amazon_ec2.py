@@ -9,6 +9,7 @@
 
 """API for provisioning and managing AWS EC2 cloud workers."""
 
+import logging
 from functools import lru_cache
 from typing import Any, Literal, TYPE_CHECKING, cast
 
@@ -56,6 +57,8 @@ else:
     RequestLaunchTemplateDataTypeDef = dict
     SpotOptionsRequestTypeDef = dict
     LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef = dict
+
+log = logging.getLogger(__name__)
 
 
 class AWSEC2WorkerPool(
@@ -342,6 +345,15 @@ class AWSEC2WorkerPool(
         )
         # No exception is raised by boto3 on an error, it's a 200
         for error in response.get("Errors", []):
+            if error["ErrorCode"] == "InsufficientInstanceCapacity":
+                # These seem to be non-fatal
+                log.warning(
+                    "Amazon EC2 reported %s, when attempting to launch %s: %s",
+                    error["ErrorCode"],
+                    worker_name,
+                    error["ErrorMessage"],
+                )
+                continue
             raise InstanceLaunchException(
                 f"Failure to launch fleet: {error['ErrorCode']}: "
                 f"{error['ErrorMessage']}"
