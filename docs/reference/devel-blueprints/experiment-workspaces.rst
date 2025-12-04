@@ -37,9 +37,6 @@ Experiment names
 Experiment names need to be able to be embedded in workspace names and group
 names, and should be validated accordingly.
 
-If a separator character is used to generate new workspace and group names, it
-should also be disallowed in experiment names.
-
 
 Ephemeral groups
 ================
@@ -159,7 +156,7 @@ Proposed changes
 ================
 
 * Define an experiment name as needing to satisfy the same regexp as workspace
-  and group names, minus the dash ``-``.
+  and group names
 * Define the experiment workspace name as ``{orig_workspace_name}-{experiment_name}``
 * Define ephemeral group name the same as the experiment workspace name
 * Define the ``WorkflowTemplate`` arguments to create an experiment:

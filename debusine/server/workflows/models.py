@@ -21,6 +21,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.db.models.workspaces import workspace_name_regex
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.tasks.models import (
     ActionRetryWithDelays,
@@ -670,11 +671,11 @@ class ExperimentWorkspaceData(BaseWorkflowData):
         """
         Validate the experiment name.
 
-        Valid characters are the sames as workspace/group names, minus the '-'
+        Valid characters are the same as workspace/group names.
         """
         # In pydantic 1.10 this could be done with constr, but mypy currently
         # complains about their syntax
-        if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
+        if not re.match(workspace_name_regex, data):
             raise ValueError("experiment name contains invalid characters")
         return data
 
