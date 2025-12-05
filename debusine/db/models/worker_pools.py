@@ -125,10 +125,15 @@ class WorkerPool(models.Model):
         """Return a WorkerPoolInterface instance for this pool."""
         return provider_interface(self)
 
-    def launch_workers(self, count: int) -> None:
+    def launch_workers(
+        self, count: int, override_disabled: bool = False
+    ) -> None:
         """Launch count additional worker instances."""
         from debusine.db.models.auth import Token
         from debusine.db.models.workers import Worker
+
+        if not (self.enabled or override_disabled):
+            raise ValueError("Pool is disabled, refusing to launch workers.")
 
         available = self.workers_stopped.count()
         if available < count:

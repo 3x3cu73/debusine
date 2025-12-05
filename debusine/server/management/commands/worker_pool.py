@@ -134,6 +134,11 @@ class Command(DebusineBaseCommand):
         launch.add_argument(
             "count", type=int, help="Number of workers to launch."
         )
+        launch.add_argument(
+            "--force",
+            action="store_true",
+            help="Launch workers, even if the pool is disabled",
+        )
 
         terminate = subparsers.add_parser(
             "terminate", help="Terminate a pool worker"
@@ -278,7 +283,7 @@ class Command(DebusineBaseCommand):
         self, *, worker_pool: WorkerPool, count: int, **options: Any
     ) -> NoReturn:
         """Launch workers in a pool."""
-        worker_pool.launch_workers(count)
+        worker_pool.launch_workers(count, override_disabled=options["force"])
         raise SystemExit(0)
 
     def handle_terminate(self, *, worker: Worker, **options: Any) -> NoReturn:
