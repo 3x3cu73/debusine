@@ -176,6 +176,13 @@ class WorkerPoolTests(TestCase):
         self.assertIsNotNone(worker.activation_token.expire_at)
         self.assertTrue(worker.activation_token.enabled)
 
+    def test_launch_workers_disabled(self) -> None:
+        worker_pool = self.playground.create_worker_pool(enabled=False)
+        with self.assertRaisesRegex(
+            ValueError, r"Pool is disabled, refusing to launch workers."
+        ):
+            worker_pool.launch_workers(1)
+
     def test_launch_workers_integrity_error(self) -> None:
         """Exercise the branch from transaction.atomic() to exit."""
         with (
