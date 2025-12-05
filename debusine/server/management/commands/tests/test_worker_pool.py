@@ -10,6 +10,7 @@
 """Tests for the management command worker_pool."""
 
 from io import StringIO
+from typing import Any
 from unittest import mock
 
 import yaml
@@ -29,6 +30,7 @@ from debusine.server.worker_pools import (
     WorkerPoolLimits,
 )
 from debusine.test.django import TestCase
+from debusine.utils.input import YamlEditor
 
 
 @override_settings(LANGUAGE_CODE="en-us")
@@ -454,3 +456,68 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
             command.handle(action="does_not_exist")
 
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
+    def call_edit(
+        self,
+        *args: str,
+        success: bool = True,
+        output: dict[str, Any] | None = None,
+    ) -> tuple[str, str, int | str]:
+        """Call edit, mocking the editor with success and output data."""
+
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            if output is not None:
+                self_.value = output
+            self_.cleanup()
+            return success
+
+        with mock.patch(
+            "debusine.utils.input.YamlEditor.edit",
+            side_effect=mock_edit,
+            autospec=True,
+        ):
+            return call_command("worker_pool", "edit", *args)
+
+    def test_edit_aborted(self) -> None:
+        pool = self.playground.create_worker_pool()
+        stdout, stderr, exit_code = self.call_edit(pool.name, success=False)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(stderr, "Edit aborted.\n")
+
+    def test_edit_noop(self) -> None:
+        pool = self.playground.create_worker_pool()
+        stdout, stderr, exit_code = self.call_edit(pool.name)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(stderr, "No changes.\n")
+
+    def test_edit_updates_only_changed_data(self) -> None:
+        pool = self.playground.create_worker_pool()
+        stdout, stderr, exit_code = self.call_edit(
+            pool.name,
+            output={
+                "architectures": ["m68k"],
+                "specifications": pool.specifications,
+            },
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(stdout, "Updated architectures.\n")
+
+        pool.refresh_from_db()
+        self.assertEqual(pool.architectures, ["m68k"])
+
+    def test_edit_updates_provider_account(self) -> None:
+        pool = self.playground.create_worker_pool()
+        provider_account = self.playground.create_cloud_provider_account_asset(
+            name="different-provider"
+        )
+        stdout, stderr, exit_code = self.call_edit(
+            pool.name,
+            output={
+                "provider_account": "different-provider",
+            },
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(stdout, "Updated provider_account.\n")
+
+        pool.refresh_from_db()
+        self.assertEqual(pool.provider_account, provider_account)
