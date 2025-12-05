@@ -181,9 +181,7 @@ class WorkRequestDetailView(
         """Return context for this view's tab."""
         context = super().get_context_data(**kwargs)
 
-        plugin_view = WorkRequestPlugin.plugin_for(
-            self.object.task_type, self.object.task_name
-        )
+        plugin_view = WorkRequestPlugin.plugin_for(self.object)
 
         context["description_template"] = (
             "web/_work_request-generic-description.html"
@@ -195,7 +193,7 @@ class WorkRequestDetailView(
         if plugin_view is not None:
             # Add specific specialized plugin information
             context.update(
-                **plugin_view(self.object).get_context_data(),
+                **plugin_view.get_context_data(),
                 **{"specialized_view": True},
             )
 
@@ -387,11 +385,21 @@ class WorkRequestPlugin(abc.ABC):
         self.work_request = work_request
 
     @classmethod
-    def plugin_for(
-        cls, task_type: str, task_name: str
-    ) -> type["WorkRequestPlugin"] | None:
+    def plugin_for(cls, instance: WorkRequest) -> "WorkRequestPlugin | None":
         """Return WorkRequestPlugin for task_name or None."""
-        return cls._work_request_plugins.get((task_type, task_name))
+        plugin_class = cls._work_request_plugins.get(
+            (instance.task_type, instance.task_name)
+        )
+        if plugin_class is None:
+            return None
+        plugin = plugin_class(instance)
+        if not plugin.is_enabled():
+            return None
+        return plugin
+
+    def is_enabled(self) -> bool:
+        """Check if the tab should appear."""
+        return True
 
     @functools.cached_property
     def task(self) -> BaseTask[Any, Any]:

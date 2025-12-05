@@ -14,7 +14,7 @@ import json
 import textwrap
 from collections.abc import Iterable
 from itertools import zip_longest
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, override
 from unittest import mock
 
 import django
@@ -102,9 +102,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     INTERNAL_COLLECTION_ID = "internal-collection"
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Set up common objects."""
         super().setUpTestData()
         started_at = timezone.now()
         duration = 73
@@ -1745,9 +1745,9 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
 
     work_request: ClassVar[WorkRequest]
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Initialize class data."""
         super().setUpTestData()
         cls.work_request = cls.playground.create_worker_task(
             task_name="noop",
@@ -1832,9 +1832,9 @@ class WorkRequestAbortViewTests(ViewTestMixin, TestCase):
 
     work_request: ClassVar[WorkRequest]
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Initialize class data."""
         super().setUpTestData()
         cls.work_request = cls.playground.create_worker_task(
             task_name="noop", task_data=NoopData()
@@ -1947,9 +1947,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     workflow: ClassVar[WorkRequest]
     work_request: ClassVar[WorkRequest]
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Initialize class data."""
         super().setUpTestData()
         template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = cls.playground.create_workflow(
@@ -2127,9 +2127,9 @@ class WorkRequestConfirmViewTests(ViewTestMixin, TestCase):
     workflow: ClassVar[WorkRequest]
     work_request: ClassVar[WorkRequest]
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Initialize class data."""
         super().setUpTestData()
         cls.workflow = cls.playground.create_workflow(mark_running=True)
         cls.work_request = cls.playground.create_wait_task(
@@ -2266,6 +2266,14 @@ class WorkRequestConfirmViewTests(ViewTestMixin, TestCase):
 class WorkRequestPluginTests(TestCase):
     """Tests for WorkRequestPlugin."""
 
+    work_request: ClassVar[WorkRequest]
+
+    @override
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.work_request = cls.playground.create_worker_task(task_name="noop")
+
     def setUp(self) -> None:
         super().setUp()
 
@@ -2279,40 +2287,56 @@ class WorkRequestPluginTests(TestCase):
 
             task_type = TaskTypes.WORKER
             task_name = "noop"
+            task: Noop
 
-        work_request = self.playground.create_worker_task(task_name="noop")
-        self.plugin = NoopPlugin(work_request)
+        self.plugin_class = NoopPlugin
 
     def tearDown(self) -> None:
         # WorkRequestPlugins as before
         WorkRequestPlugin._work_request_plugins = self._work_request_plugin_orig
         super().tearDown()
 
+    def test_plugin_for(self) -> None:
+        plugin = WorkRequestPlugin.plugin_for(self.work_request)
+        assert plugin is not None
+        self.assertIsInstance(plugin, self.plugin_class)
+        self.assertEqual(plugin.work_request, self.work_request)
+        self.assertIsInstance(plugin.task, Noop)
+
+    def test_plugin_for_not_enabled(self) -> None:
+        with mock.patch.object(
+            self.plugin_class, "is_enabled", return_value=False
+        ):
+            plugin = WorkRequestPlugin.plugin_for(self.work_request)
+        self.assertIsNone(plugin)
+
     def test_get_description_data(self) -> None:
         """Return value from do_get_description_data() (dynamic_data is set)."""
-        self.plugin.task.dynamic_data = BaseDynamicTaskData()
+        plugin = self.plugin_class(self.work_request)
+        plugin.task.dynamic_data = BaseDynamicTaskData()
 
         with mock.patch.object(
-            self.plugin, "do_get_description_data", return_value="X"
+            plugin, "do_get_description_data", return_value="X"
         ) as mocked:
-            self.assertEqual(self.plugin.get_description_data(), "X")
+            self.assertEqual(plugin.get_description_data(), "X")
             mocked.assert_called_once()
 
     def test_get_description_data_dynamic_data_is_none(self) -> None:
         """Return empty dictionary (dynamic data is None)."""
-        self.plugin.task.dynamic_data = None
+        plugin = self.plugin_class(self.work_request)
+        plugin.task.dynamic_data = None
 
-        with mock.patch.object(
-            self.plugin, "do_get_description_data"
-        ) as mocked:
-            result = self.plugin.get_description_data()
+        with mock.patch.object(plugin, "do_get_description_data") as mocked:
+            result = plugin.get_description_data()
             self.assertEqual(result, {})
             mocked.assert_not_called()
 
     def test_do_get_description_data(self) -> None:
         """Default implementation do_get_description_data() return {}."""
-        self.assertEqual(self.plugin.do_get_description_data(), {})
+        plugin = self.plugin_class(self.work_request)
+        self.assertEqual(plugin.do_get_description_data(), {})
 
     def test_task(self) -> None:
         """WorkRequestPlugin.task return the Task."""
-        self.assertIsInstance(self.plugin.task, Noop)
+        plugin = self.plugin_class(self.work_request)
+        self.assertIsInstance(plugin.task, Noop)
