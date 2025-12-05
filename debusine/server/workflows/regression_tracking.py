@@ -58,11 +58,9 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
         # which case this is checked by a model validator.
         assert self.qa_suite is not None
 
-        changed = CollectionItem.objects.filter(
-            parent_collection=self.qa_suite
-        ).aggregate(changed=Greatest(Max("created_at"), Max("removed_at")))[
-            "changed"
-        ]
+        changed = self.qa_suite.child_items.aggregate(
+            changed=Greatest(Max("created_at"), Max("removed_at"))
+        )["changed"]
         assert isinstance(changed, (dt.datetime, type(None)))
         return changed
 

@@ -148,15 +148,13 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
             context["data"] = format_yaml(self.object.data)
 
         context["collections"] = (
-            CollectionItem.objects.active()
-            .filter(parent_collection=self.object, collection__isnull=False)
+            self.object.child_items.active()
+            .filter(collection__isnull=False)
             .order_by("category", "name")
         )
 
         context["artifacts"] = (
-            CollectionItem.objects.filter(
-                parent_collection=self.object, artifact__isnull=False
-            )
+            self.object.child_items.filter(artifact__isnull=False)
             .values("category")
             .annotate(
                 count=Count("category", filter=Q(removed_at__isnull=True)),
@@ -168,10 +166,8 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         )
 
         context["bare"] = (
-            CollectionItem.objects.filter(
-                parent_collection=self.object,
-                collection__isnull=True,
-                artifact__isnull=True,
+            self.object.child_items.filter(
+                collection__isnull=True, artifact__isnull=True
             )
             .values("category")
             .annotate(

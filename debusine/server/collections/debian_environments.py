@@ -146,9 +146,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
             raise LookupError(f'Unexpected lookup format: "{query}"')
 
         filters = dict(item.split("=", 1) for item in filters_string.split(":"))
-        query_filter = Q(parent_collection=self.collection) & Q(
-            child_type=CollectionItem.Types.ARTIFACT
-        )
+        query_filter = Q(child_type=CollectionItem.Types.ARTIFACT)
 
         if filters.get("format") == "tarball":
             query_filter &= Q(category=ArtifactCategory.SYSTEM_TARBALL)
@@ -166,7 +164,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
 
         try:
             return (
-                CollectionItem.objects.active()
+                self.collection.child_items.active()
                 .filter(query_filter)
                 .latest("created_at")
             )

@@ -48,13 +48,11 @@ except ImportError:
 
 import yaml
 
-# from debusine.client import LocalArtifact
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import BareDataCategory, TaskTypes
 from debusine.db.models import (
     Artifact,
     Collection,
-    CollectionItem,
     File,
     FileInArtifact,
     Group,
@@ -503,10 +501,9 @@ class CollectionSearchForm(BootstrapMixin, Form):
         choices = [("", "All")]
         choices.extend(
             (name, name)
-            for name in CollectionItem.objects.filter(
-                parent_collection=self.instance
+            for name in self.instance.child_items.values_list(
+                "category", flat=True
             )
-            .values_list("category", flat=True)
             .distinct()
             .order_by("category")
         )

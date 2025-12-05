@@ -295,6 +295,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
     @preserve_task_registry()
     def test_populate(self) -> None:
+        # We'll deliberately add a binary package newer than the one we're
+        # interested in, so allow this for test purposes
+        self.debian_collection.data["may_rewind_versions"] = True
+        self.debian_collection.save()
+
         # Add a binary package with older version: it will be discarded
         old_package_1 = self.playground.create_minimal_binary_package_artifact(
             package="libhello0",
@@ -730,40 +735,24 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
     @preserve_task_registry()
     def test_populate_package_without_source_in_original(self) -> None:
-        # Add a binary package that has the same name but is older
+        # Add binary packages that have the same name but are older
         # (to exercise returning only the newest)
-        older = self.playground.create_minimal_binary_package_artifact(
-            package="hello",
-            srcpkg_name="hello",
-            srcpkg_version="0.1.0",
-            version="0.1.0",
-            architecture="amd64",
-        )
-        self.debian_collection.manager.add_artifact(
-            older,
-            user=self.playground.get_default_user(),
-            variables={
-                "component": "main",
-                "section": "devel",
-                "priority": "optional",
-            },
-        )
-        even_older = self.playground.create_minimal_binary_package_artifact(
-            package="hello",
-            srcpkg_name="hello",
-            srcpkg_version="0.0.1",
-            version="0.0.1",
-            architecture="amd64",
-        )
-        self.debian_collection.manager.add_artifact(
-            even_older,
-            user=self.playground.get_default_user(),
-            variables={
-                "component": "main",
-                "section": "devel",
-                "priority": "optional",
-            },
-        )
+        for version in ("0.0.1", "0.1.0"):
+            self.debian_collection.manager.add_artifact(
+                self.playground.create_minimal_binary_package_artifact(
+                    package="hello",
+                    srcpkg_name="hello",
+                    srcpkg_version=version,
+                    version=version,
+                    architecture="amd64",
+                ),
+                user=self.playground.get_default_user(),
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
+            )
 
         debdiff_workflow = self.create_debdiff_workflow(
             add_origin_source_artifact=False,

@@ -137,6 +137,7 @@ class WorkflowTests(TestCase):
         )
         workflow_root_task = workflow_root.get_task()
         assert isinstance(workflow_root_task, ExampleWorkflow)
+        assert workflow_root.internal_collection is not None
 
         child = workflow_root.create_child_worker("noop")
 
@@ -151,8 +152,8 @@ class WorkflowTests(TestCase):
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
-        promise = CollectionItem.objects.active().get(
-            parent_collection=workflow_root.internal_collection, name=name
+        promise = workflow_root.internal_collection.child_items.active().get(
+            name=name
         )
         self.assertEqual(promise.child_type, CollectionItem.Types.BARE)
         self.assertEqual(promise.category, BareDataCategory.PROMISE)
@@ -194,8 +195,8 @@ class WorkflowTests(TestCase):
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
-        item = CollectionItem.objects.active().get(
-            parent_collection=workflow_root.internal_collection, name=name
+        item = workflow_root.internal_collection.child_items.active().get(
+            name=name
         )
         self.assertEqual(item.child_type, CollectionItem.Types.ARTIFACT)
         self.assertEqual(item.category, ArtifactCategory.TEST)

@@ -165,6 +165,20 @@ class DebianSuiteManager(CollectionManagerInterface):
                     value=hash_digest,
                 )
 
+    def _check_existing_versions(
+        self,
+        new_version: Version,
+        existing_items: QuerySet[CollectionItem],
+        kind: str,
+    ) -> None:
+        if not self.collection.data.get("may_rewind_versions", False):
+            for existing_item in existing_items:
+                if new_version < Version(existing_item.data["version"]):
+                    raise ItemAdditionError(
+                        f"New {kind} version {new_version} < "
+                        f"existing version {existing_item.data["version"]}"
+                    )
+
     def do_add_artifact(
         self,
         artifact: Artifact,
@@ -205,6 +219,15 @@ class DebianSuiteManager(CollectionManagerInterface):
             }
             name = "{package}_{version}".format(**data)
             source_package_name = source_package_data.name
+            self._check_existing_versions(
+                Version(source_package_data.version),
+                self.collection.child_items.active().filter(
+                    child_type=CollectionItem.Types.ARTIFACT,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data__package=source_package_data.name,
+                ),
+                "source",
+            )
         elif artifact.category == ArtifactCategory.BINARY_PACKAGE:
             binary_package_data = BinaryPackage.create_data(artifact.data)
             data = {
@@ -219,6 +242,18 @@ class DebianSuiteManager(CollectionManagerInterface):
             }
             name = "{package}_{version}_{architecture}".format(**data)
             source_package_name = binary_package_data.srcpkg_name
+            self._check_existing_versions(
+                Version(binary_package_data.deb_fields["Version"]),
+                self.collection.child_items.active().filter(
+                    child_type=CollectionItem.Types.ARTIFACT,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data__package=binary_package_data.deb_fields["Package"],
+                    data__architecture=binary_package_data.deb_fields[
+                        "Architecture"
+                    ],
+                ),
+                "binary",
+            )
         else:
             assert artifact.category == ArtifactCategory.REPOSITORY_INDEX
             data = {"path": variables["path"]}
@@ -295,9 +330,8 @@ class DebianSuiteManager(CollectionManagerInterface):
           possible for `source:` and `binary:` queries): return the one with
           the highest version.
         """
-        qs = CollectionItem.objects.active().filter(
-            parent_collection=self.collection,
-            child_type=CollectionItem.Types.ARTIFACT,
+        qs = self.collection.child_items.active().filter(
+            child_type=CollectionItem.Types.ARTIFACT
         )
         sort_by_version = True
 

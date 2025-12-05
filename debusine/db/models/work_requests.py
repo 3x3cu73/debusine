@@ -2076,9 +2076,10 @@ class WorkRequest(models.Model):
             self.parent is not None
             and self.parent.internal_collection is not None
         ):
-            for debusine_promise in CollectionItem.objects.filter(
+            for (
+                debusine_promise
+            ) in self.parent.internal_collection.child_items.filter(
                 category=BareDataCategory.PROMISE,
-                parent_collection=self.parent.internal_collection,
                 data__promise_work_request_id=self.id,
             ):
                 debusine_promise.data["promise_work_request_id"] = (
