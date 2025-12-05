@@ -57,6 +57,7 @@ class Command(DebusineBaseCommand):
             help=(
                 "List of architectures supported by this pool (comma-separated)"
             ),
+            required=True,
         )
         create.add_argument(
             "--tags",

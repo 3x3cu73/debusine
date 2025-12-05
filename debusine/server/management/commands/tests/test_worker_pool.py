@@ -183,6 +183,8 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
                 provider_account_data.name,
                 "--specifications",
                 str(specifications_file),
+                "--architectures",
+                "amd64",
             )
 
     def test_create_invalid_limits(self) -> None:
@@ -215,6 +217,8 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
                 str(specifications_file),
                 "--limits",
                 str(limits_file),
+                "--architectures",
+                "amd64",
             )
 
     def test_create_unknown_provider_account(self) -> None:
