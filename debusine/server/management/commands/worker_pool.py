@@ -36,7 +36,7 @@ class Command(DebusineBaseCommand):
         subparsers = parser.add_subparsers(dest="action", required=True)
 
         create = subparsers.add_parser(
-            "create", help="Ensure a worker pool exists"
+            "create", help="Ensure a worker pool exists (create/update)"
         )
         create.add_argument("name", help="Name")
         create.add_argument(
