@@ -113,6 +113,7 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
     apt: AptConfig | None = None
     device_aliases: dict[str, str] = {}
     fs_setup: list[FilesystemSetup] = []
+    hostname: str | None = None
     mounts: list[list[str]] = []
     package_reboot_if_required: bool = False
     package_update: bool = False
@@ -134,6 +135,7 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
 
 
 def worker_bootstrap_cloud_init(
+    worker_name: str,
     activation_token: Token,
     debusine_install_source: DebusineInstallSource,
     debian_release: DebianRelease | None,
@@ -150,6 +152,7 @@ def worker_bootstrap_cloud_init(
             package_update=True,
             package_upgrade=True,
             package_reboot_if_required=True,
+            hostname=worker_name,
             write_files=[
                 WriteFile(
                     path="/etc/debusine/worker/activation-token",
@@ -173,6 +176,7 @@ def worker_bootstrap_cloud_init(
                 "|| (apt-get update && apt-get -y install eatmydata)"
             ),
         ],
+        hostname=worker_name,
         write_files=[
             # We set the owner in a runcmd after the user has been created
             WriteFile(

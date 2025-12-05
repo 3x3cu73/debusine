@@ -94,9 +94,12 @@ class HetznerCloudWorkerPool(
                 if e.code != "not_found":
                     raise
 
-    def _cloud_init_config(self, activation_token: Token) -> CloudInitConfig:
+    def _cloud_init_config(
+        self, worker_name: str, activation_token: Token
+    ) -> CloudInitConfig:
         """Generate cloud-init configuration for a new instance."""
         return worker_bootstrap_cloud_init(
+            worker_name,
             activation_token,
             self.specifications.debusine_install_source,
             self.specifications.debian_release,
@@ -130,7 +133,9 @@ class HetznerCloudWorkerPool(
                 self._get_network_by_name(name)
                 for name in self.specifications.networks
             ],
-            user_data=self._cloud_init_config(activation_token).as_str(),
+            user_data=self._cloud_init_config(
+                worker_name, activation_token
+            ).as_str(),
             labels=self.specifications.labels,
             public_net=ServerCreatePublicNetwork(
                 enable_ipv4=self.specifications.enable_ipv4,

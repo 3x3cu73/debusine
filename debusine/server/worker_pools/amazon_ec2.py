@@ -99,7 +99,9 @@ class AWSEC2WorkerPool(
                     self._create_launch_template(
                         name,
                         self._launch_template_data(
-                            launch_template, worker.activation_token
+                            launch_template,
+                            worker.name,
+                            worker.activation_token,
                         ),
                     )
                 )
@@ -158,10 +160,14 @@ class AWSEC2WorkerPool(
                 raise
 
     def _cloud_init_config(
-        self, launch_template: AWSEC2LaunchTemplate, activation_token: Token
+        self,
+        launch_template: AWSEC2LaunchTemplate,
+        worker_name: str,
+        activation_token: Token,
     ) -> CloudInitConfig:
         """Generate cloud-init configuration for a new instance."""
         config = worker_bootstrap_cloud_init(
+            worker_name,
             activation_token,
             self.specifications.debusine_install_source,
             self.specifications.debian_release,
@@ -197,7 +203,10 @@ class AWSEC2WorkerPool(
         return image["RootDeviceName"]
 
     def _launch_template_data(
-        self, launch_template: AWSEC2LaunchTemplate, activation_token: Token
+        self,
+        launch_template: AWSEC2LaunchTemplate,
+        worker_name: str,
+        activation_token: Token,
     ) -> RequestLaunchTemplateDataTypeDef:
         """
         Generate a low-level LaunchTemplateData from launch_template.
@@ -233,7 +242,7 @@ class AWSEC2WorkerPool(
                 },
             )
         cloud_init_config = self._cloud_init_config(
-            launch_template, activation_token
+            launch_template, worker_name, activation_token
         )
 
         tag_specifications: list[

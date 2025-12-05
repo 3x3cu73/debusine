@@ -160,7 +160,7 @@ class TestAWSEC2WorkerPool(TestCase):
     def test_cloud_init_config_simple(self) -> None:
         token = self.playground.create_bare_token()
         config = self.get_worker_pool()._cloud_init_config(
-            self.launch_template(), token
+            self.launch_template(), "worker", token
         )
         self.assertEqual(config.device_aliases, {})
         self.assertEqual(config.fs_setup, [])
@@ -171,7 +171,7 @@ class TestAWSEC2WorkerPool(TestCase):
         token = self.playground.create_bare_token()
         launch_template = self.launch_template(swap_size=4)
         config = self.get_worker_pool()._cloud_init_config(
-            launch_template, token
+            launch_template, "worker", token
         )
         self.assertEqual(config.device_aliases, {"swap": "/dev/xvdb"})
         self.assertEqual(
@@ -246,7 +246,7 @@ class TestAWSEC2WorkerPool(TestCase):
         token = self.playground.create_bare_token()
         launch_template = self.launch_template()
         launch_template_data = self.get_worker_pool()._launch_template_data(
-            launch_template, token
+            launch_template, "worker", token
         )
         # Literal copies
         self.assertEqual(
@@ -280,7 +280,7 @@ class TestAWSEC2WorkerPool(TestCase):
             ),
         )
         launch_template_data = self.get_worker_pool()._launch_template_data(
-            launch_template, token
+            launch_template, "worker", token
         )
         self.assertNotIn("InstanceType", launch_template_data)
         assert launch_template.InstanceRequirements
@@ -293,7 +293,7 @@ class TestAWSEC2WorkerPool(TestCase):
         token = self.playground.create_bare_token()
         launch_template = self.launch_template(KeyName="my-key")
         launch_template_data = self.get_worker_pool()._launch_template_data(
-            launch_template, token
+            launch_template, "worker", token
         )
         self.assertEqual(
             launch_template_data["KeyName"], launch_template.KeyName
@@ -310,7 +310,7 @@ class TestAWSEC2WorkerPool(TestCase):
             ],
         )
         launch_template_data = self.get_worker_pool()._launch_template_data(
-            launch_template, token
+            launch_template, "worker", token
         )
         self.assertEqual(
             launch_template_data["NetworkInterfaces"],
@@ -334,7 +334,7 @@ class TestAWSEC2WorkerPool(TestCase):
             return_value="/dev/xvda",
         ):
             launch_template_data = worker_pool._launch_template_data(
-                launch_template, token
+                launch_template, "worker", token
             )
         self.assertEqual(
             launch_template_data["BlockDeviceMappings"],
@@ -354,7 +354,7 @@ class TestAWSEC2WorkerPool(TestCase):
         token = self.playground.create_bare_token()
         launch_template = self.launch_template(swap_size=8)
         launch_template_data = self.get_worker_pool()._launch_template_data(
-            launch_template, token
+            launch_template, "worker", token
         )
         self.assertEqual(
             launch_template_data["BlockDeviceMappings"],
@@ -374,7 +374,7 @@ class TestAWSEC2WorkerPool(TestCase):
         token = self.playground.create_bare_token()
         launch_template = self.launch_template(tags={"foo": "bar"})
         launch_template_data = self.get_worker_pool()._launch_template_data(
-            launch_template, token
+            launch_template, "worker", token
         )
         self.assertEqual(
             launch_template_data["TagSpecifications"],
@@ -678,7 +678,7 @@ class TestAWSEC2WorkerPool(TestCase):
             worker_pool.launch_worker(worker)
 
         launch_template_data.assert_called_once_with(
-            launch_template, worker.activation_token
+            launch_template, worker.name, worker.activation_token
         )
         create_launch_template.assert_called_once_with(
             f"debusine_worker_{worker.name}_0",
