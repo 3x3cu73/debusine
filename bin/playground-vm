@@ -14,15 +14,16 @@ Manage temporary VMs to discuss UI prototypes.
 
 Setup:
 
-1. apt install python3-gitlab python3-hcloud python3-rich
+1. apt install awscli python3-gitlab python3-boto3 python3-rich
 2. edit ~/.config/freexian.ini:
    [tokens]
-   hetzner_debusine_playground = <hetzner API token>
-   hetzner_debusine_dev_dns = <hetzner DNS token>
    debusine_playground_password = <password-for-accessing-the-playground>
-3. add your ssh key to the ssh keys in the Debusine Playground project on
-   Hetzner
-4. if you need to use only ipv4 to connect to the server, also add:
+3. aws configure sso --profile debusine
+4. aws --profile debusine sso login \
+       --endpoint-url https://freexian.awsapps.com/start/
+5. aws --profile debusine ec2 import-key-pair --key-name $USER \
+       --public-key-material fileb://~/.ssh/id_ed25519.pub
+6. if you need to use only ipv4 to connect to the server, also add:
    [debusine]
    force_ipv4 = true
 
