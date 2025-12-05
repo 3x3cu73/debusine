@@ -116,7 +116,7 @@ class TestHetznerCloudWorkerPool(TestCase):
 
     def test_cloud_init_config(self) -> None:
         token = self.playground.create_bare_token()
-        config = self.get_worker_pool()._cloud_init_config(token)
+        config = self.get_worker_pool()._cloud_init_config("worker", token)
         self.assertIsNotNone(config)
 
     @responses.activate
