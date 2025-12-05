@@ -19,7 +19,7 @@ from botocore.exceptions import ClientError
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
 from debusine.db.context import context
 from debusine.db.models import Asset, WorkerPool
-from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool
+from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool, log
 from debusine.server.worker_pools.cloud_init import FilesystemSetup
 from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.models import (
@@ -508,6 +508,48 @@ class TestAWSEC2WorkerPool(TestCase):
             instance_id = worker_pool._create_fleet(
                 ["my-template"],
                 AWSEC2InstanceMarketType.ON_DEMAND,
+                worker_name="cloud0",
+                max_spot_price_per_hour=None,
+            )
+        self.assertEqual(instance_id, "i-id")
+
+    def test_create_fleet_spot_insufficient_capacity(self) -> None:
+        """EC2's harmless InsufficientInstanceCapacity is logged."""
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertLogsContains(
+                (
+                    "WARNING:debusine.server.worker_pools.amazon_ec2:Amazon "
+                    "EC2 reported InsufficientInstanceCapacity, when "
+                    "attempting to launch cloud0: We have cheaper instances "
+                    "in another AZ!"
+                ),
+                logger=log,
+            ),
+        ):
+            stubber.add_response(
+                method="create_fleet",
+                expected_params=self.get_expected_create_fleet_params(),
+                service_response={
+                    "Instances": [
+                        {
+                            "InstanceIds": ["i-id"],
+                        },
+                    ],
+                    "Errors": [
+                        {
+                            "ErrorCode": "InsufficientInstanceCapacity",
+                            "ErrorMessage": (
+                                "We have cheaper instances in another AZ!"
+                            ),
+                        }
+                    ],
+                },
+            )
+            instance_id = worker_pool._create_fleet(
+                ["my-template"],
+                AWSEC2InstanceMarketType.SPOT,
                 worker_name="cloud0",
                 max_spot_price_per_hour=None,
             )
