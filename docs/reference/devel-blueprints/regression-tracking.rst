@@ -83,6 +83,10 @@ The regression analysis can lead to multiple results:
 Details can also be provided as output of the analysis, they will
 typically be displayed in the summary view of the qa workflow.
 
+The regression analysis for a :workflow:`qa` workflow contains a ``""`` key
+with a top-level summary.  This is mainly useful to help the UI establish
+which source versions are being compared.
+
 The first level of comparison is at the level of the ``result``
 of the ``WorkRequest``, following the logic above. But depending on the
 output of the QA task, it is possible to have a finer-grained analysis.

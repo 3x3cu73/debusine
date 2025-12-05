@@ -309,6 +309,7 @@ class DebianPipelineWorkflow(
                     qa = populate_qa(
                         source_artifact=self.data.source_artifact,
                         binary_artifacts=binary_artifacts,
+                        reference_source_artifact=reference_source.id,
                         enable_regression_tracking=True,
                         reference_qa_results=(
                             self.data.regression_tracking_qa_results
@@ -467,6 +468,7 @@ class DebianPipelineWorkflow(
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         package_build_logs: LookupMultiple,
+        reference_source_artifact: LookupSingle | None = None,
         vendor: str,
         codename: str,
         architectures: list[str],
@@ -497,6 +499,7 @@ class DebianPipelineWorkflow(
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
             package_build_logs=package_build_logs,
+            reference_source_artifact=reference_source_artifact,
             vendor=vendor,
             codename=codename,
             architectures=architectures,
