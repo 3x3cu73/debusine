@@ -765,8 +765,14 @@ class ScopeWorkerAllocatorTests(TestCase):
     def test_allocation_pools(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
 
-        instance_wide_pool = self.playground.create_worker_pool(
-            "iw", instance_wide=True, provider_account=provider_account
+        instance_wide_pool1 = self.playground.create_worker_pool(
+            "iw1", instance_wide=True, provider_account=provider_account
+        )
+        self.playground.create_worker_pool(
+            "iw2",
+            instance_wide=True,
+            provider_account=provider_account,
+            enabled=False,
         )
 
         scope_pool1 = self.playground.create_worker_pool(
@@ -787,6 +793,18 @@ class ScopeWorkerAllocatorTests(TestCase):
             priority=2,
         )
 
+        scope_pool3 = self.playground.create_worker_pool(
+            "scope3",
+            instance_wide=False,
+            provider_account=provider_account,
+            enabled=False,
+        )
+        ScopeWorkerPool.objects.create(
+            worker_pool=scope_pool3,
+            scope=self.scenario.scope,
+            priority=1,
+        )
+
         self.playground.create_worker_pool(
             "other", instance_wide=False, provider_account=provider_account
         )
@@ -795,7 +813,7 @@ class ScopeWorkerAllocatorTests(TestCase):
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
         self.assertEqual(
             allocator.allocation_pools,
-            [scope_pool2, scope_pool1, instance_wide_pool],
+            [scope_pool2, scope_pool1, instance_wide_pool1],
         )
 
     def test_process_scope(self) -> None:
