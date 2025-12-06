@@ -11,20 +11,20 @@ The ``task_data`` associated to this task can contain the following keys:
     :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
     representing the source package to be tested with autopkgtest
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts representing the binary packages
-    to be tested with autopkgtest (they are expected to be part of the same
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts representing the binary packages to be tested with
+    autopkgtest (they are expected to be part of the same
     source package as the one identified with ``source_artifact``)
   * ``context_artifacts`` (:ref:`lookup-multiple`, optional): a list of
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts representing a special context
-    for the tests. This is used to trigger autopkgtests of reverse
-    dependencies, where ``context_artifacts`` is set to the artifacts of the
-    updated package whose reverse dependencies are tested, and source/binary
-    artifacts are one of the reverse dependencies whose autopkgtests will be
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts representing a special context for the tests. This is used
+    to trigger autopkgtests of reverse dependencies, where
+    ``context_artifacts`` is set to the artifacts of the updated package
+    whose reverse dependencies are tested, and source/binary artifacts
+    are one of the reverse dependencies whose autopkgtests will be
     executed.
 
-* ``host_architecture`` (required): the Debian architecture that will be
+* ``build_architecture`` (required): the Debian architecture that will be
   used in the chroot or VM where tests are going to be run.  The
   packages submitted in ``input:binary_artifacts`` usually have a matching
   architecture (but need not in the case of cross-architecture package

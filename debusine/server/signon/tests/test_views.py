@@ -184,7 +184,7 @@ class SalsaSignonViews(TestCase):
         identity: Identity | None = None,
         options: Sequence[str] = (),
         **claims: Any,
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """
         Mock remote authentication.
 

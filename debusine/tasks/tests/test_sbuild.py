@@ -19,7 +19,6 @@ from unittest.mock import MagicMock, call
 from debusine import utils
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     PackageBuildLog,
     SigningInputArtifact,
     Upload,
@@ -28,7 +27,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianSourcePackage,
     DoseDistCheck,
     EmptyArtifactData,
@@ -43,7 +41,7 @@ from debusine.tasks.models import (
     SbuildDynamicData,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -64,7 +62,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "source_artifact": 5,
         },
         "environment": "debian/match:codename=bookworm",
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "build_components": [
             "any",
             "all",
@@ -153,9 +151,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ),
         )
 
-    def test_build_architecture(self) -> None:
+    def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [
-            ({"host_architecture": "arm64"}, "arm64"),
+            ({"build_architecture": "arm64"}, "arm64"),
             ({"build_components": [SbuildBuildComponent.ALL]}, "all"),
             ({"build_components": [SbuildBuildComponent.SOURCE]}, "source"),
         ]
@@ -163,7 +161,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         for override, expected in cases:
             with self.subTest(override=repr(override)):
                 self.configure_task(override=override)
-                self.assertEqual(self.task._build_architecture, expected)
+                self.assertEqual(self.task._host_architecture, expected)
 
     def test_compute_dynamic_data_build_profiles_runtime_context(self) -> None:
         """
@@ -186,14 +184,14 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Raise TaskConfigError: invalid input_source_artifact."""
         self.task_db.single_lookups[(5, None)] = ArtifactInfo(
             id=5,
-            category=ArtifactCategory.BINARY_PACKAGES,
+            category=ArtifactCategory.BINARY_PACKAGE,
             data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
             TaskConfigError,
             "^input.source_artifact: unexpected artifact category: "
-            r"'debian:binary-packages'. Valid categories: "
+            r"'debian:binary-package'. Valid categories: "
             r"\['debian:source-package'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
@@ -205,7 +203,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_configure_fails_with_missing_required_data(self) -> None:
         """Configure fails with missing required keys in task_data."""
-        for key in ("input", "host_architecture"):
+        for key in ("input", "build_architecture"):
             with self.subTest(f"Configure with key {key} missing"):
                 with self.assertRaises(TaskConfigError):
                     self.configure_task(remove=[key])
@@ -477,8 +475,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             (
                 "input.extra_binary_artifacts includes artifact 6, a "
                 "debian:source-package, not the expected "
-                "debian:binary-package, debian:binary-packages, or "
-                "debian:upload.\n"
+                "debian:binary-package, or debian:upload.\n"
             ),
         )
 
@@ -520,7 +517,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
-        self.configure_task(override={"host_architecture": "mipsel"})
+        self.configure_task(override={"build_architecture": "mipsel"})
         self.task_db.single_lookups[
             (
                 "debian/match:codename=bookworm:architecture=mipsel:"
@@ -647,6 +644,66 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "--pre-build-commands=cat /tmp/extra_repository_0.sources | "
             "%SBUILD_CHROOT_EXEC sh -c 'cat > "
             "/etc/apt/sources.list.d/extra_repository_0.sources'",
+            cmdline,
+        )
+
+    def test_cmdline_extra_debusine_repositories(self) -> None:
+        """Extra repositories can be hosted by Debusine."""
+        self.configure_task(
+            override={
+                "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
+            }
+        )
+        self.task_db.single_collection_lookups[
+            ("trixie-local@debian:suite", None)
+        ] = CollectionInfo(
+            id=1,
+            scope_name="scope",
+            workspace_name="workspace",
+            category=CollectionCategory.SUITE,
+            name="trixie-local",
+            data={"components": ["main"]},
+        )
+        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
+            "deb.example.com"
+        )
+        self.task_db.suite_signing_keys[1] = "\n".join(
+            (
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                "",
+                "ABCDEFGHI",
+                "-----END PGP PUBLIC KEY BLOCK-----",
+            )
+        )
+        self.set_dynamic_data()
+        self.patch_executor(codename="trixie")
+        destination = self.create_temporary_directory()
+
+        self.task.write_extra_repository_config("trixie", destination)
+        cmdline = self.task._cmdline()
+
+        self.assertEqual(self.task.extra_repository_keys, [])
+        [extra_repository_source] = self.task.extra_repository_sources
+        self.assertEqual(
+            extra_repository_source.read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://deb.example.com/scope/workspace
+                Suites: trixie-local
+                Components: main
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+        self.assertIn(
+            f"--pre-build-commands=cat {extra_repository_source} | "
+            f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
+            f"/etc/apt/sources.list.d/{extra_repository_source.name}'",
             cmdline,
         )
 
@@ -811,6 +868,13 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "--aspcud-criteria=-count(changed,APT-Release:=/a=experimental/)",
             cmdline,
         )
+
+    def test_cmdline_resolve_alternatives(self) -> None:
+        self.configure_task(override={"resolve_alternatives": True})
+        self.set_dynamic_data()
+        self.patch_executor(codename="jessie")
+        cmdline = self.task._cmdline()
+        self.assertIn("--resolve-alternatives", cmdline)
 
     def test_cmdline_contains_extra_packages(self) -> None:
         """Ensure cmdline has the arguments --extra-package=."""
@@ -1260,7 +1324,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         return {
             "system:worker_type": WorkerType.EXTERNAL,
             "system:architectures": ["amd64"],
-            "system:host_architecture": "amd64",
+            "system:native_architecture": "amd64",
             "sbuild:version": self.task.TASK_VERSION,
             "sbuild:available": True,
         }
@@ -1396,7 +1460,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
-                        architecture=self.task._build_architecture,
+                        architecture=self.task._host_architecture,
                     ),
                     workspace=self.task.workspace_name,
                     work_request=None,
@@ -1442,7 +1506,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
-                        architecture=self.task._build_architecture,
+                        architecture=self.task._host_architecture,
                     ),
                     workspace=self.task.workspace_name,
                     work_request=self.task.work_request_id,
@@ -1484,7 +1548,7 @@ broken-packages: 4
                         file=log_file,
                         source=dsc["Source"],
                         version=dsc["Version"],
-                        architecture=self.task._build_architecture,
+                        architecture=self.task._host_architecture,
                         bd_uninstallable=DoseDistCheck.parse_obj(
                             {
                                 "output-version": "1.2",
@@ -1841,7 +1905,7 @@ broken-packages: 4
 
         source = dsc_data["Source"]
         version = dsc_data["Version"]
-        architecture = self.task._build_architecture
+        architecture = self.task._host_architecture
 
         calls = [
             call(
@@ -1994,7 +2058,7 @@ broken-packages: 4
             build_directory,
             dsc_data["Source"],
             dsc_data["Version"],
-            self.task._build_architecture,
+            self.task._host_architecture,
             execution_success=False,
         )
 
@@ -2023,7 +2087,7 @@ broken-packages: 4
         """upload_artifacts() called with a .deb but no .changes file."""
         build_directory = self.create_temporary_directory()
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
-        dsc_data = self.write_dsc_example_file(self.task._dsc_file)
+        self.write_dsc_example_file(self.task._dsc_file)
         self.write_deb_file(build_directory / "hello_1.0_amd64.deb")
         debusine_mock = self.patch_sbuild_debusine()
         self.task.work_request_id = 8
@@ -2035,17 +2099,6 @@ broken-packages: 4
             call(
                 BinaryPackage.create(
                     file=build_directory / "hello_1.0_amd64.deb",
-                ),
-                workspace=workspace_name,
-                work_request=self.task.work_request_id,
-            ),
-            call(
-                BinaryPackages.create(
-                    srcpkg_name=dsc_data["Source"],
-                    srcpkg_version=dsc_data["Version"],
-                    version=dsc_data["Version"],
-                    architecture="amd64",
-                    files=[build_directory / "hello_1.0_amd64.deb"],
                 ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
@@ -2074,7 +2127,7 @@ broken-packages: 4
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        # Add two files: BinaryPackages is uploaded with them
+        # Add two files: BinaryPackages are uploaded with them
         self.write_deb_file(file1 := temp_directory / "hello_1.0_amd64.deb")
         self.write_deb_file(file2 := temp_directory / "hello_1.0_amd64.udeb")
 
@@ -2094,7 +2147,7 @@ broken-packages: 4
                     file=build_log_file,
                     source=dsc_data["Source"],
                     version=dsc_data["Version"],
-                    architecture=self.task._build_architecture,
+                    architecture=self.task._host_architecture,
                 ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
@@ -2106,17 +2159,6 @@ broken-packages: 4
             ),
             call(
                 BinaryPackage.create(file=file2),
-                workspace=workspace_name,
-                work_request=self.task.work_request_id,
-            ),
-            call(
-                BinaryPackages.create(
-                    srcpkg_name=dsc_data["Source"],
-                    srcpkg_version=dsc_data["Version"],
-                    version=dsc_data["Version"],
-                    architecture="amd64",
-                    files=[file1, file2],
-                ),
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
             ),
@@ -2240,15 +2282,15 @@ broken-packages: 4
 
     @staticmethod
     def configuration(
-        host_architecture: str, build_components: list[str]
+        build_architecture: str, build_components: list[str]
     ) -> dict[str, Any]:
-        """Return configuration with host_architecture and build_components."""
+        """Return configuration with build_architecture and build_components."""
         return {
             "input": {
                 "source_artifact": 5,
             },
             "environment": "debian/match:codename=bookworm",
-            "host_architecture": host_architecture,
+            "build_architecture": build_architecture,
             "build_components": build_components,
         }
 
@@ -2261,7 +2303,7 @@ broken-packages: 4
 
     def create_and_upload_binary_packages(
         self,
-        host_architecture: str,
+        build_architecture: str,
         build_components: list[str],
         *,
         create_debs_for_architectures: list[str],
@@ -2283,7 +2325,7 @@ broken-packages: 4
             )
 
         self.configure_task(
-            self.configuration(host_architecture, build_components)
+            self.configuration(build_architecture, build_components)
         )
 
         dsc = utils.read_dsc(dsc_file)
@@ -2291,12 +2333,12 @@ broken-packages: 4
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        self.task._upload_binary_packages(temp_directory, dsc)
+        self.task._upload_binary_packages(temp_directory)
 
         return debusine_mock.upload_artifact, temp_directory
 
     def assert_upload_binary_packages_with_files(
-        self, upload_artifact_mock: MagicMock, expected_files: list[list[Path]]
+        self, upload_artifact_mock: MagicMock, expected_files: list[Path]
     ) -> None:
         """
         Assert debusine.upload_artifact() was called with expected artifacts.
@@ -2306,41 +2348,35 @@ broken-packages: 4
         sub-lists of paths; and assert that the file names on each
         upload_artifact() are the expected ones (expected_files[i]).
         """
-        self.assertEqual(
-            upload_artifact_mock.call_count,
-            sum(len(files) for files in expected_files) + len(expected_files),
-        )
+        self.assertEqual(upload_artifact_mock.call_count, len(expected_files))
 
         # coverage 7.6.0 complains that the zero-item case is uncovered,
         # which is true, but this is a test helper method so we don't care.
-        for call_args, files in zip(
+        for call_args, file in zip(
             upload_artifact_mock.call_args_list,
-            itertools.chain.from_iterable(
-                [[file] for file in files] + [files] for files in expected_files
-            ),
+            expected_files,
         ):  # pragma: no cover
-            expected_filenames = {file.name for file in files}
-            self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
+            self.assertEqual(list(call_args[0][0].files.keys()), [file.name])
 
     def assert_upload_binary_packages_architectures(
-        self, upload_artifact_mock: MagicMock, expected_architectures: list[str]
+        self, upload_artifact_mock: MagicMock, expected_architectures: set[str]
     ) -> None:
         """
         Assert debusine.upload_artifact() was called with expected arches.
 
         Assert that the debian:binary-packages artifacts uploaded via
-        upload_artifact_mock have the architecture data fields given in
-        expected_architectures.
+        upload_artifact_mock match expected_architectures.
         """
         artifacts = [
             call_args[0][0]
             for call_args in upload_artifact_mock.call_args_list
-            if call_args[0][0].category == ArtifactCategory.BINARY_PACKAGES
+            if call_args[0][0].category == ArtifactCategory.BINARY_PACKAGE
         ]
-        self.assertEqual(
-            [artifact.data.architecture for artifact in artifacts],
-            expected_architectures,
-        )
+        seen_architectures = set()
+        for artifact in artifacts:
+            seen_architectures.add(artifact.data.deb_fields["Architecture"])
+
+        self.assertEqual(seen_architectures, expected_architectures)
 
     def test_upload_binary_packages_build_components_any(self) -> None:
         r"""
@@ -2358,10 +2394,10 @@ broken-packages: 4
         expected_files = sorted(temp_directory.glob("*_amd64.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files]
+            upload_artifact_mock, expected_files
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["amd64"]
+            upload_artifact_mock, {"amd64"}
         )
 
     def test_upload_binary_packages_build_components_all(self) -> None:
@@ -2381,10 +2417,10 @@ broken-packages: 4
         expected_files = sorted(temp_directory.glob("*_all.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files]
+            upload_artifact_mock, expected_files
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["all"]
+            upload_artifact_mock, {"all"}
         )
 
     def test_upload_binary_packages_build_components_any_all(self) -> None:
@@ -2402,10 +2438,10 @@ broken-packages: 4
         expected_files_all = sorted(temp_directory.glob("*_all.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files_amd64, expected_files_all]
+            upload_artifact_mock, expected_files_amd64 + expected_files_all
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["amd64", "all"]
+            upload_artifact_mock, {"amd64", "all"}
         )
 
     def test_upload_binary_packages_build_components_any_all_without_all(
@@ -2426,18 +2462,17 @@ broken-packages: 4
         expected_files_amd64 = sorted(temp_directory.glob("*_amd64.*deb"))
 
         self.assert_upload_binary_packages_with_files(
-            upload_artifact_mock, [expected_files_amd64]
+            upload_artifact_mock, expected_files_amd64
         )
         self.assert_upload_binary_packages_architectures(
-            upload_artifact_mock, ["amd64"]
+            upload_artifact_mock, {"amd64"}
         )
 
     def test_create_binary_package_local_artifacts(self) -> None:
         """
-        _create_binary_package_local_artifact(): return BinaryPackage(s).
+        _create_binary_package_local_artifact(): return BinaryPackages.
 
-        Assert that it returns the expected BinaryPackage and BinaryPackages
-        artifacts.
+        Assert that it returns the expected BinaryPackage artifacts.
         """
         build_directory = self.create_temporary_directory()
 
@@ -2456,8 +2491,6 @@ broken-packages: 4
 
         artifacts = self.task._create_binary_package_local_artifacts(
             build_directory,
-            dsc,
-            architecture="amd64",
             suffixes=[".deb"],
         )
 
@@ -2484,19 +2517,6 @@ broken-packages: 4
                                 ),
                             },
                             "deb_control_files": ["control"],
-                        }
-                    ),
-                ),
-                BinaryPackages(
-                    category=BinaryPackages._category,
-                    files={package_file.name: package_file},
-                    data=DebianBinaryPackages.parse_obj(
-                        {
-                            "srcpkg_name": dsc_data["Source"],
-                            "srcpkg_version": dsc_data["Version"],
-                            "version": dsc_data["Version"],
-                            "architecture": "amd64",
-                            "packages": ["package"],
                         }
                     ),
                 ),

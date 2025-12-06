@@ -36,7 +36,7 @@ class IntegrationTestHelpersMixin(TestCase):
 
     @staticmethod
     @contextmanager
-    def _temporary_directory() -> Generator[Path, None, None]:
+    def _temporary_directory() -> Generator[Path]:
         with tempfile.TemporaryDirectory(
             prefix="debusine-integration-tests-"
         ) as temp_directory:
@@ -58,7 +58,7 @@ class IntegrationTestHelpersMixin(TestCase):
         ) = "/usr/share/keyrings/debian-archive-keyring.gpg",
         architectures: list[str] | None = None,
         trusted: bool = False,
-    ) -> Generator[Path, None, None]:
+    ) -> Generator[Path]:
         """Fetch APT indexes for a suite."""
         if architectures is None:
             architectures = [
@@ -117,7 +117,7 @@ class IntegrationTestHelpersMixin(TestCase):
         Create an artifact.
 
         :param artifact_type: type of artifact (e.g. debian:source-package,
-          debian:binary-packages).
+          debian:binary-package).
         :param data: type-specific data to attach to the artifact.
         :param files: list of paths to files to attach to the artifact.
         :param base_directory: base directory for files to upload (to allow
@@ -157,7 +157,7 @@ class IntegrationTestHelpersMixin(TestCase):
         :param package_name: package contained in the artifact.
         :param apt_get_command: e.g. "source", "download".
         :param artifact_type: type of artifact (e.g. debian:source-package,
-          debian:binary-packages).
+          debian:binary-package).
         """
         with cls._temporary_directory() as temp_path:
             subprocess.check_call(
@@ -302,27 +302,29 @@ class IntegrationTestHelpersMixin(TestCase):
         :param suites: suites of the system images
         """
         template_data = {
-            "vendor": "debian",
-            "targets": [
-                {
-                    "codenames": suites,
-                    "backends": [backend],
-                    "architectures": [
-                        subprocess.check_output(
-                            ["dpkg", "--print-architecture"], text=True
-                        ).strip()
-                    ],
-                    "mmdebstrap_template": {
-                        "bootstrap_options": {"variant": "apt"},
-                        "bootstrap_repositories": [
-                            {
-                                "mirror": "http://deb.debian.org/debian",
-                                "components": ["main"],
-                            }
+            "static_parameters": {
+                "vendor": "debian",
+                "targets": [
+                    {
+                        "codenames": suites,
+                        "backends": [backend],
+                        "architectures": [
+                            subprocess.check_output(
+                                ["dpkg", "--print-architecture"], text=True
+                            ).strip()
                         ],
-                    },
-                }
-            ],
+                        "mmdebstrap_template": {
+                            "bootstrap_options": {"variant": "apt"},
+                            "bootstrap_repositories": [
+                                {
+                                    "mirror": "http://deb.debian.org/debian",
+                                    "components": ["main"],
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
         }
 
         workflow_template_result = Client.execute_command(

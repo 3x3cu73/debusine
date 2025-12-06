@@ -73,8 +73,6 @@ from debusine.client.models import (
     WorkRequestResponse,
     WorkflowTemplateData,
     WorkflowTemplateDataNew,
-    WorkflowTemplateRequest,
-    WorkflowTemplateResponse,
     WorkspaceInheritanceChain,
     model_to_json_serializable_dict,
 )
@@ -322,30 +320,6 @@ class Debusine:
             f"/work-request/{work_request_id}/external-debsign/",
             WorkRequestResponse,
             data,
-        )
-
-    def legacy_workflow_template_create(
-        self, workflow_template: WorkflowTemplateRequest
-    ) -> WorkflowTemplateResponse:
-        """
-        Create a workflow template (via POST /workflow-template/).
-
-        :return: WorkflowTemplate returned by the server.
-        :raises: see _api_request method documentation.
-        """
-        data = workflow_template.dict()
-
-        # If workspace is None: the client does not want to specify a
-        # workspace. Do not send it to the server: the server will assign
-        # the default one.
-        if data["workspace"] is None:
-            del data["workspace"]
-
-        return self._debusine_http_client.post(
-            "/workflow-template/",
-            WorkflowTemplateResponse,
-            data=data,
-            expected_statuses=[requests.codes.created],
         )
 
     def workflow_template_create(
@@ -956,12 +930,14 @@ class Debusine:
         )
 
     def collection_get(
-        self, workspace: str, category: str, name: str
+        self, workspace: str, category: str, name: str, with_stats: bool = False
     ) -> CollectionData:
         """Fetch information about a collection."""
+        url = f"/collection/{quote(workspace)}/{quote(category)}/{quote(name)}/"
+        if with_stats:
+            url += "?stats=1"
         return self._debusine_http_client.get(
-            f"/collection/{quote(workspace)}/{quote(category)}/{quote(name)}/",
-            expected_class=CollectionData,
+            url, expected_class=CollectionData
         )
 
     def collection_create(
@@ -983,6 +959,13 @@ class Debusine:
             f"/collection/{quote(workspace)}/{data.id}/",
             data=model_to_json_serializable_dict(data),
             expected_class=CollectionData,
+        )
+
+    def collection_delete(self, workspace: str, data: CollectionData) -> None:
+        """Delete a collection."""
+        self._debusine_http_client.delete(
+            f"/collection/{quote(workspace)}/{data.id}/",
+            expected_statuses=[requests.codes.no_content],
         )
 
     def collection_iter(self, workspace: str) -> Iterable[CollectionData]:

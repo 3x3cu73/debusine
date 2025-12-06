@@ -10,15 +10,14 @@
 """The incus executor backend."""
 import importlib.resources
 import logging
+import os
 import random
 import string
 import subprocess
-import sys
 import tarfile
 import textwrap
 import time as tm
 from abc import abstractmethod
-from copy import copy
 from io import BytesIO
 from pathlib import Path, PurePath
 from subprocess import (
@@ -290,9 +289,7 @@ class IncusLXCImageCache(IncusImageCache):
                 if dest_path in parent_directories:
                     parent_directories[dest_path] = True
 
-                # Can be replaced with entry.replace(name=...) in Python 3.12
-                dest_entry = copy(entry)
-                dest_entry.name = str(dest_path)
+                dest_entry = entry.replace(name=str(dest_path))
                 if entry.isreg():
                     dest.addfile(dest_entry, source_tar.extractfile(entry))
                 elif entry.islnk():
@@ -363,12 +360,9 @@ class IncusVMImageCache(IncusImageCache):
                 raise AssertionError(
                     "Raw image tarballs must not include any directories"
                 )
-            kwargs: dict[str, Any] = {}
-            # TODO: Remove this once we require Python >= 3.14, since it's
-            # the new default.
-            if sys.version_info >= (3, 12):  # pragma: no cover
-                kwargs["filter"] = "data"
-            tar.extract(name, path=workdir, set_attrs=False, **kwargs)
+            # TODO: Remove filter="data" once we require Python >= 3.14,
+            # since it's the new default.
+            tar.extract(name, path=workdir, set_attrs=False, filter="data")
             raw = workdir / name
 
         dest = workdir / "image.qcow2"
@@ -751,6 +745,7 @@ class IncusInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -760,6 +755,7 @@ class IncusInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -768,6 +764,7 @@ class IncusInstance(InstanceInterface):
         self,
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
@@ -778,6 +775,13 @@ class IncusInstance(InstanceInterface):
         """
         assert self._instance is not None
         cmd = ["incus", "exec", self._instance]
+
+        if cwd is not None:
+            # --cwd defaults to /root, so interpret relative paths as
+            # relative to that.
+            if not PurePath(cwd).is_absolute():
+                cwd = PurePath("/root", cwd)
+            cmd += ["--cwd", str(cwd)]
 
         if not run_as_root:
             uid = self.create_user()

@@ -32,5 +32,4 @@ the source package should normally locate the related
 * Relationships:
 
   * extends: (optional) one :artifact:`debian:source-package`
-  * extends: (optional) one or more :artifact:`debian:binary-package` and/or
-    :artifact:`debian:binary-packages`
+  * extends: (optional) one or more :artifact:`debian:binary-package`

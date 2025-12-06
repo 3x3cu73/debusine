@@ -21,6 +21,7 @@ try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
+import yaml
 
 from debusine.artifacts.models import DebusineTaskConfiguration
 from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
@@ -125,26 +126,16 @@ class OnWorkRequestCompleted(ServerObject):
     result: str
 
 
-class WorkflowTemplateRequest(StrictBaseModel):
-    """Client sends a WorkflowTemplate to the server."""
+class RuntimeParameter(StrEnum):
+    """WorkflowTemplate ``runtime_parameter`` special values."""
 
-    name: str
-    task_name: str
-    workspace: str | None = None
-    task_data: dict[str, Any]
-    priority: int
+    ANY = "any"
 
 
-class WorkflowTemplateResponse(ServerObject):
-    """Server returns a WorkflowTemplate to the server."""
-
-    id: int
-    url: str
-    name: str
-    task_name: str
-    workspace: str
-    task_data: dict[str, Any]
-    priority: int
+RuntimeParameters = (
+    dict[str, list[str] | Literal[RuntimeParameter.ANY]]
+    | Literal[RuntimeParameter.ANY]
+)
 
 
 class WorkflowTemplateDataNew(StrictBaseModel):
@@ -152,7 +143,8 @@ class WorkflowTemplateDataNew(StrictBaseModel):
 
     name: str
     task_name: str
-    task_data: dict[str, Any]
+    static_parameters: dict[str, Any]
+    runtime_parameters: RuntimeParameters = {}
     priority: int = 0
 
 
@@ -162,7 +154,8 @@ class WorkflowTemplateData(ServerObject):
     id: int
     name: str
     task_name: str
-    task_data: dict[str, Any]
+    static_parameters: dict[str, Any]
+    runtime_parameters: RuntimeParameters
     priority: int = 0
 
 
@@ -606,6 +599,7 @@ class CollectionData(ServerObject):
     full_history_retention_period: int | None = None
     metadata_only_retention_period: int | None = None
     data: dict[str, Any]
+    stats: list[dict[str, Any]] | None = None
 
 
 def model_to_json_serializable_dict(
@@ -631,3 +625,10 @@ def model_to_json_serializable_list(
     serializable = json.loads(model.json(exclude_unset=exclude_unset))
     assert isinstance(serializable, list)
     return serializable
+
+
+# Workarounds for https://github.com/yaml/pyyaml/issues/722
+yaml.SafeDumper.add_multi_representer(
+    StrEnum,
+    yaml.representer.SafeRepresenter.represent_str,
+)

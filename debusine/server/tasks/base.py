@@ -29,7 +29,7 @@ from debusine.db.models.permissions import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.worker.system_information import host_architecture
+from debusine.worker.system_information import native_architecture
 
 TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
@@ -59,7 +59,7 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
         self.work_request = work_request
         self.workspace = work_request.workspace
 
-        self.worker_host_architecture = host_architecture()
+        self.worker_native_architecture = native_architecture()
 
     def execute(self) -> bool:
         """Execute task, setting up a suitable context."""

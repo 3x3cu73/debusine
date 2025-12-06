@@ -27,6 +27,8 @@ from typing import Any, ClassVar, Generic, NoReturn, Optional, TextIO, TypeVar
 
 import rich.console
 import rich.json
+import rich.text
+import rich.theme
 import yaml
 
 from debusine.client import exceptions
@@ -79,6 +81,8 @@ class Command(abc.ABC):
 
     #: Set to True if YAML data was provided on stdin
     yaml_in_input: bool
+    #: Rich console, or None if --yaml is in use
+    console: rich.console.Console | None
 
     def __init_subclass__(
         cls,
@@ -99,6 +103,10 @@ class Command(abc.ABC):
         """Make the parsed arguments available as ``self.args``."""
         self.args = args
         self.yaml_in_input = False
+        if self.args.yaml:
+            self.console = None
+        else:
+            self.console = self.make_console()
 
     @classmethod
     def add_subparser(
@@ -183,6 +191,11 @@ class Command(abc.ABC):
         except DebusineError as e:
             self.show_error(e)
 
+    def make_console(self) -> rich.console.Console:
+        """Create a Rich console to use for output."""
+        theme = rich.theme.Theme({"feedback": "bold"})
+        return rich.console.Console(theme=theme)
+
     @staticmethod
     def _fail(error: object, *, summary: str | None = None) -> NoReturn:
         print(error, file=sys.stderr)
@@ -214,10 +227,10 @@ class Command(abc.ABC):
 
     def _show_error_rich(self, error: Exception) -> None:
         """Output a Debusine error for humans."""
-        console = rich.console.Console()
+        assert self.console is not None
         if isinstance(error, DebusineError):
             if error.status_code is not None:
-                console.print(
+                self.console.print(
                     f"Error ({error.status_code}):",
                     style="red",
                     markup=False,
@@ -225,27 +238,27 @@ class Command(abc.ABC):
                     end=" ",
                 )
             else:
-                console.print(
+                self.console.print(
                     "Error:",
                     style="red",
                     markup=False,
                     highlight=False,
                     end=" ",
                 )
-            console.print(
+            self.console.print(
                 error.title, style="red", markup=False, highlight=False
             )
             if error.detail is not None:
-                console.print(
+                self.console.print(
                     error.detail, style="yellow", markup=False, highlight=False
                 )
             if error.validation_errors is not None:
-                console.print(
+                self.console.print(
                     rich.json.JSON.from_data(error.validation_errors, indent=2)
                 )
         else:
-            console.print("[red]Command failed:[/]", end=" ")
-            console.print(str(error), highlight=False, markup=False)
+            self.console.print("[red]Command failed:[/]", end=" ")
+            self.console.print(str(error), highlight=False, markup=False)
 
     def show_error(self, error: Exception) -> NoReturn:
         """Output a Debusine error."""
@@ -254,6 +267,24 @@ class Command(abc.ABC):
         else:
             self._show_error_rich(error)
         raise SystemExit(3)
+
+    def feedback(
+        self,
+        text: str,
+        style: str | rich.style.Style | None = "feedback",
+        markup: bool | None = None,
+        highlight: bool | None = None,
+    ) -> None:
+        """Show feedback to the user."""
+        if self.console:
+            self.console.print(
+                text, style=style, markup=markup, highlight=highlight
+            )
+        else:
+            # Strip Rich markup
+            rich_text = rich.text.Text.from_markup(text)
+            plain_text = rich_text.plain
+            logging.getLogger("debusine").info("%s", plain_text)
 
     @classmethod
     def _parse_yaml_data(cls, data_yaml: str) -> dict[str, Any]:
@@ -278,7 +309,7 @@ class Command(abc.ABC):
 
     @staticmethod
     @contextlib.contextmanager
-    def preserve_registry() -> Generator[None, None, None]:
+    def preserve_registry() -> Generator[None]:
         """Make Command registry changes ephemeral."""
         orig = Command.commands_by_group
         Command.commands_by_group = copy.deepcopy(orig)
@@ -345,7 +376,7 @@ class DebusineCommand(Command, abc.ABC):
             setattr(http.client, "print", print_to_log)
 
     @contextmanager
-    def _api_call_or_fail(self) -> Generator[None, None, None]:
+    def _api_call_or_fail(self) -> Generator[None]:
         """
         Context manager to handle failures from calling a method.
 
@@ -490,7 +521,7 @@ class InputDataCommand(Command, abc.ABC):
         match file:
             case "-":
                 if sys.stdout.isatty() and sys.stdin.isatty():
-                    console = rich.console.Console()
+                    console = self.console or self.make_console()
                     console.print(
                         "[bold]Waiting for YAML input...[/]"
                         " [grey50]([bold]CTRL+D[/bold] to terminate the input."

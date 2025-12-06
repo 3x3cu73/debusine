@@ -53,7 +53,12 @@ class TaskDatabase(TaskDatabaseInterface):
     def _make_collection_info(collection: "Collection") -> CollectionInfo:
         """Extract basic information from a collection."""
         return CollectionInfo(
-            id=collection.id, category=collection.category, data=collection.data
+            id=collection.id,
+            scope_name=collection.workspace.scope.name,
+            workspace_name=collection.workspace.name,
+            category=collection.category,
+            name=collection.name,
+            data=collection.data,
         )
 
     @overload
@@ -226,3 +231,12 @@ class TaskDatabase(TaskDatabaseInterface):
         value = getattr(settings, setting)
         assert isinstance(value, str)
         return value
+
+    def export_suite_signing_keys(self, suite_id: int) -> str | None:
+        """Export signing keys for a suite as an ASCII-armored keyring."""
+        # Import here to prevent circular imports
+        from debusine.server.collections import DebianSuiteManager
+
+        suite = Collection.objects.get(id=suite_id)
+        assert isinstance(suite.manager, DebianSuiteManager)
+        return suite.manager.export_signing_keys()

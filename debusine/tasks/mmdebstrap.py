@@ -35,7 +35,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
 
         return metadata
 
-    def host_architecture(self) -> str:
+    def build_architecture(self) -> str:
         """Return architecture."""
         return self.data.bootstrap_options.architecture
 
@@ -48,7 +48,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         if not worker_metadata.get(available_key, False):
             return False
 
-        return self.host_architecture() in worker_metadata.get(
+        return self.build_architecture() in worker_metadata.get(
             "system:architectures", []
         )
 
@@ -120,6 +120,12 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             '--customize-hook='
             'test -h "$1/etc/resolv.conf" || rm -f "$1/etc/resolv.conf"'
         )
+
+        # We can rely on policy-rc.d to stop daemons from starting.
+        # Avoids breaking checksums on /usr/sbin/start-stop-daemon when there
+        # is a dpkg security update.
+        # https://bugs.debian.org/1121344
+        cmd.append('--skip=chroot/start-stop-daemon')
 
         # customization_script
         if script := self._customization_script:

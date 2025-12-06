@@ -720,6 +720,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                         f"{self.after_contents}"
                     ),
                     "expanded": True,
+                    "id": "L1-section",
                     'linenumbers': (
                         "<a id='L1' href='#L1'>1</a>\n"
                         "<a id='L2' href='#L2'>2</a>"
@@ -733,6 +734,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                         f"{self.after_contents}"
                     ),
                     "expanded": True,
+                    "id": "L3-section",
                     "linenumbers": (
                         "<a id='L3' href='#L3'>3</a>\n"
                         "<a id='L4' href='#L4'>4</a>"
@@ -758,20 +760,21 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
             context["sections"],
             [
                 {
-                    "title": None,
-                    "expanded": True,
-                    "linenumbers": (
-                        "<a id='L1' href='#L1'>1</a>\n"
-                        "<a id='L2' href='#L2'>2</a>\n"
-                        "<a id='L3' href='#L3'>3</a>\n"
-                        "<a id='L4' href='#L4'>4</a>"
-                    ),
                     "content": f"{self.before_contents}"
                     "first line\n"
                     "second line^Mprogress^Mprogress^Mfinished\n"
                     "third line\n"
                     "fourth line"
                     f"{self.after_contents}",
+                    "expanded": True,
+                    "id": "L1-section",
+                    "linenumbers": (
+                        "<a id='L1' href='#L1'>1</a>\n"
+                        "<a id='L2' href='#L2'>2</a>\n"
+                        "<a id='L3' href='#L3'>3</a>\n"
+                        "<a id='L4' href='#L4'>4</a>"
+                    ),
+                    "title": None,
                 }
             ],
         )
@@ -803,6 +806,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                         f"{self.after_contents}"
                     ),
                     "expanded": True,
+                    "id": "L1-tag-section",
                     "linenumbers": "<a id='L1-tag' href='#L1-tag'>1</a>",
                     "title": None,
                 },
@@ -813,6 +817,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                         f"{self.after_contents}"
                     ),
                     "expanded": True,
+                    "id": "L2-tag-section",
                     "linenumbers": (
                         "<a id='L2-tag' href='#L2-tag'>2</a>\n"
                         "<a id='L3-tag' href='#L3-tag'>3</a>"
@@ -826,6 +831,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                         f"{self.after_contents}"
                     ),
                     "expanded": True,
+                    "id": "L4-tag-section",
                     "linenumbers": "<a id='L4-tag' href='#L4-tag'>4</a>",
                     "title": None,
                 },

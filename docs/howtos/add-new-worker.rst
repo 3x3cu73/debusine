@@ -19,7 +19,7 @@ The Debusine admin should find the worker, for example:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker list
+  $ sudo debusine-admin worker list
 
 An output example::
 
@@ -40,7 +40,7 @@ To enable the new worker on the server:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker enable mercury
+  $ sudo debusine-admin worker enable mercury
 
 The worker then will be able to connect and process tasks.
 
@@ -59,7 +59,7 @@ The debusine-server admin could then enable the token using the command:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker enable 93f1b0e9ad2e0ad1fd550f5fdf4ab809594fe1b38ffd37c5b3aa3858062ce0ab
+  $ sudo debusine-admin worker enable 93f1b0e9ad2e0ad1fd550f5fdf4ab809594fe1b38ffd37c5b3aa3858062ce0ab
 
 .. _enable-signing-worker:
 
@@ -71,7 +71,7 @@ material.  To avoid accidents, enabling them requires a special option:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin worker list
+  $ sudo debusine-admin worker list
              ╷          ╷                                  ╷                                  ╷                                                                  ╷
    Name      │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
   ═══════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
@@ -79,5 +79,4 @@ material.  To avoid accidents, enabling them requires a special option:
              ╵          ╵                                  ╵                                  ╵                                                                  ╵
 
   Number of workers: 1
-  $ sudo -u debusine-server \
-      debusine-admin worker enable --worker-type signing apollo
+  $ sudo debusine-admin worker enable --worker-type signing apollo

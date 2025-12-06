@@ -24,13 +24,11 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-import debian.deb822 as deb822
 import yaml
 
 import debusine.utils
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     PackageBuildLog,
     SigningInputArtifact,
     Upload,
@@ -94,7 +92,7 @@ class Sbuild(
         :parameter_summary: package name of
           ``input.source_artifact``\_"version" ("architecture")
         :runtime_context:
-          ``$build_components:$host_architecture:$build_architecture`` or
+          ``$build_components:$build_architecture:$host_architecture`` or
           None if ``build_options`` is provided
         :configuration_context: codename of ``environment``
         """
@@ -135,8 +133,8 @@ class Sbuild(
 
             runtime_context = (
                 f"{build_components}:"
-                f"{self.data.host_architecture}:"
-                f"{self._build_architecture}"
+                f"{self.data.build_architecture}:"
+                f"{self._host_architecture}"
             )
 
         source_package_name = input_source_artifact.data.name
@@ -144,6 +142,7 @@ class Sbuild(
 
         return SbuildDynamicData(
             environment_id=environment.id,
+            extra_repositories=self.resolve_extra_repositories(task_database),
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
                 task_database.lookup_multiple_artifacts(
@@ -153,22 +152,22 @@ class Sbuild(
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
             subject=source_package_name,
             parameter_summary=f"{source_package_name}_{source_version} "
-            f"({self._build_architecture})",
+            f"({self._host_architecture})",
             runtime_context=runtime_context,
             configuration_context=environment.data.codename,
         )
 
     @property
-    def _build_architecture(self) -> str:
-        # Currently defining build_architecture for Sbuild is not
-        # supported. It uses "host_architecture" (or "all" or "source")
+    def _host_architecture(self) -> str:
+        # Currently defining host_architecture for Sbuild is not
+        # supported. It uses "build_architecture" (or "all" or "source")
         match self.data.build_components:
             case [SbuildBuildComponent.ALL]:
                 return "all"
             case [SbuildBuildComponent.SOURCE]:
                 return "source"
             case _:
-                return self.data.host_architecture
+                return self.data.build_architecture
 
     def get_input_artifacts_ids(self) -> list[int]:
         """
@@ -244,7 +243,6 @@ class Sbuild(
             artifact = self.debusine.artifact_get(artifact_id)
             if artifact.category in (
                 ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.BINARY_PACKAGES,
                 ArtifactCategory.UPLOAD,
             ):
                 for file in artifact.files:
@@ -256,8 +254,7 @@ class Sbuild(
                     [
                         f"input.extra_binary_artifacts includes artifact "
                         f"{artifact_id}, a {artifact.category}, not the "
-                        f"expected {ArtifactCategory.BINARY_PACKAGE}, "
-                        f"{ArtifactCategory.BINARY_PACKAGES}, or "
+                        f"expected {ArtifactCategory.BINARY_PACKAGE}, or "
                         f"{ArtifactCategory.UPLOAD}."
                     ],
                 )
@@ -307,7 +304,9 @@ class Sbuild(
         else:
             cmd.append("--no-source")
 
-        cmd.append("--arch=" + self.data.host_architecture)
+        # TODO: This should probably be host_architecture, if it isn't "all"
+        # or "source".
+        cmd.append("--arch=" + self.data.build_architecture)
         cmd += self._cmdline_backend()
         cmd += self._cmdline_extra_repository()
         cmd += self._cmdline_binnmu()
@@ -319,6 +318,8 @@ class Sbuild(
             cmd.append(f"--build-dep-resolver={self.data.build_dep_resolver}")
         if self.data.aspcud_criteria:
             cmd.append(f"--aspcud-criteria={self.data.aspcud_criteria}")
+        if self.data.resolve_alternatives:
+            cmd.append("--resolve-alternatives")
 
         # BD-Uninstallable
         cmd.append("--bd-uninstallable-explainer=dose3")
@@ -565,36 +566,26 @@ class Sbuild(
     def _create_binary_package_local_artifacts(
         self,
         build_directory: Path,
-        dsc: deb822.Dsc,
-        architecture: str,
         suffixes: list[str],
-    ) -> list[BinaryPackage | BinaryPackages]:
+    ) -> list[BinaryPackage]:
         deb_paths = debusine.utils.find_files_suffixes(
             build_directory, suffixes
         )
 
-        artifacts: list[BinaryPackage | BinaryPackages] = []
+        artifacts: list[BinaryPackage] = []
         for deb_path in deb_paths:
             artifacts.append(BinaryPackage.create(file=deb_path))
-        artifacts.append(
-            BinaryPackages.create(
-                srcpkg_name=dsc["source"],
-                srcpkg_version=dsc["version"],
-                version=dsc["version"],
-                architecture=architecture,
-                files=deb_paths,
-            )
-        )
         return artifacts
 
     def _upload_binary_packages(
-        self, build_directory: Path, dsc: deb822.Dsc
+        self,
+        build_directory: Path,
     ) -> list[RemoteArtifact]:
         r"""Upload \*.deb and \*.udeb files."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
-        host_arch = self.data.host_architecture
+        host_arch = self._host_architecture
 
         packages = []
 
@@ -603,8 +594,6 @@ class Sbuild(
             packages.extend(
                 self._create_binary_package_local_artifacts(
                     build_directory,
-                    dsc,
-                    host_arch,
                     [prefix + ".deb", prefix + ".udeb"],
                 )
             )
@@ -614,22 +603,19 @@ class Sbuild(
             packages.extend(
                 self._create_binary_package_local_artifacts(
                     build_directory,
-                    dsc,
-                    "all",
                     [prefix + ".deb", prefix + ".udeb"],
                 )
             )
 
         remote_artifacts: list[RemoteArtifact] = []
         for package in packages:
-            if package.files:
-                remote_artifacts.append(
-                    self.debusine.upload_artifact(
-                        package,
-                        workspace=self.workspace_name,
-                        work_request=self.work_request_id,
-                    )
+            remote_artifacts.append(
+                self.debusine.upload_artifact(
+                    package,
+                    workspace=self.workspace_name,
+                    work_request=self.work_request_id,
                 )
+            )
 
         return remote_artifacts
 
@@ -719,7 +705,7 @@ class Sbuild(
                 directory,
                 dsc["source"],
                 dsc["version"],
-                self._build_architecture,
+                self._host_architecture,
                 execution_success,
             )
 
@@ -733,9 +719,7 @@ class Sbuild(
 
             if execution_success:
                 # Upload the *.deb/*.udeb files (BinaryPackages)
-                remote_binary_packages = self._upload_binary_packages(
-                    directory, dsc
-                )
+                remote_binary_packages = self._upload_binary_packages(directory)
 
                 # Upload the .changes and the rest of the files
                 remote_binary_changes = self._upload_binary_upload(directory)

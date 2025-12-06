@@ -11,6 +11,7 @@
 
 import datetime as dt
 import re
+from abc import ABC
 from collections.abc import Iterator
 from enum import StrEnum
 from itertools import groupby
@@ -23,8 +24,6 @@ try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
-
-import yaml
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -137,12 +136,37 @@ class CollectionItemMatcher(BaseTaskDataModel):
     value: Any
 
 
-class ExtraRepository(BaseTaskDataModel):
-    """extra_repositories for Debian tasks."""
+class BaseExtraRepository(BaseTaskDataModel, ABC):
+    """Generic extra repositories for Debian tasks."""
+
+    components: list[str] | None = None
+
+    @pydantic.validator("components")
+    @classmethod
+    def components_regex(cls, components: list[str] | None) -> list[str] | None:
+        """Ensure that ``components`` matches a regex."""
+        if not components:
+            return None
+        # Replace with an Annotated[str] in pydantic 2
+        for component in components:
+            if not re.match(r"^(\w|-)+$", component):
+                raise ValueError(
+                    f"Invalid component {component}, must match (\\w|-)+"
+                )
+        return components
+
+
+class ExtraDebusineRepository(BaseExtraRepository):
+    """An extra Debusine-hosted repository for Debian tasks."""
+
+    suite: LookupSingle
+
+
+class ExtraExternalRepository(BaseExtraRepository):
+    """An extra external repository for Debian tasks."""
 
     url: pydantic.AnyUrl
     suite: str
-    components: list[str] | None = None
     signing_key: str | None = None
 
     @pydantic.validator("suite")
@@ -153,20 +177,6 @@ class ExtraRepository(BaseTaskDataModel):
         if not re.match(r"^(\w|[./ -])+$", suite):
             raise ValueError(f"Invalid suite {suite}, must match (\\w|[./ -])+")
         return suite
-
-    @pydantic.validator("components")
-    @classmethod
-    def components_regex(cls, components: list[str] | None) -> list[str] | None:
-        """Ensure that suite matches a regex."""
-        if not components:
-            return None
-        # Replace with an Annotated[str] in pydantic 2
-        for component in components:
-            if not re.match(r"^(\w|-)+$", component):
-                raise ValueError(
-                    f"Invalid component {component}, must match (\\w|-)+"
-                )
-        return components
 
     @pydantic.root_validator
     @classmethod
@@ -214,6 +224,9 @@ class ExtraRepository(BaseTaskDataModel):
                     for line in self.signing_key.splitlines()
                 )
         return source.dump()
+
+
+ExtraRepository: TypeAlias = ExtraDebusineRepository | ExtraExternalRepository
 
 
 class LookupDict(BaseTaskDataModel):
@@ -609,7 +622,7 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     # Not all executor-based tasks strictly require this, but it can
     # nevertheless be useful to constrain a task to run on an architecture
     # for which we know that a suitable environment exists.
-    host_architecture: str | None = None
+    build_architecture: str | None = None
 
 
 class BaseTaskDataWithExtraRepositories(BaseTaskData):
@@ -652,6 +665,12 @@ class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""
 
     environment_id: int | None = None
+
+
+class BaseDynamicTaskDataWithExtraRepositories(BaseDynamicTaskData):
+    """Dynamic task data for extra repositories."""
+
+    extra_repositories: list[ExtraExternalRepository] | None = None
 
 
 class OutputDataError(BaseTaskDataModel):
@@ -760,7 +779,7 @@ class AutopkgtestData(
     input: AutopkgtestInput
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
@@ -776,7 +795,9 @@ class AutopkgtestData(
     environment: LookupSingle
 
 
-class AutopkgtestDynamicData(BaseDynamicTaskDataWithExecutor):
+class AutopkgtestDynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
     """Dynamic data for the Autopkgtest task."""
 
     # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
@@ -870,7 +891,7 @@ class BlhcData(BaseTaskDataWithExecutor):
 
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle
@@ -936,7 +957,7 @@ class DebDiffData(BaseTaskDataWithExecutor):
     extra_flags: list[DebDiffFlags] = pydantic.Field(default_factory=list)
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle
@@ -1150,14 +1171,16 @@ class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     input: PiupartsDataInput
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     base_tgz: LookupSingle
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle
 
 
-class PiupartsDynamicData(BaseDynamicTaskDataWithExecutor):
+class PiupartsDynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
     """Dynamic data for the Piuparts task."""
 
     # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
@@ -1213,7 +1236,7 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     input: SbuildInput
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
-    host_architecture: str
+    build_architecture: str
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
@@ -1224,6 +1247,7 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     environment: LookupSingle
     build_dep_resolver: SbuildBuildDepResolver | None = None
     aspcud_criteria: str | None = None
+    resolve_alternatives: bool = False
 
     @pydantic.root_validator
     @classmethod
@@ -1239,7 +1263,9 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
         return values
 
 
-class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
+class SbuildDynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
     """Dynamic data for the Sbuild task."""
 
     input_source_artifact_id: int
@@ -1412,10 +1438,3 @@ class DebianPipelineWorkflowDynamicData(BaseDynamicTaskData):
     """Dynamic data for the DebianPipeline workflow."""
 
     input_source_artifact_id: int | None = None
-
-
-# Workarounds for https://github.com/yaml/pyyaml/issues/722
-yaml.SafeDumper.add_multi_representer(
-    StrEnum,
-    yaml.representer.SafeRepresenter.represent_str,
-)

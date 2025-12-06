@@ -26,18 +26,18 @@ There are some ``task_data`` keys that apply to all tasks:
       may change for other notification methods):
 
       * ``from`` (optional): the email address to send this notification
-	from (defaults to the channel's ``from`` property)
+        from (defaults to the channel's ``from`` property)
       * ``to`` (optional): a list of email addresses to send this
-	notification to (defaults to the channel's ``to`` property)
+        notification to (defaults to the channel's ``to`` property)
       * ``cc`` (optional): a list of email addresses to CC this notification
-	to (defaults to the channel's ``cc`` property, if any)
+        to (defaults to the channel's ``cc`` property, if any)
       * ``subject`` (optional): the subject line for this notification
-	(defaults to the channel's ``subject`` property, or failing that to
-	``WorkRequest $work_request_id completed in $work_request_result``);
-	the strings ``${work_request_id}`` and ``${work_request_result}``
-	(or ``$work_request_id`` and ``$work_request_result``, provided that
-	they are not followed by valid identifier characters) are replaced
-	by their values
+        (defaults to the channel's ``subject`` property, or failing that to
+        ``WorkRequest $work_request_id completed in $work_request_result``);
+        the strings ``${work_request_id}`` and ``${work_request_result}``
+        (or ``$work_request_id`` and ``$work_request_result``, provided that
+        they are not followed by valid identifier characters) are replaced
+        by their values
 
 Task data key names are used in ``pydantic`` models, and must therefore be
 :external+python:ref:`syntactically valid Python identifiers <identifiers>`
@@ -47,7 +47,7 @@ should be used).
 Many tasks look up their execution environment from a
 :collection:`debian:environments` collection.  These lookups have
 ``architecture``, ``format``, and ``backend`` filters automatically added to
-them based on the task data's ``host_architecture`` and ``backend`` fields,
+them based on the task data's ``build_architecture`` and ``backend`` fields,
 and they will automatically try ``variant={task_name}`` followed by
 ``variant=``, so it is normally only necessary to specify ``codename`` (e.g.
 ``debian/match:codename=bookworm``).
@@ -70,9 +70,9 @@ The ``task_data`` associated to this task can contain the following keys:
 
   * ``extra_binary_artifacts``: (:ref:`lookup-multiple`, optional). List of
     artifacts.  If provided these binary package artifacts
-    (:artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload`) are downloaded and made available to apt
-    when installing build-dependencies.
+    (:artifact:`debian:binary-package` or :artifact:`debian:upload`)
+    are downloaded and made available to apt when installing
+    build-dependencies.
 
 * ``environment`` (:ref:`lookup-single` with default category
   :collection:`debian:environments`, required):
@@ -85,22 +85,33 @@ The ``task_data`` associated to this task can contain the following keys:
   Supported backends: ``incus-lxc``, ``incus-vm``, ``qemu``, and
   ``unshare``.
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
-  Each repository is described by a dictionary with the following
-  possible keys:
+  Each repository is described by a dictionary which can take either of the
+  following forms:
 
-  * ``url`` (required): the base URL of the repository
-  * ``suite`` (required): the name of the suite in the repository; if
-    this ends with ``/``, then this is a `flat repository
-    <https://wiki.debian.org/DebianRepository/Format#Flat_Repository_Format>`_
-    and ``components`` must be omitted
-  * ``components`` (optional): components to enable
-  * ``signing_key`` (optional): ASCII-armored public key used to authenticate
-    this suite
+  * a Debusine repository, with the following possible keys:
 
-* ``host_architecture`` (required): the architecture that we want to build
-  for, it defines the architecture of the resulting architecture-specific
-  .deb (if any)
-* ``build_architecture`` (optional, defaults to the host architecture):
+    * ``suite`` (:ref:`lookup-single`, required): a
+      :collection:`debian:suite` collection
+    * ``components`` (list of strings, optional): components to enable; if
+      unset, defaults to ``components`` from the suite's metadata, which
+      must be set
+
+  * an external repository, with the following possible keys:
+
+    * ``url`` (required): the base URL of the repository
+    * ``suite`` (required): the name of the suite in the repository; if this
+      ends with ``/``, then this is a `flat repository
+      <https://wiki.debian.org/DebianRepository/Format#Flat_Repository_Format>`_
+      and ``components`` must be omitted
+    * ``components`` (list of strings, required unless ``suite`` ends with
+      ``/``, otherwise forbidden): components to enable
+    * ``signing_key`` (optional): ASCII-armored public key used to
+      authenticate this suite
+
+* ``host_architecture`` (optional, defaults to the build architecture): the
+  architecture that we want to build for, it defines the architecture of the
+  resulting architecture-specific .deb (if any)
+* ``build_architecture`` (required):
   the architecture on which we want to build the package (implies
   cross-compilation if different from the host architecture). Can be
   explicitly set to the undefined value (Python's ``None`` or JavaScript's
@@ -131,6 +142,8 @@ The ``task_data`` associated to this task can contain the following keys:
   specified dependency resolver.
 * ``aspcud_criteria`` (optional): Optimization criteria for the
   ``aspcud`` ``build_dep_resolver``.
+* ``resolve_alternatives`` (optional, default is ``False``): Allow
+  resolving alternative build dependencies.
 
 .. task:: SystemBootstrap
 

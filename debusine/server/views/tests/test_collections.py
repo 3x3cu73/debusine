@@ -793,6 +793,18 @@ class CollectionViewSetTests(TestCase):
             headers=self._headers(user_token),
         )
 
+    def delete(
+        self,
+        collection: int | Collection | None = None,
+        workspace: Workspace | str | None = None,
+        user_token: bool = True,
+    ) -> TestResponseType:
+        """DELETE request for a named collection."""
+        return self.client.delete(
+            self._reverse_detail(collection, workspace),
+            headers=self._headers(user_token),
+        )
+
     def assertSidUnchanged(self) -> None:
         """Ensure self.sid is unchanged."""
         self.sid.refresh_from_db()
@@ -804,7 +816,7 @@ class CollectionViewSetTests(TestCase):
 
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
-        for method in ("lookup", "list", "post", "put", "patch"):
+        for method in ("lookup", "list", "post", "put", "patch", "delete"):
             with self.subTest(method=method):
                 response = getattr(self, method)(user_token=False)
                 self.assertResponseProblem(
@@ -818,7 +830,7 @@ class CollectionViewSetTests(TestCase):
 
     def test_workspace_not_found(self) -> None:
         """Workspace must exist."""
-        for method in ("lookup", "list", "post", "put", "patch"):
+        for method in ("lookup", "list", "post", "put", "patch", "delete"):
             with self.subTest(method=method):
                 response = getattr(self, method)(workspace="does-not-exist")
                 self.assertResponseProblem(
@@ -833,7 +845,7 @@ class CollectionViewSetTests(TestCase):
     def test_workspace_not_accessible(self) -> None:
         """User must be able to display the workspace."""
         workspace = self.playground.create_workspace(name="private")
-        for method in ("lookup", "list", "post", "put", "patch"):
+        for method in ("lookup", "list", "post", "put", "patch", "delete"):
             with self.subTest(method=method):
                 response = getattr(self, method)(workspace=workspace)
                 self.assertResponseProblem(
@@ -848,7 +860,7 @@ class CollectionViewSetTests(TestCase):
     def test_not_found(self) -> None:
         """The collection must exist."""
         max_id = Collection.objects.aggregate(Max('id'))['id__max']
-        for method in ("get", "put", "patch"):
+        for method in ("get", "put", "patch", "delete"):
             with self.subTest(method=method):
                 response = getattr(self, method)(collection=max_id + 1)
                 self.assertResponseProblem(
@@ -859,7 +871,7 @@ class CollectionViewSetTests(TestCase):
 
     def test_detail_unauthorized(self) -> None:
         """The user must be able to display the collection."""
-        for method in ("get", "put", "patch"):
+        for method in ("get", "put", "patch", "delete"):
             with (
                 self.subTest(method=method),
                 override_permission(Collection, "can_display", DenyAll),
@@ -896,6 +908,16 @@ class CollectionViewSetTests(TestCase):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
+    def test_delete_unauthorized(self) -> None:
+        """The user must be able to delete the collection."""
+        with override_permission(Collection, "can_delete", DenyAll):
+            response = self.delete()
+            self.assertResponseProblem(
+                response,
+                f"playground cannot delete collection {self.sid}",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
     def test_lookup(self) -> None:
         response = self.lookup()
         data = self.assertAPIResponseOk(response)
@@ -907,6 +929,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": {"test": 1},
             "links": self.sid_links,
+            "stats": None,
         }
 
     def test_lookup_not_found(self) -> None:
@@ -928,6 +951,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": {"test": 1},
             "links": self.sid_links,
+            "stats": None,
         }
 
     @override_permission(Workspace, "can_create_collections", AllowAll)
@@ -960,6 +984,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": {"created": True},
             "links": self.get_links(new),
+            "stats": None,
         }
 
     @override_permission(Workspace, "can_create_collections", AllowAll)
@@ -1015,6 +1040,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": self.sid.data,
             "links": self.sid_links,
+            "stats": None,
         }
         self.assertSidUnchanged()
 
@@ -1037,6 +1063,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": self.sid.data,
             "links": self.sid_links,
+            "stats": None,
         }
         self.assertSidUnchanged()
 
@@ -1053,6 +1080,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": self.sid.data,
             "links": self.get_links(self.sid),
+            "stats": None,
         }
         self.assertEqual(self.sid.name, "renamed")
         self.assertEqual(self.sid.category, CollectionCategory.SUITE)
@@ -1077,6 +1105,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": 456,
             "data": self.sid.data,
             "links": self.sid_links,
+            "stats": None,
         }
         self.sid.refresh_from_db()
         self.assertEqual(self.sid.name, "sid")
@@ -1103,6 +1132,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": None,
             "data": {"changed": True},
             "links": self.sid_links,
+            "stats": None,
         }
         self.sid.refresh_from_db()
         self.assertEqual(self.sid.name, "sid")
@@ -1131,6 +1161,7 @@ class CollectionViewSetTests(TestCase):
             "metadata_only_retention_period": 456,
             "data": {"changed": True},
             "links": self.get_links(self.sid),
+            "stats": None,
         }
         self.assertEqual(self.sid.name, "renamed")
         self.assertEqual(
@@ -1199,6 +1230,7 @@ class CollectionViewSetTests(TestCase):
             ),
             "data": self.sid.data,
             "links": self.get_links(self.sid),
+            "stats": None,
         }
 
     @override_permission(Collection, "can_configure", AllowAll)
@@ -1223,6 +1255,7 @@ class CollectionViewSetTests(TestCase):
             ),
             "data": collection.data,
             "links": self.get_links(collection),
+            "stats": None,
         }
 
     @override_permission(Collection, "can_configure", AllowAll)
@@ -1244,6 +1277,30 @@ class CollectionViewSetTests(TestCase):
         )
         collection.refresh_from_db()
         self.assertEqual(collection.name, "_")
+
+    @override_permission(Collection, "can_delete", AllowAll)
+    def test_delete(self) -> None:
+        response = self.delete(collection=self.sid)
+        new_data = self.assertAPIResponseOk(
+            response, status_code=status.HTTP_204_NO_CONTENT
+        )
+        self.assertIsNone(new_data)
+        self.assertFalse(Collection.objects.filter(pk=self.sid.pk).exists())
+        self.assertTrue(Collection.objects.filter(pk=self.trixie.pk).exists())
+
+    def test_debusine_collection_show(self) -> None:
+        debusine = self.get_debusine()
+        result = debusine.collection_get(
+            self.scenario.workspace.name, CollectionCategory.SUITE, "sid"
+        )
+        self.assertIsNone(result.stats)
+        result = debusine.collection_get(
+            self.scenario.workspace.name,
+            CollectionCategory.SUITE,
+            "sid",
+            with_stats=True,
+        )
+        self.assertEqual(result.stats, [])
 
     def test_debusine_collection_iter(self) -> None:
         debusine = self.get_debusine()
@@ -1331,3 +1388,37 @@ class CollectionViewSetTests(TestCase):
         self.assertEqual(
             self.sid.full_history_retention_period, dt.timedelta(days=3)
         )
+
+    @override_permission(Collection, "can_delete", AllowAll)
+    def test_debusine_collection_delete(self) -> None:
+        debusine = self.get_debusine()
+        debusine.collection_delete(
+            self.scenario.workspace.name,
+            CollectionData(
+                id=self.sid.id,
+                name=self.sid.name,
+                category=self.sid.category,
+                full_history_retention_period=3,
+                data=self.sid.data,
+            ),
+        )
+        self.assertFalse(Collection.objects.filter(pk=self.sid.pk).exists())
+
+    @override_permission(Collection, "can_delete", DenyAll)
+    def test_debusine_collection_delete_not_allowed(self) -> None:
+        debusine = self.get_debusine()
+        with self.assertRaisesRegex(
+            DebusineError,
+            "playground cannot delete collection sid@debian:suite",
+        ):
+            debusine.collection_delete(
+                self.scenario.workspace.name,
+                CollectionData(
+                    id=self.sid.id,
+                    name=self.sid.name,
+                    category=self.sid.category,
+                    full_history_retention_period=3,
+                    data=self.sid.data,
+                ),
+            )
+        self.assertTrue(Collection.objects.filter(pk=self.sid.pk).exists())

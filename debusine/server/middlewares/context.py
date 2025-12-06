@@ -11,16 +11,14 @@
 
 from collections.abc import Awaitable, Callable
 from inspect import iscoroutinefunction
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 import django.http
+from asgiref.typing import ASGIReceiveCallable, ASGISendCallable
 from django.utils.deprecation import MiddlewareMixin
 
 if TYPE_CHECKING:
-    from django.core.handlers.asgi import _ReceiveCallback, _SendCallback
-
-    _ReceiveCallback  # fake usage for vulture
-    _SendCallback  # fake usage for vulture
+    from channels.consumer import _ChannelScope
 
 
 class ContextMiddleware(MiddlewareMixin):
@@ -58,7 +56,7 @@ class ContextMiddlewareChannels:
     def __init__(
         self,
         app: Callable[
-            [dict[str, Any], "_ReceiveCallback", "_SendCallback"],
+            ["_ChannelScope", ASGIReceiveCallable, ASGISendCallable],
             Awaitable[None],
         ],
     ) -> None:
@@ -67,9 +65,9 @@ class ContextMiddlewareChannels:
 
     async def __call__(
         self,
-        scope: dict[str, Any],
-        receive: "_ReceiveCallback",
-        send: "_SendCallback",
+        scope: "_ChannelScope",
+        receive: ASGIReceiveCallable,
+        send: ASGISendCallable,
     ) -> None:
         """Middleware entry point."""
         from debusine.db.context import context

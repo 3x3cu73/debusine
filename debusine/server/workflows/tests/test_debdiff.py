@@ -133,7 +133,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                                 source_artifact=source_artifact.id
                             ),
                             environment=target_distribution,
-                            host_architecture="amd64",
+                            build_architecture="amd64",
                         ),
                         workflow_data=WorkRequestWorkflowData(
                             display_name=f"Build {arch}", step=f"build-{arch}"
@@ -172,7 +172,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         override_source_artifact: LookupSingle | None = None,
         add_new_binary_artifacts_archs: Iterable[str] | None = None,
         override_binary_artifacts: list[LookupSingle] | None = None,
-        arch_all_host_architecture: str | None = None,
+        arch_all_build_architecture: str | None = None,
         original: str | None = None,
         extra_flags: list[DebDiffFlags] | None = None,
         expect_success: bool = True,
@@ -192,8 +192,8 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
           If None: adds all of them
         :param override_binary_artifacts: if not None: for binary_artifacts
           use this LookupSingle (ignoring add_new_binary_artifacts_archs)
-        :param arch_all_host_architecture: if None: does nothing. Else add
-           "arch_all_host_architecture" in the "task_data"
+        :param arch_all_build_architecture: if None: does nothing. Else add
+           "arch_all_build_architecture" in the "task_data"
         :param original: collection to use as "original". If it's None, use
           self.debian_collection
         :param extra_flags: if not None add "extra_flags" in the task data
@@ -253,8 +253,10 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             "codename": "bookworm",
         }
 
-        if arch_all_host_architecture is not None:
-            task_data["arch_all_host_architecture"] = arch_all_host_architecture
+        if arch_all_build_architecture is not None:
+            task_data["arch_all_build_architecture"] = (
+                arch_all_build_architecture
+            )
 
         if extra_flags is not None:
             task_data["extra_flags"] = extra_flags
@@ -374,7 +376,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             wraps=DebDiffWorkflow.requires_artifact,
         ) as requires_artifact:
             work_request = self.create_debdiff_workflow(
-                arch_all_host_architecture="arm64",
+                arch_all_build_architecture="arm64",
                 extra_flags=[DebDiffFlags.IGNORE_SPACE],
             )
 
@@ -395,7 +397,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             source_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "arm64",
+                "build_architecture": "arm64",
                 "extra_flags": [DebDiffFlags.IGNORE_SPACE],
                 "input": {
                     "source_artifacts": [
@@ -434,7 +436,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             amd64_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "extra_flags": [DebDiffFlags.IGNORE_SPACE],
                 "input": {
                     "binary_artifacts": [
@@ -495,9 +497,9 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         self.assertEqual(
             work_request_source.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "source_artifacts": [
                         "bookworm@debian:suite/name:hello_1.0.0",
@@ -514,9 +516,9 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         self.assertEqual(
             work_request_binary.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bookworm",
                 "extra_flags": [],
-                "host_architecture": "amd64",
                 "input": {
                     "binary_artifacts": [
                         [
@@ -557,7 +559,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def test_populate_new_binary_artifacts_only_all_arch(self) -> None:
         work_request = self.create_debdiff_workflow(
             add_new_binary_artifacts_archs=["all"],
-            arch_all_host_architecture="arm64",
+            arch_all_build_architecture="arm64",
         )
 
         debdiff_work_requests = work_request.children.all()
@@ -581,7 +583,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             all_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "arm64",
+                "build_architecture": "arm64",
                 "extra_flags": [],
                 "input": {
                     "binary_artifacts": [
@@ -653,7 +655,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             all_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "extra_flags": [],
                 "input": {
                     "binary_artifacts": [
@@ -695,7 +697,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             amd64_work_request.task_data,
             {
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "extra_flags": [],
                 "input": {
                     "binary_artifacts": [

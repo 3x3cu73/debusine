@@ -140,7 +140,7 @@ class LintianWorkflowTests(
                             input=SbuildInput(
                                 source_artifact=task_data.source_artifact
                             ),
-                            host_architecture=arch,
+                            build_architecture=arch,
                             environment="debian/match:codename=sid",
                         ),
                     )
@@ -286,7 +286,7 @@ class LintianWorkflowTests(
 
         self.assertFalse(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="amd64", host_architecture="amd64"
+                architecture="amd64", build_architecture="amd64"
             )
         )
 
@@ -319,7 +319,7 @@ class LintianWorkflowTests(
 
         self.assertFalse(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="amd64", host_architecture="amd64"
+                architecture="amd64", build_architecture="amd64"
             )
         )
 
@@ -352,7 +352,7 @@ class LintianWorkflowTests(
 
         self.assertFalse(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="amd64", host_architecture="amd64"
+                architecture="amd64", build_architecture="amd64"
             )
         )
 
@@ -382,7 +382,7 @@ class LintianWorkflowTests(
 
         self.assertTrue(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="amd64", host_architecture="amd64"
+                architecture="amd64", build_architecture="amd64"
             )
         )
 
@@ -415,14 +415,14 @@ class LintianWorkflowTests(
 
         self.assertTrue(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="amd64", host_architecture="amd64"
+                architecture="amd64", build_architecture="amd64"
             )
         )
 
-    def test_has_current_reference_qa_result_honours_host_architecture(
+    def test_has_current_reference_qa_result_honours_build_architecture(
         self,
     ) -> None:
-        """_has_current_reference_qa_result: lintian checked by host arch."""
+        """_has_current_reference_qa_result: lintian checked by build arch."""
         sid_suite = self.playground.create_collection(
             "sid", CollectionCategory.SUITE
         )
@@ -450,7 +450,7 @@ class LintianWorkflowTests(
 
         self.assertTrue(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="all", host_architecture="amd64"
+                architecture="all", build_architecture="amd64"
             )
         )
 
@@ -458,7 +458,7 @@ class LintianWorkflowTests(
 
         self.assertFalse(
             self.get_workflow(wr)._has_current_reference_qa_result(
-                architecture="all", host_architecture="amd64"
+                architecture="all", build_architecture="amd64"
             )
         )
 
@@ -506,10 +506,10 @@ class LintianWorkflowTests(
                 lintian.task_data,
                 {
                     "backend": Lintian.DEFAULT_BACKEND,
+                    "build_architecture": architecture,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": LintianFailOnSeverity.ERROR,
-                    "host_architecture": architecture,
                     "include_tags": [],
                     "input": {
                         "binary_artifacts": sorted(
@@ -542,7 +542,7 @@ class LintianWorkflowTests(
                 set(
                     WorkRequest.objects.filter(
                         task_name="sbuild",
-                        task_data__host_architecture__in=(architecture, "all"),
+                        task_data__build_architecture__in=(architecture, "all"),
                     )
                 ),
                 ordered=False,
@@ -573,10 +573,10 @@ class LintianWorkflowTests(
             lintian.task_data,
             {
                 "backend": BackendType.UNSHARE,
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=trixie",
                 "exclude_tags": [],
                 "fail_on_severity": LintianFailOnSeverity.ERROR,
-                "host_architecture": "amd64",
                 "include_tags": [],
                 "input": {
                     "binary_artifacts": [],
@@ -618,10 +618,10 @@ class LintianWorkflowTests(
             lintian.task_data,
             {
                 "backend": BackendType.UNSHARE,
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=trixie",
                 "exclude_tags": [],
                 "fail_on_severity": LintianFailOnSeverity.ERROR,
-                "host_architecture": "amd64",
                 "include_tags": [],
                 "input": {
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
@@ -633,10 +633,10 @@ class LintianWorkflowTests(
         )
 
     @preserve_task_registry()
-    def test_populate_without_architectures_arch_all_host_architecture(
+    def test_populate_without_architectures_arch_all_build_architecture(
         self,
     ) -> None:
-        """Workflow honours `arch_all_host_architecture`."""
+        """Workflow honours `arch_all_build_architecture`."""
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 "hello", "1.0.0", "hello", "1.0.0", "all"
@@ -649,7 +649,7 @@ class LintianWorkflowTests(
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="s390x",
+                arch_all_build_architecture="s390x",
             ),
             architectures=("all",),
         )
@@ -666,10 +666,10 @@ class LintianWorkflowTests(
             lintian.task_data,
             {
                 "backend": BackendType.UNSHARE,
+                "build_architecture": "s390x",
                 "environment": "debian/match:codename=trixie",
                 "exclude_tags": [],
                 "fail_on_severity": LintianFailOnSeverity.ERROR,
-                "host_architecture": "s390x",
                 "include_tags": [],
                 "input": {
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
@@ -681,7 +681,7 @@ class LintianWorkflowTests(
         )
 
     @preserve_task_registry()
-    def test_populate_mixed_without_arch_all_host_architecture(self) -> None:
+    def test_populate_mixed_without_arch_all_build_architecture(self) -> None:
         """Mixed all/any binaries but without the usual arch-all arch."""
         binary_artifacts = {
             "all": self.playground.create_minimal_binary_package_artifact(
@@ -700,7 +700,7 @@ class LintianWorkflowTests(
                 ),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
             ),
             architectures=("all", "i386"),
         )
@@ -718,10 +718,10 @@ class LintianWorkflowTests(
             [
                 {
                     "backend": BackendType.UNSHARE,
+                    "build_architecture": "i386",
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": LintianFailOnSeverity.ERROR,
-                    "host_architecture": "i386",
                     "include_tags": [],
                     "input": {
                         "binary_artifacts": sorted(
@@ -739,7 +739,9 @@ class LintianWorkflowTests(
         )
 
     @preserve_task_registry()
-    def test_populate_arch_dep_without_arch_all_host_architecture(self) -> None:
+    def test_populate_arch_dep_without_arch_all_build_architecture(
+        self,
+    ) -> None:
         """``Architecture: any`` binaries without the usual arch-all arch."""
         binary_artifacts = {
             "i386": self.playground.create_minimal_binary_package_artifact(
@@ -758,7 +760,7 @@ class LintianWorkflowTests(
                 ),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
             ),
             architectures=("i386", "s390x"),
         )
@@ -776,10 +778,10 @@ class LintianWorkflowTests(
             [
                 {
                     "backend": BackendType.UNSHARE,
+                    "build_architecture": architecture,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": LintianFailOnSeverity.ERROR,
-                    "host_architecture": architecture,
                     "include_tags": [],
                     "input": {
                         "binary_artifacts": [
@@ -849,7 +851,7 @@ class LintianWorkflowTests(
                 ),
                 vendor="debian",
                 codename="trixie",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
                 output=LintianOutput(binary_any_analysis=False),
             ),
             architectures=("all", "amd64", "i386"),
@@ -868,10 +870,10 @@ class LintianWorkflowTests(
             [
                 {
                     "backend": BackendType.UNSHARE,
+                    "build_architecture": "amd64",
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": LintianFailOnSeverity.ERROR,
-                    "host_architecture": "amd64",
                     "include_tags": [],
                     "input": {
                         "binary_artifacts": sorted(
@@ -933,10 +935,10 @@ class LintianWorkflowTests(
                 lintian.task_data,
                 {
                     "backend": Lintian.DEFAULT_BACKEND,
+                    "build_architecture": architecture,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": LintianFailOnSeverity.ERROR,
-                    "host_architecture": architecture,
                     "include_tags": [],
                     "input": {
                         "binary_artifacts": sorted(
@@ -971,7 +973,7 @@ class LintianWorkflowTests(
                 set(
                     WorkRequest.objects.filter(
                         task_name="sbuild",
-                        task_data__host_architecture__in=(architecture, "all"),
+                        task_data__build_architecture__in=(architecture, "all"),
                     )
                 ),
                 ordered=False,
@@ -1089,10 +1091,10 @@ class LintianWorkflowTests(
                 lintian.task_data,
                 {
                     "backend": Lintian.DEFAULT_BACKEND,
+                    "build_architecture": architecture,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": LintianFailOnSeverity.ERROR,
-                    "host_architecture": architecture,
                     "include_tags": [],
                     "input": {
                         "binary_artifacts": sorted(
@@ -1126,7 +1128,7 @@ class LintianWorkflowTests(
                 set(
                     WorkRequest.objects.filter(
                         task_name="sbuild",
-                        task_data__host_architecture__in=(architecture, "all"),
+                        task_data__build_architecture__in=(architecture, "all"),
                     )
                 ),
                 ordered=False,
@@ -1394,7 +1396,7 @@ class LintianWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="lintian"
         )
         reference_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in reference_lintian_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="lintian"
             )
@@ -1439,7 +1441,7 @@ class LintianWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="lintian"
         )
         new_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in new_lintian_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="lintian"
             )

@@ -235,9 +235,7 @@ class TestCase(unittest.TestCase):
         return Path(temp_dir.name)
 
     @contextlib.contextmanager
-    def assertRaisesSystemExit(
-        self, exit_code: int
-    ) -> Generator[None, None, None]:
+    def assertRaisesSystemExit(self, exit_code: int) -> Generator[None]:
         """Assert that raises SystemExit with the specific exit_code."""
         with self.assertRaisesRegex(
             SystemExit,
@@ -434,25 +432,18 @@ class TestCase(unittest.TestCase):
             for name in files
         ]
         package_list = source.dsc_fields.pop("Package-List")
-        if isinstance(package_list, str):  # pragma: no cover
-            # python-debian < 0.1.50
-            self.assertEqual(
-                package_list, f"\n {name} deb devel optional arch=any"
-            )
-        else:  # pragma: no cover
-            # python-debian >= 0.1.50
-            self.assertEqual(
-                package_list,
-                [
-                    {
-                        "package": name,
-                        "package-type": "deb",
-                        "section": "devel",
-                        "priority": "optional",
-                        "_other": "arch=any",
-                    }
-                ],
-            )
+        self.assertEqual(
+            package_list,
+            [
+                {
+                    "package": name,
+                    "package-type": "deb",
+                    "section": "devel",
+                    "priority": "optional",
+                    "_other": "arch=any",
+                }
+            ],
+        )
         self.assertEqual(
             source.dsc_fields,
             {

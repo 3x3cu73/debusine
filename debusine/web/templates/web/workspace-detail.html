@@ -1,6 +1,7 @@
 {% extends "web/_base.html" %}
 {% load debusine %}
 {% block content %}
+    {% ui workspace as ws %}
     <h2>Details</h2>
     <table class="table table-hover table-striped" id="workspace-details">
         <tbody>
@@ -36,19 +37,20 @@
                     </td>
                 </tr>
             {% endif %}
-            {% if workspace|has_perm:"can_configure" %}
-                <tr id="workspace-details-configure">
-                    <td colspan="2">
-                        <a class="btn btn-primary"
-                           href="{{ workspace.get_absolute_url_configure }}">Configure</a>
-                        <a class="btn btn-primary"
-                           href="{{ workspace.get_absolute_url_configure_inheritance }}">Configure inheritance</a>
-                    </td>
-                </tr>
-            {% endif %}
         </tbody>
     </table>
-    <h2>Workflow templates</h2>
+    {% if ws.can_configure %}
+        <div class="btn-group"
+             role="group"
+             aria-label="Workspace actions"
+             id="workspace-actions">
+            {% if ws.can_configure %}
+                {{ ws.place_update.as_button }}
+                {{ ws.place_update_inheritance.as_button }}
+            {% endif %}
+        </div>
+    {% endif %}
+    <h2 class="mt-4">Workflow templates</h2>
     <div id="workflow-templates">
         {% if workflow_templates %}
             <style>

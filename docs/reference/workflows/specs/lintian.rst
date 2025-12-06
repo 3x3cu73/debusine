@@ -41,7 +41,7 @@ binaries on a set of architectures.
   * ``backend`` (string, optional): see :task:`Lintian`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``output``, ``include_tags``, ``exclude_tags``, ``fail_on_severity``:
@@ -65,8 +65,8 @@ task data:
 * ``input.source_artifact``: ``{source_artifact}``
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``host_architecture``: the concrete architecture, or
-  ``{arch_all_host_architecture}`` if only ``Architecture: all`` binary
+* ``build_architecture``: the concrete architecture, or
+  ``{arch_all_build_architecture}`` if only ``Architecture: all`` binary
   packages were provided
 * ``environment``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``

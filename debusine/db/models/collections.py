@@ -11,12 +11,14 @@
 
 import datetime as dt
 import re
+from collections.abc import Generator
 from functools import cached_property
 from typing import (
     Any,
     ClassVar,
     Generic,
     Optional,
+    Self,
     TYPE_CHECKING,
     TypeAlias,
     TypeVar,
@@ -30,6 +32,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import (
     CheckConstraint,
+    Count,
     F,
     JSONField,
     Q,
@@ -103,25 +106,33 @@ class _CollectionRetainsArtifacts(models.TextChoices):
 class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
     """Custom QuerySet for Collection."""
 
-    def in_current_scope(self) -> "CollectionQuerySet[A]":
+    def in_current_scope(self) -> Self:
         """Filter to collections in the current scope."""
         return self.filter(workspace__scope=context.require_scope())
 
-    def in_current_workspace(self) -> "CollectionQuerySet[A]":
+    def in_current_workspace(self) -> Self:
         """Filter to collections in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(self, user: PermissionUser) -> "CollectionQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
     @permission_filter()
-    def can_configure(self, user: PermissionUser) -> "CollectionQuerySet[A]":
+    def can_configure(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be configured."""
         # Delegate to workspace can_configure check
         return self.filter(workspace__in=Workspace.objects.can_configure(user))
+
+    @permission_filter()
+    def can_delete(self, user: PermissionUser) -> Self:
+        """Keep only Collections that can be deleted."""
+        # Delegate to workspace can_configure check
+        return self.filter(
+            workspace__in=Workspace.objects.can_configure(user)
+        ).exclude(category=CollectionCategory.WORKFLOW_INTERNAL)
 
     def exported_suites(self) -> "CollectionQuerySet[Any]":
         """Filter to exported ``debian:suite`` collections."""
@@ -282,6 +293,16 @@ class Collection(models.Model):
         """Check if the collection can be configured."""
         return self.workspace.can_configure(user)
 
+    @permission_check(
+        "{user} cannot delete collection {resource}",
+    )
+    def can_delete(self, user: PermissionUser) -> bool:
+        """Check if the collection can be deleted."""
+        return (
+            self.category != CollectionCategory.WORKFLOW_INTERNAL
+            and self.workspace.can_configure(user)
+        )
+
     def __str__(self) -> str:
         """Return id, name, category."""
         # Stringify using a valid lookup syntax
@@ -291,6 +312,34 @@ class Collection(models.Model):
         """Return id, name, category."""
         # Stringify using a valid lookup syntax
         return f"<Collection: {self.name}@{self.category} ({self.pk})>"
+
+    def get_item_stats(
+        self,
+    ) -> Generator[dict[str, Any]]:
+        """Return a dict of item counts for each item type."""
+        for rec in (
+            self.child_items.values(
+                "child_type", "category", active=Q(removed_at__isnull=True)
+            )
+            .annotate(count=Count("id"))
+            .order_by("child_type", "category", "active")
+        ):
+            child_type = CollectionItem.Types(rec["child_type"])
+            yield {
+                "type": child_type,
+                "category": rec["category"],
+                "active": rec["active"],
+                "count": rec["count"],
+            }
+
+    def delete_collection(self) -> None:
+        """
+        Delete this collection, and all its CollectionItem entries.
+
+        Does not delete the associated Collections or Artifacts.
+        """
+        self.child_items.all().delete()
+        self.delete()
 
 
 class CollectionItemQuerySet(QuerySet["CollectionItem"]):

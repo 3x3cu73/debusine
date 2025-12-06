@@ -18,13 +18,13 @@ package in a suite.
   * ``source_artifact`` (:ref:`lookup-single`, required): the source package
     whose reverse-dependencies should be tested
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts representing the binary packages
-    whose reverse-dependencies should be tested
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts representing the binary packages whose
+    reverse-dependencies should be tested
   * ``context_artifacts`` (:ref:`lookup-multiple`, optional): a list of
-    :artifact:`debian:binary-package`, :artifact:`debian:binary-packages`,
-    or :artifact:`debian:upload` artifacts that should additionally be used
-    to satisfy dependencies of tests
+    :artifact:`debian:binary-package` or :artifact:`debian:upload`
+    artifacts that should additionally be used to satisfy dependencies
+    of tests
 
   * ``qa_suite`` (:ref:`lookup-single`, required): the
     :collection:`debian:suite` collection to search for
@@ -49,7 +49,7 @@ package in a suite.
   * ``extra_repositories`` (optional): see :task:`Autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only consider
     reverse-dependencies on any of these architecture names
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
   * ``packages_allowlist`` (list of strings, optional): restrict tests to
     packages from this list
@@ -90,7 +90,7 @@ task data as follows:
   other binary packages used to satisfy dependencies of tests)
 * ``qa_suite``, ``reference_qa_results``, ``update_qa_results``, ``vendor``,
   ``codename``, ``backend``, ``architectures``,
-  ``arch_all_host_architecture``, ``debug_level``: copied from workflow task
+  ``arch_all_build_architecture``, ``debug_level``: copied from workflow task
   data parameters of the same names
 
 Any of the lookups in ``binary_artifacts`` or ``context_artifacts`` may

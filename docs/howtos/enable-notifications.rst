@@ -29,7 +29,7 @@ to ``admin@example.org`` you would do:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_notification_channel admin-team email << EOF
+  $ sudo debusine-admin create_notification_channel admin-team email << EOF
   {
     "from": "nobody@example.org",
     "to": ["admin@example.org"]

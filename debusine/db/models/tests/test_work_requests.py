@@ -15,7 +15,7 @@ import logging
 import re
 from enum import ReprEnum
 from functools import partial
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -44,7 +44,11 @@ from debusine.artifacts.models import (
     RuntimeStatistics,
     TaskTypes,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    RuntimeParameter,
+    RuntimeParameters,
+)
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
@@ -310,6 +314,7 @@ class SampleWorkflowData(BaseWorkflowData):
 
     ivar: int = 1
     dvar: dict[str, Any] = pydantic.Field(default_factory=dict)
+    svar: str | None = None
 
 
 class WorkRequestManagerTestsTestWorkflow(
@@ -371,7 +376,7 @@ class WorkRequestManagerTests(TestCase):
             name="test",
             workspace=default_workspace(),
             task_name=workflow_name,
-            task_data={},
+            static_parameters={},
             priority=10,
         )
 
@@ -412,7 +417,7 @@ class WorkRequestManagerTests(TestCase):
             name="test",
             workspace=default_workspace(),
             task_name=workflow_name,
-            task_data={},
+            static_parameters={},
             priority=10,
         )
 
@@ -452,7 +457,8 @@ class WorkRequestManagerTests(TestCase):
             name="test",
             workspace=default_workspace(),
             task_name=workflow_name,
-            task_data={"ivar": 2, "dvar": {"a": 1}},
+            static_parameters={"ivar": 2, "dvar": {"a": 1}},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         wr = self.playground.create_workflow(template, task_data={})
@@ -461,13 +467,7 @@ class WorkRequestManagerTests(TestCase):
         wr = self.playground.create_workflow(
             template, task_data={"ivar": 3, "dvar": {"b": 2}}
         )
-        self.assertEqual(wr.task_data, {"ivar": 2, "dvar": {"a": 1}})
-
-        template.task_data = {"ivar": 1}
-        wr = self.playground.create_workflow(
-            template, task_data={"ivar": 3, "dvar": {"b": 2}}
-        )
-        self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
+        self.assertEqual(wr.task_data, {"ivar": 3, "dvar": {"b": 2}})
 
     def test_create_workflow_basic_validation(self) -> None:
         """Workflow parameters are validated against their model."""
@@ -477,7 +477,8 @@ class WorkRequestManagerTests(TestCase):
             name="test",
             workspace=default_workspace(),
             task_name=workflow_name,
-            task_data={},
+            static_parameters={},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         with self.assertRaisesRegex(
@@ -493,13 +494,70 @@ class WorkRequestManagerTests(TestCase):
             name="test",
             workspace=default_workspace(),
             task_name=workflow_name,
-            task_data={},
+            static_parameters={},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         with self.assertRaisesRegex(ValueError, "Sentinel found"):
             self.playground.create_workflow(
                 template, task_data={"dvar": {"sentinel": True}}
             )
+
+    def test_enforce_runtime_parameters(self) -> None:
+        task_data = {"foo": "bar"}
+        for runtime_parameters in (
+            RuntimeParameter.ANY,
+            {"foo": RuntimeParameter.ANY},
+            {"foo": ["bar", "baz"]},
+        ):
+            with self.subTest(runtime_parameters=str(runtime_parameters)):
+                WorkRequest.objects._enforce_runtime_parameters(
+                    task_data, cast(RuntimeParameters, runtime_parameters)
+                )
+
+        for runtime_parameters in (
+            {"foo": ["quux"]},
+            {},
+            {"bar": ["quux"]},
+        ):
+            with self.subTest(runtime_parameters=str(runtime_parameters)):
+                with self.assertRaisesRegex(
+                    ValidationError,
+                    r"{'task_data': \[\"runtime_parameters do not permit 'foo'",
+                ):
+                    WorkRequest.objects._enforce_runtime_parameters(
+                        task_data, cast(RuntimeParameters, runtime_parameters)
+                    )
+
+    def test_create_workflow_permitted_parameter(self) -> None:
+        """Check validation of parameters on workflow instantiation."""
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            static_parameters={"svar": "foo"},
+            runtime_parameters={"svar": ["foo", "bar"]},
+        )
+
+        with self.subTest(permitted=True):
+            wf = self.playground.create_workflow(
+                template, task_data={"svar": "bar"}
+            )
+            self.assertEqual(wf.task_data["svar"], "bar")
+
+        with self.subTest(permitted=False):
+            with self.assertRaisesRegex(
+                ValidationError,
+                (
+                    r"{'task_data': \[\"runtime_parameters do not permit "
+                    r"'svar': 'baz', only \['foo', 'bar'\]\"\]\}"
+                ),
+            ):
+                self.playground.create_workflow(
+                    template, task_data={"svar": "baz"}
+                )
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
@@ -1340,7 +1398,7 @@ class WorkRequestTests(TestCase):
         def make_task_data() -> dict[str, Any]:
             return {
                 "build_components": ["any", "all"],
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "environment": (
                     "debian/match:codename=bookworm:architecture=amd64"
                 ),
@@ -2376,7 +2434,7 @@ class WorkRequestTests(TestCase):
             name="child",
             workspace=default_workspace(),
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
@@ -2498,7 +2556,7 @@ class WorkRequestTests(TestCase):
                     assert task.work_request is not None
                     self.assertEqual(task.work_request, wr)
                     self.assertEqual(task.work_request.workspace, wr.workspace)
-                    self.assertIsNotNone(task.worker_host_architecture)
+                    self.assertIsNotNone(task.worker_native_architecture)
 
     def test_get_task_internal_workflow_callback(self) -> None:
         """A workflow callback is instantiated as its workflow."""
@@ -2530,24 +2588,24 @@ class WorkRequestTests(TestCase):
         ):
             wr.get_task()
 
-    def test_get_task_worker_host_architecture(self) -> None:
-        """get_task() sets worker_host_architecture if it has a worker."""
+    def test_get_task_worker_native_architecture(self) -> None:
+        """get_task() sets worker_native_architecture if it has a worker."""
         wr = self.playground.create_worker_task(task_name="noop")
         worker = self.playground.create_worker(
-            extra_dynamic_metadata={"system:host_architecture": "i386"}
+            extra_dynamic_metadata={"system:native_architecture": "i386"}
         )
 
         task = wr.get_task(worker=worker)
 
-        self.assertEqual(task.worker_host_architecture, "i386")
+        self.assertEqual(task.worker_native_architecture, "i386")
 
-    def test_get_task_no_worker_host_architecture(self) -> None:
-        """get_task() skips worker_host_architecture if it has no worker."""
+    def test_get_task_no_worker_native_architecture(self) -> None:
+        """get_task() skips worker_native_architecture if it has no worker."""
         wr = self.playground.create_worker_task(task_name="noop")
 
         task = wr.get_task()
 
-        self.assertIsNone(task.worker_host_architecture)
+        self.assertIsNone(task.worker_native_architecture)
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
@@ -5066,7 +5124,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_name="sbuild",
             task_data=SbuildData(
                 input=SbuildInput(source_artifact=source_artifact.id),
-                host_architecture="amd64",
+                build_architecture="amd64",
                 environment=environment.artifact_id,
             ),
         )
@@ -5171,17 +5229,17 @@ class WorkflowTemplateTests(TestCase):
 
     scenario = scenarios.DefaultContext()
 
-    def assert_data_must_be_dictionary(
+    def assert_static_parameters_must_be_dictionary(
         self, wt: WorkflowTemplate, messages: list[str] | None = None
     ) -> None:
-        """Check that a WorkflowTemplate's task_data is a dictionary."""
+        """Check that a WorkflowTemplate's static_parameters is a dictionary."""
         if messages is None:
-            messages = ["task data must be a dictionary"]
+            messages = ["static parameters must be a dictionary"]
         with self.assertRaises(ValidationError) as raised:
             wt.full_clean()
         self.assertEqual(
             raised.exception.message_dict,
-            {"task_data": messages},
+            {"static_parameters": messages},
         )
 
     def test_str(self) -> None:
@@ -5205,40 +5263,40 @@ class WorkflowTemplateTests(TestCase):
                 name="wrong", task_name="update_suites"
             )
 
-    def test_clean_task_data_must_be_dict(self) -> None:
-        """Ensure that task_data is a dict."""
+    def test_clean_static_parameters_must_be_dict(self) -> None:
+        """Ensure that static_parameters is a dict."""
         wt = WorkflowTemplate.objects.create(
             name="test",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         wt.full_clean()
 
-        wt.task_data = None
-        self.assert_data_must_be_dictionary(wt)
+        wt.static_parameters = None
+        self.assert_static_parameters_must_be_dictionary(wt)
 
-        wt.task_data = ""
-        self.assert_data_must_be_dictionary(wt)
+        wt.static_parameters = ""
+        self.assert_static_parameters_must_be_dictionary(wt)
 
-        wt.task_data = 3
-        self.assert_data_must_be_dictionary(wt)
+        wt.static_parameters = 3
+        self.assert_static_parameters_must_be_dictionary(wt)
 
-        wt.task_data = []
-        self.assert_data_must_be_dictionary(wt)
+        wt.static_parameters = []
+        self.assert_static_parameters_must_be_dictionary(wt)
 
-        wt.task_data = object()
-        self.assert_data_must_be_dictionary(
+        wt.static_parameters = object()
+        self.assert_static_parameters_must_be_dictionary(
             wt,
             messages=[
                 'Value must be valid JSON.',
-                'task data must be a dictionary',
+                'static parameters must be a dictionary',
             ],
         )
 
     @preserve_task_registry()
-    def test_validate_task_data(self) -> None:
-        """Test orchestrator validation of task data."""
+    def test_validate_static_parameters(self) -> None:
+        """Test validation of static_parameters."""
 
         class ValidatingWorkflow(
             SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]
@@ -5246,7 +5304,7 @@ class WorkflowTemplateTests(TestCase):
             """Workflow used to test validation of template data."""
 
             @classmethod
-            def validate_template_data(cls, data: dict[str, Any]) -> None:
+            def validate_static_parameters(cls, data: dict[str, Any]) -> None:
                 """data-controlled validation."""
                 if msg := data.get("error"):
                     raise ValueError(msg)
@@ -5259,16 +5317,16 @@ class WorkflowTemplateTests(TestCase):
             name="test",
             workspace=self.scenario.workspace,
             task_name="validatingworkflow",
-            task_data={},
+            static_parameters={},
         )
         wt.full_clean()
 
-        wt.task_data = {"error": "example message"}
+        wt.static_parameters = {"error": "example message"}
         with self.assertRaises(ValidationError) as raised:
             wt.full_clean()
         self.assertEqual(
             raised.exception.message_dict,
-            {"task_data": ["example message"]},
+            {"static_parameters": ["example message"]},
         )
 
     def test_predicate_deny_from_context(self) -> None:
@@ -5961,7 +6019,7 @@ class ConfigureForWorkerTests(TestCase):
             "backend": BackendType.UNSHARE,
             "build_components": ["any"],
             "environment": self.environment.pk,
-            "host_architecture": "amd64",
+            "build_architecture": "amd64",
             "input": {"source_artifact": self.source.pk},
             "task_configuration": "test@debusine:task-configuration",
         }
@@ -5979,6 +6037,7 @@ class ConfigureForWorkerTests(TestCase):
                 ),
                 "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
+                "extra_repositories": None,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
                 "runtime_context": "any:amd64:amd64",
@@ -5993,7 +6052,7 @@ class ConfigureForWorkerTests(TestCase):
             task_type=TaskTypes.WORKER,
             task_name="sbuild",
             subject="hello",
-            default_values={"host_architecture": "arm64"},
+            default_values={"build_architecture": "arm64"},
             override_values={"build_profiles": ["nodoc"]},
         )
         self._add_config(entry)
@@ -6002,7 +6061,7 @@ class ConfigureForWorkerTests(TestCase):
             "backend": BackendType.UNSHARE,
             "build_components": ["any"],
             "environment": self.environment.pk,
-            "host_architecture": "amd64",
+            "build_architecture": "amd64",
             "input": {"source_artifact": self.source.pk},
             "task_configuration": "test@debusine:task-configuration",
         }
@@ -6027,6 +6086,7 @@ class ConfigureForWorkerTests(TestCase):
                 ),
                 "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
+                "extra_repositories": None,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
                 # This is None because task-configuration has set
@@ -6061,7 +6121,7 @@ class ConfigureForWorkerTests(TestCase):
                 "build_components": ["any"],
                 "build_profiles": None,
                 "environment": self.environment.pk,
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"source_artifact": self.source.pk},
                 "task_configuration": "test@debusine:task-configuration",
             },
@@ -6075,7 +6135,7 @@ class ConfigureForWorkerTests(TestCase):
                 "build_components": ["any"],
                 "build_profiles": ["nodoc"],
                 "environment": self.environment.pk,
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"source_artifact": self.source.pk},
                 "task_configuration": self.config_collection.pk,
             },
@@ -6089,6 +6149,7 @@ class ConfigureForWorkerTests(TestCase):
                 ),
                 "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
+                "extra_repositories": None,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
                 # This is None because task-configuration has set

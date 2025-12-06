@@ -35,7 +35,7 @@ class TabularOutputTests(unittest.TestCase):
     """Common functions for testing tabular output."""
 
     @contextlib.contextmanager
-    def assertPrintsTable(self) -> Generator[TableOutput, None, None]:
+    def assertPrintsTable(self) -> Generator[TableOutput]:
         """Check that a rich.Table is printed."""
         output = TableOutput()
         with mock.patch("rich.print") as rprint:
@@ -45,7 +45,7 @@ class TabularOutputTests(unittest.TestCase):
         self.assertIsInstance(output.table, Table)
 
     @contextlib.contextmanager
-    def assertPrintsTables(self) -> Generator[list[TableOutput], None, None]:
+    def assertPrintsTables(self) -> Generator[list[TableOutput]]:
         """Check that multiple rich.Tables are printed."""
         output: list[TableOutput] = []
         with mock.patch("rich.print") as rprint:

@@ -11,7 +11,11 @@
 
 from typing import ClassVar
 
+from pgpy import PGPKey, PGPKeyring
+from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
+
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.models import KeyPurpose
 from debusine.client.models import RelationType
 from debusine.db.context import context
 from debusine.db.models import (
@@ -220,7 +224,10 @@ class TaskDatabaseTests(TestCase):
             task_db.lookup_single_collection("debian@debian:environments"),
             CollectionInfo(
                 id=collection.id,
+                scope_name=self.workspace.scope.name,
+                workspace_name=self.workspace.name,
                 category=collection.category,
+                name=collection.name,
                 data=collection.data,
             ),
         )
@@ -231,7 +238,10 @@ class TaskDatabaseTests(TestCase):
             ),
             CollectionInfo(
                 id=collection.id,
+                scope_name=self.workspace.scope.name,
+                workspace_name=self.workspace.name,
                 category=collection.category,
+                name=collection.name,
                 data=collection.data,
             ),
         )
@@ -255,7 +265,10 @@ class TaskDatabaseTests(TestCase):
             ),
             CollectionInfo(
                 id=collection.id,
+                scope_name=self.workspace.scope.name,
+                workspace_name=self.workspace.name,
                 category=collection.category,
+                name=collection.name,
                 data=collection.data,
             ),
         )
@@ -264,4 +277,45 @@ class TaskDatabaseTests(TestCase):
         )
         self.assertIsNone(
             task_db.lookup_singleton_collection(CollectionCategory.ARCHIVE)
+        )
+
+    def test_export_suite_signing_keys_none(self) -> None:
+        collection = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE, workspace=self.workspace
+        )
+        task_db = TaskDatabase(self.work_request)
+
+        self.assertIsNone(task_db.export_suite_signing_keys(collection.id))
+
+    def test_export_suite_signing_keys(self) -> None:
+        keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(2)
+        ]
+        for key in keys:
+            self.playground.create_asset_usage(
+                resource=self.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=self.workspace,
+                ),
+                workspace=self.workspace,
+            )
+        collection = self.playground.create_collection(
+            "trixie",
+            CollectionCategory.SUITE,
+            workspace=self.workspace,
+            data={"signing_keys": [key.fingerprint for key in keys]},
+        )
+        task_db = TaskDatabase(self.work_request)
+
+        signing_keys = task_db.export_suite_signing_keys(collection.id)
+        assert signing_keys is not None
+        self.assertTrue(
+            signing_keys.startswith("-----BEGIN PGP PUBLIC KEY BLOCK-----\n")
+        )
+        self.assertEqual(
+            PGPKeyring(signing_keys).fingerprints(),
+            {key.fingerprint for key in keys},
         )

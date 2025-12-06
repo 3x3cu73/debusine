@@ -1,7 +1,3 @@
-import "popper";
-// We cannot import from bootstrap, only the whole script (see Debian bug #1104445)
-import "bootstrap";
-
 /**
  * Generate a self-closed notification using Bootstrap toasts
  *

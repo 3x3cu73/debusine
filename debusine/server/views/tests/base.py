@@ -9,7 +9,6 @@
 
 """Common infrastructure for server view tests."""
 
-import json
 import logging
 from collections.abc import Callable
 from functools import partial
@@ -54,6 +53,7 @@ class DjangoDebusineHttpClient(DebusineHttpClient):
             'POST': self.client.post,
             'PUT': self.client.put,
             'PATCH': self.client.patch,
+            'DELETE': self.client.delete,
         }
         return method_to_func[method]
 
@@ -124,13 +124,7 @@ class DjangoDebusineHttpClient(DebusineHttpClient):
         optional_kwargs = {}
 
         if data is not None:
-            # TODO: remove json.dumps from trixie (rest framework
-            # 3.14.0-2+deb12u1 does not convert data to json like Django's
-            # client does)
-            optional_kwargs = {
-                'data': json.dumps(data).encode(),
-                "content_type": "application/json",
-            }
+            optional_kwargs = {"data": data, "content_type": "application/json"}
 
         try:
             headers = {}

@@ -5,8 +5,6 @@
 {% block navbar_brand_name %}{% endblock %}
 {# Implement a navigation bar with scope / workspace / etc. #}
 {% block navbar_left %}
-    {% ui scope as scopeui %}
-    <li class="nav-item">{{ scopeui.place.as_nav }}</li>
     {% if workspace %}
         {% ui workspace as workspaceui %}
         {% if other_workspaces %}
@@ -36,10 +34,6 @@
                     <span class="bi {% icon "workspace" %}"></span> {{ workspace.name }}</a>
             </li>
         {% endif %}
-        <li class="nav-item">
-            <a class="nav-link btn btn-debusine"
-               href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi {% icon "work_request" %}"></span> Work requests</a>
-        </li>
         <li class="nav-item" id="nav-workflows">
             {% if workflow_templates %}
                 <div class="btn-group">
@@ -94,14 +88,18 @@
                data-bs-toggle="dropdown"
                aria-expanded="false">Plumbing</a>
             <ul class="dropdown-menu">
-                {% if workspace and workspace|has_perm:"can_create_artifacts" %}
+                <li>
+                    <a class="dropdown-item"
+                       href="{% url "workspaces:work-requests:list" wname=workspace.name %}">Work requests</a>
+                </li>
+                {% if workspaceui.can_create_artifacts %}
                     <li>
                         <a id="nav-create-artifact"
                            class="dropdown-item"
                            href="{% url "workspaces:artifacts:create" wname=workspace.name %}">Create artifact</a>
                     </li>
                 {% endif %}
-                {% if workspace and workspace|has_perm:"can_create_work_requests" %}
+                {% if workspaceui.can_create_work_requests %}
                     <li>
                         <a id="nav-create-work-request"
                            class="dropdown-item"

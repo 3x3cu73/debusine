@@ -386,7 +386,9 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             "create",
             "update_suites",
             "update-suites",
-            stdin=yaml.safe_dump({}),
+            stdin=yaml.safe_dump(
+                {"runtime_parameters": {"force_basic_indexes": "any"}}
+            ),
         )
         assert workflow_template_result.returncode == 0
 

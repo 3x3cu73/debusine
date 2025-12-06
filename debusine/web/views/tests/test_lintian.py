@@ -680,7 +680,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
                 "exclude_tags": ["excluded-1", "excluded-2"],
                 "include_tags": ["included-1", "included-2"],
                 "fail_on_severity": "warning",
-                "host_architecture": None,
+                "build_architecture": None,
                 "package_name": "hello",
                 "target_distribution": "debian:unstable",
             },
@@ -725,11 +725,11 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
             fail_on_severity, "Fail on severity: warning"
         )
 
-        host_architecture = self.assertHasElement(
-            tree, "//li[@id='description-host_architecture']"
+        build_architecture = self.assertHasElement(
+            tree, "//li[@id='description-build_architecture']"
         )
         self.assertTextContentEqual(
-            host_architecture, "Host architecture: auto"
+            build_architecture, "Build architecture: auto"
         )
 
         target_distribution = self.assertHasElement(

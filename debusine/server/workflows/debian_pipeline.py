@@ -46,6 +46,8 @@ from debusine.server.workflows.models import (
 from debusine.tasks.models import (
     BackendType,
     DebianPipelineWorkflowDynamicData,
+    ExtraDebusineRepository,
+    ExtraRepository,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
@@ -110,6 +112,41 @@ class DebianPipelineWorkflow(
 
         return [artifact_id]
 
+    def suite_has_active_indexes(self, suite_lookup: LookupSingle) -> bool:
+        """Return True if this suite has an active ``InRelease`` file."""
+        suite = lookup_single(
+            suite_lookup,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
+        return (
+            suite.child_items.active()
+            .filter(
+                category=ArtifactCategory.REPOSITORY_INDEX,
+                data__path="InRelease",
+            )
+            .exists()
+        )
+
+    def get_extra_repositories(self) -> list[ExtraRepository] | None:
+        """Decide which extra repositories to use for this workflow."""
+        extra_repositories = (
+            None
+            if self.data.extra_repositories is None
+            else list(self.data.extra_repositories)
+        )
+        if self.data.suite is not None and self.suite_has_active_indexes(
+            self.data.suite
+        ):
+            if extra_repositories is None:
+                extra_repositories = []
+            extra_repositories.insert(
+                0, ExtraDebusineRepository(suite=self.data.suite)
+            )
+        return extra_repositories
+
     def populate(self) -> None:  # noqa: C901
         """Create work requests."""
         assert self.dynamic_data is not None
@@ -138,12 +175,15 @@ class DebianPipelineWorkflow(
 
         effective_architectures = sorted(architectures)
 
+        extra_repositories = self.get_extra_repositories()
+
         self._populate_sbuild(
             source_artifact=self.data.source_artifact,
             target_distribution=target_distribution,
             backend=self.data.sbuild_backend,
             architectures=effective_architectures,
             environment_variant=self.data.sbuild_environment_variant,
+            extra_repositories=extra_repositories,
             signing_template_names=self.data.signing_template_names,
         )
 
@@ -195,7 +235,10 @@ class DebianPipelineWorkflow(
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 architectures=effective_architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
+                extra_repositories=extra_repositories,
                 qa_suite=self.data.qa_suite,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
@@ -367,7 +410,7 @@ class DebianPipelineWorkflow(
                     qa_confirmation=qa_confirmation,
                 )
 
-        if self.data.publish_target:
+        if self.data.suite:
             for (
                 upload_source_artifact,
                 upload_binary_artifacts,
@@ -377,7 +420,7 @@ class DebianPipelineWorkflow(
                 self._populate_package_publish(
                     source_artifact=upload_source_artifact,
                     binary_artifacts=upload_binary_artifacts,
-                    target_suite=self.data.publish_target,
+                    target_suite=self.data.suite,
                     replace=self.data.publish_replace,
                     subject=upload_subject,
                     qa_confirmation=qa_confirmation,
@@ -391,6 +434,7 @@ class DebianPipelineWorkflow(
         backend: BackendType,
         architectures: list[str],
         environment_variant: str | None,
+        extra_repositories: list[ExtraRepository] | None = None,
         signing_template_names: dict[str, list[str]],
     ) -> None:
         """Create work request for sbuild workflow."""
@@ -401,10 +445,12 @@ class DebianPipelineWorkflow(
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 environment_variant=environment_variant,
+                extra_repositories=extra_repositories,
                 signing_template_names=signing_template_names,
-                extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="sbuild",
@@ -424,7 +470,8 @@ class DebianPipelineWorkflow(
         vendor: str,
         codename: str,
         architectures: list[str],
-        arch_all_host_architecture: str,
+        arch_all_build_architecture: str,
+        extra_repositories: list[ExtraRepository] | None = None,
         qa_suite: LookupSingle | None,
         reference_qa_results: LookupSingle | None = None,
         enable_regression_tracking: bool = False,
@@ -453,8 +500,8 @@ class DebianPipelineWorkflow(
             vendor=vendor,
             codename=codename,
             architectures=architectures,
-            arch_all_host_architecture=arch_all_host_architecture,
-            extra_repositories=self.data.extra_repositories,
+            arch_all_build_architecture=arch_all_build_architecture,
+            extra_repositories=extra_repositories,
             qa_suite=qa_suite,
             reference_qa_results=reference_qa_results,
             enable_regression_tracking=enable_regression_tracking,
@@ -635,7 +682,9 @@ class DebianPipelineWorkflow(
                 delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"package upload ({subject})",

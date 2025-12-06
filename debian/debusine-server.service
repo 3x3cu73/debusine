@@ -14,9 +14,12 @@ Group=debusine-server
 Restart=on-failure
 RestartSec=5
 
-ExecStartPre=/usr/bin/debusine-admin check
-ExecStart=/usr/bin/gunicorn --config=/etc/debusine/server/gunicorn.conf.py debusine.project.asgi:application
-
 WorkingDirectory=~
 PrivateTmp=true
 Environment=LANG=C.UTF-8
+
+RuntimeDirectory=debusine-server-prometheus-multiproc
+Environment=PROMETHEUS_MULTIPROC_DIR=%t/debusine-server-prometheus-multiproc
+
+ExecStartPre=/usr/bin/debusine-admin check
+ExecStart=/usr/bin/gunicorn --config=/etc/debusine/server/gunicorn.conf.py debusine.project.asgi:application

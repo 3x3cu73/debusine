@@ -22,7 +22,7 @@ from debusine.server.tasks.base import ServerTaskPermissionDenied
 from debusine.server.tasks.tests.helpers import SampleBaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.test.django import TestCase
-from debusine.worker.system_information import host_architecture
+from debusine.worker.system_information import native_architecture
 
 
 class SampleBaseServerTask1(
@@ -92,7 +92,7 @@ class BaseServerTaskTests(TestCase):
         self.assertEqual(self.task.work_request_id, work_request.id)
         self.assertEqual(self.task.workspace_name, work_request.workspace.name)
         self.assertEqual(
-            self.task.worker_host_architecture, host_architecture()
+            self.task.worker_native_architecture, native_architecture()
         )
 
     def test_execute_sets_up_context(self) -> None:

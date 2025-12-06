@@ -19,7 +19,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianUpload,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, RuntimeParameter
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -392,6 +392,7 @@ class PackagePublishWorkflow(
             name=WellKnownWorkflowTemplate.UPDATE_SUITES,
             task_name="update_suites",
             workspace=self.target_suite.workspace,
+            runtime_parameters=RuntimeParameter.ANY,
         )
         WorkRequest.objects.create_workflow(
             template=template,

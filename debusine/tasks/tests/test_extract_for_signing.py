@@ -481,14 +481,7 @@ class ExtractForSigningTests(
             self.task._pull_from_executor(source, target)
 
         self.task.executor_instance.run.assert_called_once_with(
-            [
-                "tar",
-                "-C",
-                str(self.task._remote_execute_directory),
-                "-cf",
-                f"{source}.tar",
-                "directory",
-            ],
+            ["tar", "-cf", f"{source}.tar", "directory"],
             run_as_root=False,
             cwd=self.task._remote_execute_directory,
             env=None,

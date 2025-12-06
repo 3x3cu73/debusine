@@ -44,7 +44,7 @@ source package on a set of architectures.
   * ``extra_repositories`` (optional): see :task:`Piuparts`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
 The workflow computes dynamic metadata as:
@@ -58,15 +58,15 @@ architectures (if any) and the architectures provided in
 ``binary_artifacts``, in each case grouping arch-all + arch-any together.
 If only ``Architecture: all`` binary packages are provided in
 ``binary_artifacts``, then ``piuparts`` will be run once for arch-all on
-``{arch_all_host_architecture}``.
+``{arch_all_build_architecture}``.
 
 The workflow creates a :task:`Piuparts` task for each concrete architecture,
 with task data:
 
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``host_architecture``: the concrete architecture, or
-  ``{arch_all_host_architecture}`` if only ``Architecture: all`` binary
+* ``build_architecture``: the concrete architecture, or
+  ``{arch_all_build_architecture}`` if only ``Architecture: all`` binary
   packages are being checked by this task
 * ``environment``: ``{environment}`` if specified, falling back to
   ``{vendor}/match:codename={codename}``

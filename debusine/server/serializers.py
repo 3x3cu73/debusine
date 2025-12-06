@@ -642,10 +642,7 @@ class AssetSerializer(
 
     def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate category and data."""
-        try:
-            # Python 3.11 doesn't support X in StrEnum
-            AssetCategory(data["category"])
-        except ValueError:
+        if data["category"] not in AssetCategory:
             raise serializers.ValidationError(
                 {"category": f"{data['category']} is not a known category."}
             )
@@ -759,48 +756,6 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
     )
 
 
-class LegacyWorkflowTemplateSerializer(
-    DebusineSerializerMixin[WorkflowTemplate],
-    serializers.ModelSerializer[WorkflowTemplate],
-):
-    """Serializer for workflow templates."""
-
-    validation_error_title = "Cannot deserialize workflow template"
-
-    media_type = "application/json"
-
-    url = serializers.URLField(source="get_absolute_url", read_only=True)
-    scope = serializers.CharField(source="workspace.scope.name", read_only=True)
-    workspace = WorkspaceInCurrentScopeField(slug_field="name")
-
-    class Meta:
-        model = WorkflowTemplate
-        fields = [
-            "id",
-            "url",
-            "name",
-            "scope",
-            "workspace",
-            "task_name",
-            "task_data",
-            "priority",
-        ]
-
-    def validate_task_name(self, value: str) -> str:
-        """
-        Ensure that task_name is valid.
-
-        We don't currently validate task_data, since a template's task data
-        is allowed to be incomplete.
-        """
-        try:
-            Workflow.from_name(value)
-        except ValueError as exc:
-            raise serializers.ValidationError({"task_name": str(exc)})
-
-        return value
-
-
 class WorkflowTemplateSerializer(
     LinksSerializerMixin[WorkflowTemplate],
     DebusineSerializerMixin[WorkflowTemplate],
@@ -818,7 +773,8 @@ class WorkflowTemplateSerializer(
             "id",
             "name",
             "task_name",
-            "task_data",
+            "static_parameters",
+            "runtime_parameters",
             "priority",
         ]
 
@@ -1064,6 +1020,7 @@ class CollectionSerializer(
     metadata_only_retention_period = DurationInDays(
         allow_null=True, required=False
     )
+    stats = serializers.SerializerMethodField()
 
     def get_links(self, instance: Collection) -> dict[str, Link]:
         """Get links to add to the serialized record."""
@@ -1080,13 +1037,28 @@ class CollectionSerializer(
         res["webui_self"] = Link(href=instance.get_absolute_url())
         return res
 
+    def get_stats(self, instance: Collection) -> list[dict[str, Any]] | None:
+        """Get statistics on the collections if requested."""
+        if not self.context.get("with_stats"):
+            return None
+        return [
+            {
+                "type": x["type"].name.lower(),
+                "category": x["category"],
+                "active": x["active"],
+                "count": x["count"],
+            }
+            for x in instance.get_item_stats()
+        ]
+
     class Meta:
         model = Collection
         fields = [
-            'id',
-            'category',
-            'name',
-            'full_history_retention_period',
-            'metadata_only_retention_period',
-            'data',
+            "id",
+            "category",
+            "name",
+            "full_history_retention_period",
+            "metadata_only_retention_period",
+            "data",
+            "stats",
         ]

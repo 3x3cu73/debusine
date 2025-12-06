@@ -34,6 +34,7 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 from typing import (
     Any,
@@ -48,6 +49,7 @@ from typing import (
     TextIO,
     TypeVar,
     Union,
+    assert_never,
     overload,
 )
 
@@ -56,6 +58,11 @@ if TYPE_CHECKING:
     from debusine.db.models import WorkRequest
 
 from debian.debian_support import Version
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
@@ -76,10 +83,14 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
+    BaseDynamicTaskDataWithExtraRepositories,
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
     EventReaction,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
+    ExtraRepository,
     LookupSingle,
     WorkerType,
     build_key_value_lookup_segment,
@@ -249,10 +260,10 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # self.workspace_name (see issue #186).
         self.workspace_name: str | None = None
 
-        # The worker's host architecture.  If set, this is used as a
+        # The worker's native architecture.  If set, this is used as a
         # fallback for tasks that do not specify their own host
         # architecture.
-        self.worker_host_architecture: str | None = None
+        self.worker_native_architecture: str | None = None
 
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
@@ -280,7 +291,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         new_task = self.__class__(task_data, dynamic_task_data)
         new_task.work_request_id = self.work_request_id
         new_task.workspace_name = self.workspace_name
-        new_task.worker_host_architecture = self.worker_host_architecture
+        new_task.worker_native_architecture = self.worker_native_architecture
         return new_task
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
@@ -423,18 +434,18 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         return metadata
 
-    def host_architecture(self) -> str | None:
+    def build_architecture(self) -> str | None:
         """
-        Return host_architecture.
+        Return the architecture to run this task on.
 
-        Tasks where host_architecture is not determined by
-        self.data.host_architecture should re-implement this method.
+        Tasks where build_architecture is not determined by
+        self.data.build_architecture should re-implement this method.
         """
-        task_architecture = getattr(self.data, "host_architecture", None)
+        task_architecture = getattr(self.data, "build_architecture", None)
         if task_architecture is not None:
             assert isinstance(task_architecture, str)
             return task_architecture
-        return self.worker_host_architecture
+        return self.worker_native_architecture
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
@@ -478,8 +489,8 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         if worker_metadata.get(version_key_name) != self.TASK_VERSION:
             return False
 
-        # Some tasks might not have "host_architecture"
-        task_architecture = self.host_architecture()
+        # Some tasks might not have "build_architecture"
+        task_architecture = self.build_architecture()
 
         if (
             task_architecture is not None
@@ -743,7 +754,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
     @staticmethod
     @contextmanager
-    def _temporary_directory() -> Generator[Path, None, None]:
+    def _temporary_directory() -> Generator[Path]:
         with tempfile.TemporaryDirectory(
             prefix="debusine-fetch-exec-upload-"
         ) as directory:
@@ -976,7 +987,7 @@ def get_environment(
     :param task_database: the :py:class:`TaskDatabaseInterface` used to
       perform the lookup
     :param lookup: the base lookup provided by the task data
-    :param architecture: the task's host architecture, if available
+    :param architecture: the task's build architecture, if available
     :param backend: the task's backend, or None if the environment lookup
       does not need to be constrained to a particular backend
     :param default_category: the default category to use for the first
@@ -1108,7 +1119,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         return get_environment(
             task_database=task_database,
             lookup=lookup,
-            architecture=self.host_architecture(),
+            architecture=self.build_architecture(),
             backend=self.backend if set_backend else None,
             default_category=default_category,
             image_category=image_category,
@@ -1565,10 +1576,11 @@ class RunCommandTask(
 
 
 TDER = TypeVar("TDER", bound=BaseTaskDataWithExtraRepositories)
+DTDER = TypeVar("DTDER", bound=BaseDynamicTaskDataWithExtraRepositories)
 
 
 class ExtraRepositoryMixin(
-    BaseExternalTask[TDER, DTD], Generic[TDER, DTD], metaclass=ABCMeta
+    BaseExternalTask[TDER, DTDER], Generic[TDER, DTDER], metaclass=ABCMeta
 ):
     """Methods for configuring external APT repositories."""
 
@@ -1587,6 +1599,63 @@ class ExtraRepositoryMixin(
         self.extra_repository_sources = []
         self.extra_repository_lists = []
         self.extra_repository_keys = []
+
+    @cache
+    def _get_archive_fqdn(self, task_database: TaskDatabaseInterface) -> str:
+        """Return the primary Debusine archive FQDN."""
+        return task_database.get_server_setting(
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+        )
+
+    def _resolve_extra_repository(
+        self,
+        task_database: TaskDatabaseInterface,
+        extra_repository: ExtraRepository,
+    ) -> ExtraExternalRepository:
+        """Resolve a single extra repository into the external form."""
+        match extra_repository:
+            case ExtraDebusineRepository():
+                suite = task_database.lookup_single_collection(
+                    extra_repository.suite
+                )
+                components = extra_repository.components
+                if components is None:
+                    if "components" not in suite.data:
+                        raise TaskConfigError(
+                            f"'components' not set for {extra_repository.suite}"
+                        )
+                    components = suite.data["components"]
+                return ExtraExternalRepository(
+                    # Ideally we'd use HTTPS, but that might require
+                    # certificate setup within environments, and we know that
+                    # our own repositories are signed, so HTTP should be good
+                    # enough to use from workers for now.
+                    url=pydantic.parse_obj_as(
+                        pydantic.AnyUrl,
+                        f"http://{self._get_archive_fqdn(task_database)}"
+                        f"/{suite.scope_name}/{suite.workspace_name}",
+                    ),
+                    suite=suite.name,
+                    components=components,
+                    signing_key=task_database.export_suite_signing_keys(
+                        suite.id
+                    ),
+                )
+            case ExtraExternalRepository():
+                return extra_repository
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    def resolve_extra_repositories(
+        self, task_database: TaskDatabaseInterface
+    ) -> list[ExtraExternalRepository] | None:
+        """Resolve Debusine repositories so that the worker can handle them."""
+        if self.data.extra_repositories is None:
+            return None
+        return [
+            self._resolve_extra_repository(task_database, extra_repository)
+            for extra_repository in self.data.extra_repositories
+        ]
 
     def supports_deb822_sources(self, codename: str) -> bool:
         """Determine if codename supports deb822 sources."""
@@ -1619,8 +1688,12 @@ class ExtraRepositoryMixin(
         will be populated with them; otherwise, ``extra_repository_lists``
         will be populated with one-line sources.
         """
+        assert self.dynamic_data is not None
+
         inline_signed_by = self.supports_inline_signed_by(codename)
-        for i, extra_repo in enumerate(self.data.extra_repositories or []):
+        for i, extra_repo in enumerate(
+            self.dynamic_data.extra_repositories or []
+        ):
             signed_by = None
             if not inline_signed_by:
                 if extra_repo.signing_key:
@@ -1650,8 +1723,10 @@ class ExtraRepositoryMixin(
 
         Use this for releases that don't supports_deb822_sources.
         """
+        assert self.dynamic_data is not None
+
         for i, extra_repository in enumerate(
-            self.data.extra_repositories or []
+            self.dynamic_data.extra_repositories or []
         ):
             yield extra_repository.as_oneline_source(
                 signed_by_filename=f"/etc/apt/keyrings/extra_apt_key_{i}.asc"

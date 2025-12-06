@@ -384,6 +384,44 @@ class UnshareInstanceTests(TestCase):
 
         self.assertEqual(actual, self.run_unshare_command_mocked.return_value)
 
+    def test_run_cwd(self) -> None:
+        """Run a command in a different working directory."""
+        self.instance.start()
+        cmd = ["lintian", "--info"]
+        self.instance._uid_map["_debusine"] = 42
+        actual = self.instance.run(cmd, cwd="work&stuff")
+        root = shlex.quote(str(self.instance._root))
+        self.run_unshare_command_mocked.assert_has_calls(
+            [
+                call(
+                    [
+                        "--setuid=0",
+                        "--setgid=0",
+                        "--kill-child",
+                        "--pid",
+                        "--mount",
+                        f"--mount-proc={self.instance._root}/proc",
+                        "sh",
+                        "-c",
+                        f"mount --rbind /dev {root}/dev && "
+                        f"exec /usr/sbin/chroot {root} "
+                        f"/sbin/runuser -u _debusine -- "
+                        # cwd is quoted as 'work&stuff' for the inner shell,
+                        # but then this must be quoted again for the outer
+                        # shell, resulting in each single quote being
+                        # enclosed within separate double quotes.
+                        f"sh -c 'cd '\"'\"'work&stuff'\"'\"' && "
+                        f"{' '.join(cmd)}'",
+                    ],
+                    stderr=PIPE,
+                    stdout=PIPE,
+                    text=None,
+                ),
+            ],
+        )
+
+        self.assertEqual(actual, self.run_unshare_command_mocked.return_value)
+
     def patch_unshare_command_args(self, command: str, args: list[str]) -> None:
         """Patch UnshareExecutor._unshare_command and _unshare_default_args."""
         unshare_command = mock.patch(

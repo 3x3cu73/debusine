@@ -147,7 +147,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             self._populate_source_artifact_debdiff(
                 original=original_source_lookup,
                 new=self.data.source_artifact,
-                host_architecture=self.data.arch_all_host_architecture,
+                build_architecture=self.data.arch_all_build_architecture,
                 environment=environment,
                 extra_flags=self.data.extra_flags,
             )
@@ -198,8 +198,8 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
             ]
 
         if original_relevants and new_relevants:
-            host_arch = (
-                self.data.arch_all_host_architecture
+            build_arch = (
+                self.data.arch_all_build_architecture
                 if architecture == "all"
                 else architecture
             )
@@ -207,7 +207,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                 originals=LookupMultiple.parse_obj(sorted(original_relevants)),
                 news=LookupMultiple.parse_obj(sorted(new_relevants)),
                 architecture=architecture,
-                host_architecture=host_arch,
+                build_architecture=build_arch,
                 environment=environment,
                 extra_flags=extra_flags,
             )
@@ -417,7 +417,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         *,
         original: LookupSingle,
         new: LookupSingle,
-        host_architecture: str,
+        build_architecture: str,
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> WorkRequest:
@@ -432,7 +432,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                     source_artifacts=[original, new],
                 ),
                 environment=environment,
-                host_architecture=host_architecture,
+                build_architecture=build_architecture,
                 extra_flags=extra_flags,
             ),
             workflow_data=WorkRequestWorkflowData(
@@ -451,7 +451,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
         originals: LookupMultiple,
         news: LookupMultiple,
         architecture: str,
-        host_architecture: str,
+        build_architecture: str,
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> WorkRequest:
@@ -462,7 +462,7 @@ class DebDiffWorkflow(Workflow[DebDiffWorkflowData, BaseDynamicTaskData]):
                     binary_artifacts=[originals, news],
                 ),
                 environment=environment,
-                host_architecture=host_architecture,
+                build_architecture=build_architecture,
                 extra_flags=extra_flags,
             ),
             workflow_data=WorkRequestWorkflowData(

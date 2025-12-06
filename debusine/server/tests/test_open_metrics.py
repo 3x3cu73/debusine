@@ -329,7 +329,7 @@ class DebusineCollectorTests(TestCase):
         self.playground.create_worker_task(
             task_name="noop",
             task_data={
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "backend": BackendType.UNSHARE,
             },
             status=WorkRequest.Statuses.RUNNING,
@@ -345,6 +345,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.PENDING,
+            build_architecture="",
             host_architecture="",
             backend="",
         )
@@ -355,6 +356,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.RUNNING,
+            build_architecture="",
             host_architecture="",
             backend="",
         )
@@ -365,6 +367,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.RUNNING,
+            build_architecture="amd64",
             host_architecture="amd64",
             backend=BackendType.UNSHARE,
         )
@@ -375,6 +378,7 @@ class DebusineCollectorTests(TestCase):
             task_name="noop",
             scope=scope,
             status=WorkRequest.Statuses.RUNNING,
+            build_architecture="amd64",
             host_architecture="amd64",
             backend=BackendType.QEMU,
         )
@@ -384,7 +388,7 @@ class DebusineCollectorTests(TestCase):
         self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
             extra_dynamic_metadata={
-                "system:host_architecture": "amd64",
+                "system:native_architecture": "amd64",
                 "system:architectures": ["amd64", "i386"],
             },
         )
@@ -393,12 +397,12 @@ class DebusineCollectorTests(TestCase):
             worker_type=WorkerType.EXTERNAL,
             worker_pool=worker_pool,
             extra_dynamic_metadata={
-                "system:host_architecture": "i386",
+                "system:native_architecture": "i386",
                 "system:architectures": ["amd64", "x32"],
             },
         )
         # Overrides dynamic:
-        worker2.static_metadata = {"system:host_architecture": "amd64"}
+        worker2.static_metadata = {"system:native_architecture": "amd64"}
         worker2.save()
 
         worker3 = self.playground.create_worker(
@@ -420,7 +424,7 @@ class DebusineCollectorTests(TestCase):
             busy="0",
             worker_type=WorkerType.EXTERNAL,
             worker_pool="",
-            host_architecture="amd64",
+            native_architecture="amd64",
             architecture_amd64="1",
             architecture_i386="1",
             architecture_x32="0",
@@ -432,7 +436,7 @@ class DebusineCollectorTests(TestCase):
             busy="0",
             worker_type=WorkerType.EXTERNAL,
             worker_pool=worker_pool.name,
-            host_architecture="amd64",
+            native_architecture="amd64",
             architecture_amd64="1",
             architecture_i386="0",
             architecture_x32="1",
@@ -444,7 +448,7 @@ class DebusineCollectorTests(TestCase):
             busy="0",
             worker_type=WorkerType.EXTERNAL,
             worker_pool="",
-            host_architecture="i386",
+            native_architecture="i386",
             architecture_amd64="0",
             architecture_i386="0",
             architecture_x32="0",
@@ -456,7 +460,7 @@ class DebusineCollectorTests(TestCase):
             busy="1",
             worker_type=WorkerType.SIGNING,
             worker_pool="",
-            host_architecture="",
+            native_architecture="",
             architecture_amd64="0",
             architecture_i386="0",
             architecture_x32="0",
@@ -468,7 +472,7 @@ class DebusineCollectorTests(TestCase):
             busy="0",
             worker_type=WorkerType.SIGNING,
             worker_pool="",
-            host_architecture="",
+            native_architecture="",
             architecture_amd64="0",
             architecture_i386="0",
             architecture_x32="0",

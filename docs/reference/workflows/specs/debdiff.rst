@@ -38,7 +38,7 @@ architecture.
   * ``extra_flags`` (optional): a list of command-line flags to be passed
     to each scheduled :task:`DebDiff` task
 
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for source packages or binary
     packages with ``Architecture: all``.
 

@@ -28,7 +28,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianLintianSummary,
     DebianSourcePackage,
     DebianUpload,
@@ -887,7 +886,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.assertEqual(dynamic_data.subject, "hello")
         self.assertIsNone(dynamic_data.runtime_context)
 
-    def test_compute_dynamic_data_debian_binary_packages_subject(self) -> None:
+    def test_compute_dynamic_data_debian_binary_package_subject(self) -> None:
         """
         compute_dynamic_data set subject to binary package name.
 
@@ -899,13 +898,16 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             (LookupMultiple.parse_obj([6]), None): [
                 ArtifactInfo(
                     id=6,
-                    category=ArtifactCategory.BINARY_PACKAGES,
-                    data=DebianBinaryPackages(
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianBinaryPackage(
                         srcpkg_name="hello",
                         srcpkg_version="1.0",
-                        version="1.0",
-                        architecture="amd64",
-                        packages=["hello"],
+                        deb_fields={
+                            "Package": "hello",
+                            "Version": "1.0",
+                            "Architecture": "amd64",
+                        },
+                        deb_control_files=[],
                     ),
                 )
             ],
@@ -953,14 +955,14 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """
         self.task_db.single_lookups[(5, None)] = ArtifactInfo(
             id=5,
-            category=ArtifactCategory.BINARY_PACKAGES,
+            category=ArtifactCategory.BINARY_PACKAGE,
             data=EmptyArtifactData(),
         )
 
         with self.assertRaisesRegex(
             TaskConfigError,
             "^input.source_artifact: unexpected artifact category: "
-            "'debian:binary-packages'. "
+            "'debian:binary-package'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
@@ -992,8 +994,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             TaskConfigError,
             r"^input.binary_artifacts\[0\]: unexpected artifact category: "
             r"'debian:source-package'. Valid categories: "
-            r"\['debian:binary-package', 'debian:binary-packages', "
-            r"'debian:upload'\]$",
+            r"\['debian:binary-package', 'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
 

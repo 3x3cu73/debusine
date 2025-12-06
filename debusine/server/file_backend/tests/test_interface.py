@@ -91,7 +91,7 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
     def list_entries(
         self,
         mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[FakeFileBackendEntry, None, None]:
+    ) -> Generator[FakeFileBackendEntry]:
         """Yield entries in this backend."""
         raise NotImplementedError()
 
@@ -115,7 +115,10 @@ class FileBackendInterfaceTests(TestCase):
             configuration={"name": "memory"},
         )
         other_file_backend = other_file_store.get_backend_object()
-        fileobjs = [self.playground.create_file() for _ in range(2)]
+        fileobjs = [
+            self.playground.create_file(contents)
+            for contents in (b"test1", b"test2")
+        ]
 
         self.assertEqual(
             self.file_backend.get_entry(fileobjs[0]),

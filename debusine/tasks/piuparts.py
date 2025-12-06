@@ -15,7 +15,6 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 """
 
 import gzip
-import os
 import re
 import shlex
 import shutil
@@ -35,7 +34,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
@@ -95,7 +93,7 @@ class Piuparts(
         :subject: space-separated list of source package names from
           ``input.binary_artifact``
         :parameter_summary: same as subject with the version (if one package)
-        :runtime_context: ``codename:host_architecture`` where ``codename``
+        :runtime_context: ``codename:build_architecture`` where ``codename``
           is from ``base_tgz``
         :configuration_context: ``codename`` from ``base_tgz``
         """
@@ -126,20 +124,21 @@ class Piuparts(
                 category=binary_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
             assert isinstance(
                 binary_artifact.data,
-                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+                (DebianBinaryPackage, DebianUpload),
             )
             package_names.append(get_source_package_name(binary_artifact.data))
             source_versions.add(
                 get_source_package_version(binary_artifact.data)
             )
 
-        runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
+        runtime_context = (
+            f"{base_tgz.data.codename}:{self.build_architecture()}"
+        )
         configuration_context = base_tgz.data.codename
         package_names_sorted = sorted(package_names)
 
@@ -149,7 +148,9 @@ class Piuparts(
         else:
             parameter_summary = " ".join(package_names_sorted)
 
-        parameter_summary += f" ({self.host_architecture()})"
+        # TODO: It would probably be better to get the architecture of the
+        # input binary artifacts and use that.
+        parameter_summary += f" ({self.build_architecture()})"
 
         return PiupartsDynamicData(
             environment_id=self.get_environment(
@@ -157,6 +158,7 @@ class Piuparts(
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
             ).id,
+            extra_repositories=self.resolve_extra_repositories(task_database),
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
             subject=" ".join(package_names_sorted),
@@ -461,13 +463,7 @@ class Piuparts(
 
     def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""
-        cmdline = []
-
-        path_env = os.environ["PATH"].split(":")
-        if "/usr/sbin" not in path_env:
-            path_env.insert(0, "/usr/sbin")
-
-        cmdline.extend(["env", f"PATH={':'.join(path_env)}", "piuparts"])
+        cmdline = ["piuparts"]
 
         # Use --keep-sources-list (not --distribution=dist-variant /
         # --mirror / --extra-repo): we feed pre-generated tarballs and
@@ -525,7 +521,11 @@ class Piuparts(
             data=DebianPiuparts(
                 piuparts_version=str(self._piuparts_version),
                 binary_packages=self._deb_versions,
-                architecture=self.data.host_architecture,
+                # TODO: Should this be the architecture of the binary
+                # packages instead?  If we're testing `Architecture: all`
+                # binary packages on amd64, "all" seems like a better value
+                # here.
+                architecture=self.data.build_architecture,
                 distribution=f"{base_tar_data.vendor}:{base_tar_data.codename}",
             ),
         )

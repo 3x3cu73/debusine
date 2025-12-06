@@ -14,7 +14,7 @@
     {% if request_data.context_artifacts.lookup %}
         {% include "web/_summary_artifacts.html" with description="Context artifacts" artifacts=request_data.context_artifacts only %}
     {% endif %}
-    <li>Host architecture: {{ request_data.host_architecture }}</li>
+    <li>Build architecture: {{ request_data.build_architecture }}</li>
     {% if request_data.vendor and request_data.codename %}
         <li>Distribution: {{ request_data.vendor }}:{{ request_data.codename }}</li>
     {% endif %}
@@ -47,18 +47,16 @@
             </ul>
         </li>
     {% endif %}
-    <li>
-        Needs internet: {{ request_data.needs_internet }}
-        {% if request_data.fail_on_scenarios %}<li>Fail on: {{ request_data.fail_on_scenarios|join:", " }}</li>{% endif %}
-        {% if request_data.timeout %}
-            <li>
-                Timeouts:
-                <ul>
-                    {% for key, value in request_data.timeouts.items %}<li>{{ key|title }}: {{ value }}</li>{% endfor %}
-                </ul>
-            </li>
-        {% endif %}
-    </li>
+    <li>Needs internet: {{ request_data.needs_internet }}</li>
+    {% if request_data.fail_on_scenarios %}<li>Fail on: {{ request_data.fail_on_scenarios|join:", " }}</li>{% endif %}
+    {% if request_data.timeout %}
+        <li>
+            Timeouts:
+            <ul>
+                {% for key, value in request_data.timeouts.items %}<li>{{ key|title }}: {{ value }}</li>{% endfor %}
+            </ul>
+        </li>
+    {% endif %}
 </ul>
 {% if result_artifact %}
     <h2>Results</h2>

@@ -48,7 +48,7 @@ log = getLogger(__name__)
 
 
 class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
-    """View used to get or create artifacts."""
+    """View used to get or create assets."""
 
     filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
@@ -72,7 +72,11 @@ class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
                         'are mandatory'
                     )
                 )
-        return Asset.objects.in_current_scope().filter(**filter_kwargs)
+        return (
+            Asset.objects.in_current_scope()
+            .filter(**filter_kwargs)
+            .order_by("id")
+        )
 
     def get_existing_object(self, serializer: BaseSerializer[Asset]) -> Asset:
         """
@@ -159,13 +163,12 @@ class AssetPermissionCheckView(BaseAPIView):
                 match artifact.data["type"]:
                     case "dpkg":
                         changes_fields = artifact.data["changes_fields"]
-                        # coverage 6.5.0 gets confused here
                         for key in (
                             "Architecture",
                             "Source",
                             "Version",
                             "Distribution",
-                        ):  # pragma: no cover
+                        ):
                             resource[key.lower()] = changes_fields[key]
                     case _:
                         raise NotImplementedError(

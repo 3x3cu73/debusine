@@ -9,13 +9,15 @@
 
 """Views for the server application's OpenMetrics statistics."""
 
-from collections.abc import Mapping
+import os
+from collections.abc import Callable, Generator, Iterable, Mapping
 from enum import StrEnum
-from functools import cache
-from typing import Any
+from typing import Any, Protocol
 
 from django.utils.encoding import smart_str
+from prometheus_client import Metric
 from prometheus_client import exposition as prometheus
+from prometheus_client.multiprocess import MultiProcessCollector
 from prometheus_client.openmetrics import exposition as openmetrics
 from prometheus_client.registry import CollectorRegistry, REGISTRY
 from rest_framework import renderers, status
@@ -24,6 +26,53 @@ from rest_framework.response import Response
 
 from debusine.server.open_metrics import DebusineCollector
 from debusine.server.views.base import BaseAPIView
+
+
+class FixedMultiProcessCollector(MultiProcessCollector):
+    """
+    Multi-process collector with fixed histogram sample ordering.
+
+    Works around https://github.com/prometheus/client_python/issues/1147.
+    """
+
+    def collect(self) -> Generator[Metric]:
+        """Reorder collected samples to avoid interleaving metrics."""
+        for metric in super().collect():  # type: ignore[no-untyped-call]
+            metric.samples.sort(
+                key=lambda sample: (
+                    tuple(
+                        (key, value)
+                        for key, value in sample.labels.items()
+                        if key != "le"
+                    ),
+                    sample.name,
+                )
+            )
+            yield metric
+
+
+class Collector(Protocol):
+    """An object that supports metric collection."""
+
+    def collect(self) -> Iterable[Metric]:
+        """Collect metrics."""
+
+
+class FilteredCollector:
+    """A metric collector that only exposes some metrics from a parent."""
+
+    def __init__(
+        self, parent: Collector, accept: Callable[[Metric], bool]
+    ) -> None:
+        """Initialize the collector."""
+        self.parent = parent
+        self.accept = accept
+
+    def collect(self) -> Generator[Metric]:
+        """Yield each accepted metric."""
+        for metric in self.parent.collect():
+            if self.accept(metric):
+                yield metric
 
 
 def extract_media_type(content_type: str) -> str:
@@ -67,38 +116,57 @@ class OpenMetricsRenderer(BaseTextRenderer):
     format = RendererFormats.OPENMETRICS
 
 
-@cache
-def registry() -> CollectorRegistry:
-    """Return a registry with our collector."""
-    registry = CollectorRegistry(auto_describe=True)
-
-    registry.register(DebusineCollector())
-
-    # django-prometheus always registers its metrics with the global
-    # registry.  Re-register them with ours.
-    for collector in {
-        collector
-        for name, collector in sorted(REGISTRY._names_to_collectors.items())
-        if name.startswith("django_")
-    }:
-        registry.register(collector)
-
-    return registry
-
-
 class OpenMetricsView(BaseAPIView):
     """View used to get the OpenMetrics statistics."""
 
     renderer_classes = [PrometheusRenderer, OpenMetricsRenderer]
 
+    @property
+    def _is_multiprocess(self) -> bool:
+        """Return True if we are using multi-process collection."""
+        return "PROMETHEUS_MULTIPROC_DIR" in os.environ
+
     def get(self, request: Request) -> Response:
         """Return OpenMetrics statistics."""
+        # Registry of metrics collected separately by each process.
+        non_database_registry: Collector
+        if self._is_multiprocess:
+            non_database_registry = CollectorRegistry(auto_describe=True)
+            FixedMultiProcessCollector(
+                non_database_registry
+            )  # type: ignore[no-untyped-call]
+        else:
+            # To accommodate people running `./manage.py runserver` by hand,
+            # if multi-process collection isn't set up, just use the global
+            # registry.
+            non_database_registry = REGISTRY
+        non_database_registry = FilteredCollector(
+            non_database_registry,
+            lambda metric: metric.name.startswith(("django_", "debusine_")),
+        )
+
+        # Registry of metrics based on the database.
+        database_registry = CollectorRegistry(auto_describe=True)
+        database_registry.register(DebusineCollector())
+
         match request.accepted_renderer.format:
             case RendererFormats.PROMETHEUS:
-                data = prometheus.generate_latest(registry())
+                # https://github.com/prometheus/client_python/pull/1149
+                data = prometheus.generate_latest(
+                    non_database_registry  # type: ignore[arg-type]
+                )
+                assert not data or data.endswith(b"\n")
+                data += prometheus.generate_latest(database_registry)
                 content_type = prometheus.CONTENT_TYPE_LATEST
             case RendererFormats.OPENMETRICS:
-                data = openmetrics.generate_latest(registry())  # type: ignore
+                data = openmetrics.generate_latest(
+                    non_database_registry
+                )  # type: ignore[no-untyped-call]
+                data = data.removesuffix(b"# EOF\n")
+                assert not data or data.endswith(b"\n")
+                data += openmetrics.generate_latest(
+                    database_registry
+                )  # type: ignore[no-untyped-call]
                 content_type = openmetrics.CONTENT_TYPE_LATEST
             case _:  # pragma: no cover
                 raise AssertionError("An unexpected renderer was requested")

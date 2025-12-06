@@ -33,7 +33,6 @@ from django.db.models.fields.json import KT
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianSourcePackage,
     DebianUpload,
 )
@@ -191,8 +190,6 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 match binary_data:
                     case DebianBinaryPackage():
                         binary_names.add(binary_data.deb_fields["Package"])
-                    case DebianBinaryPackages():
-                        binary_names.update(binary_data.packages)
                     case DebianUpload():
                         binary_names.update(
                             binary_data.changes_fields["Binary"].split()
@@ -416,7 +413,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 codename=self.data.codename,
                 backend=self.data.backend,
                 architectures=self.data.architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_build_architecture=(
+                    self.data.arch_all_build_architecture
+                ),
                 extra_repositories=self.data.extra_repositories,
                 debug_level=self.data.debug_level,
             ),

@@ -120,15 +120,15 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
         return architectures_to_build
 
-    def _get_host_architecture(self, architecture: str) -> str:
+    def _get_build_architecture(self, architecture: str) -> str:
         """
-        Get the host architecture to build a given architecture.
+        Get the architecture on which to build for a given architecture.
 
         `architecture` may be "all".
         """
         # TODO (#358): possibly support XS-Build-Indep-Architecture
         return (
-            self.data.arch_all_host_architecture
+            self.data.arch_all_build_architecture
             if architecture == "all"
             else architecture
         )
@@ -155,7 +155,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         we need; the actual tasks will do their own lookups.
         """
         lookup = self._get_environment_lookup()
-        host_architecture = self._get_host_architecture(architecture)
+        build_architecture = self._get_build_architecture(architecture)
 
         # set in BaseServerTask.__init__() along with work_request
         assert self.workspace is not None
@@ -164,7 +164,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             env_id = get_environment(
                 TaskDatabase(self.work_request),
                 lookup,
-                architecture=host_architecture,
+                architecture=build_architecture,
                 # TODO: This duplicates logic from
                 # BaseTaskWithExecutor.backend.
                 backend=(
@@ -213,7 +213,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             ]:
                 existing_arches.add("all")
             else:
-                existing_arches.add(child.task_data["host_architecture"])
+                existing_arches.add(child.task_data["build_architecture"])
 
         # Idempotence
         # It is unlikely that there are workrequests already created that we do
@@ -232,7 +232,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     def _populate_single(self, architecture: str, *, environment: str) -> None:
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
-        host_architecture = self._get_host_architecture(architecture)
+        build_architecture = self._get_build_architecture(architecture)
         input_ = self.data.input.copy()
 
         input_.source_artifact = (
@@ -259,7 +259,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             codename=codename,
             environment=environment,
             backend=self.data.backend,
-            architecture=host_architecture,
+            architecture=build_architecture,
             try_variant="sbuild",
         )
 
@@ -276,7 +276,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
         task_data = SbuildData(
             input=input_,
-            host_architecture=host_architecture,
+            build_architecture=build_architecture,
             environment=environment,
             backend=self.data.backend,
             build_components=[
@@ -336,7 +336,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 "work_request_id": wr.id,
                 "vendor": vendor,
                 "codename": codename,
-                "architecture": host_architecture,
+                "architecture": build_architecture,
                 "srcpkg_name": workflow_utils.source_package_data(self).name,
                 "srcpkg_version": workflow_utils.source_package_data(
                     self

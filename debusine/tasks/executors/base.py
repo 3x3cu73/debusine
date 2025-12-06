@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Interface for executor backends."""
+
 import os
 from abc import ABC, abstractmethod
 from enum import StrEnum
@@ -337,8 +338,7 @@ class InstanceInterface(ABC):
         mode = S_IMODE(source.stat().st_mode)
         self.do_mkdir(target / source.name, uid, gid, mode, parents=False)
 
-        for absolute_path_str, dir_names, file_names in os.walk(source):
-            dir_path = Path(absolute_path_str)
+        for dir_path, dir_names, file_names in source.walk():
             target_relative_dir_path = dir_path.relative_to(source.parent)
 
             for dir_name in dir_names:
@@ -414,6 +414,7 @@ class InstanceInterface(ABC):
         args: list[str],
         *,
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -424,6 +425,7 @@ class InstanceInterface(ABC):
         args: list[str],
         *,
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -452,6 +454,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         text: Literal[True],
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[str]: ...
@@ -462,6 +465,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         text: Literal[False] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
@@ -471,6 +475,7 @@ class InstanceInterface(ABC):
         self,
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
+        cwd: str | os.PathLike[str] | None = None,
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:

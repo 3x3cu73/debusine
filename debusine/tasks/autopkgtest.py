@@ -12,7 +12,7 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Any, TypeAlias, cast
+from typing import Any, cast
 
 try:
     import pydantic.v1 as pydantic
@@ -49,7 +49,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 log = logging.getLogger(__name__)
 
-ParsedSummaryFile: TypeAlias = dict[str, DebianAutopkgtestResult]
+type ParsedSummaryFile = dict[str, DebianAutopkgtestResult]
 
 
 class Autopkgtest(
@@ -110,7 +110,7 @@ class Autopkgtest(
 
         :subject: source package name out of ``input:source_artifact``
         :parameter_summary: ``source_package_name_version (architecture)``
-        :runtime_context: ``host_architecture:executor_backend``
+        :runtime_context: ``build_architecture:executor_backend``
         :configuration_context: codename of ``environment``
         """
         input_source_artifact = task_database.lookup_single_artifact(
@@ -140,7 +140,6 @@ class Autopkgtest(
                 category=binary_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
@@ -151,7 +150,6 @@ class Autopkgtest(
                 category=context_artifact.category,
                 expected=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )
@@ -175,13 +173,17 @@ class Autopkgtest(
 
         return AutopkgtestDynamicData(
             environment_id=environment.id,
+            extra_repositories=self.resolve_extra_repositories(task_database),
             input_source_artifact_id=input_source_artifact.id,
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             input_context_artifacts_ids=input_context_artifacts.get_ids(),
             subject=package_name,
+            # TODO: It would probably be better to get the architecture of
+            # the input binary artifacts and use that in the parameter
+            # summary.
             parameter_summary=f"{package_name}_{package_version} "
-            f"({self.data.host_architecture})",
-            runtime_context=f"{self.host_architecture()}:{self.backend}",
+            f"({self.data.build_architecture})",
+            runtime_context=f"{self.build_architecture()}:{self.backend}",
             configuration_context=environment.data.codename,
         )
 
@@ -482,7 +484,11 @@ class Autopkgtest(
                         pydantic.AnyUrl, self._source_package_url
                     ),
                 ),
-                architecture=self.data.host_architecture,
+                # TODO: Should this be the architecture of the binary
+                # packages instead?  If we're testing `Architecture: all`
+                # binary packages on amd64, "all" seems like a better value
+                # here.
+                architecture=self.data.build_architecture,
                 distribution=f"{img_data['vendor']}:{img_data['codename']}",
             ),
         )

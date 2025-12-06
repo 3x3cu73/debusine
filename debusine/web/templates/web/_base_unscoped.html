@@ -35,18 +35,18 @@
         {
             "imports": {
             {% block importmap %}
-                "bootstrap": "{% static "vendor/bootstrap5/js/bootstrap.bundle.min.js" %}",
-                "debusine": "{% static "web/js/debusine.js" %}",
-                "popper": "{% static "vendor/popperjs2/popper.min.js" %}"
+                "debusine": "{% static "web/js/debusine.js" %}"
             {% endblock %}
             }
         }
             </script>
+            <script src="{% static "vendor/bootstrap5/js/bootstrap.bundle.min.js" %}"
+                    defer></script>
         {% endblock %}
     </head>
     <body>
         {% block navbar %}
-            <nav class="navbar navbar-expand-lg bg-body-tertiary mb-3">
+            <nav class="navbar navbar-expand-lg bg-body-tertiary">
                 <div class="container-fluid">
                     <ul id="navbar-homepage" class="navbar-nav me-auto mb-2 mb-lg-0">
                         <li class="nav-item">
@@ -147,6 +147,9 @@
                 {% endfor %}
             </div>
         </div>
+        {% block breadcrumbs %}
+            <div id="breadcrumbs" class="container-fluid mb-3">{{ place.as_breadcrumbs }}</div>
+        {% endblock %}
         <div class="container-xxl">
             {% if messages %}
                 <noscript>
@@ -171,9 +174,6 @@
         </footer>
         {% block tail_js %}
             <script type="module">
-            import "popper";
-            import "bootstrap";
-
             // Enable Toast
             let toastElList = [].slice.call(document.querySelectorAll('.toast'));
             toastElList.map(function (toastEl) {

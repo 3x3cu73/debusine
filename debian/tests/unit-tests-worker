@@ -4,4 +4,4 @@ set -e
 
 cp -a pyproject.toml "$AUTOPKGTEST_TMP/"
 cd "$AUTOPKGTEST_TMP"
-pytest --rootdir=/usr/lib/python3/dist-packages -c pyproject.toml -o asyncio_default_fixture_loop_scope=function -v --pyargs debusine.worker
+pytest --rootdir=/usr/lib/python3/dist-packages -c pyproject.toml -v --pyargs debusine.worker

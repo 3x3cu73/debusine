@@ -9,7 +9,6 @@
 
 """Unit tests for the piuparts task support on the worker."""
 import datetime as dt
-import os
 import shlex
 import tarfile
 import textwrap
@@ -49,7 +48,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     PiupartsDynamicData,
 )
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -67,7 +66,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"binary_artifacts": [421]},
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "environment": "debian/match:codename=bookworm",
         "base_tgz": 44,
     }
@@ -148,10 +147,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["base_tgz"])
 
-    def test_configure_host_architecture_is_required(self) -> None:
-        """Missing required field "host_architecture": raise exception."""
+    def test_configure_build_architecture_is_required(self) -> None:
+        """Missing required field "build_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["host_architecture"])
+            self.configure_task(remove=["build_architecture"])
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
@@ -303,28 +302,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             TaskConfigError,
             r"^input.binary_artifacts\[0\]: unexpected artifact category: "
             r"'debian:system-tarball'. Valid categories: "
-            r"\['debian:binary-package', 'debian:binary-packages', "
-            r"'debian:upload'\]$",
+            r"\['debian:binary-package', 'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
-
-    def test_cmdline_without_usr_sbin(self) -> None:
-        """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
-        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
-            self.assertEqual(
-                self.task._cmdline()[:3],
-                ["env", "PATH=/usr/sbin:/usr/bin:/bin", "piuparts"],
-            )
-
-    def test_cmdline_with_usr_sbin(self) -> None:
-        """_cmdline doesn't add `/usr/sbin` to `PATH` if it's already there."""
-        with mock.patch.dict(
-            os.environ, {"PATH": "/usr/sbin:/sbin:/usr/bin:/bin"}
-        ):
-            self.assertEqual(
-                self.task._cmdline()[:3],
-                ["env", "PATH=/usr/sbin:/sbin:/usr/bin:/bin", "piuparts"],
-            )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -864,6 +844,60 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             script,
         )
 
+    def test_prepare_scripts_extra_debusine_repositories(self) -> None:
+        """_prepare_scripts with extra repositories hosted by Debusine."""
+        self.configure_task(
+            override={
+                "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
+            }
+        )
+        self.task_db.single_collection_lookups[
+            ("trixie-local@debian:suite", None)
+        ] = CollectionInfo(
+            id=1,
+            scope_name="scope",
+            workspace_name="workspace",
+            category=CollectionCategory.SUITE,
+            name="trixie-local",
+            data={"components": ["main"]},
+        )
+        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
+            "deb.example.com"
+        )
+        self.task_db.suite_signing_keys[1] = "\n".join(
+            (
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                "",
+                "ABCDEFGHI",
+                "-----END PGP PUBLIC KEY BLOCK-----",
+            )
+        )
+        self.set_dynamic_data()
+        script = self.prepare_scripts("trixie")
+        self.assertNotIn("/etc/apt/keyrings", script)
+        source = shlex.quote(
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://deb.example.com/scope/workspace
+                Suites: trixie-local
+                Components: main
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            )
+        )
+        self.assertIn(
+            (
+                f"printf %s {source} > "
+                f"/etc/apt/sources.list.d/extra_repository_0.sources\n"
+            ),
+            script,
+        )
+
     def test_execution_consistency_no_errors(self) -> None:
         """There are no consistency errors."""
         build_directory = self.create_temporary_directory()
@@ -981,23 +1015,20 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             self.task._deb_versions,
             {"file1": "1.0", "file2": "1.0", "makedev": "2.3.1-97"},
         )
-        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
-            self.assertEqual(
-                self.task._cmdline(),
-                [
-                    "env",
-                    "PATH=/usr/sbin:/usr/bin:/bin",
-                    "piuparts",
-                    "--keep-sources-list",
-                    "--allow-database",
-                    "--warn-on-leftovers-after-purge",
-                    f"--basetgz={self.task._base_tar}",
-                    f"--scriptsdir={self.task._scripts_dir}",
-                    str(file1),
-                    str(file2),
-                    str(file3),
-                ],
-            )
+        self.assertEqual(
+            self.task._cmdline(),
+            [
+                "piuparts",
+                "--keep-sources-list",
+                "--allow-database",
+                "--warn-on-leftovers-after-purge",
+                f"--basetgz={self.task._base_tar}",
+                f"--scriptsdir={self.task._scripts_dir}",
+                str(file1),
+                str(file2),
+                str(file3),
+            ],
+        )
 
         (download_directory / self.task.CAPTURE_OUTPUT_FILENAME).write_text(
             "piuparts output\n"

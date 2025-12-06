@@ -16,7 +16,6 @@ from django.utils import timezone
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianBinaryPackage,
-    DebianBinaryPackages,
     DebianUpload,
     get_source_package_version,
 )
@@ -106,10 +105,10 @@ class PiupartsWorkflow(
             )
         )
 
-        # The concrete architecture, or {arch_all_host_architecture} if only
+        # The concrete architecture, or {arch_all_build_architecture} if only
         # Architecture: all binary packages are being checked by this task
-        host_architecture = (
-            self.data.arch_all_host_architecture
+        build_architecture = (
+            self.data.arch_all_build_architecture
             if architecture == "all"
             else architecture
         )
@@ -121,7 +120,7 @@ class PiupartsWorkflow(
             codename=self.data.codename,
             environment=environment,
             backend=self.data.backend,
-            architecture=host_architecture,
+            architecture=build_architecture,
             try_variant="piuparts",
         )
 
@@ -140,7 +139,7 @@ class PiupartsWorkflow(
                 input=PiupartsDataInput(
                     binary_artifacts=arch_subset_binary_artifacts
                 ),
-                host_architecture=host_architecture,
+                build_architecture=build_architecture,
                 base_tgz=base_tgz,
                 extra_repositories=extra_repositories,
             ),
@@ -226,7 +225,7 @@ class PiupartsWorkflow(
         if architectures == {"all"}:
             # If only Architecture: all binary packages are provided
             # in binary_artifacts, then piuparts will be run once for
-            # arch-all on {arch_all_host_architecture}.
+            # arch-all on {arch_all_build_architecture}.
             pass
         else:
             # piuparts will be run grouping arch-all + arch-any
@@ -258,7 +257,7 @@ class PiupartsWorkflow(
             analyzed_data = analyzed_artifact.create_data()
             assert isinstance(
                 analyzed_data,
-                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+                (DebianBinaryPackage, DebianUpload),
             )
             source_version = get_source_package_version(analyzed_data)
             url = artifact.get_absolute_url()
@@ -331,7 +330,6 @@ class PiupartsWorkflow(
                 configuration_key="binary_artifacts",
                 artifact_expected_categories=(
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                     ArtifactCategory.UPLOAD,
                 ),
             )

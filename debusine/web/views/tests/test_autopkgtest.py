@@ -8,12 +8,27 @@
 # contained in the LICENSE file.
 
 """Unit tests for Autopkgtest work request plugin."""
+import textwrap
+
+from debusine.db.playground import scenarios
+from debusine.web.views.files import LogFileWidget
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
 
 from django.http import HttpResponseBase
 from django.template.loader import get_template
+from django.template.response import SimpleTemplateResponse
 
 from debusine.artifacts import AutopkgtestArtifact
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianAutopkgtest,
+    DebianAutopkgtestSource,
+)
 from debusine.db.models import Artifact, WorkRequest, Workspace
 from debusine.tasks.models import (
     AutopkgtestData,
@@ -24,7 +39,10 @@ from debusine.tasks.models import (
     LookupSingle,
 )
 from debusine.test.django import TestCase
-from debusine.web.views.autopkgtest import AutopkgtestViewWorkRequestPlugin
+from debusine.web.views.autopkgtest import (
+    AutopkgtestLogParser,
+    AutopkgtestViewWorkRequestPlugin,
+)
 
 
 class AutopkgtestViewWorkRequestPluginTests(TestCase):
@@ -72,7 +90,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         return self.playground.create_worker_task(
             result=WorkRequest.Results.SUCCESS,
             task_data=AutopkgtestData(
-                host_architecture="amd64",
+                build_architecture="amd64",
                 environment=environment_lookup,
                 input=task_data_input,
             ),
@@ -170,6 +188,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                             },
                         ],
                     },
+                    "build_architecture": "amd64",
                     "codename": "bookworm",
                     "context_artifacts": {"lookup": [], "artifacts": []},
                     "debug_level": 0,
@@ -177,7 +196,6 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                     "extra_repositories": None,
                     "extra_environment": {},
                     "fail_on_scenarios": ["failed"],
-                    "host_architecture": "amd64",
                     "include_tests": [],
                     "needs_internet": "run",
                     "source_artifact": {
@@ -624,11 +642,10 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         self.create_autopkgtest_artifact(work_request)
 
         response = self.client.get(work_request.get_absolute_url())
-
-        self.assertContains(
-            response,
-            f"<title>Debusine - {work_request.id}: autopkgtest</title>",
-            html=True,
+        tree = self.assertResponseHTML(response, dump_on_error=True)
+        title = self.assertHasElement(tree, "//head/title")
+        self.assertTextContentEqual(
+            title, f"debusine - Public - #{work_request.id}: autopkgtest"
         )
 
         result_output = get_template("web/_work_request-result.html").render(
@@ -707,15 +724,408 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
-            context_data["request_data"]["host_architecture"], "amd64"
+            context_data["request_data"]["build_architecture"], "amd64"
         )
 
         # Try configured
         work_request.configured_task_data = work_request.task_data.copy()
-        work_request.configured_task_data["host_architecture"] = "arm64"
+        work_request.configured_task_data["build_architecture"] = "arm64"
         work_request.save()
         autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
         context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
-            context_data["request_data"]["host_architecture"], "arm64"
+            context_data["request_data"]["build_architecture"], "arm64"
+        )
+
+
+class AutopkgtestLogParserTests(TestCase):
+    """Tests for AutopkgtestLogParser class."""
+
+    scenario = scenarios.PackageBuildLog()
+
+    def test_parse_log(self) -> None:
+        Section = AutopkgtestLogParser.Section
+        SubSection = AutopkgtestLogParser.SubSection
+        Section.update_forward_refs()
+        SubSection.update_forward_refs()
+
+        sections, number_of_lines = AutopkgtestLogParser(
+            self.scenario.autopkgtest_log
+        ).parse()
+        self.assertEqual(
+            number_of_lines, self.scenario.autopkgtest_log.count(b"\n")
+        )
+
+        self.assertEqual(
+            sections,
+            [
+                Section(
+                    text="Preparation",
+                    color="primary",
+                    subsections=[
+                        SubSection(
+                            text="start run",
+                            color=None,
+                            subsections=[],
+                            line=1,
+                            result=None,
+                            expanded=True,
+                            include_in_table_of_contents=True,
+                            tooltip=None,
+                        ),
+                        SubSection(
+                            text="test bed setup",
+                            color=None,
+                            subsections=[],
+                            line=6,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=True,
+                            tooltip=None,
+                        ),
+                        SubSection(
+                            text="apt-source",
+                            color=None,
+                            subsections=[],
+                            line=10,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=True,
+                            tooltip=None,
+                        ),
+                    ],
+                ),
+                Section(
+                    text="Tests",
+                    color="primary",
+                    subsections=[
+                        SubSection(
+                            text="preparing testbed pybuild-autopkgtest",
+                            color=None,
+                            subsections=[],
+                            line=15,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=False,
+                            tooltip=None,
+                        ),
+                        SubSection(
+                            text="pybuild-autopkgtest",
+                            color="success",
+                            subsections=[],
+                            line=23,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=True,
+                            tooltip="Pass",
+                        ),
+                        SubSection(
+                            text="preparing testbed test-suite",
+                            color=None,
+                            subsections=[],
+                            line=31,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=False,
+                            tooltip=None,
+                        ),
+                        SubSection(
+                            text="test-suite",
+                            color="danger",
+                            subsections=[],
+                            line=43,
+                            result=None,
+                            expanded=True,
+                            include_in_table_of_contents=True,
+                            tooltip="Fail",
+                        ),
+                        SubSection(
+                            text="test-suite",
+                            color=None,
+                            subsections=[],
+                            line=49,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=True,
+                            tooltip=None,
+                        ),
+                        SubSection(
+                            text="preparing testbed test-suite-skip",
+                            color="secondary",
+                            subsections=[],
+                            line=50,
+                            result=None,
+                            expanded=False,
+                            include_in_table_of_contents=False,
+                            tooltip="Skip",
+                        ),
+                    ],
+                ),
+                Section(
+                    text="Closing",
+                    color="primary",
+                    subsections=[
+                        SubSection(
+                            text="summary",
+                            color=None,
+                            subsections=[],
+                            line=53,
+                            result=None,
+                            expanded=True,
+                            include_in_table_of_contents=True,
+                            tooltip=None,
+                        )
+                    ],
+                ),
+            ],
+        )
+
+    def test_parse_log_without_apt_source(self) -> None:
+        Section = AutopkgtestLogParser.Section
+        SubSection = AutopkgtestLogParser.SubSection
+        Section.update_forward_refs()
+        SubSection.update_forward_refs()
+
+        log_contents = textwrap.dedent(
+            """\
+        line
+        line
+        15s autopkgtest [22:36:01]: test m-a-autopkgtest: preparing testbed
+        line
+        43s autopkgtest [22:36:29]: test m-a-autopkgtest: [-----------------------
+        44s I: No Linux header packages are installed.
+        line
+        line
+        """  # noqa: E501
+        ).encode()
+
+        sections, number_of_lines = AutopkgtestLogParser(log_contents).parse()
+        self.assertEqual(number_of_lines, log_contents.count(b"\n"))
+        self.assertEqual(len(sections), 3)
+        self.assertEqual(sections[0].subsections, [])
+
+        # 1 subsection: preparing and the test itself
+        self.assertEqual(
+            sections[1].subsections,
+            [
+                SubSection(
+                    text="preparing testbed m-a-autopkgtest",
+                    color=None,
+                    subsections=[],
+                    line=3,
+                    result=None,
+                    expanded=False,
+                    include_in_table_of_contents=False,
+                    tooltip=None,
+                ),
+                SubSection(
+                    text="m-a-autopkgtest",
+                    color=None,
+                    subsections=[],
+                    line=5,
+                    result=None,
+                    expanded=False,
+                    include_in_table_of_contents=True,
+                    tooltip=None,
+                ),
+            ],
+        )
+        self.assertEqual(sections[2].subsections, [])
+
+
+class AutopkgtestArtifactPluginTests(TestCase):
+    """Tests for AutopkgtestArtifactPlugin class."""
+
+    scenario = scenarios.PackageBuildLog()
+
+    def test_get_context_data(self) -> None:
+        artifact = self.scenario.autopkgtest_log_artifact
+        log_file = artifact.fileinartifact_set.get(path="log")
+        log_file.content_type = "text/plain; charset=utf-8"
+        log_file.save()
+
+        response = self.client.get(artifact.get_absolute_url())
+
+        self.assertResponseHTML(response)
+
+        assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
+        self.assertEqual(
+            response.context_data["specialized_tab"],
+            {
+                "label": "Autopkgtest log",
+                "slug": "autopkgtest-log",
+                "template": "web/_autopkgtest-artifact-detail.html",
+            },
+        )
+
+        (sections, _) = AutopkgtestLogParser(
+            self.scenario.autopkgtest_log
+        ).parse()
+
+        self.assertEqual(response.context_data["sections"], sections)
+        FileSection = LogFileWidget.Section
+
+        self.assertEqual(
+            response.context_data["log_widget"]._sections,
+            [
+                FileSection(
+                    title="start run",
+                    start_line=1,
+                    end_line=5,
+                    expanded=True,
+                ),
+                FileSection(
+                    title="test bed setup",
+                    start_line=6,
+                    end_line=9,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="apt-source",
+                    start_line=10,
+                    end_line=14,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="preparing testbed pybuild-autopkgtest",
+                    start_line=15,
+                    end_line=22,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="pybuild-autopkgtest",
+                    start_line=23,
+                    end_line=30,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="preparing testbed test-suite",
+                    start_line=31,
+                    end_line=42,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="test-suite",
+                    start_line=43,
+                    end_line=48,
+                    expanded=True,
+                ),
+                FileSection(
+                    title="test-suite",
+                    start_line=49,
+                    end_line=49,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="preparing testbed test-suite-skip",
+                    start_line=50,
+                    end_line=52,
+                    expanded=False,
+                ),
+                FileSection(
+                    title="summary",
+                    start_line=53,
+                    end_line=57,
+                    expanded=True,
+                ),
+            ],
+        )
+
+    def test_get_context_data_empty_log(self) -> None:
+        data = DebianAutopkgtest(
+            results={},
+            cmdline="autopkgtest",
+            source_package=DebianAutopkgtestSource(
+                name="hello",
+                version="1.0",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "https://example.com"
+                ),
+            ),
+            architecture="amd64",
+            distribution="debian:trixie",
+        )
+
+        artifact, _ = self.playground.create_artifact(
+            paths={"log": b""},
+            category=ArtifactCategory.AUTOPKGTEST,
+            create_files=True,
+            data=data,
+        )
+        log_file = artifact.fileinartifact_set.get(path="log")
+        log_file.content_type = "text/plain; charset=utf-8"
+        log_file.save()
+
+        response = self.client.get(artifact.get_absolute_url())
+
+        self.assertResponseHTML(response)
+
+    def test_autopkgtest_without_log(self) -> None:
+        data = DebianAutopkgtest(
+            results={},
+            cmdline="autopkgtest",
+            source_package=DebianAutopkgtestSource(
+                name="hello",
+                version="1.0",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "https://example.com"
+                ),
+            ),
+            architecture="amd64",
+            distribution="debian:trixie",
+        )
+
+        artifact, _ = self.playground.create_artifact(
+            paths={"log": b""},
+            category=ArtifactCategory.AUTOPKGTEST,
+            create_files=False,
+            data=data,
+        )
+
+        response = self.client.get(artifact.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        error_paragraph = self.assertHasElement(
+            tree, "//div[@id='error-artifact']"
+        )
+
+        self.assertTextContentEqual(
+            error_paragraph,
+            "Cannot display autopkgtest: Artifact does not contain log",
+        )
+
+    def test_autopkgtest_with_incomplete_log(self) -> None:
+        data = DebianAutopkgtest(
+            results={},
+            cmdline="autopkgtest",
+            source_package=DebianAutopkgtestSource(
+                name="hello",
+                version="1.0",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "https://example.com"
+                ),
+            ),
+            architecture="amd64",
+            distribution="debian:trixie",
+        )
+
+        artifact, _ = self.playground.create_artifact(
+            paths={"log": b""},
+            category=ArtifactCategory.AUTOPKGTEST,
+            create_files=True,
+            skip_add_files_in_store=True,
+            data=data,
+        )
+
+        response = self.client.get(artifact.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        error_toast = self.assertHasElement(
+            tree,
+            "//div[@id='user-message-container']//div[@class='toast-body']",
+        )
+
+        self.assertTextContentEqual(
+            error_toast, "File 'log' has not completed uploading."
         )

@@ -84,6 +84,7 @@ from debusine.test.django import (
 from debusine.web.icons import Icons
 from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
+from debusine.web.views.places import ResourcePlace
 from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
@@ -188,13 +189,23 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         view.object = self.work_request
         view.request = RequestFactory().get("/")
         place = view.get_place()
+        assert isinstance(place, ResourcePlace)
         self.assertEqual(
             place.title,
-            f"{self.work_request.pk}: {self.work_request.get_label()}",
+            f"#{self.work_request.pk}: {self.work_request.get_label()}",
         )
         self.assertEqual(place.url, self.work_request.get_absolute_url())
         self.assertEqual(place.icon, Icons.WORK_REQUEST)
-        self.assertEqual(place.icon_title, self.work_request.task_name)
+        self.assertEqual(
+            place.description,
+            f"Work request #{self.work_request.pk}:"
+            " sbuild: hello_1.0-1 (amd64)",
+        )
+        self.assertEqual(place.breadcrumb, f"#{self.work_request.pk}")
+        assert place.parent is not None
+        self.assertEqual(
+            place.parent.url, self.scenario.workspace.get_absolute_url()
+        )
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
@@ -268,7 +279,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.configured_task_data = (
             self.work_request.task_data.copy()
         )
-        self.work_request.configured_task_data["host_architecture"] = "arm64"
+        self.work_request.configured_task_data["build_architecture"] = "arm64"
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -281,9 +292,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, div_id="card-configured_task_data"
         )
 
-        self.assertEqual(orig["host_architecture"], "amd64")
-        self.assertEqual(configured["host_architecture"], "arm64")
-        self.assertEqual(orig["host_architecture"], "amd64")
+        self.assertEqual(orig["build_architecture"], "amd64")
+        self.assertEqual(configured["build_architecture"], "arm64")
+        self.assertEqual(orig["build_architecture"], "amd64")
 
         dynamic_data = self.assertHasCardYaml(tree, div_id="card-dynamic_data")
         configured_task_data = self.assertHasCardYaml(
@@ -636,14 +647,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             name="test",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         root = self.playground.create_workflow(template, task_data={})
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
@@ -730,14 +741,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             name="test",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         root = self.playground.create_workflow(template, task_data={})
         child_template = WorkflowTemplate.objects.create(
             name="child",
             workspace=self.scenario.workspace,
             task_name="noop",
-            task_data={},
+            static_parameters={},
         )
         child = self.playground.create_workflow(
             child_template, task_data={}, parent=root
@@ -760,7 +771,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         # that this doesn't make a query for each child work request.
         # Django >= 5.2 makes an extra two queries to put a savepoint around
         # constraint checks.
-        with self.assertNumQueries(33 if django.VERSION >= (5, 2) else 31):
+        with self.assertNumQueries(34 if django.VERSION >= (5, 2) else 32):
             response = self.client.get(child.get_absolute_url())
         self.assertResponseHTML(response)
 
@@ -929,13 +940,22 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         csrf_token = requires_signature.div[1].xpath(
             '//input[@name="csrfmiddlewaretoken"]/@value'
         )[0]
+        copy_button, prompt, abort_form = requires_signature.div[
+            1
+        ].getchildren()
+        self.assertElementHasClass(copy_button, "debusine-clipboard-copy")
+        self.assertEqual(
+            copy_button.get("data-copy-target"), "#provide-signature-command"
+        )
         self.assertHTMLContentsEquivalent(
-            requires_signature.div[1],
-            f'<div class="card-body">'
-            f'Run <code>debusine --server '
+            prompt,
+            f'<span>Run <code id="provide-signature-command">debusine --server '
             f'{settings.DEBUSINE_FQDN}/{work_request.workspace.scope.name} '
             f'provide-signature {work_request.id}</code> '
-            f'to sign this request. '
+            f'to sign this request.</span>',
+        )
+        self.assertHTMLContentsEquivalent(
+            abort_form,
             f'<form method="post"'
             f' action="{work_request.get_absolute_url_abort()}">'
             f'<input type="hidden" name="csrfmiddlewaretoken"'
@@ -943,8 +963,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             f'If you do not want to sign it, you can '
             f'<button class="btn btn-link in-running-text" type="submit">'
             f'abort</button> it instead.'
-            f'</form>'
-            f'</div>',
+            f'</form>',
         )
 
     def test_external_debsign_wrong_user(self) -> None:
@@ -1338,7 +1357,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         template = WorkflowTemplate.objects.create(
             name="test",
             task_name="noop",
-            task_data={},
+            static_parameters={},
             workspace=self.scenario.workspace,
         )
         root = self.playground.create_workflow(template, task_data={})
@@ -1492,7 +1511,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         work_request_amd64_1 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            task_data={"host_architecture": "amd64"},
+            task_data={"build_architecture": "amd64"},
             validate=False,
         )
         bootstrap_repository = SystemBootstrapRepository(
@@ -1510,14 +1529,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
         # Assert architecture is as expected
         self.assertEqual(
-            work_request_amd64_2.get_task().host_architecture(), "amd64"
+            work_request_amd64_2.get_task().build_architecture(), "amd64"
         )
 
         # Create two i386 work requests
         self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            task_data={"host_architecture": "i386"},
+            task_data={"build_architecture": "i386"},
             validate=False,
         )
 
@@ -1601,11 +1620,11 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
         task_data_yaml = textwrap.dedent(
             f"""
+        build_architecture: amd64
         build_components:
         - any
         - all
         environment: debian/match:codename=bookworm
-        host_architecture: amd64
         input:
           source_artifact: {source_artifact.id}
         """
@@ -1648,13 +1667,13 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
         task_data_yaml = textwrap.dedent(
             """
+            build_architecture: amd64
             build_components:
             - any
             - all
-            host_architecture: amd64
+            environment: does-not-exist/match:codename=trixie:variant=sbuild
             input:
                 source_artifact: 536
-            environment: does-not-exist/match:codename=trixie:variant=sbuild
             """
         )
 

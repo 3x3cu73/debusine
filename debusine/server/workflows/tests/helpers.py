@@ -12,6 +12,7 @@
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, Generic, TypeVar, cast
+from unittest import mock
 
 from django.db import connection
 from django.test import override_settings
@@ -65,7 +66,10 @@ class WorkflowTestBase(TestCase, Generic[W]):
         start_count = len(connection.run_on_commit)
         with self.captureOnCommitCallbacks() as on_commit:
             yield schedule()
-        with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+        with (
+            override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            mock.patch("debusine.server.celery.set_transaction"),
+        ):
             for callback in on_commit:
                 callback()
             del connection.run_on_commit[

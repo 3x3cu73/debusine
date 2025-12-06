@@ -116,7 +116,7 @@ class Context:
         return self._permission_checks_disabled.get()
 
     @contextmanager
-    def disable_permission_checks(self) -> Generator[None, None, None]:
+    def disable_permission_checks(self) -> Generator[None]:
         """Set admin mode for the duration of the context manager."""
         orig = self.permission_checks_disabled
         self._permission_checks_disabled.set(True)
@@ -255,7 +255,7 @@ class Context:
         self._permission_checks_disabled.set(False)
 
     @contextmanager
-    def local(self) -> Generator[None, None, None]:
+    def local(self) -> Generator[None]:
         """Restore application context when the context manager ends."""
         orig_user = self.user
         orig_worker_token = self.worker_token

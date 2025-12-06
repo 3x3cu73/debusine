@@ -10,7 +10,7 @@
 """Views for the server application: workflows."""
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from rest_framework import mixins, status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
@@ -20,68 +20,24 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from debusine.client.models import RuntimeParameter
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.db.models.work_requests import WorkflowTemplateQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     CreateWorkflowRequestSerializer,
-    LegacyWorkflowTemplateSerializer,
     WorkRequestSerializer,
     WorkflowTemplateSerializer,
 )
 from debusine.server.views.base import (
     BaseAPIView,
     CanDisplayFilterBackend,
-    CreateAPIViewBase,
     GenericViewSetBase,
 )
 from debusine.server.views.rest import IsTokenUserAuthenticated
 
 logger = logging.getLogger(__name__)
-
-
-class WorkflowTemplateView(CreateAPIViewBase[WorkflowTemplate], BaseAPIView):
-    """
-    Return, create and delete workflow templates.
-
-    This is a legacy view for compatibility with debusine clients up to and
-    including the trixie version
-    """
-
-    permission_classes = [IsTokenUserAuthenticated]
-    serializer_class = LegacyWorkflowTemplateSerializer
-    filter_backends = [CanDisplayFilterBackend]
-    parser_classes = [JSONParser]
-    pagination_class = None
-
-    def _check_permissions(
-        self, serializer: BaseSerializer[WorkflowTemplate]
-    ) -> None:
-        """Only users with appropriate permissions may set priorities."""
-        priority = serializer.validated_data.get("priority")
-        if priority is not None and priority > 0:
-            token = self.request.auth
-            # TODO: This should be replaced by self.enforce with some
-            # appropriate debusine permission.
-            if (
-                token is None
-                or token.user is None
-                or not token.user.has_perm("db.manage_workrequest_priorities")
-            ):
-                raise DRFPermissionDenied(
-                    "You are not permitted to set positive priorities"
-                )
-
-    def perform_create(
-        self, serializer: BaseSerializer[WorkflowTemplate]
-    ) -> None:
-        """Create a workflow template."""
-        workspace = serializer.validated_data["workspace"]
-        self.set_current_workspace(workspace)
-        self.enforce(workspace.can_configure)
-        self._check_permissions(serializer)
-        super().perform_create(serializer)
 
 
 class WorkflowTemplateViewSet(
@@ -176,18 +132,34 @@ class WorkflowTemplateViewSet(
         instance.priority = value
         return True
 
-    def set_data(
+    def set_static_parameters(
         self, instance: WorkflowTemplate, value: dict[str, Any]
     ) -> bool:
         """
-        Set the task data.
+        Set the static parameters.
 
         :return: True if the value has been changed
         """
-        if value == instance.task_data:
+        if value == instance.static_parameters:
             return False
         # TODO: The key-value data should be validated, once we can (See #818)
-        instance.task_data = value
+        instance.static_parameters = value
+        return True
+
+    def set_runtime_parameters(
+        self,
+        instance: WorkflowTemplate,
+        value: dict[str, Any] | Literal[RuntimeParameter.ANY],
+    ) -> bool:
+        """
+        Set the runtime parameters.
+
+        :return: True if the value has been changed
+        """
+        if value == instance.runtime_parameters:
+            return False
+        # TODO: Like static_parameters above, we should perform full validation.
+        instance.runtime_parameters = value
         return True
 
     def perform_create(
@@ -230,9 +202,18 @@ class WorkflowTemplateViewSet(
                 )
                 or changed
             )
-        if "task_data" in serializer.validated_data:
+        if "static_parameters" in serializer.validated_data:
             changed = (
-                self.set_data(instance, serializer.validated_data["task_data"])
+                self.set_static_parameters(
+                    instance, serializer.validated_data["static_parameters"]
+                )
+                or changed
+            )
+        if "runtime_parameters" in serializer.validated_data:
+            changed = (
+                self.set_runtime_parameters(
+                    instance, serializer.validated_data["runtime_parameters"]
+                )
                 or changed
             )
 

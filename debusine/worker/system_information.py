@@ -36,7 +36,7 @@ def cpu_time() -> float:
 
 
 @cache
-def host_architecture() -> str | None:
+def native_architecture() -> str | None:
     """Return the architecture of the system or None if dpkg not available."""
     try:
         return subprocess.check_output(
@@ -69,11 +69,11 @@ def system_metadata(worker_type: WorkerType) -> dict[str, Any]:
         "system:total_physical_memory": total_physical_memory(),
         "system:worker_type": worker_type,
     }
-    if host_arch := host_architecture():
+    if native_arch := native_architecture():
         metadata.update(
             {
-                "system:host_architecture": host_arch,
-                "system:architectures": [host_arch],
+                "system:native_architecture": native_arch,
+                "system:architectures": [native_arch],
             }
         )
 

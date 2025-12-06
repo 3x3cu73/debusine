@@ -45,7 +45,7 @@ class DebusineHttpClient:
 
     def iter_paginated_get(
         self, path: str, expected_class: type[ClientModel]
-    ) -> Generator[ClientModel, None, None]:
+    ) -> Generator[ClientModel]:
         """
         Iterate through a paginated listing endpoint.
 
@@ -169,6 +169,21 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
+    def delete(
+        self,
+        path: str,
+        *,
+        expected_class: type[ClientModel] | None = None,
+        expected_statuses: list[int] | None = None,
+    ) -> ClientModel | None:
+        """Make an HTTP DELETE request to path."""
+        return self._api_request(
+            "DELETE",
+            self._api_url + path,
+            expected_class=expected_class,
+            expected_statuses=expected_statuses,
+        )
+
     def _method(self, method: str) -> Callable[..., requests.Response]:
         if not self._session:
             raise AssertionError("self._session not set")
@@ -177,6 +192,7 @@ class DebusineHttpClient:
             'POST': self._session.post,
             'PUT': self._session.put,
             'PATCH': self._session.patch,
+            'DELETE': self._session.delete,
         }
 
         if method not in method_to_func:

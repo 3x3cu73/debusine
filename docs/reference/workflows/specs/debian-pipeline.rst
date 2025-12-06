@@ -16,6 +16,10 @@ This builds on the existing :workflow:`sbuild` workflow.
     :artifact:`debian:source-package` or :artifact:`debian:upload` artifact
     representing the source package to test
 
+  * ``suite`` (:ref:`lookup-single`, optional): a :collection:`debian:suite`
+    collection to publish packages to; if set, this suite is also added to
+    the start of ``extra_repositories``
+
   * ``vendor`` (string, required): the distribution vendor on which to run
     tests
   * ``codename`` (string, required): the distribution codename on which to
@@ -33,7 +37,7 @@ This builds on the existing :workflow:`sbuild` workflow.
     architecture names or ``all``): if set, do not run on any of these
     architecture names; this field is intended to be provided via
     :ref:`task-configuration`
-  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``signing_template_names`` (dictionary, optional): mapping from
@@ -142,8 +146,6 @@ This builds on the existing :workflow:`sbuild` workflow.
     the upload; this assumes that the upload queue implements Debian's
     convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
 
-  * ``publish_target`` (:ref:`lookup-single`, optional): a
-    :collection:`debian:suite` collection to publish packages to
   * ``publish_replace`` (boolean, defaults to False): if True, replace
     existing similar items, if the target suite allows it
 
@@ -167,7 +169,7 @@ based on its own task data:
   * ``target_distribution``: ``{vendor}:{codename}``
   * ``backend``: ``{sbuild_backend}``
   * ``architectures``: the effective set of architectures
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``, if set
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``, if set
   * ``environment_variant``: ``{sbuild_environment_variant}``, if set
   * ``signing_template_names``: ``{signing_template_names}``, if set
 
@@ -224,11 +226,11 @@ based on its own task data:
   * ``target``: ``{upload_target}``
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
-  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``arch_all_build_architecture``: ``{arch_all_build_architecture}``
   * ``delayed_days``: ``{upload_delayed_days}``
 
-* if ``publish_target`` is set, a :workflow:`package_publish` sub-workflow
-  for each source package being published (at least the top-level
+* if ``suite`` is set, a :workflow:`package_publish` sub-workflow for each
+  source package being published (at least the top-level
   ``source_artifact``, but also each assembled signed source package from
   the :workflow:`make_signed_source` sub-workflow if one exists), with task
   data:
@@ -240,7 +242,7 @@ based on its own task data:
     top-level source artifact or
     ``signed-source-{architecture}-{binary_package_name}|`` if publishing an
     assembled signed source package
-  * ``target_suite``: ``{publish_target}``
+  * ``target_suite``: ``{suite}``
   * ``replace``: ``{publish_replace}``
 
 The dependencies between these sub-workflows differ based on the value of

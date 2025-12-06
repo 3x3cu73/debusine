@@ -40,7 +40,7 @@ class Fail(Exception):
 
 
 @contextmanager
-def local_sys_path() -> Generator[None, None, None]:
+def local_sys_path() -> Generator[None]:
     """Temporarily add top_srcdir to sys.path."""
     old_sys_path = list(sys.path)
     try:
@@ -168,14 +168,7 @@ class Pytest(Runner):
         """Get the test runner command line."""
         cmd: list[str] = []
         cmd += self.get_wrappers_cmd()
-        cmd += [
-            "pytest",
-            "-o",
-            "asyncio_default_fixture_loop_scope=function",
-            "--cov=debusine",
-            "--cov-append",
-            "--cov-report=",
-        ]
+        cmd += ["pytest", "--cov=debusine", "--cov-append", "--cov-report="]
         if self.options.verbose:
             cmd.append("-v")
         if self.options.failfast:
@@ -314,7 +307,8 @@ class Coverage:
             "--include",
             ",".join(t.include for t in self.targets),
         ]
-        self.run("html", *report_args)
+        if os.environ.get("HTML_COVERAGE") == "1":
+            self.run("html", *report_args)
         self.run("report", "--skip-covered", "--show-missing", *report_args)
 
 

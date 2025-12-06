@@ -126,18 +126,6 @@ class APTMirrorTests(TestCase):
         )
         return artifact
 
-    def create_repository_index_artifact(
-        self, path: str, contents: bytes
-    ) -> Artifact:
-        """Create a minimal `debian:repository-index` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.REPOSITORY_INDEX,
-            paths={path: contents},
-            create_files=True,
-            skip_add_files_in_store=True,
-        )
-        return artifact
-
     def write_sample_source_package(
         self,
         temp_path: Path,
@@ -250,7 +238,7 @@ class APTMirrorTests(TestCase):
     @contextmanager
     def patch_run_indextargets(
         self, targets: list[dict[str, str]]
-    ) -> Generator[MagicMock, None, None]:
+    ) -> Generator[MagicMock]:
         """Temporarily patch the output of `apt-get indextargets`."""
 
         def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
@@ -296,7 +284,7 @@ class APTMirrorTests(TestCase):
     @contextmanager
     def patch_download(
         self, last_arg_to_files: dict[str, dict[str, bytes]]
-    ) -> Generator[MagicMock, None, None]:
+    ) -> Generator[MagicMock]:
         """Temporarily patch the effects of an `apt-get` download command."""
 
         def fake_run(
@@ -1916,8 +1904,8 @@ class APTMirrorTests(TestCase):
             release.write(Release({"Suite": "example"}).dump() + "\n")
 
         repository_index_artifacts = {
-            path: self.create_repository_index_artifact(
-                PurePath(path).name, contents
+            path: self.playground.create_repository_index(
+                PurePath(path).name, contents, skip_add_files_in_store=True
             )
             for path, contents in (
                 ("main/source/Sources", sources_path.read_bytes()),
@@ -1999,8 +1987,8 @@ class APTMirrorTests(TestCase):
             release.write(Release({"Suite": "example"}).dump() + "\n")
 
         repository_index_artifacts = {
-            path: self.create_repository_index_artifact(
-                PurePath(path).name, contents
+            path: self.playground.create_repository_index(
+                PurePath(path).name, contents, skip_add_files_in_store=True
             )
             for path, contents in (
                 ("main/source/Sources", sources_path.read_bytes()),
@@ -2104,8 +2092,8 @@ class APTMirrorTests(TestCase):
             release.write(Release({"Suite": "example"}).dump() + "\n")
 
         repository_index_artifacts = {
-            path: self.create_repository_index_artifact(
-                PurePath(path).name, contents
+            path: self.playground.create_repository_index(
+                PurePath(path).name, contents, skip_add_files_in_store=True
             )
             for path, contents in (
                 ("main/source/Sources", main_sources_path.read_bytes()),

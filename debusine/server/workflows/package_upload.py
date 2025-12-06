@@ -167,7 +167,6 @@ class PackageUploadWorkflow(
             configuration_key="binary_artifacts",
             artifact_expected_categories=(
                 ArtifactCategory.BINARY_PACKAGE,
-                ArtifactCategory.BINARY_PACKAGES,
                 ArtifactCategory.UPLOAD,
             ),
         )
@@ -222,7 +221,7 @@ class PackageUploadWorkflow(
                     f"{self.data.vendor}/match:"
                     f"codename={self.data.codename}"
                 ),
-                host_architecture=self.data.arch_all_host_architecture,
+                build_architecture=self.data.arch_all_build_architecture,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Make .changes file",

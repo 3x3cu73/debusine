@@ -432,34 +432,40 @@ class WorkRequestListView(
     title = "List of work requests"
     paginate_by = 50
 
+    def get_place(self) -> Place:
+        """Return the Place for this page."""
+        place = super().get_place()
+        place.parent = context.require_workspace().ui(self.request).place
+        return place
+
     @staticmethod
     def _filter_by_architecture(
         work_requests: WorkRequestQuerySet[WorkRequest], architecture: str
     ) -> WorkRequestQuerySet[WorkRequest]:
-        pending_without_host_architecture = work_requests.filter(
-            task_data__host_architecture__isnull=True
+        pending_without_build_architecture = work_requests.filter(
+            task_data__build_architecture__isnull=True
         )
 
-        # TODO when WorkRequests have tags: have a host_architecture
+        # TODO when WorkRequests have tags: have a build_architecture
         # tag and filter in the database. This will allow:
         # -simplify logic filtering (instead of using
-        # task_data__host_architecture and for the ones without this
+        # task_data__build_architecture and for the ones without this
         # instantiating the Task
         # -more efficient (done in the DB) so we can filter per architecture
         # for any status (currently it's limited for WorkRequests where
         # status == PENDING to avoid instantiating too many tasks
 
-        # Work requests with task_data__host_architecture=arch_param
+        # Work requests with task_data__build_architecture=arch_param
         # (leave out work requests for which the architecture
         # is defined elsewhere)
         queryset = work_requests.filter(
-            task_data__host_architecture=architecture
+            task_data__build_architecture=architecture
         )
 
-        # For work requests which task_data__host_architecture is
+        # For work requests which task_data__build_architecture is
         # not there: instantiate the work requests and use
-        # Task.host_architecture(), add to the query set
-        for work_request in pending_without_host_architecture:
+        # Task.build_architecture(), add to the query set
+        for work_request in pending_without_build_architecture:
             try:
                 task = work_request.get_task()
             except TaskConfigError:
@@ -467,7 +473,7 @@ class WorkRequestListView(
                 # mark it
                 continue
 
-            if task.host_architecture() == architecture:
+            if task.build_architecture() == architecture:
                 queryset = queryset | WorkRequest.objects.filter(
                     id=work_request.id
                 )
@@ -506,7 +512,7 @@ class WorkRequestListView(
                 # Filtering by architecture is only allowed for PENDING
                 # Work Requests. Filtering by architecture, currently,
                 # requires instantiating the Task and calling
-                # host_architecture()
+                # build_architecture()
                 queryset = self._filter_by_architecture(queryset, arch_param)
             else:
                 messages.warning(

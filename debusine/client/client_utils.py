@@ -12,14 +12,13 @@
 import hashlib
 import logging
 import os
-import re
 import sys
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, TypeAlias, Union
+from typing import Any, Union
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
@@ -28,7 +27,6 @@ from requests_file import FileAdapter
 
 from debusine.artifacts import (
     BinaryPackage,
-    BinaryPackages,
     LocalArtifact,
     SourcePackage,
     Upload,
@@ -37,7 +35,7 @@ from debusine.client import exceptions
 
 SOURCE_PACKAGE_HASHES = ("sha256", "sha1", "md5")
 log = logging.getLogger(__name__)
-DownloadedFileStats: TypeAlias = dict[str, Union[str, int]]
+type DownloadedFileStats = dict[str, Union[str, int]]
 
 
 def requests_put_or_connection_error(
@@ -238,7 +236,7 @@ class DGet:
 
     def _iter_referenced_files(
         self, path: Path
-    ) -> Generator[tuple[str, int, str, str], None, None]:
+    ) -> Generator[tuple[str, int, str, str]]:
         parser: type[Deb822]
         if path.suffix == ".dsc":
             parser = Dsc
@@ -272,7 +270,7 @@ def dget(url: str, workdir: Path) -> None:
 
 
 @contextmanager
-def get_debian_package(path: str) -> Generator[Path, None, None]:
+def get_debian_package(path: str) -> Generator[Path]:
     """
     Context Manager to get a Path to a specified package URL.
 
@@ -335,28 +333,10 @@ def prepare_changes_for_upload(changes: Path) -> list[LocalArtifact[Any]]:
                 )
                 raise SystemExit(3)
 
-            srcpkg_name = parsed["Source"]
-            srcpkg_version = parsed["Version"]
-            m = re.match(r"^(?P<name>\S+) \((?P<version>\S+)\)$", srcpkg_name)
-            if m:
-                srcpkg_name = m.group("name")
-                srcpkg_version = m.group("version")
-
             # Create artifacts for each individual .deb.
             for deb in debs:
                 artifact_factories.append(partial(prepare_deb_for_upload, deb))
-            # For convenience, also create a grouped artifact for all
-            # the .debs.
-            artifact_factories.append(
-                partial(
-                    BinaryPackages.create,
-                    srcpkg_name=srcpkg_name,
-                    srcpkg_version=srcpkg_version,
-                    version=parsed["Version"],
-                    architecture=architecture,
-                    files=debs,
-                )
-            )
+
     artifacts: list[LocalArtifact[Any]] = [
         Upload.create(changes_file=changes)
     ] + [factory() for factory in artifact_factories]

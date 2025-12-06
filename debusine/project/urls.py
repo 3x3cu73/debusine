@@ -73,6 +73,15 @@ service_urlpatterns: list[URLPattern | URLResolver] = [
     path("theme/", ThemeSelectionView.as_view(), name="theme-selection"),
 ]
 
+if (
+    settings.DEBUG and 'debug_toolbar' in settings.INSTALLED_APPS
+):  # pragma: no cover
+    import debug_toolbar
+
+    service_urlpatterns += [
+        path("__debug__/", include(debug_toolbar.urls)),
+    ]
+
 
 def make_urlpatterns(scope: str) -> list[Any]:
     """

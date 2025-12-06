@@ -9,6 +9,7 @@
 
 """Unit tests for the migrations."""
 
+import hashlib
 from typing import Any, cast
 
 from django.conf import settings
@@ -16,6 +17,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.state import StateApps
 from django.test import TestCase
+from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -171,6 +173,76 @@ class MigrationTests(TestCase):
         self.assertCountEqual(
             old_apps.get_model("db", "WorkRequest").objects.values_list(
                 "task_type", "task_name", "task_data"
+            ),
+            old_work_requests,
+        )
+
+    def assert_work_request_all_task_data_renamed(
+        self,
+        migrate_from: str,
+        migrate_to: str,
+        old_work_requests: list[
+            tuple[
+                TaskTypes, str, dict[str, Any], dict[str, Any], dict[str, Any]
+            ]
+        ],
+        new_work_requests: list[
+            tuple[
+                TaskTypes, str, dict[str, Any], dict[str, Any], dict[str, Any]
+            ]
+        ],
+    ) -> None:
+        """Assert that migrations rename all task data in work requests."""
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate([("db", migrate_from)])
+        old_apps = executor.loader.project_state([("db", migrate_from)]).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        for (
+            task_type,
+            task_name,
+            task_data,
+            dynamic_task_data,
+            configured_task_data,
+        ) in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
+                task_type=task_type,
+                task_name=task_name,
+                workspace=workspace,
+                task_data=task_data,
+                dynamic_task_data=dynamic_task_data,
+                configured_task_data=configured_task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_to)])
+        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "dynamic_task_data",
+                "configured_task_data",
+            ),
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_from)])
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "WorkRequest").objects.values_list(
+                "task_type",
+                "task_name",
+                "task_data",
+                "dynamic_task_data",
+                "configured_task_data",
             ),
             old_work_requests,
         )
@@ -763,3 +835,340 @@ class MigrationTests(TestCase):
                 self.assertIsNone(
                     OldWorkRequest.objects.get(pk=pre[path].pk).workflow_root_id
                 )
+
+    def test_rename_publish_target_to_suite(self) -> None:
+        self.assert_work_request_all_task_data_renamed(
+            migrate_from="0025_base_manager_name",
+            migrate_to="0031_rename_more_arch_all_build_architecture_and_suite",
+            old_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"publish_target": "bookworm@debian:suite"},
+                    {},
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"publish_target": "bookworm@debian:suite"},
+                    {},
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"vendor": "debian"},
+                    {},
+                    {"vendor": "debian"},
+                ),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"publish_target": "bookworm@debian:suite"},
+                    {},
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"suite": "bookworm@debian:suite"},
+                    {},
+                    {"suite": "bookworm@debian:suite"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "debian_pipeline",
+                    {"vendor": "debian"},
+                    {},
+                    {"vendor": "debian"},
+                ),
+            ],
+        )
+        self.assert_workflow_template_task_data_renamed(
+            migrate_from="0025_base_manager_name",
+            migrate_to="0026_rename_publish_target_to_suite",
+            old_workflow_templates=[
+                ("foo", {"publish_target": "bookworm@debian:suite"}),
+                (
+                    "debian_pipeline",
+                    {"publish_target": "bookworm@debian:suite"},
+                ),
+                ("debian_pipeline", {"vendor": "debian"}),
+            ],
+            new_workflow_templates=[
+                ("foo", {"publish_target": "bookworm@debian:suite"}),
+                ("debian_pipeline", {"suite": "bookworm@debian:suite"}),
+                ("debian_pipeline", {"vendor": "debian"}),
+            ],
+        )
+
+    def test_rename_worker_static_native_architecture(self) -> None:
+        migrate_from = [("db", "0026_rename_publish_target_to_suite")]
+        migrate_to = [("db", "0027_rename_worker_static_native_architecture")]
+        old_workers = [
+            ("worker-1", {}),
+            (
+                "worker-2",
+                {
+                    "system:host_architecture": "amd64",
+                    "system:architectures": ["amd64", "i386"],
+                },
+            ),
+        ]
+        new_workers = [
+            ("worker-1", {}),
+            (
+                "worker-2",
+                {
+                    "system:native_architecture": "amd64",
+                    "system:architectures": ["amd64", "i386"],
+                },
+            ),
+        ]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        for name, static_metadata in old_workers:
+            old_apps.get_model("db", "Worker").objects.create(
+                name=name,
+                registered_at=timezone.now(),
+                token=old_apps.get_model("db", "Token").objects.create(
+                    hash=hashlib.sha256(name.encode()).hexdigest()
+                ),
+                static_metadata=static_metadata,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "Worker").objects.values_list(
+                "name", "static_metadata"
+            ),
+            new_workers,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "Worker").objects.values_list(
+                "name", "static_metadata"
+            ),
+            old_workers,
+        )
+
+    def test_rename_arch_all_build_architecture(self) -> None:
+        affected_workflows = {
+            "autopkgtest",
+            "blhc",
+            "debdiff",
+            "debian_pipeline",
+            "lintian",
+            "package_upload",
+            "piuparts",
+            "qa",
+            "reverse_dependencies_autopkgtest",
+            "sbuild",
+        }
+        self.assert_work_request_all_task_data_renamed(
+            migrate_from="0027_rename_worker_static_native_architecture",
+            migrate_to="0031_rename_more_arch_all_build_architecture_and_suite",
+            old_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"arch_all_host_architecture": "amd64"},
+                    {},
+                    {"arch_all_host_architecture": "amd64"},
+                ),
+                *(
+                    (
+                        TaskTypes.WORKFLOW,
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_host_architecture": "amd64",
+                        },
+                        {},
+                        {
+                            "vendor": "debian",
+                            "arch_all_host_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.WORKFLOW,
+                    "foo",
+                    {"arch_all_host_architecture": "amd64"},
+                    {},
+                    {"arch_all_host_architecture": "amd64"},
+                ),
+                *(
+                    (
+                        TaskTypes.WORKFLOW,
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_build_architecture": "amd64",
+                        },
+                        {},
+                        {
+                            "vendor": "debian",
+                            "arch_all_build_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+        )
+        self.assert_workflow_template_task_data_renamed(
+            migrate_from="0027_rename_worker_static_native_architecture",
+            migrate_to="0028_rename_arch_all_build_architecture",
+            old_workflow_templates=[
+                ("foo", {"arch_all_host_architecture": "amd64"}),
+                *(
+                    (
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_host_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+            new_workflow_templates=[
+                ("foo", {"arch_all_host_architecture": "amd64"}),
+                *(
+                    (
+                        workflow,
+                        {
+                            "vendor": "debian",
+                            "arch_all_build_architecture": "amd64",
+                        },
+                    )
+                    for workflow in affected_workflows
+                ),
+            ],
+        )
+
+    def test_rename_build_architecture(self) -> None:
+        affected_tasks = {
+            "autopkgtest",
+            "lintian",
+            "blhc",
+            "debdiff",
+            "piuparts",
+            "sbuild",
+            "extractforsigning",
+            "assemblesignedsource",
+            "makesourcepackageupload",
+        }
+        self.assert_work_request_all_task_data_renamed(
+            migrate_from="0028_rename_arch_all_build_architecture",
+            migrate_to="0030_rename_more_build_architecture",
+            old_work_requests=[
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                ),
+                *(
+                    (
+                        TaskTypes.WORKER,
+                        task,
+                        {"backend": "unshare", "host_architecture": "amd64"},
+                        {"backend": "unshare", "host_architecture": "amd64"},
+                        {"backend": "unshare", "host_architecture": "amd64"},
+                    )
+                    for task in affected_tasks
+                ),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.WORKER,
+                    "foo",
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                    {"host_architecture": "amd64"},
+                ),
+                *(
+                    (
+                        TaskTypes.WORKER,
+                        task,
+                        {"backend": "unshare", "build_architecture": "amd64"},
+                        {"backend": "unshare", "build_architecture": "amd64"},
+                        {"backend": "unshare", "build_architecture": "amd64"},
+                    )
+                    for task in affected_tasks
+                ),
+            ],
+        )
+
+    def test_add_runtime_parameters(self) -> None:
+        """Runtime parameters are generated on workflow templates."""
+        migrate_from = [
+            ("db", "0031_rename_more_arch_all_build_architecture_and_suite")
+        ]
+        migrate_to = [
+            ("db", "0034_workflow_template_configure_runtime_parameters")
+        ]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        OldWorkflowTemplate = old_apps.get_model("db", "WorkflowTemplate")
+
+        old_template = OldWorkflowTemplate.objects.create(
+            name="test",
+            workspace=workspace,
+            task_name="create_experiment_workspace",
+            task_data={
+                "public": True,
+                "workflow_template_names": ["upload-to-foo"],
+                "expiration_delay": 60,
+            },
+            priority=0,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkflowTemplate = new_apps.get_model("db", "WorkflowTemplate")
+
+        new_template = NewWorkflowTemplate.objects.get(pk=old_template.pk)
+        self.assertEqual(new_template.static_parameters, old_template.task_data)
+        self.assertEqual(
+            new_template.runtime_parameters,
+            {
+                "experiment_name": "any",
+                "owner_group": "any",
+                "task_configuration": "any",
+            },
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        new_old_template = OldWorkflowTemplate.objects.get(pk=old_template.pk)
+        self.assertEqual(new_old_template.task_data, old_template.task_data)

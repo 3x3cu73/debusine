@@ -218,7 +218,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             pool.specifications,
             HetznerCloudWorkerPoolSpecification(
                 server_type="cx22",
-                image_name="debian-12",
+                image_name="debian-13",
             ).dict(),
         )
 
@@ -817,7 +817,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'backend': BackendType.UNSHARE,
                 'build_components': [SbuildBuildComponent.ANY],
                 'environment': environment_item.artifact.pk,
-                'host_architecture': 'amd64',
+                'build_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
             },
         )
@@ -872,7 +872,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             'backend': BackendType.UNSHARE,
             'build_components': [SbuildBuildComponent.ANY],
             'environment': environment.pk,
-            'host_architecture': 'amd64',
+            'build_architecture': 'amd64',
             'input': {'source_artifact': source.pk},
         }
         assert wr.task_data == task_data
@@ -1028,7 +1028,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'backend': BackendType.UNSHARE,
                 'build_components': [SbuildBuildComponent.ANY],
                 'environment': environment.pk,
-                'host_architecture': 'amd64',
+                'build_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
             },
         )

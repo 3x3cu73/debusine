@@ -191,6 +191,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
 
         # A confirmation message is sent via channels
         channel_layer = get_channel_layer()
+        assert channel_layer is not None
         channel_name = f"enroll.{self.payload.nonce}"
         msg = async_to_sync(channel_layer.receive)(channel_name)
         confirm_payload = EnrollConfirmPayload.parse_obj(msg)
@@ -227,6 +228,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
 
         # A confirmation message is sent via channels
         channel_layer = get_channel_layer()
+        assert channel_layer is not None
         channel_name = f"enroll.{self.payload.nonce}"
         msg = async_to_sync(channel_layer.receive)(channel_name)
         confirm_payload = EnrollConfirmPayload.parse_obj(msg)

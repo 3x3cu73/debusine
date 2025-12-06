@@ -11,7 +11,6 @@
 import hashlib
 import logging
 from textwrap import dedent
-from typing import Any
 from unittest import mock
 
 import requests
@@ -75,26 +74,6 @@ class DgetDownloadTests(TestCase):
         propagate_setting = log.propagate
         log.propagate = False
         self.addCleanup(lambda: setattr(log, "propagate", propagate_setting))
-
-        def mock_get(
-            *args: Any, **kwargs: Any
-        ) -> responses.BaseResponse:  # pragma: no cover
-            """Polyfill for .get() added in responses 0.19.0."""
-            return self.r_mock.add(responses.GET, *args, **kwargs)
-
-        def mock_upsert(
-            *args: Any, **kwargs: Any
-        ) -> responses.BaseResponse:  # pragma: no cover
-            """Polyfill for .upsert() added in responses 0.13.0."""
-            try:
-                return self.r_mock.replace(*args, **kwargs)
-            except ValueError:
-                return self.r_mock.add(*args, **kwargs)
-
-        if not hasattr(self.r_mock, "get"):  # pragma: no cover
-            self.r_mock.get = mock_get
-        if not hasattr(self.r_mock, "upsert"):  # pragma: no cover
-            self.r_mock.upsert = mock_upsert  # type: ignore[method-assign]
 
         self.bodies = {
             "foo.deb": b"abc123",

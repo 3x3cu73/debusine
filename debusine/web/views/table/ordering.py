@@ -16,7 +16,6 @@ from typing import (
     Generic,
     Optional,
     TYPE_CHECKING,
-    TypeAlias,
     TypeVar,
     assert_never,
     cast,
@@ -36,7 +35,7 @@ if TYPE_CHECKING:
 
 M = TypeVar("M", bound=Model)
 
-OrderBys: TypeAlias = str | F | OrderBy | Sequence[str | F | OrderBy]
+type OrderBys = str | F | OrderBy | Sequence[str | F | OrderBy]
 
 
 def to_order_by(val: str | F | OrderBy) -> OrderBy:

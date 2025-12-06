@@ -8,14 +8,26 @@
 # contained in the LICENSE file.
 
 """View for Autopkgtest work request."""
-
+import itertools
+import re
+from enum import Enum
 from functools import cached_property
-from typing import Any
+from typing import Any, Optional, assert_never
+
+from more_itertools import peekable
+
+from debusine.web.views.files import LogFileWidget
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
-from debusine.db.models import Artifact
+from debusine.db.models import Artifact, FileInArtifact
 from debusine.tasks import Autopkgtest
+from debusine.web.views.artifacts import ArtifactPlugin
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -99,7 +111,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
                 "lookup": task_data.input.context_artifacts.export(),
                 "artifacts": [],
             },
-            "host_architecture": task_data.host_architecture,
+            "build_architecture": task_data.build_architecture,
             "vendor": None,
             "codename": None,
             "backend": task_data.backend,
@@ -185,7 +197,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
         request_data["task_description"] = (
             f"{request_data['source_name'] or 'UNKNOWN'}_"
             f"{request_data['source_version'] or 'UNKNOWN'}_"
-            f"{request_data['host_architecture']}"
+            f"{request_data['build_architecture']}"
         )
         if request_data["vendor"] and request_data["codename"]:
             request_data[
@@ -228,3 +240,237 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
             context_data["result_data"] = self._get_result_data(result_artifact)
 
         return context_data
+
+
+class AutopkgtestLogParser:
+    """Parse Autopkgtest logs."""
+
+    class Result(str, Enum):
+        PASS = "PASS"
+        FAIL = "FAIL"
+        SKIP = "SKIP"
+
+    class Section(pydantic.BaseModel):
+        """Represents a logical section."""
+
+        text: str
+        color: str | None = (
+            None  # bootstrap color: "primary", "secondary", "success"...
+        )
+        subsections: list["AutopkgtestLogParser.SubSection"] = []
+
+    class SubSection(Section):
+        """Represents a logical subsection with the test result."""
+
+        line: int  # line number, 1-indexed
+        result: Optional["AutopkgtestLogParser.Result"] = None
+        expanded: bool = False  # subsection's contents is expanded or not
+        include_in_table_of_contents: bool = True
+        tooltip: str | None = None
+
+    _PREFIX = r"\s*\d+s\s+autopkgtest\s+\[\d\d:\d\d:\d\d\]:"
+    _RE_STARTING = re.compile(fr"{_PREFIX}\s+starting date and time")
+    _RE_APT_SOURCE = re.compile(fr"{_PREFIX}\s+@{{20}}\s+apt-source.*")
+    _RE_TESTBED_SETUP = re.compile(fr"{_PREFIX}\s+@{{20}} test bed setup")
+    _RE_TEST_PREPARING_TESTBED = re.compile(
+        fr"{_PREFIX}\s+test\s+(.*):\s+preparing testbed"
+    )
+    _RE_TEST_STARTS = re.compile(fr"{_PREFIX}\s+test\s+(.*): ")
+    _RE_TEST_RUN = re.compile(
+        fr"{_PREFIX}\s+test\s+(.*): \[-----------------------"
+    )
+    _RE_SUMMARY = re.compile(fr"{_PREFIX}\s+@{{20}}\s+(summary)")
+    _RE_RESULT_LINE = re.compile(r"^\s*\d+s\s+\S+\s*(PASS|FAIL|SKIP)")
+
+    def __init__(self, log: bytes) -> None:
+        """Initialize parser."""
+        # splitlines() cannot be used: it's needed to separate by
+        # "\n" only and splitlines() also separates by "\r" (e.g. the
+        # autopkgtest logs contain a line with "\r" in the output of apt-get
+        # The rstrip(b"\n") is to avoid an extra line at the end of the log
+        # (splitlines() have the "keepends" parameter for this, but not split())
+        self._text = log.decode(errors="replace").rstrip("\n")
+
+    def _parse_preparation(self, lines: "peekable[tuple[int, str]]") -> Section:
+        preparation = self.Section(text="Preparation", color="primary")
+
+        for line_number, line in lines:
+            # One of the two ways that the "prepare section" finishes is that
+            # next line starts with a test
+            (_, next_line) = lines.peek((None, ""))
+
+            if self._RE_STARTING.match(line):
+                preparation.subsections.append(
+                    self.SubSection(
+                        text="start run", line=line_number, expanded=True
+                    )
+                )
+            elif self._RE_TESTBED_SETUP.match(line):
+                preparation.subsections.append(
+                    self.SubSection(text="test bed setup", line=line_number)
+                )
+            elif self._RE_APT_SOURCE.match(line):
+                preparation.subsections.append(
+                    self.SubSection(text="apt-source", line=line_number)
+                )
+                # there will not be more subsections for preparation
+                break
+            elif self._RE_TEST_STARTS.match(next_line):
+                # preparation has finished
+                break
+
+        return preparation
+
+    def _parse_tests(self, lines: "peekable[tuple[int, str]]") -> Section:
+        tests = self.Section(text="Tests", color="primary")
+
+        current_test_name = None
+
+        for line_number, line in lines:
+            if m := self._RE_TEST_PREPARING_TESTBED.match(line):
+                current_test_name = m.group(1)
+                tests.subsections.append(
+                    self.SubSection(
+                        text=f"preparing testbed {current_test_name}",
+                        line=line_number,
+                        include_in_table_of_contents=False,
+                    )
+                )
+            elif (
+                self._RE_TEST_RUN.match(line) and current_test_name is not None
+            ):
+                tests.subsections.append(
+                    self.SubSection(text=current_test_name, line=line_number)
+                )
+            elif (
+                m := self._RE_RESULT_LINE.match(line)
+            ) and current_test_name is not None:
+                subsection = tests.subsections[-1]
+                assert isinstance(subsection, self.SubSection)
+                Result = self.Result
+                result = Result(m.group(1))
+
+                match result:
+                    case Result.PASS:
+                        subsection.color = "success"
+                        subsection.tooltip = "Pass"
+                    case Result.SKIP:
+                        subsection.color = "secondary"
+                        subsection.tooltip = "Skip"
+                    case Result.FAIL:
+                        subsection.color = "danger"
+                        subsection.tooltip = "Fail"
+                        subsection.expanded = True
+                    case _ as unreachable:
+                        assert_never(unreachable)
+
+            # The only way to know that we finished with the tests
+            # is to check if next line is the "Summary"
+            (_, line) = lines.peek((None, ""))
+            if self._RE_SUMMARY.match(line):
+                break
+
+        return tests
+
+    def _parse_closing(self, lines: "peekable[tuple[int, str]]") -> Section:
+        closing = self.Section(text="Closing", color="primary")
+
+        for line_number, line in lines:
+            if self._RE_SUMMARY.match(line):
+                closing.subsections.append(
+                    self.SubSection(
+                        text="summary", line=line_number, expanded=True
+                    )
+                )
+
+        return closing
+
+    def parse(self) -> tuple[list[Section], int]:
+        """Parse log file. Return (list[Section], total_lines)."""
+        lines = self._text.split("\n")
+        total_lines = len(lines)
+        lines_peekable = peekable(enumerate(lines, start=1))
+
+        preparation = self._parse_preparation(lines_peekable)
+        tests = self._parse_tests(lines_peekable)
+        closing = self._parse_closing(lines_peekable)
+
+        return [preparation, tests, closing], total_lines
+
+
+class AutopkgtestArtifactPlugin(ArtifactPlugin):
+    """Plugin for AutopkgtestArtifact."""
+
+    artifact_category = ArtifactCategory.AUTOPKGTEST
+    template_name = "web/artifact-detail.html"
+    name = "autopkgtest"
+
+    object_name = "artifact"
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Return the context."""
+        slug = "autopkgtest-log"
+
+        specialized_tab = {
+            "specialized_tab": {
+                "label": "Autopkgtest log",
+                "slug": slug,
+                "template": "web/_autopkgtest-artifact-detail.html",
+            }
+        }
+
+        try:
+            log_file_in_artifact = self.artifact.fileinartifact_set.get(
+                path="log"
+            )
+        except FileInArtifact.DoesNotExist:
+            return {
+                **specialized_tab,
+                "autopkgtest_artifact_error": "Artifact does not contain log",
+            }
+
+        autopkgtest_contents = self.read_file(log_file_in_artifact)
+        sections, total_lines = AutopkgtestLogParser(
+            autopkgtest_contents
+        ).parse()
+
+        file_sections = []
+
+        subsections = list(
+            itertools.chain.from_iterable(
+                log_section.subsections for log_section in sections
+            )
+        )
+
+        for subsection, subsection_next in itertools.pairwise(subsections):
+            file_sections.append(
+                LogFileWidget.Section(
+                    title=subsection.text,
+                    start_line=subsection.line,
+                    end_line=subsection_next.line - 1,
+                    expanded=subsection.expanded,
+                )
+            )
+
+        # Add the latest remaining section
+        if subsections:
+            last_subsection = subsections[-1]
+            file_sections.append(
+                LogFileWidget.Section(
+                    title=last_subsection.text,
+                    start_line=last_subsection.line,
+                    end_line=total_lines,
+                    expanded=last_subsection.expanded,
+                )
+            )
+
+        log_widget = LogFileWidget(
+            log_file_in_artifact,
+            sections=file_sections,
+        )
+
+        return {
+            **specialized_tab,
+            "sections": sections,
+            "log_widget": log_widget,
+        }

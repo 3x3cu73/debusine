@@ -52,7 +52,10 @@ class CollectionInfo:
     """Information about a collection."""
 
     id: int
+    scope_name: str
+    workspace_name: str
     category: str
+    name: str
     data: dict[str, Any]
 
 
@@ -136,3 +139,7 @@ class TaskDatabaseInterface(ABC):
     @abstractmethod
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
+
+    @abstractmethod
+    def export_suite_signing_keys(self, suite_id: int) -> str | None:
+        """Export signing keys for a suite as an ASCII-armored keyring."""

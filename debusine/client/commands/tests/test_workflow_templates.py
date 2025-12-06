@@ -9,7 +9,7 @@
 
 """Tests for the debusine Cli WorkflowTemplate commands."""
 
-import abc
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 from unittest import mock
@@ -21,7 +21,11 @@ from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.commands.workflow_templates import WorkflowTemplateCommand
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import WorkflowTemplateData, WorkflowTemplateDataNew
+from debusine.client.models import (
+    WorkflowTemplateData,
+    WorkflowTemplateDataNew,
+)
+from debusine.utils.input import YamlEditor
 
 
 class WorkflowTemplateCommandTests(BaseCliTests):
@@ -33,7 +37,8 @@ class WorkflowTemplateCommandTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
+            runtime_parameters={},
             priority=42,
         )
 
@@ -99,7 +104,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         self.assertEqual(stdout, "")
         rich_print.assert_called_once()
 
-        self.assertEqual(table.add_row.call_count, 5)
+        self.assertEqual(table.add_row.call_count, 6)
         url = (
             "https://debusine.debian.org/debian/workspace/"
             "workflow-template/sample/"
@@ -114,22 +119,14 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         self.assertEqual(rows[3], ("Priority:", "42"))
 
 
-class CreateTestsBase(BaseCliTests, abc.ABC):
-    """Base tests for the CLI workflow_template create commands."""
+class CreateTests(BaseCliTests):
+    """Tests for the CLI :py:class:`workflow_template.Create` class."""
 
-    base_command: list[str]
-
-    @abc.abstractmethod
-    def assertStdoutYaml(
-        self, workspace: str, stdout: str, result: WorkflowTemplateData
-    ) -> None:
-        """Ensure the program stdout matches the given result."""
-
-    @abc.abstractmethod
     def command(
         self, task_name: str, template_name: str, *args: str
     ) -> list[str]:
         """Build a command line."""
+        return ["workflow-template", "create", task_name, template_name, *args]
 
     def assert_create_success(
         self,
@@ -160,6 +157,16 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
         self.assertEqual(stderr, "")
         self.assertStdoutYaml(workspace, stdout, result)
 
+    def assertStdoutYaml(
+        self,
+        workspace: str,  # noqa: U100
+        stdout: str,
+        result: WorkflowTemplateData,
+    ) -> None:
+        """Ensure the program stdout matches the given result."""
+        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
+        self.assertEqual(actual, result)
+
     def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
         task_name = "task-name"
@@ -187,7 +194,7 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
             "Testing",
             workspace="Testing",
             data=WorkflowTemplateDataNew(
-                name="sbuild-test", task_name="sbuild", task_data={}
+                name="sbuild-test", task_name="sbuild", static_parameters={}
             ),
         )
 
@@ -201,7 +208,10 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
             f"--data={tempfile}",
             workspace="developers",
             data=WorkflowTemplateDataNew(
-                name="sbuild-test", task_name="sbuild", task_data={}
+                name="sbuild-test",
+                task_name="sbuild",
+                static_parameters={},
+                runtime_parameters={},
             ),
         )
 
@@ -213,8 +223,33 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
             "sbuild-test",
             workspace="developers",
             data=WorkflowTemplateDataNew(
-                name="sbuild-test", task_name="sbuild", task_data={}
+                name="sbuild-test",
+                task_name="sbuild",
+                static_parameters={},
+                runtime_parameters={},
             ),
+        )
+
+    def test_parameters_are_parsed(self) -> None:
+        """CLI creates a workflow template with specified parameters."""
+        tempfile = self.create_temporary_file()
+        expected = WorkflowTemplateDataNew(
+            name="sbuild-test",
+            task_name="sbuild",
+            static_parameters={"foo": "bar"},
+            runtime_parameters={"foo": ["bar", "baz"]},
+        )
+        data = {
+            "static_parameters": expected.static_parameters,
+            "runtime_parameters": expected.runtime_parameters,
+        }
+        tempfile.write_text(yaml.safe_dump(data))
+        self.assert_create_success(
+            "sbuild",
+            "sbuild-test",
+            f"--data={tempfile}",
+            workspace="developers",
+            data=expected,
         )
 
     def test_data_is_empty(self) -> None:
@@ -234,10 +269,10 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
         self.assertEqual(stdout, "")
 
     def test_yaml_errors_failed(self) -> None:
-        """cli.execute() deals with different invalid task_data."""
+        """cli.execute() deals with different invalid data."""
         workflow_templates = [
             {
-                "task_data": (
+                "data": (
                     "test:\n"
                     "  name: a-name\n"
                     "    first-name: some first name"
@@ -245,14 +280,17 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
                 "comment": "yaml.safe_load raises ScannerError",
             },
             {
-                "task_data": "input:\n  source_url: https://example.com\n )",
+                "data": ("input:\n  source_url: https://example.com\n )"),
                 "comment": "yaml.safe_load raises ParserError",
             },
         ]
 
         for workflow_template in workflow_templates:
-            task_data = workflow_template["task_data"]
-            with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
+            data = workflow_template["data"]
+            with (
+                self.subTest(data),
+                self.patch_sys_stdin_read(data),
+            ):
                 cli = self.create_cli(
                     self.command("task-name", "template-name")
                 )
@@ -264,56 +302,6 @@ class CreateTestsBase(BaseCliTests, abc.ABC):
                 self.assertRegex(stderr, "Fix the YAML data\n$")
 
 
-class CreateTests(CreateTestsBase):
-    """Tests for the CLI :py:class:`workflow_template.Create` class."""
-
-    def assertStdoutYaml(
-        self,
-        workspace: str,  # noqa: U100
-        stdout: str,
-        result: WorkflowTemplateData,
-    ) -> None:
-        """Ensure the program stdout matches the given result."""
-        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
-        self.assertEqual(actual, result)
-
-    def command(
-        self, task_name: str, template_name: str, *args: str
-    ) -> list[str]:
-        """Build a command line."""
-        return ["workflow-template", "create", task_name, template_name, *args]
-
-
-class LegacyCreateTests(CreateTestsBase):
-    """Tests for the CLI :py:class:`workflow_template.LegacyCreate` class."""
-
-    def assertStdoutYaml(
-        self, workspace: str, stdout: str, result: WorkflowTemplateData
-    ) -> None:
-        """Ensure the program stdout matches the given result."""
-        url = (
-            f"https://debusine.debian.org/debian/{workspace}/"
-            f"workflow-template/{result.name}/"
-        )
-        self.assertEqual(
-            yaml.safe_load(stdout),
-            {
-                "workflow_template_id": result.id,
-                "result": "success",
-                "message": f"Workflow template registered: {url}",
-            },
-        )
-
-    def command(
-        self, task_name: str, template_name: str, *args: str
-    ) -> list[str]:
-        """Build a command line."""
-        return ["create-workflow-template", template_name, task_name, *args]
-
-
-del CreateTestsBase
-
-
 class ListTests(BaseCliTests):
     """Tests for the :py:class:`workflow_templates.List` class."""
 
@@ -323,7 +311,8 @@ class ListTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
+            runtime_parameters={},
             priority=42,
         )
 
@@ -357,7 +346,8 @@ class ShowTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
+            runtime_parameters={},
             priority=42,
         )
 
@@ -412,13 +402,16 @@ class ManageTests(BaseCliTests):
             id=42,
             name="sample",
             task_name="noop",
-            task_data={"test": 2},
+            static_parameters={"test": 2},
+            runtime_parameters={},
             priority=42,
         )
         self.edited = self.sample.copy()
 
-    def assertManages(self, *args: str) -> None:
-        """Call workflow_template_update and match self.edited."""
+    def call(
+        self, *args: str, assert_system_exit_code: int | None = None
+    ) -> tuple[mock.Mock, mock.Mock, str, str]:
+        """Call workflow_template_update"""
         command = self.create_command(
             [
                 "workflow-template",
@@ -443,12 +436,30 @@ class ManageTests(BaseCliTests):
             ) as update,
             mock.patch.object(command, "show") as show,
         ):
-            stderr, stdout = self.capture_output(command.run)
+            stderr, stdout = self.capture_output(
+                command.run, assert_system_exit_code=assert_system_exit_code
+            )
+        return update, show, stdout, stderr
+
+    def assertManages(self, *args: str) -> None:
+        """Call workflow_template_update and match self.edited."""
+        update, show, stdout, stderr = self.call(*args)
 
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         update.assert_called_once_with("workspace", self.edited)
         show.assert_called_once_with(self.edited)
+
+    def assertFails(self, *args: str, error: str) -> None:
+        """Call workflow_template_update and match error to stderr."""
+        update, show, stdout, stderr = self.call(
+            *args, assert_system_exit_code=3
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, error)
+        update.assert_not_called()
+        show.assert_not_called()
 
     def test_rename(self) -> None:
         self.edited.name = "renamed"
@@ -460,11 +471,187 @@ class ManageTests(BaseCliTests):
 
     def test_set_data(self) -> None:
         infile = self.create_temporary_file()
-        infile.write_text("{'test': 7}")
-        self.edited.task_data = {"test": 7}
+        infile.write_text("{'static_parameters': {'test': 7}}")
+        self.edited.static_parameters = {"test": 7}
         self.assertManages(f"--data={infile}")
 
     def test_set_data_stdin(self) -> None:
-        self.enterContext(self.patch_sys_stdin_read("{'test': 7}"))
-        self.edited.task_data = {"test": 7}
+        self.enterContext(
+            self.patch_sys_stdin_read("{'static_parameters': {'test': 7}}")
+        )
+        self.edited.static_parameters = {"test": 7}
         self.assertManages("--data=-")
+
+    def test_set_data_unknown_key(self) -> None:
+        infile = self.create_temporary_file()
+        infile.write_text("{'unknown': 'parameter'}")
+        self.assertFails(
+            f"--data={infile}",
+            error=(
+                "Error parsing input data: Expecting only 2 keys: "
+                "['runtime_parameters', 'static_parameters'], found: "
+                "['unknown']\n"
+            ),
+        )
+
+    def test_set_data_static_parameters_garbage(self) -> None:
+        infile = self.create_temporary_file()
+        infile.write_text("{'static_parameters': 'garbage'}")
+        self.assertFails(
+            f"--data={infile}",
+            error=(
+                "Error: static_parameters must be a dictionary. It is: str\n"
+            ),
+        )
+
+    def test_set_data_runtime_parameters_garbage(self) -> None:
+        infile = self.create_temporary_file()
+        infile.write_text("{'runtime_parameters': 123}")
+        self.assertFails(
+            f"--data={infile}",
+            error=(
+                "Error: runtime_parameters must be a dictionary or string. "
+                "It is: int\n"
+            ),
+        )
+
+
+class EditTests(BaseCliTests):
+    """Tests for the :py:class:`workflow_templates.Edit` class."""
+
+    def setUp(self) -> None:
+        """Set up the test case."""
+        super().setUp()
+        self.sample = WorkflowTemplateData(
+            id=42,
+            name="sample",
+            task_name="noop",
+            static_parameters={"test": 2},
+            runtime_parameters={},
+            priority=42,
+        )
+        self.edited = self.sample.copy()
+
+    def edit(
+        self,
+        *args: str,
+        mock_edit: Callable[[YamlEditor[dict[str, Any]]], bool],
+        assert_system_exit_code: int | None = None,
+    ) -> tuple[mock.Mock, mock.Mock, str, str]:
+        """Call workflow-template edit."""
+        command = self.create_command(
+            [
+                "workflow-template",
+                "edit",
+                "--workspace=workspace",
+                "sample",
+                *args,
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_get",
+                return_value=self.sample,
+            ),
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_update",
+                return_value=self.edited,
+            ) as update,
+            mock.patch.object(command, "show") as show,
+            mock.patch(
+                "debusine.utils.input.YamlEditor.edit",
+                side_effect=mock_edit,
+                autospec=True,
+            ),
+        ):
+            stderr, stdout = self.capture_output(
+                command.run, assert_system_exit_code=assert_system_exit_code
+            )
+        return (update, show, stdout, stderr)
+
+    def assertEdits(
+        self,
+        *args: str,
+        mock_edit: Callable[[YamlEditor[dict[str, Any]]], bool],
+        unchanged: bool = False,
+    ) -> None:
+        """Call workflow-template edit and match self.edited."""
+        update, show, stdout, stderr = self.edit(*args, mock_edit=mock_edit)
+
+        self.assertEqual(stderr, "")
+        if unchanged:
+            update.assert_not_called()
+            self.assertEqual(
+                stdout, "Workflow template sample is left unchanged.\n"
+            )
+        else:
+            update.assert_called_once_with("workspace", self.edited)
+            self.assertEqual(stdout, "")
+        show.assert_called_once_with(self.edited)
+
+    def assertEditFails(
+        self,
+        *args: str,
+        mock_edit: Callable[[YamlEditor[dict[str, Any]]], bool],
+        error: str,
+    ) -> None:
+        """Call workflow-template edit and match error to stderr."""
+        update, show, stdout, stderr = self.edit(
+            *args, mock_edit=mock_edit, assert_system_exit_code=3
+        )
+
+        self.assertEqual(stderr, error)
+        self.assertEqual(stdout, "")
+        update.assert_not_called()
+        show.assert_not_called()
+
+    def test_edit_unchanged(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = {
+                "static_parameters": self.sample.static_parameters,
+                "runtime_parameters": self.sample.runtime_parameters,
+            }
+            self_.cleanup()
+            return True
+
+        self.assertEdits(mock_edit=mock_edit, unchanged=True)
+
+    def test_edit_changed(self) -> None:
+        self.edited.static_parameters = {"edited": True}
+
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = {
+                "static_parameters": self.edited.static_parameters,
+                "runtime_parameters": self.edited.runtime_parameters,
+            }
+            self_.cleanup()
+            return True
+
+        self.assertEdits(mock_edit=mock_edit)
+
+    def test_edit_aborted(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = {"edited": True}
+            self_.cleanup()
+            return False
+
+        self.assertEdits(mock_edit=mock_edit, unchanged=True)
+
+    def test_edit_unexpected_keys(self) -> None:
+        def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
+            self_.value = {"garbage": ""}
+            self_.cleanup()
+            return True
+
+        self.assertEditFails(
+            mock_edit=mock_edit,
+            error=(
+                "Error parsing input data: Expecting 2 keys: "
+                "['runtime_parameters', 'static_parameters'], found: "
+                "['garbage']\n"
+            ),
+        )

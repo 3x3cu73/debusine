@@ -28,9 +28,10 @@ from debusine.artifacts.models import (
     DebusinePromise,
     TaskTypes,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, RuntimeParameter
 from debusine.db.models import (
     Artifact,
+    Collection,
     CollectionItem,
     TaskDatabase,
     WorkRequest,
@@ -91,7 +92,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def create_source_binary_artifacts(
         self, architectures: Sequence[str] | None = None
-    ) -> tuple[Artifact, list[Artifact]]:
+    ) -> tuple[Artifact, list[Artifact], Collection]:
         """Return one source and a list of binary packages (one per arch)."""
         if architectures is None:
             architectures = ("amd64",)
@@ -100,23 +101,25 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         )
 
         source = self.create_source_package()
-        binaries = [
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0-1", "1.0-1", architecture
+        uploads = []
+        for architecture in architectures:
+            upload = self.playground.create_upload_artifacts(
+                source=False,
+                binary=True,
+                bin_architecture=architecture,
             )
-            for architecture in architectures
-        ]
-        for binary in binaries:
-            CollectionItem.objects.create_from_artifact(
-                binary,
-                parent_collection=collection,
-                name=f"binary-{binary.data['architecture']}",
-                created_by_user=self.playground.get_default_user(),
-                data={},
-                created_by_workflow=None,
-            )
+            uploads.append(upload.upload)
+            for binary in upload.binaries:
+                CollectionItem.objects.create_from_artifact(
+                    binary,
+                    parent_collection=collection,
+                    name=f"binary-{binary.data['deb_fields']['Architecture']}",
+                    created_by_user=self.playground.get_default_user(),
+                    data={},
+                    created_by_workflow=None,
+                )
 
-        return source, binaries
+        return source, uploads, collection
 
     def test_validate_input_source_binary_artifacts_not_set(self) -> None:
         """Invalid: source_artifact and binaries_artifacts not set."""
@@ -150,7 +153,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_create_orchestrator(self) -> None:
         """A PackageUploadWorkflow can be instantiated."""
-        source_artifact, [binary_artifact] = (
+        source_artifact, [binary_artifact], _ = (
             self.create_source_binary_artifacts(["arm64"])
         )
         target_distribution = "debian:bookworm"
@@ -179,6 +182,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             name="package_upload",
             workspace=default_workspace(),
             task_name="package_upload",
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
         wr = self.playground.create_workflow(
@@ -230,8 +234,8 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         self.assertEqual(
             make_source.task_data,
             {
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=bullseye",
-                "host_architecture": "amd64",
                 "input": {"source_artifact": source.id},
                 "since_version": "1.0",
                 "target_distribution": "debian:bookworm",
@@ -325,7 +329,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_populate_package_uploads_binaries_only(self) -> None:
         """The workflow create children package uploads: binaries only."""
-        _, [binary] = self.create_source_binary_artifacts()
+        _, [binary], _ = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -354,7 +358,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 task_name="sbuild",
                 task_data=SbuildData(
                     input=SbuildInput(source_artifact=source.id),
-                    host_architecture=architecture,
+                    build_architecture=architecture,
                     environment="debian/match:codename=bookworm",
                 ),
                 workflow_data=WorkRequestWorkflowData(
@@ -469,7 +473,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_upload_debsign(self) -> None:
         """Upload signed artifacts."""
-        source, [binary] = self.create_source_binary_artifacts()
+        source, [binary], _ = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -556,7 +560,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_upload_externaldebsign(self) -> None:
         """Upload external signed artifacts."""
-        source, [binary] = self.create_source_binary_artifacts()
+        source, [binary], _ = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -630,7 +634,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_upload_split_signing(self) -> None:
         """Upload artifacts: developer signs source, Debusine signs binary."""
-        source, [binary] = self.create_source_binary_artifacts()
+        source, [binary], _ = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -790,10 +794,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        source, binaries = self.create_source_binary_artifacts(
-            architectures=("amd64", "i386")
+        source, binaries, binaries_collection = (
+            self.create_source_binary_artifacts(architectures=("amd64", "i386"))
         )
-        binaries_collection = binaries[0].parent_collections.earliest("id")
 
         # Force a predictable default ordering.
         with patch(

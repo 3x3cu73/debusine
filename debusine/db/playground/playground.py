@@ -58,7 +58,11 @@ from debusine.assets import (
     KeyPurpose,
     SigningKeyData,
 )
-from debusine.client.models import model_to_json_serializable_dict
+from debusine.client.models import (
+    RuntimeParameter,
+    RuntimeParameters,
+    model_to_json_serializable_dict,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -297,7 +301,7 @@ class Playground(ArtifactPlayground):
     @contextlib.contextmanager
     def assign_role(
         self, resource: Model, user: PermissionUser, *roles: str
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         """Temporarily assign one or more roles to the user on the resource."""
         groups: list[Group] = []
 
@@ -455,7 +459,8 @@ class Playground(ArtifactPlayground):
         task_name: str,
         *,
         workspace: Workspace | None = None,
-        task_data: dict[str, Any] | None = None,
+        static_parameters: dict[str, Any] | None = None,
+        runtime_parameters: RuntimeParameters = RuntimeParameter.ANY,
         **kwargs: Any,
     ) -> WorkflowTemplate:
         """Create a workflow template."""
@@ -463,7 +468,8 @@ class Playground(ArtifactPlayground):
             name=name,
             workspace=workspace or self.get_default_workspace(),
             task_name=task_name,
-            task_data=task_data or {},
+            static_parameters=static_parameters or {},
+            runtime_parameters=runtime_parameters,
             **kwargs,
         )
 
@@ -966,7 +972,7 @@ class Playground(ArtifactPlayground):
                 case CloudProvidersType.HETZNER:
                     specifications = HetznerCloudWorkerPoolSpecification(
                         server_type="cx22",
-                        image_name="debian-12",
+                        image_name="debian-13",
                     )
                 case _:
                     raise NotImplementedError(f"No support for {provider_type}")
@@ -1544,6 +1550,25 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    def create_repository_index(
+        self,
+        path: str,
+        contents: bytes | None = None,
+        workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
+        skip_add_files_in_store: bool = False,
+    ) -> Artifact:
+        """Create a minimal ``debian:repository-index`` artifact."""
+        artifact, _ = self.create_artifact(
+            paths=[path] if contents is None else {path: contents},
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            workspace=workspace,
+            work_request=work_request,
+            create_files=True,
+            skip_add_files_in_store=skip_add_files_in_store,
+        )
+        return artifact
+
     @context.disable_permission_checks()
     def create_asset(
         self,
@@ -1774,7 +1799,7 @@ class Playground(ArtifactPlayground):
         *,
         source: Artifact,
         architecture: str = "all",
-        host_architecture: str | None = None,
+        build_architecture: str | None = None,
         environment: Artifact,
         workflow: WorkRequest | None = None,
         workspace: Workspace | None = None,
@@ -1782,7 +1807,7 @@ class Playground(ArtifactPlayground):
         """Create a sbuild work request."""
         task_data = SbuildData(
             input=SbuildInput(source_artifact=source.pk),
-            host_architecture=host_architecture or architecture,
+            build_architecture=build_architecture or architecture,
             environment=environment.pk,
             backend=BackendType.UNSHARE,
             build_components=[
@@ -1803,8 +1828,8 @@ class Playground(ArtifactPlayground):
                 ),
             )
         else:
-            assert task_data.host_architecture != "all", (
-                "For an Sbuild task (not workflow): host_architecture must "
+            assert task_data.build_architecture != "all", (
+                "For an Sbuild task (not workflow): build_architecture must "
                 "be a real architecture (e.g. amd64)"
             )
             return self.create_worker_task(
@@ -1820,7 +1845,7 @@ class Playground(ArtifactPlayground):
         *,
         binary_name: str | None = None,
         architecture: str = "all",
-        host_architecture: str | None = None,
+        build_architecture: str | None = None,
         workflow: WorkRequest | None = None,
         environment: Artifact | None = None,
         worker: Worker | None = None,
@@ -1841,7 +1866,7 @@ class Playground(ArtifactPlayground):
         work_request = self.create_sbuild_work_request(
             source=source,
             architecture=architecture,
-            host_architecture=host_architecture,
+            build_architecture=build_architecture,
             environment=environment,
             workflow=workflow,
             workspace=workspace,

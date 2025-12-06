@@ -177,7 +177,7 @@ class TestCaseTests(TestCase):
     @contextlib.contextmanager
     def assertExceptionHasFormattedAPIResponse(
         self,
-    ) -> Generator[None, None, None]:
+    ) -> Generator[None]:
         with mock.patch(
             "debusine.test.django.BaseDjangoTestCase.format_api_response",
             return_value="…",
@@ -317,6 +317,10 @@ class TestCaseTests(TestCase):
             ),
             (
                 HttpResponseBase(),
+                "200 OK (text/html; charset=utf-8): content not available",
+            ),
+            (
+                HttpResponseBase(content_type=None),
                 "200 OK (text/html; charset=utf-8): content not available",
             ),
         ):
@@ -816,11 +820,7 @@ class TestCaseTests(TestCase):
         mock_other_loader.reset.assert_not_called()
 
 
-# TODO: coverage is confused by something here, possibly
-# https://github.com/python/cpython/issues/106749
-class TestChannelsHelpersMixinTests(
-    ChannelsHelpersMixin, TestCase
-):  # pragma: no cover
+class TestChannelsHelpersMixinTests(ChannelsHelpersMixin, TestCase):
     """Tests for methods in ChannelsHelpersMixin."""
 
     # Default channel name to be used during the tests.

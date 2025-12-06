@@ -21,7 +21,7 @@ The ``task_data`` associated to this task can contain the following keys:
   :collection:`debian:environments`, required): artifact that will be used
   to run ``blhc`` (it will be installed if necessary).
 
-* ``host_architecture`` (required): the architecture that we want to run
+* ``build_architecture`` (required): the architecture that we want to run
   ``blhc``.
 
 The ``blhc`` output will be provided as a new :artifact:`debian:blhc`

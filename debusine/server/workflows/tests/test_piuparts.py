@@ -197,7 +197,7 @@ class PiupartsWorkflowTests(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
-                            host_architecture=architecture,
+                            build_architecture=architecture,
                             environment="debian/match:codename=sid",
                         ),
                     )
@@ -393,16 +393,14 @@ class PiupartsWorkflowTests(
         source = self.playground.create_source_artifact(
             name="hello", version="1.0.0"
         )
-        binaries_all = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "all"
+        binaries_all = self.playground.create_minimal_binary_package_artifact(
+            architecture="all",
         )
-        binaries_amd64 = (
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0.0", "1.0.0", "amd64"
-            )
+        binaries_amd64 = self.playground.create_minimal_binary_package_artifact(
+            architecture="amd64",
         )
-        binaries_i386 = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "i386"
+        binaries_i386 = self.playground.create_minimal_binary_package_artifact(
+            architecture="i386",
         )
 
         o = self.playground.create_workflow(
@@ -451,7 +449,7 @@ class PiupartsWorkflowTests(
                         ]
                     )
                 },
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
                 "extra_repositories": [
@@ -492,7 +490,7 @@ class PiupartsWorkflowTests(
                         ]
                     )
                 },
-                "host_architecture": "i386",
+                "build_architecture": "i386",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
                 "extra_repositories": [
@@ -518,7 +516,7 @@ class PiupartsWorkflowTests(
 
         # If only Architecture: all binary packages are provided
         # in binary_artifacts, then piuparts will be run once for
-        # arch-all on {arch_all_host_architecture}.
+        # arch-all on {arch_all_build_architecture}.
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={
@@ -559,7 +557,7 @@ class PiupartsWorkflowTests(
                         f"{binaries_all.id}@artifacts",
                     ]
                 },
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=trixie",
                 "extra_repositories": None,
@@ -679,9 +677,9 @@ class PiupartsWorkflowTests(
             {
                 "backend": BackendType.UNSHARE,
                 "base_tgz": "debian/match:codename=sid",
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=sid",
                 "extra_repositories": None,
-                "host_architecture": "amd64",
                 "input": {
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"]
                 },
@@ -907,7 +905,7 @@ class PiupartsWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="piuparts"
         )
         reference_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in reference_piuparts_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="piuparts"
             )
@@ -937,7 +935,7 @@ class PiupartsWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="piuparts"
         )
         new_tasks = {
-            wr.task_data["host_architecture"]: wr
+            wr.task_data["build_architecture"]: wr
             for wr in new_piuparts_workflow.children.filter(
                 task_type=TaskTypes.WORKER, task_name="piuparts"
             )
@@ -1092,7 +1090,7 @@ class PiupartsWorkflowTests(
     def test_compute_dynamic_data_binary_packages(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
             )
         )
@@ -1117,12 +1115,12 @@ class PiupartsWorkflowTests(
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact_1 = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello"
             )
         )
         binary_artifact_2 = (
-            self.playground.create_minimal_binary_packages_artifact(
+            self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="linux-base"
             )
         )
@@ -1202,7 +1200,7 @@ class PiupartsWorkflowTests(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
-                            host_architecture="amd64",
+                            build_architecture="amd64",
                             environment="debian/match:codename=sid",
                         ),
                     )

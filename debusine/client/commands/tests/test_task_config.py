@@ -110,11 +110,9 @@ class CliTaskConfigPullPushTests(BaseCliTests):
     def workdir_files(self) -> list[Path]:
         """List files present in workdir."""
         res: list[Path] = []
-        for cur_root, dirs, files in os.walk(self.workdir):
+        for cur_root, dirs, files in self.workdir.walk():
             for name in files:
-                res.append(
-                    Path(os.path.join(cur_root, name)).relative_to(self.workdir)
-                )
+                res.append((cur_root / name).relative_to(self.workdir))
         return res
 
     def assertFileContents(self, path: Path, expected: dict[str, Any]) -> None:

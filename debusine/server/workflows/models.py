@@ -143,7 +143,7 @@ class SbuildWorkflowData(BaseWorkflowData):
         min_items=1,
         unique_items=True,
     )
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
     environment_variant: str | None = None
     extra_repositories: list[ExtraRepository] | None = None
     binnmu: SbuildBinNMU | None = None
@@ -210,7 +210,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     delayed_days: int | None = None
     vendor: str | None = None
     codename: str | None = None
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
 
 
 class MakeSignedSourceWorkflowData(BaseWorkflowData):
@@ -280,7 +280,7 @@ class PiupartsWorkflowData(RegressionTrackingWorkflowData):
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
     environment: LookupSingle | None = None
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
     extra_repositories: list[ExtraRepository] | None = None
 
 
@@ -297,7 +297,7 @@ class AutopkgtestWorkflowData(RegressionTrackingWorkflowData):
     codename: str
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = pydantic.Field(default_factory=list)
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
     extra_repositories: list[ExtraRepository] | None = None
 
     include_tests: list[str] = pydantic.Field(default_factory=list)
@@ -330,7 +330,7 @@ class ReverseDependenciesAutopkgtestWorkflowData(
     codename: str
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = []
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
     packages_allowlist: list[str] | None = None
     packages_denylist: list[str] = []
     extra_repositories: list[ExtraRepository] | None = None
@@ -349,7 +349,7 @@ class LintianWorkflowData(RegressionTrackingWorkflowData):
     backend: BackendType = BackendType.UNSHARE
 
     architectures: list[str] | None = None
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
     output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
 
     include_tags: list[str] = pydantic.Field(default_factory=list)
@@ -369,7 +369,7 @@ class DebDiffWorkflowData(BaseWorkflowData):
     vendor: str
     codename: str
 
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
 
 
 class BlhcWorkflowData(RegressionTrackingWorkflowData):
@@ -382,7 +382,7 @@ class BlhcWorkflowData(RegressionTrackingWorkflowData):
     vendor: str
     codename: str
 
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
@@ -422,7 +422,7 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
 
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
 
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
@@ -515,13 +515,15 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     source_artifact: LookupSingle
 
+    suite: LookupSingle | None = None
+
     vendor: str
     codename: str
 
     architectures: list[str] | None = None
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
-    arch_all_host_architecture: str = "amd64"
+    arch_all_build_architecture: str = "amd64"
     extra_repositories: list[ExtraRepository] | None = None
 
     signing_template_names: dict[str, list[str]] = {}
@@ -574,7 +576,6 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     )
     upload_delayed_days: int | None = None
 
-    publish_target: LookupSingle | None = None
     publish_replace: bool = False
 
     @pydantic.root_validator(allow_reuse=True)

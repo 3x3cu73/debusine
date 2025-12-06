@@ -86,9 +86,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(
-            title, f"Debusine - {self.scenario.scope.name}"
-        )
+        self.assertTextContentEqual(title, f"{self.scenario.scope.name}")
 
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, self.scenario.scope.name)
@@ -125,7 +123,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
 
         title = self.assertHasElement(tree, "//title")
-        self.assertTextContentEqual(title, f"Debusine - {self.scope.name}")
+        self.assertTextContentEqual(title, f"{self.scope.name}")
 
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, self.scope.name)

@@ -10,6 +10,11 @@
 """Unit tests for the debian pipeline workflow."""
 from typing import Any, ClassVar
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -36,6 +41,8 @@ from debusine.tasks.models import (
     BackendType,
     CollectionItemMatcherKind,
     DebianPipelineWorkflowDynamicData,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
     LintianFailOnSeverity,
     OutputData,
     OutputDataError,
@@ -190,6 +197,116 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             workflow.get_input_artifacts_ids(), [upload_artifacts.upload.id]
         )
 
+    def test_get_extra_repositories_none(self) -> None:
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertIsNone(workflow.get_extra_repositories())
+
+    def test_get_extra_repositories_explicit(self) -> None:
+        external = ExtraExternalRepository(
+            url=pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.com/"),
+            suite="sid",
+            components=["main"],
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                vendor="debian",
+                codename="sid",
+                extra_repositories=[external],
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(workflow.get_extra_repositories(), [external])
+
+    def test_get_extra_repositories_suite_without_active_indexes(self) -> None:
+        self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                suite=f"sid@{CollectionCategory.SUITE}",
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertIsNone(workflow.get_extra_repositories())
+
+    def test_get_extra_repositories_suite(self) -> None:
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        sid.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                suite=f"sid@{CollectionCategory.SUITE}",
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(
+            workflow.get_extra_repositories(),
+            [ExtraDebusineRepository(suite=f"sid@{CollectionCategory.SUITE}")],
+        )
+
+    def test_get_extra_repositories_suite_and_external(self) -> None:
+        sid = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        sid.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
+        external = ExtraExternalRepository(
+            url=pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.com/"),
+            suite="sid",
+            components=["main"],
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source_artifact.id,
+                suite=f"sid@{CollectionCategory.SUITE}",
+                vendor="debian",
+                codename="sid",
+                extra_repositories=[external],
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertEqual(
+            workflow.get_extra_repositories(),
+            [
+                ExtraDebusineRepository(
+                    suite=f"sid@{CollectionCategory.SUITE}"
+                ),
+                external,
+            ],
+        )
+
     def test_source_package_upload(self) -> None:
         """`source_artifact` can be an upload."""
         upload_artifacts = self.playground.create_upload_artifacts()
@@ -261,7 +378,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             sbuild.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -285,6 +402,34 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             workflow.children.filter(
                 task_name="qa", task_type=TaskTypes.WORKFLOW
             ).exists()
+        )
+
+    def test_populate_sbuild_with_suite(self) -> None:
+        bookworm = self.playground.create_collection(
+            name="bookworm", category=CollectionCategory.SUITE
+        )
+        bookworm.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "suite": f"bookworm@{CollectionCategory.SUITE}",
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+            }
+        )
+
+        sbuild = workflow.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKFLOW
+        )
+
+        self.assertEqual(sbuild.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            sbuild.task_data["extra_repositories"],
+            [{"suite": f"bookworm@{CollectionCategory.SUITE}"}],
         )
 
     def assert_qa(
@@ -337,7 +482,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             sbuild.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["all", "amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -364,7 +509,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["all", "amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -428,7 +573,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -487,7 +632,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -546,7 +691,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -613,7 +758,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             qa.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -683,7 +828,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assert_qa(
             workflow,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -956,6 +1101,32 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             ordered=False,
         )
 
+    def test_populate_qa_with_suite(self) -> None:
+        bookworm = self.playground.create_collection(
+            name="bookworm", category=CollectionCategory.SUITE
+        )
+        bookworm.manager.add_artifact(
+            self.playground.create_repository_index("InRelease"),
+            user=self.playground.get_default_user(),
+            variables={"path": "InRelease"},
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "suite": f"bookworm@{CollectionCategory.SUITE}",
+                "architectures": ["all", "amd64"],
+                "source_artifact": f"{self.source_artifact.id}@artifacts",
+                "enable_lintian": True,
+            }
+        )
+
+        qa = workflow.children.get(task_name="qa", task_type=TaskTypes.WORKFLOW)
+        self.assertEqual(qa.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            qa.task_data["extra_repositories"],
+            [{"suite": f"bookworm@{CollectionCategory.SUITE}"}],
+        )
+
     def test_populate_architectures_allow_deny(self) -> None:
         """Populate uses architectures, architectures_allow/deny."""
         workflow = self.orchestrate(
@@ -973,7 +1144,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             sbuild.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -1258,7 +1429,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1393,7 +1564,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload_source.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1485,7 +1656,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload_signed_amd64.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1648,7 +1819,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [],
                 "codename": "trixie",
                 "delayed_days": None,
@@ -1696,7 +1867,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         self.assertEqual(
             package_upload.task_data,
             {
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "binary_artifacts": [
                     {
                         "collection": "internal@collections",
@@ -1880,8 +2051,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "architectures": architectures,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -1994,6 +2165,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "architectures": architectures,
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.UEFI,
@@ -2001,7 +2173,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                     "amd64": ["hello-amd64-signed-template"]
                 },
                 "make_signed_source_key": "ABC123",
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -2300,8 +2471,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "architectures": ["amd64"],
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
                 "publish_replace": True,
             }
         )
@@ -2338,9 +2509,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_autopkgtest": True,
                 "qa_failure_policy": QAFailurePolicy.FAIL,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -2371,9 +2542,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_autopkgtest": True,
                 "qa_failure_policy": QAFailurePolicy.CONFIRM,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 
@@ -2415,8 +2586,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             extra_data={
                 "architectures": ["amd64"],
                 "source_artifact": self.source_artifact.id,
+                "suite": f"sid@{CollectionCategory.SUITE}",
                 "enable_confirmation": True,
-                "publish_target": f"sid@{CollectionCategory.SUITE}",
             }
         )
 

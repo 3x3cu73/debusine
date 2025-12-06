@@ -308,7 +308,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             task_data=SbuildData(
                 input=SbuildInput(source_artifact=artifact.id),
                 environment="debian/match:codename=sid",
-                host_architecture="amd64",
+                build_architecture="amd64",
                 build_components=[
                     SbuildBuildComponent.ANY,
                     SbuildBuildComponent.ALL,
@@ -564,7 +564,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 'input': {
                     'source_artifact': input_artifact_id or self.artifact.id
                 },
-                'host_architecture': 'amd64',
+                'build_architecture': 'amd64',
                 'environment': 'debian/match:codename=bookworm',
             },
         }
@@ -907,7 +907,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "task_data": {
                 "build_components": ["any", "all"],
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"source_artifact": 536},
                 "environment": "NON-EXISTING/match:codename=trixie",
             },
@@ -932,7 +932,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "task_data": {
                 "build_components": ["any", "all"],
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "input": {"source_artifact": 536},
                 'environment': 'debian/match:codename=bookworm',
             },

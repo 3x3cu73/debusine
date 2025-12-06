@@ -80,7 +80,7 @@ the steps below to finalize the set-up.
 
      .. code-block:: console
 
-       $ sudo -u debusine-signing debusine-signing generate_service_key /etc/debusine/signing/0.key
+       $ sudo debusine-signing generate_service_key /etc/debusine/signing/0.key
 
   #. Restart ``debusine-signing`` with the new configuration and group:
 
@@ -137,7 +137,7 @@ To change the settings of ``debusine-signing``, for example to increase the logg
   $ sudo systemctl restart debusine-signing
 
 ``debusine-signing`` can be launched without systemd which might be useful for
-troubleshooting. Run it with the same ``debusine-signing`` user. For example:
+troubleshooting. For example:
 
 .. code-block:: console
 
@@ -146,8 +146,8 @@ troubleshooting. Run it with the same ``debusine-signing`` user. For example:
   # for example, comment out log-file so the log is to stderr
   $ sudo editor /etc/debusine/signing/config.ini
 
-  # execute it with the correct user
-  $ sudo -u debusine-signing debusine-signing signing_worker
+  # execute it directly
+  $ sudo debusine-signing signing_worker
 
 ``debusine-signing`` can also be launched using a different user for debugging purposes.
 The configuration (``config.ini`` and ``token`` files) in the

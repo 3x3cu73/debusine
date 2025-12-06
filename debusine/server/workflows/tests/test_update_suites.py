@@ -13,11 +13,7 @@ import logging
 
 from django.utils import timezone
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    TaskTypes,
-)
+from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.assets import KeyPurpose
 from debusine.assets.models import SigningKeyData
 from debusine.db.models import (
@@ -53,9 +49,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
     def create_release_item(self, suite: Collection) -> CollectionItem:
         """Create a minimal debian:repository-index item in the suite."""
         return CollectionItem.objects.create_from_artifact(
-            self.playground.create_artifact(
-                category=ArtifactCategory.REPOSITORY_INDEX, data={}
-            )[0],
+            self.playground.create_repository_index("Release"),
             parent_collection=suite,
             name="index:Release",
             data={"path": "Release"},

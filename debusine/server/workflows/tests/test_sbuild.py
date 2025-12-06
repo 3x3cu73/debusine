@@ -16,6 +16,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
+from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -51,14 +52,17 @@ class SbuildWorkflowTests(
     """Unit tests for SbuildWorkflow class."""
 
     def create_sbuild_template(
-        self, name: str = "sbuild", task_data: dict[str, Any] | None = None
+        self,
+        name: str = "sbuild",
+        static_parameters: dict[str, Any] | None = None,
     ) -> WorkflowTemplate:
         """Create a sbuild WorkflowTemplate."""
         return WorkflowTemplate.objects.create(
             name=name,
             workspace=default_workspace(),
             task_name="sbuild",
-            task_data=task_data or {},
+            static_parameters=static_parameters or {},
+            runtime_parameters=RuntimeParameter.ANY,
         )
 
     def create_sbuild_workflow(
@@ -309,25 +313,25 @@ class SbuildWorkflowTests(
             (
                 "all",
                 {
+                    "build_architecture": "amd64",
                     "build_components": ["all"],
                     "build_profiles": None,
-                    "host_architecture": "amd64",
                 },
             ),
             (
                 "amd64",
                 {
+                    "build_architecture": "amd64",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "amd64",
                 },
             ),
             (
                 "s390x",
                 {
+                    "build_architecture": "s390x",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "s390x",
                 },
             ),
         ]
@@ -412,8 +416,8 @@ class SbuildWorkflowTests(
         children = list(WorkRequest.objects.filter(parent=wr))
         self.assertEqual(len(children), len(expected_children))
 
-    def test_create_work_request_arch_all_host_architecture(self) -> None:
-        """Test using a non-default `arch_all_host_architecture`."""
+    def test_create_work_request_arch_all_build_architecture(self) -> None:
+        """Test using a non-default `arch_all_build_architecture`."""
         environments = self.playground.create_debian_environments_collection()
         tarballs = {
             arch: self.playground.create_artifact(
@@ -443,7 +447,7 @@ class SbuildWorkflowTests(
                 "backend": BackendType.UNSHARE,
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
-                "arch_all_host_architecture": "s390x",
+                "arch_all_build_architecture": "s390x",
             },
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
@@ -453,25 +457,25 @@ class SbuildWorkflowTests(
             (
                 "all",
                 {
+                    "build_architecture": "s390x",
                     "build_components": ["all"],
                     "build_profiles": None,
-                    "host_architecture": "s390x",
                 },
             ),
             (
                 "amd64",
                 {
+                    "build_architecture": "amd64",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "amd64",
                 },
             ),
             (
                 "s390x",
                 {
+                    "build_architecture": "s390x",
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "host_architecture": "s390x",
                 },
             ),
         ]
@@ -529,7 +533,7 @@ class SbuildWorkflowTests(
             child.task_data,
             {
                 "input": {"source_artifact": source.pk},
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,
@@ -664,7 +668,7 @@ class SbuildWorkflowTests(
             child.task_data,
             {
                 "input": {"source_artifact": source.pk},
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,
@@ -887,7 +891,7 @@ class SbuildWorkflowTests(
                     source_artifact=source_artifact.id,
                 ),
                 target_distribution="debian:experimental",
-                arch_all_host_architecture="amd64",
+                arch_all_build_architecture="amd64",
                 architectures=["all"],
             ),
         )

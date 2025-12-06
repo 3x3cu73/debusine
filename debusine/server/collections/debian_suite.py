@@ -127,7 +127,7 @@ class DebianSuiteManager(CollectionManagerInterface):
 
     def make_constraints(
         self, item: CollectionItem, source_package_name: str, component: str
-    ) -> Generator[CollectionItemMatchConstraint, None, None]:
+    ) -> Generator[CollectionItemMatchConstraint]:
         """Yield constraints for an item added to this collection."""
         assert item.artifact is not None
         containing_archives = Collection.objects.filter(

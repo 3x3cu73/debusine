@@ -42,7 +42,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
     SAMPLE_TASK_DATA = {
         "input": {"source_artifacts": [421, 123]},
-        "host_architecture": "amd64",
+        "build_architecture": "amd64",
         "environment": "debian/match:codename=bookworm",
     }
 
@@ -242,7 +242,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
     def test_compute_dynamic_data_raise_task_config_error_source(self) -> None:
         self.task_db.single_lookups[(421, None)] = ArtifactInfo(
             id=421,
-            category=ArtifactCategory.BINARY_PACKAGES,
+            category=ArtifactCategory.BINARY_PACKAGE,
             data=DebianSourcePackage(
                 name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
@@ -251,7 +251,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^input.source_artifacts: unexpected artifact category: "
-            r"'debian:binary-packages'. "
+            r"'debian:binary-package'. "
             r"Valid categories: \['debian:source-package'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)

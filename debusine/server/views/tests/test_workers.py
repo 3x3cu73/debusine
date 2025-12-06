@@ -214,7 +214,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         source_artifact = self.playground.create_source_artifact()
         task_data = SbuildData(
             input=SbuildInput(source_artifact=source_artifact.id),
-            host_architecture="test",
+            build_architecture="test",
             environment=environment_item.artifact.id,
         )
 
@@ -503,7 +503,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         source_artifact = cls.playground.create_source_artifact()
         task_data = SbuildData(
             input=SbuildInput(source_artifact=source_artifact.id),
-            host_architecture="test",
+            build_architecture="test",
             environment=environment_item.artifact.id,
         )
 
@@ -619,7 +619,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         source_artifact = self.playground.create_source_artifact()
         task_data = SbuildData(
             input=SbuildInput(source_artifact=source_artifact.id),
-            host_architecture="test",
+            build_architecture="test",
             environment=environment_item.artifact.id,
         )
 

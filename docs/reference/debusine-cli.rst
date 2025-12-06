@@ -60,7 +60,7 @@ Sub-commands
                             Manage a work request
         create-workflow-template
                             Create a workflow template
-	[...]
+    [...]
 
 If you have multiple servers configured, then you may need to select which
 one to use.  You can do this using ``--server FQDN/SCOPE`` (for example,

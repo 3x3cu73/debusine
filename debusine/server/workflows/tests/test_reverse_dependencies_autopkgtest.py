@@ -12,7 +12,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, ClassVar
 
-from debusine.artifacts.local_artifact import BinaryPackages, Upload
+from debusine.artifacts.local_artifact import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -50,7 +50,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
-    ExtraRepository,
+    ExtraExternalRepository,
     LookupMultiple,
     LookupSingle,
     SbuildData,
@@ -261,32 +261,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
 
         self.assertEqual(workflow.get_binary_names(), {"single"})
-
-    def test_get_binary_names_binary_packages(self) -> None:
-        """Get binary names from a `debian:binary-packages` artifact."""
-        temp_dir = self.create_temporary_directory()
-        paths = [
-            temp_dir / "hello_1.0_amd64.deb",
-            temp_dir / "hello-dev_1.0_amd64.deb",
-        ]
-        for path in paths:
-            self.playground.write_deb_file(
-                path, source_name="hello", source_version="1.0"
-            )
-        binary_packages = self.playground.create_artifact_from_local(
-            BinaryPackages.create(
-                srcpkg_name="hello",
-                srcpkg_version="1.0",
-                version="1.0",
-                architecture="amd64",
-                files=paths,
-            )
-        )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"binary_artifacts": [binary_packages.id]}
-        )
-
-        self.assertEqual(workflow.get_binary_names(), {"hello", "hello-dev"})
 
     def test_get_binary_names_upload(self) -> None:
         """Get binary names from a `debian:upload` artifact."""
@@ -631,7 +605,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
-                            host_architecture=architecture,
+                            build_architecture=architecture,
                             environment="debian/match:codename=sid",
                         ),
                     )
@@ -715,7 +689,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             architectures,
             extra_data={
                 "extra_repositories": [
-                    ExtraRepository.parse_obj(
+                    ExtraExternalRepository.parse_obj(
                         {
                             "url": "http://example.com/",
                             "suite": "bookworm",
@@ -760,7 +734,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     "codename": "sid",
                     "backend": BackendType.UNSHARE,
                     "architectures": [],
-                    "arch_all_host_architecture": "amd64",
+                    "arch_all_build_architecture": "amd64",
                     "debug_level": 0,
                     "extra_repositories": [
                         {
@@ -794,7 +768,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                             for architecture in ("all", "amd64")
                         ],
                     },
-                    "host_architecture": "amd64",
+                    "build_architecture": "amd64",
                     "environment": "debian/match:codename=sid",
                     "backend": BackendType.UNSHARE,
                     "include_tests": [],
@@ -832,7 +806,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     WorkRequest.objects.filter(
                         task_type=TaskTypes.WORKER,
                         task_name="sbuild",
-                        task_data__host_architecture__in={"all", "amd64"},
+                        task_data__build_architecture__in={"all", "amd64"},
                     )
                 ),
             )
@@ -924,7 +898,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 "codename": "sid",
                 "backend": BackendType.UNSHARE,
                 "architectures": [],
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "debug_level": 0,
                 "extra_repositories": None,
             },
@@ -954,7 +928,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                         for architecture in ("all", "amd64")
                     ],
                 },
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=sid",
                 "backend": BackendType.UNSHARE,
                 "include_tests": [],
@@ -1009,7 +983,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             reference.parent.children.get(
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.filter(
-                task_data__host_architecture__in={"all", "amd64"}
+                task_data__build_architecture__in={"all", "amd64"}
             ),
         )
         self.assertEqual(
@@ -1049,7 +1023,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 "codename": "sid",
                 "backend": BackendType.UNSHARE,
                 "architectures": [],
-                "arch_all_host_architecture": "amd64",
+                "arch_all_build_architecture": "amd64",
                 "debug_level": 0,
                 "extra_repositories": None,
             },
@@ -1077,7 +1051,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                         for architecture in ("all", "amd64")
                     ],
                 },
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
                 "environment": "debian/match:codename=sid",
                 "backend": BackendType.UNSHARE,
                 "include_tests": [],
@@ -1105,7 +1079,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             reference.parent.children.get(
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.filter(
-                task_data__host_architecture__in={"all", "amd64"}
+                task_data__build_architecture__in={"all", "amd64"}
             ),
         )
         self.assertEqual(

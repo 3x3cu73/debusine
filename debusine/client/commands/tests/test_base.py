@@ -18,6 +18,7 @@ from functools import partial
 from typing import Any, NoReturn
 from unittest import mock
 
+import rich.console
 import yaml
 
 from debusine.client import exceptions
@@ -304,6 +305,38 @@ class CommandTests(BaseCliTests):
             command.show_error(sample)
         show_yaml.assert_not_called()
         show_rich.assert_called_once()
+
+    def test_console_is_none_when_yaml(self) -> None:
+        cmd = self.build_command(yaml=True)
+        self.assertTrue(cmd.args.yaml)
+        self.assertIsNone(cmd.console)
+
+    def test_console_is_set_when_not_yaml(self) -> None:
+        cmd = self.build_command()
+        self.assertFalse(cmd.args.yaml)
+        self.assertIsInstance(cmd.console, rich.console.Console)
+
+    def test_feedback_when_yaml(self) -> None:
+        cmd = self.build_command(yaml=True)
+        with self.assertLogs(logger="debusine", level="INFO") as lg:
+            stderr, stdout = self.capture_output(
+                partial(cmd.feedback, "[red]test[/]")
+            )
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        self.assertEqual(lg.output, ['INFO:debusine:test'])
+
+    def test_feedback_when_not_yaml(self) -> None:
+        cmd = self.build_command()
+        with mock.patch.object(cmd.console, "print") as console_print:
+            stderr, stdout = self.capture_output(
+                partial(cmd.feedback, "[red]test[/]")
+            )
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        console_print.assert_called_once_with(
+            "[red]test[/]", style="feedback", markup=None, highlight=None
+        )
 
 
 class DebusineCommandTests(BaseCliTests):

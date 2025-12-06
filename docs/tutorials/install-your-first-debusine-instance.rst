@@ -208,8 +208,7 @@ a user in the system:
 
 .. code-block:: console
 
-   root@debusine:~# sudo -u debusine-server debusine-admin create_user \
-        myuser user@example.org
+   root@debusine:~# debusine-admin create_user myuser user@example.org
    I4X'JISFj7GhOvN1
 
 The password that has been assigned to the newly created user is displayed
@@ -238,7 +237,7 @@ Finally, you approve the worker on the server side:
 
 .. code-block:: console
 
-   root@debusine:~# sudo -u debusine-server debusine-admin worker list
+   root@debusine:~# debusine-admin worker list
                        ╷          ╷                      ╷                      ╷                      ╷
                        │          │                      │                      │ Token hash (do not   │
      Name              │ Type     │ Registered           │ Connected            │ copy)                │ Enabled
@@ -246,8 +245,7 @@ Finally, you approve the worker on the server side:
      celery            │ celery   │ 2025-08-15T09:48:06… │ 2025-08-15T09:48:07… │ -                    │ -
      debusine-internal │ external │ 2025-08-15T10:11:58… │ -                    │ fd31ea45e97ed7dacd3… │ False
                        ╵          ╵                      ╵                      ╵                      ╵
-   root@debusine:~# sudo -u debusine-server \
-        debusine-admin worker enable debusine-internal
+   root@debusine:~# debusine-admin worker enable debusine-internal
 
 The recommended worker backend for Debusine is Incus. To use this,
 install Incus on your Debusine worker. For more details, see
@@ -272,8 +270,7 @@ way to the ordinary (external) worker:
         /etc/debusine/signing/
    root@debusine:~# sed -i -e "s/localhost/debusine.internal/" \
         /etc/debusine/signing/config.ini
-   root@debusine:~# sudo -u debusine-signing \
-        debusine-signing generate_service_key /etc/debusine/signing/0.key
+   root@debusine:~# debusine-signing generate_service_key /etc/debusine/signing/0.key
    root@debusine:~# systemctl restart debusine-signing
 
 For the signing worker to be able to fetch artifacts from the server, it
@@ -289,7 +286,7 @@ Approve the signing worker on the server side:
 
 .. code-block:: console
 
-   root@debusine:~# sudo -u debusine-server debusine-admin worker list
+   root@debusine:~# debusine-admin worker list
                          ╷          ╷                     ╷                      ╷                     ╷
                          │          │                     │                      │ Token hash (do not  │
      Name                │ Type     │ Registered          │ Connected            │ copy)               │ Enabled
@@ -298,8 +295,7 @@ Approve the signing worker on the server side:
      debusine-internal   │ external │ 2025-08-15T10:11:5… │ 2025-08-15T10:17:23… │ fd31ea45e97ed7dacd… │ True
      debusine-internal-2 │ signing  │ 2025-08-15T10:19:1… │ -                    │ 44202a269f40715cb7… │ False
                          ╵          ╵                     ╵                      ╵                     ╵
-   root@debusine:~# sudo -u debusine-server \
-        debusine-admin worker enable --worker-type signing debusine-internal-2
+   root@debusine:~# debusine-admin worker enable --worker-type signing debusine-internal-2
 
 Next steps
 ----------

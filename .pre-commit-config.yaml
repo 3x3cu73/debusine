@@ -3,9 +3,7 @@
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    # Deliberately pinned to <5.0.0 for compatibility with pre-commit
-    # <3.2.0.
-    rev: v4.6.0
+    rev: v6.0.0
     hooks:
       - id: check-added-large-files
       - id: check-ast
@@ -18,24 +16,22 @@ repos:
       - id: file-contents-sorter
         files: ^\.codespell-ignore
   - repo: https://github.com/asottile/pyupgrade
-    rev: v3.21.0
+    rev: v3.21.1
     hooks:
       - id: pyupgrade
         args:
           - --keep-percent-format
-          - --py311-plus
+          - --py313-plus
   - repo: https://github.com/isidentical/teyit
     rev: 0.4.3
     hooks:
       - id: teyit
   - repo: https://github.com/PyCQA/isort
-    # Deliberately pinned to <6.0.0 for compatibility with pre-commit
-    # <3.2.0.
-    rev: 5.13.2
+    rev: 7.0.0
     hooks:
       - id: isort
   - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: 25.9.0
+    rev: 25.11.0
     hooks:
       - id: black
   - repo: https://github.com/djlint/djLint
@@ -48,6 +44,7 @@ repos:
       - id: flake8
         args:
           - --docstring-convention=all
+          - --ignore-decorators=override
           - --unused-arguments-ignore-variadic-names
           - --unused-arguments-ignore-stub-functions
         additional_dependencies:
@@ -103,16 +100,18 @@ repos:
           - jsonpath-rw
           - jwcrypto
           - lxml
+          - more_itertools
           - packaging
           - paramiko
           - pgpy
           - prometheus-client
-          - psycopg2
+          - psycopg
           - psutil
           - pydantic
           - pyftpdlib
           - PyNaCl
           - pytest
+          - pytest-django
           - python-dateutil
           - python_debian
           - python-magic
@@ -132,6 +131,8 @@ repos:
           - django-stubs[compatible-mypy]<5.2.0
           - djangorestframework-stubs
           - pydantic[email]
+          - types-channels
+          - types-jwcrypto
           - types-lxml
           - types-paramiko
           - types-psutil
@@ -139,6 +140,8 @@ repos:
           - types-python-dateutil
           - types-PyYAML
           - types-requests
+          - types-requests-oauthlib
+          - types-unidiff
           # Work around https://github.com/SecurityInnovation/PGPy/pull/443.
           - standard-imghdr
   - repo: https://github.com/shellcheck-py/shellcheck-py

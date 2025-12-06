@@ -63,13 +63,16 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
+    BaseDynamicTaskDataWithExtraRepositories,
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
     ExtraRepository,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -112,7 +115,7 @@ class SampleBaseTask2Data(BaseTaskData):
 
     foo: str
     bar: float | None = None
-    host_architecture: str | None = None
+    build_architecture: str | None = None
 
 
 class SampleBaseTask2(
@@ -128,9 +131,9 @@ class SampleBaseTask2(
 
 
 class SampleBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
-    """BaseTaskDataWithExecutor with a host architecture."""
+    """BaseTaskDataWithExecutor with a build architecture."""
 
-    host_architecture: str | None = None
+    build_architecture: str | None = None
 
 
 class SampleBaseTaskWithExecutorAndArchitecture(
@@ -139,7 +142,7 @@ class SampleBaseTaskWithExecutorAndArchitecture(
         BaseDynamicTaskDataWithExecutor,
     ],
 ):
-    """Test BaseTaskWithExecutor with a host architecture."""
+    """Test BaseTaskWithExecutor with a build architecture."""
 
     TASK_VERSION = 1
 
@@ -149,9 +152,13 @@ class SampleBaseTaskWithExecutorAndArchitecture(
 
 
 class SampleExtraRepositoryMixin(
-    SampleBaseTask[BaseTaskDataWithExtraRepositories, BaseDynamicTaskData],
+    SampleBaseTask[
+        BaseTaskDataWithExtraRepositories,
+        BaseDynamicTaskDataWithExtraRepositories,
+    ],
     ExtraRepositoryMixin[
-        BaseTaskDataWithExtraRepositories, BaseDynamicTaskData
+        BaseTaskDataWithExtraRepositories,
+        BaseDynamicTaskDataWithExtraRepositories,
     ],
 ):
     """Test ExtraRepositoryMixin."""
@@ -389,24 +396,24 @@ class BaseTaskTests(TestCase):
         # Assert that metadata contains data
         self.assertNotEqual(metadata, {})
 
-    def test_host_architecture_from_task(self) -> None:
-        """host_architecture() passes through a value from task data if set."""
-        self.task2.data.host_architecture = "i386"
+    def test_build_architecture_from_task(self) -> None:
+        """build_architecture() passes through a value from task data if set."""
+        self.task2.data.build_architecture = "i386"
 
-        self.assertEqual(self.task2.host_architecture(), "i386")
+        self.assertEqual(self.task2.build_architecture(), "i386")
 
-    def test_host_architecture_from_task_and_worker(self) -> None:
-        """host_architecture() prefers information from the task."""
-        self.task2.data.host_architecture = "i386"
-        self.task2.worker_host_architecture = "amd64"
+    def test_build_architecture_from_task_and_worker(self) -> None:
+        """build_architecture() prefers information from the task."""
+        self.task2.data.build_architecture = "i386"
+        self.task2.worker_native_architecture = "amd64"
 
-        self.assertEqual(self.task2.host_architecture(), "i386")
+        self.assertEqual(self.task2.build_architecture(), "i386")
 
-    def test_host_architecture_from_worker(self) -> None:
-        """host_architecture() falls back to a value from the worker."""
-        self.task2.worker_host_architecture = "amd64"
+    def test_build_architecture_from_worker(self) -> None:
+        """build_architecture() falls back to a value from the worker."""
+        self.task2.worker_native_architecture = "amd64"
 
-        self.assertEqual(self.task2.host_architecture(), "amd64")
+        self.assertEqual(self.task2.build_architecture(), "amd64")
 
     def test_class_for_name_invalid_type(self) -> None:
         """class_from_name raises a ValueError exception."""
@@ -712,15 +719,13 @@ class BaseTaskTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
-            r"Valid categories: "
-            r"\['debian:binary-package', 'debian:binary-packages'\]$",
+            r"Valid categories: \['debian:binary-package'\]$",
         ):
             BaseTask.ensure_artifact_categories(
                 configuration_key="source_artifact",
                 category=ArtifactCategory.TEST,
                 expected=[
                     ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.BINARY_PACKAGES,
                 ],
             )
 
@@ -751,19 +756,19 @@ class BaseTaskTests(TestCase):
 
         self.assertIsNone(task.work_request_id)
         self.assertIsNone(task.workspace_name)
-        self.assertIsNone(task.worker_host_architecture)
+        self.assertIsNone(task.worker_native_architecture)
 
     def test_instantiate_with_new_data_copy_attrs(self) -> None:
         """instantiate_with_new_data copies extra attributes."""
         self.task2.work_request_id = 42
         self.task2.workspace_name = "test_workspace"
-        self.task2.worker_host_architecture = "arm64"
+        self.task2.worker_native_architecture = "arm64"
 
         task = self.task2.instantiate_with_new_data({"foo": "bar"})
 
         self.assertEqual(task.work_request_id, 42)
         self.assertEqual(task.workspace_name, "test_workspace")
-        self.assertEqual(task.worker_host_architecture, "arm64")
+        self.assertEqual(task.worker_native_architecture, "arm64")
 
     def test_instantiate_with_new_data_ignores_old_data(self) -> None:
         """instantiate_with_new_data ignores existing task data."""
@@ -841,7 +846,7 @@ class BaseExternalTaskTests(TestCase):
         """Task wants amd64, no amd64 in system:architectures."""
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:architectures"] = ["arm64"]
-        self.task2.data.host_architecture = "amd64"
+        self.task2.data.build_architecture = "amd64"
         self.assertFalse(self.task2.can_run_on(metadata))
 
     def test_temporary_directory(self) -> None:
@@ -1647,19 +1652,12 @@ class RunCommandTaskTests(
                     # Usually not triggered: the processes are killed very fast
                     # hence the no cover statement.
                     alive_pids = True
-                else:  # pragma: no cover
-                    # Usually triggered, "no cover" needed because of the issue
-                    # explained in
-                    # https://github.com/nedbat/coveragepy/issues/1025
-                    pass
 
             if alive_pids:  # pragma: no cover
                 # Usually not triggered because processes are killed very fast
                 # hence the no cover statement.
                 pass
-            else:  # pragma: no cover
-                # Usually triggered, "no cover" needed because of the issue
-                # explained in https://github.com/nedbat/coveragepy/issues/1025
+            else:
                 break  # All processes are gone
 
         self.assertLess(
@@ -2111,7 +2109,7 @@ class BaseTaskWithExecutorTests(TestCase):
             {
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
             }
         )
         assert task.data.environment
@@ -2136,7 +2134,7 @@ class BaseTaskWithExecutorTests(TestCase):
         )
 
     def test_get_environment_with_architecture_from_worker(self) -> None:
-        """`get_environment` falls back to the worker's host architecture."""
+        """`get_environment` falls back to the worker's native architecture."""
         task = SampleBaseTaskWithExecutorAndArchitecture(
             {
                 "backend": BackendType.UNSHARE,
@@ -2144,7 +2142,7 @@ class BaseTaskWithExecutorTests(TestCase):
             }
         )
         assert task.data.environment
-        task.worker_host_architecture = "amd64"
+        task.worker_native_architecture = "amd64"
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
         artifact_info = ArtifactInfo(
             id=3,
@@ -2200,7 +2198,7 @@ class BaseTaskWithExecutorTests(TestCase):
             {
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
             }
         )
         assert task.data.environment
@@ -2248,7 +2246,7 @@ class BaseTaskWithExecutorTests(TestCase):
             {
                 "backend": BackendType.UNSHARE,
                 "environment": "debian/match:codename=bookworm",
-                "host_architecture": "amd64",
+                "build_architecture": "amd64",
             }
         )
         assert task.data.environment
@@ -2474,17 +2472,31 @@ class ExtraRepositoryMixinTests(TestCase):
         """Create the shared attributes."""
         super().setUp()
         self.task = SampleExtraRepositoryMixin({})
+        self.task_db = FakeTaskDatabase()
         self.directory = self.create_temporary_directory()
 
     def configure_extra_repositories(
         self, *extra_repositories: dict[str, Any]
     ) -> None:
         """Parse a list of dictionaries into ExtraRepository objects."""
-        self.task.data.extra_repositories = []
+        parsed_extra_repositories: list[ExtraRepository] = []
         for repo in extra_repositories:
-            self.task.data.extra_repositories.append(
-                ExtraRepository.parse_obj(repo)
+            if repo.get("url"):
+                parsed_extra_repositories.append(
+                    ExtraExternalRepository.parse_obj(repo)
+                )
+            else:
+                parsed_extra_repositories.append(
+                    ExtraDebusineRepository.parse_obj(repo)
+                )
+        self.task.data.extra_repositories = parsed_extra_repositories
+
+    def set_dynamic_data(self) -> None:
+        self.task.dynamic_data = BaseDynamicTaskDataWithExtraRepositories(
+            extra_repositories=self.task.resolve_extra_repositories(
+                self.task_db
             )
+        )
 
     def test_supports_deb822_sources(self) -> None:
         """Test supports_deb822_sources with 4 sample distributions."""
@@ -2509,6 +2521,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 "components": ["main"],
             },
         )
+        self.set_dynamic_data()
 
         self.task.write_extra_repository_config("jessie", self.directory)
 
@@ -2535,6 +2548,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 "signing_key": "KEY B",
             },
         )
+        self.set_dynamic_data()
 
         self.task.write_extra_repository_config("jessie", self.directory)
 
@@ -2575,6 +2589,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 ),
             },
         )
+        self.set_dynamic_data()
 
         self.task.write_extra_repository_config("bullseye", self.directory)
 
@@ -2626,6 +2641,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 ),
             },
         )
+        self.set_dynamic_data()
 
         self.task.write_extra_repository_config("bookworm", self.directory)
 
@@ -2639,6 +2655,128 @@ class ExtraRepositoryMixinTests(TestCase):
                 URIs: http://example.net
                 Suites: bookworm
                 Components: main non-free
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+        self.assertEqual(self.task.extra_repository_lists, [])
+
+    def test_write_extra_debusine_repository_default_components(self) -> None:
+        self.configure_extra_repositories(
+            {"suite": "bookworm-local@debian:suite"}
+        )
+        self.task_db.single_collection_lookups[
+            ("bookworm-local@debian:suite", None)
+        ] = CollectionInfo(
+            id=1,
+            scope_name="scope",
+            workspace_name="workspace",
+            category=CollectionCategory.SUITE,
+            name="bookworm-local",
+            data={"components": ["main"]},
+        )
+        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
+            "deb.example.com"
+        )
+        self.task_db.suite_signing_keys[1] = "\n".join(
+            (
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                "",
+                "ABCDEFGHI",
+                "-----END PGP PUBLIC KEY BLOCK-----",
+            )
+        )
+        self.set_dynamic_data()
+
+        self.task.write_extra_repository_config("bookworm", self.directory)
+
+        self.assertEqual(self.task.extra_repository_keys, [])
+        self.assertEqual(
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://deb.example.com/scope/workspace
+                Suites: bookworm-local
+                Components: main
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+        self.assertEqual(self.task.extra_repository_lists, [])
+
+    def test_write_extra_debusine_repository_missing_components(self) -> None:
+        self.configure_extra_repositories(
+            {"suite": "bookworm-local@debian:suite"}
+        )
+        self.task_db.single_collection_lookups = {
+            ("bookworm-local@debian:suite", None): CollectionInfo(
+                id=1,
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.SUITE,
+                name="bookworm-local",
+                data={},
+            )
+        }
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "'components' not set for bookworm-local@debian:suite",
+        ):
+            self.set_dynamic_data()
+
+    def test_write_extra_debusine_repository_explicit_components(self) -> None:
+        self.configure_extra_repositories(
+            {
+                "suite": "bookworm-local@debian:suite",
+                "components": ["main", "contrib"],
+            }
+        )
+        self.task_db.single_collection_lookups = {
+            ("bookworm-local@debian:suite", None): CollectionInfo(
+                id=1,
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.SUITE,
+                name="bookworm-local",
+                data={"components": ["main", "contrib", "non-free"]},
+            )
+        }
+        self.task_db.settings = {
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN": "deb.example.com"
+        }
+        self.task_db.suite_signing_keys = {
+            1: "\n".join(
+                (
+                    "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                    "",
+                    "ABCDEFGHI",
+                    "-----END PGP PUBLIC KEY BLOCK-----",
+                )
+            )
+        }
+        self.set_dynamic_data()
+
+        self.task.write_extra_repository_config("bookworm", self.directory)
+
+        self.assertEqual(self.task.extra_repository_keys, [])
+        self.assertEqual(
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://deb.example.com/scope/workspace
+                Suites: bookworm-local
+                Components: main contrib
                 Signed-By:
                  -----BEGIN PGP PUBLIC KEY BLOCK-----
                  .
@@ -2675,6 +2813,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 ),
             },
         )
+        self.set_dynamic_data()
         sources = list(self.task.iter_oneline_sources())
         self.assertEqual(
             sources,

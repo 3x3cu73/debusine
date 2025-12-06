@@ -17,7 +17,7 @@ Initial setup
 -------------
 
 Install the ``debusine-server`` package. All its dependencies are available
-on Debian 12 'bookworm' (using bookworm-backports).
+on Debian 13 'trixie'.
 
 .. code-block:: console
 
@@ -57,13 +57,13 @@ Follow the steps below to finalize the set-up:
 
      .. code-block:: console
 
-       $ sudo -u debusine-server debusine-admin list_tokens
+       $ sudo debusine-admin list_tokens
 
      To see the list of commands:
 
      .. code-block:: console
 
-       $ sudo -u debusine-server debusine-admin help
+       $ sudo debusine-admin help
 
      The Debusine specific commands are under the ``[server]`` section.
 
@@ -72,8 +72,8 @@ Follow the steps below to finalize the set-up:
      :ref:`another webserver <configure-webserver>` with the default
      setup of debusine-server using gunicorn).
 
-     You can run ``sudo -u debusine-server debusine-admin info`` to check that
-     Debusine server configuration matches the expectations of your web server
+     You can run ``sudo debusine-admin info`` to check that Debusine
+     server configuration matches the expectations of your web server
      setup.
 
 
@@ -89,7 +89,7 @@ To see the list of commands:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin
+  $ sudo debusine-admin
 
 It will list all the ``debusine-admin`` commands and the Debusine specific ones. The
 Debusine specific commands are under the ``[server]`` section::
@@ -114,7 +114,7 @@ You can see the command specific help using ``--help``, for example:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_token --help
+  $ sudo debusine-admin create_token --help
 
 The section :ref:`debusine-admin command <debusine-admin-cli>` has documentation
 for each command.
@@ -133,7 +133,7 @@ execute the command:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin sendtestemail destination@example.com
+  $ sudo debusine-admin sendtestemail destination@example.com
 
 If the email is not delivered: check ``/var/log/debusine/server/`` files
 and read the next section for the email settings.
@@ -339,7 +339,7 @@ What the package does on installation
 
 * Creates the ``debusine-server`` user
 * Collects static files in ``/var/lib/debusine/server/static/``
-  (to do this manually: ``sudo -u debusine-server debusine-admin collectstatic``)
+  (to do this manually: ``sudo debusine-admin collectstatic``)
 * Provides ready-to-customize configuration files for Nginx/gunicorn
   (in ``/etc/nginx/sites-available/debusine-server``)
 * Installs a systemd service (``debusine-server.service``) that uses gunicorn

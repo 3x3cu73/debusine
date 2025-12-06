@@ -11,6 +11,7 @@
 
 from collections.abc import Callable, Iterable
 from typing import assert_never, cast
+from unittest import mock
 
 from django.test import SimpleTestCase
 from django.urls import reverse
@@ -27,6 +28,7 @@ from prometheus_client.parser import (
 )
 
 from debusine.server.views.open_metrics import (
+    OpenMetricsView,
     RendererFormats,
     extract_media_type,
 )
@@ -72,9 +74,10 @@ class OpenMetricsViewTests(TestCase):
         self.assertEqual(
             response.headers["Content-Type"], expected_content_type
         )
-        return {
-            metric.name: metric for metric in parser(response.content.decode())
-        }
+        text = response.content.decode()
+        if renderer_format == RendererFormats.OPENMETRICS:
+            self.assertEqual(text.splitlines().count("# EOF"), 1)
+        return {metric.name: metric for metric in parser(text)}
 
     def test_output_headers_prometheus(self) -> None:
         self.get_metrics(RendererFormats.PROMETHEUS)
@@ -82,7 +85,29 @@ class OpenMetricsViewTests(TestCase):
     def test_output_headers_openmetrics(self) -> None:
         self.get_metrics(RendererFormats.OPENMETRICS)
 
-    def test_django_prometheus_metrics_registered(self) -> None:
+    def test_default_collector_metrics_disabled(self) -> None:
+        metrics = self.get_metrics()
+
+        self.assertNotIn("python_gc_objects_collected", metrics)
+        self.assertNotIn("python_info", metrics)
+        self.assertNotIn("process_virtual_memory_bytes", metrics)
+
+    def test_default_collector_metrics_disabled_single_process(self) -> None:
+        with mock.patch.object(
+            OpenMetricsView,
+            "_is_multiprocess",
+            new_callable=mock.PropertyMock(return_value=False),
+        ):
+            metrics = self.get_metrics()
+
+        self.assertNotIn("python_gc_objects_collected", metrics)
+        self.assertNotIn("python_info", metrics)
+        self.assertNotIn("process_virtual_memory_bytes", metrics)
+
+    def test_non_database_metrics_registered(self) -> None:
+        # Ensure that websocket metrics are registered.
+        import debusine.server.consumers  # noqa: F401
+
         self.client.get(reverse("homepage:homepage"))
 
         metrics = self.get_metrics()
@@ -99,3 +124,4 @@ class OpenMetricsViewTests(TestCase):
         self.assertGreaterEqual(
             responses[("200", "homepage:homepage", "GET")], 1.0
         )
+        self.assertIn("debusine_active_websocket_connections", metrics)

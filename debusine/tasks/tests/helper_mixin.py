@@ -105,6 +105,7 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
             | None
         ) = None,
         settings: dict[str, str] | None = None,
+        suite_signing_keys: dict[int, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
         self.single_lookups = dict(single_lookups or {})
@@ -112,6 +113,7 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
         self.relations = dict(relations or {})
         self.single_collection_lookups = dict(single_collection_lookups or {})
         self.settings = dict(settings or {})
+        self.suite_signing_keys = dict(suite_signing_keys or {})
 
     @overload
     def lookup_single_artifact(
@@ -189,6 +191,10 @@ class FakeTaskDatabaseBase(TaskDatabaseInterface):
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
         return self.settings[setting]
+
+    def export_suite_signing_keys(self, suite_id: int) -> str:
+        """Export signing keys for a suite as an ASCII-armored keyring."""
+        return self.suite_signing_keys[suite_id]
 
 
 class FakeTaskDatabase(FakeTaskDatabaseBase):

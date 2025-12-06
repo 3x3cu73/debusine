@@ -11,24 +11,28 @@
 
 from functools import cached_property
 
+from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse
 from django.utils.html import format_html
 
+from debusine.db.context import context
 from debusine.db.models import Scope
 from debusine.web.icons import Icons
-from debusine.web.views.places import Place
+from debusine.web.views.places import (
+    ContainerPlace,
+    ResourcePlace,
+    ResourcePlaceKwargs,
+)
 from debusine.web.views.ui.base import UI
 
 
-class CustomURLPlace(Place):
+class ScopePlace(ResourcePlace):
     """
     Place with a custom URL.
 
     This subclass tweaks rendering to use images from static files instead of
     bootstrap icons.
     """
-
-    icon: str
 
     def as_icon(self) -> str:
         """
@@ -40,36 +44,10 @@ class CustomURLPlace(Place):
         from django.contrib.staticfiles.storage import staticfiles_storage
 
         url = staticfiles_storage.url(self.icon)
-        if self.icon_title is not None:
-            return format_html(
-                """<img src="{url}" alt="{title}" style="height: 1em;" """
-                """ class="d-inline-block align-middle"> """,
-                url=url,
-                title=self.icon_title,
-            )
-        else:
-            return format_html(
-                """<img src="{url}" style="height: 1em;" """
-                """ class="d-inline-block align-middle"> """,
-                url=url,
-            )
-
-    def as_nav(self) -> str:
-        """Render as a <nav> link."""
         return format_html(
-            """<a class="nav-link btn btn-light" href="{url}">"""
-            "{icon}{title}</a>",
-            url=self.url,
-            icon=self.as_icon(),
-            title=self.title,
-        )
-
-    def as_page_title(self) -> str:
-        """Render as a page title."""
-        return format_html(
-            """<h1 class="mb-4">{icon}{title}</h1>""",
-            icon=self.as_icon(),
-            title=self.long_title or self.title,
+            """<img src="{url}" style="height: 1em;" """
+            """ class="d-inline-block align-middle"> """,
+            url=url,
         )
 
 
@@ -77,7 +55,7 @@ class ScopeUI(UI[Scope]):
     """UI helpers for Scope instances."""
 
     @cached_property
-    def place(self) -> Place:
+    def place(self) -> ResourcePlace:
         """Return a place to show this scope."""
         from debusine.server.scopes import urlconf_scope
 
@@ -85,12 +63,46 @@ class ScopeUI(UI[Scope]):
             url = reverse(
                 "scopes:detail",
             )
+
+        kwargs: ResourcePlaceKwargs = {
+            "title": self.instance.name,
+            "breadcrumb": self.instance.name,
+            "url": url,
+            "icon": Icons.SCOPE,
+            "description": f"{self.instance.name} scope",
+        }
+
         # Scope has an icon attribute which may be set to the appropriate
         # logo. If set, use a custom place implementation so we generate icons
         # as <img> tags instead of <span> ones
         if self.instance.icon:
-            return CustomURLPlace(
-                title=self.instance.name, url=url, icon=self.instance.icon
-            )
+            kwargs["icon"] = self.instance.icon
+            return ScopePlace(**kwargs)
         else:
-            return Place(title=self.instance.name, url=url, icon=Icons.SCOPE)
+            return ResourcePlace(**kwargs)
+
+    @cached_property
+    def place_group_list(self) -> ContainerPlace:
+        """Return a place for the current user group in this scope."""
+        from debusine.server.scopes import urlconf_scope
+
+        user = context.user
+        if user is None or not user.is_authenticated:
+            raise ImproperlyConfigured(
+                "ScopeUI.place_group_list invoked without a current user"
+            )
+
+        with urlconf_scope(self.instance.name):
+            url = reverse(
+                "user:groups",
+                kwargs={"username": user.username},
+            )
+
+        return ContainerPlace(
+            title=f"Group list for {user} in scope {context.scope}",
+            breadcrumb="groups",
+            url=url,
+            description=f"Groups in scope {self.instance.name}"
+            f" accessible by {context.user}",
+            parent=self.instance.ui(self.request).place,
+        )
