@@ -38,17 +38,15 @@ class CollectionCommand(
         """Markup a collection category for rich."""
         if category != CollectionCategory.WORKFLOW_INTERNAL:
             category_url = self.debusine.webui_url(
-                f"/{quote(self.workspace)}/collection/{quote(category)}/"
+                f"/{self.debusine.scope}/{quote(self.workspace)}"
+                f"/collection/{quote(category)}/"
             )
             return f"[link={category_url}]{category}[/]"
         else:
             return category
 
     def _url(self, instance: CollectionData) -> str:
-        return self.debusine.webui_url(
-            f"/{quote(self.workspace)}/collection"
-            f"/{quote(instance.category)}/{quote(instance.name)}/"
-        )
+        return self.debusine.webui_url(instance.get_link_url("webui_self"))
 
     def _list_rich(self, collections: Iterable[CollectionData]) -> None:
         """Print the list as a table."""

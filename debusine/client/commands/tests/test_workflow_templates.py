@@ -40,6 +40,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
             static_parameters={"test": 2},
             runtime_parameters={},
             priority=42,
+            links={"webui_self": "/wt/42"},
         )
 
     @Command.preserve_registry()
@@ -75,10 +76,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 1)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "workflow-template/sample/"
-        )
+        url = "https://debusine.debian.org/wt/42"
         call = table.add_row.call_args_list[0]
         self.assertEqual(call.args[0], "42")
         self.assertEqual(call.args[1], f"[link={url}]sample[/]")
@@ -105,10 +103,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 6)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "workflow-template/sample/"
-        )
+        url = "https://debusine.debian.org/wt/42"
         rows = [
             call_args_list.args
             for call_args_list in table.add_row.call_args_list
@@ -148,6 +143,7 @@ class CreateTests(BaseCliTests):
         )
         assert isinstance(command, DebusineCommand)
         result = WorkflowTemplateData(id=42, **data.dict())
+        result.links = {"self": "/api/wt/42", "webui_self": "/wt/42"}
         with mock.patch.object(
             command.debusine, "workflow_template_create", return_value=result
         ) as create:
