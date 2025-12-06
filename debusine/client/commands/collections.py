@@ -13,7 +13,6 @@ import abc
 import argparse
 from collections.abc import Iterable
 from typing import override
-from urllib.parse import quote
 
 import rich
 import rich.json
@@ -34,16 +33,14 @@ class CollectionCommand(
 ):
     """Common infrastructure for collection commands."""
 
-    def markup_category(self, category: str | CollectionCategory) -> str:
+    def markup_category(self, collection: CollectionData) -> str:
         """Markup a collection category for rich."""
-        if category != CollectionCategory.WORKFLOW_INTERNAL:
-            category_url = self.debusine.webui_url(
-                f"/{self.debusine.scope}/{quote(self.workspace)}"
-                f"/collection/{quote(category)}/"
-            )
-            return f"[link={category_url}]{category}[/]"
-        else:
-            return category
+        if collection.category == CollectionCategory.WORKFLOW_INTERNAL:
+            return collection.category
+        category_url = self.debusine.webui_url(
+            collection.get_link_url("webui_category")
+        )
+        return f"[link={category_url}]{collection.category}[/]"
 
     def _url(self, instance: CollectionData) -> str:
         return self.debusine.webui_url(instance.get_link_url("webui_self"))
@@ -62,7 +59,7 @@ class CollectionCommand(
             table.add_row(
                 f"{collection.id}",
                 f"[link={url}]{collection.name}[/]",
-                self.markup_category(collection.category),
+                self.markup_category(collection),
                 (
                     str(period)
                     if (period := collection.full_history_retention_period)
@@ -90,7 +87,7 @@ class CollectionCommand(
         table.add_column("Name", justify="right")
         table.add_row("ID:", f"#{collection.id}")
         table.add_row("Name:", f"[link={url}]{collection.name}[/]")
-        table.add_row("Category:", self.markup_category(collection.category))
+        table.add_row("Category:", self.markup_category(collection))
         full = (
             f"{period} days"
             if (period := collection.full_history_retention_period) is not None

@@ -53,13 +53,12 @@ class CollectionCommandTests(BaseCliTests):
     def test_markup_category(self) -> None:
         command = self._command()
         self.assertEqual(
-            command.markup_category("debian:suite"),
-            "[link=https://debusine.debian.org/debian/workspace/collection/"
-            "debian%3Asuite/]debian:suite[/]",
+            command.markup_category(self.data),
+            "[link=https://debusine.debian.org/c/suite]debian:suite[/]",
         )
+        self.data.category = CollectionCategory.WORKFLOW_INTERNAL
         self.assertEqual(
-            command.markup_category("debusine:workflow-internal"),
-            "debusine:workflow-internal",
+            command.markup_category(self.data), "debusine:workflow-internal"
         )
 
     def test_list_rich(self) -> None:
@@ -83,10 +82,7 @@ class CollectionCommandTests(BaseCliTests):
 
         self.assertEqual(table.add_row.call_count, 1)
         url = "https://debusine.debian.org/c/42"
-        category_url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "collection/debian%3Asuite/"
-        )
+        category_url = "https://debusine.debian.org/c/suite"
         call = table.add_row.call_args_list[0]
         self.assertEqual(call.args[0], "42")
         self.assertEqual(call.args[1], f"[link={url}]sid[/]")
@@ -116,10 +112,7 @@ class CollectionCommandTests(BaseCliTests):
 
         self.assertEqual(table.add_row.call_count, 6)
         url = "https://debusine.debian.org/c/42"
-        category_url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "collection/debian%3Asuite/"
-        )
+        category_url = "https://debusine.debian.org/c/suite"
         rows = [
             call_args_list.args
             for call_args_list in table.add_row.call_args_list
@@ -158,10 +151,7 @@ class CollectionCommandTests(BaseCliTests):
 
         self.assertEqual(table.add_row.call_count, 7)
         url = "https://debusine.debian.org/c/42"
-        category_url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "collection/debian%3Asuite/"
-        )
+        category_url = "https://debusine.debian.org/c/suite"
         rows = [
             call_args_list.args
             for call_args_list in table.add_row.call_args_list
