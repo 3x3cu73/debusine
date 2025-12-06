@@ -31,6 +31,9 @@ class CollectionCommandTests(BaseCliTests):
             full_history_retention_period=7,
             metadata_only_retention_period=14,
             data={"test": 2},
+            links={
+                "webui_self": "/c/42",
+            },
         )
 
     @Command.preserve_registry()
@@ -78,10 +81,7 @@ class CollectionCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 1)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "collection/debian%3Asuite/sid/"
-        )
+        url = "https://debusine.debian.org/c/42"
         category_url = (
             "https://debusine.debian.org/debian/workspace/"
             "collection/debian%3Asuite/"
@@ -114,10 +114,7 @@ class CollectionCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 6)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "collection/debian%3Asuite/sid/"
-        )
+        url = "https://debusine.debian.org/c/42"
         category_url = (
             "https://debusine.debian.org/debian/workspace/"
             "collection/debian%3Asuite/"
@@ -159,10 +156,7 @@ class CollectionCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 7)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "collection/debian%3Asuite/sid/"
-        )
+        url = "https://debusine.debian.org/c/42"
         category_url = (
             "https://debusine.debian.org/debian/workspace/"
             "collection/debian%3Asuite/"

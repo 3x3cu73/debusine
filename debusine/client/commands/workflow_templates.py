@@ -14,7 +14,6 @@ import argparse
 import logging
 from collections.abc import Iterable
 from typing import Any, cast
-from urllib.parse import quote
 
 import rich
 import rich.json
@@ -43,10 +42,7 @@ class WorkflowTemplateCommand(
     """Common infrastructure for workflow template commands."""
 
     def _url(self, instance: WorkflowTemplateData) -> str:
-        return self.debusine.webui_url(
-            f"/{quote(self.workspace)}/workflow-template/"
-            f"{quote(instance.name)}/"
-        )
+        return self.debusine.webui_url(instance.get_link_url("webui_self"))
 
     def _list_rich(self, instances: Iterable[WorkflowTemplateData]) -> None:
         """Print the list as a table."""

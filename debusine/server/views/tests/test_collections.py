@@ -623,7 +623,7 @@ class CollectionViewSetTests(TestCase):
 
     scenario = scenarios.DefaultContextAPI()
     sid: ClassVar[Collection]
-    sid_links: ClassVar[dict[str, str]]
+    sid_links: ClassVar[dict[str, str | dict[str, str]]]
     trixie: ClassVar[Collection]
 
     @classmethod
@@ -639,7 +639,9 @@ class CollectionViewSetTests(TestCase):
         cls.sid_links = cls.get_links(cls.sid)
 
     @classmethod
-    def get_links(cls, collection: Collection) -> dict[str, str]:
+    def get_links(
+        cls, collection: Collection
+    ) -> dict[str, str | dict[str, str]]:
         return {
             "self": reverse(
                 "api:collection-detail",
