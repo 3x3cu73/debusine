@@ -565,7 +565,7 @@ class TestCase(unittest.TestCase):
 
         Assert:
         - HTML parses without errors
-        - No "debusine-widget-errors" in the contents
+        - No "debusine-template-errors" in the contents
 
         Returns the parsed tree.
         """
@@ -592,10 +592,10 @@ class TestCase(unittest.TestCase):
         self.assertEqual(errors, [])
 
         if check_widget_errors:
-            # Assert that no "debusine-widget-error" is displayed. It appears
+            # Assert that no "debusine-template-error" is displayed. It appears
             # if a widget has an error
             self.assertEqual(
-                tree.xpath('//*[@data-role="debusine-widget-error"]'), []
+                tree.xpath('//*[@data-role="debusine-template-error"]'), []
             )
 
         return cast(lxml.objectify.ObjectifiedElement, tree.getroot())
