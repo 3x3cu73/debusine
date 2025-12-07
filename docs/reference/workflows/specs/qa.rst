@@ -24,10 +24,13 @@ Workflow ``qa``
     Required if ``enable_blhc`` is True
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
-    ``enable_regression_tracking``, ``update_qa_results``, or
-    ``enable_debdiff`` is True): the :collection:`debian:suite` collection
-    that reference tests are being run against to detect regressions or the
-    collection to search for debdiff original packages
+    ``enable_regression_tracking``,
+    ``enable_reverse_dependencies_autopkgtest``, ``update_qa_results``,
+    or ``enable_debdiff`` is True): the :collection:`debian:suite`
+    collection that reference tests are being run against to detect
+    regressions, to search for reverse-dependencies, and to debdiff
+    against
+
   * ``reference_qa_results`` (:ref:`lookup-single`, optional unless
     ``enable_regression_tracking`` or ``update_qa_results`` is True): the
     :collection:`debian:qa-results` collection that contains the reference
@@ -57,12 +60,6 @@ Workflow ``qa``
     :ref:`task-configuration`
   * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to run tasks for ``Architecture: all`` packages
-
-  * ``qa_suite`` (:ref:`lookup-single`, required if
-    ``enable_reverse_dependencies_autopkgtest`` is True): the
-    :collection:`debian:suite` collection to search for
-    reverse-dependencies; once we have a good way to look up the primary
-    suite for a vendor and codename, this could default to doing so
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
