@@ -33,6 +33,7 @@ class CollectionCommandTests(BaseCliTests):
             data={"test": 2},
             links={
                 "webui_self": "/c/42",
+                "webui_category": "/c/suite",
             },
         )
 

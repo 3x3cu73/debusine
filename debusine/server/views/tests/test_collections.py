@@ -651,6 +651,16 @@ class CollectionViewSetTests(TestCase):
                 },
             ),
             "webui_self": collection.get_absolute_url(),
+            "webui_category": {
+                "href": reverse(
+                    "workspaces:collections:category_list",
+                    kwargs={
+                        "wname": collection.workspace.name,
+                        "ccat": collection.category,
+                    },
+                ),
+                "type": "category",
+            },
         }
 
     def _workspace_url_kwarg(self, workspace: Workspace | str | None) -> str:
