@@ -27,6 +27,7 @@ import debusine.client.commands.work_requests  # noqa: F401
 import debusine.client.commands.artifacts  # noqa: F401
 import debusine.client.commands.assets  # noqa: F401
 import debusine.client.commands.task_config  # noqa: F401
+import debusine.client.commands.archives  # noqa: F401
 
 # isort: on
 

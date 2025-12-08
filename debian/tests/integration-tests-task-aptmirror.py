@@ -182,15 +182,14 @@ class IntegrationTaskAPTMirrorTests(
     def test_pooled(self) -> None:
         """Import and serve packages from a pooled format."""
         suite_name = "sid-dists-pool"
-        self.create_suite(suite_name)
+        architectures = ["amd64", "s390x"]
+        self.create_suite(suite_name, architectures=architectures)
         self.add_suite_to_archive(suite_name)
 
         private_key, public_key = gpg_generate("test")
 
         with (
-            self.apt_indexes(
-                "sid", architectures=["amd64", "s390x"]
-            ) as apt_path,
+            self.apt_indexes("sid", architectures=architectures) as apt_path,
             self._temporary_directory() as temp_path,
         ):
             debusine_path = temp_path / "pool/main/d/debusine"
@@ -270,7 +269,7 @@ class IntegrationTaskAPTMirrorTests(
                         "url": f"http://{host}:{port}/",
                         "suite": suite_name,
                         "components": ["main"],
-                        "architectures": ["amd64", "s390x"],
+                        "architectures": architectures,
                         "signing_key": public_key.decode(),
                     }
                 ),
@@ -286,7 +285,7 @@ class IntegrationTaskAPTMirrorTests(
                 suite_name,
                 url=archive_url,
                 signed_by=public_key.decode(),
-                architectures=["amd64", "s390x"],
+                architectures=architectures,
             ) as apt_path,
             self._temporary_directory() as temp_path,
         ):
@@ -322,7 +321,7 @@ class IntegrationTaskAPTMirrorTests(
     def test_flat(self) -> None:
         """Import and serve packages from a flat format."""
         suite_name = "sid-flat"
-        self.create_suite(suite_name)
+        self.create_suite(suite_name, architectures=[self.architecture])
         self.add_suite_to_archive(suite_name)
 
         private_key, public_key = gpg_generate("test")
