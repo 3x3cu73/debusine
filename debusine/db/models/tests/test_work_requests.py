@@ -1714,13 +1714,13 @@ class WorkRequestTests(TestCase):
         wr_dep1.dependencies.add(wr_failed)
         wr_dep2 = self.workflow.create_child_worker("noop")
         self.playground.advance_work_request(
-            wr_dep2, mark_running=True, result=WorkRequest.Results.SUCCESS
+            wr_dep2, result=WorkRequest.Results.SUCCESS
         )
         wr_dep2.dependencies.add(wr_failed)
         # One forward dependency
         wr_fdep1 = self.workflow.create_child_worker("noop")
         self.playground.advance_work_request(
-            wr_fdep1, mark_running=True, result=WorkRequest.Results.SUCCESS
+            wr_fdep1, result=WorkRequest.Results.SUCCESS
         )
         wr_failed.dependencies.add(wr_fdep1)
 
@@ -1787,9 +1787,7 @@ class WorkRequestTests(TestCase):
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
         wr = self.workflow.create_child_worker("noop")
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
         wr_dep = self.workflow.create_child_worker("noop")
         wr.dependencies.add(wr_dep)
 
@@ -1810,9 +1808,7 @@ class WorkRequestTests(TestCase):
         self.workflow.completed_at = timezone.now()
         self.workflow.save()
         wr = self.workflow.create_child_worker("noop")
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
         wr.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         wr.save()
 
@@ -1837,9 +1833,7 @@ class WorkRequestTests(TestCase):
                 retry_count=MAX_AUTOMATIC_RETRIES
             ),
         )
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
 
         with self.assertRaisesRegex(
             CannotRetry, "Maximum number of automatic retries exceeded"
@@ -1857,9 +1851,7 @@ class WorkRequestTests(TestCase):
             "noop",
             workflow_data=WorkRequestWorkflowData(retry_count=1),
         )
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
 
         wr_new = wr.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
 
@@ -1878,9 +1870,7 @@ class WorkRequestTests(TestCase):
                 retry_count=MAX_AUTOMATIC_RETRIES
             ),
         )
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
 
         wr_new = wr.retry(reason=WorkRequestRetryReason.DELAY)
 
@@ -1902,9 +1892,7 @@ class WorkRequestTests(TestCase):
                 retry_count=MAX_AUTOMATIC_RETRIES
             ),
         )
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
 
         wr_new = wr.retry()
 
@@ -3192,9 +3180,7 @@ class WorkRequestTests(TestCase):
         self.playground.advance_work_request(wr, mark_running=True)
 
         wr = self.workflow.create_child_worker("noop")
-        self.playground.advance_work_request(
-            wr, mark_running=True, mark_aborted=True
-        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
 
         self.assertEqual(
             compute_workflow_runtime_status(self.workflow),
@@ -3228,7 +3214,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns COMPLETED."""
         wr = self.workflow.create_child_worker("noop")
         self.playground.advance_work_request(
-            wr, mark_running=True, result=WorkRequest.Results.SUCCESS
+            wr, result=WorkRequest.Results.SUCCESS
         )
 
         self.assertEqual(
@@ -3665,7 +3651,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             "debusine.db.models.work_requests.WorkRequest.maybe_finish_workflow"
         ):
             self.playground.advance_work_request(
-                wr, mark_pending=True, result=WorkRequest.Results.SUCCESS
+                wr, result=WorkRequest.Results.SUCCESS
             )
 
         with workflow.running_workflow_orchestrator():
@@ -3681,7 +3667,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow = self.playground.create_workflow(template, task_data={})
         wr = workflow.create_child_worker("noop")
         self.playground.advance_work_request(
-            wr, mark_pending=True, result=WorkRequest.Results.SUCCESS
+            wr, result=WorkRequest.Results.SUCCESS
         )
         workflow.mark_aborted()
 
@@ -4157,7 +4143,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         dep = workflow.create_child_worker("noop")
         rdep.add_dependency(dep)
         self.playground.advance_work_request(
-            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+            dep, result=WorkRequest.Results.SUCCESS
         )
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
@@ -4171,7 +4157,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.add_dependency(dep)
         workflow.mark_running()
         self.playground.advance_work_request(
-            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+            dep, result=WorkRequest.Results.SUCCESS
         )
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)

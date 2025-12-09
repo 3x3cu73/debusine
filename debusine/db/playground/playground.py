@@ -614,11 +614,12 @@ class Playground(ArtifactPlayground):
         :param mark_aborted: if True call mark_aborted() method
         :param result: if not None call mark_completed(result)
         """
-        if mark_pending:
+        if mark_pending or (
+            work_request.status == WorkRequest.Statuses.BLOCKED
+            and (mark_running or result is not None)
+        ):
             work_request.mark_pending()
         if mark_running:
-            if work_request.status == WorkRequest.Statuses.BLOCKED:
-                work_request.mark_pending()
             if (
                 work_request.task_type
                 in (TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING)

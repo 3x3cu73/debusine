@@ -362,7 +362,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         dep = work_request.parent.create_child_worker(task_name="noop")
         work_request.add_dependency(dep)
         self.playground.advance_work_request(
-            dep, mark_running=True, result=WorkRequest.Results.SUCCESS
+            dep, result=WorkRequest.Results.SUCCESS
         )
 
         result = schedule()
@@ -389,7 +389,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         )
         work_request.add_dependency(dep)
         self.playground.advance_work_request(
-            dep, mark_running=True, result=WorkRequest.Results.FAILURE
+            dep, result=WorkRequest.Results.FAILURE
         )
 
         result = schedule()

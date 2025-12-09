@@ -746,13 +746,13 @@ class UIPlayground(PackageBuildLog, DefaultContext):
             workflow=workflow,
         )
         self.playground.advance_work_request(
-            wr_s390x, mark_running=True, result=WorkRequest.Results.FAILURE
+            wr_s390x, result=WorkRequest.Results.FAILURE
         )
 
         # Retrying succeeded
         new_wr_s390x = wr_s390x.retry()
         self.playground.advance_work_request(
-            new_wr_s390x, mark_running=True, result=WorkRequest.Results.SUCCESS
+            new_wr_s390x, result=WorkRequest.Results.SUCCESS
         )
 
         return workflow
