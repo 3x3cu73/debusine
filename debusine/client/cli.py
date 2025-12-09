@@ -126,6 +126,19 @@ class Cli:
             argument_help="Task configuration management",
             subparser_help="Task configuration management subcommands",
         )
+        archive_parser = subparsers.add_parser(
+            "archive", help="Archive management"
+        )
+        archive_subparsers = archive_parser.add_subparsers(
+            help="Archive management subcommands", required=True
+        )
+        Command.add_subparser(
+            archive_subparsers,
+            "archive.suite",
+            argument="suite",
+            argument_help="Suite management",
+            subparser_help="Suite management subcommands",
+        )
 
         # Add at the end so that the "object verb" format command groups show
         # up first in the help output
