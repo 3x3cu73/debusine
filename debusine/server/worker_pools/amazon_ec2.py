@@ -263,6 +263,9 @@ class AWSEC2WorkerPool(
             "EbsOptimized": launch_template.EbsOptimized,
             "BlockDeviceMappings": block_device_mappings,
             "ImageId": launch_template.ImageId,
+            "MetadataOptions": {
+                "HttpTokens": "required",
+            },
             "UserData": cloud_init_config.as_base64_str(),
             "TagSpecifications": tag_specifications,
         }
