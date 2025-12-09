@@ -83,18 +83,20 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(build_architecture="amd64"),
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
             worker=worker,
         )
-        self.playground.create_worker_task(
+        # Create a task that is (oddly) running without an assigned worker.
+        unassigned_wr = self.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(build_architecture="i386"),
-            status=WorkRequest.Statuses.RUNNING,
         )
+        unassigned_wr.status = WorkRequest.Statuses.RUNNING
+        unassigned_wr.save()
+        self.playground.create_worker_task(task_name="noop", mark_pending=True)
         self.playground.create_worker_task(
-            task_name="noop", status=WorkRequest.Statuses.PENDING
+            task_name="sbuild", mark_pending=True, validate=False
         )
-        self.playground.create_worker_task(task_name="sbuild", validate=False)
 
         response = self.client.get(reverse("task-status"))
         tree = self.assertResponseHTML(response)

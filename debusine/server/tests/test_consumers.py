@@ -313,7 +313,7 @@ class WorkerConsumerTransactionTests(
         assert worker.token is not None
 
         await database_sync_to_async(self.playground.create_worker_task)(
-            status=WorkRequest.Statuses.PENDING, worker=worker
+            mark_pending=True, worker=worker
         )
 
         await self.assert_messages_send_on_connect(
@@ -330,7 +330,7 @@ class WorkerConsumerTransactionTests(
         assert worker.token is not None
 
         await database_sync_to_async(self.playground.create_worker_task)(
-            status=WorkRequest.Statuses.RUNNING, worker=worker
+            mark_running=True, worker=worker
         )
 
         await self.assert_messages_send_on_connect(
@@ -391,10 +391,7 @@ class WorkerConsumerTransactionTests(
 
         work_request: WorkRequest = await database_sync_to_async(
             self.playground.create_worker_task
-        )()
-
-        await database_sync_to_async(work_request.assign_worker)(worker)
-        await database_sync_to_async(work_request.mark_running)()
+        )(worker=worker, mark_running=True)
 
         self.assertEqual(work_request.status, work_request.Statuses.RUNNING)
 

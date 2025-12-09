@@ -318,6 +318,7 @@ class PackageBuildLog(DefaultContext):
             source=playground.create_source_artifact(),
             build_architecture="amd64",
         )
+        playground.advance_work_request(work_request, mark_pending=True)
 
         auotpkgtest_logs_collection.manager.add_artifact(
             self.autopkgtest_log_artifact,
@@ -493,8 +494,7 @@ class UIPlayground(PackageBuildLog, DefaultContext):
 
         # Create a variety of work requests
         wr = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="noop",
+            task_name="noop", mark_pending=True
         )
         wr.task_data = {"result": False}
         wr.configured_task_data = {"result": True}
@@ -506,15 +506,11 @@ class UIPlayground(PackageBuildLog, DefaultContext):
         self.playground.create_worker_task(
             task_name="noop", result=WorkRequest.Results.ERROR
         )
-        self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="noop",
-            mark_aborted=True,
-        )
+        self.playground.create_worker_task(task_name="noop", mark_aborted=True)
 
-        wr = self.playground.create_worker_task(task_name="noop")
-        wr.assign_worker(self.worker_in_pool_busy)
-        wr.mark_running()
+        wr = self.playground.create_worker_task(
+            task_name="noop", worker=self.worker_in_pool_busy, mark_running=True
+        )
 
         self.simulate_sbuild_workflow(self.template_sbuild, self.source_udev)
 
@@ -618,22 +614,20 @@ class UIPlayground(PackageBuildLog, DefaultContext):
 
         # 3 completed workflow
         for i in range(3):
-            w = self.playground.create_workflow(task_name=self.template_noop)
-            w.mark_running()
-            w.mark_completed(WorkRequest.Results.SUCCESS)
+            self.playground.create_workflow(
+                task_name=self.template_noop, result=WorkRequest.Results.SUCCESS
+            )
 
         # 2 running workflows
         for i in range(2):
-            w = self.playground.create_workflow(
-                task_name=self.template_noop,
+            self.playground.create_workflow(
+                task_name=self.template_noop, mark_running=True
             )
-            w.mark_running()
 
         # 1 needs input workflow
         workflow_needs_input = self.playground.create_workflow(
-            task_name=self.template_noop,
+            task_name=self.template_noop, mark_running=True
         )
-        workflow_needs_input.mark_running()
         workflow_needs_input.workflow_runtime_status = (
             WorkRequest.RuntimeStatuses.NEEDS_INPUT
         )

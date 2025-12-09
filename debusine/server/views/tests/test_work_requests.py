@@ -314,7 +314,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                     SbuildBuildComponent.ALL,
                 ],
             ),
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
             workspace=artifact.workspace,
         )
         return work_request
@@ -1861,7 +1861,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         )
         work_request = self.playground.create_worker_task(
             task_name="noop",
-            status=WorkRequest.Statuses.BLOCKED,
             unblock_strategy=WorkRequest.UnblockStrategy.MANUAL,
         )
 

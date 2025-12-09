@@ -13,7 +13,6 @@ from typing import Any
 from django.test import override_settings
 from django.urls import reverse
 
-from debusine.db.models import WorkRequest
 from debusine.tasks.models import NoopData, WorkerType
 from debusine.test.django import TestCase
 
@@ -107,18 +106,18 @@ class ServiceStatusViewTests(TestCase):
         self.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(build_architecture="amd64"),
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
         )
         self.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(build_architecture="amd64"),
-            status=WorkRequest.Statuses.RUNNING,
+            mark_running=True,
             worker=worker_amd64_1,
         )
         self.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(build_architecture="arm64"),
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
         )
 
         self.assertServiceStatus(

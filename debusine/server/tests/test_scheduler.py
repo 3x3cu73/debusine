@@ -179,7 +179,9 @@ class SchedulerTestCase(PlaygroundTestCase):
     ) -> WorkRequest:
         """Create and return a WorkRequest."""
         work_request = self.playground.create_worker_task(
-            task_name='sbuild', task_data=self.SAMPLE_TASK_DATA
+            task_name="sbuild",
+            task_data=self.SAMPLE_TASK_DATA,
+            mark_pending=True,
         )
         if assign_to:
             work_request.assign_worker(assign_to)
@@ -233,9 +235,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         WorkRequest.objects.all().delete()
 
         self.playground.create_internal_task(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="unhandled",
-            validate=False,
+            mark_pending=True, task_name="unhandled", validate=False
         )
 
         self.assertEqual(schedule(), [])
@@ -767,6 +767,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 input=LintianInput(source_artifact=1),
                 environment="debian/match:codename=bookworm",
             ),
+            mark_pending=True,
         )
         self.single_lookups = {
             (1, None): ArtifactInfo(
@@ -890,6 +891,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 task_data=GenerateKeyData(
                     purpose=KeyPurpose.UEFI, description="A UEFI key"
                 ),
+                mark_pending=True,
             )
 
         result = schedule_for_worker(signing_worker)
@@ -938,12 +940,12 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
 
         for _ in range(3):
             work_request = self.playground.create_server_task(
-                task_name="servernoop"
+                task_name="servernoop", mark_pending=True
             )
             self.assertEqual(work_request, schedule_for_worker(worker))
 
         work_request = self.playground.create_server_task(
-            task_name="servernoop"
+            task_name="servernoop", mark_pending=True
         )
         self.assertIsNone(schedule_for_worker(worker))
 
@@ -1148,7 +1150,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             "server:servernoop:version": ServerNoop.TASK_VERSION,
         }
         work_request = self.playground.create_server_task(
-            task_name="servernoop"
+            task_name="servernoop", mark_pending=True
         )
 
         with mock.patch(
