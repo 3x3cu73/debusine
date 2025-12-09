@@ -1,2 +1,3 @@
 Fix IPv6 on AWS EC2 Worker pool workers.
 Cloud Workers: Remove the default ``incusbr0``.
+Cloud Workers: Defer starting ``debusine-worker`` until everything is configured.

@@ -176,6 +176,8 @@ def worker_bootstrap_cloud_init(
                 "[ -e /usr/bin/eatmydata ] "
                 "|| (apt-get update && apt-get -y install eatmydata)"
             ),
+            # Don't start the worker until we're ready
+            "systemctl mask debusine-worker.service",
         ],
         hostname=worker_name,
         write_files=[
@@ -221,6 +223,7 @@ def worker_bootstrap_cloud_init(
             "/usr/share/doc/debusine-worker/examples/configure-worker-incus.sh",
             "systemctl enable nftables.service",
             "systemctl start nftables.service",
+            "systemctl unmask debusine-worker.service",
             "systemctl restart debusine-worker.service",
         ],
     )
