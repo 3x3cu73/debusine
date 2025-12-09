@@ -29,10 +29,20 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.generic import View
+from prometheus_client import Counter
 
 from debusine.db.models import Identity
 from debusine.server.signon import providers
 from debusine.server.signon.middleware import RequestSignonProtocol
+
+signon_oidc_callbacks = Counter(
+    "debusine_signon_oidc_callbacks",
+    "OpenID Connect authentication callbacks",
+    labelnames=("issuer", "activated"),
+)
+for provider in getattr(settings, "SIGNON_PROVIDERS", ()):  # pragma: no cover
+    signon_oidc_callbacks.labels(issuer=provider.name, activated=True).reset()
+    signon_oidc_callbacks.labels(issuer=provider.name, activated=False).reset()
 
 
 class SignonLogoutMixin:
@@ -75,7 +85,7 @@ class BindIdentityView(View):
 
 class OIDCAuthenticationCallbackView(View):
     """
-    Handle a callback from an external ODIC authentication provider.
+    Handle a callback from an external OIDC authentication provider.
 
     If successful, this activates the identity related to the provider,
     creating it if missing
@@ -135,9 +145,14 @@ class OIDCAuthenticationCallbackView(View):
             # identity's last_used state even if this fails.
             try:
                 assert isinstance(request, RequestSignonProtocol)
-                request.signon.activate_identity(identity, *options)
+                activated = request.signon.activate_identity(identity, *options)
             except Exception as exc:
+                signon_oidc_callbacks.labels(issuer=name, activated=False).inc()
                 return response_for_exception(request, exc)
+            else:
+                signon_oidc_callbacks.labels(
+                    issuer=name, activated=activated
+                ).inc()
 
         if not (next_url := request.session.pop("sso_callback_next_url", None)):
             next_url = getattr(
