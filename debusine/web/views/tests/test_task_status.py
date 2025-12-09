@@ -17,7 +17,7 @@ from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.status import TaskQueueSummary, WorkerSummary
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import NoopData, WorkerType
 from debusine.test.django import TestCase
 from debusine.web.views.places import IndexPlace
 from debusine.web.views.task_status import TaskStatusView
@@ -82,21 +82,17 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "amd64"},
+            task_data=NoopData(build_architecture="amd64"),
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
-            validate=False,
         )
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "i386"},
+            task_data=NoopData(build_architecture="i386"),
             status=WorkRequest.Statuses.RUNNING,
-            validate=False,
         )
         self.playground.create_worker_task(
-            task_name="noop",
-            status=WorkRequest.Statuses.PENDING,
-            validate=False,
+            task_name="noop", status=WorkRequest.Statuses.PENDING
         )
         self.playground.create_worker_task(task_name="sbuild", validate=False)
 

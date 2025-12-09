@@ -4202,22 +4202,20 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_create_child_non_workflow(self) -> None:
         """Non-WORKFLOW work requests may not have children."""
-        for method in (
-            "worker",
-            "server",
-            "internal",
-            "workflow",
-            "signing",
-            "wait",
-        ):
+        expected_message = r"Only workflows may have child work requests\."
+        for method in ("worker", "server", "internal", "workflow", "signing"):
             with self.subTest(method=method):
-                with self.assertRaisesRegex(
-                    ValueError, r"Only workflows may have child work requests\."
-                ):
+                with self.assertRaisesRegex(ValueError, expected_message):
                     factory_method = getattr(
                         self.work_request, f"create_child_{method}"
                     )
                     factory_method("noop")
+        with self.subTest(method="wait"):
+            with self.assertRaisesRegex(ValueError, expected_message):
+                self.work_request.create_child_wait(
+                    "noop",
+                    workflow_data=WorkRequestWorkflowData(needs_input=False),
+                )
 
     def test_create_child_validates_work_request(self) -> None:
         """Creating a child validates the resulting work request."""

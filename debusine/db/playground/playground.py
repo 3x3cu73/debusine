@@ -566,7 +566,6 @@ class Playground(ArtifactPlayground):
         self,
         work_request: WorkRequest,
         worker: Worker | None = None,
-        validate: bool = True,
     ) -> None:
         """
         Assign a worker to a WorkRequest.
@@ -588,14 +587,7 @@ class Playground(ArtifactPlayground):
                         " work request"
                     )
 
-        with contextlib.ExitStack() as stack:
-            if not validate:
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest.configure_for_worker"
-                    )
-                )
-            work_request.assign_worker(worker)
+        work_request.assign_worker(worker)
 
     def advance_work_request(
         self,
@@ -728,7 +720,7 @@ class Playground(ArtifactPlayground):
 
         assert not (worker and assign_new_worker)
         if worker or assign_new_worker:
-            self.assign_worker(work_request, worker, validate=validate)
+            self.assign_worker(work_request, worker)
 
         self.advance_work_request(
             work_request,
@@ -848,7 +840,6 @@ class Playground(ArtifactPlayground):
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
-        validate: bool = True,
         status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         **kwargs: Any,
     ) -> WorkRequest:
@@ -880,18 +871,7 @@ class Playground(ArtifactPlayground):
             defaults["created_by"] = self.get_default_user()
         defaults.update(kwargs)
 
-        with contextlib.ExitStack() as stack:
-            if not validate:
-                stack.enter_context(
-                    mock.patch("debusine.db.models.WorkRequest.full_clean")
-                )
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest"
-                        ".apply_task_configuration"
-                    )
-                )
-            work_request = WorkRequest.objects.create_wait(**defaults)
+        work_request = WorkRequest.objects.create_wait(**defaults)
 
         self.advance_work_request(
             work_request,

@@ -1511,8 +1511,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         work_request_amd64_1 = self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            task_data={"build_architecture": "amd64"},
-            validate=False,
+            task_data=NoopData(build_architecture="amd64"),
         )
         bootstrap_repository = SystemBootstrapRepository(
             mirror="https://deb.debian.org/debian", suite="stable"
@@ -1536,8 +1535,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.playground.create_worker_task(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            task_data={"build_architecture": "i386"},
-            validate=False,
+            task_data=NoopData(build_architecture="i386"),
         )
 
         self.playground.create_worker_task(

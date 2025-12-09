@@ -19,9 +19,12 @@ from debusine.server.status import (
     WorkerStatus,
     WorkerSummary,
 )
+from debusine.server.tasks.wait.models import ExternalDebsignData
+from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
+    NoopData,
     SystemBootstrapRepository,
     WorkerType,
 )
@@ -142,9 +145,8 @@ class WorkerStatusTests(TestCase):
         ):
             self.playground.create_worker_task(
                 task_name="noop",
-                task_data={"build_architecture": "amd64"},
+                task_data=NoopData(build_architecture="amd64"),
                 status=wr_status,
-                validate=False,
             )
 
         for wr_status in (
@@ -372,10 +374,9 @@ class WorkerStatusTests(TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "arch1"},
+            task_data=NoopData(build_architecture="arch1"),
             status=WorkRequest.Statuses.RUNNING,
             worker=worker,
-            validate=False,
         )
 
         status = WorkerStatus.get_status()
@@ -399,10 +400,9 @@ class WorkerStatusTests(TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "arch1"},
+            task_data=NoopData(build_architecture="arch1"),
             status=WorkRequest.Statuses.PENDING,
             worker=worker,
-            validate=False,
         )
 
         status = WorkerStatus.get_status()
@@ -445,9 +445,8 @@ class WorkerStatusTests(TestCase):
         """We populate external_workers_arch for all queued architectures."""
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "arch1"},
+            task_data=NoopData(build_architecture="arch1"),
             status=WorkRequest.Statuses.PENDING,
-            validate=False,
         )
         status = WorkerStatus.get_status()
         self.assertIn("arch1", status.external_workers_arch)
@@ -477,22 +476,19 @@ class WorkerStatusTests(TestCase):
         """Test the full data output of a non-trivial example state."""
         # Create three work requests of type sbuild
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "amd64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="amd64"),
             status=WorkRequest.Statuses.PENDING,
-            validate=False,
         )
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "amd64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="amd64"),
             status=WorkRequest.Statuses.PENDING,
-            validate=False,
         )
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "arm64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="arm64"),
             status=WorkRequest.Statuses.PENDING,
-            validate=False,
         )
 
         # Create three connected workers
@@ -535,18 +531,19 @@ class WorkerStatusTests(TestCase):
 
         # Create a running task
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "arm64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="arm64"),
             status=WorkRequest.Statuses.RUNNING,
             worker=worker_arm64_1,
-            validate=False,
         )
 
         # Create a running wait task
+        unsigned = self.playground.create_upload_artifacts().upload
         self.playground.create_wait_task(
             task_name="externaldebsign",
+            task_data=ExternalDebsignData(unsigned=unsigned.id),
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
             status=WorkRequest.Statuses.RUNNING,
-            validate=False,
         )
 
         actual = WorkerStatus.get_status()

@@ -30,7 +30,7 @@ from debusine.db.models import (
 )
 from debusine.server.open_metrics import DebusineCollector, ZeroGauge
 from debusine.server.signon.providers import Provider
-from debusine.tasks.models import BackendType, WorkerType
+from debusine.tasks.models import BackendType, NoopData, WorkerType
 from debusine.test.django import TestCase
 
 
@@ -328,12 +328,11 @@ class DebusineCollectorTests(TestCase):
         # Disable validation to allow setting an arbitrary task data
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={
-                "build_architecture": "amd64",
-                "backend": BackendType.UNSHARE,
-            },
+            task_data=NoopData(
+                build_architecture="amd64",
+                backend=BackendType.UNSHARE,
+            ),
             status=WorkRequest.Statuses.RUNNING,
-            validate=False,
         )
         gauge = self.collector().count_work_requests()
         self.assertEqual(gauge.name, "work_requests")

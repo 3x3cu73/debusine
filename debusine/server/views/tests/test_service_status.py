@@ -14,7 +14,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from debusine.db.models import WorkRequest
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import NoopData, WorkerType
 from debusine.test.django import TestCase
 
 
@@ -105,23 +105,20 @@ class ServiceStatusViewTests(TestCase):
         ).mark_connected()
 
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "amd64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="amd64"),
             status=WorkRequest.Statuses.PENDING,
-            validate=False,
         )
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "amd64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="amd64"),
             status=WorkRequest.Statuses.RUNNING,
             worker=worker_amd64_1,
-            validate=False,
         )
         self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"build_architecture": "arm64"},
+            task_name="noop",
+            task_data=NoopData(build_architecture="arm64"),
             status=WorkRequest.Statuses.PENDING,
-            validate=False,
         )
 
         self.assertServiceStatus(

@@ -1016,19 +1016,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         parent: Optional["WorkRequest"] = None,
         priority_base: int = 0,
-        workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        workflow_data: "WorkRequestWorkflowData",
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WAIT."""
         assert status not in (
             WorkRequest.Statuses.COMPLETED,
             WorkRequest.Statuses.ABORTED,
         )
-
-        kwargs: dict[str, Any] = {}
-        if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
-                exclude_unset=True
-            )
 
         wr = self.create(
             workspace=workspace,
@@ -1039,8 +1033,8 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             status=status,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
+            workflow_data_json=workflow_data.dict(exclude_unset=True),
             priority_base=priority_base,
-            **kwargs,
         )
         wr.full_clean()
         if status != WorkRequest.Statuses.BLOCKED:
@@ -1886,8 +1880,8 @@ class WorkRequest(models.Model):
     def create_child_wait(
         self,
         task_name: str,
+        workflow_data: "WorkRequestWorkflowData",
         task_data: BaseTaskData | None = None,
-        workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a child WAIT WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
