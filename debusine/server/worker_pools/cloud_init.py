@@ -66,6 +66,7 @@ FIREWALL = dedent(
             tcp dport ssh counter accept;
             udp dport dhcpv6-client counter accept;
             meta l4proto {icmp, icmpv6} counter accept;
+            iifname "debusinebr0" udp dport {domain, bootps} accept;
             ct state invalid,new,untracked counter drop;
         }
         chain forward {
