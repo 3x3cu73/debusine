@@ -64,7 +64,9 @@ FIREWALL = dedent(
             type filter hook input priority filter;
             iif "lo" accept;  # codespell:ignore iif
             tcp dport ssh counter accept;
+            udp dport dhcpv6-client counter accept;
             meta l4proto {icmp, icmpv6} counter accept;
+            iifname "debusinebr0" udp dport {domain, bootps} accept;
             ct state invalid,new,untracked counter drop;
         }
         chain forward {
@@ -175,6 +177,8 @@ def worker_bootstrap_cloud_init(
                 "[ -e /usr/bin/eatmydata ] "
                 "|| (apt-get update && apt-get -y install eatmydata)"
             ),
+            # Don't start the worker until we're ready
+            "systemctl mask debusine-worker.service",
         ],
         hostname=worker_name,
         write_files=[
@@ -220,6 +224,7 @@ def worker_bootstrap_cloud_init(
             "/usr/share/doc/debusine-worker/examples/configure-worker-incus.sh",
             "systemctl enable nftables.service",
             "systemctl start nftables.service",
+            "systemctl unmask debusine-worker.service",
             "systemctl restart debusine-worker.service",
         ],
     )

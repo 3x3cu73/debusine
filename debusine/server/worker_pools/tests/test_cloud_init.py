@@ -113,7 +113,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertTrue(config.package_update)
         self.assertTrue(config.package_upgrade)
         self.assertTrue(config.package_reboot_if_required)
-        self.assertEqual(len(config.bootcmd), 1)
+        self.assertEqual(len(config.bootcmd), 2)
         self.assertIn("eatmydata", config.bootcmd[0])
         self.assertEqual("worker", config.hostname)
         self.assertIn("debusine-worker", config.packages)
