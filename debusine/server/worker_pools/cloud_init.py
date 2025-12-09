@@ -64,6 +64,7 @@ FIREWALL = dedent(
             type filter hook input priority filter;
             iif "lo" accept;  # codespell:ignore iif
             tcp dport ssh counter accept;
+            udp dport dhcpv6-client counter accept;
             meta l4proto {icmp, icmpv6} counter accept;
             ct state invalid,new,untracked counter drop;
         }
