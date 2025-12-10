@@ -36,3 +36,6 @@ class DummyWorkerPool(
         worker.instance_created_at = None
         worker.worker_pool_data = None
         worker.save()
+
+    def terminate_missing(self) -> None:
+        """Terminate any missing pool workers."""

@@ -9,6 +9,7 @@
 
 """API for provisioning and managing Hetzner Cloud workers."""
 
+import logging
 from functools import lru_cache
 from typing import Any, TYPE_CHECKING
 
@@ -37,6 +38,8 @@ from debusine.server.worker_pools.models import (
 
 if TYPE_CHECKING:
     from debusine.db.models import Worker
+
+log = logging.getLogger(__name__)
 
 
 class HetznerCloudWorkerPool(
@@ -74,6 +77,40 @@ class HetznerCloudWorkerPool(
         worker.worker_pool_data = {}
         worker.instance_created_at = None
         worker.save()
+
+    def terminate_missing(self) -> None:
+        """Terminate any missing pool workers."""
+        instance_ids: dict[int, int] = {
+            instance_id: worker_id
+            for (
+                worker_id,
+                instance_id,
+            ) in self.worker_pool.worker_set.values_list(
+                "id", "worker_pool_data__instance-id"
+            )
+        }
+        if not instance_ids:
+            return
+
+        for server in self.client.servers.get_all():
+            if server.status in (
+                "running",
+                "initializing",
+                "starting",
+                "migrating",
+                "rebuilding",
+            ):
+                assert server.id
+                instance_ids.pop(server.id, None)
+
+        for instance_id, worker_id in instance_ids.items():
+            worker = self.worker_pool.worker_set.get(id=worker_id)
+            log.warning(
+                "Worker %s (server %s) has gone missing. Terminating.",
+                worker.name,
+                instance_id,
+            )
+            self.terminate_worker(worker)
 
     def _make_client(
         self, provider_account_data: HetznerProviderAccountData

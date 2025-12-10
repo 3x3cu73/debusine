@@ -10,7 +10,7 @@
 """Tests for Hetzner Cloud workers."""
 
 import json
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import responses
 from hcloud import APIException
@@ -289,3 +289,51 @@ class TestHetznerCloudWorkerPool(TestCase):
         )
         self.assertIsNone(worker.instance_created_at)
         self.assertEqual(worker.worker_pool_data, {})
+
+    @responses.activate
+    def test_terminate_missing(self) -> None:
+        worker_pool = self.get_worker_pool()
+        for instance_id in (11, 12, 13):
+            worker = self.playground.create_worker(
+                worker_pool=worker_pool.worker_pool
+            )
+            worker.worker_pool_data = {"instance-id": instance_id}
+            worker.save()
+
+        responses.add(
+            responses.GET,
+            "https://api.hetzner.cloud/v1/servers",
+            json={
+                "servers": [
+                    {
+                        "id": 11,
+                        "status": "running",
+                    },
+                    {
+                        "id": 12,
+                        "status": "off",
+                    },
+                ]
+            },
+        )
+        with (
+            patch.object(
+                worker_pool, "_terminate_existing_instances"
+            ) as terminate_existing_instances,
+        ):
+            worker_pool.terminate_missing()
+
+        self.assertEqual(terminate_existing_instances.call_count, 2)
+        terminate_existing_instances.assert_has_calls(
+            [
+                call({"instance-id": 12}),
+                call({"instance-id": 13}),
+            ],
+            any_order=True,
+        )
+
+    @responses.activate
+    def test_terminate_missing_empty(self) -> None:
+        worker_pool = self.get_worker_pool()
+        worker_pool.terminate_missing()
+        self.assertEqual(len(responses.calls), 0)

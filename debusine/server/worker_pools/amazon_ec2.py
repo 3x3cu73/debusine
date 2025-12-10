@@ -126,6 +126,38 @@ class AWSEC2WorkerPool(
         worker.instance_created_at = None
         worker.save()
 
+    def terminate_missing(self) -> None:
+        """Terminate any missing pool workers."""
+        instance_ids: dict[str, int] = {
+            instance_id: worker_id
+            for (
+                worker_id,
+                instance_id,
+            ) in self.worker_pool.worker_set.values_list(
+                "id", "worker_pool_data__instance-id"
+            )
+        }
+        if not instance_ids:
+            return
+
+        paginator = self.client.get_paginator("describe_instances")
+        for page in paginator.paginate(
+            InstanceIds=list(sorted(instance_ids.keys()))
+        ):
+            for reservation in page["Reservations"]:
+                for instance in reservation["Instances"]:
+                    if instance["State"]["Name"] in ("pending", "running"):
+                        instance_ids.pop(instance["InstanceId"], None)
+
+        for instance_id, worker_id in instance_ids.items():
+            worker = self.worker_pool.worker_set.get(id=worker_id)
+            log.warning(
+                "Worker %s (instance %s) has gone missing. Terminating.",
+                worker.name,
+                instance_id,
+            )
+            self.terminate_worker(worker)
+
     def _make_client(
         self, provider_account_data: AWSProviderAccountData
     ) -> "EC2Client":
