@@ -416,6 +416,12 @@ def create_new_workers() -> None:
         allocator.process_scope(scope)
 
 
+def scrub_workers() -> None:
+    """Scrub all WorkerPools."""
+    for pool in WorkerPool.objects.all():
+        pool.provider_interface.terminate_missing()
+
+
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
 @shared_task()  # type: ignore[misc]
@@ -441,3 +447,17 @@ def provision() -> None:
         return
 
     create_new_workers()
+
+
+# mypy complains that celery.shared_task is untyped, which is true, but we
+# can't fix that here.
+@shared_task()  # type: ignore[misc]
+@transaction.atomic
+def scrub() -> None:
+    """
+    Scan the worker pool for failed workers and clean them up.
+
+    We expect some number of workers to die, especially if we're using cheap
+    "spot-priced" instances. Handle their death.
+    """
+    scrub_workers()
