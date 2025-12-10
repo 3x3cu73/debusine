@@ -10,13 +10,20 @@
 """Tests for the management command create_work_request."""
 
 import io
+from typing import Any
 
 import yaml
 from django.conf import settings
 from django.core.management import CommandError
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest, default_workspace, system_user
+from debusine.db.models import (
+    User,
+    WorkRequest,
+    Workspace,
+    default_workspace,
+    system_user,
+)
 from debusine.django.management.tests import call_command
 from debusine.tasks.models import ActionSendNotification, EventReactions
 from debusine.test.django import TestCase
@@ -24,6 +31,24 @@ from debusine.test.django import TestCase
 
 class CreateWorkRequestCommandTests(TestCase):
     """Tests for the create_work_request command."""
+
+    def assert_work_request(
+        self,
+        work_request: WorkRequest,
+        *,
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        task_data: dict[str, Any] | None = None,
+        event_reactions: EventReactions | None = None,
+    ) -> None:
+        self.assertEqual(
+            work_request.workspace, workspace or default_workspace()
+        )
+        self.assertEqual(work_request.created_by, created_by or system_user())
+        self.assertEqual(work_request.task_data, task_data or {})
+        self.assertEqual(
+            work_request.event_reactions, event_reactions or EventReactions()
+        )
 
     def test_data_from_file(self) -> None:
         """`create_work_request` accepts data from a file."""
@@ -42,10 +67,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, system_user())
-        self.assertEqual(work_request.task_data, data)
-        self.assertEqual(work_request.event_reactions, EventReactions())
+        self.assert_work_request(work_request, task_data=data)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -65,10 +87,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, system_user())
-        self.assertEqual(work_request.task_data, data)
-        self.assertEqual(work_request.event_reactions, EventReactions())
+        self.assert_work_request(work_request, task_data=data)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -96,12 +115,12 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, system_user())
-        self.assertEqual(work_request.task_data, data)
-        self.assertEqual(
-            work_request.event_reactions,
-            EventReactions(on_success=[ActionSendNotification(channel="foo")]),
+        self.assert_work_request(
+            work_request,
+            task_data=data,
+            event_reactions=EventReactions(
+                on_success=[ActionSendNotification(channel="foo")]
+            ),
         )
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
@@ -121,10 +140,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
-        self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, system_user())
-        self.assertEqual(work_request.task_data, data)
-        self.assertEqual(work_request.event_reactions, EventReactions())
+        self.assert_work_request(work_request, task_data=data)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -171,10 +187,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.SIGNING, task_name="generatekey"
         )
-        self.assertEqual(work_request.workspace, default_workspace())
-        self.assertEqual(work_request.created_by, system_user())
-        self.assertEqual(work_request.task_data, data)
-        self.assertEqual(work_request.event_reactions, EventReactions())
+        self.assert_work_request(work_request, task_data=data)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -239,7 +252,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.task_data, {})
+        self.assert_work_request(work_request, task_data={})
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -249,19 +262,20 @@ class CreateWorkRequestCommandTests(TestCase):
     def test_different_created_by(self) -> None:
         """`create_work_request` can use a different created-by user."""
         user = self.playground.get_default_user()
+        data = {"result": True}
         stdout, stderr, exit_code = call_command(
             "create_work_request",
             "worker",
             "noop",
             "--created-by",
             user.username,
-            stdin=io.StringIO(yaml.safe_dump({"result": True})),
+            stdin=io.StringIO(yaml.safe_dump(data)),
         )
 
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.created_by, user)
+        self.assert_work_request(work_request, created_by=user, task_data=data)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -284,7 +298,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.workspace, workspace)
+        self.assert_work_request(work_request, workspace=workspace)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
@@ -310,7 +324,7 @@ class CreateWorkRequestCommandTests(TestCase):
         work_request = WorkRequest.objects.get(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
-        self.assertEqual(work_request.workspace, workspace)
+        self.assert_work_request(work_request, workspace=workspace)
 
         expected = yaml.safe_dump({"work_request_id": work_request.id})
         self.assertEqual(stdout, f"---\n{expected}\n")
