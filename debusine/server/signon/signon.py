@@ -213,8 +213,15 @@ class Signon:
         identity.save()
         log.info("%s: bound to identity %s", user, identity)
 
-    def activate_identity(self, identity: Identity, *options: str) -> None:
-        """Activate the given identity and update authentication accordingly."""
+    def activate_identity(self, identity: Identity, *options: str) -> bool:
+        """
+        Activate the given identity and update authentication accordingly.
+
+        :return: True if activation succeeded; False if it failed but the
+          calling view can reasonably continue without logging in.
+        :raises PermissionDenied: if the user bound to the identity is not
+          allowed to log in.
+        """
         if self.request.user.is_authenticated:
             if "bind" not in options:
                 raise PermissionDenied("user is already logged in")
@@ -232,6 +239,7 @@ class Signon:
             self.identity_login_bound_user(identity)
 
         self.request.session[f"signon_identity_{identity.issuer}"] = identity.pk
+        return identity.user is not None
 
     def _remove_invalid_signon_user(self) -> None:
         """
