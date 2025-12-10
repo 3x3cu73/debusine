@@ -1641,8 +1641,8 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         # The work request got created
         work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
-        # and has the user assigned
         self.assertEqual(work_request.created_by, self.scenario.user)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
 
         # the browser got redirected to the work_requests:detail
         self.assertRedirects(response, work_request.get_absolute_url())

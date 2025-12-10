@@ -45,6 +45,7 @@ class CreateWorkRequestCommandTests(TestCase):
             work_request.workspace, workspace or default_workspace()
         )
         self.assertEqual(work_request.created_by, created_by or system_user())
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(work_request.task_data, task_data or {})
         self.assertEqual(
             work_request.event_reactions, event_reactions or EventReactions()

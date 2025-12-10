@@ -593,6 +593,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         # Response contains fields that were posted
         self.assertDictContainsAll(response.json(), work_request_serialized)
 
+        # The new work request is pending
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+
         # A scheduler run was requested via Celery
         mock_schedule_task_delay.assert_called_once()
 

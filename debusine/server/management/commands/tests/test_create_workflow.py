@@ -67,6 +67,7 @@ class CreateWorkflowCommandTests(TestCase):
     ) -> None:
         self.assertEqual(workflow.workspace, workspace or default_workspace())
         self.assertEqual(workflow.created_by, created_by or system_user())
+        self.assertEqual(workflow.status, WorkRequest.Statuses.PENDING)
         assert workflow.workflow_template is not None
         self.assertEqual(
             workflow.task_data,
