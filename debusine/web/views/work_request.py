@@ -565,6 +565,7 @@ class WorkRequestCreateView(
             form.add_error("task_data", f"Invalid task data: {exc}")
             return self.form_invalid(form)
 
+        self.object.mark_pending()
         return super().form_valid(form)
 
 

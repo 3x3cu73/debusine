@@ -48,9 +48,11 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.auth import Identity
+from debusine.server.workflows.models import SbuildWorkflowData
 from debusine.tasks import DebDiff
 from debusine.tasks.models import (
     BackendType,
+    SbuildInput,
     WorkerType,
 )
 
@@ -710,19 +712,16 @@ class UIPlayground(PackageBuildLog, DefaultContext):
         source: Artifact,
     ) -> WorkRequest:
         """Simulate a sbuild workflow."""
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data={
-                "input": {
-                    "source_artifact": source.pk,
-                },
-                "backend": BackendType.UNSHARE,
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all", "amd64", "s390x"],
-            },
+        workflow = self.playground.create_workflow(
+            template,
+            task_data=SbuildWorkflowData(
+                input=SbuildInput(source_artifact=source.pk),
+                backend=BackendType.UNSHARE,
+                target_distribution="debian:bookworm",
+                architectures=["all", "amd64", "s390x"],
+            ),
+            mark_running=True,
         )
-        workflow.mark_running()
-        workflow.save()
 
         # A successful build
         self.playground.simulate_package_build(

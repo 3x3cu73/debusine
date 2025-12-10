@@ -771,7 +771,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         workspace: Workspace,
         created_by: "User",
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         started_at: dt.datetime | None = None,
         parent: Optional["WorkRequest"] = None,
         unblock_strategy: str = _UnblockStrategy.DEPS,
@@ -781,11 +780,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WORKER."""
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
-
         if isinstance(task_data, BaseTaskData):
             task_data = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
@@ -810,7 +804,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_data=task_data,
             created_by=created_by,
             started_at=started_at,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
             unblock_strategy=unblock_strategy,
@@ -832,17 +826,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         workspace: Workspace,
         created_by: "User",
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         parent: Optional["WorkRequest"] = None,
         priority_base: int = 0,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=SERVER."""
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
-
         if isinstance(task_data, BaseTaskData):
             task_data = model_to_json_serializable_dict(
                 task_data, exclude_unset=True
@@ -862,17 +850,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name=task_name,
             task_data=task_data,
             created_by=created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
             priority_base=priority_base,
             **kwargs,
         )
         wr.full_clean()
-        if status != WorkRequest.Statuses.BLOCKED:
-            wr.apply_task_configuration()
-            wr.save()
-
         return wr
 
     @staticmethod
@@ -926,17 +910,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         workspace: Workspace,
         created_by: "User",
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         parent: Optional["WorkRequest"] = None,
         priority_base: int = 0,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=SIGNING."""
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
-
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
             kwargs["workflow_data_json"] = workflow_data.dict(
@@ -949,17 +927,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name=task_name,
             task_data=self._serialize_task_data(task_data),
             created_by=created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
             priority_base=priority_base,
             **kwargs,
         )
         wr.full_clean()
-        if status != WorkRequest.Statuses.BLOCKED:
-            wr.apply_task_configuration()
-            wr.save()
-
         return wr
 
     def create_internal(
@@ -969,17 +943,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         workspace: Workspace,
         created_by: "User",
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         parent: Optional["WorkRequest"] = None,
         priority_base: int = 0,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
         """Create a WorkRequest with type=INTERNAL."""
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
-
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
             kwargs["workflow_data_json"] = workflow_data.dict(
@@ -991,19 +959,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name=task_name,
             task_data=self._serialize_task_data(task_data),
             created_by=created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
             priority_base=priority_base,
             **kwargs,
         )
         wr.full_clean()
-
-        # FIXME: Configuring internal tasks leads to an error:
-        # "Internal tasks other than workflow callbacks cannot be instantiated"
-        # Is there a use case to configure workflow callbacks, or should
-        # configuration be skipped for internal tasks?
-
         return wr
 
     def create_wait(
@@ -1013,34 +975,24 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         task_data: BaseTaskData | dict[str, Any] | None = None,
         workspace: Workspace,
         created_by: "User",
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
         parent: Optional["WorkRequest"] = None,
         priority_base: int = 0,
         workflow_data: "WorkRequestWorkflowData",
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WAIT."""
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
-
         wr = self.create(
             workspace=workspace,
             task_type=TaskTypes.WAIT,
             task_name=task_name,
             task_data=self._serialize_task_data(task_data),
             created_by=created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
             workflow_data_json=workflow_data.dict(exclude_unset=True),
             priority_base=priority_base,
         )
         wr.full_clean()
-        if status != WorkRequest.Statuses.BLOCKED:
-            wr.apply_task_configuration()
-            wr.save()
-
         return wr
 
     def create_workflow_callback(
@@ -1049,7 +1001,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         parent: "WorkRequest",
         step: str,
         display_name: str | None = None,
-        status: _WorkRequestStatuses | None = None,
         visible: bool = True,
     ) -> "WorkRequest":
         """
@@ -1067,7 +1018,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
-            status=status or WorkRequest.Statuses.PENDING,
             task_name="workflow",
             priority_base=parent.priority_effective,
             workflow_data=WorkRequestWorkflowData(
@@ -1081,7 +1031,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         template: WorkflowTemplate,
         data: BaseTaskData | dict[str, Any] | None = None,
         parent: Optional["WorkRequest"] = None,
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
@@ -1090,11 +1039,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         enforce(template.can_run)
         created_by = context.require_user()
         assert created_by.is_authenticated
-
-        assert status not in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        )
 
         # Merge user provided data into template data
         task_data = template.static_parameters
@@ -1112,7 +1056,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 workflow_template_name=template.name
             ).dict(exclude_unset=True),
             created_by=created_by,
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
             task_type=TaskTypes.WORKFLOW,
             task_name=template.task_name,
             task_data=task_data,
@@ -1135,8 +1079,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         work_request.full_clean()
         work_request._validate_workflow()
-        if work_request.status != WorkRequest.Statuses.BLOCKED:
-            work_request.apply_task_configuration()
         work_request.save()
 
         return work_request
@@ -1147,7 +1089,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         parent: "WorkRequest",
         step: str,
         display_name: str | None = None,
-        status: _WorkRequestStatuses = _WorkRequestStatuses.PENDING,
     ) -> "WorkRequest":
         """
         Create a synchronization point WorkRequest.
@@ -1162,7 +1103,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workspace=parent.workspace,
             parent=parent,
             created_by=parent.created_by,
-            status=status,
             task_name="synchronization_point",
             priority_base=parent.priority_effective,
             workflow_data=WorkRequestWorkflowData(
@@ -1276,7 +1216,7 @@ class WorkRequest(models.Model):
     status = models.CharField(
         max_length=9,
         choices=Statuses.choices,
-        default=Statuses.PENDING,
+        default=Statuses.BLOCKED,
         editable=False,
     )
     # workflow_runtime_status was introduced to support UI changes and
@@ -1750,7 +1690,6 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective + relative_priority,
@@ -1777,7 +1716,6 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective,
@@ -1803,7 +1741,6 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(None),
             priority_base=self.priority_effective + relative_priority,
@@ -1864,7 +1801,6 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective,
@@ -1890,7 +1826,6 @@ class WorkRequest(models.Model):
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.BLOCKED,
             task_name=task_name,
             task_data=self._child_task_data(task_data),
             workflow_data=workflow_data,
@@ -2845,7 +2780,7 @@ class WorkRequest(models.Model):
 
         if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
             # WORKER tasks require a worker to configure
-            # INTERNAL tasks configuration needs are currently unclear
+            # INTERNAL tasks do not support configuration
             self.apply_task_configuration()
 
         self.save()

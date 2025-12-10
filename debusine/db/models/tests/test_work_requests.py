@@ -579,7 +579,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
@@ -598,10 +598,7 @@ class WorkRequestManagerTests(TestCase):
 
         parent = self.playground.create_workflow("noop", workspace=workspace)
         wr = WorkRequest.objects.create_synchronization_point(
-            parent=parent,
-            step="test",
-            display_name="Test",
-            status=WorkRequest.Statuses.PENDING,
+            parent=parent, step="test", display_name="Test"
         )
         self.assertEqual(wr.workspace, workspace)
         self.assertEqual(wr.parent, parent)
@@ -610,7 +607,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
@@ -640,7 +637,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
@@ -662,10 +659,7 @@ class WorkRequestManagerTests(TestCase):
         parent.priority_adjustment = 10
         parent.save()
         wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent,
-            status=WorkRequest.Statuses.PENDING,
-            step="test1",
-            display_name="Test One",
+            parent=parent, step="test1", display_name="Test One"
         )
         self.assertEqual(wr.workspace, workspace)
         self.assertEqual(wr.parent, parent)
@@ -674,7 +668,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
         self.assertIsNone(wr.worker)
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
@@ -2610,10 +2604,7 @@ class WorkRequestTests(TestCase):
     def test_get_label_for_internal_task(self) -> None:
         """Test getting label for an internal task."""
         wr = WorkRequest.objects.create_synchronization_point(
-            parent=self.workflow,
-            step="test",
-            display_name="Test",
-            status=WorkRequest.Statuses.BLOCKED,
+            parent=self.workflow, step="test", display_name="Test"
         )
         self.assertEqual(wr.get_label(), "synchronization_point")
 
@@ -6179,25 +6170,6 @@ class TaskConfigurationTests(TestCase):
 
     scenario = scenarios.DefaultContext()
 
-    def test_worker_create(self) -> None:
-        for status in (
-            WorkRequest.Statuses.PENDING,
-            WorkRequest.Statuses.RUNNING,
-            WorkRequest.Statuses.BLOCKED,
-        ):
-            with self.subTest(status=str(status)):
-                wr = self.playground.create_worker_task(status=status)
-                self.assertIsNone(wr.configured_task_data)
-        for status in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        ):
-            with (
-                self.subTest(status=str(status)),
-                self.assertRaises(AssertionError),
-            ):
-                self.playground.create_worker_task(status=status)
-
     def test_worker_unblock_leaves_unconfigured(self) -> None:
         """New worker tasks are not configured on unblock."""
         wr = self.playground.create_worker_task()
@@ -6220,38 +6192,6 @@ class TaskConfigurationTests(TestCase):
         wr = workflow.create_child_worker("noop")
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertIsNone(wr.configured_task_data)
-
-    def test_server_create(self) -> None:
-        for status, expected_configured in (
-            (WorkRequest.Statuses.PENDING, True),
-            (WorkRequest.Statuses.RUNNING, True),
-            (WorkRequest.Statuses.BLOCKED, False),
-        ):
-            with self.subTest(status=str(status)):
-                wr = WorkRequest.objects.create_server(
-                    task_name="servernoop",
-                    workspace=self.playground.get_default_workspace(),
-                    created_by=self.playground.get_default_user(),
-                    status=status,
-                )
-                if expected_configured:
-                    self.assertIsNotNone(wr.configured_task_data)
-                else:
-                    self.assertIsNone(wr.configured_task_data)
-        for status in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        ):
-            with (
-                self.subTest(status=str(status)),
-                self.assertRaises(AssertionError),
-            ):
-                WorkRequest.objects.create_server(
-                    task_name="servernoop",
-                    workspace=self.playground.get_default_workspace(),
-                    created_by=self.playground.get_default_user(),
-                    status=status,
-                )
 
     def test_server_unblock_configures(self) -> None:
         wr = self.playground.create_server_task()
@@ -6278,35 +6218,6 @@ class TaskConfigurationTests(TestCase):
         wr = workflow.create_child_server("servernoop")
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertIsNone(wr.configured_task_data)
-
-    def test_internal_create(self) -> None:
-        for status in (
-            WorkRequest.Statuses.PENDING,
-            WorkRequest.Statuses.RUNNING,
-            WorkRequest.Statuses.BLOCKED,
-        ):
-            with self.subTest(status=str(status)):
-                wr = WorkRequest.objects.create_internal(
-                    task_name="workflow",
-                    workspace=self.playground.get_default_workspace(),
-                    created_by=self.playground.get_default_user(),
-                    status=status,
-                )
-                self.assertIsNone(wr.configured_task_data)
-        for status in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        ):
-            with (
-                self.subTest(status=str(status)),
-                self.assertRaises(AssertionError),
-            ):
-                WorkRequest.objects.create_internal(
-                    task_name="workflow",
-                    workspace=self.playground.get_default_workspace(),
-                    created_by=self.playground.get_default_user(),
-                    status=status,
-                )
 
     def test_internal_unblock_leaves_unconfigured(self) -> None:
         """Internal tasks are not configured on unblock."""
@@ -6359,29 +6270,8 @@ class TaskConfigurationTests(TestCase):
         self.scenario.set_current()
         template = self.playground.create_workflow_template("test", "noop")
         wr = WorkRequest.objects.create_workflow(template=template, data={})
-        self.assertIsNotNone(wr.configured_task_data)
-
-    def test_signing_create(self) -> None:
-        for status, expected_configured in (
-            (WorkRequest.Statuses.PENDING, True),
-            (WorkRequest.Statuses.RUNNING, True),
-            (WorkRequest.Statuses.BLOCKED, False),
-        ):
-            with self.subTest(status=str(status)):
-                wr = self.playground.create_signing_task(status=status)
-                if expected_configured:
-                    self.assertIsNotNone(wr.configured_task_data)
-                else:
-                    self.assertIsNone(wr.configured_task_data)
-        for status in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        ):
-            with (
-                self.subTest(status=str(status)),
-                self.assertRaises(AssertionError),
-            ):
-                self.playground.create_signing_task(status=status)
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+        self.assertIsNone(wr.configured_task_data)
 
     def test_signing_unblock_configures(self) -> None:
         wr = self.playground.create_signing_task()
@@ -6408,39 +6298,6 @@ class TaskConfigurationTests(TestCase):
         wr = workflow.create_child_signing("noop")
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertIsNone(wr.configured_task_data)
-
-    def test_wait_create(self) -> None:
-        package = self.playground.create_upload_artifacts().upload
-        for status, expected_configured in (
-            (WorkRequest.Statuses.PENDING, True),
-            (WorkRequest.Statuses.RUNNING, True),
-            (WorkRequest.Statuses.BLOCKED, False),
-        ):
-            with self.subTest(status=str(status)):
-                wr = self.playground.create_wait_task(
-                    task_name="externaldebsign",
-                    task_data=ExternalDebsignData(unsigned=package.pk),
-                    workflow_data=WorkRequestWorkflowData(needs_input=True),
-                    status=status,
-                )
-                if expected_configured:
-                    self.assertIsNotNone(wr.configured_task_data)
-                else:
-                    self.assertIsNone(wr.configured_task_data)
-        for status in (
-            WorkRequest.Statuses.COMPLETED,
-            WorkRequest.Statuses.ABORTED,
-        ):
-            with (
-                self.subTest(status=str(status)),
-                self.assertRaises(AssertionError),
-            ):
-                self.playground.create_wait_task(
-                    task_name="externaldebsign",
-                    task_data=ExternalDebsignData(unsigned=package.pk),
-                    workflow_data=WorkRequestWorkflowData(needs_input=True),
-                    status=status,
-                )
 
     def test_wait_unblock_configures(self) -> None:
         package = self.playground.create_upload_artifacts().upload

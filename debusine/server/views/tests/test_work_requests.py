@@ -1740,9 +1740,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.workflow = cls.playground.create_workflow(mark_running=True)
 
         cls.work_request = WorkRequest.objects.create_synchronization_point(
-            parent=cls.workflow,
-            step="test",
-            status=WorkRequest.Statuses.BLOCKED,
+            parent=cls.workflow, step="test"
         )
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()

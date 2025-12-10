@@ -48,6 +48,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback_test",
@@ -69,6 +70,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback_test",
@@ -90,6 +92,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
         expected_message = (
             "Orchestrator failed: Unhandled workflow callback step: test"
         )
@@ -151,6 +154,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
 
         with mock.patch.object(ExampleWorkflow, "callback") as mock_callback:
             self.assertTrue(orchestrate_workflow(wr))
@@ -185,6 +189,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
 
         with (
             mock.patch.object(
@@ -239,6 +244,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
         expected_message = "Failed to configure: 1 validation error"
 
         with (
@@ -272,6 +278,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
         expected_message = (
             f"Failed to compute dynamic data for Workflow/noop ({parent.id}): "
             f"Boom"
@@ -316,6 +323,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
         expected_message = "Orchestrator failed: Boom"
 
         with (
@@ -353,6 +361,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
         expected_message = "Orchestrator failed: AssertionError()"
 
         with (
