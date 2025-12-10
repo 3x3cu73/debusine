@@ -24,7 +24,7 @@ else
     if ! id -Gn debusine-worker | grep -qFw incus-admin; then
         echo "Adding debusine-worker to incus-admin..."
         usermod --append --groups incus-admin debusine-worker
-        systemctl restart debusine-worker.service
+        systemctl restart debusine-worker.service || true
     fi
 fi
 
