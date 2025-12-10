@@ -761,6 +761,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                     display_name=f"Lintian {i + 1}",
                     step=f"lintian{i + 1}",
                 ),
+                mark_pending=True,
             )
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
@@ -926,7 +927,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_name="externaldebsign",
             task_data=ExternalDebsignData(unsigned=self.source.pk),
             created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
+            mark_running=True,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
@@ -971,7 +972,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         work_request = self.playground.create_wait_task(
             task_name="externaldebsign",
             task_data=ExternalDebsignData(unsigned=self.source.pk),
-            status=WorkRequest.Statuses.RUNNING,
+            mark_running=True,
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
         other_user = get_user_model().objects.create_user(
@@ -1400,12 +1401,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         """Test get_queryset() with status=XX returns expected WorkRequests."""
         work_requests = {
             "pending": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.PENDING,
-                task_name="noop",
+                task_name="noop", mark_pending=True
             ),
             "running": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.RUNNING,
-                task_name="noop",
+                task_name="noop", mark_running=True
             ),
             "completed": self.playground.create_worker_task(
                 task_name="noop", result=WorkRequest.Results.SUCCESS
@@ -1413,10 +1412,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             "aborted": self.playground.create_worker_task(
                 task_name="noop", mark_aborted=True
             ),
-            "blocked": self.playground.create_worker_task(
-                status=WorkRequest.Statuses.BLOCKED,
-                task_name="noop",
-            ),
+            "blocked": self.playground.create_worker_task(task_name="noop"),
         }
 
         for work_request_status, work_request in work_requests.items():
@@ -1441,8 +1437,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         It also adds a Message to the page.
         """
         work_request = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="noop",
+            task_name="noop", mark_pending=True
         )
 
         response = self.client.get(
@@ -1474,8 +1469,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_get_queryset_filter_by_architecture_wrong_status(self) -> None:
         """Test get_queryset() filters by architecture only for pending."""
         work_request = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.RUNNING,
-            task_name="noop",
+            task_name="noop", mark_running=True
         )
 
         response = self.client.get(
@@ -1509,16 +1503,15 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         """Test filtering by architecture."""
         # Create two amd64 work requests
         work_request_amd64_1 = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
             task_name="noop",
-            task_data={"build_architecture": "amd64"},
-            validate=False,
+            task_data=NoopData(build_architecture="amd64"),
         )
         bootstrap_repository = SystemBootstrapRepository(
             mirror="https://deb.debian.org/debian", suite="stable"
         )
         work_request_amd64_2 = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
             task_name="mmdebstrap",
             task_data=MmDebstrapData(
                 bootstrap_options=MmDebstrapBootstrapOptions(
@@ -1534,14 +1527,13 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         # Create two i386 work requests
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
             task_name="noop",
-            task_data={"build_architecture": "i386"},
-            validate=False,
+            task_data=NoopData(build_architecture="i386"),
         )
 
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
             task_name="mmdebstrap",
             task_data=MmDebstrapData(
                 bootstrap_options=MmDebstrapBootstrapOptions(
@@ -1554,9 +1546,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         # Create a work request for which "WorkRequest.get_task()" raise
         # TaskConfigError.
         self.playground.create_worker_task(
-            status=WorkRequest.Statuses.PENDING,
-            task_name="sbuild",
-            validate=False,
+            mark_pending=True, task_name="sbuild", validate=False
         )
 
         response = self.client.get(

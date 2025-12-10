@@ -511,7 +511,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             worker=cls.worker,
             task_name='sbuild',
             task_data=task_data,
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
         )
 
     def test_check_permissions(self) -> None:
@@ -627,7 +627,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             worker=another_worker,
             task_name='sbuild',
             task_data=task_data,
-            status=WorkRequest.Statuses.PENDING,
+            mark_pending=True,
         )
 
         response = self.client.put(

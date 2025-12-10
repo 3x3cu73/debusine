@@ -134,8 +134,8 @@ class NotifyWorkRequestCompletedTests(TestCase):
         event_reactions = EventReactions()
         setattr(event_reactions, event_name, [action])
 
-        work_request: WorkRequest = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
+        work_request = self.playground.create_worker_task(
+            mark_running=True, event_reactions=event_reactions
         )
 
         if expected_to is None:
@@ -256,10 +256,9 @@ class NotifyWorkRequestCompletedTests(TestCase):
             WorkRequest.Results.SUCCESS,
             WorkRequest.Results.FAILURE,
         ):
-            work_request: WorkRequest = self.playground.create_worker_task(
-                status=WorkRequest.Statuses.RUNNING,
+            work_request = self.playground.create_worker_task(
+                mark_running=True, event_reactions=EventReactions()
             )
-            work_request.event_reactions = EventReactions()
             with mock.patch(
                 'debusine.db.models.WorkRequest'
                 '.process_update_collection_with_artifacts'
@@ -280,8 +279,8 @@ class NotifyWorkRequestCompletedTests(TestCase):
                 )
             ]
         )
-        work_request: WorkRequest = self.playground.create_worker_task(
-            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
+        work_request = self.playground.create_worker_task(
+            mark_running=True, event_reactions=event_reactions
         )
 
         expected_log = (

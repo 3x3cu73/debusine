@@ -731,7 +731,7 @@ class OutputData(BaseTaskDataModel):
         return merged
 
 
-class NoopData(BaseTaskData):
+class NoopData(BaseTaskDataWithExecutor):
     """In memory task data for the Noop task."""
 
     result: bool = True

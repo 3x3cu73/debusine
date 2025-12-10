@@ -17,7 +17,7 @@ from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.status import TaskQueueSummary, WorkerSummary
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import NoopData, WorkerType
 from debusine.test.django import TestCase
 from debusine.web.views.places import IndexPlace
 from debusine.web.views.task_status import TaskStatusView
@@ -82,23 +82,21 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "amd64"},
-            status=WorkRequest.Statuses.PENDING,
+            task_data=NoopData(build_architecture="amd64"),
+            mark_pending=True,
             worker=worker,
-            validate=False,
         )
-        self.playground.create_worker_task(
+        # Create a task that is (oddly) running without an assigned worker.
+        unassigned_wr = self.playground.create_worker_task(
             task_name="noop",
-            task_data={"build_architecture": "i386"},
-            status=WorkRequest.Statuses.RUNNING,
-            validate=False,
+            task_data=NoopData(build_architecture="i386"),
         )
+        unassigned_wr.status = WorkRequest.Statuses.RUNNING
+        unassigned_wr.save()
+        self.playground.create_worker_task(task_name="noop", mark_pending=True)
         self.playground.create_worker_task(
-            task_name="noop",
-            status=WorkRequest.Statuses.PENDING,
-            validate=False,
+            task_name="sbuild", mark_pending=True, validate=False
         )
-        self.playground.create_worker_task(task_name="sbuild", validate=False)
 
         response = self.client.get(reverse("task-status"))
         tree = self.assertResponseHTML(response)

@@ -1187,7 +1187,7 @@ class LintianWorkflowTests(
                     )[0]
                 )
             self.playground.advance_work_request(
-                lintian, mark_pending=True, result=WorkRequest.Results.SUCCESS
+                lintian, result=WorkRequest.Results.SUCCESS
             )
 
         for architecture, result in results.items():

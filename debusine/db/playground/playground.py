@@ -566,7 +566,6 @@ class Playground(ArtifactPlayground):
         self,
         work_request: WorkRequest,
         worker: Worker | None = None,
-        validate: bool = True,
     ) -> None:
         """
         Assign a worker to a WorkRequest.
@@ -588,14 +587,7 @@ class Playground(ArtifactPlayground):
                         " work request"
                     )
 
-        with contextlib.ExitStack() as stack:
-            if not validate:
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest.configure_for_worker"
-                    )
-                )
-            work_request.assign_worker(worker)
+        work_request.assign_worker(worker)
 
     def advance_work_request(
         self,
@@ -614,11 +606,12 @@ class Playground(ArtifactPlayground):
         :param mark_aborted: if True call mark_aborted() method
         :param result: if not None call mark_completed(result)
         """
-        if mark_pending:
+        if mark_pending or (
+            work_request.status == WorkRequest.Statuses.BLOCKED
+            and (mark_running or result is not None)
+        ):
             work_request.mark_pending()
         if mark_running:
-            if work_request.status == WorkRequest.Statuses.BLOCKED:
-                work_request.mark_pending()
             if (
                 work_request.task_type
                 in (TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING)
@@ -650,7 +643,6 @@ class Playground(ArtifactPlayground):
         completed_at: dt.datetime | None = None,
         validate: bool = True,
         worker: Worker | None = None,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -668,15 +660,6 @@ class Playground(ArtifactPlayground):
         :param kwargs: use them when creating the WorkRequest model
         """
         assert "task_type" not in kwargs
-        match status:
-            case WorkRequest.Statuses.ABORTED:
-                raise AssertionError(
-                    "use mark_aborted instead of status=ABORTED"
-                )
-            case WorkRequest.Statuses.COMPLETED:
-                raise AssertionError(
-                    "use mark_completed instead of status=COMPLETED"
-                )
 
         # FileStore and Workspace are usually created by the migrations
         # When using a TransactionTestCase with async methods
@@ -691,7 +674,7 @@ class Playground(ArtifactPlayground):
             "task_name": task_name,
             "workspace": workspace,
             "task_data": task_data,
-            "status": status,
+            "status": WorkRequest.Statuses.BLOCKED,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
@@ -727,7 +710,7 @@ class Playground(ArtifactPlayground):
 
         assert not (worker and assign_new_worker)
         if worker or assign_new_worker:
-            self.assign_worker(work_request, worker, validate=validate)
+            self.assign_worker(work_request, worker)
 
         self.advance_work_request(
             work_request,
@@ -745,22 +728,36 @@ class Playground(ArtifactPlayground):
         self,
         task_name: str = "servernoop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+        mark_pending: bool = False,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
     ) -> WorkRequest:
         """Return a new instance of WorkRequest, for a server task."""
-        return WorkRequest.objects.create_server(
+        work_request = WorkRequest.objects.create_server(
             task_name=task_name,
             task_data=task_data,
             created_by=self.get_default_user(),
             workspace=self.create_workspace(public=True),
-            status=status,
+            status=WorkRequest.Statuses.BLOCKED,
         )
+        self.advance_work_request(
+            work_request,
+            mark_pending=mark_pending,
+            mark_running=mark_running,
+            mark_aborted=mark_aborted,
+            result=result,
+        )
+        return work_request
 
     @context.disable_permission_checks()
     def create_internal_task(
         self,
         task_name: str = "noop",
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+        mark_pending: bool = False,
+        mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
         validate: bool = True,
     ) -> WorkRequest:
         """Return a new instance of WorkRequest, for an internal task."""
@@ -769,17 +766,28 @@ class Playground(ArtifactPlayground):
                 stack.enter_context(
                     mock.patch("debusine.db.models.WorkRequest.full_clean")
                 )
-            return WorkRequest.objects.create_internal(
+            work_request = WorkRequest.objects.create_internal(
                 task_name=task_name,
                 workspace=self.create_workspace(public=True),
                 created_by=self.get_default_user(),
-                status=status,
+                status=WorkRequest.Statuses.BLOCKED,
             )
+            self.advance_work_request(
+                work_request,
+                mark_pending=mark_pending,
+                mark_running=mark_running,
+                mark_aborted=mark_aborted,
+                result=result,
+            )
+            return work_request
 
     @context.disable_permission_checks()
     def create_signing_task(
         self,
+        mark_pending: bool = False,
         mark_running: bool = False,
+        mark_aborted: bool = False,
+        result: WorkRequest.Results | None = None,
         workspace: Workspace | None = None,
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
@@ -806,6 +814,7 @@ class Playground(ArtifactPlayground):
         defaults: dict[str, Any] = {
             "task_name": task_name,
             "workspace": workspace,
+            "status": WorkRequest.Statuses.BLOCKED,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
@@ -833,7 +842,10 @@ class Playground(ArtifactPlayground):
 
         self.advance_work_request(
             work_request,
+            mark_pending=mark_pending,
             mark_running=mark_running,
+            mark_aborted=mark_aborted,
+            result=result,
         )
 
         return work_request
@@ -844,11 +856,11 @@ class Playground(ArtifactPlayground):
         *,
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
+        mark_pending: bool = False,
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
-        validate: bool = True,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.BLOCKED,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -879,21 +891,11 @@ class Playground(ArtifactPlayground):
             defaults["created_by"] = self.get_default_user()
         defaults.update(kwargs)
 
-        with contextlib.ExitStack() as stack:
-            if not validate:
-                stack.enter_context(
-                    mock.patch("debusine.db.models.WorkRequest.full_clean")
-                )
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest"
-                        ".apply_task_configuration"
-                    )
-                )
-            work_request = WorkRequest.objects.create_wait(**defaults)
+        work_request = WorkRequest.objects.create_wait(**defaults)
 
         self.advance_work_request(
             work_request,
+            mark_pending=mark_pending,
             mark_running=mark_running,
             mark_aborted=mark_aborted,
             result=result,
@@ -1869,8 +1871,7 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
-        if work_request.status == WorkRequest.Statuses.BLOCKED:
-            work_request.mark_pending()
+        work_request.mark_pending()
         if worker is None:
             worker = self.create_worker()
 
