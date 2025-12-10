@@ -18,6 +18,7 @@ from functools import cached_property
 
 from celery import shared_task
 from django.contrib.postgres.functions import TransactionNow
+from django.db import transaction
 from django.db.models import F, IntegerField, Sum
 from django.db.models.functions import Cast, Extract, Greatest, Least
 from django.utils import timezone
@@ -418,6 +419,7 @@ def create_new_workers() -> None:
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
 @shared_task()  # type: ignore[misc]
+@transaction.atomic
 def provision() -> None:
     """Provision or terminate workers from pools to handle pending tasks."""
     # NOTE: This is a minimum viable implementation of cloud compute
