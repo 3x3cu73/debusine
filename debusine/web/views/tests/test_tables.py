@@ -212,10 +212,22 @@ class WorkflowTableTests(TestCase):
 
     def test_list_filtering_with_failed_work_requests(self) -> None:
         """View detail filters by with failed work requests."""
+        table = self._table({"filter-with_failed_work_requests": "1"})
+        self.assertQuerySetEqual(table.rows, [])
+
         wr = self.workflow_1.create_child_worker("noop")
         wr.result = WorkRequest.Results.FAILURE
         wr.save()
         self.assert_filtered(self.workflow_1, with_failed_work_requests="1")
+
+        for _ in range(2):
+            wr = self.workflow_2.create_child_worker("noop")
+            wr.result = WorkRequest.Results.FAILURE
+            wr.save()
+        table = self._table({"filter-with_failed_work_requests": "1"})
+        self.assertQuerySetEqual(
+            table.rows, [self.workflow_1, self.workflow_2], ordered=False
+        )
 
     def test_list_filtering_workflow_templates(self) -> None:
         """View detail filters by workflow_templates."""

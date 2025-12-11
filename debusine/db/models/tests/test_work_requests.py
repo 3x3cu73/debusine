@@ -78,7 +78,6 @@ from debusine.db.models.work_requests import (
     WorkRequestRoleBase,
     WorkRequestRoles,
     compute_workflow_runtime_status,
-    workflow_flattened,
 )
 from debusine.db.playground import scenarios
 from debusine.server.celery import update_workflows
@@ -1092,6 +1091,91 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.terminated(),
             [wr_completed, wr_aborted],
             ordered=False,
+        )
+
+    def test_flattened(self) -> None:
+        workflows = [self.playground.create_workflow() for _ in range(2)]
+        child_1 = workflows[0].create_child_worker(task_name="noop")
+        child_2 = workflows[0].create_child_workflow(task_name="noop")
+        child_3 = WorkRequest.objects.create_workflow_callback(
+            parent=workflows[0], step="invisible", visible=False
+        )
+        child_4 = child_2.create_child_worker(task_name="noop")
+        child_5 = workflows[1].create_child_worker(task_name="noop")
+
+        self.assertCountEqual(
+            [
+                (wr.id, wr.ancestor_id)
+                for wr in WorkRequest.objects.filter(
+                    id=workflows[0].id
+                ).workflow_flattened()
+            ],
+            [(child_1.id, workflows[0].id), (child_4.id, workflows[0].id)],
+        )
+        self.assertCountEqual(
+            [
+                (wr.id, wr.ancestor_id)
+                for wr in WorkRequest.objects.filter(
+                    id=workflows[0].id
+                ).workflow_flattened(include_workflows=True)
+            ],
+            [
+                (workflows[0].id, workflows[0].id),
+                (child_1.id, workflows[0].id),
+                (child_2.id, workflows[0].id),
+                (child_4.id, workflows[0].id),
+            ],
+        )
+        self.assertCountEqual(
+            [
+                (wr.id, wr.ancestor_id)
+                for wr in WorkRequest.objects.filter(
+                    id__in={workflow.id for workflow in workflows}
+                ).workflow_flattened(include_workflows=True)
+            ],
+            [
+                (workflows[0].id, workflows[0].id),
+                (child_1.id, workflows[0].id),
+                (child_2.id, workflows[0].id),
+                (child_4.id, workflows[0].id),
+                (workflows[1].id, workflows[1].id),
+                (child_5.id, workflows[1].id),
+            ],
+        )
+        self.assertCountEqual(
+            [
+                (wr.id, wr.ancestor_id)
+                for wr in WorkRequest.objects.filter(
+                    id=workflows[0].id
+                ).workflow_flattened(include_invisible=True)
+            ],
+            [
+                (child_1.id, workflows[0].id),
+                (child_3.id, workflows[0].id),
+                (child_4.id, workflows[0].id),
+            ],
+        )
+        self.assertCountEqual(
+            [
+                (wr.id, wr.ancestor_id)
+                for wr in WorkRequest.objects.filter(
+                    id=child_1.id
+                ).workflow_flattened()
+            ],
+            [(child_1.id, child_1.id)],
+        )
+        self.assertCountEqual(
+            [
+                (wr.id, wr.ancestor_id)
+                for wr in WorkRequest.objects.filter(
+                    id__in={child_2.id, child_4.id}
+                ).workflow_flattened(include_workflows=True)
+            ],
+            [
+                (child_2.id, child_2.id),
+                (child_4.id, child_2.id),
+                (child_4.id, child_4.id),
+            ],
         )
 
 
@@ -2943,30 +3027,6 @@ class WorkRequestTests(TestCase):
             users=workspace_owner,
             allowed=[self.workflow],
         )
-
-    def test_flattened(self) -> None:
-        """Test workflow_flattened."""
-        child_1 = self.workflow.create_child_worker(task_name="noop")
-        child_2 = self.workflow.create_child_workflow(task_name="noop")
-        child_3 = WorkRequest.objects.create_workflow_callback(
-            parent=self.workflow, step="invisible", visible=False
-        )
-        child_4 = child_2.create_child_worker(task_name="noop")
-
-        self.assertQuerySetEqual(
-            workflow_flattened(self.workflow), [child_1, child_4], ordered=False
-        )
-        self.assertQuerySetEqual(
-            workflow_flattened(self.workflow, include_workflows=True),
-            [self.workflow, child_1, child_2, child_4],
-            ordered=False,
-        )
-        self.assertQuerySetEqual(
-            workflow_flattened(self.workflow, include_invisible=True),
-            [child_1, child_3, child_4],
-            ordered=False,
-        )
-        self.assertQuerySetEqual(workflow_flattened(child_1), [child_1])
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
