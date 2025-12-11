@@ -29,6 +29,8 @@ from debusine.server.provisioning import (
     WorkerAllocator,
     create_new_workers,
     provision,
+    scrub,
+    scrub_workers,
     terminate_idle,
 )
 from debusine.server.worker_pools.models import WorkerPoolLimits
@@ -851,3 +853,27 @@ class ScopeWorkerAllocatorTests(TestCase):
                     allocs_asked,
                 ):
                     self.assertEqual(call.args, (pool, asked))
+
+
+class ScrubTests(TestCase):
+    """Test :py:func:`scrub`."""
+
+    def test_calls_scrub_workers(self) -> None:
+        with mock.patch(
+            "debusine.server.provisioning.scrub_workers",
+        ) as scrub_workers:
+            scrub()
+        scrub_workers.assert_called()
+
+
+class ScrubWorkersTests(TestCase):
+    """Test :py:func:`scrub`."""
+
+    def test_calls_pool_terminate_missing(self) -> None:
+        self.playground.create_worker_pool()
+        with mock.patch(
+            "debusine.server.worker_pools.dummy.DummyWorkerPool"
+            ".terminate_missing"
+        ) as terminate_missing:
+            scrub_workers()
+        terminate_missing.assert_called()

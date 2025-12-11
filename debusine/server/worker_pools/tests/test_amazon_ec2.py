@@ -10,8 +10,8 @@
 """Tests for AWS EC2 cloud workers."""
 
 from base64 import b64decode
-from typing import Any
-from unittest.mock import patch
+from typing import Any, TYPE_CHECKING
+from unittest.mock import call, patch
 
 from botocore import stub
 from botocore.exceptions import ClientError
@@ -30,6 +30,11 @@ from debusine.server.worker_pools.models import (
     MinMaxRequirements,
 )
 from debusine.test.django import TestCase
+
+if TYPE_CHECKING:
+    from mypy_boto3_ec2.type_defs import DescribeInstancesResultTypeDef
+else:
+    DescribeInstancesResultTypeDef = dict[str, Any]
 
 
 class TestAWSEC2WorkerPool(TestCase):
@@ -716,3 +721,68 @@ class TestAWSEC2WorkerPool(TestCase):
         )
         self.assertIsNone(worker.instance_created_at)
         self.assertEqual(worker.worker_pool_data, {})
+
+    def test_terminate_missing(self) -> None:
+        worker_pool = self.get_worker_pool()
+        for instance_id in ("instance-1", "instance-2", "instance-3"):
+            worker = self.playground.create_worker(
+                worker_pool=worker_pool.worker_pool
+            )
+            worker.worker_pool_data = {"instance-id": instance_id}
+            worker.save()
+
+        response: DescribeInstancesResultTypeDef = {
+            "Reservations": [
+                {
+                    "Instances": [
+                        {
+                            "InstanceId": "instance-1",
+                            "State": {
+                                "Name": "running",
+                            },
+                        },
+                        {
+                            "InstanceId": "instance-2",
+                            "State": {
+                                "Name": "terminated",
+                            },
+                        },
+                    ],
+                }
+            ],
+            "ResponseMetadata": {
+                "HTTPHeaders": {},
+                "HTTPStatusCode": 200,
+                "RequestId": "foo",
+                "RetryAttempts": 0,
+            },
+        }
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            patch.object(
+                worker_pool, "_terminate_existing_instances"
+            ) as terminate_existing_instances,
+        ):
+            stubber.add_response(
+                method="describe_instances",
+                expected_params={
+                    "InstanceIds": ["instance-1", "instance-2", "instance-3"],
+                },
+                service_response=response,
+            )
+            worker_pool.terminate_missing()
+
+        self.assertEqual(terminate_existing_instances.call_count, 2)
+        terminate_existing_instances.assert_has_calls(
+            [
+                call({"instance-id": "instance-2"}),
+                call({"instance-id": "instance-3"}),
+            ],
+            any_order=True,
+        )
+
+    def test_terminate_missing_empty(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            worker_pool.terminate_missing()
+        stubber.assert_no_pending_responses()

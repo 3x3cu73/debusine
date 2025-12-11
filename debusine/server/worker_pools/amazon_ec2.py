@@ -11,7 +11,7 @@
 
 import logging
 from functools import lru_cache
-from typing import Any, Literal, TYPE_CHECKING, cast
+from typing import Any, Literal, TYPE_CHECKING, cast, override
 
 import boto3
 from botocore.exceptions import ClientError
@@ -76,8 +76,8 @@ class AWSEC2WorkerPool(
         assert isinstance(provider_account_data, AWSProviderAccountData)
         self.client = self._make_client(provider_account_data)
 
+    @override
     def launch_worker(self, worker: "Worker") -> None:
-        """Launch a cloud worker using worker."""
         assert worker.activation_token
 
         self._terminate_existing_instances(worker.worker_pool_data)
@@ -119,12 +119,44 @@ class AWSEC2WorkerPool(
         worker.worker_pool_data = {"instance-id": instance_id}
         worker.save()
 
+    @override
     def terminate_worker(self, worker: "Worker") -> None:
-        """Terminate the cloud worker specified."""
         self._terminate_existing_instances(worker.worker_pool_data)
         worker.worker_pool_data = {}
         worker.instance_created_at = None
         worker.save()
+
+    @override
+    def terminate_missing(self) -> None:
+        instance_ids: dict[str, int] = {
+            instance_id: worker_id
+            for (
+                worker_id,
+                instance_id,
+            ) in self.worker_pool.worker_set.values_list(
+                "id", "worker_pool_data__instance-id"
+            )
+        }
+        if not instance_ids:
+            return
+
+        paginator = self.client.get_paginator("describe_instances")
+        for page in paginator.paginate(
+            InstanceIds=list(sorted(instance_ids.keys()))
+        ):
+            for reservation in page["Reservations"]:
+                for instance in reservation["Instances"]:
+                    if instance["State"]["Name"] in ("pending", "running"):
+                        instance_ids.pop(instance["InstanceId"], None)
+
+        for instance_id, worker_id in instance_ids.items():
+            worker = self.worker_pool.worker_set.get(id=worker_id)
+            log.warning(
+                "Worker %s (instance %s) has gone missing. Terminating.",
+                worker.name,
+                instance_id,
+            )
+            self.terminate_worker(worker)
 
     def _make_client(
         self, provider_account_data: AWSProviderAccountData

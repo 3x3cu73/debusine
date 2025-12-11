@@ -41,3 +41,8 @@ class DumyWorkerPoolTest(TestCase):
 
         self.assertIsNone(worker.instance_created_at)
         self.assertIsNone(worker.worker_pool_data)
+
+    def test_terminate_missing(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker_pool_api = DummyWorkerPool(worker_pool=worker_pool)
+        worker_pool_api.terminate_missing()
