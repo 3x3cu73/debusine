@@ -85,7 +85,7 @@ class HetznerCloudWorkerPool(
             for (
                 worker_id,
                 instance_id,
-            ) in self.worker_pool.worker_set.values_list(
+            ) in self.worker_pool.worker_set.active().values_list(
                 "id", "worker_pool_data__instance-id"
             )
         }

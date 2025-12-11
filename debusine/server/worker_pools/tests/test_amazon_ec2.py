@@ -731,6 +731,13 @@ class TestAWSEC2WorkerPool(TestCase):
             worker.worker_pool_data = {"instance-id": instance_id}
             worker.save()
 
+        # Inactive pool member
+        worker = self.playground.create_worker(
+            worker_pool=worker_pool.worker_pool
+        )
+        worker.instance_created_at = None
+        worker.save()
+
         response: DescribeInstancesResultTypeDef = {
             "Reservations": [
                 {
