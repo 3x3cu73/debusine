@@ -133,9 +133,9 @@ class AWSEC2WorkerPool(
             for (
                 worker_id,
                 instance_id,
-            ) in self.worker_pool.worker_set.active()
-            .order_by("worker_pool_data__instance-id")  # Sort for the unit test
-            .values_list("id", "worker_pool_data__instance-id")
+            ) in self.worker_pool.worker_set.active().values_list(
+                "id", "worker_pool_data__instance-id"
+            )
         }
         if not instance_ids:
             return
