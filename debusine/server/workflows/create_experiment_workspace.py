@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 """Workflow that creates an experiment workspace from the one it's run on."""
 
-from debusine.server.tasks.models import CreateExperimentWorkspaceData
+from debusine.server.tasks.models import CreateChildWorkspaceData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
     ExperimentWorkspaceData,
@@ -25,20 +25,27 @@ class CreateExperimentWorkspaceWorkflow(
     Workflow that creates a new experiment workspace.
 
     This workflow is a simple interface for users to invoke the
-    create_experiment_workspace server task.
+    create_child_workspace server task.
     """
 
     TASK_NAME = "create_experiment_workspace"
 
     def populate(self) -> None:
         """Create the server task that creates the new workspace."""
-        task_data = CreateExperimentWorkspaceData(**self.data.dict())
+        task_data = CreateChildWorkspaceData(
+            prefix=self.workspace.name,
+            suffix=self.data.experiment_name,
+            public=self.data.public,
+            owner_group=self.data.owner_group,
+            workflow_template_names=self.data.workflow_template_names,
+            expiration_delay=self.data.expiration_delay,
+        )
         self.work_request_ensure_child_server(
-            task_name="create_experiment_workspace",
+            task_name="create_child_workspace",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
-                display_name="Create experiment workspace",
-                step="create-experiment-workspace",
+                display_name="Create child workspace",
+                step="create-child-workspace",
             ),
         )
 

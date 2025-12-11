@@ -97,20 +97,18 @@ class CreateExperimentWorkspaceWorkflowTests(TestCase):
             task_data=ExperimentWorkspaceData(experiment_name="test")
         )
         # There is only one child task
-        create_experiment_workspace = root.children.get()
+        create_child_workspace = root.children.get()
         self.assertEqual(
-            create_experiment_workspace.task_name, "create_experiment_workspace"
+            create_child_workspace.task_name, "create_child_workspace"
         )
         self.assertEqual(
-            create_experiment_workspace.task_data,
+            create_child_workspace.task_data,
             {
-                "experiment_name": "test",
+                "prefix": root.workspace.name,
+                "suffix": "test",
                 "expiration_delay": 60,
                 "owner_group": None,
                 "public": True,
                 "workflow_template_names": [],
-                "task_configuration": (
-                    self.scenario.default_task_configuration_collection.pk
-                ),
             },
         )

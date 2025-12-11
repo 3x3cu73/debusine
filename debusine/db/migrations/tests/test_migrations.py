@@ -1172,3 +1172,51 @@ class MigrationTests(TestCase):
 
         new_old_template = OldWorkflowTemplate.objects.get(pk=old_template.pk)
         self.assertEqual(new_old_template.task_data, old_template.task_data)
+
+    def test_rename_create_child_workspace(self) -> None:
+        self.assert_work_request_all_task_data_renamed(
+            migrate_from="0035_alter_workrequest_status",
+            migrate_to="0036_rename_create_child_workspace",
+            old_work_requests=[
+                (
+                    TaskTypes.SERVER,
+                    "create_experiment_workspace",
+                    {"experiment_name": "test"},
+                    {},
+                    {"experiment_name": "test"},
+                ),
+                (TaskTypes.SERVER, "servernoop", {}, {}, {}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "create_experiment_workspace",
+                    {"experiment_name": "test"},
+                    {},
+                    {"experiment_name": "test"},
+                ),
+                (TaskTypes.WORKFLOW, "noop", {}, {}, {}),
+            ],
+            new_work_requests=[
+                (
+                    TaskTypes.SERVER,
+                    "create_child_workspace",
+                    {
+                        "prefix": settings.DEBUSINE_DEFAULT_WORKSPACE,
+                        "suffix": "test",
+                    },
+                    {},
+                    {
+                        "prefix": settings.DEBUSINE_DEFAULT_WORKSPACE,
+                        "suffix": "test",
+                    },
+                ),
+                (TaskTypes.SERVER, "servernoop", {}, {}, {}),
+                (
+                    TaskTypes.WORKFLOW,
+                    "create_experiment_workspace",
+                    {"experiment_name": "test"},
+                    {},
+                    {"experiment_name": "test"},
+                ),
+                (TaskTypes.WORKFLOW, "noop", {}, {}, {}),
+            ],
+        )

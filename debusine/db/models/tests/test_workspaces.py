@@ -1481,7 +1481,7 @@ class WorkspaceTests(TestCase):
                 )
             )
             self.assertFalse(
-                self.scenario.workspace.can_create_experiment_workspace(
+                self.scenario.workspace.can_create_child_workspace(
                     self.scenario.user
                 )
             )
@@ -1603,19 +1603,17 @@ class WorkspaceTests(TestCase):
             workers=Allow.NEVER,
         )
 
-    def test_can_create_experiment_workspace_anonymous(self) -> None:
-        """Test the can_create_experiment_workspace with an anonymous user."""
+    def test_can_create_child_workspace_anonymous(self) -> None:
+        """Test the can_create_child_workspace with an anonymous user."""
         self.assertFalse(
-            self.scenario.workspace.can_create_experiment_workspace(
-                AnonymousUser()
-            )
+            self.scenario.workspace.can_create_child_workspace(AnonymousUser())
         )
 
-    def test_can_create_experiment_workspace(self) -> None:
-        """Test can_create_experiment_workspace."""
+    def test_can_create_child_workspace(self) -> None:
+        """Test can_create_child_workspace."""
         self.assertRolePredicate(
             self.scenario.workspace,
-            "can_create_experiment_workspace",
+            "can_create_child_workspace",
             Workspace.Roles.CONTRIBUTOR,
             workers=Allow.NEVER,
         )

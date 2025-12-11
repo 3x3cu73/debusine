@@ -5,7 +5,7 @@ Workflow ``create_experiment_workspace``
 
 This workflow creates a :ref:`workspace for experiments
 <experiment-workspaces>`.  It provides a simple interface for users to
-invoke the :task:`corresponding task <CreateExperimentWorkspace>`.
+invoke the :task:`CreateChildWorkspace` task in a suitable way.
 
 * ``task_data``:
 
@@ -24,5 +24,6 @@ invoke the :task:`corresponding task <CreateExperimentWorkspace>`.
     since the last task completion time after which the new workspace can be
     deleted
 
-The workflow creates a :task:`CreateExperimentWorkspace`, with the same task
-data.
+The workflow creates a :task:`CreateChildWorkspace` task, with ``prefix``
+set to the name of the base workspace, ``suffix`` set to the value of
+``experiment_name``, and copying the rest of the task data.
