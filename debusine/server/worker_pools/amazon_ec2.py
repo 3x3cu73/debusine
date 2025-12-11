@@ -11,7 +11,7 @@
 
 import logging
 from functools import lru_cache
-from typing import Any, Literal, TYPE_CHECKING, cast
+from typing import Any, Literal, TYPE_CHECKING, cast, override
 
 import boto3
 from botocore.exceptions import ClientError
@@ -76,8 +76,8 @@ class AWSEC2WorkerPool(
         assert isinstance(provider_account_data, AWSProviderAccountData)
         self.client = self._make_client(provider_account_data)
 
+    @override
     def launch_worker(self, worker: "Worker") -> None:
-        """Launch a cloud worker using worker."""
         assert worker.activation_token
 
         self._terminate_existing_instances(worker.worker_pool_data)
@@ -119,15 +119,15 @@ class AWSEC2WorkerPool(
         worker.worker_pool_data = {"instance-id": instance_id}
         worker.save()
 
+    @override
     def terminate_worker(self, worker: "Worker") -> None:
-        """Terminate the cloud worker specified."""
         self._terminate_existing_instances(worker.worker_pool_data)
         worker.worker_pool_data = {}
         worker.instance_created_at = None
         worker.save()
 
+    @override
     def terminate_missing(self) -> None:
-        """Terminate any missing pool workers."""
         instance_ids: dict[str, int] = {
             instance_id: worker_id
             for (
