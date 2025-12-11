@@ -23,6 +23,7 @@ from debusine.db.models import (
     WorkflowTemplate,
 )
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
+from debusine.db.models.work_requests import WorkRequestQuerySet
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.table import (
     Column,
@@ -210,21 +211,16 @@ class FilterFailedWorkRequests(FilterToggle):
         """Filter the queryset."""
         if not value:
             return queryset
-        # TODO: This filter makes a complex query for all workflows in the
-        # queryset. This will need to be changed (cached in the DB?)
-        # See #656
-        work_requests_ids_relevant = []
-        for work_request in queryset:
-            count = (
-                WorkRequest.objects.filter(pk=work_request.pk)
-                .workflow_flattened()
+        assert isinstance(queryset, WorkRequestQuerySet)
+        return queryset.filter(
+            id__in=(
+                # mypy doesn't understand that workflow_flattened returns a
+                # queryset annotated with ancestor_id.
+                queryset.workflow_flattened()  # type: ignore[misc]
                 .filter(result=WorkRequest.Results.FAILURE)
-                .count()
-                or 0
+                .values("ancestor_id")
             )
-            if count > 0:
-                work_requests_ids_relevant.append(work_request.pk)
-        return queryset.filter(id__in=work_requests_ids_relevant)
+        )
 
 
 class WorkflowTable(Table[WorkRequest]):
