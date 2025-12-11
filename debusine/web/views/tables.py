@@ -23,7 +23,6 @@ from debusine.db.models import (
     WorkflowTemplate,
 )
 from debusine.db.models.auth import GroupAuditLog, GroupMembership
-from debusine.db.models.work_requests import workflow_flattened
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.table import (
     Column,
@@ -217,7 +216,8 @@ class FilterFailedWorkRequests(FilterToggle):
         work_requests_ids_relevant = []
         for work_request in queryset:
             count = (
-                workflow_flattened(work_request)  # type: ignore[arg-type]
+                WorkRequest.objects.filter(pk=work_request.pk)
+                .workflow_flattened()
                 .filter(result=WorkRequest.Results.FAILURE)
                 .count()
                 or 0

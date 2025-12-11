@@ -756,6 +756,69 @@ class WorkRequestQuerySet(
         )
         return self
 
+    # We don't have a good way to refer to the annotated return type here.
+    def workflow_flattened(
+        self,
+        *,
+        include_workflows: bool = False,
+        include_invisible: bool = False,
+    ) -> "WorkRequestQuerySet[Any]":
+        """
+        Return queryset of all the work requests that are part of the workflows.
+
+        Recursively include any children of the work requests in the current
+        queryset.  The returned queryset will have an ``ancestor_id``
+        annotation, allowing callers to correlate children with the ancestor
+        from which they were found.
+
+        Note that if the current queryset includes work requests that are
+        ancestors of other work requests in the same queryset, then the
+        returned queryset may include duplicates.
+
+        :param work_request: The work request to start from.  If it is a
+          workflow, recursively include its children.
+        :param include_workflows: If True, include work requests of type
+          workflow; otherwise, exclude them (i.e. only include leaf work
+          requests).
+        :param include_invisible: If True, include work requests whose
+          workflow data field has ``visible=False`` set, indicating that the
+          task should not be shown in the visual representation of the
+          workflow; otherwise, exclude them.
+        """
+        work_request_queryset: WorkRequestQuerySet[WorkRequest] = (
+            WorkRequestQuerySet(WorkRequest, using=WorkRequest.objects._db)
+        )
+
+        def workflow_flattened_cte(
+            cte: With,
+        ) -> WorkRequestQuerySet[WorkRequest]:
+            recursive = self.values(
+                rec_ancestor=F("id"),
+                rec_parent=F("parent"),
+                rec_child=F("id"),
+            ).union(
+                cte.join(WorkRequest, parent=cte.col.rec_child).values(
+                    rec_ancestor=cte.col.rec_ancestor,
+                    rec_parent=F("parent"),
+                    rec_child=F("id"),
+                )
+            )
+            assert isinstance(recursive, WorkRequestQuerySet)
+            return recursive
+
+        cte = With.recursive(workflow_flattened_cte)
+        flattened = (
+            cte.join(work_request_queryset, id=cte.col.rec_child)
+            .with_cte(cte)
+            .annotate(ancestor_id=cte.col.rec_ancestor)
+        )
+        if not include_workflows:
+            flattened = flattened.exclude(task_type=TaskTypes.WORKFLOW)
+        if not include_invisible:
+            flattened = flattened.visible_in_workflow()
+        assert isinstance(flattened, WorkRequestQuerySet)
+        return flattened
+
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
@@ -2154,9 +2217,8 @@ class WorkRequest(models.Model):
         self._verify_abort()
 
         for work_request in WorkRequest.objects.filter(
-            id__in=workflow_flattened(
-                self, include_workflows=True, include_invisible=True
-            )
+            id__in=WorkRequest.objects.filter(id=self.id)
+            .workflow_flattened(include_workflows=True, include_invisible=True)
             .filter(
                 superseded__isnull=True,
                 status__in={
@@ -3417,73 +3479,22 @@ class NotificationChannel(models.Model):
         return self.name
 
 
-def workflow_flattened(
-    work_request: WorkRequest,
-    *,
-    include_workflows: bool = False,
-    include_invisible: bool = False,
-) -> WorkRequestQuerySet[WorkRequest]:
-    """
-    Return queryset of all the work requests that are part of the workflow.
-
-    :param work_request: The work request to start from.  If it is a
-      workflow, recursively include its children.
-    :param include_workflows: If True, include work requests of type
-      workflow; otherwise, exclude them (i.e. only include leaf work
-      requests).
-    :param include_invisible: If True, include work requests whose workflow
-      data field has ``visible=False`` set, indicating that the task should
-      not be shown in the visual representation of the workflow; otherwise,
-      exclude them.
-    """
-    work_request_queryset: WorkRequestQuerySet[WorkRequest] = (
-        WorkRequestQuerySet(type(work_request), using=WorkRequest.objects._db)
-    )
-
-    def workflow_flattened_cte(cte: With) -> WorkRequestQuerySet[WorkRequest]:
-        recursive = (
-            # .id is evasive action for problems encountered when
-            # `work_request` is from a model retrieved as part of a
-            # migration.
-            work_request_queryset.filter(id=work_request.id)
-            .values(rec_parent=F("parent"), rec_child=F("id"))
-            .union(
-                cte.join(type(work_request), parent=cte.col.rec_child).values(
-                    rec_parent=F("parent"), rec_child=F("id")
-                )
-            )
-        )
-        assert isinstance(recursive, WorkRequestQuerySet)
-        return recursive
-
-    cte = With.recursive(workflow_flattened_cte)
-    flattened = cte.join(work_request_queryset, id=cte.col.rec_child).with_cte(
-        cte
-    )
-    if not include_workflows:
-        flattened = flattened.exclude(task_type=TaskTypes.WORKFLOW)
-    if not include_invisible:
-        flattened = flattened.visible_in_workflow()
-    assert isinstance(flattened, WorkRequestQuerySet)
-    return flattened
-
-
 def compute_workflow_last_activity(workflow: WorkRequest) -> dt.datetime | None:
     """
     Compute the last activity timestamp of a workflow.
 
     This is the latest ``started_at``/``completed_at`` of its descendants.
     """
-    last_activity = workflow_flattened(
-        workflow, include_invisible=True
-    ).aggregate(
-        last_activity=Max(
-            Greatest("started_at", "completed_at"),
-            output_field=DateTimeField(blank=True, null=True),
-        )
-    )[
-        "last_activity"
-    ]
+    last_activity = (
+        WorkRequest.objects.filter(id=workflow.id)
+        .workflow_flattened(include_invisible=True)
+        .aggregate(
+            last_activity=Max(
+                Greatest("started_at", "completed_at"),
+                output_field=DateTimeField(blank=True, null=True),
+            )
+        )["last_activity"]
+    )
     assert last_activity is None or isinstance(last_activity, dt.datetime)
     return last_activity
 
@@ -3499,7 +3510,9 @@ def compute_workflow_runtime_status(
     """
     assert workflow.task_type == TaskTypes.WORKFLOW
 
-    flattened = workflow_flattened(workflow, include_invisible=True)
+    flattened = WorkRequest.objects.filter(id=workflow.id).workflow_flattened(
+        include_invisible=True
+    )
 
     if flattened.filter(
         task_type=TaskTypes.WAIT,

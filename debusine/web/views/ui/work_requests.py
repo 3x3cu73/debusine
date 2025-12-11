@@ -13,7 +13,7 @@ from collections import defaultdict
 from functools import cached_property
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest, WorkflowTemplate, work_requests
+from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.web.helps import DOCS_BASE_URL
 from debusine.web.icons import Icons
 from debusine.web.views.places import ResourcePlace
@@ -75,8 +75,10 @@ class WorkRequestUI(UI[WorkRequest]):
 
     @cached_property
     def workflow_flattened(self) -> list[WorkRequest]:
-        """Cached version of work_requests.workflow_flattened."""
-        return list(work_requests.workflow_flattened(self.instance))
+        """Cached version of WorkRequest.objects.workflow_flattened."""
+        return list(
+            WorkRequest.objects.filter(id=self.instance.id).workflow_flattened()
+        )
 
     @cached_property
     def workflow_work_requests_success(self) -> int:
@@ -115,9 +117,8 @@ class WorkRequestUI(UI[WorkRequest]):
         """Mapping from work request IDs to their children in this workflow."""
         children: defaultdict[int, list[WorkRequest]] = defaultdict(list)
         for wr in (
-            work_requests.workflow_flattened(
-                self.instance, include_workflows=True
-            )
+            WorkRequest.objects.filter(id=self.instance.id)
+            .workflow_flattened(include_workflows=True)
             .filter(parent__isnull=False)
             .visible_in_workflow()
             .order_by("id")
