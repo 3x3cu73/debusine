@@ -39,6 +39,7 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
 )
+from debusine.server.collections import DebianSuiteManager
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import DefaultDynamicData, TaskConfigError
@@ -133,11 +134,8 @@ class APTMirror(
         # across suites even if may_reuse_versions=True.
         if self.collection.data.get("may_reuse_versions", False):
             return None
-        try:
-            archive = self.collection.parent_collections.get(
-                category=CollectionCategory.ARCHIVE
-            )
-        except Collection.DoesNotExist:
+        manager = DebianSuiteManager(self.collection)
+        if (archive := manager.get_archive()) is None:
             return None
         if archive.data.get("may_reuse_versions", False):
             return None
