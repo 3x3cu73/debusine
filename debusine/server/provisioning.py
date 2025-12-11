@@ -350,15 +350,13 @@ class ScopeWorkerAllocator:
 
         # Add scope pools by decreasing priority
         pools.extend(
-            WorkerPool.objects.filter(
-                enabled=True, scopeworkerpool__scope=self.scope
-            ).order_by("-scopeworkerpool__priority")
+            WorkerPool.objects.enabled()
+            .filter(scopeworkerpool__scope=self.scope)
+            .order_by("-scopeworkerpool__priority")
         )
 
         # Add instance-wide pools at the end
-        pools.extend(
-            WorkerPool.objects.filter(instance_wide=True, enabled=True)
-        )
+        pools.extend(WorkerPool.objects.enabled().filter(instance_wide=True))
 
         # TODO: enforce that ScopeWorkerPool cannot link to instance-wide
         # pools? Otherwise we may need to remove duplicates here
