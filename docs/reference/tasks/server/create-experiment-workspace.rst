@@ -11,7 +11,7 @@ The ``task_data`` for this task may contain the following keys:
 
 * ``experiment_name`` (string): the name of the experiment; must start with
   an ASCII letter, and must only contain ASCII letters, digits, ``+``,
-  ``.``, or ``_``
+  ``-``, ``.``, or ``_``
 * ``public`` (boolean, defaults to True): whether the new workspace is
   public
 * ``owner_group`` (string, optional): the name of the existing group in the

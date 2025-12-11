@@ -69,14 +69,18 @@ class CreateExperimentWorkspaceTests(TestCase):
 
     def test_validate_experiment_name(self) -> None:
         """Test experiment name validation."""
-        for name in ["test-test", "0test", "test@test", ".test", "+test"]:
+        for name in ["test-test"]:
+            with self.subTest(name=name):
+                CreateExperimentWorkspaceData(experiment_name=name)
+
+        for name in ["0test", "test@test", ".test", "+test"]:
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
                     ValueError, "experiment name contains invalid characters"
                 ),
             ):
-                CreateExperimentWorkspaceData(experiment_name="test-test")
+                CreateExperimentWorkspaceData(experiment_name=name)
 
     @override_permission(Workspace, "can_create_experiment_workspace", DenyAll)
     def test_execute_no_perms(self) -> None:

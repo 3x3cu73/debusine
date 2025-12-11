@@ -436,14 +436,18 @@ class ExperimentWorkspaceDataTests(TestCase):
 
     def test_validate_experiment_name(self) -> None:
         """Test experiment name validation."""
-        for name in ["test-test", "0test", "test@test", ".test", "+test"]:
+        for name in ["test-test"]:
+            with self.subTest(name=name):
+                ExperimentWorkspaceData(experiment_name=name)
+
+        for name in ["0test", "test@test", ".test", "+test"]:
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
                     ValueError, "experiment name contains invalid characters"
                 ),
             ):
-                ExperimentWorkspaceData(experiment_name="test-test")
+                ExperimentWorkspaceData(experiment_name=name)
 
 
 # Avoid running tests from common base class.
