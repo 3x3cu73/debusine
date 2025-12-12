@@ -16,8 +16,9 @@ A single :task:`Blhc` is scheduled for each artifact.
     for reference tests
 
   * ``source_artifact`` (:ref:`lookup-single`, optional unless
-    ``enable_regression_tracking`` is set): the source artifact that the
-    build logs are based on
+    ``enable_regression_tracking`` is set): the
+    :artifact:`debian:source-package` or :artifact:`debian:upload`
+    source artifact that the build logs are based on
   * ``package_build_logs`` (:ref:`lookup-multiple`, required): the
     :artifact:`debian:package-build-log` artifacts to analyze
 

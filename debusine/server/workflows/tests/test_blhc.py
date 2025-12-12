@@ -171,11 +171,7 @@ class BlhcWorkflowTests(
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-        result = orchestrate_workflow(root)
-        if root.output_data:
-            # Show the errors:
-            self.assertIsNone(root.output_data.errors)
-        self.assertTrue(result)
+        self.assertTrue(orchestrate_workflow(root))
 
         return root
 
@@ -501,6 +497,26 @@ class BlhcWorkflowTests(
                     self.package_build_log_artifacts.items()
                 )
             ],
+        )
+
+    def test_populate_with_upload(self) -> None:
+        upload_artifacts = self.playground.create_upload_artifacts()
+        log = self.package_build_log_artifacts[Architecture("amd64")]
+        wr = self.playground.create_workflow(
+            task_name="blhc",
+            task_data=BlhcWorkflowData(
+                source_artifact=upload_artifacts.upload.id,
+                package_build_logs=LookupMultiple.parse_obj([log.id]),
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        self.get_workflow(wr).populate()
+        children = list(wr.children.all())
+        self.assertEqual(len(children), 1)
+        child = children[0]
+        self.assertEqual(
+            child.task_data["input"], {"artifact": f"{log.id}@artifacts"}
         )
 
     def test_populate_has_current_reference_qa_result(self) -> None:
