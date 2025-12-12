@@ -593,6 +593,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         # Response contains fields that were posted
         self.assertDictContainsAll(response.json(), work_request_serialized)
 
+        # The new work request is pending
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+
         # A scheduler run was requested via Celery
         mock_schedule_task_delay.assert_called_once()
 
@@ -1737,9 +1740,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.workflow = cls.playground.create_workflow(mark_running=True)
 
         cls.work_request = WorkRequest.objects.create_synchronization_point(
-            parent=cls.workflow,
-            step="test",
-            status=WorkRequest.Statuses.BLOCKED,
+            parent=cls.workflow, step="test"
         )
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()

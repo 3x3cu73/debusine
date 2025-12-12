@@ -548,10 +548,7 @@ class Playground(ArtifactPlayground):
                     )
                 )
             work_request = WorkRequest.objects.create_workflow(
-                template=template,
-                data=task_data or {},
-                parent=parent,
-                status=WorkRequest.Statuses.BLOCKED,
+                template=template, data=task_data or {}, parent=parent
             )
             self.advance_work_request(
                 work_request,
@@ -674,7 +671,6 @@ class Playground(ArtifactPlayground):
             "task_name": task_name,
             "workspace": workspace,
             "task_data": task_data,
-            "status": WorkRequest.Statuses.BLOCKED,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
@@ -739,7 +735,6 @@ class Playground(ArtifactPlayground):
             task_data=task_data,
             created_by=self.get_default_user(),
             workspace=self.create_workspace(public=True),
-            status=WorkRequest.Statuses.BLOCKED,
         )
         self.advance_work_request(
             work_request,
@@ -770,7 +765,6 @@ class Playground(ArtifactPlayground):
                 task_name=task_name,
                 workspace=self.create_workspace(public=True),
                 created_by=self.get_default_user(),
-                status=WorkRequest.Statuses.BLOCKED,
             )
             self.advance_work_request(
                 work_request,
@@ -814,7 +808,6 @@ class Playground(ArtifactPlayground):
         defaults: dict[str, Any] = {
             "task_name": task_name,
             "workspace": workspace,
-            "status": WorkRequest.Statuses.BLOCKED,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
@@ -860,7 +853,6 @@ class Playground(ArtifactPlayground):
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
-        status: WorkRequest.Statuses = WorkRequest.Statuses.BLOCKED,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -871,21 +863,11 @@ class Playground(ArtifactPlayground):
         :param kwargs: use them when creating the WorkRequest model
         """
         assert "task_type" not in kwargs
-        match status:
-            case WorkRequest.Statuses.ABORTED:
-                raise AssertionError(
-                    "use mark_aborted instead of status=ABORTED"
-                )
-            case WorkRequest.Statuses.COMPLETED:
-                raise AssertionError(
-                    "use mark_completed instead of status=COMPLETED"
-                )
 
         defaults: dict[str, Any] = {
             "task_name": task_name,
             "workspace": self.create_workspace(public=True),
             "task_data": task_data,
-            "status": status,
         }
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()

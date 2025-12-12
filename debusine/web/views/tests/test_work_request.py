@@ -830,7 +830,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             template, task_data={}, mark_running=True
         )
         work_request = WorkRequest.objects.create_synchronization_point(
-            parent=root, step="test", status=WorkRequest.Statuses.BLOCKED
+            parent=root, step="test"
         )
         work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         workflow_data = work_request.workflow_data
@@ -1641,8 +1641,8 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         # The work request got created
         work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
-        # and has the user assigned
         self.assertEqual(work_request.created_by, self.scenario.user)
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
 
         # the browser got redirected to the work_requests:detail
         self.assertRedirects(response, work_request.get_absolute_url())
@@ -1925,9 +1925,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
             template, task_data={}, mark_running=True
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(
-            parent=cls.workflow,
-            step="test",
-            status=WorkRequest.Statuses.BLOCKED,
+            parent=cls.workflow, step="test"
         )
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()

@@ -253,12 +253,14 @@ class SchedulerTests(SchedulerTestCase, TestCase):
             for i in range(2)
         ]
         for wr in pending:
-            wr.status = WorkRequest.Statuses.PENDING
-            wr.save()
-        WorkRequest.objects.create_synchronization_point(
-            parent=parent,
-            step="completed",
-        ).mark_completed(result=WorkRequest.Results.SUCCESS)
+            wr.mark_pending()
+        self.playground.advance_work_request(
+            WorkRequest.objects.create_synchronization_point(
+                parent=parent,
+                step="completed",
+            ),
+            result=WorkRequest.Results.SUCCESS,
+        )
 
         self.assertCountEqual(schedule(), pending)
         for wr in pending:
@@ -1171,6 +1173,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_pending()
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async"
@@ -1202,6 +1205,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             )
             for workflow in workflows[:2]
         ]
+        for wr in wrs:
+            wr.mark_pending()
 
         with transaction.atomic():
             self.assertEqual(schedule(), wrs)
@@ -1224,6 +1229,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
                 parent=workflows[-1], step="test"
             )
         )
+        wrs[-1].mark_pending()
         # A running work request in the same parent workflow that isn't a
         # workflow callback doesn't stop the workflow callback running.
         self.playground.create_worker_task(
@@ -1263,6 +1269,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
             )
             for i in range(2)
         ]
+        for wr in wrs:
+            wr.mark_pending()
 
         with transaction.atomic():
             self.assertEqual(schedule(), [wrs[0]])
@@ -1285,6 +1293,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
                 parent=workflow, step="test2"
             )
         )
+        wrs[-1].mark_pending()
 
         with transaction.atomic():
             self.assertEqual(schedule(), [])

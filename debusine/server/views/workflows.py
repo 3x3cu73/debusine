@@ -257,6 +257,7 @@ class WorkflowView(BaseAPIView):
                 template=template,
                 data=serializer.validated_data.get("task_data", {}),
             )
+            workflow.mark_pending()
         except Exception as e:
             raise DebusineAPIException(
                 title="Cannot create workflow", detail=str(e)

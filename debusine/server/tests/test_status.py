@@ -363,7 +363,6 @@ class WorkerStatusTests(TestCase):
         self.playground.create_worker_task(
             task_name="noop",
             task_data=NoopData(build_architecture="arch1"),
-            status=WorkRequest.Statuses.RUNNING,
             worker=worker,
             mark_running=True,
         )

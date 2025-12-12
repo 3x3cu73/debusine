@@ -399,7 +399,7 @@ class PackagePublishWorkflow(
             data=UpdateSuitesData(only_suites=[self.target_suite.name]).dict(
                 exclude_unset=True
             ),
-        )
+        ).mark_pending()
         return True
 
     def build_dynamic_data(

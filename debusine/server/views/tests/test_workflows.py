@@ -844,6 +844,7 @@ class WorkflowViewTests(TestCase):
             {
                 "workspace": settings.DEBUSINE_DEFAULT_WORKSPACE,
                 "created_by": self.token.user_id,
+                "status": WorkRequest.Statuses.PENDING,
                 "task_type": TaskTypes.WORKFLOW,
                 "task_name": "sbuild",
                 "task_data": {
