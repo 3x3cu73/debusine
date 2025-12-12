@@ -1553,8 +1553,8 @@ Workflows
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :workflow:`create_experiment_workspace`: Redefine ``expiration_delay`` as
-  a number of days rather than a duration.
+- :workflow:`create_experiment_workspace <create_child_workspace>`: Redefine
+  ``expiration_delay`` as a number of days rather than a duration.
 
 
 Bug Fixes
@@ -1673,7 +1673,8 @@ Features
 Documentation
 ^^^^^^^^^^^^^
 
-- Document :workflow:`create_experiment_workspace`. (:issue:`542`)
+- Document :workflow:`create_experiment_workspace <create_child_workspace>`.
+  (:issue:`542`)
 - Document how to implement a new workflow. (:issue:`693`)
 
 

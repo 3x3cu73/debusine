@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
+from debusine.client.models import RuntimeParameter, RuntimeParameters
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
     FileStore,
@@ -299,6 +300,82 @@ class MigrationTests(TestCase):
                 for i, (task_name, task_data) in enumerate(
                     old_workflow_templates
                 )
+            ],
+        )
+
+    def assert_workflow_template_parameters_renamed(
+        self,
+        migrate_from: str,
+        migrate_to: str,
+        old_workflow_templates: list[
+            tuple[str, dict[str, Any], RuntimeParameters]
+        ],
+        new_workflow_templates: list[
+            tuple[str, dict[str, Any], RuntimeParameters]
+        ],
+    ) -> None:
+        """Assert that migrations rename parameters in workflow templates."""
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate([("db", migrate_from)])
+        old_apps = executor.loader.project_state([("db", migrate_from)]).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        for i, (task_name, static_parameters, runtime_parameters) in enumerate(
+            old_workflow_templates
+        ):
+            old_apps.get_model("db", "WorkflowTemplate").objects.create(
+                name=f"rename-test-{i}",
+                workspace=workspace,
+                task_name=task_name,
+                static_parameters=static_parameters,
+                runtime_parameters=runtime_parameters,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_to)])
+        new_apps = executor.loader.project_state([("db", migrate_to)]).apps
+
+        self.assertCountEqual(
+            new_apps.get_model("db", "WorkflowTemplate").objects.values_list(
+                "name", "task_name", "static_parameters", "runtime_parameters"
+            ),
+            [
+                (
+                    f"rename-test-{i}",
+                    task_name,
+                    static_parameters,
+                    runtime_parameters,
+                )
+                for i, (
+                    task_name,
+                    static_parameters,
+                    runtime_parameters,
+                ) in enumerate(new_workflow_templates)
+            ],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", migrate_from)])
+
+        self.assertCountEqual(
+            old_apps.get_model("db", "WorkflowTemplate").objects.values_list(
+                "name", "task_name", "static_parameters", "runtime_parameters"
+            ),
+            [
+                (
+                    f"rename-test-{i}",
+                    task_name,
+                    static_parameters,
+                    runtime_parameters,
+                )
+                for i, (
+                    task_name,
+                    static_parameters,
+                    runtime_parameters,
+                ) in enumerate(old_workflow_templates)
             ],
         )
 
@@ -1212,11 +1289,37 @@ class MigrationTests(TestCase):
                 (TaskTypes.SERVER, "servernoop", {}, {}, {}),
                 (
                     TaskTypes.WORKFLOW,
+                    "create_child_workspace",
+                    {"suffix": "test"},
+                    {},
+                    {"suffix": "test"},
+                ),
+                (TaskTypes.WORKFLOW, "noop", {}, {}, {}),
+            ],
+        )
+        self.assert_workflow_template_parameters_renamed(
+            migrate_from="0035_alter_workrequest_status",
+            migrate_to="0036_rename_create_child_workspace",
+            old_workflow_templates=[
+                ("foo", {}, {"experiment_name": RuntimeParameter.ANY}),
+                (
+                    "create_experiment_workspace",
+                    {},
+                    {"experiment_name": RuntimeParameter.ANY},
+                ),
+                (
                     "create_experiment_workspace",
                     {"experiment_name": "test"},
                     {},
-                    {"experiment_name": "test"},
                 ),
-                (TaskTypes.WORKFLOW, "noop", {}, {}, {}),
+            ],
+            new_workflow_templates=[
+                ("foo", {}, {"experiment_name": RuntimeParameter.ANY}),
+                (
+                    "create_child_workspace",
+                    {},
+                    {"suffix": RuntimeParameter.ANY},
+                ),
+                ("create_child_workspace", {"suffix": "test"}, {}),
             ],
         )

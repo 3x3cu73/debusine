@@ -1,1 +1,1 @@
-:workflow:`create_experiment_workspace`: Allow ``-`` in experiment names.
+:workflow:`create_child_workspace`: Allow ``-`` in experiment names.

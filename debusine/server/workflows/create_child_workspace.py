@@ -6,35 +6,36 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Workflow that creates an experiment workspace from the one it's run on."""
+
+"""Workflow that creates a child workspace from the one it's run on."""
 
 from debusine.server.tasks.models import CreateChildWorkspaceData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
-    ExperimentWorkspaceData,
+    ChildWorkspaceData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
-class CreateExperimentWorkspaceWorkflow(
-    Workflow[ExperimentWorkspaceData, BaseDynamicTaskData]
+class CreateChildWorkspaceWorkflow(
+    Workflow[ChildWorkspaceData, BaseDynamicTaskData]
 ):
     """
-    Workflow that creates a new experiment workspace.
+    Workflow that creates a new child workspace.
 
     This workflow is a simple interface for users to invoke the
     create_child_workspace server task.
     """
 
-    TASK_NAME = "create_experiment_workspace"
+    TASK_NAME = "create_child_workspace"
 
     def populate(self) -> None:
         """Create the server task that creates the new workspace."""
         task_data = CreateChildWorkspaceData(
-            prefix=self.workspace.name,
-            suffix=self.data.experiment_name,
+            prefix=self.data.prefix or self.workspace.name,
+            suffix=self.data.suffix,
             public=self.data.public,
             owner_group=self.data.owner_group,
             workflow_template_names=self.data.workflow_template_names,
@@ -55,10 +56,9 @@ class CreateExperimentWorkspaceWorkflow(
         """
         Compute dynamic data for this workflow.
 
-        :subject: experiment name
-        :parameter_summary: experiment name
+        :subject: suffix
+        :parameter_summary: suffix
         """
         return BaseDynamicTaskData(
-            subject=self.data.experiment_name,
-            parameter_summary=self.data.experiment_name,
+            subject=self.data.suffix, parameter_summary=self.data.suffix
         )

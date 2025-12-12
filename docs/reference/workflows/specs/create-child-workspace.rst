@@ -1,15 +1,19 @@
-.. workflow:: create_experiment_workspace
+.. workflow:: create_child_workspace
 
-Workflow ``create_experiment_workspace``
-========================================
+Workflow ``create_child_workspace``
+===================================
 
-This workflow creates a :ref:`workspace for experiments
-<experiment-workspaces>`.  It provides a simple interface for users to
-invoke the :task:`CreateChildWorkspace` task in a suitable way.
+This workflow creates a child workspace, such as a :ref:`workspace for
+experiments <experiment-workspaces>`.  It provides a simple interface for
+users to invoke the :task:`CreateChildWorkspace` task in a suitable way.
 
 * ``task_data``:
 
-  * ``experiment_name`` (string): the name of the experiment; must start
+  * ``prefix`` (string, optional): a prefix for the name of the experiment;
+    must start with an ASCII letter, and must only contain ASCII letters,
+    digits, ``+``, ``-``, ``.``, or ``_``; defaults to the name of the base
+    workspace
+  * ``suffix`` (string): a suffix for the name of the experiment; must start
     with an ASCII letter, and must only contain ASCII letters, digits,
     ``+``, ``-``, ``.``, or ``_``
   * ``public`` (boolean, defaults to True): whether the new workspace is
@@ -25,5 +29,6 @@ invoke the :task:`CreateChildWorkspace` task in a suitable way.
     deleted
 
 The workflow creates a :task:`CreateChildWorkspace` task, with ``prefix``
-set to the name of the base workspace, ``suffix`` set to the value of
-``experiment_name``, and copying the rest of the task data.
+set to the value of the ``prefix`` parameter in the workflow's task data or
+the name of the base workspace if no such parameter is given, and copying
+the rest of the task data.

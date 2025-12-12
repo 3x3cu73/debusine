@@ -1,0 +1,1 @@
+Rename ``create_experiment_workspace`` to :workflow:`create_child_workspace`, and make it slightly more configurable.
