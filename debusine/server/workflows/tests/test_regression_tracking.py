@@ -98,13 +98,13 @@ class RegressionTrackingWorkflowTestMixin:
                         if architecture in reference_results
                         else None
                     ),
-                    original_url=(
-                        reference_results[architecture].get_absolute_url()
+                    original_artifact_id=(
+                        reference_results[architecture].id
                         if architecture in reference_results
                         else None
                     ),
                     new_source_version=new_source_version,
-                    new_url=new_results[architecture].get_absolute_url(),
+                    new_artifact_id=new_results[architecture].id,
                     status=status,
                     details=details,
                 )

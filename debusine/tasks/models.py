@@ -694,11 +694,15 @@ class RegressionAnalysis(BaseTaskDataModel):
     """The result of a regression analysis."""
 
     original_source_version: str | None = None
-    original_url: str | None = None
+    original_artifact_id: int | None = None
     new_source_version: str | None = None
-    new_url: str | None = None
+    new_artifact_id: int | None = None
     status: RegressionAnalysisStatus
     details: dict[str, Any] | list[Any] | None = None
+
+    # Obsolete, but may be present in old rows.
+    original_url: str | None = None
+    new_url: str | None = None
 
 
 class Confirmation(BaseTaskDataModel):
