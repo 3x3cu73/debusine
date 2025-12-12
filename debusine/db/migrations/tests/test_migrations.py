@@ -184,12 +184,20 @@ class MigrationTests(TestCase):
         migrate_to: str,
         old_work_requests: list[
             tuple[
-                TaskTypes, str, dict[str, Any], dict[str, Any], dict[str, Any]
+                TaskTypes,
+                str,
+                dict[str, Any],
+                dict[str, Any],
+                dict[str, Any] | None,
             ]
         ],
         new_work_requests: list[
             tuple[
-                TaskTypes, str, dict[str, Any], dict[str, Any], dict[str, Any]
+                TaskTypes,
+                str,
+                dict[str, Any],
+                dict[str, Any],
+                dict[str, Any] | None,
             ]
         ],
     ) -> None:
@@ -1262,6 +1270,13 @@ class MigrationTests(TestCase):
                     {},
                     {"experiment_name": "test"},
                 ),
+                (
+                    TaskTypes.SERVER,
+                    "create_experiment_workspace",
+                    {"experiment_name": "test2"},
+                    {},
+                    None,
+                ),
                 (TaskTypes.SERVER, "servernoop", {}, {}, {}),
                 (
                     TaskTypes.WORKFLOW,
@@ -1269,6 +1284,13 @@ class MigrationTests(TestCase):
                     {"experiment_name": "test"},
                     {},
                     {"experiment_name": "test"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "create_experiment_workspace",
+                    {"experiment_name": "test2"},
+                    {},
+                    None,
                 ),
                 (TaskTypes.WORKFLOW, "noop", {}, {}, {}),
             ],
@@ -1286,6 +1308,16 @@ class MigrationTests(TestCase):
                         "suffix": "test",
                     },
                 ),
+                (
+                    TaskTypes.SERVER,
+                    "create_child_workspace",
+                    {
+                        "prefix": settings.DEBUSINE_DEFAULT_WORKSPACE,
+                        "suffix": "test2",
+                    },
+                    {},
+                    None,
+                ),
                 (TaskTypes.SERVER, "servernoop", {}, {}, {}),
                 (
                     TaskTypes.WORKFLOW,
@@ -1293,6 +1325,13 @@ class MigrationTests(TestCase):
                     {"suffix": "test"},
                     {},
                     {"suffix": "test"},
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "create_child_workspace",
+                    {"suffix": "test2"},
+                    {},
+                    None,
                 ),
                 (TaskTypes.WORKFLOW, "noop", {}, {}, {}),
             ],

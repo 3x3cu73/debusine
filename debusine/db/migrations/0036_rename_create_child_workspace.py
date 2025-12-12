@@ -29,26 +29,27 @@ def rename_create_child_workspace_forward(
     ):
         wr.task_name = "create_child_workspace"
         for field in ("task_data", "configured_task_data"):
-            data = copy.deepcopy(getattr(wr, field))
-            data["prefix"] = wr.workspace.name
-            data["suffix"] = data.pop("experiment_name", None)
-            setattr(wr, field, data)
+            if (data := copy.deepcopy(getattr(wr, field))) is not None:
+                data["prefix"] = wr.workspace.name
+                data["suffix"] = data.pop("experiment_name", None)
+                setattr(wr, field, data)
         wr.save()
     for wr in WorkRequest.objects.filter(
         task_type=TaskTypes.WORKFLOW, task_name="create_experiment_workspace"
     ):
         wr.task_name = "create_child_workspace"
         for field in ("task_data", "configured_task_data"):
-            data = copy.deepcopy(getattr(wr, field))
-            # The default behaviour if we leave prefix unset is reasonable.
-            data["suffix"] = data.pop("experiment_name", None)
-            setattr(wr, field, data)
+            if (data := copy.deepcopy(getattr(wr, field))) is not None:
+                # The default behaviour if we leave prefix unset is reasonable.
+                data["suffix"] = data.pop("experiment_name", None)
+                setattr(wr, field, data)
         wr.save()
     for wt in WorkflowTemplate.objects.filter(
         task_name="create_experiment_workspace"
     ):
         wt.task_name = "create_child_workspace"
         for field in ("static_parameters", "runtime_parameters"):
+            # Neither of these fields can be None.
             data = copy.deepcopy(getattr(wt, field))
             # prefix is a new field, but we deliberately don't add it to
             # runtime_parameters; the most reasonable default is for it not
@@ -70,26 +71,27 @@ def rename_create_child_workspace_reverse(
     ):
         wr.task_name = "create_experiment_workspace"
         for field in ("task_data", "configured_task_data"):
-            data = copy.deepcopy(getattr(wr, field))
-            data.pop("prefix", None)
-            data["experiment_name"] = data.pop("suffix", None)
-            setattr(wr, field, data)
+            if (data := copy.deepcopy(getattr(wr, field))) is not None:
+                data.pop("prefix", None)
+                data["experiment_name"] = data.pop("suffix", None)
+                setattr(wr, field, data)
         wr.save()
     for wr in WorkRequest.objects.filter(
         task_type=TaskTypes.WORKFLOW, task_name="create_child_workspace"
     ):
         wr.task_name = "create_experiment_workspace"
         for field in ("task_data", "configured_task_data"):
-            data = copy.deepcopy(getattr(wr, field))
-            data.pop("prefix", None)
-            data["experiment_name"] = data.pop("suffix", None)
-            setattr(wr, field, data)
+            if (data := copy.deepcopy(getattr(wr, field))) is not None:
+                data.pop("prefix", None)
+                data["experiment_name"] = data.pop("suffix", None)
+                setattr(wr, field, data)
         wr.save()
     for wt in WorkflowTemplate.objects.filter(
         task_name="create_child_workspace"
     ):
         wt.task_name = "create_experiment_workspace"
         for field in ("static_parameters", "runtime_parameters"):
+            # Neither of these fields can be None.
             data = copy.deepcopy(getattr(wt, field))
             data.pop("prefix", None)
             if "suffix" in data:
