@@ -12,7 +12,8 @@
 import datetime as dt
 import re
 from collections.abc import Generator
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, override
 
 from debian.debian_support import Version
 from django.db import IntegrityError
@@ -79,6 +80,11 @@ class DebianSuiteManager(CollectionManagerInterface):
             ArtifactCategory.REPOSITORY_INDEX,
         }
     )
+
+    @override
+    def __init__(self, collection: Collection) -> None:
+        super().__init__(collection)
+        self.may_rewind_versions = False
 
     def get_archive(self) -> Collection | None:
         """Get the parent archive, if there is one."""
@@ -172,13 +178,25 @@ class DebianSuiteManager(CollectionManagerInterface):
                     value=hash_digest,
                 )
 
+    @contextmanager
+    def allow_rewinding_versions(self) -> Generator[None]:
+        """Temporarily allow rewinding versions in this suite."""
+        original_may_rewind_versions = self.may_rewind_versions
+        try:
+            self.may_rewind_versions = True
+            yield
+        finally:
+            self.may_rewind_versions = original_may_rewind_versions
+
     def _check_existing_versions(
         self,
         new_version: Version,
         existing_items: QuerySet[CollectionItem],
         kind: str,
     ) -> None:
-        if not self.collection.data.get("may_rewind_versions", False):
+        if not self.may_rewind_versions and not self.collection.data.get(
+            "may_rewind_versions", False
+        ):
             for existing_item in existing_items:
                 if new_version < Version(existing_item.data["version"]):
                     raise ItemAdditionError(
