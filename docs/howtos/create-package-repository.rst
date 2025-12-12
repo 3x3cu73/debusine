@@ -31,7 +31,7 @@ Start by creating a suitable workspace.  If you have direct access to the
 Debusine server you're using, then you can create one using
 :ref:`debusine-admin workspace define <debusine-admin-cli-workspace>`.
 Otherwise, you will normally need to use a
-:workflow:`create_experiment_workspace <create_experiment_workspace>`
+:workflow:`create_child_workspace <create_child_workspace>`
 workflow as configured by the owner of a workspace you have access to: for
 example, Debian developers may start the ``create-experiment`` workflow on
 debusine.debian.net (see https://wiki.debian.org/DebusineDebianNet for more

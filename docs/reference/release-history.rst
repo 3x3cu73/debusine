@@ -245,8 +245,9 @@ Bug Fixes
 
 - Lock entire workflows when updating any work request in them, to avoid
   deadlocks. (:issue:`1050`)
-- :task:`CreateExperimentWorkspace` now creates the usual :ref:`singleton
-  collections <collection-singleton>` in the new workspace. (:issue:`1114`)
+- :task:`CreateExperimentWorkspace <CreateChildWorkspace>` now creates the
+  usual :ref:`singleton collections <collection-singleton>` in the new
+  workspace. (:issue:`1114`)
 - Fix possible deadlock when updating expensive properties of workflows.
   (:issue:`1131`)
 - Only consider workers as connected if they have sent their dynamic metadata
@@ -1483,8 +1484,8 @@ Server
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :task:`CreateExperimentWorkspace`: Redefine ``expiration_delay`` as a
-  number of days rather than a duration.
+- :task:`CreateExperimentWorkspace <CreateChildWorkspace>`: Redefine
+  ``expiration_delay`` as a number of days rather than a duration.
 - Use Debusine permissions for managing workflow templates.  If you previously
   granted yourself the ``add_workflowtemplate`` permission, see the
   :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself
@@ -1552,8 +1553,8 @@ Workflows
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :workflow:`create_experiment_workspace`: Redefine ``expiration_delay`` as
-  a number of days rather than a duration.
+- :workflow:`create_experiment_workspace <create_child_workspace>`: Redefine
+  ``expiration_delay`` as a number of days rather than a duration.
 
 
 Bug Fixes
@@ -1638,7 +1639,8 @@ Documentation
 ^^^^^^^^^^^^^
 
 - Document file stores. (:issue:`541`)
-- Document :task:`CreateExperimentWorkspace` task. (:issue:`542`)
+- Document :task:`CreateExperimentWorkspace <CreateChildWorkspace>` task.
+  (:issue:`542`)
 
 
 Web UI
@@ -1671,7 +1673,8 @@ Features
 Documentation
 ^^^^^^^^^^^^^
 
-- Document :workflow:`create_experiment_workspace`. (:issue:`542`)
+- Document :workflow:`create_experiment_workspace <create_child_workspace>`.
+  (:issue:`542`)
 - Document how to implement a new workflow. (:issue:`693`)
 
 

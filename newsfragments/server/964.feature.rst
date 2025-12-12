@@ -1,1 +1,1 @@
-:task:`create_experiment_workspace`: Allow ``-`` in experiment names.
+:task:`create_child_workspace`: Allow ``-`` in experiment names.
