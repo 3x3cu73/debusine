@@ -32,3 +32,6 @@ The workflow creates a :task:`CreateChildWorkspace` task, with ``prefix``
 set to the value of the ``prefix`` parameter in the workflow's task data or
 the name of the base workspace if no such parameter is given, and copying
 the rest of the task data.
+
+Templates for this workflow may only be created or updated by owners of the
+containing scope.
