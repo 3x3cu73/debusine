@@ -1647,6 +1647,37 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         # the browser got redirected to the work_requests:detail
         self.assertRedirects(response, work_request.get_absolute_url())
 
+    @override_permission(Workspace, "can_create_work_requests", AllowAll)
+    def test_create_work_request_empty_task_data(self) -> None:
+        self.playground.create_debian_environment(codename="bookworm")
+        self.client.force_login(self.scenario.user)
+        workspace = self.scenario.workspace
+        name = "noop"
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        response = self.client.post(
+            reverse(
+                "workspaces:work_requests:create",
+                kwargs={"wname": workspace.name},
+            ),
+            {
+                "workspace": workspace.id,
+                "task_name": name,
+                "task_data": "",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+
+        # The work request got created
+        work_request = WorkRequest.objects.latest("id")
+        self.assertIsNotNone(work_request.id)
+        # and has the user assigned
+        self.assertEqual(work_request.created_by, self.scenario.user)
+        self.assertEqual(work_request.task_data, {})
+
+        # the browser got redirected to the work_requests:detail
+        self.assertRedirects(response, work_request.get_absolute_url())
+
     def test_create_work_request_invalid_task_data(self) -> None:
         """Test form invalid due to some_method raising a ValidationError."""
         source_artifact, _ = self.playground.create_artifact()

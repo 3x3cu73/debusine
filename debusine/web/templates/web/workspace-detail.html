@@ -39,7 +39,7 @@
             {% endif %}
         </tbody>
     </table>
-    {% if ws.can_configure %}
+    {% if ws.can_configure or ws.can_create_collections %}
         <div class="btn-group"
              role="group"
              aria-label="Workspace actions"
@@ -48,6 +48,7 @@
                 {{ ws.place_update.as_button }}
                 {{ ws.place_update_inheritance.as_button }}
             {% endif %}
+            {% if ws.can_create_collections %}{{ ws.place_collection_create.as_button }}{% endif %}
         </div>
     {% endif %}
     <h2 class="mt-4">Workflow templates</h2>
