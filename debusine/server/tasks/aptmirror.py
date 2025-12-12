@@ -119,6 +119,13 @@ class APTMirror(
             )
 
     @functools.cached_property
+    def collection_manager(self) -> DebianSuiteManager:
+        """The manager for the suite this task is updating."""
+        manager = self.collection.manager
+        assert isinstance(manager, DebianSuiteManager)
+        return manager
+
+    @functools.cached_property
     def parent_archive(self) -> Collection | None:
         """
         The parent `debian:archive` collection, if it is suitable.
@@ -134,8 +141,7 @@ class APTMirror(
         # across suites even if may_reuse_versions=True.
         if self.collection.data.get("may_reuse_versions", False):
             return None
-        manager = DebianSuiteManager(self.collection)
-        if (archive := manager.get_archive()) is None:
+        if (archive := self.collection_manager.get_archive()) is None:
             return None
         if archive.data.get("may_reuse_versions", False):
             return None
@@ -371,14 +377,15 @@ class APTMirror(
                     created_by_work_request=self.work_request,
                 )
 
-            self.collection.manager.add_artifact(
-                source_artifact,
-                user=self.work_request.created_by,
-                variables={
-                    "component": component,
-                    "section": source["Section"],
-                },
-            )
+            with self.collection_manager.allow_rewinding_versions():
+                self.collection_manager.add_artifact(
+                    source_artifact,
+                    user=self.work_request.created_by,
+                    variables={
+                        "component": component,
+                        "section": source["Section"],
+                    },
+                )
 
     def update_sources(self, temp_path: Path, plan: Plan[Sources]) -> None:
         """
@@ -399,7 +406,7 @@ class APTMirror(
 
         for replace in plan.replace:
             with transaction.atomic():
-                self.collection.manager.remove_item(replace.item)
+                self.collection_manager.remove_item(replace.item)
                 self.add_source(
                     temp_path,
                     name=replace.name,
@@ -409,7 +416,7 @@ class APTMirror(
 
         with transaction.atomic():
             for remove in plan.remove:
-                self.collection.manager.remove_item(remove)
+                self.collection_manager.remove_item(remove)
 
     def add_binary(
         self,
@@ -473,7 +480,7 @@ class APTMirror(
                 )
                 srcpkg_name = binary_package.data.srcpkg_name
                 srcpkg_version = binary_package.data.srcpkg_version
-                source_item = self.collection.manager.lookup(
+                source_item = self.collection_manager.lookup(
                     f"source-version:{srcpkg_name}_{srcpkg_version}"
                 )
                 # Add a built-using relationship to the corresponding source
@@ -492,15 +499,16 @@ class APTMirror(
                         type=ArtifactRelation.Relations.BUILT_USING,
                     )
 
-            self.collection.manager.add_artifact(
-                binary_artifact,
-                user=self.work_request.created_by,
-                variables={
-                    "component": component,
-                    "section": binary["Section"],
-                    "priority": binary["Priority"],
-                },
-            )
+            with self.collection_manager.allow_rewinding_versions():
+                self.collection_manager.add_artifact(
+                    binary_artifact,
+                    user=self.work_request.created_by,
+                    variables={
+                        "component": component,
+                        "section": binary["Section"],
+                        "priority": binary["Priority"],
+                    },
+                )
 
     def plan_binaries(self, temp_path: Path) -> Plan[Packages]:
         """Plan the update of all binary packages in the collection."""
@@ -598,7 +606,7 @@ class APTMirror(
 
         for replace in plan.replace:
             with transaction.atomic():
-                self.collection.manager.remove_item(replace.item)
+                self.collection_manager.remove_item(replace.item)
                 self.add_binary(
                     temp_path,
                     name=replace.name,
@@ -608,7 +616,7 @@ class APTMirror(
 
         with transaction.atomic():
             for remove in plan.remove:
-                self.collection.manager.remove_item(remove)
+                self.collection_manager.remove_item(remove)
 
     @contextmanager
     def apt_config(self, temp_path: Path) -> Generator[None]:
@@ -734,7 +742,7 @@ class APTMirror(
         index_artifact = Artifact.objects.create_from_local_artifact(
             index, self.workspace, created_by_work_request=self.work_request
         )
-        self.collection.manager.add_artifact(
+        self.collection_manager.add_artifact(
             index_artifact,
             user=self.work_request.created_by,
             variables={"path": name},
@@ -753,11 +761,11 @@ class APTMirror(
                 self.add_index(name=add.name, paragraph=add.contents)
 
             for replace in plan.replace:
-                self.collection.manager.remove_item(replace.item)
+                self.collection_manager.remove_item(replace.item)
                 self.add_index(name=replace.name, paragraph=replace.contents)
 
             for remove in plan.remove:
-                self.collection.manager.remove_item(remove)
+                self.collection_manager.remove_item(remove)
 
     def _execute(self) -> bool:
         """Execute the task."""

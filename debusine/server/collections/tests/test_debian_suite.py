@@ -479,6 +479,18 @@ class DebianSuiteManagerTests(TestCase):
                 replace=True,
             )
 
+        # This can be overridden temporarily.
+        self.assertFalse(self.manager.may_rewind_versions)
+        with self.manager.allow_rewinding_versions():
+            self.assertTrue(self.manager.may_rewind_versions)
+            self.manager.add_artifact(
+                source_package_artifact2,
+                user=self.user,
+                variables={"component": "main", "section": "devel"},
+                replace=True,
+            )
+        self.assertFalse(self.manager.may_rewind_versions)
+
     def test_add_artifact_source_package_may_rewind_versions(self) -> None:
         """Suites can be configured to allow rewinding source packages."""
         self.collection.data["may_rewind_versions"] = True
@@ -827,6 +839,22 @@ class DebianSuiteManagerTests(TestCase):
                 },
                 replace=True,
             )
+
+        # This can be overridden temporarily.
+        self.assertFalse(self.manager.may_rewind_versions)
+        with self.manager.allow_rewinding_versions():
+            self.assertTrue(self.manager.may_rewind_versions)
+            self.manager.add_artifact(
+                binary_package_artifact2,
+                user=self.user,
+                variables={
+                    "component": "main",
+                    "section": "devel",
+                    "priority": "optional",
+                },
+                replace=True,
+            )
+        self.assertFalse(self.manager.may_rewind_versions)
 
     def test_add_artifact_binary_package_may_rewind_versions(self) -> None:
         """Suites can be configured to allow rewinding binary packages."""
