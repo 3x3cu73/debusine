@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('db', '0035_alter_workrequest_status'),
+        ('db', '0036_rename_create_child_workspace'),
     ]
 
     operations = [
