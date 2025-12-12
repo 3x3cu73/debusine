@@ -1868,11 +1868,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 ),
                 "autopkgtest:hello:amd64": RegressionAnalysis(
                     original_source_version="1.0-1",
-                    original_url=(
-                        reference_autopkgtest_artifact.get_absolute_url()
-                    ),
+                    original_artifact_id=reference_autopkgtest_artifact.id,
                     new_source_version="1.0-2",
-                    new_url=new_autopkgtest_artifact.get_absolute_url(),
+                    new_artifact_id=new_autopkgtest_artifact.id,
                     status=RegressionAnalysisStatus.STABLE,
                     details={"upstream": "stable"},
                 ),
@@ -1954,11 +1952,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 ),
                 "autopkgtest:hello:amd64": RegressionAnalysis(
                     original_source_version="1.0-1",
-                    original_url=(
-                        reference_autopkgtest_artifact.get_absolute_url()
-                    ),
+                    original_artifact_id=reference_autopkgtest_artifact.id,
                     new_source_version="1.0-2",
-                    new_url=new_autopkgtest_artifact.get_absolute_url(),
+                    new_artifact_id=new_autopkgtest_artifact.id,
                     status=RegressionAnalysisStatus.REGRESSION,
                     details={"upstream": "regression"},
                 ),
