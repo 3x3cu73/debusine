@@ -387,10 +387,7 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
             self.assertTrue(work_request.workflows_need_update)
             unrelated = self.playground.create_worker_task()
 
-        with (
-            transaction.atomic(),
-            mock.patch("debusine.server.celery.set_transaction"),
-        ):
+        with transaction.atomic():
             result = update_workflows.apply()
             self.assertIsNone(result.get())
 

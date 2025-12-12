@@ -68,7 +68,7 @@ class WorkflowTestBase(TestCase, Generic[W]):
             yield schedule()
         with (
             override_settings(CELERY_TASK_ALWAYS_EAGER=True),
-            mock.patch("debusine.server.celery.set_transaction"),
+            mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
         ):
             for callback in on_commit:
                 callback()

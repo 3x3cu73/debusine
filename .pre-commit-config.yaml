@@ -90,6 +90,7 @@ repos:
           - django-celery-results
           - django-cte
           - django-pglocks
+          - django-pgtransaction
           - django-pgtrigger
           - django-prometheus
           - djangorestframework

@@ -67,6 +67,7 @@ server = [
   "django-celery-results",          # deb: python3-django-celery-results
   "django-cte",                     # deb: python3-django-cte
   "django-pglocks",                 # deb: python3-django-pglocks
+  "django-pgtransaction",           # deb: python3-django-pgtransaction
   "django-pgtrigger",               # deb: python3-django-pgtrigger
   "django-prometheus",              # deb: python3-django-prometheus
   "djangorestframework >= 3.16.0",  # deb: python3-djangorestframework (>= 3.16.0)
