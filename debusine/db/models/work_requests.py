@@ -884,6 +884,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name=task_name,
             task_data=task_data,
             created_by=created_by,
+            # We don't currently need to allow independent control of
+            # pending_at here, but if we're simulating a work request being
+            # started at a particular time then it also makes sense to treat
+            # it as if it had been made pending at that time.
+            pending_at=started_at,
             started_at=started_at,
             status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
@@ -1228,31 +1233,40 @@ class WorkRequest(models.Model):
     =========================
 
     New WorkRequest database entries default to
+    ``WorkRequest.Statuses.BLOCKED``.
+
+    Once the WorkRequest is unblocked (which may happen almost immediately
+    if it has no dependencies), the status is changed to
     ``WorkRequest.Statuses.PENDING``.
 
-    Once the WorkRequest is assigned to a worker and is running starts running
+    Once the WorkRequest is assigned to a worker and is running,
     the status is changed to ``WorkRequest.Statuses.RUNNING``.
 
-    If the WorkRequest is aborted, the Scheduled.Task status is
+    If the WorkRequest is aborted, the status is
     ``WorkRequest.Statuses.ABORTED``.
 
-    If the task finish on the Worker the WorkRequest status will be
+    If the task finishes on the Worker, the WorkRequest status will be
     ``WorkRequest.Statuses.COMPLETED`` and a WorkRequest.Result is then set,
-    ``WorkRequest.Results.PASSED`` or ``WorkRequest.Results.FAILED``.
+    ``WorkRequest.Results.SUCCESS`` or ``WorkRequest.Results.FAILURE``.
 
     .. graphviz::
 
        digraph {
-          Statuses_PENDING -> Statuses_RUNNING -> Statuses_COMPLETED;
-          Statuses_PENDING -> Statuses_COMPLETED;
-          Statuses_PENDING -> Statuses_ABORTED;
-          Statuses_PENDING -> Statuses_RUNNING -> Statuses_ABORTED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_RUNNING
+            -> Statuses_COMPLETED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_COMPLETED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_ABORTED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_RUNNING
+            -> Statuses_ABORTED;
        }
 
+    ``WorkRequest.pending_at`` is set when the WorkRequest moves from
+    ``WorkRequest.Statuses.BLOCKED`` to ``WorkRequest.Statuses.PENDING``.
     ``WorkRequest.started_at`` is set when the WorkRequest moves from
     ``WorkRequest.Statuses.PENDING`` to ``WorkRequest.Statuses.RUNNING``.
     ``WorkRequest.completed_at`` is set when the Task moves from
-    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``.
+    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``
+    or ``WorkRequest.Statuses.ABORTED``.
     """
 
     objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
@@ -1265,6 +1279,7 @@ class WorkRequest(models.Model):
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+    pending_at = models.DateTimeField(blank=True, null=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
     # workflow_last_activity_at was introduced to support UI changes and
@@ -2856,6 +2871,8 @@ class WorkRequest(models.Model):
                 f"Cannot mark WorkRequest {self.pk} as pending:"
                 f" current status is {self.status}"
             )
+
+        self.pending_at = timezone.now()
         self.status = self.Statuses.PENDING
 
         if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
@@ -3436,14 +3453,14 @@ def compute_workflow_last_activity(workflow: WorkRequest) -> dt.datetime | None:
     """
     Compute the last activity timestamp of a workflow.
 
-    This is the latest ``started_at``/``completed_at`` of its descendants.
+    This is the latest relevant timestamp of its descendants.
     """
     last_activity = (
         WorkRequest.objects.filter(id=workflow.id)
         .workflow_flattened(include_invisible=True)
         .aggregate(
             last_activity=Max(
-                Greatest("started_at", "completed_at"),
+                Greatest("pending_at", "started_at", "completed_at"),
                 output_field=DateTimeField(blank=True, null=True),
             )
         )["last_activity"]

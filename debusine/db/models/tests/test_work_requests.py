@@ -575,6 +575,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -603,6 +604,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.parent, parent)
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -633,6 +635,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -664,6 +667,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.parent, parent)
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -1828,6 +1832,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
         self.assertGreater(wr_new.created_at, wr_failed.created_at)
+        self.assertIsNotNone(wr_new.pending_at)
         self.assertIsNone(wr_new.started_at)
         self.assertIsNone(wr_new.completed_at)
         self.assertEqual(wr_new.created_by, wr_failed.created_by)
@@ -3065,6 +3070,23 @@ class WorkRequestTests(TestCase):
         )
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    def test_mark_pending_propagates_last_activity_at(self) -> None:
+        """Test mark_pending() propagates last_activity_at to workflow."""
+        with (
+            mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            wr = self.playground.create_worker_task(
+                assign_new_worker=True, parent=self.workflow, task_name="noop"
+            )
+
+            wr.mark_pending()
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(self.workflow.workflow_last_activity_at, wr.pending_at)
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
         with (
@@ -3437,6 +3459,24 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+
+    def test_mark_pending(self) -> None:
+        work_request = self.playground.create_worker_task()
+        self.assertIsNone(work_request.pending_at)
+
+        work_request.mark_pending()
+
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+        assert work_request.pending_at is not None
+        self.assertLess(work_request.pending_at, timezone.now())
+
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            f"Cannot mark WorkRequest {work_request.pk} as pending:"
+            f" current status is pending",
+        ):
+            work_request.mark_pending()
 
     def test_mark_running_from_aborted(self) -> None:
         """Test WorkRequest.mark_running() doesn't change (was aborted)."""
