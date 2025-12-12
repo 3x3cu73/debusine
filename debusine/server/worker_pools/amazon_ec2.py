@@ -133,7 +133,7 @@ class AWSEC2WorkerPool(
             for (
                 worker_id,
                 instance_id,
-            ) in self.worker_pool.worker_set.values_list(
+            ) in self.worker_pool.worker_set.active().values_list(
                 "id", "worker_pool_data__instance-id"
             )
         }
@@ -141,9 +141,7 @@ class AWSEC2WorkerPool(
             return
 
         paginator = self.client.get_paginator("describe_instances")
-        for page in paginator.paginate(
-            InstanceIds=list(sorted(instance_ids.keys()))
-        ):
+        for page in paginator.paginate(InstanceIds=list(instance_ids.keys())):
             for reservation in page["Reservations"]:
                 for instance in reservation["Instances"]:
                     if instance["State"]["Name"] in ("pending", "running"):

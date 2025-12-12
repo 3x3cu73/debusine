@@ -10,7 +10,9 @@
 """Tests for AWS EC2 cloud workers."""
 
 from base64 import b64decode
-from typing import Any, TYPE_CHECKING
+from collections import UserList
+from typing import Any, TYPE_CHECKING, TypeVar, override
+from unittest import TestCase as SimpleTestCase
 from unittest.mock import call, patch
 
 from botocore import stub
@@ -35,6 +37,31 @@ if TYPE_CHECKING:
     from mypy_boto3_ec2.type_defs import DescribeInstancesResultTypeDef
 else:
     DescribeInstancesResultTypeDef = dict[str, Any]
+
+
+LI = TypeVar("LI")
+
+
+class UnsortedList(UserList[LI]):
+    """List that compares values in any order."""
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, list):
+            return set(self.data) == set(other)
+        return super().__eq__(other)
+
+
+class TestUnsortedList(SimpleTestCase):
+    """Test UnsortedList."""
+
+    def test_equal(self) -> None:
+        self.assertEqual(UnsortedList([1, 2, 3]), [3, 2, 1])
+        self.assertEqual(UnsortedList(['a', 'b', 'c']), ['c', 'b', 'a'])
+
+    def test_not_equal(self) -> None:
+        self.assertNotEqual(UnsortedList(['a', 'b', 'c']), ['a', 'b', 'c', 'd'])
+        self.assertNotEqual(UnsortedList(['a', 'b', 'c']), 42)
 
 
 class TestAWSEC2WorkerPool(TestCase):
@@ -731,6 +758,13 @@ class TestAWSEC2WorkerPool(TestCase):
             worker.worker_pool_data = {"instance-id": instance_id}
             worker.save()
 
+        # Inactive pool member
+        worker = self.playground.create_worker(
+            worker_pool=worker_pool.worker_pool
+        )
+        worker.instance_created_at = None
+        worker.save()
+
         response: DescribeInstancesResultTypeDef = {
             "Reservations": [
                 {
@@ -766,7 +800,9 @@ class TestAWSEC2WorkerPool(TestCase):
             stubber.add_response(
                 method="describe_instances",
                 expected_params={
-                    "InstanceIds": ["instance-1", "instance-2", "instance-3"],
+                    "InstanceIds": UnsortedList(
+                        ["instance-1", "instance-2", "instance-3"]
+                    ),
                 },
                 service_response=response,
             )
