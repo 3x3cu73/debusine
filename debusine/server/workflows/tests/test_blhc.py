@@ -171,7 +171,11 @@ class BlhcWorkflowTests(
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-        self.assertTrue(orchestrate_workflow(root))
+        result = orchestrate_workflow(root)
+        if root.output_data:
+            # Show the errors:
+            self.assertIsNone(root.output_data.errors)
+        self.assertTrue(result)
 
         return root
 
