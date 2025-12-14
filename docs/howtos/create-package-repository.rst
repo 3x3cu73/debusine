@@ -86,7 +86,7 @@ uploading to the Debusine server in question.  If you do, you can override
 the workspace and workflow using the ``-O debusine_workspace=WORKSPACE`` and
 ``-O debusine_workflow=WORKFLOW`` options to ``dput`` (in the example above,
 this would be ``-O debusine_workspace=developers_myuser-experiment -O
-debusine_workflow=sid-experiment``).
+debusine_workflow=publish-to-sid-experiment``).
 
 This can get rather verbose, so you may prefer to create your own profile
 and store it under ``~/.dput.d/profiles/`` (e.g.
@@ -102,7 +102,7 @@ example above:
         "allow_unsigned_uploads": true,
         "debusine_scope": "debian",
         "debusine_workflows_by_distribution": {
-            "sid": "sid-experiment"
+            "sid": "publish-to-sid-experiment"
         },
         "debusine_workflow_data": {
             "source_artifact": "@UPLOAD@"
