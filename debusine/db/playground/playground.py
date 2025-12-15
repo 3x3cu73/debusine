@@ -36,7 +36,9 @@ from debusine.artifacts.models import (
     BareDataCategory,
     BaseArtifactDataModel,
     CollectionCategory,
+    DebianBinaryPackage,
     DebianPackageBuildLog,
+    DebianSourcePackage,
     DebusineSigningInput,
     DebusineSigningOutput,
     SigningResult,
@@ -1247,16 +1249,15 @@ class Playground(ArtifactPlayground):
         *,
         paths: list[str] | dict[str, bytes] | None = None,
         create_files: bool = False,
+        dsc_fields: dict[str, Any] | None = None,
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
+        dsc_fields = {"Package": name, "Version": version, **(dsc_fields or {})}
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": name,
-                "version": version,
-                "type": "dpkg",
-                "dsc_fields": {},
-            },
+            data=DebianSourcePackage(
+                name=name, version=version, type="dpkg", dsc_fields=dsc_fields
+            ),
             paths=paths,
             create_files=create_files,
         )
@@ -1297,20 +1298,23 @@ class Playground(ArtifactPlayground):
         *,
         paths: list[str] | dict[str, bytes] | None = None,
         create_files: bool = False,
+        deb_fields: dict[str, Any] | None = None,
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
+        deb_fields = {
+            "Package": package,
+            "Version": version,
+            "Architecture": architecture,
+            **(deb_fields or {}),
+        }
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "deb_fields": {
-                    "Architecture": architecture,
-                    "Package": package,
-                    "Version": version,
-                },
-                "deb_control_files": [],
-            },
+            data=DebianBinaryPackage(
+                srcpkg_name=srcpkg_name,
+                srcpkg_version=srcpkg_version,
+                deb_fields=deb_fields,
+                deb_control_files=[],
+            ),
             paths=paths,
             create_files=create_files,
         )

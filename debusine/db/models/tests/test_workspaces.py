@@ -1910,13 +1910,17 @@ class WorkspaceDeleteTests(TestCase):
 
         self.assertQuerySetEqual(
             operation.workflow_templates,
-            [self.scenario.template_sbuild, self.scenario.template_noop],
+            [
+                self.scenario.template_sbuild,
+                self.scenario.template_noop,
+                self.scenario.template_upload_to_sid,
+            ],
             ordered=False,
         )
-        self.assertEqual(operation.artifacts.count(), 26)
-        self.assertEqual(operation.work_requests.count(), 20)
-        self.assertEqual(operation.collection_items.count(), 13)
-        self.assertEqual(operation.collections.count(), 14)
+        self.assertEqual(operation.artifacts.count(), 54)
+        self.assertEqual(operation.work_requests.count(), 74)
+        self.assertEqual(operation.collection_items.count(), 71)
+        self.assertEqual(operation.collections.count(), 17)
         self.assertEqual(operation.file_in_artifacts.count(), 31)
         self.assertEqual(operation.artifact_relations.count(), 22)
         self.assertEqual(operation.asset_usages.count(), 1)
