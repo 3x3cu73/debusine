@@ -322,11 +322,16 @@ class CollectionViewSet(
 
     def get_queryset(self) -> CollectionQuerySet[Any]:
         """Filter accessible collections."""
-        return (
+        queryset = (
             Collection.objects.can_display(context.user)
             .filter(workspace=context.require_workspace())
-            .order_by("name")
+            .order_by("category", "name")
         )
+        if self.action == "list":
+            queryset = queryset.exclude(
+                category=CollectionCategory.WORKFLOW_INTERNAL
+            )
+        return queryset
 
     @override
     def get_serializer_context(self) -> dict[str, Any]:
