@@ -43,6 +43,7 @@ from debusine.tasks.models import (
     DebianPipelineWorkflowDynamicData,
     ExtraDebusineRepository,
     ExtraExternalRepository,
+    InputArtifactSingle,
     LintianFailOnSeverity,
     OutputData,
     OutputDataError,
@@ -168,8 +169,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 ),
             )
 
-    def test_get_input_artifacts_ids(self) -> None:
-        """Return source artifact id."""
+    def test_get_input_artifacts(self) -> None:
         upload_artifacts = self.playground.create_upload_artifacts()
         wr = self.playground.create_workflow(
             task_name="debian_pipeline",
@@ -181,20 +181,45 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         workflow = self.get_workflow(wr)
 
-        # workflow.dynamic_data is None: return []
+        # workflow.dynamic_data is None
         self.assertIsNone(workflow.dynamic_data)
-        self.assertEqual(workflow.get_input_artifacts_ids(), [])
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=None,
+                )
+            ],
+        )
 
-        # workflow.dynamic_data.source_artifact_id is None: return []
+        # workflow.dynamic_data.source_artifact_id is None
         workflow.dynamic_data = DebianPipelineWorkflowDynamicData()
-        self.assertEqual(workflow.get_input_artifacts_ids(), [])
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=None,
+                )
+            ],
+        )
 
         # workflow.dynamic_data.source_artifact_id is the id: return it
         workflow.dynamic_data.input_source_artifact_id = (
             upload_artifacts.upload.id
         )
         self.assertEqual(
-            workflow.get_input_artifacts_ids(), [upload_artifacts.upload.id]
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=upload_artifacts.upload.id,
+                )
+            ],
         )
 
     def test_get_extra_repositories_none(self) -> None:

@@ -48,6 +48,8 @@ from debusine.tasks.models import (
     DebianPipelineWorkflowDynamicData,
     ExtraDebusineRepository,
     ExtraRepository,
+    InputArtifact,
+    InputArtifactSingle,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
@@ -101,16 +103,19 @@ class DebianPipelineWorkflow(
             input_source_artifact_id=source_artifact_id,
         )
 
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return a list with the source package (or empty list)."""
-        if (
-            self.dynamic_data is None
-            or (artifact_id := self.dynamic_data.input_source_artifact_id)
-            is None
-        ):
-            return []
-
-        return [artifact_id]
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return workflow input artifacts (the source package)."""
+        return [
+            InputArtifactSingle(
+                lookup=self.data.source_artifact,
+                label="source_artifact",
+                artifact_id=(
+                    None
+                    if self.dynamic_data is None
+                    else self.dynamic_data.input_source_artifact_id
+                ),
+            )
+        ]
 
     def suite_has_active_indexes(self, suite_lookup: LookupSingle) -> bool:
         """Return True if this suite has an active ``InRelease`` file."""

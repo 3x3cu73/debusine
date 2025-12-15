@@ -167,6 +167,12 @@ class SbuildWorkflowData(BaseWorkflowData):
         return values
 
 
+class SbuildWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the Sbuild workflow."""
+
+    source_artifact_id: int | None = None
+
+
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
     """A target for an update_environments workflow."""
 
@@ -358,6 +364,13 @@ class LintianWorkflowData(RegressionTrackingWorkflowData):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.ERROR
 
 
+class LintianWorkflowDynamicData(BaseDynamicTaskData):
+    """`lintian` workflow dynamic data."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+
+
 class DebDiffWorkflowData(BaseWorkflowData):
     """`debdiff` workflow data."""
 
@@ -511,7 +524,9 @@ class QAWorkflowDynamicData(BaseDynamicTaskData):
     """Dynamic data for the QA workflow."""
 
     source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
     reference_source_artifact_id: int | None = None
+    package_build_logs_ids: list[int] | None = None
 
 
 class QAFailurePolicy(StrEnum):

@@ -13,7 +13,9 @@ from django.db.models import Q, QuerySet
 
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import TaskTypes
+from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
+from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
@@ -32,6 +34,9 @@ from debusine.server.workflows.regression_tracking import (
 )
 from debusine.tasks.models import (
     BackendType,
+    InputArtifact,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
@@ -56,6 +61,11 @@ class QAWorkflow(
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
+        :parameter_summary: package name_version
+        :source_artifact_id: id of the source artifact
+        :binary_artifacts_ids: ids of the binary artifacts or None
+        :reference_source_artifact_id: id of the reference artifact or None
+        :package_build_logs_ids: ids of the package build logs or None
         """
         source_artifact = workflow_utils.source_package(self)
         source_data = SourcePackage.create_data(source_artifact.data)
@@ -67,16 +77,97 @@ class QAWorkflow(
         else:
             reference_source_artifact = None
 
+        binary_artifacts_results = lookup_multiple(
+            self.data.binary_artifacts,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+        )
+
+        if self.data.package_build_logs is not None:
+            build_logs_results = lookup_multiple(
+                self.data.package_build_logs,
+                self.workspace,
+                user=self.work_request.created_by,
+                workflow_root=self.work_request.workflow_root,
+                expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+            )
+            build_logs_artifacts_ids = [
+                result.artifact.id
+                for result in build_logs_results
+                if result.artifact is not None
+            ]
+        else:
+            build_logs_artifacts_ids = None
+
         return QAWorkflowDynamicData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
             source_artifact_id=source_artifact.id,
+            binary_artifacts_ids=[
+                result.artifact.id
+                for result in binary_artifacts_results
+                if result.artifact is not None
+            ],
             reference_source_artifact_id=(
                 reference_source_artifact.id
                 if reference_source_artifact is not None
                 else None
             ),
+            package_build_logs_ids=build_logs_artifacts_ids,
         )
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return the list of input artifacts."""
+        artifacts: list[InputArtifact] = [
+            InputArtifactSingle(
+                lookup=self.data.source_artifact,
+                label="source_artifact",
+                artifact_id=(
+                    None
+                    if self.dynamic_data is None
+                    else self.dynamic_data.source_artifact_id
+                ),
+            ),
+            InputArtifactMultiple(
+                lookup=self.data.binary_artifacts,
+                label="binary_artifacts",
+                artifact_ids=(
+                    None
+                    if self.dynamic_data is None
+                    else self.dynamic_data.binary_artifacts_ids
+                ),
+            ),
+        ]
+
+        if self.data.reference_source_artifact is not None:
+            artifacts.append(
+                InputArtifactSingle(
+                    lookup=self.data.reference_source_artifact,
+                    label="reference_source_artifact",
+                    artifact_id=(
+                        None
+                        if self.dynamic_data is None
+                        else self.dynamic_data.reference_source_artifact_id
+                    ),
+                )
+            )
+
+        if self.data.package_build_logs is not None:
+            artifacts.append(
+                InputArtifactMultiple(
+                    lookup=self.data.package_build_logs,
+                    label="package_build_logs",
+                    artifact_ids=(
+                        None
+                        if self.dynamic_data is None
+                        else self.dynamic_data.package_build_logs_ids
+                    ),
+                )
+            )
+
+        return artifacts
 
     def populate(self) -> None:
         """Create work requests."""

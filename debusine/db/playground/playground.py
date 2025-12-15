@@ -487,6 +487,9 @@ class Playground(ArtifactPlayground):
         mark_running: bool = False,
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
+        internal_collection_artifacts: (
+            list[tuple[Artifact, dict[str, Any]]] | None
+        ) = None,
     ) -> WorkRequest:
         """
         Create a workflow.
@@ -494,6 +497,9 @@ class Playground(ArtifactPlayground):
         :param mark_running: if True call mark_running() method
         :param mark_aborted: if True call mark_aborted() method
         :param result: if not None call mark_completed(result)
+        :param internal_collection_artifacts: list of tuples with the artifacts
+           and arguments for the add_artifact() method. Adds the artifacts
+           with the same created_by user as the workflow
         """
         if created_by is None:
             created_by = self.get_default_user()
@@ -553,6 +559,14 @@ class Playground(ArtifactPlayground):
                 parent=parent,
                 status=WorkRequest.Statuses.BLOCKED,
             )
+            if internal_collection_artifacts is not None:
+                assert work_request.internal_collection is not None
+
+                for artifact, add_args in internal_collection_artifacts:
+                    work_request.internal_collection.manager.add_artifact(
+                        artifact, user=created_by, **add_args
+                    )
+
             self.advance_work_request(
                 work_request,
                 mark_pending=mark_pending,
