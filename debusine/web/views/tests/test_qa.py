@@ -69,7 +69,6 @@ class QAViewWorkRequestPluginTests(TestCase):
             {
                 "label": "QA",
                 "slug": "qa",
-                "template": "web/_qa-work_request-detail.html",
             },
         )
 
@@ -106,7 +105,6 @@ class QAViewWorkRequestPluginTests(TestCase):
             {
                 "label": "QA",
                 "slug": "qa",
-                "template": "web/_qa-work_request-detail.html",
             },
         )
 
@@ -138,7 +136,6 @@ class QAViewWorkRequestPluginTests(TestCase):
             {
                 "label": "QA",
                 "slug": "qa",
-                "template": "web/_qa-work_request-detail.html",
             },
         )
 

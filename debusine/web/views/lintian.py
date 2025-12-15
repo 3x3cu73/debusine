@@ -291,7 +291,6 @@ class LintianViewWorkRequestPlugin(WorkRequestPlugin):
             "specialized_tab": {
                 "label": "Lintian",
                 "slug": "lintian",
-                "template": "web/_lintian-work_request-detail.html",
             },
             "description_template": "web/_lintian-description.html",
             "description_data": self.get_description_data(),

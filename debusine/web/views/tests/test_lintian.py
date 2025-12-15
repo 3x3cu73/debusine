@@ -238,7 +238,6 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
                 "specialized_tab": {
                     "label": "Lintian",
                     "slug": "lintian",
-                    "template": "web/_lintian-work_request-detail.html",
                 },
             },
         )

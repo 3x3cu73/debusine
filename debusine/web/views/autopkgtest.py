@@ -222,7 +222,6 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
             "specialized_tab": {
                 "label": "Autopkgtest",
                 "slug": "autopkgtest",
-                "template": "web/_autopkgtest-work_request-detail.html",
             },
             "request_data": self._get_request_data(),
             "result": self.work_request.result,

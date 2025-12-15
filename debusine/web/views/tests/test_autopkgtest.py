@@ -236,7 +236,6 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 "specialized_tab": {
                     "label": "Autopkgtest",
                     "slug": "autopkgtest",
-                    "template": "web/_autopkgtest-work_request-detail.html",
                 },
             },
         )

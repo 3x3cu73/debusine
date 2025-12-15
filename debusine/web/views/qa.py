@@ -105,6 +105,5 @@ class QAViewWorkRequestPlugin(WorkRequestPlugin):
             "specialized_tab": {
                 "label": "QA",
                 "slug": "qa",
-                "template": "web/_qa-work_request-detail.html",
             },
         }

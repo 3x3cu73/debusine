@@ -12,7 +12,7 @@ import abc
 import datetime as dt
 import functools
 import itertools
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -59,6 +59,18 @@ from debusine.web.views.places import Place
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import ArtifactTable, WorkRequestTable
 from debusine.web.views.view_utils import format_json, format_yaml
+
+
+class Tab(NamedTuple):
+    """Define a tab."""
+
+    name: str
+    label: str
+
+    @property
+    def template(self) -> str:
+        """Return the template path for this tab."""
+        return f"web/work_request-detail-{self.name}.html"
 
 
 class WorkRequestObjectMixin(WorkspaceView):
@@ -181,7 +193,7 @@ class WorkRequestDetailView(
         """Return context for this view's tab."""
         context = super().get_context_data(**kwargs)
 
-        plugin_view = WorkRequestPlugin.plugin_for(self.object)
+        tabs: list[Tab] = []
 
         context["description_template"] = (
             "web/_work_request-generic-description.html"
@@ -190,12 +202,34 @@ class WorkRequestDetailView(
             "default_description": self.get_default_description()
         }
 
+        plugin_view = WorkRequestPlugin.plugin_for(self.object)
         if plugin_view is not None:
+            plugin_context = plugin_view.get_context_data()
+            if "specialized_tab" in plugin_context:
+                tabs += [
+                    Tab(
+                        name=plugin_context["specialized_tab"]["slug"],
+                        label=plugin_context["specialized_tab"]["label"],
+                    )
+                ]
             # Add specific specialized plugin information
             context.update(
-                **plugin_view.get_context_data(),
+                **plugin_context,
                 **{"specialized_view": True},
             )
+
+        tabs += [
+            Tab(name="work_request", label="Work request"),
+        ]
+        if not self.object.is_workflow or self.object.output_data:
+            tabs += [
+                Tab(name="output", label="Output"),
+            ]
+        tabs += [
+            Tab(name="dependencies", label="Dependencies"),
+            Tab(name="internals", label="Internals"),
+        ]
+        context["tabs"] = tabs
 
         context["manual_unblock_log_entries"] = self.get_manual_unblock_log()
         context["manual_unblock_form"] = WorkRequestUnblockForm()
