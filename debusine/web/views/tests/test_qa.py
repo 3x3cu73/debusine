@@ -13,7 +13,8 @@ from typing import ClassVar
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
-from debusine.web.views.qa import QAViewWorkRequestPlugin
+from debusine.web.views.qa import QATab, QAViewWorkRequestPlugin
+from debusine.web.views.work_request import Tab
 
 
 class QAViewWorkRequestPluginTests(TestCase):
@@ -25,6 +26,19 @@ class QAViewWorkRequestPluginTests(TestCase):
 
     def plugin(self) -> QAViewWorkRequestPlugin:
         return QAViewWorkRequestPlugin(self.scenario.workflow_qa)
+
+    def get_tab(self) -> QATab:
+        """Return the tab for a work request or a plugin."""
+        work_request = self.scenario.workflow_qa
+        plugin = QAViewWorkRequestPlugin(work_request)
+        tabs: list[Tab] = []
+        plugin.add_tabs(tabs)
+        self.assertEqual(len(tabs), 1)
+        tab = tabs[0]
+        assert isinstance(tab, QATab)
+        self.assertEqual(tab.name, "qa")
+        self.assertEqual(tab.label, "QA")
+        return tab
 
     def test_is_enabled(self) -> None:
         plugin = self.plugin()
@@ -56,29 +70,18 @@ class QAViewWorkRequestPluginTests(TestCase):
     def test_get_context_data_only_summary(self) -> None:
         assert (od := self.scenario.workflow_qa.output_data) is not None
         assert (ra := od.regression_analysis) is not None
-        plugin = self.plugin()
-        ctx = plugin.get_context_data()
-
+        ctx = self.get_tab().get_context_data()
         self.assertEqual(ctx["summary"], ra[""])
         self.assertEqual(ctx["orig"], self.scenario.reference_source)
         self.assertEqual(ctx["new"], self.scenario.new_source)
         self.assertEqual(ctx["rows"], [])
         self.assertEqual(ctx["warnings"], [])
-        self.assertEqual(
-            ctx["specialized_tab"],
-            {
-                "label": "QA",
-                "slug": "qa",
-            },
-        )
 
     def test_get_context_data_rows(self) -> None:
         self.scenario.simulate_autopkgtest()
         assert (od := self.scenario.workflow_qa.output_data) is not None
         assert (ra := od.regression_analysis) is not None
-        plugin = self.plugin()
-        ctx = plugin.get_context_data()
-
+        ctx = self.get_tab().get_context_data()
         self.assertEqual(ctx["summary"], ra[""])
         self.assertEqual(ctx["orig"], self.scenario.reference_source)
         self.assertEqual(ctx["new"], self.scenario.new_source)
@@ -100,21 +103,12 @@ class QAViewWorkRequestPluginTests(TestCase):
             ],
         )
         self.assertEqual(ctx["warnings"], [])
-        self.assertEqual(
-            ctx["specialized_tab"],
-            {
-                "label": "QA",
-                "slug": "qa",
-            },
-        )
 
     def test_get_context_data_rows_hide_boring_revdep(self) -> None:
         self.scenario.simulate_rev_dep_autopkgtest()
         assert (od := self.scenario.workflow_qa.output_data) is not None
         assert (ra := od.regression_analysis) is not None
-        plugin = self.plugin()
-        ctx = plugin.get_context_data()
-
+        ctx = self.get_tab().get_context_data()
         self.assertEqual(ctx["summary"], ra[""])
         self.assertEqual(ctx["orig"], self.scenario.reference_source)
         self.assertEqual(ctx["new"], self.scenario.new_source)
@@ -131,13 +125,6 @@ class QAViewWorkRequestPluginTests(TestCase):
             ],
         )
         self.assertEqual(ctx["warnings"], [])
-        self.assertEqual(
-            ctx["specialized_tab"],
-            {
-                "label": "QA",
-                "slug": "qa",
-            },
-        )
 
     def test_get_context_data_missing_artifacts(self) -> None:
         self.scenario.simulate_autopkgtest()
@@ -147,9 +134,7 @@ class QAViewWorkRequestPluginTests(TestCase):
         ra[""].new_artifact_id = None
         self.scenario.workflow_qa.output_data = od
         self.scenario.workflow_qa.save()
-        plugin = self.plugin()
-        ctx = plugin.get_context_data()
-
+        ctx = self.get_tab().get_context_data()
         self.assertEqual(ctx["summary"], ra[""])
         self.assertIsNone(ctx["orig"])
         self.assertIsNone(ctx["new"])

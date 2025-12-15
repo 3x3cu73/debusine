@@ -11,13 +11,13 @@
 import json
 import uuid
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, override
 
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import BaseArtifactDataModel, TaskTypes
-from debusine.db.models import Artifact, FileInArtifact
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
-from debusine.web.views.work_request import WorkRequestPlugin
+from debusine.web.views.work_request import Tab, WorkRequestPlugin
 
 
 class LintianAnalysisOccurrence(BaseArtifactDataModel):
@@ -37,11 +37,14 @@ class LintianAnalysisTag(BaseArtifactDataModel):
     occurrences: list[LintianAnalysisOccurrence]
 
 
-class LintianViewWorkRequestPlugin(WorkRequestPlugin):
-    """View for Lintian work request."""
+class LintianTab(Tab):
+    """Lintian specialized tab."""
 
-    task_type = TaskTypes.WORKER
-    task_name = "lintian"
+    def __init__(self, work_request: WorkRequest, task: Lintian) -> None:
+        """Define this tab."""
+        super().__init__(name="lintian", label="Lintian")
+        self.work_request = work_request
+        self.task = task
 
     @classmethod
     def _artifacts_to_tags(
@@ -257,6 +260,38 @@ class LintianViewWorkRequestPlugin(WorkRequestPlugin):
 
         return request_data
 
+    @override
+    def get_context_data(self) -> dict[str, Any]:
+        task = self.task
+        assert isinstance(task, Lintian)
+
+        artifacts = self.work_request.artifact_set.filter(
+            category=LintianArtifact._category
+        ).order_by("id")
+
+        lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
+
+        return {
+            "request_data": self._get_request_data(task),
+            "result": self.work_request.result,
+            "lintian_txt_path": lintian_txt_path,
+            "fail_on_severity": task.data.fail_on_severity,
+            "tags": self._artifacts_to_tags(artifacts),
+            "tags_count_severity": self._count_by_severity(artifacts),
+        }
+
+
+class LintianViewWorkRequestPlugin(WorkRequestPlugin):
+    """View for Lintian work request."""
+
+    task_type = TaskTypes.WORKER
+    task_name = "lintian"
+    task: Lintian
+
+    @override
+    def add_tabs(self, tabs: list[Tab]) -> None:
+        tabs.insert(0, LintianTab(self.work_request, self.task))
+
     def do_get_description_data(self) -> dict[str, Any]:
         """Parse metadata."""
         dynamic_data = self.task.dynamic_data
@@ -276,28 +311,9 @@ class LintianViewWorkRequestPlugin(WorkRequestPlugin):
             "exclude_tags": data.exclude_tags,
         }
 
+    @override
     def get_context_data(self) -> dict[str, Any]:
-        """Return the context."""
-        task = self.task
-        assert isinstance(task, Lintian)
-
-        artifacts = self.work_request.artifact_set.filter(
-            category=LintianArtifact._category
-        ).order_by("id")
-
-        lintian_txt_path = self._find_lintian_txt_url_path(artifacts)
-
         return {
-            "specialized_tab": {
-                "label": "Lintian",
-                "slug": "lintian",
-            },
             "description_template": "web/_lintian-description.html",
             "description_data": self.get_description_data(),
-            "request_data": self._get_request_data(task),
-            "result": self.work_request.result,
-            "lintian_txt_path": lintian_txt_path,
-            "fail_on_severity": task.data.fail_on_severity,
-            "tags": self._artifacts_to_tags(artifacts),
-            "tags_count_severity": self._count_by_severity(artifacts),
         }
