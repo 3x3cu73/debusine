@@ -32,6 +32,7 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
+from debusine.db.playground.playground import BinaryUploadArtifacts
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import LintianWorkflow, WorkflowValidationError
@@ -995,6 +996,57 @@ class LintianWorkflowTests(
                 ),
                 ordered=False,
             )
+
+    def test_populate_uploads(self) -> None:
+        """The workflow accepts debian:upload artifacts in all inputs."""
+        src_artifacts = self.playground.create_upload_artifacts(binary=False)
+        bin_artifacts: dict[str, BinaryUploadArtifacts] = {}
+        architectures = ["amd64", "i386"]
+        for architecture in architectures + ["all"]:
+            bin_artifacts[architecture] = (
+                self.playground.create_upload_artifacts(
+                    bin_architecture=architecture, source=False
+                )
+            )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=src_artifacts.upload.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        upload_artifacts.upload.id
+                        for upload_artifacts in bin_artifacts.values()
+                    ]
+                ),
+                architectures=architectures,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        self.get_workflow(wr).populate()
+        children = list(wr.children.order_by("id").all())
+        self.assertEqual(len(children), len(architectures))
+        for architecture, child in zip(architectures, children):
+            with self.subTest(architecture=architecture):
+                self.assertEqual(
+                    child.task_data["build_architecture"], architecture
+                )
+                self.assertEqual(
+                    child.task_data["input"],
+                    {
+                        "source_artifact": (
+                            f"{src_artifacts.source.id}@artifacts"
+                        ),
+                        "binary_artifacts": sorted(
+                            f"{artifact.id}@artifacts"
+                            for artifact in (
+                                bin_artifacts[architecture].upload,
+                                bin_artifacts["all"].upload,
+                            )
+                        ),
+                    },
+                )
 
     @preserve_task_registry()
     def test_populate_has_current_reference_qa_result(self) -> None:

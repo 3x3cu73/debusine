@@ -192,7 +192,7 @@ class QAWorkflow(
 
         filtered_binary_artifacts = (
             workflow_utils.filter_artifact_lookup_by_arch(
-                self, self.data.binary_artifacts, architectures
+                self, self.data.binary_artifacts, architectures | {"all"}
             )
         )
 

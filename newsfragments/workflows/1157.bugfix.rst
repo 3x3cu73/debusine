@@ -1,0 +1,1 @@
+:workflow:`qa`: Pass arch-indep ``binary_artifact`` to all children, even when ``all`` isn't one of the tested architectures.
