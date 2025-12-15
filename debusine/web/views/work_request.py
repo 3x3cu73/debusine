@@ -12,13 +12,14 @@ import abc
 import datetime as dt
 import functools
 import itertools
-from typing import Any, NamedTuple, cast
+from typing import Any, cast, override
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.template.context import Context
 from django.template.defaultfilters import filesizeformat
 from django.utils.duration import duration_string
 from django.views.generic.base import View
@@ -51,6 +52,7 @@ from debusine.web.views.base import (
     FormMixinBase,
     ListViewBase,
     SingleObjectMixinBase,
+    Widget,
     WorkspaceView,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
@@ -61,16 +63,31 @@ from debusine.web.views.tables import ArtifactTable, WorkRequestTable
 from debusine.web.views.view_utils import format_json, format_yaml
 
 
-class Tab(NamedTuple):
+class Tab(Widget):
     """Define a tab."""
 
-    name: str
-    label: str
+    def __init__(
+        self, name: str, label: str, context: dict[str, Any] | None = None
+    ) -> None:
+        """Store name and label."""
+        self.name = name
+        self.label = label
+        # TODO: this is here only to ease transition from previous WorkRequest
+        # plugins. Eventually plugins will move their get_context_data to a Tab
+        # subclass
+        self.context = context or {}
 
-    @property
-    def template(self) -> str:
-        """Return the template path for this tab."""
-        return f"web/work_request-detail-{self.name}.html"
+    def get_context_data(self) -> dict[str, Any]:
+        """Return extra context for this tab."""
+        return self.context
+
+    @override
+    def render(self, context: Context) -> str:
+        template_name = f"web/work_request-detail-{self.name}.html"
+        template = context.template.engine.get_template(template_name)
+        assert template is not None
+        with context.update(self.get_context_data()):
+            return template.render(context)
 
 
 class WorkRequestObjectMixin(WorkspaceView):
@@ -210,13 +227,9 @@ class WorkRequestDetailView(
                     Tab(
                         name=plugin_context["specialized_tab"]["slug"],
                         label=plugin_context["specialized_tab"]["label"],
+                        context=plugin_context,
                     )
                 ]
-            # Add specific specialized plugin information
-            context.update(
-                **plugin_context,
-                **{"specialized_view": True},
-            )
 
         tabs += [
             Tab(name="work_request", label="Work request"),
