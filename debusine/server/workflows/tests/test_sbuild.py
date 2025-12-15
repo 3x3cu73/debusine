@@ -32,7 +32,10 @@ from debusine.server.workflows import (
     workflow_utils,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.server.workflows.models import (
+    SbuildWorkflowData,
+    SbuildWorkflowDynamicData,
+)
 from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
@@ -40,7 +43,7 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BackendType,
-    BaseDynamicTaskData,
+    InputArtifactSingle,
     SbuildInput,
 )
 from debusine.test.test_utils import create_system_tarball_data
@@ -153,9 +156,52 @@ class SbuildWorkflowTests(
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello_1.0-1"
+            SbuildWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello_1.0-1",
+                source_artifact_id=source_artifact.id,
             ),
+        )
+
+    def test_get_input_artifacts(self) -> None:
+        source_artifact = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "all"}
+        )
+        self.playground.create_debian_environment(codename="bookworm")
+        wr = self.playground.create_workflow(
+            task_name="sbuild",
+            task_data=SbuildWorkflowData(
+                input=SbuildInput(source_artifact=source_artifact.id),
+                target_distribution="debian:bookworm",
+                architectures=["all"],
+            ),
+        )
+        wf = self.get_workflow(wr)
+
+        self.assertIsNone(wf.dynamic_data)
+        self.assertEqual(
+            wf.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=wf.data.input.source_artifact,
+                    label="input.source_artifact",
+                    artifact_id=None,
+                )
+            ],
+        )
+
+        wf.dynamic_data = wf.build_dynamic_data(TaskDatabase(wr))
+
+        self.assertIsNotNone(wf.dynamic_data)
+        self.assertEqual(
+            wf.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=wf.data.input.source_artifact,
+                    label="input.source_artifact",
+                    artifact_id=source_artifact.id,
+                )
+            ],
         )
 
     def test_validate_input(self) -> None:
