@@ -38,8 +38,9 @@ class Cli:
         signum, frame  # fake usage for vulture
         raise SystemExit(0)
 
-    def _parse_args(self) -> None:
-        """Parse argv and store results in self.args."""
+    @classmethod
+    def build_argument_parser(cls) -> argparse.ArgumentParser:
+        """Build the argument parser."""
         parser = argparse.ArgumentParser(
             prog='debusine',
             description='Interacts with a Debusine server.',
@@ -145,13 +146,18 @@ class Cli:
         Command.add_parsers(subparsers)
 
         argcomplete.autocomplete(parser)
-        self.args = parser.parse_args(self._argv)
+        return parser
+
+    def _parse_args(self) -> None:
+        """Parse argv and store results in self.args."""
+        self.parser = self.build_argument_parser()
+        self.args = self.parser.parse_args(self._argv)
 
     def get_command(self) -> Command:
         """Instantiate the Command selected by the user."""
         self._parse_args()
 
-        if command := Command.create(self.args):
+        if command := Command.create(self.parser, self.args):
             return command
 
         sub_command = getattr(self.args, 'sub-command')

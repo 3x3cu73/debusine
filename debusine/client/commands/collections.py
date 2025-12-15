@@ -116,25 +116,55 @@ class List(CollectionCommand, group="collection"):
             self.list(collections)
 
 
-class Show(CollectionCommand, group="collection"):
-    """Show an existing collection."""
+class SingleCollectionCommand(WorkspaceCommand, abc.ABC):
+    """Command operating on a single collection."""
+
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
+        """Identify the selected collection."""
+        super().__init__(parser, args)
+        if "@" in (cat := args.category_or_fullname):
+            self.collection_name, self.collection_category = cat.split("@", 1)
+            if args.name is not None:
+                parser.error(
+                    "collection name is given"
+                    f" both in `{args.category_or_fullname}`"
+                    " and in the name argument"
+                )
+        else:
+            self.collection_category = cat
+            self.collection_name = args.name or "_"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
         parser.add_argument(
-            "name", type=str, default="_", help="collection name"
+            "category_or_fullname",
+            type=str,
+            metavar="[name@]category",
+            help="collection category or name@category full name",
         )
+        parser.add_argument(
+            "name",
+            type=str,
+            nargs="?",
+            help="collection name, only needed if not specified"
+            " in the first argument. Defaults to '_'.",
+        )
+
+
+class Show(SingleCollectionCommand, CollectionCommand, group="collection"):
+    """Show an existing collection."""
 
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
                 self.workspace,
-                self.args.category,
-                self.args.name,
+                self.collection_category,
+                self.collection_name,
                 with_stats=True,
             )
         self.show(collection)
@@ -189,17 +219,13 @@ class CollectionInput(CollectionCommand, abc.ABC):
                 collection.metadata_only_retention_period = int(period)
 
 
-class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
+class Create(
+    SingleCollectionCommand,
+    RequiredInputDataCommand,
+    CollectionInput,
+    group="collection",
+):
     """Create a new collection."""
-
-    @classmethod
-    def configure(cls, parser: argparse.ArgumentParser) -> None:
-        """Configure the ArgumentParser for this subcommand."""
-        super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
 
     def update_collection(
         self, collection: CollectionDataNew | CollectionData
@@ -211,7 +237,9 @@ class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
     def run(self) -> None:
         """Run the command."""
         collection = CollectionDataNew(
-            category=self.args.category, name=self.args.name, data={}
+            category=self.collection_category,
+            name=self.collection_name,
+            data={},
         )
         self.update_collection(collection)
 
@@ -223,17 +251,18 @@ class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
         self.show(collection_new)
 
 
-class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
+class Manage(
+    SingleCollectionCommand,
+    OptionalInputDataCommand,
+    CollectionInput,
+    group="collection",
+):
     """Configure an existing collection."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
         parser.add_argument("--rename", type=str, help="rename collection")
 
     def update_collection(
@@ -248,7 +277,7 @@ class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
-                self.workspace, self.args.category, self.args.name
+                self.workspace, self.collection_category, self.collection_name
             )
         self.update_collection(collection)
 
@@ -263,17 +292,13 @@ class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
         self.show(collection)
 
 
-class Delete(WorkspaceCommand, group="collection"):
+class Delete(SingleCollectionCommand, WorkspaceCommand, group="collection"):
     """Delete a collection."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
         parser.add_argument(
             "-f",
             "--force",
@@ -286,8 +311,8 @@ class Delete(WorkspaceCommand, group="collection"):
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
                 self.workspace,
-                self.args.category,
-                self.args.name,
+                self.collection_category,
+                self.collection_name,
                 with_stats=not self.args.force,
             )
 

@@ -148,9 +148,11 @@ class InputBase(WorkflowTemplateCommand, abc.ABC):
     #: Priority set by the user
     new_priority: int | None
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Populate new_priority."""
-        super().__init__(args)
+        super().__init__(parser, args)
         self.new_priority = self.args.priority
 
 

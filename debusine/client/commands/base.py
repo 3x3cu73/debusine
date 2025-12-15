@@ -99,8 +99,11 @@ class Command(abc.ABC):
         cls.deprecated = deprecated
         cls.commands_by_group[group].append(cls)
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Make the parsed arguments available as ``self.args``."""
+        self.argument_parser = parser
         self.args = args
         self.yaml_in_input = False
         if self.args.yaml:
@@ -158,7 +161,9 @@ class Command(abc.ABC):
             command_cls.configure(subparser)
 
     @classmethod
-    def create(cls, args: argparse.Namespace) -> Optional["Command"]:
+    def create(
+        cls, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> Optional["Command"]:
         """
         Run the command activated by the parsed command line.
 
@@ -168,7 +173,7 @@ class Command(abc.ABC):
         if (command_cls := getattr(args, "command_cls", None)) is not None:
             assert isinstance(command_cls, type)
             assert issubclass(command_cls, Command)
-            return command_cls(args)
+            return command_cls(parser, args)
         return None
 
     @classmethod
@@ -417,9 +422,11 @@ class DebusineCommand(Command, abc.ABC):
                     f"= {expected_value})"
                 )
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Make the parsed arguments available as ``self.args``."""
-        super().__init__(args)
+        super().__init__(parser, args)
         server_name: str | None = os.environ.get("DEBUSINE_SERVER_NAME")
         if self.args.server is not None:
             server_name = self.args.server
@@ -456,9 +463,11 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
             help="Workspace name",
         )
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Populate self.workspace."""
-        super().__init__(args)
+        super().__init__(parser, args)
         if args.workspace is None:
             configured_default = self.server_configuration.default_workspace
             self.workspace = configured_default or "System"
@@ -552,9 +561,11 @@ class OptionalInputDataCommand(InputDataCommand, abc.ABC):
     #: Parsed YAML data
     input_data: dict[str, Any] | None
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Read YAML data from input."""
-        super().__init__(args)
+        super().__init__(parser, args)
         if self.args.data is None:
             self.input_data = None
         else:
@@ -579,9 +590,11 @@ class RequiredInputDataCommand(InputDataCommand, abc.ABC):
     #: Parsed YAML data
     input_data: dict[str, Any]
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Read YAML data from input."""
-        super().__init__(args)
+        super().__init__(parser, args)
         self.input_data = self.read_input_data(self.args.data)
 
     @classmethod

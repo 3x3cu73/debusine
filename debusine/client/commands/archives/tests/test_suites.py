@@ -33,7 +33,7 @@ from debusine.client.models import (
 class CreateTests(BaseCliTests):
     """Tests for ``debusine archive suite create``."""
 
-    def command(self, *args: str) -> list[str]:
+    def cmdline(self, *args: str) -> list[str]:
         """Shortcut to build a command."""
         return ["archive", "suite", "create", *args]
 
@@ -73,7 +73,7 @@ class CreateTests(BaseCliTests):
 
     def test_base_workflow_template_nonexistent_workspace(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--workspace=nonexistent",
                 "--architecture=amd64",
                 "--base-workflow-template=upload-to-unstable",
@@ -105,7 +105,7 @@ class CreateTests(BaseCliTests):
 
     def test_base_workflow_template_in_different_scope(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--base-workflow-template=upload-to-unstable",
@@ -138,7 +138,7 @@ class CreateTests(BaseCliTests):
 
     def test_base_workflow_template_wrong_task_name(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--base-workflow-template=sample",
@@ -164,7 +164,7 @@ class CreateTests(BaseCliTests):
 
     def test_base_workflow_template_in_current_workspace(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--architecture=amd64",
                 "--base-workflow-template=upload-to-unstable",
                 "sid-overlay",
@@ -190,7 +190,7 @@ class CreateTests(BaseCliTests):
 
     def test_base_workflow_template_in_parent_workspace(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--base-workflow-template=upload-to-unstable",
@@ -233,7 +233,7 @@ class CreateTests(BaseCliTests):
 
     def test_adjust_static_parameters_with_architecture_all(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=all",
                 "--architecture=amd64",
@@ -256,7 +256,7 @@ class CreateTests(BaseCliTests):
 
     def test_adjust_static_parameters_without_architecture_all(self) -> None:
         command = self.create_command(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--architecture=i386",
@@ -279,7 +279,7 @@ class CreateTests(BaseCliTests):
 
     def test_run_create_collection_error(self) -> None:
         cli = self.create_cli(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace", "--architecture=amd64", "sid-overlay"
             )
         )
@@ -295,7 +295,7 @@ class CreateTests(BaseCliTests):
 
     def test_run_create_workflow_template_error(self) -> None:
         cli = self.create_cli(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--base-workflow-template=upload-to-unstable",
@@ -330,7 +330,7 @@ class CreateTests(BaseCliTests):
 
     def test_run_without_base_workflow_template(self) -> None:
         cli = self.create_cli(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--architecture=i386",
@@ -364,7 +364,7 @@ class CreateTests(BaseCliTests):
 
     def test_run_with_base_workflow_template(self) -> None:
         cli = self.create_cli(
-            self.command(
+            self.cmdline(
                 "--workspace=workspace",
                 "--architecture=amd64",
                 "--architecture=i386",
