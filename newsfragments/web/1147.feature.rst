@@ -1,3 +1,0 @@
-Wrap long lines in log files.
-
-Improve rendering of line numbers in log files.

@@ -1,1 +1,0 @@
-Added a tab with regression analysis summaries to QA workflow UI.

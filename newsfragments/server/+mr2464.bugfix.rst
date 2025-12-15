@@ -1,1 +1,0 @@
-Treat archives as suites' parents without needing an explicit collection item relationship.

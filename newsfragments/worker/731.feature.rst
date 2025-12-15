@@ -1,1 +1,0 @@
-Worker Pools: Periodically check that all workers are still running, and clean up after any that have died.

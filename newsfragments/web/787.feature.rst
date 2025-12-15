@@ -1,1 +1,0 @@
-Add view to create a collection.
