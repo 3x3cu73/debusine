@@ -45,6 +45,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time as tm
 from collections import defaultdict
 from collections.abc import Generator
 from configparser import ConfigParser
@@ -422,6 +423,13 @@ class AWSClient:
                 }
             ],
         )["Instances"][0]
+        if ipv4:
+            print("Waiting for an IPv4 address to be assigned...")
+            while not instance.get("PublicIpAddress", None):
+                tm.sleep(1)
+                instance = self.ec2.describe_instances(
+                    InstanceIds=[instance["InstanceId"]]
+                )["Reservations"][0]["Instances"][0]
         return EC2Instance(
             instance_id=instance["InstanceId"],
             name=name,
