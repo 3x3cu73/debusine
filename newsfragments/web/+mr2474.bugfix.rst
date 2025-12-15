@@ -1,0 +1,1 @@
+Fix scrolling to an anchor: add padding on the top so the anchor is visible.
