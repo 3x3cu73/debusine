@@ -23,9 +23,6 @@ Setup:
        --endpoint-url https://freexian.awsapps.com/start/
 5. aws --profile debusine ec2 import-key-pair --key-name $USER \
        --public-key-material fileb://~/.ssh/id_ed25519.pub
-6. if you need to use only ipv4 to connect to the instance, also add:
-   [debusine]
-   force_ipv4 = true
 
 Usage:
 
@@ -601,9 +598,6 @@ class Playground(contextlib.ExitStack):
         self.domain = "aws.debusine.dev"
         self.ttl = 300
         self.key_name = self.config.get("user", "nick", fallback=getuser())
-        self.force_ipv4 = self.config.getboolean(
-            "debusine", "force_ipv4", fallback=False
-        )
         self.playground_password = self.config.get(
             "tokens", "debusine_playground_password"
         )
@@ -649,7 +643,7 @@ class Playground(contextlib.ExitStack):
     @cached_property
     def address_ssh(self) -> str:
         """Return the address to connect to the server via ssh."""
-        if self.force_ipv4 and self.instance.public_ipv4:
+        if self.instance.public_ipv4:
             return self.instance.public_ipv4
         return self.instance.public_ipv6
 
@@ -942,7 +936,7 @@ class Create(InstanceCommand):
             subnet=SUBNET,
             security_groups=SECURITY_GROUPS,
             key_name=self.playground.key_name,
-            ipv4=self.playground.force_ipv4,
+            ipv4=True,
         )
         self.playground.create_instance_dns_record()
         self.playground.print_instance_status()
