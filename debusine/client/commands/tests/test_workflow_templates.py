@@ -52,8 +52,8 @@ class WorkflowTemplateCommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError()
 
-        return ConcreteWorkflowTemplateCommand(
-            self.build_parsed_namespace(workspace="workspace")
+        return self.command(
+            ConcreteWorkflowTemplateCommand, workspace="workspace"
         )
 
     def test_list_rich(self) -> None:
@@ -117,7 +117,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
 class CreateTests(BaseCliTests):
     """Tests for the CLI :py:class:`workflow_template.Create` class."""
 
-    def command(
+    def _command(
         self, task_name: str, template_name: str, *args: str
     ) -> list[str]:
         """Build a command line."""
@@ -139,7 +139,7 @@ class CreateTests(BaseCliTests):
         :param data: data expected to be sent to the server
         """
         command = self.create_command(
-            self.command(task_name, template_name, "--yaml", *args)
+            self._command(task_name, template_name, "--yaml", *args)
         )
         assert isinstance(command, DebusineCommand)
         result = WorkflowTemplateData(id=42, **data.dict())
@@ -168,7 +168,7 @@ class CreateTests(BaseCliTests):
         task_name = "task-name"
 
         self.enterContext(self.patch_sys_stdin_read("{}"))
-        cli = self.create_cli(self.command(task_name, "test"))
+        cli = self.create_cli(self._command(task_name, "test"))
 
         with mock.patch.object(
             Debusine,
@@ -252,7 +252,7 @@ class CreateTests(BaseCliTests):
         """CLI rejects a workflow template with empty data."""
         empty_file = self.create_temporary_file()
         cli = self.create_cli(
-            self.command("sbuild", "sbuild-test", "--data", str(empty_file))
+            self._command("sbuild", "sbuild-test", "--data", str(empty_file))
         )
 
         stderr, stdout = self.capture_output(
@@ -288,7 +288,7 @@ class CreateTests(BaseCliTests):
                 self.patch_sys_stdin_read(data),
             ):
                 cli = self.create_cli(
-                    self.command("task-name", "template-name")
+                    self._command("task-name", "template-name")
                 )
                 stderr, stdout = self.capture_output(
                     cli.execute, assert_system_exit_code=3

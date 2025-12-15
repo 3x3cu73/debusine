@@ -22,6 +22,7 @@ import rich.console
 import yaml
 
 from debusine.client import exceptions
+from debusine.client.cli import Cli
 from debusine.client.commands.base import (
     Command,
     DebusineCommand,
@@ -55,8 +56,7 @@ class CommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError("MockCommand.run")
 
-        args = self.build_parsed_namespace(**kwargs)
-        return MockCommand(args)
+        return self.command(MockCommand, **kwargs)
 
     def make_base_parser(
         self,
@@ -130,7 +130,7 @@ class CommandTests(BaseCliTests):
     @Command.preserve_registry()
     def test_create_not_found(self) -> None:
         args = self.build_parsed_namespace()
-        self.assertIsNone(Command.create(args))
+        self.assertIsNone(Command.create(Cli.build_argument_parser(), args))
 
     def test_print_yaml(self) -> None:
         cmd = self.build_command()
@@ -357,8 +357,7 @@ class DebusineCommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError("MockCommand.run")
 
-        args = self.build_parsed_namespace(**kwargs)
-        return MockCommand(args)
+        return self.command(MockCommand, **kwargs)
 
     def test_debug(self) -> None:
         """Cli with --debug."""
@@ -566,8 +565,7 @@ class WorkspaceCommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError("MockWorkspaceCommand.run")
 
-        args = self.build_parsed_namespace(**kwargs)
-        return MockWorkspaceCommand(args)
+        return self.command(MockWorkspaceCommand, **kwargs)
 
     def test_workspace_default(self) -> None:
         config = self.create_temporary_file()
@@ -633,8 +631,7 @@ class ModelCommandTests(BaseCliTests):
             ) -> None:
                 print("SHOW")
 
-        args = self.build_parsed_namespace(**kwargs)
-        return MockModelCommand(args)
+        return self.command(MockModelCommand, **kwargs)
 
     def test_list_yaml(self) -> None:
         sample = StrictBaseModel()
@@ -769,8 +766,7 @@ class InputDataCommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError("MockWorkspaceCommand.run")
 
-        args = self.build_parsed_namespace(**kwargs)
-        return MockCommand(args)
+        return self.command(MockCommand, **kwargs)
 
     def test_read_file(self) -> None:
         path = self.create_temporary_file()

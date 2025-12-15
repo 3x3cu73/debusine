@@ -46,9 +46,7 @@ class CollectionCommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError()
 
-        return ConcreteCollectionCommand(
-            self.build_parsed_namespace(workspace="workspace")
-        )
+        return self.command(ConcreteCollectionCommand, workspace="workspace")
 
     def test_markup_category(self) -> None:
         command = self._command()
