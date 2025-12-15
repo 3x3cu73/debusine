@@ -1,1 +1,0 @@
-Worker Pool: Configure a hostname for workers via ``cloud-init``.

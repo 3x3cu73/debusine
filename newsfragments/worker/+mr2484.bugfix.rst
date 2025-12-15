@@ -1,1 +1,0 @@
-Worker Pools: Update the debusine ``daily-builds`` source to the ``trixie`` suite.

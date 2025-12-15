@@ -1,1 +1,0 @@
-Rename ``CreateExperimentWorkspace`` to :task:`CreateChildWorkspace`, and make it slightly more configurable.

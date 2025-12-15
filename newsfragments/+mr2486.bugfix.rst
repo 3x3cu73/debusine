@@ -1,1 +1,0 @@
-Respect the ``enabled`` flag in the worker pool provisioner.

@@ -1,4 +1,0 @@
-Exclude internal workflow collections from collection lists in server API by default.
-
-This removes clutter from the output of ``debusine collection list`` and makes
-it significantly faster.

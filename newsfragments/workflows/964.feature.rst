@@ -1,1 +1,0 @@
-:workflow:`create_child_workspace`: Allow ``-`` in experiment names.

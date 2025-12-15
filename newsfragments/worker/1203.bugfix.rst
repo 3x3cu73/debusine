@@ -1,5 +1,0 @@
-Fix IPv6 on AWS EC2 Worker pool workers.
-Enable IMDSv2 (token-authenticated metadata endpoints) AWS EC2 Worker pool workers.
-Cloud Workers: Remove the default ``incusbr0``.
-Cloud Workers: Permit Incus containers to access DHCP and DNS from the host.
-Cloud Workers: Defer starting ``debusine-worker`` until everything is configured.
