@@ -952,6 +952,35 @@ class CollectionViewSetTests(TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    def test_list(self) -> None:
+        response = self.list()
+        data = self.assertAPIResponseOk(response)
+        names = [f"{x["name"]}@{x["category"]}" for x in data["results"]]
+        assert names == [
+            '_@debian:archive',
+            "_@debian:package-build-logs",
+            "sid@debian:suite",
+            'trixie@debian:suite',
+            'default@debusine:task-configuration',
+            '_@debusine:task-history',
+        ]
+
+    def test_list_omits_workflow_internal(self) -> None:
+        self.playground.create_collection(
+            name="1234", category=CollectionCategory.WORKFLOW_INTERNAL
+        )
+        response = self.list()
+        data = self.assertAPIResponseOk(response)
+        names = [f"{x["name"]}@{x["category"]}" for x in data["results"]]
+        assert names == [
+            '_@debian:archive',
+            "_@debian:package-build-logs",
+            "sid@debian:suite",
+            'trixie@debian:suite',
+            'default@debusine:task-configuration',
+            '_@debusine:task-history',
+        ]
+
     def test_detail(self) -> None:
         response = self.get()
         data = self.assertAPIResponseOk(response)
