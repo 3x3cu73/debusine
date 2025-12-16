@@ -924,7 +924,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     self.cleanup()
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
-                    return False
+                    execution_succeeded = False
 
         if execution_succeeded:
             # We mainly care about stages.log for failures.  It's rather
