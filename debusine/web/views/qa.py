@@ -11,26 +11,20 @@
 from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import Artifact
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import QAWorkflow
 from debusine.tasks.models import RegressionAnalysisStatus
-from debusine.web.views.work_request import WorkRequestPlugin
+from debusine.web.views.work_request import Tab, WorkRequestPlugin
 
 
-class QAViewWorkRequestPlugin(WorkRequestPlugin):
-    """View for QA work request."""
+class QATab(Tab):
+    """QA specialized tab."""
 
-    task_type = TaskTypes.WORKFLOW
-    task_name = "qa"
-    task: QAWorkflow
-
-    @override
-    def is_enabled(self) -> bool:
-        return (
-            self.work_request.output_data is not None
-            and self.work_request.output_data.regression_analysis is not None
-            and "" in self.work_request.output_data.regression_analysis
-        )
+    def __init__(self, work_request: WorkRequest, task: QAWorkflow) -> None:
+        """Define this tab."""
+        super().__init__(name="qa", label="QA")
+        self.work_request = work_request
+        self.task = task
 
     @override
     def get_context_data(self) -> dict[str, Any]:
@@ -102,9 +96,28 @@ class QAViewWorkRequestPlugin(WorkRequestPlugin):
             "new": get_artifact(summary.new_artifact_id),
             "rows": rows,
             "warnings": warnings,
-            "specialized_tab": {
-                "label": "QA",
-                "slug": "qa",
-                "template": "web/_qa-work_request-detail.html",
-            },
         }
+
+
+class QAViewWorkRequestPlugin(WorkRequestPlugin):
+    """View for QA work request."""
+
+    task_type = TaskTypes.WORKFLOW
+    task_name = "qa"
+    task: QAWorkflow
+
+    @override
+    def is_enabled(self) -> bool:
+        return (
+            self.work_request.output_data is not None
+            and self.work_request.output_data.regression_analysis is not None
+            and "" in self.work_request.output_data.regression_analysis
+        )
+
+    @override
+    def add_tabs(self, tabs: list[Tab]) -> None:
+        tabs.insert(0, QATab(self.work_request, self.task))
+
+    @override
+    def get_context_data(self) -> dict[str, Any]:
+        return {}
