@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for QA work request."""
+from functools import cached_property
 from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
@@ -26,9 +27,18 @@ class QATab(Tab):
         self.work_request = work_request
         self.task = task
 
+    @cached_property
+    def has_data(self) -> bool:
+        """Check if the tab has data to display."""
+        return (
+            self.work_request.output_data is not None
+            and self.work_request.output_data.regression_analysis is not None
+            and "" in self.work_request.output_data.regression_analysis
+        )
+
     @override
     def get_context_data(self) -> dict[str, Any]:
-        # Assert the invariants that are checked by is_enabled
+        # Assert the invariants that are checked by has_data
         assert self.work_request.output_data is not None
         regression_analysis = self.work_request.output_data.regression_analysis
         assert regression_analysis is not None
@@ -106,17 +116,18 @@ class QAViewWorkRequestPlugin(WorkRequestPlugin):
     task_name = "qa"
     task: QAWorkflow
 
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Instantiate the tab."""
+        super().__init__(work_request)
+        self.tab = QATab(self.work_request, self.task)
+
     @override
     def is_enabled(self) -> bool:
-        return (
-            self.work_request.output_data is not None
-            and self.work_request.output_data.regression_analysis is not None
-            and "" in self.work_request.output_data.regression_analysis
-        )
+        return self.tab.has_data
 
     @override
     def add_tabs(self, tabs: list[Tab]) -> None:
-        tabs.insert(0, QATab(self.work_request, self.task))
+        tabs.insert(0, self.tab)
 
     @override
     def get_context_data(self) -> dict[str, Any]:

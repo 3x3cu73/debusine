@@ -18,7 +18,7 @@ from debusine.web.views.work_request import Tab
 
 
 class QAViewWorkRequestPluginTests(TestCase):
-    """Tests for :py:class:`QAWorkRequestPlugin`."""
+    """Tests for :py:class:`QAViewWorkRequestPlugin`."""
 
     scenario = scenarios.UIRegressionTesting(simulate=False)
 
