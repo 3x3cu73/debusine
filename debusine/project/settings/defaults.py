@@ -97,6 +97,8 @@ from typing import Any, TYPE_CHECKING
 import django
 from django.core.exceptions import ImproperlyConfigured
 
+from debusine.django.django_utils import in_test_suite
+
 if TYPE_CHECKING:
     from nacl.public import PrivateKey
 else:
@@ -144,6 +146,22 @@ MEDIA_URL = '/media/'
 STATIC_URL = '/static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+}
+
+if in_test_suite():
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    }
+else:
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage"
+        ".ManifestStaticFilesStorage"
+    }
 
 # List of finder classes that know how to find static files in
 # various locations.
