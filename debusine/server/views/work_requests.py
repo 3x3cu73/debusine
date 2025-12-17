@@ -177,6 +177,7 @@ class WorkRequestView(
         # If more checks are added here: they might need to be added as well
         # in the view WorkRequestCreateView.form_valid()
         w = work_request_deserialized.save(task_type=task_type)
+        w.mark_pending()
 
         try:
             task = w.get_task()

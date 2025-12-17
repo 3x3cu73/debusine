@@ -6,6 +6,145 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.14.1:
+
+debusine 0.14.1 (2025-12-15)
+----------------------------
+
+Server
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Rename ``CreateExperimentWorkspace`` to :task:`CreateChildWorkspace`, and
+  make it slightly more configurable. (:issue:`964`)
+
+
+Features
+^^^^^^^^
+
+- :task:`CreateChildWorkspace`: Allow ``-`` in experiment names. (:issue:`964`)
+- Exclude internal workflow collections from collection lists in server API by
+  default.
+
+  This removes clutter from the output of ``debusine collection list`` and
+  makes
+  it significantly faster. (:issue:`1132`)
+- Increment ``debusine_signon_oidc_callbacks`` counter on OpenID authentication
+  callbacks. (:issue:`1194`)
+- Add ``debusine-admin worker_pool edit`` to adjust worker pool configuration
+  interactively.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Optimize filtering for workflows with failed work requests. (:issue:`656`)
+- :collection:`debian:suite`: Forbid versions of source or binary package from
+  going backwards by default. (:issue:`1137`)
+- Treat archives as suites' parents without needing an explicit collection item
+  relationship.
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add view to create a collection. (:issue:`787`)
+- Add views to configure and delete collections. (:issue:`788`)
+- Added a tab with regression analysis summaries to QA workflow UI.
+  (:issue:`912`)
+- Wrap long lines in log files.
+
+  Improve rendering of line numbers in log files. (:issue:`1147`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix missing breadcrumbs for workflow templates.
+- Fix scrolling to an anchor: add padding on the top so the anchor is visible.
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- CLI: allow specifying a collection as name@category. (:issue:`1169`)
+- Add ``debusine archive suite create`` command. (:issue:`1184`)
+- Use server-provided links in CLI; requires servers to run at least Debusine
+  0.13.0.
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Rename ``create_experiment_workspace`` to :workflow:`create_child_workspace`,
+  and make it slightly more configurable.
+
+  Only allow scope owners to create or update
+  :workflow:`create_child_workspace` workflows. (:issue:`964`)
+
+
+Features
+^^^^^^^^
+
+- :workflow:`debian_pipeline`, :workflow:`lintian`, :workflow:`qa`,
+  :workflow:`sbuild`: Show input artifacts in web UI. (:issue:`885`)
+- :workflow:`create_child_workspace`: Allow ``-`` in experiment names.
+  (:issue:`964`)
+- :workflow:`qa`: Add top-level summary information to regression analysis.
+  (:issue:`1164`)
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Worker Pools: Periodically check that all workers are still running, and
+  clean up after any that have died. (:issue:`731`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix IPv6 on AWS EC2 Worker pool workers.
+
+  Enable IMDSv2 (token-authenticated metadata endpoints) AWS EC2 Worker pool
+  workers.
+
+  Cloud Workers: Remove the default ``incusbr0``.
+
+  Cloud Workers: Permit Incus containers to access DHCP and DNS from the host.
+
+  Cloud Workers: Defer starting ``debusine-worker`` until everything is
+  configured. (:issue:`1203`)
+- Amazon EC2 Worker Pools: Ignore ``InsufficientInstanceCapacity``, which seems
+  to be non-fatal.
+- Worker Pool: Configure a hostname for workers via ``cloud-init``.
+- Worker Pools: Update the debusine ``daily-builds`` source to the ``trixie``
+  suite.
+
+
+General
+~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Respect the ``enabled`` flag in the worker pool provisioner.
+
+
 .. _release-0.14.0:
 
 debusine 0.14.0 (2025-12-03)
@@ -245,8 +384,9 @@ Bug Fixes
 
 - Lock entire workflows when updating any work request in them, to avoid
   deadlocks. (:issue:`1050`)
-- :task:`CreateExperimentWorkspace` now creates the usual :ref:`singleton
-  collections <collection-singleton>` in the new workspace. (:issue:`1114`)
+- :task:`CreateExperimentWorkspace <CreateChildWorkspace>` now creates the
+  usual :ref:`singleton collections <collection-singleton>` in the new
+  workspace. (:issue:`1114`)
 - Fix possible deadlock when updating expensive properties of workflows.
   (:issue:`1131`)
 - Only consider workers as connected if they have sent their dynamic metadata
@@ -1483,8 +1623,8 @@ Server
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :task:`CreateExperimentWorkspace`: Redefine ``expiration_delay`` as a
-  number of days rather than a duration.
+- :task:`CreateExperimentWorkspace <CreateChildWorkspace>`: Redefine
+  ``expiration_delay`` as a number of days rather than a duration.
 - Use Debusine permissions for managing workflow templates.  If you previously
   granted yourself the ``add_workflowtemplate`` permission, see the
   :ref:`updated tutorial <tutorial-getting-started>` for how to grant yourself
@@ -1552,8 +1692,8 @@ Workflows
 Incompatible Changes
 ^^^^^^^^^^^^^^^^^^^^
 
-- :workflow:`create_experiment_workspace`: Redefine ``expiration_delay`` as
-  a number of days rather than a duration.
+- :workflow:`create_experiment_workspace <create_child_workspace>`: Redefine
+  ``expiration_delay`` as a number of days rather than a duration.
 
 
 Bug Fixes
@@ -1638,7 +1778,8 @@ Documentation
 ^^^^^^^^^^^^^
 
 - Document file stores. (:issue:`541`)
-- Document :task:`CreateExperimentWorkspace` task. (:issue:`542`)
+- Document :task:`CreateExperimentWorkspace <CreateChildWorkspace>` task.
+  (:issue:`542`)
 
 
 Web UI
@@ -1671,7 +1812,8 @@ Features
 Documentation
 ^^^^^^^^^^^^^
 
-- Document :workflow:`create_experiment_workspace`. (:issue:`542`)
+- Document :workflow:`create_experiment_workspace <create_child_workspace>`.
+  (:issue:`542`)
 - Document how to implement a new workflow. (:issue:`693`)
 
 

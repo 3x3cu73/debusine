@@ -29,6 +29,8 @@ from debusine.server.provisioning import (
     WorkerAllocator,
     create_new_workers,
     provision,
+    scrub,
+    scrub_workers,
     terminate_idle,
 )
 from debusine.server.worker_pools.models import WorkerPoolLimits
@@ -596,7 +598,9 @@ class ScopeWorkerAllocatorTests(TestCase):
         ]
         for worker, work_request in zip(workers, work_requests):
             work_request.assign_worker(worker)
-            work_request.mark_running()
+            self.playground.advance_work_request(
+                work_request, mark_running=True
+            )
 
         work_requests[0].started_at = TransactionNow() - dt.timedelta(minutes=1)
         work_requests[0].save()
@@ -765,8 +769,14 @@ class ScopeWorkerAllocatorTests(TestCase):
     def test_allocation_pools(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
 
-        instance_wide_pool = self.playground.create_worker_pool(
-            "iw", instance_wide=True, provider_account=provider_account
+        instance_wide_pool1 = self.playground.create_worker_pool(
+            "iw1", instance_wide=True, provider_account=provider_account
+        )
+        self.playground.create_worker_pool(
+            "iw2",
+            instance_wide=True,
+            provider_account=provider_account,
+            enabled=False,
         )
 
         scope_pool1 = self.playground.create_worker_pool(
@@ -787,6 +797,18 @@ class ScopeWorkerAllocatorTests(TestCase):
             priority=2,
         )
 
+        scope_pool3 = self.playground.create_worker_pool(
+            "scope3",
+            instance_wide=False,
+            provider_account=provider_account,
+            enabled=False,
+        )
+        ScopeWorkerPool.objects.create(
+            worker_pool=scope_pool3,
+            scope=self.scenario.scope,
+            priority=1,
+        )
+
         self.playground.create_worker_pool(
             "other", instance_wide=False, provider_account=provider_account
         )
@@ -795,7 +817,7 @@ class ScopeWorkerAllocatorTests(TestCase):
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
         self.assertEqual(
             allocator.allocation_pools,
-            [scope_pool2, scope_pool1, instance_wide_pool],
+            [scope_pool2, scope_pool1, instance_wide_pool1],
         )
 
     def test_process_scope(self) -> None:
@@ -831,3 +853,27 @@ class ScopeWorkerAllocatorTests(TestCase):
                     allocs_asked,
                 ):
                     self.assertEqual(call.args, (pool, asked))
+
+
+class ScrubTests(TestCase):
+    """Test :py:func:`scrub`."""
+
+    def test_calls_scrub_workers(self) -> None:
+        with mock.patch(
+            "debusine.server.provisioning.scrub_workers",
+        ) as scrub_workers:
+            scrub()
+        scrub_workers.assert_called()
+
+
+class ScrubWorkersTests(TestCase):
+    """Test :py:func:`scrub`."""
+
+    def test_calls_pool_terminate_missing(self) -> None:
+        self.playground.create_worker_pool()
+        with mock.patch(
+            "debusine.server.worker_pools.dummy.DummyWorkerPool"
+            ".terminate_missing"
+        ) as terminate_missing:
+            scrub_workers()
+        terminate_missing.assert_called()

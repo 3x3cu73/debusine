@@ -64,6 +64,9 @@ class WorkerPoolInterface(ABC):
         This method is idempotent.
         """
 
+    def terminate_missing(self) -> None:
+        """Terminate any missing pool workers."""
+
 
 def provider_interface(worker_pool: "WorkerPool") -> WorkerPoolInterface:
     """Return a WorkerPoolInterface for the specified worker_pool."""

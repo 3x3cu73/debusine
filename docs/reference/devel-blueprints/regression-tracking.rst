@@ -44,12 +44,10 @@ name of a test (e.g. ``autopkgtest:dpkg:amd64``) without any version
 and the value is the result of the analysis which is defined as another
 dictionary with the following keys:
 
-* ``original_url`` (optional, can be set later when the QA result is
-  available): URL pointing to the original artifact or bare-data collection
-  item used for the comparison
-* ``new_url`` (optional, can be set later when the QA result is available):
-  URL pointing to the new artifact or bare-data collection item used
-  for the comparison
+* ``original_artifact_id`` (optional, can be set later when the QA result is
+  available): ID of the original artifact used for the comparison
+* ``new_artifact_id`` (optional, can be set later when the QA result is
+  available): ID of the new artifact used for the comparison
 * ``status`` (required): a string value among the following values:
 
   * ``no-result``: when the comparison has not been completed yet (usually
@@ -82,6 +80,10 @@ The regression analysis can lead to multiple results:
 
 Details can also be provided as output of the analysis, they will
 typically be displayed in the summary view of the qa workflow.
+
+The regression analysis for a :workflow:`qa` workflow contains a ``""`` key
+with a top-level summary.  This is mainly useful to help the UI establish
+which source versions are being compared.
 
 The first level of comparison is at the level of the ``result``
 of the ``WorkRequest``, following the logic above. But depending on the
@@ -215,5 +217,3 @@ Multiple comments about the desired table:
   concern other source packages than the one processed in the current
   workflow are hidden if the regression analysis result is "stable" or
   "no-result".
-* For piuparts tasks where we don't have artifacts to link, we probably
-  want to link to the work request directly.

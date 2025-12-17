@@ -176,6 +176,13 @@ class WorkerPoolTests(TestCase):
         self.assertIsNotNone(worker.activation_token.expire_at)
         self.assertTrue(worker.activation_token.enabled)
 
+    def test_launch_workers_disabled(self) -> None:
+        worker_pool = self.playground.create_worker_pool(enabled=False)
+        with self.assertRaisesRegex(
+            ValueError, r"Pool is disabled, refusing to launch workers."
+        ):
+            worker_pool.launch_workers(1)
+
     def test_launch_workers_integrity_error(self) -> None:
         """Exercise the branch from transaction.atomic() to exit."""
         with (
@@ -308,10 +315,12 @@ class WorkerPoolTests(TestCase):
         """Terminate a worker retries a running work request."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        work_request_pending = self.playground.create_worker_task()
-        work_request_running = self.playground.create_worker_task()
-        work_request_running.assign_worker(worker)
-        work_request_running.mark_running()
+        work_request_pending = self.playground.create_worker_task(
+            mark_pending=True
+        )
+        work_request_running = self.playground.create_worker_task(
+            mark_running=True, worker=worker
+        )
 
         with self.assertNoLogs(
             logger="debusine.db.models.worker_pools", level=logging.DEBUG
@@ -341,12 +350,13 @@ class WorkerPoolTests(TestCase):
         """If a running work request cannot be retried, it is logged."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        work_request_running = self.playground.create_worker_task()
-        work_request_running.assign_worker(worker)
+        work_request_running = self.playground.create_worker_task(worker=worker)
         work_request_running.task_data = {"invalid": True}
         work_request_running.configured_task_data = {"invalid": True}
         work_request_running.save()
-        work_request_running.mark_running()
+        self.playground.advance_work_request(
+            work_request_running, mark_running=True
+        )
 
         with self.assertLogsContains(
             "Cannot retry previously-running work request: "

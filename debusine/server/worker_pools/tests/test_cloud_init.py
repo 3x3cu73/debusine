@@ -108,13 +108,14 @@ class TestWorkerBootstrapCloudInit(TestCase):
     def test_worker_bootstrap_cloud_init_simple(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
-            token, DebusineInstallSource.BACKPORTS, None
+            "worker", token, DebusineInstallSource.BACKPORTS, None
         )
         self.assertTrue(config.package_update)
         self.assertTrue(config.package_upgrade)
         self.assertTrue(config.package_reboot_if_required)
-        self.assertEqual(len(config.bootcmd), 1)
+        self.assertEqual(len(config.bootcmd), 2)
         self.assertIn("eatmydata", config.bootcmd[0])
+        self.assertEqual("worker", config.hostname)
         self.assertIn("debusine-worker", config.packages)
         self.assertIn("incus", config.packages)
         apt_pin_files = [
@@ -149,7 +150,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
     def test_worker_bootstrap_cloud_init_daily(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
-            token, DebusineInstallSource.DAILY_BUILDS, None
+            "worker", token, DebusineInstallSource.DAILY_BUILDS, None
         )
         apt_pin_files = [
             file
@@ -167,12 +168,13 @@ class TestWorkerBootstrapCloudInit(TestCase):
     def test_worker_bootstrap_cloud_init_pre_installed(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
-            token, DebusineInstallSource.PRE_INSTALLED, None
+            "worker", token, DebusineInstallSource.PRE_INSTALLED, None
         )
         self.assertTrue(config.package_update)
         self.assertTrue(config.package_upgrade)
         self.assertTrue(config.package_reboot_if_required)
         self.assertEqual(config.bootcmd, [])
+        self.assertEqual("worker", config.hostname)
         self.assertEqual(
             config.write_files,
             [
@@ -192,7 +194,10 @@ class TestWorkerBootstrapCloudInit(TestCase):
     def test_worker_bootstrap_bookworm_bpo(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
-            token, DebusineInstallSource.BACKPORTS, DebianRelease.BOOKWORM
+            "worker",
+            token,
+            DebusineInstallSource.BACKPORTS,
+            DebianRelease.BOOKWORM,
         )
         apt_pin_files = [
             file
@@ -207,7 +212,10 @@ class TestWorkerBootstrapCloudInit(TestCase):
     def test_worker_bootstrap_bookworm_daily(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
-            token, DebusineInstallSource.DAILY_BUILDS, DebianRelease.BOOKWORM
+            "worker",
+            token,
+            DebusineInstallSource.DAILY_BUILDS,
+            DebianRelease.BOOKWORM,
         )
         self.assertIsNotNone(config.apt)
         assert config.apt
@@ -241,7 +249,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
     def test_worker_bootstrap_trixie(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
-            token, DebusineInstallSource.RELEASE, DebianRelease.TRIXIE
+            "worker", token, DebusineInstallSource.RELEASE, DebianRelease.TRIXIE
         )
         self.assertIsNone(config.apt)
         apt_pin_files = [
@@ -261,5 +269,5 @@ class TestWorkerBootstrapCloudInit(TestCase):
             ),
         ):
             worker_bootstrap_cloud_init(
-                token, DebusineInstallSource.BACKPORTS, None
+                "worker", token, DebusineInstallSource.BACKPORTS, None
             )

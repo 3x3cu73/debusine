@@ -33,6 +33,8 @@ from debusine.server.signon.middleware import RequestSignonProtocol
 from debusine.server.signon.providers import BoundOIDCProvider
 from debusine.server.signon.signon import MapIdentityFailed, Signon
 from debusine.server.signon.tests.test_signon import MockSession
+from debusine.server.signon.views import signon_oidc_callbacks
+from debusine.test.base import MetricsTestMixin
 from debusine.test.django import TestCase, TestResponseType
 
 
@@ -47,10 +49,14 @@ from debusine.test.django import TestCase, TestResponseType
         ),
     ],
 )
-class SalsaSignonViews(TestCase):
+class SalsaSignonViews(MetricsTestMixin, TestCase):
     """Test Signon views."""
 
     scenario = scenarios.DefaultScopeUser()
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.reset_counter(signon_oidc_callbacks)
 
     def _collect_urls(
         self, response: TestResponseType, match_re: str
@@ -239,6 +245,9 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": identities[0]}
         )
+        self.assert_metric_equals(
+            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        )
 
         # The user is not authenticated, because the identity is not bound
         self.assertFalse(response.wsgi_request.user.is_authenticated)
@@ -277,6 +286,9 @@ class SalsaSignonViews(TestCase):
         assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": ident}
+        )
+        self.assert_metric_equals(
+            signon_oidc_callbacks, 1, issuer="salsa", activated="True"
         )
 
         # The user has been correctly authenticated
@@ -318,6 +330,9 @@ class SalsaSignonViews(TestCase):
         # The identity is not activated
         assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(response.wsgi_request.signon.identities, {})
+        self.assert_metric_equals(
+            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        )
 
     def test_oidc_callback_login_user_inactive(self) -> None:
         """Do not log in an inactive user."""
@@ -355,6 +370,9 @@ class SalsaSignonViews(TestCase):
         # The identity is not activated
         assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(response.wsgi_request.signon.identities, {})
+        self.assert_metric_equals(
+            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        )
 
         # The user is still marked as inactive
         self.scenario.user.refresh_from_db()
@@ -399,6 +417,9 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": ident}
         )
+        self.assert_metric_equals(
+            signon_oidc_callbacks, 1, issuer="salsa", activated="True"
+        )
 
     def test_oidc_callback_wrong_provider(self) -> None:
         """The OIDC callback with a wrong provider."""
@@ -431,6 +452,9 @@ class SalsaSignonViews(TestCase):
         self.assertRedirects(response, reverse("homepage:homepage"))
         messages = [m.message for m in get_messages(response.wsgi_request)]
         self.assertEqual(messages, ["Login failed: test message"])
+        self.assert_metric_equals(
+            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        )
 
         ident.refresh_from_db()
         self.assertIsNone(ident.user)

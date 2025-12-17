@@ -21,6 +21,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.db.models.workspaces import workspace_name_regex
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.tasks.models import (
     ActionRetryWithDelays,
@@ -28,6 +29,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
     BackendType,
+    BaseDynamicTaskData,
     BaseTaskData,
     BlhcFlags,
     DebDiffFlags,
@@ -164,6 +166,12 @@ class SbuildWorkflowData(BaseWorkflowData):
                     f"m, h, d, or w; got {v!r}"
                 )
         return values
+
+
+class SbuildWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the Sbuild workflow."""
+
+    source_artifact_id: int | None = None
 
 
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
@@ -357,6 +365,13 @@ class LintianWorkflowData(RegressionTrackingWorkflowData):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.ERROR
 
 
+class LintianWorkflowDynamicData(BaseDynamicTaskData):
+    """`lintian` workflow dynamic data."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+
+
 class DebDiffWorkflowData(BaseWorkflowData):
     """`debdiff` workflow data."""
 
@@ -413,6 +428,10 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
     package_build_logs: LookupMultiple | None = None
+
+    # debian_pipeline sets this if enable_regression_tracking is set, but it
+    # wasn't present in older workflows.
+    reference_source_artifact: LookupSingle | None = None
 
     vendor: str
     codename: str
@@ -500,6 +519,15 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
                 else QAFailOn.FAILURE
             )
         return values
+
+
+class QAWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the QA workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+    reference_source_artifact_id: int | None = None
+    package_build_logs_ids: list[int] | None = None
 
 
 class QAFailurePolicy(StrEnum):
@@ -655,27 +683,42 @@ class PackagePublishWorkflowData(BaseWorkflowData):
         return values
 
 
-class ExperimentWorkspaceData(BaseWorkflowData):
-    """``create_experiment_workspace`` workflow data."""
+class ChildWorkspaceData(BaseWorkflowData):
+    """``create_child_workspace`` workflow data."""
 
-    experiment_name: str
+    prefix: str | None = None
+    suffix: str
     public: bool = True
     owner_group: str | None = None
     workflow_template_names: list[str] = []
     expiration_delay: int | None = 60
 
-    @pydantic.validator("experiment_name")
+    @pydantic.validator("prefix")
     @classmethod
-    def validate_experiment_name(cls, data: str) -> str:
+    def validate_prefix(cls, data: str | None) -> str | None:
         """
-        Validate the experiment name.
+        Validate the prefix.
 
-        Valid characters are the sames as workspace/group names, minus the '-'
+        Valid characters are the same as workspace/group names.
         """
         # In pydantic 1.10 this could be done with constr, but mypy currently
         # complains about their syntax
-        if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
-            raise ValueError("experiment name contains invalid characters")
+        if data is not None and not re.match(workspace_name_regex, data):
+            raise ValueError("prefix contains invalid characters")
+        return data
+
+    @pydantic.validator("suffix")
+    @classmethod
+    def validate_suffix(cls, data: str) -> str:
+        """
+        Validate the suffix.
+
+        Valid characters are the same as workspace/group names.
+        """
+        # In pydantic 1.10 this could be done with constr, but mypy currently
+        # complains about their syntax
+        if not re.match(workspace_name_regex, data):
+            raise ValueError("suffix contains invalid characters")
         return data
 
 

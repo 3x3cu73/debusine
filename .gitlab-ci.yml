@@ -117,14 +117,13 @@ migrations:
 .unit-tests-shared-cleanup: &unit-tests-shared-cleanup
   - service postgresql stop || true
 
-unit-tests-trixie:
+unit-tests-forky:
   <<: *unit-tests-shared
-  image: "debian:trixie"
+  image: "debian:forky"
   variables:
-    RELEASE: "trixie"
+    RELEASE: "forky"
   script:
     - *prepare-test
-    - apt-get -y install python3-django
     - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
     - *unit-tests-shared-prepare
     - $DROP_PRIVS make coverage VERBOSE=1 TOTAL_COVERAGE=1 HTML_COVERAGE=1
@@ -186,8 +185,8 @@ build:
     SALSA_CI_GBP_BUILDPACKAGE_ARGS: "--git-export=WC"
   needs: []
 
-reprotest:
-  extends: .test-reprotest
+debrebuild:
+  extends: .test-debrebuild
   allow_failure: true
 
 lintian:

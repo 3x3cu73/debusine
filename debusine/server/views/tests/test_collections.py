@@ -623,7 +623,7 @@ class CollectionViewSetTests(TestCase):
 
     scenario = scenarios.DefaultContextAPI()
     sid: ClassVar[Collection]
-    sid_links: ClassVar[dict[str, str]]
+    sid_links: ClassVar[dict[str, str | dict[str, str]]]
     trixie: ClassVar[Collection]
 
     @classmethod
@@ -639,7 +639,9 @@ class CollectionViewSetTests(TestCase):
         cls.sid_links = cls.get_links(cls.sid)
 
     @classmethod
-    def get_links(cls, collection: Collection) -> dict[str, str]:
+    def get_links(
+        cls, collection: Collection
+    ) -> dict[str, str | dict[str, str]]:
         return {
             "self": reverse(
                 "api:collection-detail",
@@ -649,6 +651,16 @@ class CollectionViewSetTests(TestCase):
                 },
             ),
             "webui_self": collection.get_absolute_url(),
+            "webui_category": {
+                "href": reverse(
+                    "workspaces:collections:category_list",
+                    kwargs={
+                        "wname": collection.workspace.name,
+                        "ccat": collection.category,
+                    },
+                ),
+                "type": "category",
+            },
         }
 
     def _workspace_url_kwarg(self, workspace: Workspace | str | None) -> str:
@@ -939,6 +951,35 @@ class CollectionViewSetTests(TestCase):
             "Object not found",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    def test_list(self) -> None:
+        response = self.list()
+        data = self.assertAPIResponseOk(response)
+        names = [f"{x["name"]}@{x["category"]}" for x in data["results"]]
+        assert names == [
+            '_@debian:archive',
+            "_@debian:package-build-logs",
+            "sid@debian:suite",
+            'trixie@debian:suite',
+            'default@debusine:task-configuration',
+            '_@debusine:task-history',
+        ]
+
+    def test_list_omits_workflow_internal(self) -> None:
+        self.playground.create_collection(
+            name="1234", category=CollectionCategory.WORKFLOW_INTERNAL
+        )
+        response = self.list()
+        data = self.assertAPIResponseOk(response)
+        names = [f"{x["name"]}@{x["category"]}" for x in data["results"]]
+        assert names == [
+            '_@debian:archive',
+            "_@debian:package-build-logs",
+            "sid@debian:suite",
+            'trixie@debian:suite',
+            'default@debusine:task-configuration',
+            '_@debusine:task-history',
+        ]
 
     def test_detail(self) -> None:
         response = self.get()

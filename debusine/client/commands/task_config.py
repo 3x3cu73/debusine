@@ -47,9 +47,11 @@ class Pull(WorkspaceCommand, group="task-config"):
             help="working directory to use. Default: current directory.",
         )
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Initialize a local repository."""
-        super().__init__(args)
+        super().__init__(parser, args)
 
         if not LocalTaskConfigurationRepository.is_checkout(self.args.workdir):
             self.args.workdir.mkdir(exist_ok=True)

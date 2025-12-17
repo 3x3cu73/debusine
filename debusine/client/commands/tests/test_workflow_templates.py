@@ -40,6 +40,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
             static_parameters={"test": 2},
             runtime_parameters={},
             priority=42,
+            links={"webui_self": "/wt/42"},
         )
 
     @Command.preserve_registry()
@@ -51,8 +52,8 @@ class WorkflowTemplateCommandTests(BaseCliTests):
             def run(self) -> None:
                 raise NotImplementedError()
 
-        return ConcreteWorkflowTemplateCommand(
-            self.build_parsed_namespace(workspace="workspace")
+        return self.command(
+            ConcreteWorkflowTemplateCommand, workspace="workspace"
         )
 
     def test_list_rich(self) -> None:
@@ -75,10 +76,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 1)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "workflow-template/sample/"
-        )
+        url = "https://debusine.debian.org/wt/42"
         call = table.add_row.call_args_list[0]
         self.assertEqual(call.args[0], "42")
         self.assertEqual(call.args[1], f"[link={url}]sample[/]")
@@ -105,10 +103,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
         rich_print.assert_called_once()
 
         self.assertEqual(table.add_row.call_count, 6)
-        url = (
-            "https://debusine.debian.org/debian/workspace/"
-            "workflow-template/sample/"
-        )
+        url = "https://debusine.debian.org/wt/42"
         rows = [
             call_args_list.args
             for call_args_list in table.add_row.call_args_list
@@ -122,7 +117,7 @@ class WorkflowTemplateCommandTests(BaseCliTests):
 class CreateTests(BaseCliTests):
     """Tests for the CLI :py:class:`workflow_template.Create` class."""
 
-    def command(
+    def _command(
         self, task_name: str, template_name: str, *args: str
     ) -> list[str]:
         """Build a command line."""
@@ -144,10 +139,11 @@ class CreateTests(BaseCliTests):
         :param data: data expected to be sent to the server
         """
         command = self.create_command(
-            self.command(task_name, template_name, "--yaml", *args)
+            self._command(task_name, template_name, "--yaml", *args)
         )
         assert isinstance(command, DebusineCommand)
         result = WorkflowTemplateData(id=42, **data.dict())
+        result.links = {"self": "/api/wt/42", "webui_self": "/wt/42"}
         with mock.patch.object(
             command.debusine, "workflow_template_create", return_value=result
         ) as create:
@@ -172,7 +168,7 @@ class CreateTests(BaseCliTests):
         task_name = "task-name"
 
         self.enterContext(self.patch_sys_stdin_read("{}"))
-        cli = self.create_cli(self.command(task_name, "test"))
+        cli = self.create_cli(self._command(task_name, "test"))
 
         with mock.patch.object(
             Debusine,
@@ -256,7 +252,7 @@ class CreateTests(BaseCliTests):
         """CLI rejects a workflow template with empty data."""
         empty_file = self.create_temporary_file()
         cli = self.create_cli(
-            self.command("sbuild", "sbuild-test", "--data", str(empty_file))
+            self._command("sbuild", "sbuild-test", "--data", str(empty_file))
         )
 
         stderr, stdout = self.capture_output(
@@ -292,7 +288,7 @@ class CreateTests(BaseCliTests):
                 self.patch_sys_stdin_read(data),
             ):
                 cli = self.create_cli(
-                    self.command("task-name", "template-name")
+                    self._command("task-name", "template-name")
                 )
                 stderr, stdout = self.capture_output(
                     cli.execute, assert_system_exit_code=3

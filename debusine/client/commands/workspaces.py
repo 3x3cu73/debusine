@@ -22,9 +22,11 @@ from debusine.utils.input import YamlEditor
 class Inheritance(WorkspaceCommand, group="workspace"):
     """Query and change the inheritance chain of a workspace."""
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Handle workspace also as a (deprecated) positional argument."""
-        super().__init__(args)
+        super().__init__(parser, args)
         # Override with the workspace given as positional argument, if present
         if self.args.workspace_arg:
             self.workspace = self.args.workspace_arg

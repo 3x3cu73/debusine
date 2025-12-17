@@ -73,7 +73,7 @@ class LinkTests(TestCase):
 
 
 class ServerObjectTests(TestCase):
-    """Tests for ServerObject."""
+    """Tests for :py:class:`ServerObject`."""
 
     def test_extra_json_fields(self) -> None:
         # Ensure client models ignore extra fields in serialized data, so that
@@ -82,6 +82,13 @@ class ServerObjectTests(TestCase):
         o = ServerObject.parse_obj(serialized)
         self.assertEqual(o.links, {})
         self.assertFalse(hasattr(o, "extra"))
+
+    def test_get_link_url(self) -> None:
+        o = ServerObject(
+            links={"simple": "/a", "complex": Link(href="/b", type="complex")}
+        )
+        self.assertEqual(o.get_link_url("simple"), "/a")
+        self.assertEqual(o.get_link_url("complex"), "/b")
 
 
 class WorkRequestTests(TestCase):

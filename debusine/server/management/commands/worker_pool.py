@@ -24,6 +24,7 @@ from debusine.db.models import Asset, Worker, WorkerPool
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.management_utils import WorkerPools
 from debusine.server.worker_pools.models import WorkerPoolLimits
+from debusine.utils.input import YamlEditor
 
 
 class Command(DebusineBaseCommand):
@@ -36,7 +37,7 @@ class Command(DebusineBaseCommand):
         subparsers = parser.add_subparsers(dest="action", required=True)
 
         create = subparsers.add_parser(
-            "create", help="Ensure a worker pool exists"
+            "create", help="Ensure a worker pool exists (create/update)"
         )
         create.add_argument("name", help="Name")
         create.add_argument(
@@ -57,6 +58,7 @@ class Command(DebusineBaseCommand):
             help=(
                 "List of architectures supported by this pool (comma-separated)"
             ),
+            required=True,
         )
         create.add_argument(
             "--tags",
@@ -112,6 +114,11 @@ class Command(DebusineBaseCommand):
             help="Delete the worker pool even if it has active workers.",
         )
 
+        edit = subparsers.add_parser(
+            "edit", help="Edit a worker pool configuration"
+        )
+        edit.add_argument("worker_pool", help="Name", type=self.get_worker_pool)
+
         enable = subparsers.add_parser("enable", help="Enable a worker pool")
         enable.add_argument(
             "worker_pool", help="Name", type=self.get_worker_pool
@@ -133,6 +140,11 @@ class Command(DebusineBaseCommand):
         )
         launch.add_argument(
             "count", type=int, help="Number of workers to launch."
+        )
+        launch.add_argument(
+            "--force",
+            action="store_true",
+            help="Launch workers, even if the pool is disabled",
         )
 
         terminate = subparsers.add_parser(
@@ -248,6 +260,49 @@ class Command(DebusineBaseCommand):
             worker_pool.delete()
         raise SystemExit(0)
 
+    def handle_edit(
+        self, *, worker_pool: WorkerPool, **options: Any
+    ) -> NoReturn:
+        """Edit the configuration of a worker pool."""
+        data = {
+            "provider_account": worker_pool.provider_account.data["name"],
+            "enabled": worker_pool.enabled,
+            "architectures": worker_pool.architectures,
+            "tags": worker_pool.tags,
+            "specifications": worker_pool.specifications,
+            "instance_wide": worker_pool.instance_wide,
+            "ephemeral": worker_pool.ephemeral,
+            "limits": worker_pool.limits,
+        }
+        editor: YamlEditor[dict[str, Any]] = YamlEditor(
+            data,
+            help_text=[
+                "Here you can edit the configuration for the worker pool.",
+                f"Worker pool: {worker_pool.name}",
+            ],
+        )
+        if not editor.edit():
+            self.stderr.write("Edit aborted.\n")
+            raise SystemExit(1)
+        if editor.value == data:
+            self.stderr.write("No changes.\n")
+            raise SystemExit(1)
+        for k, old_v in data.items():
+            if k not in editor.value:
+                continue
+            new_v = editor.value.get(k)
+            if old_v != new_v:
+                if k == "provider_account":
+                    worker_pool.provider_account = Asset.objects.get(
+                        category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+                        data__name=new_v,
+                    )
+                else:
+                    setattr(worker_pool, k, new_v)
+                self.stdout.write(f"Updated {k}.\n")
+        worker_pool.save()
+        raise SystemExit(0)
+
     def handle_enable(
         self, *, worker_pool: WorkerPool, **options: Any
     ) -> NoReturn:
@@ -278,7 +333,7 @@ class Command(DebusineBaseCommand):
         self, *, worker_pool: WorkerPool, count: int, **options: Any
     ) -> NoReturn:
         """Launch workers in a pool."""
-        worker_pool.launch_workers(count)
+        worker_pool.launch_workers(count, override_disabled=options["force"])
         raise SystemExit(0)
 
     def handle_terminate(self, *, worker: Worker, **options: Any) -> NoReturn:

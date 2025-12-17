@@ -14,7 +14,6 @@ import argparse
 import logging
 from collections.abc import Iterable
 from typing import Any, cast
-from urllib.parse import quote
 
 import rich
 import rich.json
@@ -43,10 +42,7 @@ class WorkflowTemplateCommand(
     """Common infrastructure for workflow template commands."""
 
     def _url(self, instance: WorkflowTemplateData) -> str:
-        return self.debusine.webui_url(
-            f"/{quote(self.workspace)}/workflow-template/"
-            f"{quote(instance.name)}/"
-        )
+        return self.debusine.webui_url(instance.get_link_url("webui_self"))
 
     def _list_rich(self, instances: Iterable[WorkflowTemplateData]) -> None:
         """Print the list as a table."""
@@ -152,9 +148,11 @@ class InputBase(WorkflowTemplateCommand, abc.ABC):
     #: Priority set by the user
     new_priority: int | None
 
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
         """Populate new_priority."""
-        super().__init__(args)
+        super().__init__(parser, args)
         self.new_priority = self.args.priority
 
 

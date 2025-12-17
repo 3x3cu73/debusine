@@ -10,16 +10,17 @@
 """Tests for debusine templatetags."""
 
 import re
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 from unittest import mock
 
 from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
+from django.template.backends.django import Template as DjangoTemplate
+from django.template.base import FilterExpression, Parser
 from django.template.context import Context
 from django.test import RequestFactory, override_settings
-from django.test.utils import isolate_apps
 from django.utils.safestring import SafeString
 
 from debusine.db.context import context
@@ -29,6 +30,9 @@ from debusine.db.playground import scenarios
 from debusine.web.helps import HELPS
 from debusine.web.icons import Icons
 from debusine.web.templatetags.debusine import (
+    DebusineNode,
+    DebusineNodeRenderError,
+    PlaceNode,
     UINode,
     WidgetNode,
     _help,
@@ -41,7 +45,6 @@ from debusine.web.templatetags.debusine import (
     sorted_,
 )
 from debusine.web.views.base import Widget
-from debusine.web.views.ui.base import UI
 
 # templatetags loading code will attempt to import tests, debusine.test
 # dependencies (such as lxml) may not be available at runtime
@@ -51,184 +54,164 @@ except ImportError:
     from unittest import TestCase  # type: ignore[assignment]
 
 
-class WidgetTests(TestCase):
-    """Tests for the widget tag."""
+class DebusineNodeTests(TestCase):
+    """Tests for the :py:class:`DebusineNode` class."""
 
-    def render(
-        self,
-        template_code: str = "{% load debusine %}{% widget value %}",
-        **kwargs: Any,
-    ) -> str:
-        """Render a template from a string."""
-        request = RequestFactory().get("/")
-        template = engines["django"].from_string(template_code)
-        return template.render(kwargs, request=request)
+    def make_node(self) -> DebusineNode:
+        """Instantiate a concrete subclass of DebusineNode."""
 
-    def assertRenderError(
-        self,
-        user_message: str,
-        devel_message: str,
-        template_code: str = "{% load debusine %}{% widget value %}",
-        **kwargs: Any,
-    ) -> None:
-        """Ensure rendering the template produces the given render error."""
-        with mock.patch(
-            "debusine.web.templatetags.debusine.WidgetNode._render_error",
-            return_value="",
-        ) as render_error:
-            self.render(template_code, **kwargs)
-        render_error.assert_called_once()
-        self.assertEqual(
-            render_error.call_args.kwargs["user_message"], user_message
-        )
-        self.assertRegex(
-            render_error.call_args.kwargs["devel_message"], devel_message
-        )
+        class TestNode(DebusineNode):
+            def render_checked(self, _: Context) -> str:
+                raise NotImplementedError()
+
+        return TestNode()
 
     @override_settings(TEST_MODE=False)
     def test_render_error_debug_or_tests(self) -> None:
+        node = self.make_node()
         for setting in ("DEBUG", "TEST_MODE"):
             with (
                 self.subTest(setting=setting),
                 override_settings(**{setting: True}),
             ):
-                node = WidgetNode(None)  # type: ignore[arg-type]
                 with self.assertRaisesRegex(ValueError, r"devel message"):
-                    node._render_error("user message", "devel message")
+                    node._render_error(
+                        user_message="user message",
+                        devel_message="devel message",
+                    )
 
     @override_settings(TEST_MODE=False)
     def test_render_error_exception_debug_or_tests(self) -> None:
-        class _Test(Widget):
-            def render(self, _: Context) -> str:
-                raise RuntimeError("expected error")
+        node = self.make_node()
+        self.enterContext(
+            mock.patch.object(
+                node,
+                "render_checked",
+                side_effect=RuntimeError("expected error"),
+            )
+        )
 
         for setting in ("DEBUG", "TEST_MODE"):
             with (
                 self.subTest(setting=setting),
                 override_settings(**{setting: True}),
             ):
-                value = mock.Mock()
-                value.resolve = mock.Mock(return_value=_Test())
-                node = WidgetNode(value)
                 with self.assertRaises(RuntimeError) as exc:
                     node.render(Context())
                 self.assertEqual(str(exc.exception), "expected error")
                 self.assertRegex(
                     exc.exception.__notes__[0],
-                    r"Widget <Mock.+> \(.+_Test object at .+\)"
-                    r" failed to render",
+                    r"unhandled exception in render_checked",
                 )
 
     @override_settings(TEST_MODE=False)
     def test_render_error_production(self) -> None:
-        node = WidgetNode(None)  # type: ignore[arg-type]
+        node = self.make_node()
         with self.assertLogs("debusine.web", level="WARNING") as log:
-            rendered = node._render_error("user message", "devel message")
+            rendered = node._render_error(
+                user_message="user message", devel_message="devel message"
+            )
 
         tree = self.assertHTMLValid(rendered, check_widget_errors=False)
         span = self.assertHasElement(tree, "body/span")
-        self.assertEqual(span.get("data-role"), "debusine-widget-error")
+        self.assertEqual(span.get("data-role"), "debusine-template-error")
         _, actual_message = self.get_node_text_normalized(span).split(": ")
         self.assertEqual(actual_message, "user message")
 
         self.assertEqual(
             log.output,
-            ["WARNING:debusine.web:Widget rendering error: devel message"],
+            ["WARNING:debusine.web:TestNode rendering error: devel message"],
         )
 
-    def test_value_errors(self) -> None:
-        """Test rendering with problematic values."""
-        for value, user_message, devel_message in (
-            (
-                "value",
-                "invalid or undefined widget value",
-                re.escape("widget <FilterExpression 'value'> resolved to None"),
+    def test_resolve_filter(self) -> None:
+        parser = Parser("")
+        expr = FilterExpression("test", parser)
+        node = self.make_node()
+        self.assertEqual(
+            node.resolve_filter(Context({"test": "test"}), expr, "test"), "test"
+        )
+
+    def test_resolve_filter_invalid_filter(self) -> None:
+        parser = Parser("")
+        expr = FilterExpression("expr", parser)
+        node = self.make_node()
+        with (
+            self.assertRaises(DebusineNodeRenderError) as exc,
+            mock.patch(
+                "django.template.base.FilterExpression.resolve",
+                side_effect=RuntimeError("expected error"),
             ),
-            (
-                "42",
-                "invalid widget type",
-                re.escape("widget <FilterExpression '42'> 42 has invalid type"),
-            ),
-            (
-                "3.14",
-                "invalid widget type",
-                re.escape(
-                    "widget <FilterExpression '3.14'> 3.14 has invalid type"
+        ):
+            node.resolve_filter(Context({}), expr, "test")
+        self.assertEqual(
+            exc.exception.user_message, "template argument malformed"
+        )
+        self.assertEqual(
+            exc.exception.devel_message,
+            "Invalid test argument: 'expr'",
+        )
+
+    def test_resolve_filter_invalid_lookup(self) -> None:
+        parser = Parser("")
+        expr = FilterExpression("expr", parser)
+        node = self.make_node()
+        with self.assertRaises(DebusineNodeRenderError) as exc:
+            node.resolve_filter(Context({}), expr, "test")
+        self.assertEqual(
+            exc.exception.user_message, "template argument lookup failed"
+        )
+        self.assertEqual(
+            exc.exception.devel_message,
+            "test argument 'expr' failed to resolve",
+        )
+
+    def test_render_checked_debusine_node_render_error(self) -> None:
+        node = self.make_node()
+        exception = RuntimeError("expected error")
+        with (
+            mock.patch.object(
+                node,
+                "render_checked",
+                side_effect=DebusineNodeRenderError(
+                    user_message="um", devel_message="dm", exception=exception
                 ),
             ),
-            (
-                "value|has_perm:'foo'",
-                "widget argument malformed",
-                re.escape(
-                    "Invalid widget argument: "
-                    """<FilterExpression "value|has_perm:\'foo\'">"""
-                ),
-            ),
+            mock.patch.object(
+                node, "_render_error", return_value="result"
+            ) as render_error,
         ):
-            with self.subTest(value=value):
-                self.assertRenderError(
-                    user_message,
-                    devel_message,
-                    template_code=(
-                        "{% load debusine %}{% widget " + value + " %}"
-                    ),
-                )
+            self.assertEqual(node.render(Context()), "result")
 
-    def test_string(self) -> None:
-        """A string is a valid widget, returned as is."""
-        for value, rendered in (
-            ("", ""),
-            ("foo", "foo"),
-            ("<foo>", "&lt;foo&gt;"),
-            (SafeString("<safefoo>"), "<safefoo>"),
-        ):
-            with self.subTest(value=value[:]):
-                self.assertEqual(self.render(value=value), rendered)
-
-    def test_string_noautoescape(self) -> None:
-        """A string is a valid widget, returned as is."""
-        template_code = (
-            "{% load debusine %}"
-            "{% autoescape off %}{% widget value %}{% endautoescape %}"
-        )
-        for value, rendered in (
-            ("", ""),
-            ("foo", "foo"),
-            ("<foo>", "<foo>"),
-            (SafeString("<safefoo>"), "<safefoo>"),
-        ):
-            with self.subTest(value=value[:]):
-                self.assertEqual(
-                    self.render(template_code, value=value), rendered
-                )
-
-    def test_widget(self) -> None:
-        """Render an actual widget."""
-
-        class _Test(Widget):
-            def render(self, _: Context) -> str:
-                return "rendered"
-
-        self.assertEqual(self.render(value=_Test()), "rendered")
-
-    def test_widget_raises_exception(self) -> None:
-        """Render a widget that raises an exception."""
-
-        class _Test(Widget):
-            def render(self, _: Context) -> str:
-                raise RuntimeError("expected error")
-
-        self.assertRenderError(
-            user_message="_Test failed to render",
-            devel_message=(
-                r"Widget <FilterExpression 'value'> \(.+_Test object at .+\)"
-                " failed to render"
-            ),
-            value=_Test(),
+        render_error.assert_called_once_with(
+            user_message="um", devel_message="dm", exception=exception
         )
 
-    def test_widget_arg_validation(self) -> None:
-        """Check that widget validates the number of arguments."""
+    def test_render_checked_exception(self) -> None:
+        node = self.make_node()
+        exception = RuntimeError("expected error")
+        with (
+            mock.patch.object(
+                node,
+                "render_checked",
+                side_effect=exception,
+            ),
+            mock.patch.object(
+                node, "_render_error", return_value="result"
+            ) as render_error,
+        ):
+            self.assertEqual(node.render(Context()), "result")
+
+        render_error.assert_called_once_with(
+            user_message="template rendering error",
+            devel_message="unhandled exception in render_checked",
+            exception=exception,
+        )
+
+
+class WidgetNodeTests(TestCase):
+    """Tests for the :py:class:`WidgetNode` class."""
+
+    def test_tag_arg_validation(self) -> None:
         for arg in ("", "foo bar", "foo bar baz"):
             with (
                 self.subTest(arg=arg),
@@ -237,7 +220,86 @@ class WidgetTests(TestCase):
                     re.escape("{% widget %} requires exactly one argument"),
                 ),
             ):
-                self.render("{% load debusine %}{% widget " + arg + " %}")
+                engines["django"].from_string(
+                    "{% load debusine %}{% widget " + arg + " %}"
+                )
+
+    def test_render(self) -> None:
+        request = RequestFactory().get("/")
+        template = engines["django"].from_string(
+            "{% load debusine %}{% widget 'value' %}"
+        )
+        self.assertEqual(template.render({}, request=request), "value")
+
+    def test_string_autoescape(self) -> None:
+        node = WidgetNode(cast(FilterExpression, None))
+        with mock.patch.object(
+            node, "resolve_filter", return_value="<resolved>"
+        ):
+            self.assertEqual(node.render_checked(Context()), "&lt;resolved&gt;")
+
+    def test_string_autoescape_safestring(self) -> None:
+        node = WidgetNode(cast(FilterExpression, None))
+        with mock.patch.object(
+            node, "resolve_filter", return_value=SafeString("<resolved>")
+        ):
+            self.assertEqual(node.render_checked(Context()), "<resolved>")
+
+    def test_string_noautoescape(self) -> None:
+        node = WidgetNode(cast(FilterExpression, None))
+        with mock.patch.object(
+            node, "resolve_filter", return_value="<resolved>"
+        ):
+            self.assertEqual(
+                node.render_checked(Context(autoescape=False)),
+                "<resolved>",
+            )
+
+    def test_widget(self) -> None:
+        class _Test(Widget):
+            def render(self, _: Context) -> str:
+                return "rendered"
+
+        node = WidgetNode(cast(FilterExpression, None))
+        with mock.patch.object(node, "resolve_filter", return_value=_Test()):
+            self.assertEqual(node.render_checked(Context()), "rendered")
+
+    def test_widget_raises_exception(self) -> None:
+        exception = RuntimeError("expected error")
+
+        class _Test(Widget):
+            def render(self, _: Context) -> str:
+                raise exception
+
+        node = WidgetNode(cast(FilterExpression, None))
+        with (
+            mock.patch.object(node, "resolve_filter", return_value=_Test()),
+            self.assertRaises(DebusineNodeRenderError) as exc,
+        ):
+            self.assertEqual(node.render_checked(Context()), "error")
+        self.assertEqual(exc.exception.user_message, "_Test failed to render")
+        self.assertRegex(
+            exc.exception.devel_message,
+            r"Widget None \(.+\._Test object at .+\) failed to render",
+        )
+        self.assertEqual(exc.exception.exception, exception)
+
+    def test_value_errors(self) -> None:
+        """Test rendering with problematic values."""
+        node = WidgetNode(cast(FilterExpression, None))
+        for value, user_message, devel_message in (
+            (42, "invalid widget type", "widget None 42 has invalid type"),
+            (3.14, "invalid widget type", "widget None 3.14 has invalid type"),
+            ({}, "invalid widget type", "widget None {} has invalid type"),
+        ):
+            with (
+                self.subTest(value=value),
+                mock.patch.object(node, "resolve_filter", return_value=value),
+            ):
+                with self.assertRaises(DebusineNodeRenderError) as exc:
+                    node.render_checked(Context())
+                self.assertEqual(exc.exception.user_message, user_message)
+                self.assertEqual(exc.exception.devel_message, devel_message)
 
 
 class WithscopeTests(TestCase):
@@ -503,187 +565,369 @@ class HelpTests(TestCase):
         self.assertIn(help_data.summary, tree.body.i.attrib["data-bs-content"])
 
 
-class UITests(TestCase):
-    """Tests for the ui tag."""
+class UINodeTests(TestCase):
+    """Tests for the :py:class:`UINode` class."""
+
+    scenario = scenarios.DefaultScopeUser()
 
     syntax_error = re.escape(
         "'ui' statement syntax is {% ui [object] as [variable] %}"
     )
 
-    @isolate_apps("debusine.db")
-    def make_mock_model(self) -> type[Model]:
-        """Create a mock model class."""
-
-        class MockModel(Model):
-            pass
-
-        return MockModel
-
-    def make_helper(self, model_class: type[Model]) -> type[UI[Model]]:
-        """Create a mock helper for a model class."""
-
-        class Helper(UI[model_class]):  # type: ignore[valid-type]
-            def label(self) -> str:
-                return str(self.instance.pk)  # type: ignore[attr-defined]
-
-        return Helper
-
     def setUp(self) -> None:
         super().setUp()
-        self.enterContext(UI.preserve_registry())
         factory = RequestFactory()
         self.request = factory.get("/")
 
-    def render(
-        self,
-        template_code: str,
-        **kwargs: Any,
-    ) -> str:
-        """Render a template from a string."""
+    def compile(self, template_code: str) -> DjangoTemplate:
+        """Compile a template snippet."""
         template = engines["django"].from_string(
             "{% load debusine %}" + template_code
         )
-        return template.render(kwargs, request=self.request)
+        assert isinstance(template, DjangoTemplate)
+        return template
 
-    def assertRenderError(
-        self,
-        devel_message: str,
-        template_code: str = "{% load debusine %}{% widget value %}",
-        **kwargs: Any,
-    ) -> None:
-        """Ensure rendering the template produces the given render error."""
-        with mock.patch(
-            "debusine.web.templatetags.debusine.UINode._lookup_error",
-        ) as lookup_error:
-            self.render(template_code, **kwargs)
-        lookup_error.assert_called_once()
-        self.assertRegex(lookup_error.call_args.args[0], devel_message)
+    def test_ui(self) -> None:
+        self.compile("{% ui test as 'var' %}")
 
-    def test_lookup(self) -> None:
-        """Lookup a UI helper."""
-        Model = self.make_mock_model()
-        self.make_helper(Model)
-        obj = Model(pk=42)
-        self.assertEqual(
-            self.render("{% ui obj as helper %}{{helper.label}}", obj=obj), "42"
-        )
+    def test_ui_no_args(self) -> None:
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.compile("{% ui %}")
 
-    @override_settings(TEST_MODE=False)
-    def test_lookup_error_debug_or_tests(self) -> None:
-        for setting in ("DEBUG", "TEST_MODE"):
-            with (
-                self.subTest(setting=setting),
-                override_settings(**{setting: True}),
-            ):
-                node = UINode(None, None)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(ValueError, r"devel message"):
-                    node._lookup_error("devel message")
+    def test_ui_no_as(self) -> None:
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.compile("{% ui helper %}")
 
-    @override_settings(TEST_MODE=False)
-    def test_lookup_error_exception_debug_or_tests(self) -> None:
-        for setting in ("DEBUG", "TEST_MODE"):
-            with (
-                self.subTest(setting=setting),
-                override_settings(**{setting: True}),
-            ):
-                node = UINode(None, None)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(
-                    ValueError, r"test exception"
-                ) as exc:
-                    node._lookup_error(
-                        "devel message",
-                        exception=ValueError("test exception"),
-                    )
-                self.assertRegex(exc.exception.__notes__[0], r"devel message")
+    def test_ui_no_target(self) -> None:
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.compile("{% ui as %}")
 
-    @override_settings(TEST_MODE=False)
-    def test_lookup_error_production(self) -> None:
-        node = UINode(None, None)  # type: ignore[arg-type]
-        with self.assertLogs("debusine.web", level="WARNING") as log:
-            node._lookup_error("devel message")
-        self.assertEqual(
-            log.output,
-            ["WARNING:debusine.web:UI helper lookup failed: devel message"],
-        )
+    def test_ui_multiple_targets(self) -> None:
+        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
+            self.compile("{% ui as a b %}")
+
+    def test_lookup_and_set(self) -> None:
+        node = UINode(cast(FilterExpression, None), "var")
+        with (
+            mock.patch.object(
+                node, "resolve_filter", return_value=self.scenario.scope
+            ),
+            mock.patch(
+                "debusine.web.views.ui.base.UI.for_instance",
+                return_value="result",
+            ) as for_instance,
+        ):
+            context = Context({"request": self.request})
+            self.assertEqual(node.render_checked(context), "")
+            for_instance.assert_called_once_with(
+                self.request, self.scenario.scope
+            )
+            self.assertEqual(context["var"], "result")
 
     def test_value_errors(self) -> None:
         """Test lookup with problematic values."""
+        node = UINode(cast(FilterExpression, None), "var")
         for value, devel_message in (
-            (
-                "value",
-                re.escape(
-                    "ui model instance <FilterExpression 'value'>"
-                    " resolved to None"
-                ),
-            ),
-            (
-                "42",
-                re.escape(
-                    "ui model instance <FilterExpression '42'> 42"
-                    " has invalid type"
-                ),
-            ),
-            (
-                "3.14",
-                re.escape(
-                    "ui model instance <FilterExpression '3.14'> 3.14"
-                    " has invalid type"
-                ),
-            ),
-            (
-                "value|has_perm:'foo'",
-                re.escape(
-                    "Invalid ui argument: "
-                    """<FilterExpression "value|has_perm:\'foo\'">"""
-                ),
-            ),
+            ("value", "ui model instance None 'value' has invalid type"),
+            (42, "ui model instance None 42 has invalid type"),
+            (3.14, "ui model instance None 3.14 has invalid type"),
         ):
-            with self.subTest(value=value):
-                self.assertRenderError(
-                    devel_message,
-                    template_code=("{% ui " + value + " as foo %}"),
+            with (
+                self.subTest(value=value),
+                mock.patch.object(node, "resolve_filter", return_value=value),
+            ):
+                context = Context()
+                with self.assertRaises(DebusineNodeRenderError) as exc:
+                    node.render_checked(context)
+                self.assertIsNone(context["var"])
+
+                self.assertEqual(
+                    exc.exception.user_message,
+                    "template argument lookup failed",
                 )
+                self.assertEqual(exc.exception.devel_message, devel_message)
 
     def test_model_without_helper(self) -> None:
-        """Test lookup of an instance whose model has no helper."""
-        Model = self.make_mock_model()
-        with mock.patch(
-            "debusine.web.templatetags.debusine.UI.for_instance",
-            side_effect=KeyError("helper not found"),
+        node = UINode(cast(FilterExpression, None), "var")
+        exception = KeyError("not found")
+        with (
+            mock.patch.object(
+                node, "resolve_filter", return_value=self.scenario.scope
+            ),
+            mock.patch(
+                "debusine.web.views.ui.base.UI.for_instance",
+                side_effect=exception,
+            ) as for_instance,
         ):
-            self.assertRenderError(
-                r"ui helper lookup for <FilterExpression 'obj'> failed",
-                template_code="{% ui obj as foo %}",
-                obj=Model(),
+            context = Context({"request": self.request})
+            with self.assertRaises(DebusineNodeRenderError) as exc:
+                node.render_checked(context)
+            for_instance.assert_called_once_with(
+                self.request, self.scenario.scope
             )
+            self.assertIsNone(context["var"])
 
-    def test_ui_no_args(self) -> None:
-        Model = self.make_mock_model()
-        self.make_helper(Model)
-        obj = Model(pk=42)
-        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
-            self.assertEqual(self.render("{% ui %}", obj=obj), "FAIL")
+            self.assertEqual(
+                exc.exception.user_message,
+                "template argument lookup failed",
+            )
+            self.assertEqual(
+                exc.exception.devel_message,
+                "ui helper lookup for <Scope: debusine> failed",
+            )
+            self.assertEqual(exc.exception.exception, exception)
 
-    def test_ui_no_as(self) -> None:
-        Model = self.make_mock_model()
-        self.make_helper(Model)
-        obj = Model(pk=42)
-        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
-            self.assertEqual(self.render("{% ui helper %}", obj=obj), "FAIL")
 
-    def test_ui_no_target(self) -> None:
-        Model = self.make_mock_model()
-        self.make_helper(Model)
-        obj = Model(pk=42)
-        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
-            self.assertEqual(self.render("{% ui as %}", obj=obj), "FAIL")
+class PlaceNodeTests(TestCase):
+    """Tests for the :py:class:`PlaceNode` class."""
 
-    def test_ui_multiple_targets(self) -> None:
-        Model = self.make_mock_model()
-        self.make_helper(Model)
-        obj = Model(pk=42)
-        with self.assertRaisesRegex(TemplateSyntaxError, self.syntax_error):
-            self.assertEqual(self.render("{% ui as a b %}", obj=obj), "FAIL")
+    scenario = scenarios.DefaultScopeUser()
+
+    usage = (
+        "Usage: {% place {object} [place_type] as_{widget_type}"
+        " [key=value, ...] %}"
+    )
+
+    def setUp(self) -> None:
+        super().setUp()
+        factory = RequestFactory()
+        self.request = factory.get("/")
+
+    def compile(self, template_code: str) -> DjangoTemplate:
+        """Compile a template snippet."""
+        template = engines["django"].from_string(
+            "{% load debusine %}" + template_code
+        )
+        assert isinstance(template, DjangoTemplate)
+        return template
+
+    def get_node(self, template_str: str) -> PlaceNode:
+        """Return the first PlaceNode in the compiled template."""
+        template = self.compile(template_str)
+        nodelist = template.template.nodelist
+        for node in nodelist:
+            if isinstance(node, PlaceNode):
+                return node
+        # This is currently never reached, but better have it as a safety net
+        # than removing it to get to 100% coverage
+        self.fail(
+            f"{template}: nodelist does not contain a PlaceNode: {nodelist}"
+        )  # pragma: no cover
+
+    def assertCompileFails(self, template: str, error: str) -> None:
+        with self.assertRaisesRegex(
+            TemplateSyntaxError, re.escape(error + ". " + self.usage)
+        ):
+            self.compile(template)
+
+    def test_tag_without_place_type(self) -> None:
+        node = self.get_node("{% place test as_button %}")
+        self.assertIsNone(node.place_type)
+        self.assertEqual(node.widget_type, "as_button")
+
+    def test_tag_with_place_type(self) -> None:
+        node = self.get_node("{% place test foo as_button %}")
+        self.assertEqual(node.place_type, "foo")
+        self.assertEqual(node.widget_type, "as_button")
+
+    def test_tag_without_place_type_with_kwargs(self) -> None:
+        node = self.get_node("{% place test as_button k=3 %}")
+        self.assertIsNone(node.place_type)
+        self.assertEqual(node.widget_type, "as_button")
+        self.assertEqual(node.kwargs[0][0], "k")
+
+    def test_tag_with_place_type_with_kwargs(self) -> None:
+        node = self.get_node("{% place test foo as_button k=3 v=5 %}")
+        self.assertEqual(node.place_type, "foo")
+        self.assertEqual(node.widget_type, "as_button")
+        self.assertEqual(node.kwargs[0][0], "k")
+        self.assertEqual(node.kwargs[1][0], "v")
+
+    def test_tag_no_args(self) -> None:
+        for template, error in (
+            ("{% place %}", "object not provided"),
+            ("{% place obj %}", "as_[widget] not provided"),
+            ("{% place obj ptype %}", "as_[widget] not provided"),
+            (
+                "{% place obj ptype foo %}",
+                "widget type does not begin with `as_`",
+            ),
+            ("{% place obj as_foo k %}", "missing = in key=value assignment"),
+            ("{% place obj as_foo = %}", "empty key in key=value assignment"),
+            (
+                "{% place obj as_foo =foo %}",
+                "empty key in key=value assignment",
+            ),
+        ):
+            with self.subTest(template=template):
+                self.assertCompileFails(template, error)
+
+    def test_resolve_place(self) -> None:
+        self.scenario.set_current()
+        scope = self.scenario.scope
+        ui = scope.ui(self.request)
+        for obj, place_type, expected in (
+            (scope, None, ui.place),
+            (ui, None, ui.place),
+            (ui.place, None, ui.place),
+            (scope, "group_list", ui.place_group_list),
+            (ui, "group_list", ui.place_group_list),
+            (ui.place, "group_list", ui.place),
+        ):
+            with self.subTest(obj=repr(obj), place_type=place_type):
+                context = Context({"request": self.request})
+                node = PlaceNode(
+                    cast(FilterExpression, None), place_type, "as_button", []
+                )
+                with mock.patch.object(
+                    node, "resolve_filter", return_value=obj
+                ):
+                    self.assertIs(node._resolve_place(context), expected)
+
+    def test_resolve_place_bad_object_type(self) -> None:
+        self.scenario.set_current()
+        node = PlaceNode(cast(FilterExpression, None), None, "as_button", [])
+        with (
+            mock.patch.object(node, "resolve_filter", return_value=42),
+            self.assertRaises(DebusineNodeRenderError) as exc,
+        ):
+            node._resolve_place(Context())
+        self.assertEqual(exc.exception.user_message, "invalid object type")
+        self.assertEqual(
+            exc.exception.devel_message,
+            "object None resolved to unsupported object type int (42)",
+        )
+
+    def test_resolve_place_model_without_helper(self) -> None:
+        self.scenario.set_current()
+        context = Context({"request": self.request})
+        node = PlaceNode(cast(FilterExpression, None), None, "as_button", [])
+        exception = KeyError("not found")
+        with (
+            mock.patch.object(
+                node, "resolve_filter", return_value=self.scenario.scope
+            ),
+            mock.patch(
+                "debusine.web.views.ui.base.UI.for_instance",
+                side_effect=exception,
+            ),
+            self.assertRaises(DebusineNodeRenderError) as exc,
+        ):
+            node._resolve_place(context)
+        self.assertEqual(exc.exception.user_message, "ui lookup failed")
+        self.assertEqual(
+            exc.exception.devel_message, "ui helper lookup for None failed"
+        )
+        self.assertEqual(exc.exception.exception, exception)
+
+    def test_resolve_place_bad_place_type(self) -> None:
+        self.scenario.set_current()
+        context = Context({"request": self.request})
+        ui = self.scenario.scope.ui(self.request)
+        node = PlaceNode(
+            cast(FilterExpression, None), "invalid", "as_button", []
+        )
+        with (
+            mock.patch.object(node, "resolve_filter", return_value=ui),
+            self.assertRaises(DebusineNodeRenderError) as exc,
+        ):
+            node._resolve_place(context)
+        self.assertEqual(exc.exception.user_message, "place lookup failed")
+        self.assertEqual(
+            exc.exception.devel_message,
+            f"place method 'place_invalid' for {ui!r} failed",
+        )
+        self.assertIsInstance(exc.exception.exception, AttributeError)
+
+    def test_resolve_kwargs(self) -> None:
+        context = Context()
+        node = PlaceNode(
+            cast(FilterExpression, None),
+            None,
+            "as_button",
+            [
+                ("key1", cast(FilterExpression, 1)),
+                ("key2", cast(FilterExpression, 2)),
+            ],
+        )
+        with mock.patch.object(
+            node, "resolve_filter", return_value="value"
+        ) as resolve_filter:
+            self.assertEqual(
+                node._resolve_kwargs(context),
+                {"key1": "value", "key2": "value"},
+            )
+        resolve_filter.assert_has_calls(
+            [
+                mock.call(context, 1, "kwarg value"),
+                mock.call(context, 2, "kwarg value"),
+            ]
+        )
+
+    def test_render_no_kwargs(self) -> None:
+        ui = self.scenario.scope.ui(self.request)
+        node = PlaceNode(cast(FilterExpression, None), None, "as_button", [])
+        with (
+            mock.patch.object(node, "_resolve_place", return_value=ui.place),
+            mock.patch.object(
+                ui.place, "as_button", return_value="rendered"
+            ) as renderer,
+        ):
+            self.assertEqual(node.render_checked(Context()), "rendered")
+
+        renderer.assert_called_once_with()
+
+    def test_render_with_kwargs(self) -> None:
+        ui = self.scenario.scope.ui(self.request)
+        node = PlaceNode(cast(FilterExpression, None), None, "as_button", [])
+        with (
+            mock.patch.object(node, "_resolve_place", return_value=ui.place),
+            mock.patch.object(
+                node, "_resolve_kwargs", return_value={"key": "value"}
+            ),
+            mock.patch.object(
+                ui.place, "as_button", return_value="rendered"
+            ) as renderer,
+        ):
+            self.assertEqual(node.render_checked(Context()), "rendered")
+
+        renderer.assert_called_once_with(key="value")
+
+    def test_render_invalid_widget_type(self) -> None:
+        ui = self.scenario.scope.ui(self.request)
+        node = PlaceNode(cast(FilterExpression, None), None, "as_invalid", [])
+        with (
+            mock.patch.object(node, "_resolve_place", return_value=ui.place),
+            self.assertRaises(DebusineNodeRenderError) as exc,
+        ):
+            node.render_checked(Context())
+
+        self.assertEqual(
+            exc.exception.user_message, "invalid place render type"
+        )
+        self.assertEqual(
+            exc.exception.devel_message,
+            f"place {ui.place!r} does not have an as_invalid method",
+        )
+        self.assertIsNone(exc.exception.exception)
+
+    def test_render_fails(self) -> None:
+        exception = RuntimeError("expected error")
+        ui = self.scenario.scope.ui(self.request)
+        node = PlaceNode(cast(FilterExpression, None), None, "as_button", [])
+        with (
+            mock.patch.object(node, "_resolve_place", return_value=ui.place),
+            mock.patch.object(ui.place, "as_button", side_effect=exception),
+            self.assertRaises(DebusineNodeRenderError) as exc,
+        ):
+            node.render_checked(Context())
+
+        self.assertEqual(exc.exception.user_message, "place rendering failed")
+        self.assertEqual(
+            exc.exception.devel_message,
+            f"place {ui.place!r} as_button method failed",
+        )
+        self.assertIs(exc.exception.exception, exception)
 
 
 class MessageToastTests(TestCase):

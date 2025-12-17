@@ -13,6 +13,7 @@ from functools import cached_property
 
 from debian.debian_support import DpkgArchTable
 
+from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -27,6 +28,7 @@ from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     SbuildWorkflowData,
+    SbuildWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks import get_environment
@@ -35,7 +37,8 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BackendType,
-    BaseDynamicTaskData,
+    InputArtifact,
+    InputArtifactSingle,
     SbuildBuildComponent,
     SbuildBuildDepResolver,
     SbuildData,
@@ -43,7 +46,7 @@ from debusine.tasks.models import (
 from debusine.tasks.server import TaskDatabaseInterface
 
 
-class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
+class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
     """Build a source package for all architectures of a target distribution."""
 
     TASK_NAME = "sbuild"
@@ -55,18 +58,24 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> SbuildWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.
 
         :subject: package name of ``input.source_artifact``
         :parameter_summary: package name of
           ``input.source_artifact``\_"version"
+        :source_artifact_id: id or None of the input.source_artifact.
         """
-        source_data = workflow_utils.source_package_data(self)
-        return BaseDynamicTaskData(
+        source_artifact = workflow_utils.source_package(
+            self, configuration_key="input.source_artifact"
+        )
+        source_data = SourcePackage.create_data(source_artifact.data)
+
+        return SbuildWorkflowDynamicData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
+            source_artifact_id=source_artifact.id,
         )
 
     @cached_property
@@ -74,9 +83,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         """Binary names that may be built."""
         return re.split(
             r"\s*,\s*",
-            workflow_utils.source_package_data(self).dsc_fields.get(
-                "Binary", ""
-            ),
+            workflow_utils.source_package_data(
+                self, configuration_key="input.source_artifact"
+            ).dsc_fields.get("Binary", ""),
         )
 
     @cached_property
@@ -85,7 +94,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         workflow_arches = set(self.data.architectures)
 
         package_arches = set(
-            workflow_utils.source_package_data(self)
+            workflow_utils.source_package_data(
+                self, configuration_key="input.source_artifact"
+            )
             .dsc_fields.get("Architecture", "")
             .split()
         )
@@ -332,15 +343,16 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             build_logs_collection_id = None
 
         if build_logs_collection_id is not None:
+            source_data = workflow_utils.source_package_data(
+                self, configuration_key="input.source_artifact"
+            )
             variables = {
                 "work_request_id": wr.id,
                 "vendor": vendor,
                 "codename": codename,
                 "architecture": build_architecture,
-                "srcpkg_name": workflow_utils.source_package_data(self).name,
-                "srcpkg_version": workflow_utils.source_package_data(
-                    self
-                ).version,
+                "srcpkg_name": source_data.name,
+                "srcpkg_version": source_data.version,
             }
             wr.add_event_reaction(
                 "on_creation",
@@ -383,3 +395,17 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                     "data__deb_fields__Package": binary_package_name
                 },
             )
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return workflow input artifacts (the source package)."""
+        return [
+            InputArtifactSingle(
+                lookup=self.data.input.source_artifact,
+                label="input.source_artifact",
+                artifact_id=(
+                    None
+                    if self.dynamic_data is None
+                    else self.dynamic_data.source_artifact_id
+                ),
+            )
+        ]

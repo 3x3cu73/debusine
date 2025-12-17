@@ -15,8 +15,8 @@ from typing import Any, Generic, TypeVar
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     BlhcWorkflowData,
+    ChildWorkspaceData,
     DebianPipelineWorkflowData,
-    ExperimentWorkspaceData,
     LintianWorkflowData,
     PackagePublishWorkflowData,
     PiupartsWorkflowData,
@@ -431,19 +431,38 @@ class PackagePublishWorkflowDataTests(TestCase):
             )
 
 
-class ExperimentWorkspaceDataTests(TestCase):
-    """Tests for :py:class:`ExperimentWorkspaceData`."""
+class ChildWorkspaceDataTests(TestCase):
+    """Tests for :py:class:`ChildWorkspaceData`."""
 
-    def test_validate_experiment_name(self) -> None:
-        """Test experiment name validation."""
-        for name in ["test-test", "0test", "test@test", ".test", "+test"]:
+    def test_validate_prefix(self) -> None:
+        """Test prefix validation."""
+        for name in [None, "test-test"]:
+            with self.subTest(name=name):
+                ChildWorkspaceData(prefix=name, suffix="suffix")
+
+        for name in ["0test", "test@test", ".test", "+test"]:
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
-                    ValueError, "experiment name contains invalid characters"
+                    ValueError, "prefix contains invalid characters"
                 ),
             ):
-                ExperimentWorkspaceData(experiment_name="test-test")
+                ChildWorkspaceData(prefix=name, suffix="suffix")
+
+    def test_validate_suffix(self) -> None:
+        """Test suffix validation."""
+        for name in ["test-test"]:
+            with self.subTest(name=name):
+                ChildWorkspaceData(suffix=name)
+
+        for name in ["0test", "test@test", ".test", "+test"]:
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(
+                    ValueError, "suffix contains invalid characters"
+                ),
+            ):
+                ChildWorkspaceData(suffix=name)
 
 
 # Avoid running tests from common base class.

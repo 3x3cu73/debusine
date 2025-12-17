@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for the task to create experiment workspaces."""
+"""Unit tests for the task to create child workspaces."""
 
 import datetime as dt
 from typing import Any, ClassVar
@@ -18,11 +18,11 @@ from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.models import Group, WorkflowTemplate, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.tasks import (
-    CreateExperimentWorkspace,
+    CreateChildWorkspace,
     ServerTaskPermissionDenied,
 )
-from debusine.server.tasks.create_experiment_workspace import CannotCreate
-from debusine.server.tasks.models import CreateExperimentWorkspaceData
+from debusine.server.tasks.create_child_workspace import CannotCreate
+from debusine.server.tasks.models import CreateChildWorkspaceData
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -31,8 +31,8 @@ from debusine.test.django import (
 )
 
 
-class CreateExperimentWorkspaceTests(TestCase):
-    """Tests for :py:class:`CreateExperimentWorkspace`."""
+class CreateChildWorkspaceTests(TestCase):
+    """Tests for :py:class:`CreateChildWorkspace`."""
 
     scenario = scenarios.DefaultContext()
     workflow_template_1: ClassVar[WorkflowTemplate]
@@ -49,51 +49,69 @@ class CreateExperimentWorkspaceTests(TestCase):
             name="workflow_template_2", task_name="noop"
         )
 
-    def _task(self, **kwargs: Any) -> CreateExperimentWorkspace:
-        """Create a CreateExperimentWorkspace task."""
-        data = CreateExperimentWorkspaceData(**kwargs)
+    def _task(self, **kwargs: Any) -> CreateChildWorkspace:
+        """Create a CreateChildWorkspace task."""
+        data = CreateChildWorkspaceData(**kwargs)
         work_request = self.playground.create_server_task(
-            task_name="create_experiment_workspace",
+            task_name="create_child_workspace",
             task_data=data,
         )
-        task = CreateExperimentWorkspace(work_request.task_data)
+        task = CreateChildWorkspace(work_request.task_data)
         task.set_work_request(work_request)
         return task
 
     def test_get_label(self) -> None:
         """Test get_label."""
-        task = self._task(experiment_name="test")
+        task = self._task(prefix="System", suffix="test")
         self.assertEqual(
-            task.get_label(), "create experiment workspace 'System-test'"
+            task.get_label(), "create child workspace 'System-test'"
         )
 
-    def test_validate_experiment_name(self) -> None:
-        """Test experiment name validation."""
-        for name in ["test-test", "0test", "test@test", ".test", "+test"]:
+    def test_validate_prefix(self) -> None:
+        """Test prefix validation."""
+        for name in ["test-test"]:
+            with self.subTest(name=name):
+                CreateChildWorkspaceData(prefix=name, suffix="suffix")
+
+        for name in ["0test", "test@test", ".test", "+test"]:
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
-                    ValueError, "experiment name contains invalid characters"
+                    ValueError, "prefix contains invalid characters"
                 ),
             ):
-                CreateExperimentWorkspaceData(experiment_name="test-test")
+                CreateChildWorkspaceData(prefix=name, suffix="suffix")
 
-    @override_permission(Workspace, "can_create_experiment_workspace", DenyAll)
+    def test_validate_suffix(self) -> None:
+        """Test suffix validation."""
+        for name in ["test-test"]:
+            with self.subTest(name=name):
+                CreateChildWorkspaceData(prefix="prefix", suffix=name)
+
+        for name in ["0test", "test@test", ".test", "+test"]:
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(
+                    ValueError, "suffix contains invalid characters"
+                ),
+            ):
+                CreateChildWorkspaceData(prefix="prefix", suffix=name)
+
+    @override_permission(Workspace, "can_create_child_workspace", DenyAll)
     def test_execute_no_perms(self) -> None:
         """Test running the task with insufficient permissions."""
-        task = self._task(experiment_name="test")
+        task = self._task(prefix="prefix", suffix="test")
         with self.assertRaisesRegex(
             ServerTaskPermissionDenied,
-            r"playground cannot create an experiment"
-            r" workspace from debusine/System",
+            "playground cannot create a child workspace from debusine/System",
         ):
             task.execute()
 
-    @override_permission(Workspace, "can_create_experiment_workspace", AllowAll)
+    @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_execute_defaults(self) -> None:
         """Test running the task with default arguments."""
         test_start = timezone.now()
-        task = self._task(experiment_name="test")
+        task = self._task(prefix="System", suffix="test")
         self.assertTrue(task.execute())
 
         new_workspace = Workspace.objects.get(
@@ -129,12 +147,13 @@ class CreateExperimentWorkspaceTests(TestCase):
             WorkflowTemplate.objects.filter(workspace=new_workspace), []
         )
 
-    @override_permission(Workspace, "can_create_experiment_workspace", AllowAll)
+    @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_execute_all_set(self) -> None:
         """Test running the task with all arguments set."""
         test_start = timezone.now()
         task = self._task(
-            experiment_name="test",
+            prefix="System",
+            suffix="test",
             public=False,
             owner_group=self.scenario.workspace_owners.name,
             workflow_template_names=["workflow_template_1"],
@@ -180,23 +199,23 @@ class CreateExperimentWorkspaceTests(TestCase):
             self.workflow_template_1.priority,
         )
 
-    @override_permission(Workspace, "can_create_experiment_workspace", AllowAll)
+    @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_wrong_group_name(self) -> None:
         """Test running the task with a misspelled group name."""
         task = self._task(
-            experiment_name="test",
-            owner_group="misspelled-name",
+            prefix="test", suffix="test", owner_group="misspelled-name"
         )
         with self.assertRaisesRegex(
             CannotCreate, "owner group misspelled-name not found"
         ):
             task.execute()
 
-    @override_permission(Workspace, "can_create_experiment_workspace", AllowAll)
+    @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_wrong_workflowtemplate_name(self) -> None:
         """Test running the task with a misspelled workflow template name."""
         task = self._task(
-            experiment_name="test",
+            prefix="test",
+            suffix="test",
             workflow_template_names=["misspelled-name"],
         )
         with self.assertRaisesRegex(

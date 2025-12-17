@@ -519,10 +519,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ),
         )
         self.assertQuerySetEqual(
-            CollectionItem.objects.active()
-            .filter(parent_collection=self.collection)
-            .filter(condition),
-            [items[0]],
+            self.collection.child_items.active().filter(condition), [items[0]]
         )
         self.assertCountEqual(
             lookup_multiple(
@@ -597,9 +594,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ),
         )
         self.assertQuerySetEqual(
-            CollectionItem.objects.active()
-            .filter(parent_collection=self.collection)
-            .filter(condition),
+            self.collection.child_items.active().filter(condition),
             items[:2],
             ordered=False,
         )

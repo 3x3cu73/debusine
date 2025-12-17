@@ -885,8 +885,7 @@ class GenerateSuiteIndexes(
 
     def _find_indexes(self) -> QuerySet[CollectionItem]:
         """Find index items in the suite collection."""
-        return CollectionItem.objects.filter(
-            parent_collection=self.suite,
+        return self.suite.child_items.filter(
             child_type=CollectionItem.Types.ARTIFACT,
             name__regex=(
                 r"^index:([^/]*/[^/]*/(Sources|Packages)[^/]*|Release)$"

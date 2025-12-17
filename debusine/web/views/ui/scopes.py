@@ -10,6 +10,7 @@
 """UI helpers for scopes."""
 
 from functools import cached_property
+from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse
@@ -34,7 +35,7 @@ class ScopePlace(ResourcePlace):
     bootstrap icons.
     """
 
-    def as_icon(self) -> str:
+    def as_icon(self, **kwargs: Any) -> str:
         """
         Render the icon.
 

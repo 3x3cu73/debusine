@@ -26,7 +26,7 @@ DAILY_BUILD_SOURCE = dedent(
     """\
     Types: deb
     URIs: https://freexian-team.pages.debian.net/debusine/repository/
-    Suites: bookworm
+    Suites: trixie
     Components: main
     Architectures: all
     Signed-By:
@@ -64,7 +64,9 @@ FIREWALL = dedent(
             type filter hook input priority filter;
             iif "lo" accept;  # codespell:ignore iif
             tcp dport ssh counter accept;
+            udp dport dhcpv6-client counter accept;
             meta l4proto {icmp, icmpv6} counter accept;
+            iifname "debusinebr0" udp dport {domain, bootps} accept;
             ct state invalid,new,untracked counter drop;
         }
         chain forward {
@@ -113,6 +115,7 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
     apt: AptConfig | None = None
     device_aliases: dict[str, str] = {}
     fs_setup: list[FilesystemSetup] = []
+    hostname: str | None = None
     mounts: list[list[str]] = []
     package_reboot_if_required: bool = False
     package_update: bool = False
@@ -134,6 +137,7 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
 
 
 def worker_bootstrap_cloud_init(
+    worker_name: str,
     activation_token: Token,
     debusine_install_source: DebusineInstallSource,
     debian_release: DebianRelease | None,
@@ -150,6 +154,7 @@ def worker_bootstrap_cloud_init(
             package_update=True,
             package_upgrade=True,
             package_reboot_if_required=True,
+            hostname=worker_name,
             write_files=[
                 WriteFile(
                     path="/etc/debusine/worker/activation-token",
@@ -172,7 +177,10 @@ def worker_bootstrap_cloud_init(
                 "[ -e /usr/bin/eatmydata ] "
                 "|| (apt-get update && apt-get -y install eatmydata)"
             ),
+            # Don't start the worker until we're ready
+            "systemctl mask debusine-worker.service",
         ],
+        hostname=worker_name,
         write_files=[
             # We set the owner in a runcmd after the user has been created
             WriteFile(
@@ -216,6 +224,7 @@ def worker_bootstrap_cloud_init(
             "/usr/share/doc/debusine-worker/examples/configure-worker-incus.sh",
             "systemctl enable nftables.service",
             "systemctl start nftables.service",
+            "systemctl unmask debusine-worker.service",
             "systemctl restart debusine-worker.service",
         ],
     )

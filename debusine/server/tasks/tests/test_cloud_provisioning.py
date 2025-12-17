@@ -16,7 +16,7 @@ from debusine.test.django import TestCase
 
 
 class CloudProvisioningTests(TestCase):
-    """Tests for :py:class:`CreateExperimentWorkspace`."""
+    """Tests for :py:class:`CloudProvisioning`."""
 
     def _task(self) -> CloudProvisioning:
         """Create a CloudProvisioning task."""

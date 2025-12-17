@@ -13,7 +13,6 @@ import abc
 import argparse
 from collections.abc import Iterable
 from typing import override
-from urllib.parse import quote
 
 import rich
 import rich.json
@@ -34,21 +33,17 @@ class CollectionCommand(
 ):
     """Common infrastructure for collection commands."""
 
-    def markup_category(self, category: str | CollectionCategory) -> str:
+    def markup_category(self, collection: CollectionData) -> str:
         """Markup a collection category for rich."""
-        if category != CollectionCategory.WORKFLOW_INTERNAL:
-            category_url = self.debusine.webui_url(
-                f"/{quote(self.workspace)}/collection/{quote(category)}/"
-            )
-            return f"[link={category_url}]{category}[/]"
-        else:
-            return category
+        if collection.category == CollectionCategory.WORKFLOW_INTERNAL:
+            return collection.category
+        category_url = self.debusine.webui_url(
+            collection.get_link_url("webui_category")
+        )
+        return f"[link={category_url}]{collection.category}[/]"
 
     def _url(self, instance: CollectionData) -> str:
-        return self.debusine.webui_url(
-            f"/{quote(self.workspace)}/collection"
-            f"/{quote(instance.category)}/{quote(instance.name)}/"
-        )
+        return self.debusine.webui_url(instance.get_link_url("webui_self"))
 
     def _list_rich(self, collections: Iterable[CollectionData]) -> None:
         """Print the list as a table."""
@@ -64,7 +59,7 @@ class CollectionCommand(
             table.add_row(
                 f"{collection.id}",
                 f"[link={url}]{collection.name}[/]",
-                self.markup_category(collection.category),
+                self.markup_category(collection),
                 (
                     str(period)
                     if (period := collection.full_history_retention_period)
@@ -92,7 +87,7 @@ class CollectionCommand(
         table.add_column("Name", justify="right")
         table.add_row("ID:", f"#{collection.id}")
         table.add_row("Name:", f"[link={url}]{collection.name}[/]")
-        table.add_row("Category:", self.markup_category(collection.category))
+        table.add_row("Category:", self.markup_category(collection))
         full = (
             f"{period} days"
             if (period := collection.full_history_retention_period) is not None
@@ -121,25 +116,55 @@ class List(CollectionCommand, group="collection"):
             self.list(collections)
 
 
-class Show(CollectionCommand, group="collection"):
-    """Show an existing collection."""
+class SingleCollectionCommand(WorkspaceCommand, abc.ABC):
+    """Command operating on a single collection."""
+
+    def __init__(
+        self, parser: argparse.ArgumentParser, args: argparse.Namespace
+    ) -> None:
+        """Identify the selected collection."""
+        super().__init__(parser, args)
+        if "@" in (cat := args.category_or_fullname):
+            self.collection_name, self.collection_category = cat.split("@", 1)
+            if args.name is not None:
+                parser.error(
+                    "collection name is given"
+                    f" both in `{args.category_or_fullname}`"
+                    " and in the name argument"
+                )
+        else:
+            self.collection_category = cat
+            self.collection_name = args.name or "_"
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
         parser.add_argument(
-            "name", type=str, default="_", help="collection name"
+            "category_or_fullname",
+            type=str,
+            metavar="[name@]category",
+            help="collection category or name@category full name",
         )
+        parser.add_argument(
+            "name",
+            type=str,
+            nargs="?",
+            help="collection name, only needed if not specified"
+            " in the first argument. Defaults to '_'.",
+        )
+
+
+class Show(SingleCollectionCommand, CollectionCommand, group="collection"):
+    """Show an existing collection."""
 
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
                 self.workspace,
-                self.args.category,
-                self.args.name,
+                self.collection_category,
+                self.collection_name,
                 with_stats=True,
             )
         self.show(collection)
@@ -194,17 +219,13 @@ class CollectionInput(CollectionCommand, abc.ABC):
                 collection.metadata_only_retention_period = int(period)
 
 
-class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
+class Create(
+    SingleCollectionCommand,
+    RequiredInputDataCommand,
+    CollectionInput,
+    group="collection",
+):
     """Create a new collection."""
-
-    @classmethod
-    def configure(cls, parser: argparse.ArgumentParser) -> None:
-        """Configure the ArgumentParser for this subcommand."""
-        super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
 
     def update_collection(
         self, collection: CollectionDataNew | CollectionData
@@ -216,7 +237,9 @@ class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
     def run(self) -> None:
         """Run the command."""
         collection = CollectionDataNew(
-            category=self.args.category, name=self.args.name, data={}
+            category=self.collection_category,
+            name=self.collection_name,
+            data={},
         )
         self.update_collection(collection)
 
@@ -228,17 +251,18 @@ class Create(RequiredInputDataCommand, CollectionInput, group="collection"):
         self.show(collection_new)
 
 
-class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
+class Manage(
+    SingleCollectionCommand,
+    OptionalInputDataCommand,
+    CollectionInput,
+    group="collection",
+):
     """Configure an existing collection."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
         parser.add_argument("--rename", type=str, help="rename collection")
 
     def update_collection(
@@ -253,7 +277,7 @@ class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
         """Run the command."""
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
-                self.workspace, self.args.category, self.args.name
+                self.workspace, self.collection_category, self.collection_name
             )
         self.update_collection(collection)
 
@@ -268,17 +292,13 @@ class Manage(OptionalInputDataCommand, CollectionInput, group="collection"):
         self.show(collection)
 
 
-class Delete(WorkspaceCommand, group="collection"):
+class Delete(SingleCollectionCommand, WorkspaceCommand, group="collection"):
     """Delete a collection."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
         """Configure the ArgumentParser for this subcommand."""
         super().configure(parser)
-        parser.add_argument("category", type=str, help="collection category")
-        parser.add_argument(
-            "name", type=str, default="_", help="collection name"
-        )
         parser.add_argument(
             "-f",
             "--force",
@@ -291,8 +311,8 @@ class Delete(WorkspaceCommand, group="collection"):
         with self._api_call_or_fail():
             collection = self.debusine.collection_get(
                 self.workspace,
-                self.args.category,
-                self.args.name,
+                self.collection_category,
+                self.collection_name,
                 with_stats=not self.args.force,
             )
 

@@ -430,6 +430,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "debusine.server.provisioning.provision",
         "schedule": dt.timedelta(minutes=1),
     },
+    "worker-pool-scrub": {
+        "task": "debusine.server.provisioning.scrub",
+        "schedule": dt.timedelta(minutes=15),
+    },
 }
 CELERY_BROKER_URL = "redis://localhost:6379"
 CELERY_RESULT_BACKEND = "django-db"

@@ -24,7 +24,7 @@ import yaml
 from debian.deb822 import Deb822
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import ArtifactCategory
 from debusine.tasks.models import BackendType
 from debusine.test import TestCase
 from utils.client import Client
@@ -348,15 +348,20 @@ class IntegrationTestHelpersMixin(TestCase):
         )
 
     def create_suite(
-        self, suite_name: str, data: dict[str, Any] | None = None
+        self,
+        suite_name: str,
+        *,
+        architectures: list[str],
+        base_workflow_template: str | None = None,
     ) -> None:
         """Create a suite collection."""
-        result = DebusineServer.execute_command(
-            "create_collection",
-            suite_name,
-            CollectionCategory.SUITE,
-            stdin=yaml.safe_dump(data or {}),
-        )
+        command = ["archive", "suite", "create"]
+        for architecture in architectures:
+            command += ["--architecture", architecture]
+        if base_workflow_template is not None:
+            command += ["--base-workflow-template", base_workflow_template]
+        command.append(suite_name)
+        result = Client.execute_command(*command)
         self.assertEqual(result.returncode, 0)
 
     def add_suite_to_archive(self, suite_name: str) -> None:

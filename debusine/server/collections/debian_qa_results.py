@@ -258,7 +258,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
           the highest timestamp, tie-breaking on the one that was most
           recently added to the collection.
         """
-        query_filter = Q(parent_collection=self.collection)
+        query_filter = Q()
         order_by = ["created_at"]
 
         if m := re.match(r"^latest:([^_]+)_([^_]+)_([^_]+)$", query):
@@ -273,7 +273,7 @@ class DebianQAResultsManager(CollectionManagerInterface):
 
         try:
             return (
-                CollectionItem.objects.active()
+                self.collection.child_items.active()
                 .filter(query_filter)
                 .latest(*order_by)
             )

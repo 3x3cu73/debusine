@@ -48,6 +48,8 @@ from debusine.tasks.models import (
     DebianPipelineWorkflowDynamicData,
     ExtraDebusineRepository,
     ExtraRepository,
+    InputArtifact,
+    InputArtifactSingle,
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
@@ -101,16 +103,19 @@ class DebianPipelineWorkflow(
             input_source_artifact_id=source_artifact_id,
         )
 
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return a list with the source package (or empty list)."""
-        if (
-            self.dynamic_data is None
-            or (artifact_id := self.dynamic_data.input_source_artifact_id)
-            is None
-        ):
-            return []
-
-        return [artifact_id]
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return workflow input artifacts (the source package)."""
+        return [
+            InputArtifactSingle(
+                lookup=self.data.source_artifact,
+                label="source_artifact",
+                artifact_id=(
+                    None
+                    if self.dynamic_data is None
+                    else self.dynamic_data.input_source_artifact_id
+                ),
+            )
+        ]
 
     def suite_has_active_indexes(self, suite_lookup: LookupSingle) -> bool:
         """Return True if this suite has an active ``InRelease`` file."""
@@ -309,6 +314,7 @@ class DebianPipelineWorkflow(
                     qa = populate_qa(
                         source_artifact=self.data.source_artifact,
                         binary_artifacts=binary_artifacts,
+                        reference_source_artifact=reference_source.id,
                         enable_regression_tracking=True,
                         reference_qa_results=(
                             self.data.regression_tracking_qa_results
@@ -467,6 +473,7 @@ class DebianPipelineWorkflow(
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
         package_build_logs: LookupMultiple,
+        reference_source_artifact: LookupSingle | None = None,
         vendor: str,
         codename: str,
         architectures: list[str],
@@ -497,6 +504,7 @@ class DebianPipelineWorkflow(
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
             package_build_logs=package_build_logs,
+            reference_source_artifact=reference_source_artifact,
             vendor=vendor,
             codename=codename,
             architectures=architectures,

@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """
-Task to create a workspace for experiments.
+Task to create a child workspace.
 
 See docs/reference/devel-blueprints/experiment-workspaces.rst
 """
@@ -19,7 +19,7 @@ from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
 from debusine.db.models import Collection, Group, WorkflowTemplate, Workspace
 from debusine.server.tasks import BaseServerTask
-from debusine.server.tasks.models import CreateExperimentWorkspaceData
+from debusine.server.tasks.models import CreateChildWorkspaceData
 from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
@@ -28,30 +28,28 @@ class CannotCreate(Exception):
     """Creation of the new workspace failed."""
 
 
-class CreateExperimentWorkspace(
-    BaseServerTask[CreateExperimentWorkspaceData, BaseDynamicTaskData],
-    DefaultDynamicData[CreateExperimentWorkspaceData],
+class CreateChildWorkspace(
+    BaseServerTask[CreateChildWorkspaceData, BaseDynamicTaskData],
+    DefaultDynamicData[CreateChildWorkspaceData],
 ):
-    """Task that creates a workspace for experiments."""
+    """Task that creates a workspace."""
 
     TASK_VERSION = 1
-    TASK_NAME = "create_experiment_workspace"
+    TASK_NAME = "create_child_workspace"
 
-    def get_experiment_workspace_name(self) -> str:
-        """Build the name of the experiment workspace."""
-        assert self.work_request is not None
-        base_workspace = self.work_request.workspace
-        return f"{base_workspace.name}-{self.data.experiment_name}"
+    def get_child_workspace_name(self) -> str:
+        """Build the name of the child workspace."""
+        return f"{self.data.prefix}-{self.data.suffix}"
 
     def _execute(self) -> bool:
         """Execute the task."""
         assert self.work_request is not None
-        experiment_workspace_name = self.get_experiment_workspace_name()
+        child_workspace_name = self.get_child_workspace_name()
         base_workspace = self.work_request.workspace
 
         # We need to override permissions later, so we need to check here
         # that the user has the permissions needed to run this server task
-        self.enforce(base_workspace.can_create_experiment_workspace)
+        self.enforce(base_workspace.can_create_child_workspace)
 
         # Lookup workflow templates to copy
         workflow_templates: list[WorkflowTemplate] = []
@@ -72,7 +70,7 @@ class CreateExperimentWorkspace(
         if self.data.owner_group is None:
             owner_group = Group.objects.create_ephemeral(
                 base_workspace.scope,
-                name=experiment_workspace_name,
+                name=child_workspace_name,
                 owner=self.work_request.created_by,
             )
         else:
@@ -89,7 +87,7 @@ class CreateExperimentWorkspace(
         with context.disable_permission_checks():
             workspace = Workspace.objects.create(
                 scope=base_workspace.scope,
-                name=experiment_workspace_name,
+                name=child_workspace_name,
                 expiration_delay=(
                     None
                     if self.data.expiration_delay is None
@@ -102,8 +100,8 @@ class CreateExperimentWorkspace(
         workspace.set_inheritance([base_workspace])
 
         # Create the usual singleton collections.  (This could be made
-        # optional if somebody has a use case for creating experiment
-        # workspaces without them.)
+        # optional if somebody has a use case for creating child workspaces
+        # without them.)
         for category in SINGLETON_COLLECTION_CATEGORIES:
             Collection.objects.get_or_create_singleton(category, workspace)
 
@@ -122,7 +120,4 @@ class CreateExperimentWorkspace(
 
     def get_label(self) -> str:
         """Return the task label."""
-        return (
-            "create experiment workspace"
-            f" {self.get_experiment_workspace_name()!r}"
-        )
+        return f"create child workspace {self.get_child_workspace_name()!r}"
