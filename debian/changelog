@@ -1,3 +1,9 @@
+debusine (0.14.1~bpo13+1) trixie-backports; urgency=medium
+
+  * Rebuild for trixie-backports.
+
+ -- Stefano Rivera <stefanor@debian.org>  Wed, 17 Dec 2025 08:35:05 -0400
+
 debusine (0.14.1) unstable; urgency=medium
 
   * New release.  Highlights:
