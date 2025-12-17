@@ -15,7 +15,7 @@ Example script to populate a debusine instance with example data.
 This is useful to get a full example local database to use for UI development
 """
 
-
+import argparse
 import contextlib
 import logging
 import os
@@ -97,14 +97,25 @@ def remove_playground():
 
 def main():
     """Run the populate program."""
+    p = argparse.ArgumentParser()
+    p.add_argument(
+        "--workspace", default="Playground", help="Workspace to create."
+    )
+    p.add_argument(
+        "--password",
+        default="playground",
+        help="Password for the playground user.",
+    )
+    args = p.parse_args()
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     with transaction.atomic():
         remove_playground()
 
         playground = Playground(
-            default_user_password="playground",
-            default_workspace_name="Playground",
+            default_user_password=args.password,
+            default_workspace_name=args.workspace,
         )
         scenario = scenarios.UIPlayground()
         playground.build_scenario(scenario)
