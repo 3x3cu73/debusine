@@ -33,6 +33,7 @@ from debusine.server.workflows.debdiff import Architecture
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     DebDiffWorkflowData,
+    DebDiffWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.tests.helpers import (
@@ -42,6 +43,8 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DebDiffFlags,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LookupMultiple,
     LookupSingle,
     OutputData,
@@ -805,9 +808,49 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="bookworm: 1.0.0 → 2.0.0"
+            DebDiffWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="bookworm: 1.0.0 → 2.0.0",
+                original_id=self.origin_source_artifact.id,
+                source_artifact_id=self.new_source_artifact.id,
+                binary_artifacts_ids=[
+                    artifact.id
+                    for artifact in self.new_binary_artifacts.values()
+                ],
             ),
+        )
+
+    @preserve_task_registry()
+    def test_get_input_artifacts(self) -> None:
+        work_request = self.create_debdiff_workflow()
+        workflow = self.get_workflow(work_request)
+
+        workflow.dynamic_data = workflow.build_dynamic_data(
+            TaskDatabase(work_request)
+        )
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=self.new_source_artifact.id,
+                ),
+                InputArtifactSingle(
+                    lookup=workflow.data.original,
+                    label="original",
+                    artifact_id=self.origin_source_artifact.id,
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=[
+                        artifact.id
+                        for artifact in self.new_binary_artifacts.values()
+                    ],
+                ),
+            ],
         )
 
     @preserve_task_registry()
@@ -838,8 +881,15 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="bookworm: 1.0.0 → 2.0.0"
+            DebDiffWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="bookworm: 1.0.0 → 2.0.0",
+                original_id=None,
+                source_artifact_id=self.new_source_artifact.id,
+                binary_artifacts_ids=[
+                    artifact.id
+                    for artifact in self.new_binary_artifacts.values()
+                ],
             ),
         )
 
@@ -856,9 +906,15 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(work_request)),
-            BaseDynamicTaskData(
+            DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: missing → 2.0.0",
+                original_id=None,
+                source_artifact_id=self.new_source_artifact.id,
+                binary_artifacts_ids=[
+                    artifact.id
+                    for artifact in self.new_binary_artifacts.values()
+                ],
             ),
         )
 

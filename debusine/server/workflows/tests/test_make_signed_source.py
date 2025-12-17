@@ -26,6 +26,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     MakeSignedSourceWorkflowData,
+    MakeSignedSourceWorkflowDynamicData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
@@ -37,6 +38,7 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
+    InputArtifactMultiple,
     LookupMultiple,
     SbuildInput,
 )
@@ -184,10 +186,54 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
+            MakeSignedSourceWorkflowDynamicData(
                 subject="hello linux-base",
                 parameter_summary="hello linux-base for debian:trixie",
+                binary_artifacts_ids=[binary_artifact.id, upload_artifact.id],
+                signing_template_artifacts_ids=[signing_artifact.id],
             ),
+        )
+
+    def test_get_input_artifacts(self) -> None:
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        signing_artifact = self.create_signing_template_artifact("amd64")
+
+        wr = self.playground.create_workflow(
+            task_name="make_signed_source",
+            task_data=MakeSignedSourceWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+                signing_template_artifacts=LookupMultiple.parse_obj(
+                    [signing_artifact.id]
+                ),
+                architectures=["amd64"],
+                purpose=KeyPurpose("uefi"),
+                key="ABC123",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        workflow.dynamic_data = workflow.compute_dynamic_data(TaskDatabase(wr))
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=[binary_artifact.id],
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.signing_template_artifacts,
+                    label="signing_template_artifacts",
+                    artifact_ids=[signing_artifact.id],
+                ),
+            ],
         )
 
     @preserve_task_registry()

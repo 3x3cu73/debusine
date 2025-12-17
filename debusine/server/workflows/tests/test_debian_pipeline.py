@@ -32,6 +32,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
+    DebianPipelineWorkflowDynamicData,
     QAFailOn,
     QAFailurePolicy,
 )
@@ -40,7 +41,6 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
     CollectionItemMatcherKind,
-    DebianPipelineWorkflowDynamicData,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     InputArtifactSingle,

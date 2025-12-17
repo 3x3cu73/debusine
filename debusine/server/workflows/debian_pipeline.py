@@ -15,6 +15,8 @@ from typing import assert_never
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 
+from debusine.artifacts import SourcePackage
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -34,6 +36,7 @@ from debusine.server.workflows import (
 )
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
+    DebianPipelineWorkflowDynamicData,
     MakeSignedSourceWorkflowData,
     PackagePublishWorkflowData,
     PackageUploadWorkflowData,
@@ -45,7 +48,6 @@ from debusine.server.workflows.models import (
 )
 from debusine.tasks.models import (
     BackendType,
-    DebianPipelineWorkflowDynamicData,
     ExtraDebusineRepository,
     ExtraRepository,
     InputArtifact,
@@ -86,21 +88,15 @@ class DebianPipelineWorkflow(
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
+        :source_artifact_id: id of the source artifact
         """
-        source_data = workflow_utils.source_package_data(self)
-
-        source_artifact_id = lookup_single(
-            self.data.source_artifact,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.ARTIFACT,
-        ).artifact.id
+        source_artifact = workflow_utils.source_package(self)
+        source_data = SourcePackage.create_data(source_artifact.data)
 
         return DebianPipelineWorkflowDynamicData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
-            input_source_artifact_id=source_artifact_id,
+            input_source_artifact_id=source_artifact.id,
         )
 
     def get_input_artifacts(self) -> list[InputArtifact]:
@@ -110,9 +106,9 @@ class DebianPipelineWorkflow(
                 lookup=self.data.source_artifact,
                 label="source_artifact",
                 artifact_id=(
-                    None
-                    if self.dynamic_data is None
-                    else self.dynamic_data.input_source_artifact_id
+                    self.dynamic_data.input_source_artifact_id
+                    if self.dynamic_data is not None
+                    else None
                 ),
             )
         ]

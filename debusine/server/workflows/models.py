@@ -237,6 +237,13 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
     sbuild_backend: BackendType = BackendType.AUTO
 
 
+class MakeSignedSourceWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the MakeSignedSource workflow."""
+
+    binary_artifacts_ids: list[int] | None = None
+    signing_template_artifacts_ids: list[int] | None = None
+
+
 class RegressionTrackingWorkflowData(BaseWorkflowData):
     """Common data for workflows that handle regression tracking."""
 
@@ -319,6 +326,14 @@ class AutopkgtestWorkflowData(RegressionTrackingWorkflowData):
     timeout: AutopkgtestTimeout | None = None
 
 
+class AutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the Autopkgtest workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+    context_artifacts_ids: list[int] | None = None
+
+
 class ReverseDependenciesAutopkgtestWorkflowData(
     RegressionTrackingWorkflowData
 ):
@@ -366,7 +381,7 @@ class LintianWorkflowData(RegressionTrackingWorkflowData):
 
 
 class LintianWorkflowDynamicData(BaseDynamicTaskData):
-    """`lintian` workflow dynamic data."""
+    """Dynamic data for the Lintian workflow."""
 
     source_artifact_id: int | None = None
     binary_artifacts_ids: list[int] | None = None
@@ -385,6 +400,15 @@ class DebDiffWorkflowData(BaseWorkflowData):
     codename: str
 
     arch_all_build_architecture: str = "amd64"
+
+
+class DebDiffWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the DebDiff workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+
+    original_id: int | None = None
 
 
 class BlhcWorkflowData(RegressionTrackingWorkflowData):
@@ -654,6 +678,12 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
         return values
 
 
+class DebianPipelineWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the DebianPipeline workflow."""
+
+    input_source_artifact_id: int | None = None
+
+
 class PackagePublishWorkflowData(BaseWorkflowData):
     """`package_publish` workflow data."""
 
@@ -681,6 +711,14 @@ class PackagePublishWorkflowData(BaseWorkflowData):
                 '"source_artifact" or "binary_artifacts" must be set'
             )
         return values
+
+
+class PackagePublishWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for PackagePublish workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+    target_suite_id: int | None = None
 
 
 class ChildWorkspaceData(BaseWorkflowData):

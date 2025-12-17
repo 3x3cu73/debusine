@@ -16,12 +16,14 @@ from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
+    artifact_ids,
     lookup_multiple,
     reconstruct_lookup,
 )
 from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
+    MakeSignedSourceWorkflowDynamicData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
@@ -30,9 +32,10 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     AssembleSignedSourceData,
     BackendType,
-    BaseDynamicTaskData,
     ExtractForSigningData,
     ExtractForSigningInput,
+    InputArtifact,
+    InputArtifactMultiple,
     LookupDict,
     LookupMultiple,
     LookupSingle,
@@ -42,7 +45,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class MakeSignedSourceWorkflow(
-    Workflow[MakeSignedSourceWorkflowData, BaseDynamicTaskData]
+    Workflow[MakeSignedSourceWorkflowData, MakeSignedSourceWorkflowDynamicData]
 ):
     """Make signed sources."""
 
@@ -50,13 +53,15 @@ class MakeSignedSourceWorkflow(
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> MakeSignedSourceWorkflowDynamicData:
         """
         Compute dynamic data.
 
         :subject: source package names separated by spaces
         :parameter_summary: source package names separated by spaces followed
           by "for ``vendor``:``codename``"
+        :binary_artifacts_ids: ids of the binary_artifacts
+        :signing_template_artifacts_ids: ids of the signing_template_artifacts
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -76,11 +81,45 @@ class MakeSignedSourceWorkflow(
                 ),
             )
         )
-        return BaseDynamicTaskData(
+
+        signing_templates = lookup_multiple(
+            self.data.signing_template_artifacts,
+            workflow_root=self.work_request.workflow_root,
+            workspace=self.workspace,
+            user=self.work_request.created_by,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+        )
+
+        return MakeSignedSourceWorkflowDynamicData(
             subject=source_package_names,
             parameter_summary=f"{source_package_names} for "
             f"{self.data.vendor}:{self.data.codename}",
+            binary_artifacts_ids=artifact_ids(binaries),
+            signing_template_artifacts_ids=artifact_ids(signing_templates),
         )
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return input artifacts."""
+        return [
+            InputArtifactMultiple(
+                lookup=self.data.binary_artifacts,
+                label="binary_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.binary_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+            InputArtifactMultiple(
+                lookup=self.data.signing_template_artifacts,
+                label="signing_template_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.signing_template_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+        ]
 
     @cached_property
     def architectures(self) -> set[str]:
