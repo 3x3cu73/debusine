@@ -28,7 +28,11 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.collections.lookup import (
+    artifact_ids,
+    lookup_multiple,
+    lookup_single,
+)
 from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
@@ -36,17 +40,23 @@ from debusine.server.tasks.models import (
 from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
+    PackagePublishWorkflowDynamicData,
     UpdateSuitesData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple
+from debusine.tasks.models import (
+    InputArtifact,
+    InputArtifactMultiple,
+    InputArtifactSingle,
+    LookupMultiple,
+)
 from debusine.tasks.server import TaskDatabaseInterface
 
 logger = logging.getLogger(__name__)
 
 
 class PackagePublishWorkflow(
-    Workflow[PackagePublishWorkflowData, BaseDynamicTaskData]
+    Workflow[PackagePublishWorkflowData, PackagePublishWorkflowDynamicData]
 ):
     """Publish packages to a target suite."""
 
@@ -405,7 +415,7 @@ class PackagePublishWorkflow(
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> PackagePublishWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
@@ -413,6 +423,9 @@ class PackagePublishWorkflow(
           by spaces
         :parameter_summary: source package names of ``binary_artifacts``
           separated by spaces → suite
+        :source_artifact_id: id of the source artifact
+        :binary_artifacts_ids: ids of the binary artifacts
+        :target_suite_id: collection id of the target_suite
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -433,8 +446,54 @@ class PackagePublishWorkflow(
             )
         )
 
-        return BaseDynamicTaskData(
+        target_suite_id = lookup_single(
+            self.data.target_suite,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.COLLECTION,
+        ).collection.id
+
+        try:
+            source_artifact_id = workflow_utils.source_package(self).id
+        except LookupError:
+            source_artifact_id = None
+
+        return PackagePublishWorkflowDynamicData(
             subject=source_package_names,
             parameter_summary=f"{source_package_names} → "
             f"{self.data.target_suite}",
+            source_artifact_id=source_artifact_id,
+            binary_artifacts_ids=artifact_ids(binaries),
+            target_suite_id=target_suite_id,
         )
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return input artifacts."""
+        artifacts: list[InputArtifact] = []
+        if self.data.source_artifact is not None:
+            artifacts.append(
+                InputArtifactSingle(
+                    lookup=self.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=(
+                        self.dynamic_data.source_artifact_id
+                        if self.dynamic_data is not None
+                        else None
+                    ),
+                )
+            )
+
+        artifacts.append(
+            InputArtifactMultiple(
+                lookup=self.data.binary_artifacts,
+                label="binary_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.binary_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            )
+        )
+
+        return artifacts

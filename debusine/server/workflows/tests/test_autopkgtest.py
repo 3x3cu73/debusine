@@ -53,6 +53,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    AutopkgtestWorkflowDynamicData,
     BaseWorkflowData,
     SbuildWorkflowData,
 )
@@ -70,6 +71,8 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     ExtraExternalRepository,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
@@ -1390,6 +1393,10 @@ class AutopkgtestWorkflowTests(
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+
         wr = self.playground.create_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
@@ -1397,13 +1404,68 @@ class AutopkgtestWorkflowTests(
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
+                context_artifacts=LookupMultiple.parse_obj(
+                    [context_artifact.id]
+                ),
             ),
         )
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello_1.0-1"
+            AutopkgtestWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello_1.0-1",
+                source_artifact_id=source_artifact.id,
+                binary_artifacts_ids=[binary_artifact.id],
+                context_artifacts_ids=[context_artifact.id],
             ),
+        )
+
+    def test_get_input_artifacts(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="autopkgtest",
+            task_data=AutopkgtestWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+                context_artifacts=LookupMultiple.parse_obj(
+                    [context_artifact.id]
+                ),
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        workflow.dynamic_data = workflow.compute_dynamic_data(TaskDatabase(wr))
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=source_artifact.id,
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=[binary_artifact.id],
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.context_artifacts,
+                    label="context_artifacts",
+                    artifact_ids=[context_artifact.id],
+                ),
+            ],
         )
