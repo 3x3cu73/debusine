@@ -18,7 +18,7 @@ from hcloud.networks.domain import Network
 from responses.matchers import header_matcher, query_string_matcher
 
 from debusine.assets import CloudProvidersType, HetznerProviderAccountData
-from debusine.db.models import Asset, WorkRequest, Worker, WorkerPool
+from debusine.db.models import Asset, Worker, WorkerPool
 from debusine.server.worker_pools.exceptions import InstanceLaunchException
 from debusine.server.worker_pools.hetzner import HetznerCloudWorkerPool
 from debusine.test.django import TestCase
@@ -345,7 +345,7 @@ class TestHetznerCloudWorkerPool(TestCase):
             any_order=True,
         )
         task.refresh_from_db()
-        self.assertEqual(task.status, WorkRequest.Statuses.ABORTED)
+        self.assertIsNone(task.worker)
 
     @responses.activate
     def test_terminate_missing_empty(self) -> None:

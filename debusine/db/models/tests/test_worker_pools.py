@@ -311,8 +311,8 @@ class WorkerPoolTests(TestCase):
             ).exists()
         )
 
-    def test_terminate_worker_retries_running_work_request(self) -> None:
-        """Terminate a worker retries a running work request."""
+    def test_terminate_worker_deassigns_running_work_request(self) -> None:
+        """Terminate a worker deassigns a running work request, if possible."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
         work_request_pending = self.playground.create_worker_task(
@@ -330,17 +330,12 @@ class WorkerPoolTests(TestCase):
         ):
             worker_pool.terminate_worker(worker)
 
-        # The running work request was retried, though not yet assigned to a
-        # worker.
+        # The running work request was de-assigned.
         work_request_running.refresh_from_db()
         self.assertEqual(
-            work_request_running.status, WorkRequest.Statuses.ABORTED
+            work_request_running.status, WorkRequest.Statuses.PENDING
         )
-        self.assertTrue(hasattr(work_request_running, "superseded"))
-        self.assertIsNone(work_request_running.superseded.worker)
-        self.assertEqual(
-            work_request_running.superseded.workflow_data.retry_count, 1
-        )
+        self.assertFalse(hasattr(work_request_running, "superseded"))
 
         # the pending work request was de-assigned
         work_request_pending.refresh_from_db()
@@ -358,6 +353,28 @@ class WorkerPoolTests(TestCase):
         self.assertEqual(work_request_completed.worker, worker)
         self.assertFalse(hasattr(work_request_completed, "superseded"))
 
+    def test_terminate_worker_retries_running_work_request(self) -> None:
+        """Terminate a worker retries a running work request, if needed."""
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        work_request = self.playground.create_worker_task(
+            mark_running=True, worker=worker
+        )
+        self.playground.create_build_log_artifact(work_request=work_request)
+
+        with self.assertNoLogs(
+            logger="debusine.db.models.worker_pools", level=logging.DEBUG
+        ):
+            worker_pool.terminate_worker(worker)
+
+        # The running work request was retried, though not yet assigned to a
+        # worker.
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.ABORTED)
+        self.assertTrue(hasattr(work_request, "superseded"))
+        self.assertIsNone(work_request.superseded.worker)
+        self.assertEqual(work_request.superseded.workflow_data.retry_count, 1)
+
     def test_terminate_worker_cannot_retry_running_work_request(self) -> None:
         """If a running work request cannot be retried, it is logged."""
         worker_pool = self.playground.create_worker_pool()
@@ -368,6 +385,9 @@ class WorkerPoolTests(TestCase):
         work_request_running.save()
         self.playground.advance_work_request(
             work_request_running, mark_running=True
+        )
+        self.playground.create_build_log_artifact(
+            work_request=work_request_running
         )
 
         with self.assertLogsContains(
