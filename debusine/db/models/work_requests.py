@@ -673,6 +673,22 @@ class WorkRequestQuerySet(
             )
         )
 
+    def reassignable(self, worker: "Worker") -> "WorkRequestQuerySet[Any]":
+        """
+        Return a QuerySet of tasks that can be re-assigned to another worker.
+
+        Assuming the worker is dead, if the task hasn't produced any output
+        yet, it can safely be reassigned to a different worker.
+        """
+        return self.filter(
+            status__in=(
+                WorkRequest.Statuses.RUNNING,
+                WorkRequest.Statuses.PENDING,
+            ),
+            worker=worker,
+            artifact__id__isnull=True,
+        )
+
     def workflows(self) -> "WorkRequestQuerySet[A]":
         """Keep only workflows."""
         return self.filter(task_type=TaskTypes.WORKFLOW)
