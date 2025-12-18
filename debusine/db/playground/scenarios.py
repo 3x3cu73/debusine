@@ -1276,7 +1276,7 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         self.add_results_to_suite(wr)
         wr = self.playground.simulate_package_build(
             self.source_dpkg,
-            binaries=["dpkg-doc"],
+            binaries=["dpkg-doc", "libdpkg-perl"],
             architecture="all",
             build_architecture="amd64",
             worker=self.worker_static,

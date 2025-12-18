@@ -740,7 +740,7 @@ class GenerateSuiteIndexes(
                     Value(f"\nFilename: pool/{component}/"),
                     Case(
                         When(
-                            data__package__startswith="lib",
+                            data__srcpkg_name__startswith="lib",
                             then=Left(KT("data__srcpkg_name"), 4),
                         ),
                         default=Left(KT("data__srcpkg_name"), 1),
