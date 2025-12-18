@@ -154,7 +154,7 @@ class AWSEC2WorkerPool(
                 worker.name,
                 instance_id,
             )
-            self.terminate_worker(worker)
+            self.worker_pool.terminate_worker(worker)
 
     def _make_client(
         self, provider_account_data: AWSProviderAccountData
