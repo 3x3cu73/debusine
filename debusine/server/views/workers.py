@@ -16,7 +16,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.db.models.work_requests import CannotRetry, WorkRequestRetryReason
+from debusine.db.models.work_requests import (
+    CannotRetry,
+    MAX_AUTOMATIC_RETRIES,
+    WorkRequestRetryReason,
+)
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -78,6 +82,28 @@ class GetNextWorkRequestView(BaseAPIView):
     def select_work_request(self, worker: Worker) -> WorkRequest | None:
         """Pick our work request from the assigned queue."""
         running_work_requests = WorkRequest.objects.running(worker=worker)
+        for running in running_work_requests:
+            # Did the worker fail before producing anything?
+            # Then it's safe to just re-attempt execution
+            if not running.artifact_set.exists():
+                assert isinstance(running, WorkRequest)
+                workflow_data = running.workflow_data
+                if workflow_data.retry_count >= MAX_AUTOMATIC_RETRIES:
+                    logger.info(
+                        (
+                            "Cannot retry previously-running work request %i: "
+                            "automatic retry limit exceeded."
+                        ),
+                        running.id,
+                    )
+                    running.mark_aborted()
+                    continue
+                logger.info("Re-attempting work request %i", running.id)
+                workflow_data.retry_count += 1
+                running.workflow_data = workflow_data
+                running.save()
+                return running
+
         pending_work_requests = WorkRequest.objects.pending(worker=worker)
 
         # Aborting running work requests may change the first pending work
