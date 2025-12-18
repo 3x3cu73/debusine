@@ -1261,16 +1261,22 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         )
         self.add_results_to_suite(wr)
         wr = self.playground.simulate_package_build(
-            self.source_dpkg, architecture="amd64", worker=self.worker_static
-        )
-        self.add_results_to_suite(wr)
-        wr = self.playground.simulate_package_build(
-            self.source_dpkg, architecture="armhf", worker=self.worker_static
+            self.source_dpkg,
+            binaries=["dpkg"],
+            architecture="amd64",
+            worker=self.worker_static,
         )
         self.add_results_to_suite(wr)
         wr = self.playground.simulate_package_build(
             self.source_dpkg,
-            binary_name="dpkg-doc",
+            binaries=["dpkg"],
+            architecture="armhf",
+            worker=self.worker_static,
+        )
+        self.add_results_to_suite(wr)
+        wr = self.playground.simulate_package_build(
+            self.source_dpkg,
+            binaries=["dpkg-doc"],
             architecture="all",
             build_architecture="amd64",
             worker=self.worker_static,
