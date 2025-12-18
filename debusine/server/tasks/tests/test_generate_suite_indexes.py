@@ -220,7 +220,7 @@ class GenerateSuiteIndexesTests(TestCase):
         expected_sources = dedent(
             f"""\
             Package: dpkg
-            Binary: dpkg, dpkg-doc
+            Binary: dpkg, dpkg-doc, libdpkg-perl
             Version: 1.21.22
             Maintainer: Example Maintainer <example@example.org>
             Architecture: any
@@ -233,6 +233,7 @@ class GenerateSuiteIndexesTests(TestCase):
             Package-List:{" "}
              dpkg deb devel optional arch=any
              dpkg-doc deb devel optional arch=any
+             libdpkg-perl deb devel optional arch=any
             Directory: pool/main/d/dpkg
             Priority: source
             Section: devel

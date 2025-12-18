@@ -1247,7 +1247,7 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         )
         self.source_dpkg = self.playground.create_source_artifact(
             name="dpkg",
-            binaries=["dpkg", "dpkg-doc"],
+            binaries=["dpkg", "dpkg-doc", "libdpkg-perl"],
             version="1.21.22",
             create_files=True,
         )
