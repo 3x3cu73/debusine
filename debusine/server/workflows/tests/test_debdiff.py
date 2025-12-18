@@ -452,10 +452,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                             f"{bookworm_lookup}/name:hello_1.0.0_all",
                             f"{bookworm_lookup}/name:hello_1.0.0_amd64",
                         ],
-                        [
-                            self.new_binary_artifact_lookup("amd64"),
-                            self.new_binary_artifact_lookup("all"),
-                        ],
+                        sorted(
+                            [
+                                self.new_binary_artifact_lookup("all"),
+                                self.new_binary_artifact_lookup("amd64"),
+                            ]
+                        ),
                     ]
                 },
             },
