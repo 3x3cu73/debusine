@@ -75,14 +75,8 @@ class GetNextWorkRequestView(BaseAPIView):
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def get(self, request: Request) -> Response:
-        """Return the task to build."""
-        token_key = request.headers['token']
-        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
-        # This can't be None at this point, since IsWorkerAuthenticated
-        # passed.
-        assert worker is not None
-
+    def select_work_request(self, worker: Worker) -> WorkRequest | None:
+        """Pick our work request from the assigned queue."""
         running_work_requests = WorkRequest.objects.running(worker=worker)
         pending_work_requests = WorkRequest.objects.pending(worker=worker)
 
@@ -106,7 +100,18 @@ class GetNextWorkRequestView(BaseAPIView):
                     "Cannot retry previously-running work request: %s", e
                 )
 
-        work_request = pending_work_requests.first()
+        return pending_work_requests.first()
+
+    def get(self, request: Request) -> Response:
+        """Return the task to build."""
+        token_key = request.headers['token']
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        # This can't be None at this point, since IsWorkerAuthenticated
+        # passed.
+        assert worker is not None
+
+        work_request = self.select_work_request(worker)
 
         status_code: int
         if work_request:
