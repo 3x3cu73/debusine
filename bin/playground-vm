@@ -19,7 +19,7 @@ Setup:
 2. edit ~/.config/freexian.ini:
 
    [tokens]
-   debusine_playground_password = <password-for-accessing-the-playground>
+   debusine_playground_password = <password-for-the-playground-user>
 
 3. aws configure sso --profile debusine
 
@@ -193,7 +193,10 @@ DEPLOY_PLAYBOOK = r"""
      become: yes
      become_user: debusine-server
      ansible.builtin.command:
-       argv: ["/srv/sources/debusine/bin/playground-populate"]
+       argv:
+         - /srv/sources/debusine/bin/playground-populate
+         - "--password"
+         - "{{ playground_password }}"
    - name: "Get https certificate for {{hostname}}"
      ansible.builtin.command:
        argv: [certbot, run, "--nginx", "--domain", "{{hostname}}",
@@ -220,24 +223,6 @@ DEPLOY_PLAYBOOK = r"""
       - { name: server_name, value: "{{hostname}}" }
       - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
       - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
-     notify: Restart nginx
-   - name: Add a master password to access the playground (htpasswd)
-     community.general.htpasswd:
-       path: /etc/nginx/playground.htpasswd
-       name: playground
-       password: "{{playground_password}}"
-       owner: root
-       group: www-data
-       mode: 0640
-     notify: Restart nginx
-   - name: Add a master password to access the playground (config)
-     ansible.builtin.blockinfile:
-       path: /etc/nginx/sites-enabled/debusine
-       insertafter: "location / {"
-       block: |
-         auth_basic           "Debusine Playground";
-         auth_basic_user_file /etc/nginx/playground.htpasswd;
-       marker: "# {mark} ANSIBLE MANAGED AUTH BLOCK"
      notify: Restart nginx
 """  # noqa: E501
 
