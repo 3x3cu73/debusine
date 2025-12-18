@@ -316,10 +316,13 @@ class WorkerPoolTests(TestCase):
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
         work_request_pending = self.playground.create_worker_task(
-            mark_pending=True
+            mark_pending=True, worker=worker
         )
         work_request_running = self.playground.create_worker_task(
             mark_running=True, worker=worker
+        )
+        work_request_completed = self.playground.create_worker_task(
+            result=WorkRequest.Results.SUCCESS, worker=worker
         )
 
         with self.assertNoLogs(
@@ -339,12 +342,21 @@ class WorkerPoolTests(TestCase):
             work_request_running.superseded.workflow_data.retry_count, 1
         )
 
-        # The pending work request was left alone.
+        # the pending work request was de-assigned
         work_request_pending.refresh_from_db()
         self.assertEqual(
             work_request_pending.status, WorkRequest.Statuses.PENDING
         )
+        self.assertIsNone(work_request_pending.worker)
         self.assertFalse(hasattr(work_request_pending, "superseded"))
+
+        # the completed work request was left alone.
+        work_request_completed.refresh_from_db()
+        self.assertEqual(
+            work_request_completed.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(work_request_completed.worker, worker)
+        self.assertFalse(hasattr(work_request_completed, "superseded"))
 
     def test_terminate_worker_cannot_retry_running_work_request(self) -> None:
         """If a running work request cannot be retried, it is logged."""
