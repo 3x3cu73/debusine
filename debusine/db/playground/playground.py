@@ -1843,7 +1843,7 @@ class Playground(ArtifactPlayground):
         self,
         source: Artifact,
         *,
-        binary_name: str | None = None,
+        binaries: list[str] | None = None,
         architecture: str = "all",
         build_architecture: str | None = None,
         workflow: WorkRequest | None = None,
@@ -1891,30 +1891,36 @@ class Playground(ArtifactPlayground):
             buildlog_artifact, source, ArtifactRelation.Relations.RELATES_TO
         )
 
+        if binaries is None:
+            binaries = [
+                item["package"]
+                for item in source.data["dsc_fields"]["Package-List"]
+            ]
+
         # Add the binary upload
         upload_artifacts = self.create_upload_artifacts(
             src_name=name,
             version=version,
             source=False,
             binary=True,
-            binaries=[binary_name or name],
+            binaries=binaries,
             bin_architecture=architecture,
             workspace=workspace,
             work_request=work_request,
             created_by=work_request.created_by,
             create_files=True,
         )
-        assert len(upload_artifacts.binaries) == 1
-        self.create_artifact_relation(
-            upload_artifacts.binaries[0],
-            source,
-            ArtifactRelation.Relations.BUILT_USING,
-        )
-        self.create_artifact_relation(
-            buildlog_artifact,
-            upload_artifacts.binaries[0],
-            ArtifactRelation.Relations.RELATES_TO,
-        )
+        for binary in upload_artifacts.binaries:
+            self.create_artifact_relation(
+                binary,
+                source,
+                ArtifactRelation.Relations.BUILT_USING,
+            )
+            self.create_artifact_relation(
+                buildlog_artifact,
+                binary,
+                ArtifactRelation.Relations.RELATES_TO,
+            )
 
         if workflow is not None:
             work_request.add_event_reaction(
@@ -1923,7 +1929,7 @@ class Playground(ArtifactPlayground):
                     collection="internal@collections",
                     name_template=f"build-{architecture}",
                     variables={
-                        "binary_names": [binary_name or name],
+                        "binary_names": binaries,
                         "architecture": architecture,
                         "source_package_name": name,
                     },
