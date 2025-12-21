@@ -74,6 +74,8 @@ def create_workflow(
     for key in task_data:
         if task_data[key] == "@UPLOAD@":
             task_data[key] = profile["debusine_artifact_ids"]["changes"]
+        if task_data[key] == "@DISTRIBUTION@":
+            task_data[key] = changes["Distribution"]
     debusine = make_debusine_client(profile)
     workflow = CreateWorkflowRequest(
         template_name=workflow_template_name,

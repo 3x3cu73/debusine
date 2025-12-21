@@ -165,8 +165,12 @@ class TestCreateWorkflow(TestCase):
         changes = Changes(string="Distribution: unstable\n")
         profile = load_local_profile("debusine.debian.net")
         profile["debusine_workspace"] = "base"
+        # The value below replaces the @UPLOAD@ special value from
+        # the above profile
         profile["debusine_artifact_ids"] = {"changes": 42}
         profile["debusine_workflow_data"]["enable_piuparts"] = False
+        # We test the @DISTRIBUTION@ special value at the same time
+        profile["debusine_workflow_data"]["codename"] = "@DISTRIBUTION@"
 
         with (
             mock_client_config(
@@ -189,7 +193,11 @@ class TestCreateWorkflow(TestCase):
             CreateWorkflowRequest(
                 template_name="upload-to-unstable",
                 workspace="base",
-                task_data={"source_artifact": 42, "enable_piuparts": False},
+                task_data={
+                    "source_artifact": 42,
+                    "enable_piuparts": False,
+                    "codename": "unstable",
+                },
             )
         )
 

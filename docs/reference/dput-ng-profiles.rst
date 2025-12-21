@@ -42,8 +42,9 @@ Supported options:
   in the dictionary, and its value will be processed so that
   ``{distribution}`` is replaced by the distribution name.
 * ``debusine_workflow_data``: run-time parameters to provide to the
-  workflow; the string ``"@UPLOAD@"`` will be replaced with the artifact ID
-  of your upload
+  workflow; the string ``@UPLOAD@`` will be replaced with the artifact ID
+  of your upload and the string ``@DISTRIBUTION@`` will be replaced
+  with the name of the target distribution.
 
 If you are uploading to ``debusine.debian.net``, then these options are set
 to reasonable values by default.  In some cases you may need to override
