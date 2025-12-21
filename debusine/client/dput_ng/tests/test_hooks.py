@@ -151,6 +151,8 @@ class TestCreateWorkflow(TestCase):
     def test_no_workflow(self) -> None:
         changes = Changes(string="Distribution: unknown\n")
         profile = load_local_profile("debusine.debian.net")
+        # Disable fallback configured in this profile
+        del profile["debusine_workflows_by_distribution"]["*"]
 
         with mock.patch(
             "debusine.client.debusine.Debusine.workflow_create"
