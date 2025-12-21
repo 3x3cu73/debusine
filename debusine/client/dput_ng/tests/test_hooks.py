@@ -73,6 +73,17 @@ class TestChooseWorkflow(TestCase):
         ):
             choose_workflow(changes, profile)
 
+    def test_wildcard_fallback(self) -> None:
+        changes = Changes(string="Distribution: trixie\n")
+        profile = {
+            "debusine_workflows_by_distribution": {
+                "unstable": "upload-to-unstable",
+                "*": "upload-to-{distribution}",
+            }
+        }
+
+        self.assertEqual(choose_workflow(changes, profile), "upload-to-trixie")
+
 
 class TestCheckWorkflow(TestCase):
     """Test the pre-upload hook to check that we have a workflow."""
