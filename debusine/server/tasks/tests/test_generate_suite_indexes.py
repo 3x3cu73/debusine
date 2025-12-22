@@ -523,6 +523,7 @@ class GenerateSuiteIndexesTests(TestCase):
             Suite: stable
             Codename: bookworm
             Date: {expected_date}
+            Acquire-By-Hash: yes
             Architectures: {" ".join(task.architectures)}
             Components: {" ".join(task.components)}
             SHA256:
@@ -624,6 +625,27 @@ class GenerateSuiteIndexesTests(TestCase):
             ),
             [sources_xz_artifact],
         )
+
+    def test_override_acquire_by_hash(self) -> None:
+        """``generate_release`` lets ``Acquire-By-Hash: yes`` be overridden."""
+        scenario = scenarios.UIPlayground(set_current=True)
+        self.playground.build_scenario(scenario, set_current=True)
+        scenario.suite.data["release_fields"]["Acquire-By-Hash"] = False
+        scenario.suite.save()
+
+        suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
+        task = self.create_task(suite_collection=suite_collection)
+        temp_path = self.create_temporary_directory()
+        task.generate_release(temp_path=temp_path)
+
+        release_item = task.suite.manager.lookup("index:Release")
+        assert release_item is not None
+        assert release_item.artifact is not None
+        release_file = release_item.artifact.files.get()
+        file_backend = scenario.scope.download_file_backend(release_file)
+        with file_backend.get_stream(release_file) as f:
+            got_release = f.read().decode()
+            self.assertNotIn("Acquire-By-Hash:", got_release)
 
     def test_supersede_older_items(self) -> None:
         """Remove superseded old items before generating new ones."""

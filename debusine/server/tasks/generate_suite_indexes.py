@@ -811,6 +811,7 @@ class GenerateSuiteIndexes(
         release["Suite"] = release["Codename"] = self.suite.name
 
         release_fields = dict(self.suite.data.get("release_fields", {}))
+        release_fields.setdefault("Acquire-By-Hash", True)
 
         # Convert boolean fields.
         for field in (
