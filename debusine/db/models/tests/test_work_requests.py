@@ -794,6 +794,34 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.completed(), [work_request]
         )
 
+    def test_reassignable(self) -> None:
+        """WorkRequestManager.reassignable()"""
+        worker = self.playground.create_worker()
+        work_request_pending = self.playground.create_worker_task(
+            mark_pending=True, worker=worker
+        )
+        work_request_running = self.playground.create_worker_task(
+            mark_running=True, worker=worker
+        )
+        self.playground.create_worker_task(
+            result=WorkRequest.Results.SUCCESS, worker=worker
+        )
+
+        with self.subTest(with_output=False):
+            self.assertQuerySetEqual(
+                WorkRequest.objects.reassignable(worker=worker),
+                [work_request_pending, work_request_running],
+            )
+
+        with self.subTest(with_output=True):
+            self.playground.create_build_log_artifact(
+                work_request=work_request_running
+            )
+            self.assertQuerySetEqual(
+                WorkRequest.objects.reassignable(worker=worker),
+                [work_request_pending],
+            )
+
     def test_aborted(self) -> None:
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
         work_request = self.playground.create_worker_task(mark_aborted=True)

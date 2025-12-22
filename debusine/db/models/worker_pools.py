@@ -200,6 +200,10 @@ class WorkerPool(models.Model):
         # Trigger worker termination
         self.provider_interface.terminate_worker(worker)
 
+        # De-assign any pending tasks assigned to the worker
+        for pending in WorkRequest.objects.reassignable(worker=worker):
+            pending.de_assign_worker()
+
         # Retry any work requests that were previously running on the worker
         for running in WorkRequest.objects.running(worker=worker):
             running.mark_aborted()
