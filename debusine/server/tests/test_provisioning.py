@@ -198,6 +198,10 @@ class WorkerAllocatorTests(TestCase):
             limits=WorkerPoolLimits(max_active_instances=5)
         )
         worker_allocator = WorkerAllocator()
+        # 1 worker tombstone
+        worker = self.playground.create_worker(worker_pool=pool)
+        worker.instance_created_at = None
+        worker.save()
         for value, expected in (
             (0, 0),
             (1, 1),

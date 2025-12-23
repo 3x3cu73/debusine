@@ -95,7 +95,7 @@ class WorkerAllocator:
         if pool_limits.max_active_instances is None:
             return amount
 
-        current_worker_count = Worker.objects.filter(worker_pool=pool).count()
+        current_worker_count = pool.workers_running.count()
         available = pool_limits.max_active_instances - current_worker_count
         if available <= 0:
             return 0
