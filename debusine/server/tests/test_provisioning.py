@@ -36,6 +36,9 @@ from debusine.server.provisioning import (
 from debusine.server.worker_pools.models import WorkerPoolLimits
 from debusine.test.django import TestCase
 
+AMD64 = frozenset({"amd64"})
+PPC64EL = frozenset({"ppc64el"})
+
 
 class ProvisionTests(TestCase):
     """Test :py:func:`provision`."""
@@ -144,19 +147,34 @@ class WorkerAllocatorTests(TestCase):
     def test_static_workers_count_no_workers(self) -> None:
         """Static workers count with no workers is 0."""
         allocator = WorkerAllocator()
-        self.assertEqual(allocator.static_workers_count, 0)
+        self.assertEqual(allocator.static_workers_count(AMD64), 0)
 
     def test_static_workers_count(self) -> None:
         """Static workers count counts only connected static workers."""
         pool = self.playground.create_worker_pool()
-        connected_static_worker = self.playground.create_worker()
-        connected_static_worker.mark_connected()
-        self.playground.create_worker()
-        self.playground.create_worker()
-        self.playground.create_worker(worker_pool=pool)
-        self.playground.create_worker(worker_pool=pool)
+        for connected, in_pool, dyn_archs, static_archs in (
+            (True, False, ["amd64"], None),
+            (True, False, ["i386"], None),
+            (True, False, None, ["amd64"]),
+            (True, False, ["ppc64el"], None),
+            (False, False, ["amd64"], None),
+            (True, True, ["amd64"], None),
+        ):
+            worker = self.playground.create_worker(
+                worker_pool=pool if in_pool else None,
+                extra_dynamic_metadata=(
+                    {"system:architectures": dyn_archs} if dyn_archs else None
+                ),
+            )
+            if static_archs:
+                worker.static_metadata = {"system:architectures": static_archs}
+                worker.save()
+            if connected:
+                worker.mark_connected()
         allocator = WorkerAllocator()
-        self.assertEqual(allocator.static_workers_count, 1)
+        self.assertEqual(allocator.static_workers_count(AMD64), 2)
+        self.assertEqual(allocator.static_workers_count(PPC64EL), 1)
+        self.assertEqual(allocator.static_workers_count(AMD64 | PPC64EL), 0)
 
     def test_start_of_month(self) -> None:
         """Ensure WorkerAllocator computes start_of_month correctly."""
@@ -695,7 +713,7 @@ class ScopeWorkerAllocatorTests(TestCase):
         artifact = self.playground.create_source_artifact()
         environment = self.playground.create_debian_environment().artifact
         assert environment is not None
-        for architecture in ("amd64", "amd64", "arm64"):
+        for architecture in ("amd64", "amd64", "ppc64el"):
             self.playground.advance_work_request(
                 self.playground.create_sbuild_work_request(
                     source=artifact,
@@ -708,7 +726,8 @@ class ScopeWorkerAllocatorTests(TestCase):
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
         # Only amd64 tasks for the selected scope are counted
-        self.assertEqual(allocator.pending_task_count, 2)
+        self.assertEqual(allocator.pending_task_count(AMD64), 2)
+        self.assertEqual(allocator.pending_task_count(PPC64EL), 1)
 
     def test_workers_required(self) -> None:
         worker_allocator = WorkerAllocator()
@@ -724,23 +743,31 @@ class ScopeWorkerAllocatorTests(TestCase):
                 allocator = ScopeWorkerAllocator(
                     worker_allocator, self.scenario.scope
                 )
-                # Calculations are based on the effort required to run all
-                # but the last pending task.
-                allocator.pending_task_count = queue_size + 1
-                self.assertEqual(
-                    allocator.workers_required,
-                    workers_needed,
-                )
+                with mock.patch.object(
+                    allocator, "pending_task_count", return_value=queue_size + 1
+                ):
+                    # Calculations are based on the effort required to run all
+                    # but the last pending task.
+                    self.assertEqual(
+                        allocator.workers_required(AMD64),
+                        workers_needed,
+                    )
 
     def test_workers_available(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
 
         instance_wide_pool = self.playground.create_worker_pool(
-            "iw", instance_wide=True, provider_account=provider_account
+            "iw",
+            instance_wide=True,
+            provider_account=provider_account,
+            architectures=["amd64", "i386"],
         )
 
         scope_pool = self.playground.create_worker_pool(
-            "scope", instance_wide=False, provider_account=provider_account
+            "scope",
+            instance_wide=False,
+            provider_account=provider_account,
+            architectures=["amd64", "i386"],
         )
         ScopeWorkerPool.objects.create(
             worker_pool=scope_pool,
@@ -748,38 +775,45 @@ class ScopeWorkerAllocatorTests(TestCase):
         )
 
         other_pool = self.playground.create_worker_pool(
-            "other", instance_wide=False, provider_account=provider_account
+            "other",
+            instance_wide=False,
+            provider_account=provider_account,
+            architectures=["amd64", "i386"],
         )
 
-        # 3 static workers, of which 1 is connected
-        for connected in (True, False, False):
-            worker = self.playground.create_worker()
-            if connected:
-                worker.mark_connected()
-
-        # 2 workers in instance_wide pool
-        for _ in range(2):
-            self.playground.create_worker(worker_pool=instance_wide_pool)
-        # 3 tombstones in instance_wide pool
-        for _ in range(3):
-            worker = self.playground.create_worker(
-                worker_pool=instance_wide_pool
-            )
-            worker.instance_created_at = None
-            worker.save()
-
-        # 4 workers in scope_pool
-        for _ in range(4):
-            self.playground.create_worker(worker_pool=scope_pool)
-
-        # 8 workers in other_pool
-        for _ in range(8):
-            self.playground.create_worker(worker_pool=other_pool)
+        for qty, connected, tombstone, pool, dyn_archs in (
+            # 3 static workers, of which 1 is connected
+            (1, True, False, None, ["amd64"]),
+            (2, False, False, None, ["amd64"]),
+            # 2 workers in instance_wide pool
+            (2, False, False, instance_wide_pool, None),
+            # 3 tombstones in instance_wide pool
+            (3, False, True, instance_wide_pool, None),
+            # 4 workers in scope_pool
+            (4, False, False, scope_pool, None),
+            # 8 workers in other_pool
+            (8, False, False, other_pool, None),
+        ):
+            for _ in range(qty):
+                worker = self.playground.create_worker(
+                    worker_pool=pool,
+                    extra_dynamic_metadata=(
+                        {"system:architectures": dyn_archs}
+                        if dyn_archs
+                        else None
+                    ),
+                )
+                if connected:
+                    worker.mark_connected()
+                if tombstone:
+                    worker.instance_created_at = None
+                    worker.save()
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
         # 1 static, 2 instance_wide, 4 scope_pool
-        self.assertEqual(allocator.workers_available, 7)
+        self.assertEqual(allocator.workers_available(AMD64), 7)
+        self.assertEqual(allocator.workers_available(PPC64EL), 0)
 
     def test_allocation_pools(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
@@ -851,12 +885,18 @@ class ScopeWorkerAllocatorTests(TestCase):
             allocator = ScopeWorkerAllocator(
                 worker_allocator, self.scenario.scope
             )
-            allocator.workers_required = required
-            allocator.workers_available = available
             allocator.allocation_pools = [WorkerPool() for _ in range(npools)]
-            with mock.patch.object(
-                allocator, "allocate_workers", side_effect=allocs_given
-            ) as allocate_workers:
+            with (
+                mock.patch.object(
+                    allocator, "allocate_workers", side_effect=allocs_given
+                ) as allocate_workers,
+                mock.patch.object(
+                    allocator, "workers_required", return_value=required
+                ),
+                mock.patch.object(
+                    allocator, "workers_available", return_value=available
+                ),
+            ):
                 allocator.process_scope()
 
             if not allocs_asked:

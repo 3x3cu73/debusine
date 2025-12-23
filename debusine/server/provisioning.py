@@ -14,12 +14,12 @@ See docs/reference/devel-blueprints/dynamic-compute.rst
 """
 
 import math
-from functools import cached_property
+from functools import cache, cached_property
 
 from celery import shared_task
 from django.contrib.postgres.functions import TransactionNow
 from django.db import transaction
-from django.db.models import F, IntegerField, Sum
+from django.db.models import F, IntegerField, Q, Sum
 from django.db.models.functions import Cast, Extract, Greatest, Least
 from django.utils import timezone
 
@@ -78,13 +78,29 @@ class WorkerAllocator:
 
     def __init__(self) -> None:
         """Prefetch common information from the database."""
-        #: Number of available static workers
-        self.static_workers_count = (
-            Worker.objects.connected().filter(worker_pool__isnull=True).count()
-        )
-
         self.start_of_month = timezone.now().replace(
             day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+
+    @cache
+    def static_workers_count(self, architectures: frozenset[str]) -> int:
+        """Count connected static workers that can build architectures."""
+        return (
+            Worker.objects.connected()
+            .filter(
+                Q(
+                    dynamic_metadata__contains={
+                        "system:architectures": sorted(architectures)
+                    }
+                )
+                | Q(
+                    static_metadata__contains={
+                        "system:architectures": sorted(architectures)
+                    }
+                ),
+                worker_pool__isnull=True,
+            )
+            .count()
         )
 
     def limit_by_max_active_instances(
@@ -287,28 +303,29 @@ class ScopeWorkerAllocator:
             pool.launch_workers(amount)
         return amount
 
-    @cached_property
-    def pending_task_count(self) -> int:
+    @cache
+    def pending_task_count(self, architectures: frozenset[str]) -> int:
         """Return the number of pending tasks."""
         return (
             WorkRequest.objects.pending()
             .filter(
                 workspace__scope=self.scope,
-                task_data__build_architecture="amd64",
+                task_data__build_architecture__in=architectures,
             )
             .count()
         )
 
-    @cached_property
-    def workers_required(self) -> int:
+    @cache
+    def workers_required(self, architectures: frozenset[str]) -> int:
         """
         Compute how many workers can process the scope's pending load.
 
         This computes the absolute number of workers required to process the
-        scope's pending load within the expected latency targets.
+        scope's pending load for the given architectures, within the expected
+        latency targets.
         """
         # If we have no pending tasks, we do not require workers
-        if (pending_tasks := self.pending_task_count) == 0:
+        if (pending_tasks := self.pending_task_count(architectures)) == 0:
             return 0
 
         # Estimated number of worker-seconds needed to run all but the last
@@ -326,23 +343,29 @@ class ScopeWorkerAllocator:
             ),
         )
 
-    @cached_property
-    def workers_available(self) -> int:
+    @cache
+    def workers_available(self, architectures: frozenset[str]) -> int:
         """Compute the number of workers currently available to the scope."""
         # Number of workers already available that can process the queue
-        count = self.worker_allocator.static_workers_count
+        count = self.worker_allocator.static_workers_count(architectures)
 
         # Add instance-wide pool workers
         count += (
             Worker.objects.active()
-            .filter(worker_pool__instance_wide=True)
+            .filter(
+                worker_pool__instance_wide=True,
+                worker_pool__architectures__contains=sorted(architectures),
+            )
             .count()
         )
 
         # Add scope-assigned pool workers
         count += (
             Worker.objects.active()
-            .filter(worker_pool__scopeworkerpool__scope=self.scope)
+            .filter(
+                worker_pool__scopeworkerpool__scope=self.scope,
+                worker_pool__architectures__contains=sorted(architectures),
+            )
             .count()
         )
 
@@ -376,11 +399,12 @@ class ScopeWorkerAllocator:
 
     def process_scope(self) -> None:
         """Perform allocation for this scope."""
+        architectures = frozenset({"amd64"})
         # Number of workers required to process the queue in time
-        workers_required = self.workers_required
+        workers_required = self.workers_required(architectures)
 
         # Number of workers currently available
-        workers_available = self.workers_available
+        workers_available = self.workers_available(architectures)
 
         # If we have enough workers already, we are done
         if workers_required <= workers_available:
