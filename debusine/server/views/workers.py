@@ -82,26 +82,26 @@ class GetNextWorkRequestView(BaseAPIView):
     def select_work_request(self, worker: Worker) -> WorkRequest | None:
         """Pick our work request from the assigned queue."""
         running_work_requests = WorkRequest.objects.running(worker=worker)
-        for running in running_work_requests:
-            # Did the worker fail before producing anything?
-            # Then it's safe to just re-attempt execution
-            if not running.artifact_set.exists():
-                workflow_data = running.workflow_data
-                if workflow_data.retry_count >= MAX_AUTOMATIC_RETRIES:
-                    logger.info(
-                        (
-                            "Cannot retry previously-running work request %i: "
-                            "automatic retry limit exceeded."
-                        ),
-                        running.id,
-                    )
-                    running.mark_aborted()
-                    continue
-                logger.info("Re-attempting work request %i", running.id)
-                workflow_data.retry_count += 1
-                running.workflow_data = workflow_data
-                running.save()
-                return running
+
+        # Did the worker fail before producing anything?
+        # Then it's safe to just re-attempt execution
+        for running in running_work_requests.reassignable(worker=worker):
+            workflow_data = running.workflow_data
+            if workflow_data.retry_count >= MAX_AUTOMATIC_RETRIES:
+                logger.info(
+                    (
+                        "Cannot retry previously-running work request %i: "
+                        "automatic retry limit exceeded."
+                    ),
+                    running.id,
+                )
+                running.mark_aborted()
+                continue
+            logger.info("Re-attempting work request %i", running.id)
+            workflow_data.retry_count += 1
+            running.workflow_data = workflow_data
+            running.save()
+            return running
 
         pending_work_requests = WorkRequest.objects.pending(worker=worker)
 
