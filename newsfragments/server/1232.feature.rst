@@ -1,0 +1,1 @@
+Configure ``Acquire-By-Hash: yes`` in suites by default.
