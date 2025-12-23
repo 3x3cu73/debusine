@@ -545,9 +545,20 @@ class BaseTaskTests(TestCase):
 
         with (
             self.assertRaisesRegex(ValueError, msg),
-            self.assertLogs(self.task.logger),
+            self.assertLogs(self.task.logger) as log,
         ):
             self.task.execute_logging_exceptions()
+
+        self.assertEqual(len(log.output), 1)
+        lines = log.output[0].splitlines()
+        self.assertEqual(
+            lines[:2],
+            [
+                f"INFO:debusine.tasks:Exception in Task {self.task.name}",
+                "Traceback (most recent call last):",
+            ],
+        )
+        self.assertEqual(lines[-1], f"ValueError: {msg}")
 
     def test_append_to_log_file(self) -> None:
         """BaseTask.append_to_lot_file() appends data to a log file."""
