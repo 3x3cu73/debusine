@@ -734,9 +734,10 @@ class ScopeWorkerAllocatorTests(TestCase):
         # We currently assume a task takes 10 minutes to run, and all tasks
         # need to run within an hour
         for queue_size, workers_needed in (
+            (0, 0),  # Nothing to do
             (1, 1),  # One task can run within an hour, one worker is needed
-            (6, 1),  # For up to 6 tasks, one worker is ok
-            (7, 2),  # For the 7th task, we need another worker
+            (7, 1),  # For up to 6 tasks, one worker is ok
+            (8, 2),  # For the 7th task, we need another worker
             (12, 2),  # Two workers can do 12 tasks in an hour
         ):
             with self.subTest(queue_size=queue_size):
@@ -744,7 +745,7 @@ class ScopeWorkerAllocatorTests(TestCase):
                     worker_allocator, self.scenario.scope
                 )
                 with mock.patch.object(
-                    allocator, "pending_task_count", return_value=queue_size + 1
+                    allocator, "pending_task_count", return_value=queue_size
                 ):
                     # Calculations are based on the effort required to run all
                     # but the last pending task.
@@ -880,21 +881,34 @@ class ScopeWorkerAllocatorTests(TestCase):
             # 5 workers to allocate, first pool can only allocate 2
             (10, 5, 2, [5, 2], [3, 2]),
             # No new workers to allocate
-            (1, 2, 0, [], []),
+            (1, 2, 1, [], []),
         ):
             allocator = ScopeWorkerAllocator(
                 worker_allocator, self.scenario.scope
             )
             allocator.allocation_pools = [WorkerPool() for _ in range(npools)]
+
+            def fake_allocate(
+                worker_pool: WorkerPool, amount: int  # noqa: U100
+            ) -> int:
+                nonlocal available
+                available += allocs_given[0]
+                return allocs_given.pop(0)
+
+            def fake_available(
+                architectures: frozenset[str],  # noqa: U100
+            ) -> int:
+                return available
+
             with (
                 mock.patch.object(
-                    allocator, "allocate_workers", side_effect=allocs_given
+                    allocator, "allocate_workers", side_effect=fake_allocate
                 ) as allocate_workers,
                 mock.patch.object(
                     allocator, "workers_required", return_value=required
                 ),
                 mock.patch.object(
-                    allocator, "workers_available", return_value=available
+                    allocator, "workers_available", side_effect=fake_available
                 ),
             ):
                 allocator.process_scope()

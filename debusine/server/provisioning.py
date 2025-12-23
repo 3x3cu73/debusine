@@ -399,24 +399,22 @@ class ScopeWorkerAllocator:
 
     def process_scope(self) -> None:
         """Perform allocation for this scope."""
-        architectures = frozenset({"amd64"})
-        # Number of workers required to process the queue in time
-        workers_required = self.workers_required(architectures)
-
-        # Number of workers currently available
-        workers_available = self.workers_available(architectures)
-
-        # If we have enough workers already, we are done
-        if workers_required <= workers_available:
-            return
-
-        # Number of workers that we need to allocate
-        new_workers_required = workers_required - workers_available
-
         # Allocate from one pool at a time
         for pool in self.allocation_pools:
+            architectures = frozenset(pool.architectures)
+
+            # Number of workers required to process the queue in time
+            workers_required = self.workers_required(architectures)
+
+            # Number of workers currently available
+            workers_available = self.workers_available(architectures)
+
+            # Number of workers that we need to allocate
+            new_workers_required = workers_required - workers_available
+
+            # If we have enough workers already, we are done
             if new_workers_required <= 0:
-                break
+                continue
             allocated = self.allocate_workers(pool, new_workers_required)
             new_workers_required -= allocated
 
