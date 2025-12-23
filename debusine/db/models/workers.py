@@ -33,6 +33,7 @@ from django.db.models import (
     OuterRef,
     Q,
     QuerySet,
+    Subquery,
 )
 from django.db.models.expressions import Case, When
 from django.db.models.functions import Extract, Greatest, Now
@@ -122,6 +123,16 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
         without a running work request assigned.
         """
         tasks = WorkRequest.objects.filter(worker=OuterRef("pk"))
+
+        last_completed_at = Subquery(
+            tasks.annotate(last_completed_at=Max("completed_at")).values(
+                "last_completed_at"
+            )
+        )
+        # Work-around https://code.djangoproject.com/ticket/28296
+        last_completed_at.query.set_group_by()
+        last_completed_at.query.clear_ordering()
+
         return self.annotate(
             idle_time=Case(
                 When(
@@ -130,9 +141,7 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
                 ),
                 When(
                     Exists(tasks),
-                    then=Extract(
-                        Now() - Max(tasks.values("completed_at")), "epoch"
-                    ),
+                    then=Extract(Now() - last_completed_at, "epoch"),
                 ),
                 default=Extract(
                     Now() - Greatest("registered_at", "instance_created_at"),
