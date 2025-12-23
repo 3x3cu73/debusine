@@ -1,19 +1,18 @@
 {% extends "web/_file_base.html" %}
 {% block file_contents %}
-    <div class="log-file-contents">
+    <div class="file-contents">
         {% for section in sections %}
             {% if section.title %}
                 {#This section has a title: can be collapsed#}
-                <details {% if section.expanded %}open{% endif %}
-                         class="m-0 p-0"
-                         id="L{{ section.start_line }}{{ suffix }}-section">
-                    <summary class="d-flex flex-nowrap align-items-start"
+                <details {% if section.expanded %}open{% endif %} class="m-0 p-0">
+                    <summary id="L{{ section.start_line }}{{ suffix }}-section"
+                             class="d-flex flex-nowrap align-items-start"
                              style="cursor:pointer;
                                     font-family:monospace">
-                        <span class="me-2 file_contents_lineno m-0 p-0 ms-4"
+                        <span class="me-2 file-contents-lineno m-0 p-0 ms-4"
                               style="display:inline-block;
                                      white-space:pre"></span>
-                        <span class="me-2 file_contents_lineno"
+                        <span class="me-2 file-contents-lineno"
                               style="display:inline-block;
                                      vertical-align:top"></span>
                         <span class="log-section-title">{{ section.title }}</span>
@@ -26,19 +25,39 @@
         {% endfor %}
     </div>
     <script>
+    function openSectionFromHash(hash) {
+        if (!hash || !hash.startsWith("#L") || !hash.endsWith("-section")) {
+            return;
+        }
+
+        const id = hash.slice(1);
+
+        const summaryElement = document.getElementById(id);
+        const detailsElement = summaryElement?.closest("details");
+
+        if (detailsElement instanceof HTMLDetailsElement) {
+            detailsElement.open = true;
+        }
+    }
+
+    // Initial page load
+    document.addEventListener("DOMContentLoaded", function () {
+        openSectionFromHash(window.location.hash);
+    });
+
+    // Hash changes (back/forward navigation, JS updates, etc.)
+    window.addEventListener("hashchange", function () {
+        openSectionFromHash(window.location.hash);
+    });
+
+    // Links to the section
     document.addEventListener("click", function (event) {
-        // Search for a link such as <a href="#L454-section">...<\/a>
-        const link = event.target.closest && event.target.closest('a[href^="#L"][href$="-section"]');
+        const link = event.target.closest?.('a[href^="#L"][href$="-section"]');
         if (!link) {
             return;
         }
 
-        const id = link.getAttribute("href").slice(1);  // e.g. "L454-section"
-        const detailsEl = document.getElementById(id);
-
-        if (detailsEl instanceof HTMLDetailsElement) {
-            detailsEl.open = true;
-        }
+        openSectionFromHash(link.getAttribute("href"));
     });
     </script>
 {% endblock %}
