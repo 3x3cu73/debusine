@@ -1,0 +1,1 @@
+Reduce level of log message reporting that a task raised an exception to ``INFO``; the details are also logged in the task's output data, so this doesn't need to be considered an error at the service level.

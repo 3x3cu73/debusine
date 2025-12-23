@@ -551,7 +551,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         try:
             return self.execute()
         except Exception as exc:
-            self.logger.exception("Exception in Task %s", self.name)
+            self.logger.info("Exception in Task %s", self.name, exc_info=True)
             raise exc
 
     def execute(self) -> bool:

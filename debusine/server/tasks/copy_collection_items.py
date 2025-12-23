@@ -109,9 +109,8 @@ class CopyCollectionItems(
             )
         return new_artifact
 
-    @classmethod
     def copy_item(
-        cls,
+        self,
         source_item: LookupResult,
         target_collection: Collection,
         *,
@@ -174,6 +173,13 @@ class CopyCollectionItems(
         match source_item.result_type:
             case CollectionItem.Types.BARE:
                 assert source_item.collection_item is not None
+                self.append_to_log_file(
+                    "copy-collection-items.log",
+                    [
+                        f"Copying to {target_collection}: "
+                        f"{source_item.collection_item}"
+                    ],
+                )
                 target_collection.manager.add_bare_data(
                     category=BareDataCategory(
                         source_item.collection_item.category
@@ -188,7 +194,11 @@ class CopyCollectionItems(
                 )
             case CollectionItem.Types.ARTIFACT:
                 assert source_item.artifact is not None
-                new_artifact = cls.copy_artifact(
+                self.append_to_log_file(
+                    "copy-collection-items.log",
+                    [f"Copying to {target_collection}: {source_item.artifact}"],
+                )
+                new_artifact = self.copy_artifact(
                     source_item.artifact, target_workspace
                 )
                 target_collection.manager.add_artifact(
@@ -232,16 +242,22 @@ class CopyCollectionItems(
                 expect_type=LookupChildType.ANY,
             )
             for source_item in source_items:
-                self.copy_item(
-                    source_item,
-                    target_collections[copies.target_collection],
-                    unembargo=copies.unembargo,
-                    replace=copies.replace,
-                    name_template=copies.name_template,
-                    variables=copies.variables,
-                    user=self.work_request.created_by,
-                    workflow=self.work_request.parent,
-                )
+                try:
+                    self.copy_item(
+                        source_item,
+                        target_collections[copies.target_collection],
+                        unembargo=copies.unembargo,
+                        replace=copies.replace,
+                        name_template=copies.name_template,
+                        variables=copies.variables,
+                        user=self.work_request.created_by,
+                        workflow=self.work_request.parent,
+                    )
+                except Exception as e:
+                    self.append_to_log_file(
+                        "copy-collection-items.log", [f"Copy failed: {e}"]
+                    )
+                    raise
 
         return True
 
