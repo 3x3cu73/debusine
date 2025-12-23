@@ -1,0 +1,1 @@
+:task:`CopyCollectionItems`: Log details of copies to an output file.
