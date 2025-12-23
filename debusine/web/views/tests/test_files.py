@@ -628,7 +628,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             context["file_content"],
             textwrap.dedent(
                 """\
-                <div class="file_highlighted">
+                <div class="file-contents">
                 <a id="L1" href="#L1">1</a><div># Title\n</div>
                 <a id="L2" href="#L2">2</a><div>Text\n</div>
                 </div>\n
@@ -669,7 +669,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
     file: ClassVar[FileInArtifact]
 
     before_contents = (
-        '<div class="file_highlighted"><pre class="m-0 p-0"><span></span>'
+        '<div class="file-contents"><pre class="m-0 p-0"><span></span>'
     )
     after_contents = '</pre></div>'
 

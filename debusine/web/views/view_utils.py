@@ -35,7 +35,7 @@ def format_yaml(data: Any, sort_keys: bool = True) -> str:
     """Format YAML data as syntax highlighted HTML."""
     lexer = pygments.lexers.get_lexer_by_name("yaml")
     formatter = pygments.formatters.HtmlFormatter(
-        cssclass="file_highlighted",
+        cssclass="file-contents",
         linenos=False,
     )
     formatted = pygments.highlight(
@@ -48,7 +48,7 @@ def format_json(data: Any) -> str:
     """Format JSON data as syntax highlighted HTML."""
     lexer = pygments.lexers.get_lexer_by_name("json")
     formatter = pygments.formatters.HtmlFormatter(
-        cssclass="file_highlighted",
+        cssclass="file-contents",
         linenos=False,
     )
     formatted = pygments.highlight(
