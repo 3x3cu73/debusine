@@ -1,2 +1,3 @@
 Reassign running work requests when we cleanup missing worker pool workers.
 Deassign any pending work requests when we cleanup / terminate worker pool workers.
+Fix the worker pool provisioner's idle-time query (that was constantly crashing).
