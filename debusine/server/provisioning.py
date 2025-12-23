@@ -333,12 +333,18 @@ class ScopeWorkerAllocator:
         count = self.worker_allocator.static_workers_count
 
         # Add instance-wide pool workers
-        count += Worker.objects.filter(worker_pool__instance_wide=True).count()
+        count += (
+            Worker.objects.active()
+            .filter(worker_pool__instance_wide=True)
+            .count()
+        )
 
         # Add scope-assigned pool workers
-        count += Worker.objects.filter(
-            worker_pool__scopeworkerpool__scope=self.scope
-        ).count()
+        count += (
+            Worker.objects.active()
+            .filter(worker_pool__scopeworkerpool__scope=self.scope)
+            .count()
+        )
 
         return count
 

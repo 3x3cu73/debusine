@@ -760,6 +760,13 @@ class ScopeWorkerAllocatorTests(TestCase):
         # 2 workers in instance_wide pool
         for _ in range(2):
             self.playground.create_worker(worker_pool=instance_wide_pool)
+        # 3 tombstones in instance_wide pool
+        for _ in range(3):
+            worker = self.playground.create_worker(
+                worker_pool=instance_wide_pool
+            )
+            worker.instance_created_at = None
+            worker.save()
 
         # 4 workers in scope_pool
         for _ in range(4):
@@ -771,6 +778,7 @@ class ScopeWorkerAllocatorTests(TestCase):
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
+        # 1 static, 2 instance_wide, 4 scope_pool
         self.assertEqual(allocator.workers_available, 7)
 
     def test_allocation_pools(self) -> None:
