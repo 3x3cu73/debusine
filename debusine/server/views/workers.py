@@ -86,7 +86,6 @@ class GetNextWorkRequestView(BaseAPIView):
             # Did the worker fail before producing anything?
             # Then it's safe to just re-attempt execution
             if not running.artifact_set.exists():
-                assert isinstance(running, WorkRequest)
                 workflow_data = running.workflow_data
                 if workflow_data.retry_count >= MAX_AUTOMATIC_RETRIES:
                     logger.info(
