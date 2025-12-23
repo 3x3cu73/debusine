@@ -290,10 +290,14 @@ class ScopeWorkerAllocator:
     @cached_property
     def pending_task_count(self) -> int:
         """Return the number of pending tasks."""
-        return WorkRequest.objects.filter(
-            workspace__scope=self.scope,
-            task_data__build_architecture="amd64",
-        ).count()
+        return (
+            WorkRequest.objects.pending()
+            .filter(
+                workspace__scope=self.scope,
+                task_data__build_architecture="amd64",
+            )
+            .count()
+        )
 
     @cached_property
     def workers_required(self) -> int:

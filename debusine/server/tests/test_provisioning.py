@@ -678,25 +678,28 @@ class ScopeWorkerAllocatorTests(TestCase):
             workspace=other_workspace
         ).artifact
         assert other_environment is not None
-        self.playground.create_sbuild_work_request(
-            source=other_workspace_artifact,
-            architecture="amd64",
-            environment=other_environment,
-            workspace=other_workspace,
+        self.playground.advance_work_request(
+            self.playground.create_sbuild_work_request(
+                source=other_workspace_artifact,
+                architecture="amd64",
+                environment=other_environment,
+                workspace=other_workspace,
+            ),
+            mark_pending=True,
         )
 
         artifact = self.playground.create_source_artifact()
         environment = self.playground.create_debian_environment().artifact
         assert environment is not None
-        self.playground.create_sbuild_work_request(
-            source=artifact, architecture="amd64", environment=environment
-        )
-        self.playground.create_sbuild_work_request(
-            source=artifact, architecture="amd64", environment=environment
-        )
-        self.playground.create_sbuild_work_request(
-            source=artifact, architecture="arm64", environment=environment
-        )
+        for architecture in ("amd64", "amd64", "arm64"):
+            self.playground.advance_work_request(
+                self.playground.create_sbuild_work_request(
+                    source=artifact,
+                    architecture=architecture,
+                    environment=environment,
+                ),
+                mark_pending=True,
+            )
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
