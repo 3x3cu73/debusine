@@ -1,0 +1,1 @@
+Adjust constraints so the ``delete_expired`` task isn't broken by cloud workers.
