@@ -50,10 +50,14 @@ def terminate_idle(minutes: int = 10) -> bool:
     :returns: true if idle workers were found
     """
     # List cloud workers that have been idle for more than 10 minutes
-    idle_workers = Worker.objects.with_idle_time().filter(
-        idle_time__gt=minutes * 60,
-        worker_pool__isnull=False,
-        worker_pool__enabled=True,
+    idle_workers = (
+        Worker.objects.active()
+        .with_idle_time()
+        .filter(
+            idle_time__gt=minutes * 60,
+            worker_pool__isnull=False,
+            worker_pool__enabled=True,
+        )
     )
     has_idle = False
     for worker in idle_workers:
