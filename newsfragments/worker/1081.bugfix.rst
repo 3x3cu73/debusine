@@ -1,0 +1,1 @@
+Avoid aborting+retrying worker tasks when the worker dies, this causes a lot of damage to parent workflows.
