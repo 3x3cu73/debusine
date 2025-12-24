@@ -53,6 +53,7 @@ def terminate_idle(minutes: int = 10) -> bool:
     idle_workers = Worker.objects.with_idle_time().filter(
         idle_time__gt=minutes * 60,
         worker_pool__isnull=False,
+        worker_pool__enabled=True,
     )
     has_idle = False
     for worker in idle_workers:
