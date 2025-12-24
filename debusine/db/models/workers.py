@@ -349,7 +349,12 @@ class Worker(models.Model):
                 name="%(app_label)s_%(class)s_celery_or_token",
                 check=Q(worker_type=WorkerType.CELERY)
                 | Q(activation_token__isnull=False)
-                | Q(token__isnull=False),
+                | Q(token__isnull=False)
+                # Exclude worker_pool tombstones
+                | Q(
+                    worker_pool_id__isnull=False,
+                    instance_created_at__isnull=True,
+                ),
             )
         ]
 

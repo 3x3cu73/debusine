@@ -233,16 +233,18 @@ class WorkerPoolTests(TestCase):
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
         assert worker.activation_token
-        self.assertTrue(worker.activation_token.enabled)
+        token = worker.activation_token
+        self.assertTrue(token.enabled)
 
         worker_pool.terminate_worker(worker)
 
-        worker.activation_token.refresh_from_db()
-        self.assertFalse(worker.activation_token.enabled)
+        token.refresh_from_db()
+        self.assertFalse(token.enabled)
 
         worker.refresh_from_db()
         # The provider should have done this on termination:
         self.assertIsNone(worker.instance_created_at)
+        self.assertIsNone(worker.activation_token)
 
     def test_terminate_worker_with_token(self) -> None:
         worker_pool = self.playground.create_worker_pool()
@@ -250,17 +252,19 @@ class WorkerPoolTests(TestCase):
         assert worker.activation_token
         self.playground.create_worker_token(worker=worker)
         assert worker.token
+        token = worker.token
         worker.activation_token = None
         worker.save()
 
         worker_pool.terminate_worker(worker)
 
-        worker.token.refresh_from_db()
-        self.assertFalse(worker.token.enabled)
+        token.refresh_from_db()
+        self.assertFalse(token.enabled)
 
         worker.refresh_from_db()
         # The provider should have done this on termination:
         self.assertIsNone(worker.instance_created_at)
+        self.assertIsNone(worker.token)
 
     def test_terminate_worker_wrong_pool(self) -> None:
         worker_pool = self.playground.create_worker_pool()
