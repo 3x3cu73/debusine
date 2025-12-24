@@ -13,6 +13,7 @@ Backend infrastructure for provisioning cloud workers.
 See docs/reference/devel-blueprints/dynamic-compute.rst
 """
 
+import logging
 import math
 from functools import cached_property
 
@@ -42,6 +43,8 @@ TASK_DURATION_SECONDS = 10 * 60
 # TODO: Hardcoded target latency for a scope, until we can read it from Scope
 TARGET_LATENCY_SECONDS = 3600
 
+log = logging.getLogger(__name__)
+
 
 def terminate_idle(minutes: int = 10) -> bool:
     """
@@ -58,6 +61,11 @@ def terminate_idle(minutes: int = 10) -> bool:
     for worker in idle_workers:
         assert worker.worker_pool is not None
         has_idle = True
+        log.info(
+            "Terminating idle worker %s (idle for %d seconds)",
+            worker.name,
+            worker.idle_time,
+        )
         worker.worker_pool.terminate_worker(worker)
     return has_idle
 
@@ -284,6 +292,7 @@ class ScopeWorkerAllocator:
         )
 
         if amount > 0:
+            log.info("Launching %d workers in %s", amount, pool.name)
             pool.launch_workers(amount)
         return amount
 
