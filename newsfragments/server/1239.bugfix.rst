@@ -1,0 +1,1 @@
+Repositories: Serve ``by-hash`` responses when multiple artifacts match the hash.
