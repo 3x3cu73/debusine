@@ -95,7 +95,7 @@ class WorkerAllocator:
         if pool_limits.max_active_instances is None:
             return amount
 
-        current_worker_count = Worker.objects.filter(worker_pool=pool).count()
+        current_worker_count = pool.workers_running.count()
         available = pool_limits.max_active_instances - current_worker_count
         if available <= 0:
             return 0
@@ -290,10 +290,14 @@ class ScopeWorkerAllocator:
     @cached_property
     def pending_task_count(self) -> int:
         """Return the number of pending tasks."""
-        return WorkRequest.objects.filter(
-            workspace__scope=self.scope,
-            task_data__build_architecture="amd64",
-        ).count()
+        return (
+            WorkRequest.objects.pending()
+            .filter(
+                workspace__scope=self.scope,
+                task_data__build_architecture="amd64",
+            )
+            .count()
+        )
 
     @cached_property
     def workers_required(self) -> int:
@@ -329,12 +333,18 @@ class ScopeWorkerAllocator:
         count = self.worker_allocator.static_workers_count
 
         # Add instance-wide pool workers
-        count += Worker.objects.filter(worker_pool__instance_wide=True).count()
+        count += (
+            Worker.objects.active()
+            .filter(worker_pool__instance_wide=True)
+            .count()
+        )
 
         # Add scope-assigned pool workers
-        count += Worker.objects.filter(
-            worker_pool__scopeworkerpool__scope=self.scope
-        ).count()
+        count += (
+            Worker.objects.active()
+            .filter(worker_pool__scopeworkerpool__scope=self.scope)
+            .count()
+        )
 
         return count
 

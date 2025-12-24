@@ -198,6 +198,10 @@ class WorkerAllocatorTests(TestCase):
             limits=WorkerPoolLimits(max_active_instances=5)
         )
         worker_allocator = WorkerAllocator()
+        # 1 worker tombstone
+        worker = self.playground.create_worker(worker_pool=pool)
+        worker.instance_created_at = None
+        worker.save()
         for value, expected in (
             (0, 0),
             (1, 1),
@@ -678,25 +682,28 @@ class ScopeWorkerAllocatorTests(TestCase):
             workspace=other_workspace
         ).artifact
         assert other_environment is not None
-        self.playground.create_sbuild_work_request(
-            source=other_workspace_artifact,
-            architecture="amd64",
-            environment=other_environment,
-            workspace=other_workspace,
+        self.playground.advance_work_request(
+            self.playground.create_sbuild_work_request(
+                source=other_workspace_artifact,
+                architecture="amd64",
+                environment=other_environment,
+                workspace=other_workspace,
+            ),
+            mark_pending=True,
         )
 
         artifact = self.playground.create_source_artifact()
         environment = self.playground.create_debian_environment().artifact
         assert environment is not None
-        self.playground.create_sbuild_work_request(
-            source=artifact, architecture="amd64", environment=environment
-        )
-        self.playground.create_sbuild_work_request(
-            source=artifact, architecture="amd64", environment=environment
-        )
-        self.playground.create_sbuild_work_request(
-            source=artifact, architecture="arm64", environment=environment
-        )
+        for architecture in ("amd64", "amd64", "arm64"):
+            self.playground.advance_work_request(
+                self.playground.create_sbuild_work_request(
+                    source=artifact,
+                    architecture=architecture,
+                    environment=environment,
+                ),
+                mark_pending=True,
+            )
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
@@ -753,6 +760,13 @@ class ScopeWorkerAllocatorTests(TestCase):
         # 2 workers in instance_wide pool
         for _ in range(2):
             self.playground.create_worker(worker_pool=instance_wide_pool)
+        # 3 tombstones in instance_wide pool
+        for _ in range(3):
+            worker = self.playground.create_worker(
+                worker_pool=instance_wide_pool
+            )
+            worker.instance_created_at = None
+            worker.save()
 
         # 4 workers in scope_pool
         for _ in range(4):
@@ -764,6 +778,7 @@ class ScopeWorkerAllocatorTests(TestCase):
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
+        # 1 static, 2 instance_wide, 4 scope_pool
         self.assertEqual(allocator.workers_available, 7)
 
     def test_allocation_pools(self) -> None:
