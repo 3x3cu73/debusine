@@ -129,6 +129,22 @@ class TerminateIdleTests(TestCase):
             self.assertTrue(terminate_idle(minutes=10))
         term.assert_called_with(worker_pool, cloud)
 
+    def test_pool_disabled(self) -> None:
+        worker_pool = self.playground.create_worker_pool("test", enabled=False)
+        self._create_worker(idle_minutes=11, worker_pool=worker_pool)
+        with self.mock_terminate() as term:
+            self.assertFalse(terminate_idle(minutes=10))
+        term.assert_not_called()
+
+    def test_tombstone(self) -> None:
+        worker_pool = self.playground.create_worker_pool("test")
+        worker = self._create_worker(idle_minutes=11, worker_pool=worker_pool)
+        worker.instance_created_at = None
+        worker.save()
+        with self.mock_terminate() as term:
+            self.assertFalse(terminate_idle(minutes=10))
+        term.assert_not_called()
+
 
 class CreateNewWorkersTests(TestCase):
     """Test :py:func:`create_new_workers`."""
