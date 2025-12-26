@@ -44,11 +44,13 @@ def setup_temp_data_directories() -> None:
     settings.DEBUSINE_UPLOAD_DIRECTORY = os.path.join(tempdir, 'uploads')
     settings.DEBUSINE_STORE_DIRECTORY = os.path.join(tempdir, 'store')
     settings.DEBUSINE_LOG_DIRECTORY = os.path.join(tempdir, 'logs')
+    settings.DEBUSINE_TOKENS_DIRECTORY = os.path.join(tempdir, 'tokens')
     os.mkdir(settings.DEBUSINE_CACHE_DIRECTORY)
     os.mkdir(settings.DEBUSINE_TEMPLATE_DIRECTORY)
     os.mkdir(settings.DEBUSINE_UPLOAD_DIRECTORY)
     os.mkdir(settings.DEBUSINE_STORE_DIRECTORY)
     os.mkdir(settings.DEBUSINE_LOG_DIRECTORY)
+    os.mkdir(settings.DEBUSINE_TOKENS_DIRECTORY, mode=0o700)
 
     if settings.TEMPLATES:
         settings.TEMPLATES[0]["DIRS"] = [settings.DEBUSINE_TEMPLATE_DIRECTORY]
