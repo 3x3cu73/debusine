@@ -245,6 +245,10 @@ module = "django_pglocks.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "django_prometheus.testutils"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "dput.*"
 ignore_missing_imports = true
 
