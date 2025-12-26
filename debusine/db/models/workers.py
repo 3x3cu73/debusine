@@ -260,6 +260,23 @@ class WorkerManager(models.Manager["Worker"]):
                     pass
             index += 1
 
+    def get_or_create_scheduler(self) -> "Worker":
+        """
+        Return a new Worker representing the scheduler.
+
+        The scheduler of course can't dispatch tasks to itself, but
+        representing it as a worker is convenient because it allows the
+        scheduler to call back to the server to emit metrics.
+        """
+        try:
+            return self.get(name="scheduler", worker_type=WorkerType.SCHEDULER)
+        except Worker.DoesNotExist:
+            return self.create(
+                name="scheduler",
+                worker_type=WorkerType.SCHEDULER,
+                registered_at=timezone.now(),
+            )
+
     def get_or_create_celery(self) -> "Worker":
         """Return a new Worker representing the Celery task queue."""
         try:
@@ -322,10 +339,7 @@ class Worker(models.Model):
     dynamic_metadata_updated_at = models.DateTimeField(blank=True, null=True)
 
     worker_type = models.CharField(
-        max_length=8,
-        choices=WorkerType.choices,
-        default=WorkerType.EXTERNAL,
-        editable=False,
+        choices=WorkerType.choices, default=WorkerType.EXTERNAL, editable=False
     )
     # Only Celery workers currently support concurrency levels greater than
     # 1.
@@ -347,7 +361,9 @@ class Worker(models.Model):
             # Non-Celery workers must have a token.
             CheckConstraint(
                 name="%(app_label)s_%(class)s_celery_or_token",
-                check=Q(worker_type=WorkerType.CELERY)
+                check=Q(
+                    worker_type__in={WorkerType.CELERY, WorkerType.SCHEDULER}
+                )
                 | Q(activation_token__isnull=False)
                 | Q(token__isnull=False)
                 # Exclude worker_pool tombstones

@@ -134,6 +134,9 @@ class TestConnectWorker(TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.app = make_app()
+        Worker.objects.filter(
+            worker_type__in={WorkerType.CELERY, WorkerType.SCHEDULER}
+        ).delete()
 
     def test_server_task_worker(self) -> None:
         """The main worker creates a Worker instance that runs server tasks."""
@@ -154,14 +157,20 @@ class TestConnectWorker(TransactionTestCase):
                 worker.dynamic_metadata["system:worker_type"], WorkerType.CELERY
             )
             self.assertIsNotNone(worker.connected_at)
+            self.assertFalse(
+                Worker.objects.filter(worker_type=WorkerType.SCHEDULER).exists()
+            )
 
             signals.worker_shutdown.send(sender=celery_worker)
 
             worker.refresh_from_db()
             self.assertIsNone(worker.connected_at)
+            self.assertFalse(
+                Worker.objects.filter(worker_type=WorkerType.SCHEDULER).exists()
+            )
 
     def test_scheduler_worker(self) -> None:
-        """The scheduler worker does not create a Worker instance."""
+        """The scheduler worker creates a Worker instance."""
         with (
             mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(
@@ -171,12 +180,21 @@ class TestConnectWorker(TransactionTestCase):
                 hostname=nodename("scheduler", gethostname()),
             ) as celery_worker,
         ):
+            worker = Worker.objects.get(worker_type=WorkerType.SCHEDULER)
+            self.assertEqual(worker.concurrency, 1)
+            self.assertEqual(
+                worker.dynamic_metadata["system:worker_type"],
+                WorkerType.SCHEDULER,
+            )
+            self.assertIsNotNone(worker.connected_at)
             self.assertFalse(
                 Worker.objects.filter(worker_type=WorkerType.CELERY).exists()
             )
 
             signals.worker_shutdown.send(sender=celery_worker)
 
+            worker.refresh_from_db()
+            self.assertIsNone(worker.connected_at)
             self.assertFalse(
                 Worker.objects.filter(worker_type=WorkerType.CELERY).exists()
             )
@@ -193,11 +211,15 @@ class TestConnectWorker(TransactionTestCase):
             ) as celery_worker,
         ):
             self.assertFalse(
-                Worker.objects.filter(worker_type=WorkerType.CELERY).exists()
+                Worker.objects.filter(
+                    worker_type__in={WorkerType.CELERY, WorkerType.SCHEDULER}
+                ).exists()
             )
 
             signals.worker_shutdown.send(sender=celery_worker)
 
             self.assertFalse(
-                Worker.objects.filter(worker_type=WorkerType.CELERY).exists()
+                Worker.objects.filter(
+                    worker_type__in={WorkerType.CELERY, WorkerType.SCHEDULER}
+                ).exists()
             )

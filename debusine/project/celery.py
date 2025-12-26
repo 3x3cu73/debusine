@@ -88,17 +88,22 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     from debusine.tasks.models import WorkerType
     from debusine.worker.system_information import system_metadata
 
+    worker: Worker | None = None
+
     if sender.hostname.startswith("celery@"):
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = sender.concurrency
         worker.save()
-
         metadata = {
             **system_metadata(WorkerType.CELERY),
             **analyze_worker_all_executors(),
             **BaseTask.analyze_worker_all_tasks(),
         }
+    elif sender.hostname.startswith("scheduler@"):
+        worker = Worker.objects.get_or_create_scheduler()
+        metadata = {**system_metadata(WorkerType.SCHEDULER)}
 
+    if worker is not None:
         worker.set_dynamic_metadata(metadata)
         worker.mark_connected()
 
@@ -112,3 +117,5 @@ def disconnect_worker(*, sender: WorkController, **kwargs: Any) -> None:
 
     if sender.hostname.startswith("celery@"):
         Worker.objects.get_or_create_celery().mark_disconnected()
+    elif sender.hostname.startswith("scheduler@"):
+        Worker.objects.get_or_create_scheduler().mark_disconnected()
