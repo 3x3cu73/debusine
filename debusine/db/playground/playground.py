@@ -1412,8 +1412,7 @@ class Playground(ArtifactPlayground):
                 version=version,
                 src_architectures=src_architectures,
                 binary=binary,
-                binaries=binaries,
-                bin_architecture=bin_architecture,
+                binaries=[(name, bin_architecture) for name in binaries],
                 section=section,
                 priority=priority,
             )
