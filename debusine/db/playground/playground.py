@@ -1329,8 +1329,7 @@ class Playground(ArtifactPlayground):
         version: str = ...,
         src_architectures: set[str] | None = ...,
         binary: Literal[False],
-        binaries: list[str] | None = ...,
-        bin_architecture: str = ...,
+        binaries: list[tuple[str, str]] | None = ...,
         section: str = ...,
         priority: str = ...,
         workspace: Workspace | None = ...,
@@ -1348,8 +1347,7 @@ class Playground(ArtifactPlayground):
         version: str = ...,
         src_architectures: set[str] | None = ...,
         binary: Literal[True] = True,
-        binaries: list[str] | None = ...,
-        bin_architecture: str = ...,
+        binaries: list[tuple[str, str]] | None = ...,
         section: str = ...,
         priority: str = ...,
         workspace: Workspace | None = ...,
@@ -1367,8 +1365,7 @@ class Playground(ArtifactPlayground):
         version: str = ...,
         src_architectures: set[str] | None = ...,
         binary: Literal[True] = True,
-        binaries: list[str] | None = ...,
-        bin_architecture: str = ...,
+        binaries: list[tuple[str, str]] | None = ...,
         section: str = ...,
         priority: str = ...,
         workspace: Workspace | None = ...,
@@ -1386,8 +1383,7 @@ class Playground(ArtifactPlayground):
         version: str = "1.0-1",
         src_architectures: set[str] | None = None,
         binary: bool = True,
-        binaries: list[str] | None = None,
-        bin_architecture: str = "all",
+        binaries: list[tuple[str, str]] | None = None,
         section: str = "unknown",
         priority: str = "optional",
         workspace: Workspace | None = None,
@@ -1397,7 +1393,7 @@ class Playground(ArtifactPlayground):
     ) -> UploadArtifacts:
         """Create a set of artifacts for a package upload."""
         if binaries is None:
-            binaries = [src_name]
+            binaries = [(src_name, "all")]
         local_artifacts: dict[str, list[LocalArtifact[Any]]] = {
             "source": [],
             "binaries": [],
@@ -1412,7 +1408,7 @@ class Playground(ArtifactPlayground):
                 version=version,
                 src_architectures=src_architectures,
                 binary=binary,
-                binaries=[(name, bin_architecture) for name in binaries],
+                binaries=binaries,
                 section=section,
                 priority=priority,
             )
@@ -1902,8 +1898,7 @@ class Playground(ArtifactPlayground):
             version=version,
             source=False,
             binary=True,
-            binaries=binaries,
-            bin_architecture=architecture,
+            binaries=[(binary, architecture) for binary in binaries],
             workspace=workspace,
             work_request=work_request,
             created_by=work_request.created_by,

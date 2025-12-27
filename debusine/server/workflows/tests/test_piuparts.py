@@ -596,7 +596,7 @@ class PiupartsWorkflowTests(
         for architecture in architectures + ["all"]:
             bin_artifacts[architecture] = (
                 self.playground.create_upload_artifacts(
-                    bin_architecture=architecture, source=False
+                    binaries=[("hello", architecture)], source=False
                 )
             )
 

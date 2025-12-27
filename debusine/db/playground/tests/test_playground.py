@@ -320,7 +320,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_upload_artifacts(self) -> None:
         """Test creating a set of upload artifacts."""
         playground = Playground()
-        upload_artifacts = playground.create_upload_artifacts(binaries=["bin1"])
+        upload_artifacts = playground.create_upload_artifacts(
+            binaries=[("bin1", "all")]
+        )
         upload = upload_artifacts.upload
         self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
         self.assertEqual(upload.workspace, playground.get_default_workspace())
@@ -397,7 +399,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         """Test creating a set of upload binary artifacts."""
         playground = Playground()
         upload_artifacts = playground.create_upload_artifacts(
-            source=False, binaries=["foo"]
+            source=False, binaries=[("foo", "all")]
         )
         upload = upload_artifacts.upload
         self.assertEqual(upload.category, ArtifactCategory.UPLOAD)

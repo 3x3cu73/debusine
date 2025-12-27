@@ -857,7 +857,7 @@ class WorkflowUtilsTests(TestCase):
     def test_locate_debian_binary_packages_with_upload(self) -> None:
         """Test with a debian:upload artifact."""
         upload_artifacts = self.playground.create_upload_artifacts(
-            binaries=["foo", "bar"]
+            binaries=[("foo", "amd64"), ("foo-common", "all")]
         )
         result = workflow_utils.locate_debian_binary_packages(
             "source_artifact", [upload_artifacts.upload]

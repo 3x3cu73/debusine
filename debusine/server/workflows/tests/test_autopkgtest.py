@@ -784,13 +784,13 @@ class AutopkgtestWorkflowTests(
         for architecture in architectures + ["all"]:
             bin_artifacts[architecture] = (
                 self.playground.create_upload_artifacts(
-                    bin_architecture=architecture, source=False
+                    binaries=[("hello", architecture)], source=False
                 )
             )
             context_artifacts[architecture] = (
                 self.playground.create_upload_artifacts(
                     src_name="context",
-                    bin_architecture=architecture,
+                    binaries=[("context", architecture)],
                     source=False,
                 )
             )
