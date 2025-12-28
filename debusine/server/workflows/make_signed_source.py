@@ -125,11 +125,11 @@ class MakeSignedSourceWorkflow(
     def architectures(self) -> set[str]:
         """Architectures to run on."""
         return (
-            workflow_utils.get_architectures(
+            workflow_utils.get_lookup_architectures(
                 self, self.data.signing_template_artifacts
             )
             .intersection(
-                workflow_utils.get_architectures(
+                workflow_utils.get_lookup_architectures(
                     self, self.data.binary_artifacts
                 )
             )

@@ -112,7 +112,7 @@ class LintianWorkflow(
 
     def populate(self) -> None:
         """Create work requests."""
-        architectures = workflow_utils.get_architectures(
+        architectures = workflow_utils.get_lookup_architectures(
             self, self.data.binary_artifacts
         )
 

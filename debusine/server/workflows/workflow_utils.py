@@ -192,7 +192,7 @@ def filter_artifact_lookup_by_arch(
     return LookupMultiple.parse_obj(sorted(relevant))
 
 
-def get_architectures(
+def get_lookup_architectures(
     workflow: "Workflow[Any, Any]", lookup: LookupMultiple
 ) -> set[str]:
     """

@@ -728,7 +728,7 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
-    def test_get_architectures(self) -> None:
+    def test_get_lookup_architectures(self) -> None:
         wf = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")
         )
@@ -759,7 +759,7 @@ class WorkflowUtilsTests(TestCase):
             user=self.playground.get_default_user(),
         )
         self.assertEqual(
-            workflow_utils.get_architectures(
+            workflow_utils.get_lookup_architectures(
                 wf,
                 LookupMultiple.parse_obj(
                     [

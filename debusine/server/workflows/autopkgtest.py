@@ -74,7 +74,7 @@ class AutopkgtestWorkflow(
         assert self.workspace is not None
 
         try:
-            architectures = workflow_utils.get_architectures(
+            architectures = workflow_utils.get_lookup_architectures(
                 self, self.data.binary_artifacts
             )
         except ValueError as e:
