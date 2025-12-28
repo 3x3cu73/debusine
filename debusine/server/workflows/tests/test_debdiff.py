@@ -279,14 +279,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def archs_for_binaries(self, binaries: list[LookupSingle]) -> set[str]:
         archs = set()
         for lookup in binaries:
-            archs.add(
-                workflow_utils.lookup_result_architecture(
-                    lookup_single(
-                        lookup,
-                        self.workspace,
-                        user=self.playground.get_default_user(),
-                        expect_type=LookupChildType.ARTIFACT,
-                    )
+            archs |= workflow_utils.lookup_result_architectures(
+                lookup_single(
+                    lookup,
+                    self.workspace,
+                    user=self.playground.get_default_user(),
+                    expect_type=LookupChildType.ARTIFACT,
                 )
             )
 

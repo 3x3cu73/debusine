@@ -21,7 +21,7 @@ from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
-    get_architecture,
+    get_architectures,
     get_source_package_name,
 )
 from debusine.client.models import RelationType
@@ -80,7 +80,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
             source_package_names.add(
                 get_source_package_name(upload_artifact.data)
             )
-            architectures.add(get_architecture(upload_artifact.data))
+            architectures |= get_architectures(upload_artifact.data)
 
         source_package_names_sorted = sorted(source_package_names)
         architectures_sorted = ", ".join(sorted(architectures))

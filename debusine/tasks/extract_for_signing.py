@@ -24,7 +24,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianUpload,
-    get_architecture,
+    get_architectures,
     get_binary_package_name,
     get_binary_package_version,
 )
@@ -127,12 +127,12 @@ class ExtractForSigning(
                 case ArtifactCategory.BINARY_PACKAGE:
                     individual_binary_artifact_ids.append(binary_artifact.id)
                     assert isinstance(binary_artifact.data, DebianBinaryPackage)
-                    architectures.add(get_architecture(binary_artifact.data))
+                    architectures |= get_architectures(binary_artifact.data)
 
                 case ArtifactCategory.UPLOAD:
                     upload_artifact_ids.append(binary_artifact.id)
                     assert isinstance(binary_artifact.data, DebianUpload)
-                    architectures.add(get_architecture(binary_artifact.data))
+                    architectures |= get_architectures(binary_artifact.data)
 
                 case _ as unreachable:
                     raise AssertionError(

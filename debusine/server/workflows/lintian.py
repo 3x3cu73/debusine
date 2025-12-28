@@ -169,7 +169,7 @@ class LintianWorkflow(
             )
             filtered_binary_artifacts = (
                 workflow_utils.filter_artifact_lookup_by_arch(
-                    self, self.data.binary_artifacts, (arch, "all")
+                    self, self.data.binary_artifacts, {arch, "all"}
                 )
             )
 

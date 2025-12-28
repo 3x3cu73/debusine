@@ -155,14 +155,14 @@ class MakeSignedSourceWorkflow(
                     result
                 ): reconstruct_lookup(result, workflow_root=workflow_root)
                 for result in signing_templates
-                if workflow_utils.lookup_result_architecture(result) == arch
+                if workflow_utils.lookup_result_architectures(result) == {arch}
             }
 
             binary_artifacts_lookups = (
                 workflow_utils.filter_artifact_lookup_by_arch(
                     self,
                     self.data.binary_artifacts,
-                    (arch, "all"),
+                    {arch, "all"},
                 )
             )
 

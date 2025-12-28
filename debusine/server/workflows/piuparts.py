@@ -101,7 +101,7 @@ class PiupartsWorkflow(
         # group arch-all + arch-any
         arch_subset_binary_artifacts = (
             workflow_utils.filter_artifact_lookup_by_arch(
-                self, self.data.binary_artifacts, (architecture, "all")
+                self, self.data.binary_artifacts, {architecture, "all"}
             )
         )
 
