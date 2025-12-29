@@ -41,7 +41,6 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.db.playground.playground import BinaryUploadArtifacts
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import (
@@ -775,42 +774,32 @@ class AutopkgtestWorkflowTests(
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
-    def test_populate_uploads(self) -> None:
-        """The workflow accepts debian:upload artifacts in all inputs."""
-        src_artifacts = self.playground.create_upload_artifacts(binary=False)
-        bin_artifacts: dict[str, BinaryUploadArtifacts] = {}
-        context_artifacts: dict[str, BinaryUploadArtifacts] = {}
+    def test_populate_mixed_uploads(self) -> None:
+        """The workflow accepts mixed debian:upload artifacts in all inputs."""
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
+        context = self.playground.create_upload_artifacts(
+            binaries=[
+                ("context", "amd64"),
+                ("context", "i386"),
+                ("context-common", "all"),
+            ]
+        )
         architectures = ["amd64", "i386"]
-        for architecture in architectures + ["all"]:
-            bin_artifacts[architecture] = (
-                self.playground.create_upload_artifacts(
-                    binaries=[("hello", architecture)], source=False
-                )
-            )
-            context_artifacts[architecture] = (
-                self.playground.create_upload_artifacts(
-                    src_name="context",
-                    binaries=[("context", architecture)],
-                    source=False,
-                )
-            )
 
         wr = self.playground.create_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
-                source_artifact=src_artifacts.upload.id,
+                source_artifact=artifacts.upload.id,
                 binary_artifacts=LookupMultiple.parse_obj(
-                    [
-                        upload_artifacts.upload.id
-                        for upload_artifacts in bin_artifacts.values()
-                    ]
+                    [artifacts.upload.id]
                 ),
-                context_artifacts=LookupMultiple.parse_obj(
-                    [
-                        upload_artifacts.upload.id
-                        for upload_artifacts in context_artifacts.values()
-                    ]
-                ),
+                context_artifacts=LookupMultiple.parse_obj([context.upload.id]),
                 architectures=architectures,
                 vendor="debian",
                 codename="sid",
@@ -827,22 +816,18 @@ class AutopkgtestWorkflowTests(
                 self.assertEqual(
                     child.task_data["input"],
                     {
-                        "source_artifact": (
-                            f"{src_artifacts.source.id}@artifacts"
-                        ),
+                        "source_artifact": (f"{artifacts.source.id}@artifacts"),
                         "binary_artifacts": sorted(
                             f"{artifact.id}@artifacts"
-                            for artifact in (
-                                bin_artifacts[architecture].upload,
-                                bin_artifacts["all"].upload,
-                            )
+                            for artifact in artifacts.binaries
+                            if artifact.data["deb_fields"]["Architecture"]
+                            in (architecture, "all")
                         ),
                         "context_artifacts": sorted(
                             f"{artifact.id}@artifacts"
-                            for artifact in (
-                                context_artifacts[architecture].upload,
-                                context_artifacts["all"].upload,
-                            )
+                            for artifact in context.binaries
+                            if artifact.data["deb_fields"]["Architecture"]
+                            in (architecture, "all")
                         ),
                     },
                 )
