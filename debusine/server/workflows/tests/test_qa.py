@@ -30,7 +30,6 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.db.playground.playground import BinaryUploadArtifacts
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.workflows import (
     QAWorkflow,
@@ -743,25 +742,21 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
-        src_artifacts = self.playground.create_upload_artifacts(binary=False)
-        bin_artifacts: dict[str, BinaryUploadArtifacts] = {}
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
         architectures = ["amd64", "i386"]
-        for architecture in architectures + ["all"]:
-            bin_artifacts[architecture] = (
-                self.playground.create_upload_artifacts(
-                    binaries=[("hello", architecture)], source=False
-                )
-            )
 
         wr = self.playground.create_workflow(
             task_name="qa",
             task_data=QAWorkflowData(
-                source_artifact=f"{src_artifacts.upload.id}@artifacts",
+                source_artifact=f"{artifacts.upload.id}@artifacts",
                 binary_artifacts=LookupMultiple.parse_obj(
-                    [
-                        upload_artifacts.upload.id
-                        for upload_artifacts in bin_artifacts.values()
-                    ]
+                    [artifacts.upload.id]
                 ),
                 package_build_logs=LookupMultiple.parse_obj(
                     [self.package_build_log.id]
@@ -780,11 +775,8 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         self.get_workflow(wr).populate()
         children = list(wr.children.order_by("id").all())
-        expected_src_artifact = f"{src_artifacts.upload.id}@artifacts"
-        expected_bin_artifacts = sorted(
-            f"{artifact.upload.id}@artifacts"
-            for artifact in bin_artifacts.values()
-        )
+        expected_src_artifact = f"{artifacts.upload.id}@artifacts"
+        expected_bin_artifacts = [expected_src_artifact]
         expected: dict[str, dict[str, Any]] = {
             "autopkgtest": {
                 "source_artifact": expected_src_artifact,
@@ -795,9 +787,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
             "debdiff": {
                 "source_artifact": expected_src_artifact,
-                "binary_artifacts": sorted(
-                    [artifact.upload.id for artifact in bin_artifacts.values()]
-                ),
+                "binary_artifacts": [artifacts.upload.id],
             },
             "lintian": {
                 "source_artifact": expected_src_artifact,
