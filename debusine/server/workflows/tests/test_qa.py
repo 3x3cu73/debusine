@@ -787,7 +787,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
             "debdiff": {
                 "source_artifact": expected_src_artifact,
-                "binary_artifacts": [artifacts.upload.id],
+                "binary_artifacts": expected_bin_artifacts,
             },
             "lintian": {
                 "source_artifact": expected_src_artifact,

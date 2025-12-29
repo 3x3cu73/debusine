@@ -287,7 +287,7 @@ class QAWorkflow(
             assert self.data.qa_suite is not None
             self._populate_debdiff(
                 source_artifact=self.data.source_artifact,
-                binary_artifacts=self.data.binary_artifacts,
+                binary_artifacts=filtered_binary_artifacts,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 original=self.data.qa_suite,
