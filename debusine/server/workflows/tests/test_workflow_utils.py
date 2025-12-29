@@ -756,6 +756,49 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
+    def test_filter_artifact_lookup_by_arch_with_upload(self) -> None:
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
+        artifacts = self.playground.create_upload_artifacts()
+        architectures = {"amd64", "all"}
+        self.assertEqual(
+            workflow_utils.filter_artifact_lookup_by_arch(
+                wf,
+                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                architectures,
+            ),
+            LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+        )
+
+    def test_filter_artifact_lookup_by_arch_with_mixed_upload(self) -> None:
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
+        architectures = {"amd64", "all"}
+        self.assertEqual(
+            workflow_utils.filter_artifact_lookup_by_arch(
+                wf,
+                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                architectures,
+            ),
+            LookupMultiple.parse_obj(
+                [
+                    f"{artifact.id}@artifacts"
+                    for artifact in artifacts.binaries
+                    if artifact.data["deb_fields"]["Architecture"]
+                    in architectures
+                ]
+            ),
+        )
+
     def test_get_lookup_architectures(self) -> None:
         wf = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")

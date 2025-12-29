@@ -12,7 +12,7 @@ import functools
 from collections.abc import Collection as AbcCollection
 from collections.abc import Sequence
 from operator import attrgetter
-from typing import Any, TYPE_CHECKING, get_args
+from typing import Any, TYPE_CHECKING, cast, get_args
 
 from django.db.models import QuerySet
 
@@ -188,6 +188,22 @@ def filter_artifact_lookup_by_arch(
                     result, workflow_root=workflow.work_request.workflow_root
                 )
             )
+        elif arch_in_lookup.intersection(architectures):
+            # Uploads are the only artifacts with multiple architectures at
+            # this time.
+            assert result.artifact is not None
+            assert result.artifact.category == ArtifactCategory.UPLOAD
+            for binary_package in follow_artifact_relations(
+                result.artifact,
+                ArtifactRelation.Relations.EXTENDS,
+                ArtifactCategory.BINARY_PACKAGE,
+            ):
+                pkg_data = cast(
+                    DebianBinaryPackage, binary_package.create_data()
+                )
+                pkg_architectures = get_architectures(pkg_data)
+                if pkg_architectures.issubset(architectures):
+                    relevant.append(f"{binary_package.id}@artifacts")
 
     return LookupMultiple.parse_obj(sorted(relevant))
 
