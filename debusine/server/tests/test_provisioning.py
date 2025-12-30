@@ -36,9 +36,6 @@ from debusine.server.provisioning import (
 from debusine.server.worker_pools.models import WorkerPoolLimits
 from debusine.test.django import TestCase
 
-AMD64 = frozenset({"amd64"})
-PPC64EL = frozenset({"ppc64el"})
-
 
 class ProvisionTests(TestCase):
     """Test :py:func:`provision`."""
@@ -147,14 +144,14 @@ class WorkerAllocatorTests(TestCase):
     def test_static_workers_count_no_workers(self) -> None:
         """Static workers count with no workers is 0."""
         allocator = WorkerAllocator()
-        self.assertEqual(allocator.static_workers_count(AMD64), 0)
+        self.assertEqual(allocator.static_workers, {})
 
     def test_static_workers_count(self) -> None:
         """Static workers count counts only connected static workers."""
         pool = self.playground.create_worker_pool()
         for connected, in_pool, dyn_archs, static_archs in (
             (True, False, ["amd64"], None),
-            (True, False, ["i386"], None),
+            (True, False, ["amd64"], ["i386"]),  # i386 overrides amd64
             (True, False, None, ["amd64"]),
             (True, False, ["ppc64el"], None),
             (False, False, ["amd64"], None),
@@ -172,9 +169,14 @@ class WorkerAllocatorTests(TestCase):
             if connected:
                 worker.mark_connected()
         allocator = WorkerAllocator()
-        self.assertEqual(allocator.static_workers_count(AMD64), 2)
-        self.assertEqual(allocator.static_workers_count(PPC64EL), 1)
-        self.assertEqual(allocator.static_workers_count(AMD64 | PPC64EL), 0)
+        self.assertEqual(
+            allocator.static_workers,
+            {
+                "amd64": 2,
+                "i386": 1,
+                "ppc64el": 1,
+            },
+        )
 
     def test_start_of_month(self) -> None:
         """Ensure WorkerAllocator computes start_of_month correctly."""
@@ -725,12 +727,18 @@ class ScopeWorkerAllocatorTests(TestCase):
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
-        # Only amd64 tasks for the selected scope are counted
-        self.assertEqual(allocator.pending_task_count(AMD64), 2)
-        self.assertEqual(allocator.pending_task_count(PPC64EL), 1)
+        self.assertEqual(
+            allocator.pending_task_count(),
+            {
+                # Only amd64 tasks for the selected scope are counted
+                "amd64": 2,
+                "ppc64el": 1,
+            },
+        )
 
     def test_workers_required(self) -> None:
         worker_allocator = WorkerAllocator()
+        allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
         # We currently assume a task takes 10 minutes to run, and all tasks
         # need to run within an hour
         for queue_size, workers_needed in (
@@ -741,18 +749,38 @@ class ScopeWorkerAllocatorTests(TestCase):
             (12, 2),  # Two workers can do 12 tasks in an hour
         ):
             with self.subTest(queue_size=queue_size):
-                allocator = ScopeWorkerAllocator(
-                    worker_allocator, self.scenario.scope
-                )
                 with mock.patch.object(
-                    allocator, "pending_task_count", return_value=queue_size
+                    allocator,
+                    "pending_task_count",
+                    return_value={"amd64": queue_size},
                 ):
                     # Calculations are based on the effort required to run all
                     # but the last pending task.
                     self.assertEqual(
-                        allocator.workers_required(AMD64),
-                        workers_needed,
+                        allocator.workers_required(),
+                        {"amd64": workers_needed},
                     )
+
+    def test_workers_required_multi_archs(self) -> None:
+        worker_allocator = WorkerAllocator()
+        allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
+        with mock.patch.object(
+            allocator,
+            "pending_task_count",
+            return_value={
+                "amd64": 10,
+                "arm64": 1,
+                "i386": 0,
+            },
+        ):
+            self.assertEqual(
+                allocator.workers_required(),
+                {
+                    "amd64": 2,
+                    "arm64": 1,
+                    "i386": 0,
+                },
+            )
 
     def test_workers_available(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
@@ -812,9 +840,14 @@ class ScopeWorkerAllocatorTests(TestCase):
 
         worker_allocator = WorkerAllocator()
         allocator = ScopeWorkerAllocator(worker_allocator, self.scenario.scope)
-        # 1 static, 2 instance_wide, 4 scope_pool
-        self.assertEqual(allocator.workers_available(AMD64), 7)
-        self.assertEqual(allocator.workers_available(PPC64EL), 0)
+        # 1 static (amd64-only), 2 instance_wide, 4 scope_pool
+        self.assertEqual(
+            allocator.workers_available(),
+            {
+                "amd64": 7,
+                "i386": 6,
+            },
+        )
 
     def test_allocation_pools(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
@@ -886,7 +919,9 @@ class ScopeWorkerAllocatorTests(TestCase):
             allocator = ScopeWorkerAllocator(
                 worker_allocator, self.scenario.scope
             )
-            allocator.allocation_pools = [WorkerPool() for _ in range(npools)]
+            allocator.allocation_pools = [
+                WorkerPool(architectures=["amd64"]) for _ in range(npools)
+            ]
 
             def fake_allocate(
                 worker_pool: WorkerPool, amount: int  # noqa: U100
@@ -895,17 +930,17 @@ class ScopeWorkerAllocatorTests(TestCase):
                 available += allocs_given[0]
                 return allocs_given.pop(0)
 
-            def fake_available(
-                architectures: frozenset[str],  # noqa: U100
-            ) -> int:
-                return available
+            def fake_available() -> dict[str, int]:
+                return {"amd64": available}
 
             with (
                 mock.patch.object(
                     allocator, "allocate_workers", side_effect=fake_allocate
                 ) as allocate_workers,
                 mock.patch.object(
-                    allocator, "workers_required", return_value=required
+                    allocator,
+                    "workers_required",
+                    return_value={"amd64": required},
                 ),
                 mock.patch.object(
                     allocator, "workers_available", side_effect=fake_available
@@ -922,6 +957,9 @@ class ScopeWorkerAllocatorTests(TestCase):
                     allocs_asked,
                 ):
                     self.assertEqual(call.args, (pool, asked))
+
+            # All expected allocations were made
+            self.assertEqual(allocs_given, [])
 
 
 class ScrubTests(TestCase):
