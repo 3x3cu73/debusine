@@ -115,7 +115,7 @@ tests = [
   "pytest-asyncio",                 # deb: python3-pytest-asyncio
   "pytest-cov",                     # deb: python3-pytest-cov
   "pytest-django",                  # deb: python3-pytest-django
-  "pytest-subtests",                # deb: python3-pytest-subtests
+  "pytest-subtests",                # deb: python3-pytest (>= 9.0.0) | python3-pytest-subtests
   "pytest-xdist",                   # deb: python3-pytest-xdist
   "responses >= 0.21.0",            # deb: python3-responses (>= 0.21.0)
                                     # Packages not in pypi
