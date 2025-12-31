@@ -20,6 +20,7 @@ from enum import Enum, auto
 from itertools import chain
 from typing import (
     Any,
+    Final,
     Generic,
     Literal,
     Optional,
@@ -57,6 +58,7 @@ from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone
 from django_cte import CTEQuerySet, With
+from prometheus_client import Histogram
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -72,6 +74,7 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.db.context import context
+from debusine.db.metrics import emit_metric
 from debusine.db.models import Collection, CollectionItem, Scope, permissions
 from debusine.db.models.permissions import (
     Allow,
@@ -123,6 +126,40 @@ A = TypeVar("A")
 
 #: Limit on how many times a work request may be retried automatically.
 MAX_AUTOMATIC_RETRIES = 3
+
+# Lowest priority to be considered "normal" for metric labels: interactive
+# tasks started by users who are likely to be waiting for the results.
+MIN_PRIORITY_NORMAL: Final = 0
+# Lowest priority to be considered "background" for metric labels: tasks
+# where substantial delays are reasonable.
+MIN_PRIORITY_BACKGROUND: Final = -100
+# Everything below MIN_PRIORITY_BACKGROUND is considered "indefinite" for
+# metric labels: the submitter is assumed to be OK with waiting
+# indefinitely.
+
+start_latency = Histogram(
+    "debusine_work_request_start_latency",
+    "Histogram of time that work requests spent waiting to start.",
+    labelnames=("task_type", "task_name", "priority"),
+    # Work request queues can potentially be quite long, depending on how
+    # busy the system is.  Try to provide a reasonable range of buckets that
+    # distinguish between "was handled promptly", "took a while but not too
+    # bad", and "was backed up for ages".
+    buckets=(
+        1.0,
+        5.0,
+        15.0,
+        60.0,  # 1 minute
+        300.0,  # 5 minutes
+        900.0,  # 15 minutes
+        3600.0,  # 1 hour
+        10800.0,  # 3 hours
+        21600.0,  # 6 hours
+        43200.0,  # 12 hours
+        86400.0,  # 1 day
+        float("inf"),
+    ),
+)
 
 
 class CannotRetry(Exception):
@@ -2434,6 +2471,18 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.RUNNING
         self.save()
 
+        if self.pending_at is not None:
+            emit_metric(
+                metric_type="histogram",
+                name="debusine_work_request_start_latency",
+                labels={
+                    "task_type": str(self.task_type),
+                    "task_name": self.task_name,
+                    "priority": self.priority_for_metrics,
+                },
+                value=(self.started_at - self.pending_at).total_seconds(),
+            )
+
         self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as running", self.pk)
@@ -3258,6 +3307,16 @@ class WorkRequest(models.Model):
     def priority_effective(self) -> int:
         """The effective priority of this work request."""
         return self.priority_base + self.priority_adjustment
+
+    @property
+    def priority_for_metrics(self) -> str:
+        """A low-cardinality label for the effective priority."""
+        if self.priority_effective >= MIN_PRIORITY_NORMAL:
+            return "normal"
+        elif self.priority_effective >= MIN_PRIORITY_BACKGROUND:
+            return "background"
+        else:
+            return "indefinite"
 
     @property
     def is_workflow(self) -> bool:

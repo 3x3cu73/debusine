@@ -29,6 +29,7 @@ from django.core.exceptions import (
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, override_settings
 from django.utils import timezone
+from django_prometheus.testutils import assert_metric_diff, save_registry
 
 try:
     import pydantic.v1 as pydantic
@@ -3516,6 +3517,67 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.work_request.started_at, started_at)
 
+    def test_mark_running_emits_metric(self) -> None:
+        registry = save_registry()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        self.work_request.pending_at = timezone.now() - dt.timedelta(hours=1)
+        self.work_request.save()
+
+        self.work_request.assign_worker(self.worker)
+        self.work_request.mark_running()
+
+        self.work_request.refresh_from_db()
+        labels = {
+            "task_type": self.work_request.task_type,
+            "task_name": self.work_request.task_name,
+            "priority": self.work_request.priority_for_metrics,
+        }
+        assert_metric_diff(
+            registry,
+            0,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="3600.0",
+        )
+        assert_metric_diff(
+            registry,
+            1,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="10800.0",
+        )
+        assert_metric_diff(
+            registry,
+            1,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="+Inf",
+        )
+
+    def test_mark_running_no_pending_at_emits_no_metric(self) -> None:
+        """If ``pending_at`` is unset, ``mark_running`` emits no metric."""
+        registry = save_registry()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        self.work_request.pending_at = None
+        self.work_request.save()
+
+        self.work_request.assign_worker(self.worker)
+        self.work_request.mark_running()
+
+        self.work_request.refresh_from_db()
+        labels = {
+            "task_type": self.work_request.task_type,
+            "task_name": self.work_request.task_name,
+            "priority": self.work_request.priority_for_metrics,
+        }
+        assert_metric_diff(
+            registry,
+            0,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="+Inf",
+        )
+
     def test_mark_running_fails_worker_already_running(self) -> None:
         """WorkRequest.mark_running() return False: worker already running."""
         self.work_request.assign_worker(self.worker)
@@ -4074,6 +4136,22 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.priority_adjustment = 1
 
         self.assertEqual(self.work_request.priority_effective, 11)
+
+    def test_priority_for_metrics(self) -> None:
+        self.work_request.priority_adjustment = 1
+        for priority, label in (
+            (1, "normal"),
+            (0, "normal"),
+            (-1, "background"),
+            (-100, "background"),
+            (-101, "indefinite"),
+        ):
+            with self.subTest(priority=priority):
+                self.work_request.priority_base = (
+                    priority - self.work_request.priority_adjustment
+                )
+
+                self.assertEqual(self.work_request.priority_for_metrics, label)
 
     def test_invalid_pending(self) -> None:
         """Reject invalid pending state change."""
