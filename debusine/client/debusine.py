@@ -450,8 +450,11 @@ class Debusine:
         # assertion is optimized out then the file upload will fail
         # harmlessly; this just helps with type-checking.
         assert self.token is not None
+        assert self.scope is not None
 
-        file_uploader = FileUploader(self.token, logger=self._logger)
+        file_uploader = FileUploader(
+            self.token, scope=self.scope, logger=self._logger
+        )
 
         for artifact_path, local_path in upload_files.items():
             if not local_path.is_absolute():
