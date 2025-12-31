@@ -13,10 +13,19 @@ from collections.abc import Callable, Iterable
 from typing import assert_never, cast
 from unittest import mock
 
+import requests
 from django.test import SimpleTestCase
 from django.urls import reverse
+from django_prometheus.testutils import assert_metric_diff, save_registry
 from prometheus_client import CONTENT_TYPE_LATEST as PROMETHEUS_CONTENT_TYPE
-from prometheus_client import Metric
+from prometheus_client import (
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    Metric,
+    Summary,
+)
 from prometheus_client.openmetrics.exposition import (
     CONTENT_TYPE_LATEST as OPENMETRICS_CONTENT_TYPE,
 )
@@ -125,3 +134,194 @@ class OpenMetricsViewTests(TestCase):
             responses[("200", "homepage:homepage", "GET")], 1.0
         )
         self.assertIn("debusine_active_websocket_connections", metrics)
+
+
+class OpenMetricsEmitViewTests(TestCase):
+    """Tests for OpenMetricsEmitView."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.registry = CollectorRegistry()
+        self.prefix = self.__class__.__name__
+        self.counter = Counter(
+            f"{self.prefix}_test_counter",
+            "test_counter",
+            labelnames=("foo",),
+            registry=self.registry,
+        )
+        self.gauge = Gauge(
+            f"{self.prefix}_test_gauge",
+            "test_gauge",
+            labelnames=("foo",),
+            registry=self.registry,
+        )
+        self.summary = Summary(
+            f"{self.prefix}_test_summary",
+            "test_summary",
+            labelnames=("foo",),
+            registry=self.registry,
+        )
+        self.histogram = Histogram(
+            f"{self.prefix}_test_histogram",
+            "test_histogram",
+            labelnames=("foo",),
+            registry=self.registry,
+        )
+        self.enterContext(
+            mock.patch("debusine.db.metrics.REGISTRY", new=self.registry)
+        )
+        self.frozen_registry = save_registry(registry=self.registry)
+
+    def test_anonymous(self) -> None:
+        response = self.client.post(
+            reverse("api:open-metrics-emit"),
+            data={
+                "metric_type": "counter",
+                "name": f"{self.prefix}_test_counter",
+                "labels": {},
+                "value": 1,
+            },
+            content_type="application/json",
+        )
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"Authentication credentials were not provided\.",
+            status_code=requests.codes.forbidden,
+        )
+
+    def test_user_auth(self) -> None:
+        token = self.playground.create_user_token()
+        response = self.client.post(
+            reverse("api:open-metrics-emit"),
+            data={
+                "metric_type": "counter",
+                "name": f"{self.prefix}_test_counter",
+                "labels": {},
+                "value": 1,
+            },
+            headers={"token": token.key},
+            content_type="application/json",
+        )
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                r"You do not have permission to perform this action\."
+            ),
+            status_code=requests.codes.forbidden,
+        )
+
+    def test_metric_not_found(self) -> None:
+        token = self.playground.create_worker_token()
+        response = self.client.post(
+            reverse("api:open-metrics-emit"),
+            data={
+                "metric_type": "counter",
+                "name": "nonexistent",
+                "labels": {},
+                "value": 1,
+            },
+            headers={"token": token.key},
+            content_type="application/json",
+        )
+        self.assertResponseProblem(
+            response,
+            "Metric not found",
+            detail_pattern="Metric 'nonexistent' not found",
+            status_code=requests.codes.not_found,
+        )
+
+    def test_bad_metric_type(self) -> None:
+        token = self.playground.create_worker_token()
+        for metric_type, name in (
+            ("counter", f"{self.prefix}_test_gauge"),
+            ("gauge", f"{self.prefix}_test_counter"),
+            ("summary", f"{self.prefix}_test_histogram"),
+            ("histogram", f"{self.prefix}_test_summary"),
+        ):
+            with self.subTest(metric_type=metric_type):
+                response = self.client.post(
+                    reverse("api:open-metrics-emit"),
+                    data={
+                        "metric_type": metric_type,
+                        "name": name,
+                        "labels": {},
+                        "value": 1,
+                    },
+                    headers={"token": token.key},
+                    content_type="application/json",
+                )
+                self.assertResponseProblem(
+                    response,
+                    "Bad metric type",
+                    detail_pattern=(
+                        f"Metric '{name}' is not a {metric_type.capitalize()}"
+                    ),
+                )
+
+    def test_success(self) -> None:
+        token = self.playground.create_worker_token()
+        for metric_type, name, value, expected_diffs in (
+            (
+                "counter",
+                f"{self.prefix}_test_counter",
+                1,
+                ((f"{self.prefix}_test_counter_total", 1, {}),),
+            ),
+            (
+                "gauge",
+                f"{self.prefix}_test_gauge",
+                2.5,
+                ((f"{self.prefix}_test_gauge", 2.5, {}),),
+            ),
+            (
+                "summary",
+                f"{self.prefix}_test_summary",
+                512,
+                (
+                    (f"{self.prefix}_test_summary_count", 1, {}),
+                    (f"{self.prefix}_test_summary_sum", 512, {}),
+                ),
+            ),
+            (
+                "histogram",
+                f"{self.prefix}_test_histogram",
+                10.0,
+                (
+                    (f"{self.prefix}_test_histogram_bucket", 0, {"le": "7.5"}),
+                    (f"{self.prefix}_test_histogram_bucket", 1, {"le": "10.0"}),
+                    (f"{self.prefix}_test_histogram_count", 1, {}),
+                    (f"{self.prefix}_test_histogram_sum", 10.0, {}),
+                ),
+            ),
+        ):
+            with self.subTest(metric_type=metric_type):
+                response = self.client.post(
+                    reverse("api:open-metrics-emit"),
+                    data={
+                        "metric_type": metric_type,
+                        "name": name,
+                        "labels": {"foo": "bar"},
+                        "value": value,
+                    },
+                    headers={"token": token.key},
+                    content_type="application/json",
+                )
+                self.assertEqual(
+                    response.status_code, requests.codes.no_content
+                )
+                for (
+                    expected_name,
+                    expected_diff,
+                    expected_labels,
+                ) in expected_diffs:
+                    with self.subTest(expected_name=expected_name):
+                        assert_metric_diff(
+                            self.frozen_registry,
+                            expected_diff,
+                            expected_name,
+                            registry=self.registry,
+                            foo="bar",
+                            **expected_labels,
+                        )

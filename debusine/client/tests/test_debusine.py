@@ -1824,6 +1824,30 @@ class DebusineTests(TestCase):
         self.assertEqual(res, [data])
         responses.assert_call_count(url, 1)
 
+    @responses.activate
+    def test_emit_metric(self) -> None:
+        url = f"{self.debusine.api_url}/open-metrics/emit/"
+        responses.add(responses.POST, url, status=requests.codes.no_content)
+
+        self.debusine.emit_metric(
+            metric_type="counter",
+            name="debusine_test",
+            labels={"foo": "bar"},
+            value=1,
+        )
+
+        responses.assert_call_count(url, 1)
+        assert responses.calls[0].request.body is not None
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body),
+            {
+                "metric_type": "counter",
+                "name": "debusine_test",
+                "labels": {"foo": "bar"},
+                "value": 1,
+            },
+        )
+
 
 class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
     """
