@@ -10,8 +10,6 @@
 """Unit tests for Debusine Celery configuration."""
 
 import json
-from collections.abc import Generator
-from contextlib import contextmanager
 from multiprocessing import Lock
 from typing import Any
 from unittest import mock
@@ -137,30 +135,17 @@ class TestConnectWorker(TransactionTestCase):
         super().setUp()
         self.app = make_app()
 
-    @contextmanager
-    def patch_anon_nodename(self, hostname: str) -> Generator[None]:
-        """
-        Patch Celery's hostname.
-
-        Celery >= 5.5 allows passing a custom hostname to
-        :py:func:`start_worker`, but earlier versions don't.
-        """
-        with mock.patch(
-            "celery.contrib.testing.worker.anon_nodename", return_value=hostname
-        ):
-            yield
-
     def test_server_task_worker(self) -> None:
         """The main worker creates a Worker instance that runs server tasks."""
         with (
-            self.patch_anon_nodename(
-                hostname=nodename("celery", gethostname())
-            ),
             mock.patch("debusine.django.django_utils.test_data_override"),
             # Set a concurrency that's unlikely to be the actual number of
             # CPUs we have.
             start_worker(
-                self.app, concurrency=5, perform_ping_check=False
+                self.app,
+                concurrency=5,
+                perform_ping_check=False,
+                hostname=nodename("celery", gethostname()),
             ) as celery_worker,
         ):
             worker = Worker.objects.get(worker_type=WorkerType.CELERY)
@@ -178,12 +163,12 @@ class TestConnectWorker(TransactionTestCase):
     def test_scheduler_worker(self) -> None:
         """The scheduler worker does not create a Worker instance."""
         with (
-            self.patch_anon_nodename(
-                hostname=nodename("scheduler", gethostname())
-            ),
             mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(
-                app, concurrency=1, perform_ping_check=False
+                app,
+                concurrency=1,
+                perform_ping_check=False,
+                hostname=nodename("scheduler", gethostname()),
             ) as celery_worker,
         ):
             self.assertFalse(
@@ -199,12 +184,12 @@ class TestConnectWorker(TransactionTestCase):
     def test_provisioner_worker(self) -> None:
         """The provisioner worker does not create a Worker instance."""
         with (
-            self.patch_anon_nodename(
-                hostname=nodename("provisioner", gethostname())
-            ),
             mock.patch("debusine.django.django_utils.test_data_override"),
             start_worker(
-                app, concurrency=1, perform_ping_check=False
+                app,
+                concurrency=1,
+                perform_ping_check=False,
+                hostname=nodename("provisioner", gethostname()),
             ) as celery_worker,
         ):
             self.assertFalse(
