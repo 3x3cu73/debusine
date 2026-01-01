@@ -895,6 +895,159 @@ class ArtifactViewTests(TestCase):
             ),
         )
 
+    def test_workspace_artifact_cross_scope_public(self) -> None:
+        """Access public artifacts across scopes."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.VIEWER,
+            users=[self.scenario.user],
+        )
+        scope2 = self.playground.get_or_create_scope(name="scope2")
+        public_workspace = self.playground.create_workspace(
+            name="Public", scope=scope2, public=True
+        )
+        self.scenario.workspace.set_inheritance([public_workspace])
+        artifact, _ = self.playground.create_artifact(
+            workspace=public_workspace
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:workspace-artifact",
+                kwargs={
+                    "workspace": self.scenario.workspace.name,
+                    "artifact_id": artifact.id,
+                },
+            ),
+            headers={
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": self.scenario.scope.name,
+            },
+        )
+
+        with urlconf_scope(artifact.workspace.scope.name):
+            expected = self.artifact_as_dict_response(artifact, "testserver")
+
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(data, expected)
+
+    def test_workspace_artifact_cross_scope_private(self) -> None:
+        """Access private artifacts across scopes."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.VIEWER,
+            users=[self.scenario.user],
+        )
+        scope2 = self.playground.get_or_create_scope(name="scope2")
+        private_workspace = self.playground.create_workspace(
+            name="Private", scope=scope2
+        )
+        self.playground.create_group_role(
+            private_workspace,
+            Workspace.Roles.VIEWER,
+            users=[self.scenario.user],
+        )
+        self.scenario.workspace.set_inheritance([private_workspace])
+        artifact, _ = self.playground.create_artifact(
+            workspace=private_workspace
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:workspace-artifact",
+                kwargs={
+                    "workspace": self.scenario.workspace.name,
+                    "artifact_id": artifact.id,
+                },
+            ),
+            headers={
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": self.scenario.scope.name,
+            },
+        )
+
+        with urlconf_scope(artifact.workspace.scope.name):
+            expected = self.artifact_as_dict_response(artifact, "testserver")
+
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(data, expected)
+
+    def test_workspace_artifact_cross_scope_not_inherited(self) -> None:
+        """Only inherited workspaces' artifacts are visible."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.VIEWER,
+            users=[self.scenario.user],
+        )
+        scope2 = self.playground.get_or_create_scope(name="scope2")
+        private_workspace = self.playground.create_workspace(
+            name="Private", scope=scope2
+        )
+        # User has access, but the workspace doesn't inherit private_workspace
+        self.playground.create_group_role(
+            private_workspace,
+            Workspace.Roles.VIEWER,
+            users=[self.scenario.user],
+        )
+        artifact, _ = self.playground.create_artifact(
+            workspace=private_workspace
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:workspace-artifact",
+                kwargs={
+                    "workspace": self.scenario.workspace.name,
+                    "artifact_id": artifact.id,
+                },
+            ),
+            headers={
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": self.scenario.scope.name,
+            },
+        )
+        self.assertResponseProblem(
+            response,
+            "No Artifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_workspace_artifact_cross_scope_invisible(self) -> None:
+        """Only user-visible artifacts are visible."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.VIEWER,
+            users=[self.scenario.user],
+        )
+        scope2 = self.playground.get_or_create_scope(name="scope2")
+        private_workspace = self.playground.create_workspace(
+            name="Private", scope=scope2
+        )
+        self.scenario.workspace.set_inheritance([private_workspace])
+        # User has no access to private_workspace
+        artifact, _ = self.playground.create_artifact(
+            workspace=private_workspace
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:workspace-artifact",
+                kwargs={
+                    "workspace": self.scenario.workspace.name,
+                    "artifact_id": artifact.id,
+                },
+            ),
+            headers={
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": self.scenario.scope.name,
+            },
+        )
+        self.assertResponseProblem(
+            response,
+            "No Artifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
 
 class UploadFileViewTests(TestCase):
     """Tests for UploadFileView class."""
