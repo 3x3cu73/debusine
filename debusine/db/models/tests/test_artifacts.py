@@ -182,6 +182,61 @@ class ArtifactManagerTests(TestCase):
         ):
             Artifact.objects.in_current_workspace()
 
+    def test_visible_to_current_workspace(self) -> None:
+        """Test the visible_to_current_workspace() QuerySet filter."""
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            artifact = Artifact.objects.create(
+                workspace=self.scenario.workspace
+            )
+
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            context.set_user(self.scenario.user)
+
+            with self.subTest(workspace="direct"), context.local():
+                self.scenario.workspace.set_current()
+                self.assertQuerySetEqual(
+                    Artifact.objects.visible_to_current_workspace(),
+                    [artifact],
+                )
+
+            workspace1 = self.playground.create_workspace(
+                name="other", public=True
+            )
+            workspace1.set_current()
+            with self.subTest(workspace="other", inherits=False):
+                self.assertQuerySetEqual(
+                    Artifact.objects.visible_to_current_workspace(),
+                    [],
+                )
+            workspace1.set_inheritance([self.scenario.workspace])
+            with self.subTest(workspace="other", inherits=True):
+                self.assertQuerySetEqual(
+                    Artifact.objects.visible_to_current_workspace(),
+                    [artifact],
+                )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        workspace2 = self.playground.create_workspace(
+            name="workspace2", scope=scope1, public=True
+        )
+
+        with context.local():
+            context.set_scope(scope1)
+            context.set_user(self.scenario.user)
+            workspace2.set_current()
+            with self.subTest(scope="other", inherits=False):
+                self.assertQuerySetEqual(
+                    Artifact.objects.in_current_scope(),
+                    [],
+                )
+            workspace2.set_inheritance([self.scenario.workspace])
+            with self.subTest(scope="other", inherits=True):
+                self.assertQuerySetEqual(
+                    Artifact.objects.visible_to_current_workspace(),
+                    [artifact],
+                )
+
 
 class ArtifactTests(TestCase):
     """Tests for the Artifact class."""
