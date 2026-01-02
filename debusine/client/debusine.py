@@ -393,16 +393,19 @@ class Debusine:
             expected_statuses=[requests.codes.created],
         )
 
-    def artifact_get(self, artifact_id: int) -> ArtifactResponse:
+    def artifact_get(
+        self, artifact_id: int, workspace: str | None = None
+    ) -> ArtifactResponse:
         """
         Get artifact information.
 
         Use download_artifact() to download the artifact.
         """
-        return self._debusine_http_client.get(
-            f"/artifact/{artifact_id}/",
-            ArtifactResponse,
-        )
+        if workspace:
+            path = f"/artifact/{workspace}/{artifact_id}/"
+        else:
+            path = f"/artifact/{artifact_id}/"
+        return self._debusine_http_client.get(path, ArtifactResponse)
 
     def artifact_create(
         self,
