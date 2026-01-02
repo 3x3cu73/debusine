@@ -52,6 +52,7 @@ from debusine.client.models import (
     CollectionData,
     CollectionDataNew,
     CreateWorkflowRequest,
+    EmitMetricRequest,
     FileRequest,
     FilesRequestType,
     LookupChildType,
@@ -978,6 +979,29 @@ class Debusine:
         return self._debusine_http_client.iter_paginated_get(
             f"/collection/{quote(workspace)}/",
             CollectionData,
+        )
+
+    def emit_metric(
+        self,
+        *,
+        metric_type: Literal["counter", "gauge", "summary", "histogram"],
+        name: str,
+        labels: dict[str, str],
+        value: float,
+    ) -> None:
+        """Ask the server to emit a metric on behalf of this client."""
+        self._debusine_http_client.post(
+            "/open-metrics/emit/",
+            data=model_to_json_serializable_dict(
+                EmitMetricRequest(
+                    metric_type=metric_type,
+                    name=name,
+                    labels=labels,
+                    value=value,
+                )
+            ),
+            expected_class=None,
+            expected_statuses=[requests.codes.no_content],
         )
 
     def _log_tenacity_exception(

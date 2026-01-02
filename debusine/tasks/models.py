@@ -38,6 +38,7 @@ from debusine.utils import DjangoChoicesEnum
 class WorkerType(DjangoChoicesEnum):
     """The type of a Worker."""
 
+    SCHEDULER = "scheduler"
     EXTERNAL = "external"
     CELERY = "celery"
     SIGNING = "signing"

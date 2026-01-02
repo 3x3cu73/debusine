@@ -39,8 +39,12 @@ case "$1" in
 
 	# shellcheck disable=SC2086
 	mkdir -p $directories
+	# -m only applies to the deepest directory, but the previous command
+	# already ensures that $home exists.
+	# shellcheck disable=SC2174
+	mkdir -m700 -p "$home/tokens"
 	# shellcheck disable=SC2086
-	chown "$user:$group" $directories
+	chown "$user:$group" $directories "$home/tokens"
 
 	# Create the secret key
 	secret_key_file="$home/key"

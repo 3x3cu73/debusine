@@ -24,7 +24,7 @@ Build-Depends:
  python3-argcomplete <!nocheck>,
  python3-boto3 (>= 1.36.0) <!nodoc>,
  python3-botocore <!nodoc>,
- python3-celery <!nodoc>,
+ python3-celery (>= 5.5.0) <!nodoc>,
  python3-channels-redis <!nodoc>,
  python3-configobj <!nodoc>,
  python3-coverage (>= 7.6.0) <!nocheck>,

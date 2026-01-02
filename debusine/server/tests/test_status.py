@@ -266,10 +266,14 @@ class WorkerStatusTests(TestCase):
         for task_type in TaskTypes:
             self.assertEqual(status.tasks[task_type], TaskQueueSummary())
         for worker_type in WorkerType:
-            self.assertEqual(status.workers[worker_type], WorkerSummary())
-            self.assertEqual(
-                status.worker_tasks[worker_type], TaskQueueSummary()
-            )
+            if worker_type == WorkerType.SCHEDULER:
+                self.assertNotIn(worker_type, status.workers)
+                self.assertNotIn(worker_type, status.worker_tasks)
+            else:
+                self.assertEqual(status.workers[worker_type], WorkerSummary())
+                self.assertEqual(
+                    status.worker_tasks[worker_type], TaskQueueSummary()
+                )
 
     def test_disabled_workers_ignored(self) -> None:
         """Workers are not counted if they are disabled."""

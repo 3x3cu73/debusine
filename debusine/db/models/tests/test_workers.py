@@ -317,6 +317,17 @@ class WorkerManagerTests(TestCase):
             ["pool-001", "pool-003", "pool-004"],
         )
 
+    def test_get_or_create_scheduler(self) -> None:
+        """WorkerManager.get_or_create_scheduler returns a scheduler worker."""
+        worker = Worker.objects.get_or_create_scheduler()
+
+        self.assertEqual(worker.name, "scheduler")
+        self.assertIsNone(worker.token)
+        self.assertEqual(worker.worker_type, WorkerType.SCHEDULER)
+        self.assertIsNotNone(worker.pk)
+
+        self.assertEqual(Worker.objects.get_or_create_scheduler(), worker)
+
     def test_get_or_create_celery(self) -> None:
         """WorkerManager.get_or_create_celery returns a Celery worker."""
         worker = Worker.objects.get_or_create_celery()

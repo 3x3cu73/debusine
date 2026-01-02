@@ -60,7 +60,7 @@ server = [
   "asgiref >= 3.4.1",               # deb: python3-asgiref (>= 3.4.1)
   "boto3 >= 1.36.0",                # deb: python3-boto3 (>= 1.36.0)
   "botocore",                       # deb: python3-botocore
-  "celery[redis]",                  # deb: python3-celery
+  "celery[redis] >= 5.5.0",         # deb: python3-celery
   "channels",                       # deb: python3-django-channels
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
   "Django >= 4.2,<5.3",             # deb: python3-django (>= 3:4.2)
@@ -242,6 +242,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "django_pglocks.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "django_prometheus.testutils"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

@@ -1072,3 +1072,16 @@ class CollectionSerializer(
             "data",
             "stats",
         ]
+
+
+class EmitMetricSerializer(serializers.Serializer[Never]):
+    """Serializer for a metric to be emitted."""
+
+    metric_type = serializers.ChoiceField(
+        choices=("counter", "gauge", "summary", "histogram")
+    )
+    name = serializers.CharField()
+    labels = serializers.DictField(
+        child=serializers.CharField(), allow_empty=True
+    )
+    value = serializers.FloatField()

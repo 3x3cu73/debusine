@@ -34,6 +34,7 @@ class TestCommandTests(TestCase):
             "DEBUSINE_TEMPLATE_DIRECTORY": "",
             "DEBUSINE_UPLOAD_DIRECTORY": "",
             "DEBUSINE_STORE_DIRECTORY": "",
+            "DEBUSINE_TOKENS_DIRECTORY": "",
             "TEMPLATES": None,
         }
         for key in self.original_settings.keys():
