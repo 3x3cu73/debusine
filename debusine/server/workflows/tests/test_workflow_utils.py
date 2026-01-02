@@ -200,8 +200,10 @@ class WorkflowUtilsTests(TestCase):
         ):
             workflow_utils.lookup_result_artifact_category(result)
 
-    def test_lookup_result_architecture_promise_with_architecture(self) -> None:
-        """lookup_result_architecture with a binary promise."""
+    def test_lookup_result_architectures_promise_with_architecture(
+        self,
+    ) -> None:
+        """lookup_result_architectures with a binary promise."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -221,11 +223,11 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result), "amd64"
+            workflow_utils.lookup_result_architectures(result), {"amd64"}
         )
 
-    def test_lookup_result_architecture_promise_no_architecture(self) -> None:
-        """lookup_result_architecture rejects promise without architecture."""
+    def test_lookup_result_architectures_promise_no_architecture(self) -> None:
+        """lookup_result_architectures rejects promise without architecture."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -249,10 +251,10 @@ class WorkflowUtilsTests(TestCase):
                 f"Cannot determine architecture for lookup result: {result}"
             ),
         ):
-            workflow_utils.lookup_result_architecture(result)
+            workflow_utils.lookup_result_architectures(result)
 
-    def test_lookup_result_architecture_binary_packages_artifact(self) -> None:
-        """lookup_result_architecture with a binary-packages artifact."""
+    def test_lookup_result_architectures_binary_packages_artifact(self) -> None:
+        """lookup_result_architectures with a binary-packages artifact."""
         artifact = self.playground.create_minimal_binary_package_artifact(
             architecture="i386",
         )
@@ -261,13 +263,13 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result), "i386"
+            workflow_utils.lookup_result_architectures(result), {"i386"}
         )
 
-    def test_lookup_result_architecture_binary_packages_artifact_item(
+    def test_lookup_result_architectures_binary_packages_artifact_item(
         self,
     ) -> None:
-        """lookup_result_architecture with a binary-packages artifact item."""
+        """lookup_result_architectures with a binary-packages artifact item."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -288,11 +290,11 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result), "i386"
+            workflow_utils.lookup_result_architectures(result), {"i386"}
         )
 
-    def test_lookup_result_architecture_debian_binary_package(self) -> None:
-        """lookup_result_architecture return arch from a binary package."""
+    def test_lookup_result_architectures_debian_binary_package(self) -> None:
+        """lookup_result_architectures return arch from a binary package."""
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
@@ -308,14 +310,14 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result),
-            "amd64",
+            workflow_utils.lookup_result_architectures(result),
+            {"amd64"},
         )
 
-    def test_lookup_result_architecture_debian_binary_package_item(
+    def test_lookup_result_architectures_debian_binary_package_item(
         self,
     ) -> None:
-        """lookup_result_architecture return arch from a binary package item."""
+        """lookup_result_architectures returns arch from a binpkg item."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -342,12 +344,12 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result),
-            "amd64",
+            workflow_utils.lookup_result_architectures(result),
+            {"amd64"},
         )
 
-    def test_lookup_result_architecture_debian_upload(self) -> None:
-        """lookup_result_architecture return arch from an upload artifact."""
+    def test_lookup_result_architectures_debian_upload(self) -> None:
+        """lookup_result_architectures return arch from an upload artifact."""
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD,
             data={
@@ -364,12 +366,38 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result),
-            "amd64",
+            workflow_utils.lookup_result_architectures(result),
+            {"amd64"},
         )
 
-    def test_lookup_result_architecture_debian_package_build_log(self) -> None:
-        """lookup_result_architecture return arch from a build log."""
+    def test_lookup_result_architectures_mixed_upload(self) -> None:
+        """lookup_result_architectures return arch from a mixed upload."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD,
+            data={
+                "type": "dpkg",
+                "changes_fields": {
+                    "Architecture": "amd64 i386 source",
+                    "Files": [
+                        {"name": "test.dsc"},
+                        {"name": "test_amd64.deb"},
+                        {"name": "test_i386.deb"},
+                    ],
+                },
+            },
+        )
+
+        result = LookupResult(
+            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+        )
+
+        self.assertEqual(
+            workflow_utils.lookup_result_architectures(result),
+            {"amd64", "i386"},
+        )
+
+    def test_lookup_result_architectures_debian_package_build_log(self) -> None:
+        """lookup_result_architectures return arch from a build log."""
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={
@@ -385,12 +413,12 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result),
-            "amd64",
+            workflow_utils.lookup_result_architectures(result),
+            {"amd64"},
         )
 
-    def test_lookup_result_architecture_debian_upload_item(self) -> None:
-        """lookup_result_architecture return arch from an upload item."""
+    def test_lookup_result_architectures_debian_upload_item(self) -> None:
+        """lookup_result_architectures return arch from an upload item."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -418,12 +446,12 @@ class WorkflowUtilsTests(TestCase):
         )
 
         self.assertEqual(
-            workflow_utils.lookup_result_architecture(result),
-            "amd64",
+            workflow_utils.lookup_result_architectures(result),
+            {"amd64"},
         )
 
-    def test_lookup_result_architecture_other_artifacts(self) -> None:
-        """lookup_result_architecture with source package artifact."""
+    def test_lookup_result_architectures_other_artifacts(self) -> None:
+        """lookup_result_architectures with source package artifact."""
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
@@ -440,10 +468,10 @@ class WorkflowUtilsTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, f"Unexpected type: {DebianSourcePackage.__name__}"
         ):
-            workflow_utils.lookup_result_architecture(result)
+            workflow_utils.lookup_result_architectures(result)
 
-    def test_lookup_result_architecture_collection(self) -> None:
-        """lookup_result_architecture with a collection."""
+    def test_lookup_result_architectures_collection(self) -> None:
+        """lookup_result_architectures with a collection."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -457,10 +485,10 @@ class WorkflowUtilsTests(TestCase):
                 "Unexpected result: must have collection_item or artifact"
             ),
         ):
-            workflow_utils.lookup_result_architecture(result)
+            workflow_utils.lookup_result_architectures(result)
 
-    def test_lookup_result_architecture_collection_item_invalid(self) -> None:
-        """lookup_result_architecture raise error: invalid architecture type."""
+    def test_lookup_result_architectures_collection_item_invalid(self) -> None:
+        """lookup_result_architectures raises invalid architecture type."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
         )
@@ -483,14 +511,14 @@ class WorkflowUtilsTests(TestCase):
             ValueError,
             "Cannot determine architecture for lookup result:",
         ):
-            workflow_utils.lookup_result_architecture(result)
+            workflow_utils.lookup_result_architectures(result)
 
-    def test_lookup_result_architecture_unexpected_result(self) -> None:
-        """lookup_result_architecture raise error: unexpected result."""
+    def test_lookup_result_architectures_unexpected_result(self) -> None:
+        """lookup_result_architectures raise error: unexpected result."""
         result = LookupResult(result_type=CollectionItem.Types.BARE)
 
         with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
-            workflow_utils.lookup_result_architecture(result)
+            workflow_utils.lookup_result_architectures(result)
 
     def test_lookup_result_binary_package_name_promise_with_bpn(self) -> None:
         """lookup_result_binary_package_name with a binary promise."""
@@ -718,7 +746,7 @@ class WorkflowUtilsTests(TestCase):
                         }
                     ]
                 ),
-                ("amd64", "armel", "ppc64el"),
+                {"amd64", "armel", "ppc64el"},
             ),
             LookupMultiple.parse_obj(
                 [
@@ -728,7 +756,50 @@ class WorkflowUtilsTests(TestCase):
             ),
         )
 
-    def test_get_architectures(self) -> None:
+    def test_filter_artifact_lookup_by_arch_with_upload(self) -> None:
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
+        artifacts = self.playground.create_upload_artifacts()
+        architectures = {"amd64", "all"}
+        self.assertEqual(
+            workflow_utils.filter_artifact_lookup_by_arch(
+                wf,
+                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                architectures,
+            ),
+            LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+        )
+
+    def test_filter_artifact_lookup_by_arch_with_mixed_upload(self) -> None:
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
+        architectures = {"amd64", "all"}
+        self.assertEqual(
+            workflow_utils.filter_artifact_lookup_by_arch(
+                wf,
+                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                architectures,
+            ),
+            LookupMultiple.parse_obj(
+                [
+                    f"{artifact.id}@artifacts"
+                    for artifact in artifacts.binaries
+                    if artifact.data["deb_fields"]["Architecture"]
+                    in architectures
+                ]
+            ),
+        )
+
+    def test_get_lookup_architectures(self) -> None:
         wf = self.get_noop_workflow(
             self.playground.create_workflow(task_name="noop")
         )
@@ -759,7 +830,7 @@ class WorkflowUtilsTests(TestCase):
             user=self.playground.get_default_user(),
         )
         self.assertEqual(
-            workflow_utils.get_architectures(
+            workflow_utils.get_lookup_architectures(
                 wf,
                 LookupMultiple.parse_obj(
                     [
@@ -772,6 +843,25 @@ class WorkflowUtilsTests(TestCase):
                 ),
             ),
             {"amd64", "i386"},
+        )
+
+    def test_get_lookup_architectures_mixed_upload(self) -> None:
+        wf = self.get_noop_workflow(
+            self.playground.create_workflow(task_name="noop")
+        )
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ],
+        )
+        self.assertEqual(
+            workflow_utils.get_lookup_architectures(
+                wf,
+                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+            ),
+            {"amd64", "i386", "all"},
         )
 
     def test_locate_debian_source_package_with_srcpkg(self) -> None:
@@ -857,7 +947,7 @@ class WorkflowUtilsTests(TestCase):
     def test_locate_debian_binary_packages_with_upload(self) -> None:
         """Test with a debian:upload artifact."""
         upload_artifacts = self.playground.create_upload_artifacts(
-            binaries=["foo", "bar"]
+            binaries=[("foo", "amd64"), ("foo-common", "all")]
         )
         result = workflow_utils.locate_debian_binary_packages(
             "source_artifact", [upload_artifacts.upload]

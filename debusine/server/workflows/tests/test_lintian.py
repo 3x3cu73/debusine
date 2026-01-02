@@ -32,7 +32,6 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.db.playground.playground import BinaryUploadArtifacts
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import LintianWorkflow, WorkflowValidationError
@@ -999,25 +998,21 @@ class LintianWorkflowTests(
 
     def test_populate_uploads(self) -> None:
         """The workflow accepts debian:upload artifacts in all inputs."""
-        src_artifacts = self.playground.create_upload_artifacts(binary=False)
-        bin_artifacts: dict[str, BinaryUploadArtifacts] = {}
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
         architectures = ["amd64", "i386"]
-        for architecture in architectures + ["all"]:
-            bin_artifacts[architecture] = (
-                self.playground.create_upload_artifacts(
-                    bin_architecture=architecture, source=False
-                )
-            )
 
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
-                source_artifact=src_artifacts.upload.id,
+                source_artifact=artifacts.upload.id,
                 binary_artifacts=LookupMultiple.parse_obj(
-                    [
-                        upload_artifacts.upload.id
-                        for upload_artifacts in bin_artifacts.values()
-                    ]
+                    [artifacts.upload.id]
                 ),
                 architectures=architectures,
                 vendor="debian",
@@ -1035,15 +1030,12 @@ class LintianWorkflowTests(
                 self.assertEqual(
                     child.task_data["input"],
                     {
-                        "source_artifact": (
-                            f"{src_artifacts.source.id}@artifacts"
-                        ),
+                        "source_artifact": (f"{artifacts.source.id}@artifacts"),
                         "binary_artifacts": sorted(
                             f"{artifact.id}@artifacts"
-                            for artifact in (
-                                bin_artifacts[architecture].upload,
-                                bin_artifacts["all"].upload,
-                            )
+                            for artifact in artifacts.binaries
+                            if artifact.data["deb_fields"]["Architecture"]
+                            in (architecture, "all")
                         ),
                     },
                 )

@@ -203,7 +203,7 @@ class ArtifactPlaygroundTest(TestCase):
         """Check building a source+binary upload."""
         workdir = self.create_temporary_directory()
         upload = ArtifactPlayground.create_upload(
-            workdir, binary=True, binaries=["hello"]
+            workdir, binary=True, binaries=[("hello", "all")]
         )
         self.assertUpload(
             upload,

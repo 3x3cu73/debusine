@@ -32,7 +32,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
-    get_architecture,
+    get_architectures,
     get_binary_package_name,
     get_binary_package_version,
 )
@@ -114,7 +114,9 @@ class AssembleSignedSource(
         assert isinstance(template.data, DebianBinaryPackage)
         package_name = get_binary_package_name(template.data)
         package_version = get_binary_package_version(template.data)
-        package_architecture = get_architecture(template.data)
+        architectures = get_architectures(template.data)
+        assert len(architectures) == 1
+        package_architectures = architectures.pop()
 
         return AssembleSignedSourceDynamicData(
             environment_id=self.get_environment(
@@ -128,7 +130,7 @@ class AssembleSignedSource(
             ).get_ids(),
             subject=package_name,
             parameter_summary=f"{package_name}_{package_version} "
-            f"({package_architecture})",
+            f"({package_architectures})",
         )
 
     def get_input_artifacts_ids(self) -> list[int]:

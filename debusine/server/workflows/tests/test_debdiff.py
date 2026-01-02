@@ -279,14 +279,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def archs_for_binaries(self, binaries: list[LookupSingle]) -> set[str]:
         archs = set()
         for lookup in binaries:
-            archs.add(
-                workflow_utils.lookup_result_architecture(
-                    lookup_single(
-                        lookup,
-                        self.workspace,
-                        user=self.playground.get_default_user(),
-                        expect_type=LookupChildType.ARTIFACT,
-                    )
+            archs |= workflow_utils.lookup_result_architectures(
+                lookup_single(
+                    lookup,
+                    self.workspace,
+                    user=self.playground.get_default_user(),
+                    expect_type=LookupChildType.ARTIFACT,
                 )
             )
 
@@ -491,8 +489,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     @preserve_task_registry()
     def test_populate_binary_artifacts_upload(self) -> None:
         upload_artifacts = self.playground.create_upload_artifacts(
-            binaries=["hello", "bye"],
-            bin_architecture="amd64",
+            binaries=[("hello", "amd64"), ("bye", "amd64")],
         )
 
         work_request = self.create_debdiff_workflow(
@@ -981,8 +978,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def test_package_arch_pairs_artifact_upload(self) -> None:
         # Introspects the relations
         upload_artifacts = self.playground.create_upload_artifacts(
-            binaries=["bye", "hello"],
-            bin_architecture="all",
+            binaries=[("bye", "all"), ("hello", "all")],
         )
 
         lookup_result = lookup_single(

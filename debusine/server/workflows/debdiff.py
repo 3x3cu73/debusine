@@ -38,7 +38,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.workflow_utils import (
-    lookup_result_architecture,
+    lookup_result_architectures,
     lookup_result_binary_package_name,
 )
 from debusine.tasks.models import (
@@ -317,7 +317,9 @@ class DebDiffWorkflow(
         ] = defaultdict(list)
 
         for lookup_result in original_binary_results:
-            arch = Architecture(lookup_result_architecture(lookup_result))
+            architectures = lookup_result_architectures(lookup_result)
+            assert len(architectures) == 1
+            arch = Architecture(architectures.pop())
             pkg_name = PackageName(
                 lookup_result_binary_package_name(lookup_result)
             )
@@ -374,9 +376,9 @@ class DebDiffWorkflow(
 
         match lookup_result.artifact.category:
             case ArtifactCategory.BINARY_PACKAGE:
-                architecture = Architecture(
-                    lookup_result_architecture(lookup_result)
-                )
+                architectures = lookup_result_architectures(lookup_result)
+                assert len(architectures) == 1
+                architecture = Architecture(architectures.pop())
                 pkg_name = PackageName(
                     lookup_result_binary_package_name(lookup_result)
                 )

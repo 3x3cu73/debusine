@@ -20,7 +20,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianPackageBuildLog,
-    get_architecture,
+    get_architectures,
     get_source_package_name,
     get_source_package_version,
 )
@@ -72,7 +72,7 @@ class Blhc(
         assert isinstance(input_artifact.data, DebianPackageBuildLog)
         package_name = get_source_package_name(input_artifact.data)
         package_version = get_source_package_version(input_artifact.data)
-        architecture = get_architecture(input_artifact.data)
+        architectures = " ".join(sorted(get_architectures(input_artifact.data)))
 
         return BlhcDynamicData(
             environment_id=self.get_environment(
@@ -88,7 +88,7 @@ class Blhc(
             ),
             subject=package_name,
             parameter_summary=f"{package_name}_{package_version} "
-            f"({architecture})",
+            f"({architectures})",
         )
 
     def get_input_artifacts_ids(self) -> list[int]:

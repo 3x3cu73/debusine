@@ -101,7 +101,7 @@ class PiupartsWorkflow(
         # group arch-all + arch-any
         arch_subset_binary_artifacts = (
             workflow_utils.filter_artifact_lookup_by_arch(
-                self, self.data.binary_artifacts, (architecture, "all")
+                self, self.data.binary_artifacts, {architecture, "all"}
             )
         )
 
@@ -215,7 +215,7 @@ class PiupartsWorkflow(
         # piuparts will be run on the intersection of the provided
         # list of architectures (if any) and the architectures
         # provided in binary_artifacts
-        architectures = workflow_utils.get_architectures(
+        architectures = workflow_utils.get_lookup_architectures(
             self, self.data.binary_artifacts
         )
         #  architectures: if set, only run on any of these architecture names
