@@ -184,7 +184,8 @@ class Debusine:
         self.token: str | None = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
 
-        # TODO: Currently Workers require the use of an unscoped client.
+        # TODO: Currently Workers require the use of an unscoped client for
+        # their websocket connection.
         # Ideally 'scope' will become a constructor parameter, where
         # self.scope can't be None, simplifying/hardening the code.
         self.scope: str | None = scope
@@ -449,8 +450,11 @@ class Debusine:
         # assertion is optimized out then the file upload will fail
         # harmlessly; this just helps with type-checking.
         assert self.token is not None
+        assert self.scope is not None
 
-        file_uploader = FileUploader(self.token, logger=self._logger)
+        file_uploader = FileUploader(
+            self.token, scope=self.scope, logger=self._logger
+        )
 
         for artifact_path, local_path in upload_files.items():
             if not local_path.is_absolute():

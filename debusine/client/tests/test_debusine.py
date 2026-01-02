@@ -281,11 +281,12 @@ class DebusineTests(TestCase):
         self.api_url = "https://debusine.debian.org/api"
 
         self.token = "token"
+        self.scope = "scope"
         self.logger = mock.create_autospec(spec=logging.Logger)
         # Add a trailing slash to the API URL to ensure that all parts of
         # the client strip it correctly.
         self.debusine = Debusine(
-            self.api_url + "/", self.token, logger=self.logger
+            self.api_url + "/", self.token, scope=self.scope, logger=self.logger
         )
 
     def test_webui_url(self) -> None:
