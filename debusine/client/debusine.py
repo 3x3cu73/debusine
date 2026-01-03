@@ -604,7 +604,7 @@ class Debusine:
           False to uncompress it
         """
         artifact = self._debusine_http_client.get(
-            f"/artifact/{artifact_id}",
+            f"/artifact/{artifact_id}/",
             ArtifactResponse,
         )
 
@@ -700,7 +700,7 @@ class Debusine:
             artifact = artifact_id
         else:
             artifact = self._debusine_http_client.get(
-                f"/artifact/{artifact_id}",
+                f"/artifact/{artifact_id}/",
                 ArtifactResponse,
             )
 

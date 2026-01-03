@@ -1017,7 +1017,7 @@ class DebusineTests(TestCase):
         }
 
         # Set endpoint to download artifact's information
-        url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
+        url_artifact_information = f"{self.api_url}/1.0/artifact/{artifact_id}/"
         artifact_response = create_artifact_response(
             id=artifact_id,
             download_tar_gz_url=url_download_artifact,
@@ -1247,7 +1247,7 @@ class DebusineTests(TestCase):
         )
 
         # Set endpoint to download artifact's information
-        url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
+        url_artifact_information = f"{self.api_url}/1.0/artifact/{artifact_id}/"
         artifact_response = create_artifact_response(
             id=artifact_id,
             files=FilesResponseType(
