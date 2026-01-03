@@ -76,11 +76,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         super().setUp()
         self.configure_task()
 
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        self.task.workspace_name = "testing"
-        self.task.work_request_id = 170
-
     def tearDown(self) -> None:
         """Delete debug log files directory if it exists."""
         if self.task._debug_log_files_directory:
@@ -95,6 +90,11 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
+
+        # self.task.workspace_name and self.task.work_request_id are set by
+        # the Worker.
+        self.task.workspace_name = "testing"
+        self.task.work_request_id = 170
 
         self.task_db = FakeTaskDatabase(
             single_lookups={

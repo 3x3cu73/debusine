@@ -885,12 +885,12 @@ class BaseExternalTaskTests(TestCase):
         directory = self.create_temporary_directory()
 
         artifact_id = 5
-        artifact_workspace = "test"
 
         self.task.work_request_id = 1
+        self.task.workspace_name = "test"
         self.task.debusine = mock.create_autospec(spec=Debusine)
         artifact_response = create_artifact_response(
-            workspace=artifact_workspace,
+            workspace=self.task.workspace_name,
             id=5,
             category=ArtifactCategory.TEST,
             created_at=dt.datetime.now(),

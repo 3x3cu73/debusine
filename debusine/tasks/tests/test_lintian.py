@@ -1492,6 +1492,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
         self.configure_task(override={"input": input_override})
         self.task.work_request_id = 147
+        self.task.workspace_name = "testing"
         self.task.dynamic_data = dynamic_data
         debusine_mock = self.mock_debusine()
         destination = self.create_temporary_directory()

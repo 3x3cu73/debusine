@@ -92,6 +92,10 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         super().configure_task(task_data, override, remove)
 
+        # Set by the worker:
+        self.task.work_request_id = 5
+        self.task.workspace_name = "testing"
+
         self.task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
@@ -253,7 +257,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         self.configure_task(override={"environment": 42})
-        self.task.work_request_id = 5
         self.task.dynamic_data = SbuildDynamicData(
             environment_id=42, input_source_artifact_id=source_artifact.id
         )
@@ -295,7 +298,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.work_request_id = 5
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=source_artifact.id
         )
@@ -343,7 +345,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.work_request_id = 5
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=source_artifact.id
         )
@@ -383,7 +384,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.work_request_id = 5
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=source_artifact.id,
             input_extra_binary_artifacts_ids=[
@@ -452,7 +452,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.work_request_id = 5
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=source_artifact.id,
             input_extra_binary_artifacts_ids=[source_artifact.id],
@@ -960,7 +959,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             task_data=self.configuration("amd64", ["any"]),
             override={"backend": BackendType.UNSHARE, "environment": 42},
         )
-        self.task.work_request_id = 5
         self.patch_sbuild_debusine()
 
         self.run_execute(["true"])
@@ -1463,19 +1461,19 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                         architecture=self.task._host_architecture,
                     ),
                     workspace=self.task.workspace_name,
-                    work_request=None,
+                    work_request=self.task.work_request_id,
                 ),
                 call(
                     Upload.create(
                         changes_file=changes_file, exclude_files=set()
                     ),
                     workspace=self.task.workspace_name,
-                    work_request=None,
+                    work_request=self.task.work_request_id,
                 ),
                 call(
                     SigningInputArtifact.create([changes_file], temp_directory),
                     workspace=self.task.workspace_name,
-                    work_request=None,
+                    work_request=self.task.work_request_id,
                 ),
             ]
         )
@@ -1490,8 +1488,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
         dsc = self.write_dsc_example_file(self.task._dsc_file)
         (log_file := temp_directory / "log.build").write_text("log file")
-
-        self.task.work_request_id = 5
 
         self.task.upload_artifacts(temp_directory, execution_success=False)
 
@@ -1916,17 +1912,17 @@ broken-packages: 4
                     architecture=architecture,
                 ),
                 workspace=self.task.workspace_name,
-                work_request=None,
+                work_request=self.task.work_request_id,
             ),
             call(
                 Upload.create(changes_file=changes_file, exclude_files=set()),
                 workspace=self.task.workspace_name,
-                work_request=None,
+                work_request=self.task.work_request_id,
             ),
             call(
                 SigningInputArtifact.create([changes_file], build_directory),
                 workspace=self.task.workspace_name,
-                work_request=None,
+                work_request=self.task.work_request_id,
             ),
         ]
 
@@ -2090,7 +2086,6 @@ broken-packages: 4
         self.write_dsc_example_file(self.task._dsc_file)
         self.write_deb_file(build_directory / "hello_1.0_amd64.deb")
         debusine_mock = self.patch_sbuild_debusine()
-        self.task.work_request_id = 8
 
         self.task.upload_artifacts(build_directory, execution_success=True)
 
@@ -2134,8 +2129,6 @@ broken-packages: 4
         # Add .changes file: Upload is uploaded
         changes_file = temp_directory / "python-network.changes"
         self.write_changes_file(changes_file, [file1, file2])
-
-        self.task.work_request_id = 8
 
         self.task.upload_artifacts(temp_directory, execution_success=True)
 
