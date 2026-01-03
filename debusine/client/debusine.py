@@ -594,6 +594,7 @@ class Debusine:
         destination: Path,
         *,
         tarball: bool = False,
+        workspace: str | None = None,
     ) -> ArtifactResponse:
         """
         Download artifact_id into destination directory.
@@ -603,7 +604,7 @@ class Debusine:
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it
         """
-        artifact = self.artifact_get(artifact_id)
+        artifact = self.artifact_get(artifact_id, workspace=workspace)
 
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
@@ -683,6 +684,7 @@ class Debusine:
         artifact_id: int | ArtifactResponse,
         path_in_artifact: str,
         destination: Path,
+        workspace: str | None = None,
     ) -> ArtifactResponse:
         """
         Download a single file from artifact into destination directory.
@@ -696,7 +698,7 @@ class Debusine:
         if isinstance(artifact_id, ArtifactResponse):
             artifact = artifact_id
         else:
-            artifact = self.artifact_get(artifact_id)
+            artifact = self.artifact_get(artifact_id, workspace=workspace)
 
         if path_in_artifact not in artifact.files:
             raise ValueError(
