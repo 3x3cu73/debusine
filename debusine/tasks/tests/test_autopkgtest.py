@@ -1098,10 +1098,24 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         self.task.fetch_input(destination)
 
-        calls = [call(data_input.source_artifact, destination, tarball=False)]
+        calls = [
+            call(
+                data_input.source_artifact,
+                destination,
+                tarball=False,
+                workspace="testing",
+            )
+        ]
 
         for binary_artifact_id in data_input.binary_artifacts:
-            calls.append(call(binary_artifact_id, destination, tarball=False))
+            calls.append(
+                call(
+                    binary_artifact_id,
+                    destination,
+                    tarball=False,
+                    workspace="testing",
+                )
+            )
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 
@@ -1125,7 +1139,14 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         calls = []
         for context_artifact_id in data_input.context_artifacts:
-            calls.append(call(context_artifact_id, destination, tarball=False))
+            calls.append(
+                call(
+                    context_artifact_id,
+                    destination,
+                    tarball=False,
+                    workspace="testing",
+                )
+            )
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 

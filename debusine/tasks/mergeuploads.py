@@ -115,7 +115,9 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         assert self.dynamic_data
 
         for upload_id in self.dynamic_data.input_uploads_ids:
-            artifact = self.debusine.artifact_get(upload_id)
+            artifact = self.debusine.artifact_get(
+                upload_id, workspace=self.workspace_name
+            )
             if artifact.category != ArtifactCategory.UPLOAD:
                 self.append_to_log_file(
                     "fetch_input.log",

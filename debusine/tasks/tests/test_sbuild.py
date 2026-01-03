@@ -393,7 +393,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         )
         debusine_mock = self.mock_debusine()
 
-        def artifact_get(artifact_id: int) -> ArtifactResponse:
+        def artifact_get(
+            artifact_id: int, workspace: str  # noqa: U100
+        ) -> ArtifactResponse:
             """Fake for debusine client artifact_get."""
             if artifact_id == source_artifact.id:
                 return source_artifact

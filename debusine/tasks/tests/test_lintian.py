@@ -1502,7 +1502,11 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         expected_artifact_id_to_filenames = {}
 
         for artifact_id in expected_artifact_ids:
-            expected_calls.append(call(artifact_id, destination, tarball=False))
+            expected_calls.append(
+                call(
+                    artifact_id, destination, tarball=False, workspace="testing"
+                )
+            )
 
             file_in_artifact = self.create_temporary_file()
             file_model = FileResponse(

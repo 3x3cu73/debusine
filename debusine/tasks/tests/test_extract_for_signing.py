@@ -878,7 +878,10 @@ class ExtractForSigningTests(
         output_path = self.create_temporary_directory()
 
         def download_artifact(
-            artifact_id: int, destination: Path, tarball: bool = False
+            artifact_id: int,
+            destination: Path,
+            tarball: bool = False,
+            workspace: str | None = None,  # noqa: U100
         ) -> ArtifactResponse:
             assert not tarball
             for file_name in artifacts[artifact_id].files:

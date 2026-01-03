@@ -101,7 +101,9 @@ class MakeSourcePackageUpload(
         assert self.dynamic_data
 
         source_artifact_id = self.dynamic_data.input_source_artifact_id
-        artifact = self.debusine.artifact_get(source_artifact_id)
+        artifact = self.debusine.artifact_get(
+            source_artifact_id, workspace=self.workspace_name
+        )
         if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
             self.append_to_log_file(
                 "fetch_input.log",

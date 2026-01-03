@@ -392,7 +392,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         self.assertEqual(task._key, key)
         debusine_mock.download_artifact.assert_called_once_with(
-            signing_input_id, destination, tarball=mock.ANY
+            signing_input_id,
+            destination,
+            tarball=mock.ANY,
+            workspace=task.workspace_name,
         )
 
     def test_fetch_input_mismatched_purpose(self) -> None:
@@ -438,7 +441,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             f"Signing key openpgp:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
-            signing_input_id, destination, tarball=mock.ANY
+            signing_input_id,
+            destination,
+            tarball=mock.ANY,
+            workspace=task.workspace_name,
         )
 
     def test_fetch_input_missing_key(self) -> None:
@@ -478,7 +484,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             f"Signing key uefi:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
-            signing_input_id, destination, tarball=mock.ANY
+            signing_input_id,
+            destination,
+            tarball=mock.ANY,
+            workspace=task.workspace_name,
         )
 
     def test_fetch_input_multiple_unsigned_ids(self) -> None:

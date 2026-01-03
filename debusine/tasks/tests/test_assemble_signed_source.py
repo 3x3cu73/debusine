@@ -375,7 +375,9 @@ class AssembleSignedSourceTests(
                 ]
             )
 
-        def artifact_get(artifact_id: int) -> ArtifactResponse:
+        def artifact_get(
+            artifact_id: int, workspace: str  # noqa: U100
+        ) -> ArtifactResponse:
             return create_artifact_response(
                 id=6, category=artifact_categories[artifact_id]
             )
@@ -1104,7 +1106,10 @@ class AssembleSignedSourceTests(
         signed_tarball_path = directory / "hello-signed_1.0+1.tar.xz"
 
         def download_artifact(
-            artifact_id: int, destination: Path, tarball: bool = False
+            artifact_id: int,
+            destination: Path,
+            tarball: bool = False,
+            workspace: str | None = None,  # noqa: U100
         ) -> ArtifactResponse:
             assert not tarball
             for file_name in artifacts[artifact_id].files:
@@ -1126,7 +1131,9 @@ class AssembleSignedSourceTests(
                 ]
             )
 
-        def artifact_get(artifact_id: int) -> ArtifactResponse:
+        def artifact_get(
+            artifact_id: int, workspace: str  # noqa: U100
+        ) -> ArtifactResponse:
             return create_artifact_response(
                 id=6, category=artifact_categories[artifact_id]
             )
