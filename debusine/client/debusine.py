@@ -603,10 +603,7 @@ class Debusine:
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it
         """
-        artifact = self._debusine_http_client.get(
-            f"/artifact/{artifact_id}/",
-            ArtifactResponse,
-        )
+        artifact = self.artifact_get(artifact_id)
 
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
@@ -699,10 +696,7 @@ class Debusine:
         if isinstance(artifact_id, ArtifactResponse):
             artifact = artifact_id
         else:
-            artifact = self._debusine_http_client.get(
-                f"/artifact/{artifact_id}/",
-                ArtifactResponse,
-            )
+            artifact = self.artifact_get(artifact_id)
 
         if path_in_artifact not in artifact.files:
             raise ValueError(
