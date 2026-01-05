@@ -1,0 +1,1 @@
+Return HTTP 403 in the case of an OpenID Connect validation error, rather than logging an uncaught exception.

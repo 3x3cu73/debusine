@@ -451,6 +451,41 @@ class SalsaSignonViews(TestCase):
 
         self.assertEqual(Identity.objects.count(), 0)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="wrong",
+            activated="False",
+        )
+
+    def test_oidc_callback_validation_error(self) -> None:
+        ident = self._make_identity(
+            subject="123",
+            last_used=timezone.now() - dt.timedelta(days=1),
+        )
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
+
+        with self.assertLogs("debusine.server.signon") as log:
+            response = self.client.get(cb_url)
+        self.assertEqual(response.status_code, 403)
+
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer=ident.issuer,
+            activated="False",
+        )
+        self.assertEqual(
+            log.output,
+            [
+                f"INFO:debusine.server.signon:OIDC validation for provider "
+                f"'{ident.issuer}' failed: "
+                f"Request state mismatch: expected state not found in session"
+            ],
+        )
 
     def test_oidc_callback_map_identity_to_user_failed(self) -> None:
         """Test user interaction when activating an identity fails."""
