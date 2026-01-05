@@ -198,7 +198,7 @@ class ArtifactViewTests(TestCase):
             },
             "data": {"key1": "value1"},
         }
-        self.assertEqual(Artifact.objects.all().count(), 0)
+        self.assertEqual(Artifact.objects.count(), 0)
 
         hostname = "example.com"
 
@@ -237,7 +237,7 @@ class ArtifactViewTests(TestCase):
         )
 
         self.assertEqual(
-            artifact.files.all().count(), len(artifact_serialized["files"])
+            artifact.files.count(), len(artifact_serialized["files"])
         )
 
         file_backend = FileStore.default().get_backend_object()
@@ -1112,7 +1112,7 @@ class UploadFileViewTests(TestCase):
 
     def test_put_wrong_whole_file(self) -> None:
         """Server receive a file without Content-Range. Unexpected hash."""
-        files_in_uploads_before = FileUpload.objects.all().count()
+        files_in_uploads_before = FileUpload.objects.count()
 
         self.assertEqual(FileUpload.objects.count(), 0)
 
@@ -1132,9 +1132,7 @@ class UploadFileViewTests(TestCase):
             status_code=status.HTTP_409_CONFLICT,
         )
 
-        self.assertEqual(
-            files_in_uploads_before, FileUpload.objects.all().count()
-        )
+        self.assertEqual(files_in_uploads_before, FileUpload.objects.count())
         self.file_in_artifact.refresh_from_db()
         self.assertFalse(self.file_in_artifact.complete)
 
@@ -1214,7 +1212,7 @@ class UploadFileViewTests(TestCase):
 
     def test_put_two_parts_file_completed(self) -> None:
         """Server receive a file in two parts."""
-        files_in_uploads_before = FileUpload.objects.all().count()
+        files_in_uploads_before = FileUpload.objects.count()
 
         # Upload first part of the file
         start_range = 0
@@ -1238,23 +1236,20 @@ class UploadFileViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         # Assert that debusine created the file as expected in the database
-        self.assertEqual(self.artifact.files.all().count(), 1)
+        self.assertEqual(self.artifact.files.count(), 1)
 
         self.file_in_artifact.refresh_from_db()
         file = self.file_in_artifact.file
         self.assertEqual(file.hash_digest.hex(), self.file_hash)
-        self.assertEqual(self.artifact.files.all().count(), 1)
+        self.assertEqual(self.artifact.files.count(), 1)
         self.assertEqual(FileInStore.objects.count(), 1)
 
-        self.assertEqual(
-            files_in_uploads_before,
-            FileUpload.objects.all().count(),
-        )
+        self.assertEqual(files_in_uploads_before, FileUpload.objects.count())
         self.assertTrue(self.file_in_artifact.complete)
 
     def test_put_two_parts_file_completed_wrong_hash(self) -> None:
         """Server receive a file in two parts. Hash mismatch with expected."""
-        files_in_uploads_before = FileUpload.objects.all().count()
+        files_in_uploads_before = FileUpload.objects.count()
         self.assertEqual(FileUpload.objects.count(), 0)
 
         # Upload first part of the file
@@ -1286,11 +1281,8 @@ class UploadFileViewTests(TestCase):
         )
 
         # Temporary uploaded data is removed so the client can try again:
-        self.assertEqual(FileUpload.objects.all().count(), 0)
-        self.assertEqual(
-            files_in_uploads_before,
-            FileUpload.objects.all().count(),
-        )
+        self.assertEqual(FileUpload.objects.count(), 0)
+        self.assertEqual(files_in_uploads_before, FileUpload.objects.count())
         self.file_in_artifact.refresh_from_db()
         self.assertFalse(self.file_in_artifact.complete)
 
@@ -1946,9 +1938,7 @@ class ArtifactRelationsViewTests(TestCase):
                 )
 
                 data = self.assertAPIResponseOk(response)
-                self.assertEqual(
-                    len(data), ArtifactRelation.objects.all().count()
-                )
+                self.assertEqual(len(data), ArtifactRelation.objects.count())
 
                 for artifact_relation in data:
                     ArtifactRelation.objects.get(
@@ -1977,7 +1967,7 @@ class ArtifactRelationsViewTests(TestCase):
         )
 
         data = self.assertAPIResponseOk(response)
-        self.assertEqual(len(data), ArtifactRelation.objects.all().count())
+        self.assertEqual(len(data), ArtifactRelation.objects.count())
 
         response = self.get_relations(
             artifact_id=self.artifact.id,
@@ -2029,7 +2019,7 @@ class ArtifactRelationsViewTests(TestCase):
         )
 
         data = self.assertAPIResponseOk(response)
-        self.assertEqual(len(data), ArtifactRelation.objects.all().count())
+        self.assertEqual(len(data), ArtifactRelation.objects.count())
 
     def test_post_400_artifact_id_does_not_exist(self) -> None:
         """Post the relations for a non-existing artifact: return 400."""
@@ -2061,7 +2051,7 @@ class ArtifactRelationsViewTests(TestCase):
 
     def test_post_201_created(self) -> None:
         """Add a new relation for an artifact."""
-        self.assertEqual(self.artifact.relations.all().count(), 0)
+        self.assertEqual(self.artifact.relations.count(), 0)
         relation = {
             "artifact": self.artifact.id,
             "target": self.artifact_target.id,
@@ -2105,7 +2095,7 @@ class ArtifactRelationsViewTests(TestCase):
 
     def test_post_400_invalid_target_id(self) -> None:
         """No relations added to the artifact: invalid target id."""
-        self.assertEqual(self.artifact.relations.all().count(), 0)
+        self.assertEqual(self.artifact.relations.count(), 0)
 
         relation = {
             "artifact": self.artifact.id,
@@ -2284,7 +2274,7 @@ class ArtifactRelationsViewTests(TestCase):
         response = self.delete_relation(artifact_relation.id)
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertEqual(self.artifact.relations.all().count(), 0)
+        self.assertEqual(self.artifact.relations.count(), 0)
 
     def test_delete_honours_scope(self) -> None:
         """Deleting relations looks up the artifact in the current scope."""
@@ -2322,7 +2312,7 @@ class ArtifactRelationsViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertEqual(self.artifact.relations.all().count(), 0)
+        self.assertEqual(self.artifact.relations.count(), 0)
 
     def test_delete_private_workspace_unauthorized(self) -> None:
         """Deleting relations in private workspaces 404s to the unauthorized."""
@@ -2372,4 +2362,4 @@ class ArtifactRelationsViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertEqual(self.artifact.relations.all().count(), 0)
+        self.assertEqual(self.artifact.relations.count(), 0)
