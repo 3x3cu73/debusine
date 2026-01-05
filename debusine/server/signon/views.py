@@ -123,7 +123,11 @@ class OIDCAuthenticationCallbackView(View):
         recompute authentication information with the new information.
         """
         name = self.kwargs["name"]
-        claims, options = self._validate(request)
+        try:
+            claims, options = self._validate(request)
+        except Exception:
+            signon_oidc_callbacks.labels(issuer=name, activated=False).inc()
+            raise
 
         try:
             identity = Identity.objects.get(issuer=name, subject=claims["sub"])

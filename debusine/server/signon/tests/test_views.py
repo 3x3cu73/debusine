@@ -451,6 +451,13 @@ class SalsaSignonViews(TestCase):
 
         self.assertEqual(Identity.objects.count(), 0)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="wrong",
+            activated="False",
+        )
 
     def test_oidc_callback_map_identity_to_user_failed(self) -> None:
         """Test user interaction when activating an identity fails."""
