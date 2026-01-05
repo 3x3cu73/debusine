@@ -208,6 +208,7 @@ class TestConnectWorker(TransactionTestCase):
             )
             assert token is not None
             self.assertEqual(token.worker, worker)
+            self.assertTrue(token.enabled)
             celery_token = get_celery_token()
             assert celery_token is not None
             self.assertEqual(celery_token.token, token)
@@ -244,6 +245,7 @@ class TestConnectWorker(TransactionTestCase):
             )
             assert token is not None
             self.assertEqual(token.worker, worker)
+            self.assertTrue(token.enabled)
             self.assertEqual(token, existing_worker.token)
             celery_token = get_celery_token()
             assert celery_token is not None
@@ -280,6 +282,7 @@ class TestConnectWorker(TransactionTestCase):
             )
             assert token is not None
             self.assertEqual(token.worker, worker)
+            self.assertTrue(token.enabled)
             celery_token = get_celery_token()
             assert celery_token is not None
             self.assertEqual(celery_token.token, token)
@@ -316,6 +319,7 @@ class TestConnectWorker(TransactionTestCase):
             )
             assert token is not None
             self.assertEqual(token.worker, worker)
+            self.assertTrue(token.enabled)
             self.assertEqual(token, existing_worker.token)
             celery_token = get_celery_token()
             assert celery_token is not None

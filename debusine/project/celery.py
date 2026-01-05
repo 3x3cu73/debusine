@@ -156,6 +156,7 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
         if worker.token is None:
             worker.token = _celery_token.token
         worker.save()
+        worker.token.enable()
 
         worker.set_dynamic_metadata(metadata)
         worker.mark_connected()
