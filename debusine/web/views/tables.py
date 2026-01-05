@@ -13,6 +13,7 @@ from typing import Any, TypeVar
 
 from django.db.models import Model, Q, QuerySet
 
+from debusine.artifacts.models import TaskTypes
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -212,13 +213,19 @@ class FilterFailedWorkRequests(FilterToggle):
         if not value:
             return queryset
         assert isinstance(queryset, WorkRequestQuerySet)
+
+        # Since we're comparing id to workflow_root_id (which is much more
+        # efficient than having to compute the ancestor tree on the fly),
+        # this can only be used to filter top-level workflows.
+        assert not queryset.filter(parent__isnull=False).exists()
+
         return queryset.filter(
             id__in=(
-                # mypy doesn't understand that workflow_flattened returns a
-                # queryset annotated with ancestor_id.
-                queryset.workflow_flattened()  # type: ignore[misc]
+                WorkRequest.objects.filter(workflow_root_id__in=queryset)
+                .exclude(task_type=TaskTypes.WORKFLOW)
+                .visible_in_workflow()
                 .filter(result=WorkRequest.Results.FAILURE)
-                .values("ancestor_id")
+                .values("workflow_root_id")
             )
         )
 
