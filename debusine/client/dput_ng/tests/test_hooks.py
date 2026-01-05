@@ -73,6 +73,17 @@ class TestChooseWorkflow(TestCase):
         ):
             choose_workflow(changes, profile)
 
+    def test_wildcard_fallback(self) -> None:
+        changes = Changes(string="Distribution: trixie\n")
+        profile = {
+            "debusine_workflows_by_distribution": {
+                "unstable": "upload-to-unstable",
+                "*": "upload-to-{distribution}",
+            }
+        }
+
+        self.assertEqual(choose_workflow(changes, profile), "upload-to-trixie")
+
 
 class TestCheckWorkflow(TestCase):
     """Test the pre-upload hook to check that we have a workflow."""
@@ -140,6 +151,8 @@ class TestCreateWorkflow(TestCase):
     def test_no_workflow(self) -> None:
         changes = Changes(string="Distribution: unknown\n")
         profile = load_local_profile("debusine.debian.net")
+        # Disable fallback configured in this profile
+        del profile["debusine_workflows_by_distribution"]["*"]
 
         with mock.patch(
             "debusine.client.debusine.Debusine.workflow_create"
@@ -152,8 +165,12 @@ class TestCreateWorkflow(TestCase):
         changes = Changes(string="Distribution: unstable\n")
         profile = load_local_profile("debusine.debian.net")
         profile["debusine_workspace"] = "base"
+        # The value below replaces the @UPLOAD@ special value from
+        # the above profile
         profile["debusine_artifact_ids"] = {"changes": 42}
         profile["debusine_workflow_data"]["enable_piuparts"] = False
+        # We test the @DISTRIBUTION@ special value at the same time
+        profile["debusine_workflow_data"]["codename"] = "@DISTRIBUTION@"
 
         with (
             mock_client_config(
@@ -176,7 +193,11 @@ class TestCreateWorkflow(TestCase):
             CreateWorkflowRequest(
                 template_name="upload-to-unstable",
                 workspace="base",
-                task_data={"source_artifact": 42, "enable_piuparts": False},
+                task_data={
+                    "source_artifact": 42,
+                    "enable_piuparts": False,
+                    "codename": "unstable",
+                },
             )
         )
 

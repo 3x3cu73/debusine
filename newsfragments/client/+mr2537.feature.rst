@@ -1,0 +1,1 @@
+dput-ng plugin: Support a ``@DISTRIBUTION@`` special value in ``workflow_data`` that gets replaced by the name of the target distribution.

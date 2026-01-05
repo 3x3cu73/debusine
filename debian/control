@@ -78,6 +78,7 @@ Build-Depends:
  python3-sphinx-copybutton <!nodoc>,
  python3-sphinx-rtd-theme <!nodoc>,
  python3-tenacity <!nodoc>,
+ python3-unidiff <!nocheck>,
  python3-urllib3 (>= 2.0.0) <!nodoc>,
  python3-uvicorn <!nodoc>,
  python3-yaml <!nodoc>,

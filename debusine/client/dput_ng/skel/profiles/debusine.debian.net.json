@@ -2,14 +2,8 @@
     "allow_unsigned_uploads": true,
     "debusine_scope": "debian",
     "debusine_workflows_by_distribution": {
-        "bullseye-security": "upload-to-bullseye-security",
-        "bookworm": "upload-to-bookworm",
-        "bookworm-security": "upload-to-bookworm-security",
-        "trixie": "upload-to-trixie",
-        "trixie-security": "upload-to-trixie-security",
         "sid": "upload-to-unstable",
-        "unstable": "upload-to-unstable",
-        "experimental": "upload-to-experimental"
+        "*": "upload-to-{distribution}"
     },
     "debusine_workflow_data": {
         "source_artifact": "@UPLOAD@"

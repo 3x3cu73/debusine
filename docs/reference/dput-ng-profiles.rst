@@ -37,19 +37,17 @@ Supported options:
   if ``debusine_workflows_by_distribution`` is set)
 * ``debusine_workflows_by_distribution``: a mapping from target distribution
   names in the ``.changes`` file to workflow template names, as in
-  ``debusine_workflow``; optional if ``debusine_workflow`` is set
+  ``debusine_workflow``; optional if ``debusine_workflow`` is set.
+  The ``*`` entry will be used if the target distribution is not present
+  in the dictionary, and its value will be processed so that
+  ``{distribution}`` is replaced by the distribution name.
 * ``debusine_workflow_data``: run-time parameters to provide to the
-  workflow; the string ``"@UPLOAD@"`` will be replaced with the artifact ID
-  of your upload
+  workflow; the string ``@UPLOAD@`` will be replaced with the artifact ID
+  of your upload and the string ``@DISTRIBUTION@`` will be replaced
+  with the name of the target distribution.
 
 If you are uploading to ``debusine.debian.net``, then these options are set
 to reasonable values by default.  In some cases you may need to override
-``debusine_workspace`` and/or ``debusine_workflow``.
-
-Once `#983160 <https://bugs.debian.org/983160>`__ is fixed, you will be able
-to set these options on the ``dput`` command line.  Until then, you will
-need to create a configuration file such as
-``~/.dput.d/profiles/debusine.debian.net.json`` instead; see the `dput-ng
-configuration file documentation
-<https://dput.readthedocs.io/en/latest/reference/configs.html>`__ for
-details.
+``debusine_workspace`` and/or ``debusine_workflow``, and you can do that
+with ``dput -O debusine_workspace=myworkspace -O
+debusine_workflow=myworkflow``.

@@ -35,11 +35,13 @@ def choose_workflow(changes: Changes, profile: dict[str, Any]) -> str:
         return workflow_name
     distribution = changes["Distribution"]
     try:
-        workflow_template_name = profile["debusine_workflows_by_distribution"][
-            distribution
-        ]
-        assert isinstance(workflow_template_name, str)
-        return workflow_template_name
+        key = distribution
+        if key not in profile["debusine_workflows_by_distribution"]:
+            key = "*"
+        workflow_name = profile["debusine_workflows_by_distribution"][key]
+        assert isinstance(workflow_name, str)
+        workflow_name = workflow_name.format(distribution=distribution)
+        return workflow_name
     except KeyError:
         raise NoWorkflowError(
             f"No debusine workflow is configured for {distribution!r}"
@@ -72,6 +74,8 @@ def create_workflow(
     for key in task_data:
         if task_data[key] == "@UPLOAD@":
             task_data[key] = profile["debusine_artifact_ids"]["changes"]
+        if task_data[key] == "@DISTRIBUTION@":
+            task_data[key] = changes["Distribution"]
     debusine = make_debusine_client(profile)
     workflow = CreateWorkflowRequest(
         template_name=workflow_template_name,
