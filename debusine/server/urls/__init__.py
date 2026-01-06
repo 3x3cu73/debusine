@@ -16,6 +16,7 @@ from debusine.server.views.artifacts import (
     ArtifactRelationsView,
     ArtifactView,
     UploadFileView,
+    WorkspaceArtifactView,
 )
 from debusine.server.views.assets import AssetPermissionCheckView, AssetView
 from debusine.server.views.base import SupersededAPIView, Whoami
@@ -107,6 +108,11 @@ urlpatterns_1_0: list[URLPattern | URLResolver] = [
         "artifact/",
         ArtifactView.as_view(),
         name="artifact-create",
+    ),
+    path(
+        "artifact/<str:workspace>/<int:artifact_id>/",
+        WorkspaceArtifactView.as_view(),
+        name="workspace-artifact",
     ),
     path(
         "artifact/<int:artifact_id>/",

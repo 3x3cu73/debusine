@@ -239,6 +239,7 @@ class ArtifactResponse(ServerObject):
 
     id: int
     url: str
+    scope: str
     workspace: str
     category: str
     created_at: dt.datetime

@@ -37,14 +37,18 @@ class QemuExecutor(ExecutorInterface, backend_name=BackendType.QEMU):
 
     image_category = ExecutorImageCategory.IMAGE
 
-    def __init__(self, debusine_api: Debusine, system_image_id: int):
+    def __init__(
+        self, debusine_api: Debusine, system_image_id: int, workspace: str
+    ):
         """
         Instantiate a QemuExecutor.
 
         :param debusine_api: The object to use the debusine client API.
         :param system_image_id: An artifact ID pointing to the system image.
         """
-        self._image_cache = ImageCache(debusine_api, self.image_category)
+        self._image_cache = ImageCache(
+            debusine_api, self.image_category, workspace=workspace
+        )
         self.system_image = self._image_cache.image_artifact(system_image_id)
 
     @classmethod

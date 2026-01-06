@@ -167,7 +167,9 @@ class AssembleSignedSource(
 
         for relation in self.debusine.relation_list(artifact_id=artifact_id):
             if relation.type == relation_type:
-                artifact = self.debusine.artifact_get(relation.target)
+                artifact = self.debusine.artifact_get(
+                    relation.target, workspace=self.workspace_name
+                )
                 if artifact.category == target_category:
                     yield relation.target
 

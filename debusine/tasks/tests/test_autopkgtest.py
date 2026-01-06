@@ -76,11 +76,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         super().setUp()
         self.configure_task()
 
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        self.task.workspace_name = "testing"
-        self.task.work_request_id = 170
-
     def tearDown(self) -> None:
         """Delete debug log files directory if it exists."""
         if self.task._debug_log_files_directory:
@@ -95,6 +90,11 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
+
+        # self.task.workspace_name and self.task.work_request_id are set by
+        # the Worker.
+        self.task.workspace_name = "testing"
+        self.task.work_request_id = 170
 
         self.task_db = FakeTaskDatabase(
             single_lookups={
@@ -1098,10 +1098,24 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         self.task.fetch_input(destination)
 
-        calls = [call(data_input.source_artifact, destination, tarball=False)]
+        calls = [
+            call(
+                data_input.source_artifact,
+                destination,
+                tarball=False,
+                workspace="testing",
+            )
+        ]
 
         for binary_artifact_id in data_input.binary_artifacts:
-            calls.append(call(binary_artifact_id, destination, tarball=False))
+            calls.append(
+                call(
+                    binary_artifact_id,
+                    destination,
+                    tarball=False,
+                    workspace="testing",
+                )
+            )
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 
@@ -1125,7 +1139,14 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         calls = []
         for context_artifact_id in data_input.context_artifacts:
-            calls.append(call(context_artifact_id, destination, tarball=False))
+            calls.append(
+                call(
+                    context_artifact_id,
+                    destination,
+                    tarball=False,
+                    workspace="testing",
+                )
+            )
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 

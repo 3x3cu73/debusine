@@ -39,7 +39,9 @@ class ImageCacheTest(ExternalTaskHelperMixin[Noop], TestCase):
         super().setUp()
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = ImageCache(
-            self.debusine_api, ExecutorImageCategory.TARBALL
+            self.debusine_api,
+            ExecutorImageCategory.TARBALL,
+            workspace="workspace",
         )
         self.artifact = self.fake_system_tarball_artifact()
         self.debusine_api.artifact_get.return_value = self.artifact
@@ -79,7 +81,9 @@ class ImageCacheMetadataTests(ImageCacheTest):
         """Test that image_metadata fetches the Artifact."""
         self.assertEqual(self.image_cache.image_artifact(42), self.artifact)
 
-        self.debusine_api.artifact_get.assert_called_once_with(42)
+        self.debusine_api.artifact_get.assert_called_once_with(
+            42, workspace="workspace"
+        )
 
     def test_image_artifact_incorrect_category(self) -> None:
         """Test that image_artifact rejects the wrong kind of artifact."""
@@ -181,6 +185,7 @@ class ImageCacheTests(ImageCacheTest):
             artifact_id: int,  # noqa: U100
             path_in_artifact: str,  # noqa: U100
             destination: Path,
+            workspace: str,  # noqa: U100
         ) -> None:
             destination.write_bytes(b"downloaded!")
 
@@ -193,7 +198,10 @@ class ImageCacheTests(ImageCacheTest):
 
         temp_path = self.cache_path / ".download.tmp.filename.tar"
         self.debusine_api.download_artifact_file.assert_called_with(
-            42, path_in_artifact="filename.tar", destination=temp_path
+            42,
+            path_in_artifact="filename.tar",
+            destination=temp_path,
+            workspace="workspace",
         )
 
         self.assertTrue(destination.exists())

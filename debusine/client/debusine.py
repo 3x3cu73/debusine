@@ -393,16 +393,19 @@ class Debusine:
             expected_statuses=[requests.codes.created],
         )
 
-    def artifact_get(self, artifact_id: int) -> ArtifactResponse:
+    def artifact_get(
+        self, artifact_id: int, workspace: str | None = None
+    ) -> ArtifactResponse:
         """
         Get artifact information.
 
         Use download_artifact() to download the artifact.
         """
-        return self._debusine_http_client.get(
-            f"/artifact/{artifact_id}/",
-            ArtifactResponse,
-        )
+        if workspace:
+            path = f"/artifact/{workspace}/{artifact_id}/"
+        else:
+            path = f"/artifact/{artifact_id}/"
+        return self._debusine_http_client.get(path, ArtifactResponse)
 
     def artifact_create(
         self,
@@ -591,6 +594,7 @@ class Debusine:
         destination: Path,
         *,
         tarball: bool = False,
+        workspace: str | None = None,
     ) -> ArtifactResponse:
         """
         Download artifact_id into destination directory.
@@ -600,10 +604,7 @@ class Debusine:
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it
         """
-        artifact = self._debusine_http_client.get(
-            f"/artifact/{artifact_id}",
-            ArtifactResponse,
-        )
+        artifact = self.artifact_get(artifact_id, workspace=workspace)
 
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
@@ -683,6 +684,7 @@ class Debusine:
         artifact_id: int | ArtifactResponse,
         path_in_artifact: str,
         destination: Path,
+        workspace: str | None = None,
     ) -> ArtifactResponse:
         """
         Download a single file from artifact into destination directory.
@@ -696,10 +698,7 @@ class Debusine:
         if isinstance(artifact_id, ArtifactResponse):
             artifact = artifact_id
         else:
-            artifact = self._debusine_http_client.get(
-                f"/artifact/{artifact_id}",
-                ArtifactResponse,
-            )
+            artifact = self.artifact_get(artifact_id, workspace=workspace)
 
         if path_in_artifact not in artifact.files:
             raise ValueError(
