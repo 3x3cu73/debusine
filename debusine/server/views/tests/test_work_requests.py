@@ -97,9 +97,9 @@ class WorkRequestTestCase(TestCase):
             return date_time_to_isoformat_rest_framework(ts)
 
         artifact_ids = list(
-            work_request.artifact_set.all()
-            .order_by("id")
-            .values_list("id", flat=True)
+            work_request.artifact_set.order_by("id").values_list(
+                "id", flat=True
+            )
         )
 
         with urlconf_scope(work_request.workspace.scope.name):
@@ -228,9 +228,9 @@ class WorkRequestTestCase(TestCase):
                     'status': work_request.status,
                     'result': work_request.result,
                     'artifacts': list(
-                        work_request.artifact_set.all()
-                        .order_by("id")
-                        .values_list("id", flat=True)
+                        work_request.artifact_set.order_by("id").values_list(
+                            "id", flat=True
+                        )
                     ),
                     'scope': work_request.workspace.scope.name,
                     'workspace': work_request.workspace.name,
