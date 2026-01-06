@@ -1,0 +1,1 @@
+Activate ``ManifestStaticFilesStorage`` to avoid UI glitches after upgrades.
