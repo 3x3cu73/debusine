@@ -9,7 +9,6 @@
     {% if paginator %}
         <div class="flex-grow-1" id="workflow-list-table-rows">
             {% for workflow in paginator.page_obj %}
-                {% ui workflow as w %}
                 <div class="p-2 border-bottom">
                     <div class="d-flex justify-content-between">
                         <div class="flex-grow-1">
@@ -20,16 +19,18 @@
                             {% include "web/_work_request-result-small.html" with result=workflow.result only %}
                         </div>
                         <div>
-                            {% spaceless %}
-                                {% include "web/_badge-count.html" with title="Work requests completed successfully" bg_class="success" count=w.workflow_work_requests_success only %}
-                                <!-- -->-<!-- -->
-                                {% include "web/_badge-count.html" with title="Work requests terminated with a failure" bg_class="danger" count=w.workflow_work_requests_failure only %}
-                            {% endspaceless %}
-                            {% spaceless %}
-                                {% include "web/_badge-count.html" with title="Pending work requests" bg_class="secondary" count=w.workflow_work_requests_pending only %}
-                                <!-- -->-<!-- -->
-                                {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=w.workflow_work_requests_blocked only %}
-                            {% endspaceless %}
+                            {% with work_request_result_count=work_request_result_counts|lookup:workflow.id %}
+                                {% spaceless %}
+                                    {% include "web/_badge-count.html" with title="Work requests completed successfully" bg_class="success" count=work_request_result_count.SUCCESS only %}
+                                    <!-- -->-<!-- -->
+                                    {% include "web/_badge-count.html" with title="Work requests terminated with a failure" bg_class="danger" count=work_request_result_count.FAILURE only %}
+                                {% endspaceless %}
+                                {% spaceless %}
+                                    {% include "web/_badge-count.html" with title="Pending work requests" bg_class="secondary" count=work_request_result_count.PENDING only %}
+                                    <!-- -->-<!-- -->
+                                    {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=work_request_result_count.BLOCKED only %}
+                                {% endspaceless %}
+                            {% endwith %}
                         </div>
                     </div>
                     <div class="d-flex justify-content-between">

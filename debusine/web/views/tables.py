@@ -9,6 +9,7 @@
 
 """debusine list view paginators."""
 
+from collections import defaultdict
 from typing import Any, TypeVar
 
 from django.db.models import Model, Q, QuerySet
@@ -34,6 +35,7 @@ from debusine.web.views.table import (
     FilterToggle,
     NumberColumn,
     Ordering,
+    Paginator,
     StringColumn,
     Table,
 )
@@ -230,6 +232,33 @@ class FilterFailedWorkRequests(FilterToggle):
         )
 
 
+class WorkflowPaginator(Paginator[WorkRequest]):
+    """Paginator for workflow WorkRequests."""
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Return context data for this paginator."""
+        ctx = super().get_context_data()
+
+        object_list = self.page_obj.object_list
+        assert isinstance(object_list, WorkRequestQuerySet)
+        workflows_flattened: dict[int, list[WorkRequest]] = defaultdict(list)
+        work_request_result_counts: dict[
+            int, dict[WorkRequest.Results, int]
+        ] = defaultdict(lambda: defaultdict(int))
+        if object_list.exists():
+            for work_request in object_list.workflow_flattened():
+                workflows_flattened[work_request.ancestor_id].append(
+                    work_request
+                )
+                work_request_result_counts[work_request.ancestor_id][
+                    work_request.result
+                ] += 1
+        ctx["workflows_flattened"] = workflows_flattened
+        ctx["work_request_result_counts"] = work_request_result_counts
+
+        return ctx
+
+
 class WorkflowTable(Table[WorkRequest]):
     """Table set up for workflow WorkRequests."""
 
@@ -283,6 +312,21 @@ class WorkflowTable(Table[WorkRequest]):
             self.filters["started_by"].add_option(
                 user.username, user.get_full_name(), query=Q(created_by=user)
             )
+
+    def get_paginator(
+        self,
+        per_page: int,
+        *,
+        orphans: int = 0,
+        allow_empty_first_page: bool = True,
+    ) -> WorkflowPaginator:
+        """Return the Paginator for this table."""
+        return WorkflowPaginator(
+            self,
+            per_page=per_page,
+            orphans=orphans,
+            allow_empty_first_page=allow_empty_first_page,
+        )
 
 
 class CollectionItemTable(Table[CollectionItem]):
