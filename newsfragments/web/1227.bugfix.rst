@@ -1,6 +1,0 @@
-Text files: fix text layout.
-
-Text and log files: selecting file contents no longer selects line numbers.
-
-Log files: clicking an entry in the table of contents opens the section
-and highlights its name.

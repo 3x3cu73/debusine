@@ -1,1 +1,0 @@
-:task:`GenerateSuiteIndexes`: Generate the correct pool paths for binary packages named ``lib*`` in source packages without a ``lib`` prefix.

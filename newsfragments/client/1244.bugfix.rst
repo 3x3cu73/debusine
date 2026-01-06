@@ -1,1 +1,0 @@
-Allow the client to upload artifacts to a non-default scope.
