@@ -74,45 +74,6 @@ class WorkRequestUI(UI[WorkRequest]):
         return place
 
     @cached_property
-    def workflow_flattened(self) -> list[WorkRequest]:
-        """Cached version of WorkRequest.objects.workflow_flattened."""
-        return list(
-            WorkRequest.objects.filter(id=self.instance.id).workflow_flattened()
-        )
-
-    @cached_property
-    def workflow_work_requests_success(self) -> int:
-        """Return number of successful work requests."""
-        return sum(
-            child.result == WorkRequest.Results.SUCCESS
-            for child in self.workflow_flattened
-        )
-
-    @cached_property
-    def workflow_work_requests_failure(self) -> int:
-        """Return number of failed work requests."""
-        return sum(
-            child.result == WorkRequest.Results.FAILURE
-            for child in self.workflow_flattened
-        )
-
-    @cached_property
-    def workflow_work_requests_pending(self) -> int:
-        """Return number of pending work requests."""
-        return sum(
-            child.status == WorkRequest.Statuses.PENDING
-            for child in self.workflow_flattened
-        )
-
-    @cached_property
-    def workflow_work_requests_blocked(self) -> int:
-        """Return number of blocked work requests."""
-        return sum(
-            child.status == WorkRequest.Statuses.BLOCKED
-            for child in self.workflow_flattened
-        )
-
-    @cached_property
     def workflow_children(self) -> dict[int, list[WorkRequest]]:
         """Mapping from work request IDs to their children in this workflow."""
         children: defaultdict[int, list[WorkRequest]] = defaultdict(list)

@@ -10,7 +10,7 @@
 """Pagination support widgets."""
 
 from functools import cached_property
-from typing import Generic, TYPE_CHECKING, TypeVar
+from typing import Any, Generic, TYPE_CHECKING, TypeVar
 
 from django.core import paginator as django_paginator
 from django.core.exceptions import ImproperlyConfigured
@@ -153,6 +153,10 @@ class Paginator(Widget, PaginatorBase[M], Generic[M]):
         """Return a standard <tfoot> widget."""
         return TableFoot(self)
 
+    def get_context_data(self) -> dict[str, Any]:
+        """Return additional context data to use when rendering."""
+        return {"paginator": self, "table": self.table}
+
     def render(self, context: Context) -> str:
         """Render as a widget if template_name is set."""
         if self.table.template_name is None:
@@ -164,5 +168,5 @@ class Paginator(Widget, PaginatorBase[M], Generic[M]):
         template = context.template.engine.get_template(
             self.table.template_name
         )
-        with context.update({"paginator": self, "table": self.table}):
+        with context.update(self.get_context_data()):
             return template.render(context)

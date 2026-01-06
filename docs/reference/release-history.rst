@@ -26,8 +26,6 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- Further optimize filtering for workflows with failed work requests.
-  (:issue:`656`)
 - Repositories: Serve ``by-hash`` responses when multiple artifacts match the
   hash. (:issue:`1239`)
 - Adjust constraints so the ``delete_expired`` task isn't broken by cloud
@@ -46,6 +44,8 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
+- Further optimize filtering for workflows with failed work requests.
+  (:issue:`656`)
 - Activate ``ManifestStaticFilesStorage`` to avoid UI glitches after upgrades.
   (:issue:`881`)
 - Return HTTP 403 in the case of an OpenID Connect validation error, rather

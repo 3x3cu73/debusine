@@ -9,10 +9,14 @@
 
 """Tests for workflows."""
 
+from django.template import Context
+from django.test import RequestFactory
+
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.web.templatetags.workflows import workflow_runtime_status_small
+from debusine.web.views.tables import WorkflowTable
 
 # templatetags loading code will attempt to import tests, debusine.test
 # dependencies (such as lxml) may not be available at runtime
@@ -37,7 +41,7 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
             WorkRequest.RuntimeStatuses.COMPLETED
         )
 
-        actual = workflow_runtime_status_small(self.workflow)
+        actual = workflow_runtime_status_small(Context(), self.workflow)
 
         self.assertHTMLEqual(
             actual,
@@ -51,7 +55,7 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
             WorkRequest.RuntimeStatuses.BLOCKED
         )
 
-        actual = workflow_runtime_status_small(self.workflow)
+        actual = workflow_runtime_status_small(Context(), self.workflow)
 
         self.assertHTMLEqual(
             actual,
@@ -99,7 +103,14 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
 
         self.workflow.create_child_worker("noop").mark_aborted()
 
-        actual = workflow_runtime_status_small(self.workflow)
+        request = RequestFactory().get("/")
+        table = WorkflowTable(
+            request, WorkRequest.objects.filter(id=self.workflow.id)
+        )
+        paginator = table.get_paginator(per_page=10)
+        context = Context(paginator.get_context_data())
+
+        actual = workflow_runtime_status_small(context, self.workflow)
 
         self.assertHTMLEqual(
             actual,
@@ -121,7 +132,14 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
             WorkRequest.RuntimeStatuses.NEEDS_INPUT
         )
 
-        actual = workflow_runtime_status_small(self.workflow)
+        request = RequestFactory().get("/")
+        table = WorkflowTable(
+            request, WorkRequest.objects.filter(id=self.workflow.id)
+        )
+        paginator = table.get_paginator(per_page=10)
+        context = Context(paginator.get_context_data())
+
+        actual = workflow_runtime_status_small(context, self.workflow)
 
         self.assertHTMLEqual(
             actual,
