@@ -1,1 +1,0 @@
-dput-ng configuration for debusine.debian.net: Automatically map any unknown distribution to a workflow template named ``upload-to-{distribution}``. This indirectly enables support for bookworm-backports and trixie-backports.

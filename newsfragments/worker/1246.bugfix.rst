@@ -1,1 +1,0 @@
-Allow task input artifacts to be inherited from a workspace in another scope.
