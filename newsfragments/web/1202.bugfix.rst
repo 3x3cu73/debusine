@@ -1,3 +1,3 @@
-Create a dark mode aware own theme for select2.
+Create our own dark-mode-aware theme for select2.
 
 This should align select2-derived widgets to the rest of the site theme.
