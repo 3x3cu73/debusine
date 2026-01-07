@@ -307,11 +307,18 @@ class DebusineTests(TestCase):
                 "https://debusine.debian.org/a/b",
             ),
         ):
-            with self.subTest(api_url=api_url, path=path):
-                debusine = Debusine(
-                    api_url, self.token, logger=self.logger, scope="scope"
-                )
-                self.assertEqual(debusine.webui_url(path), expected)
+            for test_api_url in (api_url, api_url + "/"):
+                for test_path in (path, path.lstrip("/")):
+                    with self.subTest(api_url=test_api_url, path=test_path):
+                        debusine = Debusine(
+                            test_api_url,
+                            self.token,
+                            logger=self.logger,
+                            scope="scope",
+                        )
+                        self.assertEqual(
+                            debusine.webui_url(test_path), expected
+                        )
 
     @responses.activate
     def test_work_request_iter(self) -> None:
