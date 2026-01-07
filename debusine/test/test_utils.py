@@ -164,15 +164,17 @@ def create_work_request_response(
         "workspace": "Testing",
     }
     defaults.update(kwargs)
-    defaults.setdefault(
-        "url",
-        urljoin(
-            base_url,
-            f"{quote(scope)}/{quote(defaults['workspace'])}/"
-            f"work-request/{defaults['id']}/",
-        ),
+    api_url = urljoin(
+        base_url,
+        f"{quote(scope)}/{quote(defaults['workspace'])}/"
+        f"work-request/{defaults['id']}/",
     )
-
+    defaults.setdefault("url", api_url)
+    defaults.setdefault("links", {})
+    defaults["links"].setdefault("self", api_url)
+    defaults["links"].setdefault(
+        "webui_self", f"{quote(scope)}/{quote(defaults['workspace'])}/"
+    )
     return WorkRequestResponse(**defaults)
 
 

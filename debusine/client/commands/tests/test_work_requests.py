@@ -345,12 +345,14 @@ class CliWorkRequestListTests(BaseCliTests):
             yield work_request_response_1
             yield work_request_response_2
 
-        patcher = mock.patch.object(
-            Debusine, "work_request_iter", autospec=True
+        self.enterContext(
+            mock.patch.object(
+                Debusine,
+                "work_request_iter",
+                autospec=True,
+                side_effect=work_request_iter,
+            )
         )
-        mocked_work_request_iter = patcher.start()
-        mocked_work_request_iter.side_effect = work_request_iter
-        self.addCleanup(patcher.stop)
 
         cli = self.create_cli(["work-request", "list"])
 
@@ -360,37 +362,8 @@ class CliWorkRequestListTests(BaseCliTests):
             WorkRequestResponse(**kw)
             for kw in yaml.safe_load(stdout)["results"]
         ]
-        expected = [
-            WorkRequestResponse(
-                id=work_request_response.id,
-                url=(
-                    f"https://example.com/debusine/"
-                    f"{quote(work_request_response.workspace)}/"
-                    f"work-request/{work_request_response.id}/"
-                ),
-                created_at=work_request_response.created_at,
-                started_at=work_request_response.started_at,
-                completed_at=work_request_response.completed_at,
-                duration=work_request_response.duration,
-                status=work_request_response.status,
-                result=work_request_response.result,
-                worker=work_request_response.worker,
-                task_type=work_request_response.task_type,
-                task_name=work_request_response.task_name,
-                task_data=work_request_response.task_data,
-                dynamic_task_data=None,
-                priority_base=0,
-                priority_adjustment=0,
-                artifacts=[],
-                scope=work_request_response.scope,
-                workspace=work_request_response.workspace,
-            )
-            for work_request_response in (
-                work_request_response_1,
-                work_request_response_2,
-            )
-        ]
-        self.assertEqual(output, expected)
+        expected = [work_request_response_1, work_request_response_2]
+        assert output == expected
 
 
 class CliWorkRequestStatusTests(BaseCliTests):
@@ -419,11 +392,10 @@ class CliWorkRequestStatusTests(BaseCliTests):
 
     def test_show_work_request_success(self) -> None:
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
-        patcher = mock.patch.object(Debusine, 'work_request_get', autospec=True)
         created_at = dt.datetime.now()
-        mocked_task_status = patcher.start()
         work_request_id = 10
         artifact_ids = [1, 2]
+
         work_request_response = create_work_request_response(
             id=work_request_id,
             created_at=created_at,
@@ -431,19 +403,25 @@ class CliWorkRequestStatusTests(BaseCliTests):
             task_data={"architecture": "amd64"},
             status="running",
         )
-        mocked_task_status.return_value = work_request_response
-        self.addCleanup(patcher.stop)
 
-        # Patch artifact_get
-        artifact_get_patcher = mock.patch.object(
-            Debusine, "artifact_get", autospec=True
+        self.enterContext(
+            mock.patch.object(
+                Debusine,
+                'work_request_get',
+                autospec=True,
+                return_value=work_request_response,
+            )
         )
-        artifact_get_mocked = artifact_get_patcher.start()
-        artifact_get_mocked.side_effect = self.artifact_get
-        self.addCleanup(artifact_get_patcher.stop)
+        self.enterContext(
+            mock.patch.object(
+                Debusine,
+                "artifact_get",
+                autospec=True,
+                side_effect=self.artifact_get,
+            )
+        )
 
         cli = self.create_cli(["work-request", "show", str(work_request_id)])
-
         stderr, stdout = self.capture_output(cli.execute)
 
         expected_artifacts = []
@@ -459,31 +437,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
         stdout_artifacts = stdout_parsed.pop("artifacts", None)
         stdout_parsed["artifacts"] = [a["id"] for a in stdout_artifacts]
         output = WorkRequestResponse(**stdout_parsed)
-        expected = WorkRequestResponse(
-            id=work_request_response.id,
-            url=(
-                f"https://example.com/debusine/"
-                f"{quote(work_request_response.workspace)}/"
-                f"work-request/{work_request_response.id}/"
-            ),
-            created_at=work_request_response.created_at,
-            started_at=work_request_response.started_at,
-            completed_at=work_request_response.completed_at,
-            duration=work_request_response.duration,
-            status=work_request_response.status,
-            result=work_request_response.result,
-            worker=work_request_response.worker,
-            task_type=work_request_response.task_type,
-            task_name=work_request_response.task_name,
-            task_data=work_request_response.task_data,
-            dynamic_task_data=None,
-            priority_base=work_request_response.priority_base,
-            priority_adjustment=(work_request_response.priority_adjustment),
-            artifacts=[a["id"] for a in expected_artifacts],
-            scope=work_request_response.scope,
-            workspace=work_request_response.workspace,
-        )
-        self.assertEqual(output, expected)
+        self.assertEqual(output, work_request_response)
         self.assertEqual(stdout_artifacts, expected_artifacts)
 
 
