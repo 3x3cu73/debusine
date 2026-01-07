@@ -25,6 +25,7 @@ import rich.json
 from rich.table import Table
 
 from debusine.artifacts import Upload
+from debusine.artifacts.models import WorkRequestResults
 from debusine.client.commands.base import (
     DebusineCommand,
     ModelCommand,
@@ -49,26 +50,32 @@ class WorkRequestModelCommand(
     def _list_rich(self, instances: Iterable[WorkRequestResponse]) -> None:
         table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
         table.add_column("ID")
-        table.add_column("Task type")
-        table.add_column("Task name")
+        table.add_column("Task")
         table.add_column("Status")
-        table.add_column("Result")
-        table.add_column("Created at")
-        table.add_column("Started at")
-        table.add_column("Completed at")
+        table.add_column("Progress")
         table.add_column("Worker")
         table.add_column("Task data")
         for wr in instances:
             url = self._url(wr)
+            status = [wr.status]
+            if wr.result != WorkRequestResults.NONE:
+                status.append(wr.result)
+            progress = [f"Created: {self._format_timestamp(wr.created_at)}"]
+            if wr.started_at:
+                progress.append(
+                    f"Started: {self._format_timestamp(wr.started_at)}"
+                )
+            if wr.completed_at:
+                progress.append(
+                    f"Completed: {self._format_timestamp(wr.completed_at)}"
+                )
             table.add_row(
                 f"[link={url}]#{wr.id}[/]",
-                wr.task_type,
-                wr.task_name,
-                wr.status,
-                wr.result,
-                self._format_timestamp(wr.created_at),
-                self._format_timestamp(wr.started_at),
-                self._format_timestamp(wr.completed_at),
+                f"{wr.task_type} {wr.task_name}",
+                " ".join(status),
+                "\n".join(progress),
+                # TODO: show the worker name, if we can extend the API to get
+                # that information
                 self._format_int(wr.worker),
                 rich.json.JSON.from_data(wr.task_data),
             )
@@ -92,42 +99,48 @@ class WorkRequestModelCommand(
         url = self._url(instance)
         table = Table(box=rich.box.SIMPLE, show_header=False)
         table.add_column("Name", justify="right")
-        table.add_row("ID:", f"[link={url}]#{instance.id}[/]")
-        table.add_row("Task type:", instance.task_type)
-        table.add_row("Task name:", instance.task_name)
-        table.add_row("Scope:", instance.scope)
-        table.add_row("Workspace:", instance.workspace)
+        table.add_row("ID:", f"#{instance.id} [link={url}]{url}[/]")
+        table.add_row("Task:", f"{instance.task_type} {instance.task_name}")
+        table.add_row("Workspace:", f"{instance.scope}/{instance.workspace}")
         table.add_row(
             "Created at:", self._format_timestamp(instance.created_at)
         )
-        table.add_row(
-            "Started at:", self._format_timestamp(instance.started_at)
-        )
-        table.add_row(
-            "Completed at:", self._format_timestamp(instance.completed_at)
-        )
-        table.add_row("Duration:", self._format_int(instance.duration))
-        table.add_row("Status:", instance.status)
-        table.add_row("Result:", instance.result)
-        table.add_row("Worker:", self._format_int(instance.worker))
-        table.add_row(
-            "Priority base:", self._format_int(instance.priority_base)
-        )
-        table.add_row(
-            "Priority adjustment:",
-            self._format_int(instance.priority_adjustment),
-        )
+        if instance.started_at is not None:
+            table.add_row(
+                "Started at:", self._format_timestamp(instance.started_at)
+            )
+        if instance.completed_at is not None:
+            table.add_row(
+                "Completed at:", self._format_timestamp(instance.completed_at)
+            )
+        if instance.duration is not None:
+            table.add_row("Duration:", self._format_int(instance.duration))
+        if instance.result == WorkRequestResults.NONE:
+            table.add_row("Status:", instance.status)
+        else:
+            table.add_row("Status:", f"{instance.status} {instance.result}")
+        if instance.worker is not None:
+            # TODO: show the worker name, if we can extend the API to get that
+            # information
+            table.add_row("Worker:", self._format_int(instance.worker))
+        if instance.priority_base != 0 or instance.priority_adjustment != 0:
+            table.add_row(
+                "Priority:",
+                f"{instance.priority_base} + {instance.priority_adjustment}",
+            )
         table.add_row(
             "Task data:", rich.json.JSON.from_data(instance.task_data)
         )
-        table.add_row(
-            "Dynamic task data:",
-            rich.json.JSON.from_data(instance.dynamic_task_data),
-        )
-        table.add_row(
-            "Artifacts:",
-            rich.json.JSON.from_data(instance.artifacts),
-        )
+        if instance.dynamic_task_data:
+            table.add_row(
+                "Dynamic task data:",
+                rich.json.JSON.from_data(instance.dynamic_task_data),
+            )
+        if instance.artifacts:
+            table.add_row(
+                "Artifacts:",
+                rich.json.JSON.from_data(instance.artifacts),
+            )
         rich.print(table)
 
 
