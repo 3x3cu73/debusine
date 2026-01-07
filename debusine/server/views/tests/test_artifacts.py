@@ -1231,7 +1231,13 @@ class UploadFileViewTests(TestCase):
     def test_put_file_user_token(self) -> None:
         """A request with a user token can PUT a file."""
         token = self.playground.create_user_token()
+        assert token.user
 
+        self.playground.create_group_role(
+            self.playground.get_default_workspace(),
+            Workspace.Roles.CONTRIBUTOR,
+            users=[token.user],
+        )
         response = self.put_file(token=token)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -1689,6 +1695,27 @@ class UploadFileViewTests(TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    def test_put_private_workspace_viewer(self) -> None:
+        """Artifacts in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        token = self.playground.create_user_token()
+        assert token.user is not None
+
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.VIEWER, users=[token.user]
+        )
+        response = self.put_file(
+            token=token, scope=private_workspace.scope.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"{token.user} cannot create artifacts in {private_workspace}",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
     def test_put_private_workspace_authorized(self) -> None:
         """Artifacts in private workspaces succeed for the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
@@ -1697,7 +1724,7 @@ class UploadFileViewTests(TestCase):
         token = self.playground.create_user_token()
         assert token.user is not None
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, users=[token.user]
+            private_workspace, Workspace.Roles.CONTRIBUTOR, users=[token.user]
         )
         self.assertEqual(FileInStore.objects.count(), 0)
 

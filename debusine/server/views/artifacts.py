@@ -421,6 +421,8 @@ class UploadFileView(BaseAPIView):
             )
         assert isinstance(artifact, Artifact)
 
+        self.enforce(artifact.workspace.can_create_artifacts)
+
         try:
             return FileInArtifact.objects.get(artifact=artifact, path=file_path)
         except FileInArtifact.DoesNotExist:
