@@ -1,0 +1,1 @@
+Enforce permissions on the file body upload endpoint. (Note that hashes were already recorded in the artifact creation step, which included permission checks.)
