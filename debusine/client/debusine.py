@@ -199,7 +199,7 @@ class Debusine:
 
     def webui_url(self, path: str) -> str:
         """Generate a URL to the web UI given a full path."""
-        parsed = urlparse(self.base_api_url)
+        parsed = urlparse(self.base_api_url.rstrip("/"))
         new_path = (
             os.path.dirname(parsed.path).rstrip("/") + "/" + path.lstrip('/')
         )
