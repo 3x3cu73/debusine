@@ -20,6 +20,7 @@ from enum import Enum, auto
 from itertools import chain
 from typing import (
     Any,
+    Final,
     Generic,
     Literal,
     Optional,
@@ -57,6 +58,7 @@ from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone
 from django_cte import CTEQuerySet, With
+from prometheus_client import Histogram
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -72,6 +74,7 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.db.context import context
+from debusine.db.metrics import emit_metric
 from debusine.db.models import Collection, CollectionItem, Scope, permissions
 from debusine.db.models.permissions import (
     Allow,
@@ -123,6 +126,40 @@ A = TypeVar("A")
 
 #: Limit on how many times a work request may be retried automatically.
 MAX_AUTOMATIC_RETRIES = 3
+
+# Lowest priority to be considered "normal" for metric labels: interactive
+# tasks started by users who are likely to be waiting for the results.
+MIN_PRIORITY_NORMAL: Final = 0
+# Lowest priority to be considered "background" for metric labels: tasks
+# where substantial delays are reasonable.
+MIN_PRIORITY_BACKGROUND: Final = -100
+# Everything below MIN_PRIORITY_BACKGROUND is considered "indefinite" for
+# metric labels: the submitter is assumed to be OK with waiting
+# indefinitely.
+
+start_latency = Histogram(
+    "debusine_work_request_start_latency",
+    "Histogram of time that work requests spent waiting to start.",
+    labelnames=("task_type", "task_name", "priority"),
+    # Work request queues can potentially be quite long, depending on how
+    # busy the system is.  Try to provide a reasonable range of buckets that
+    # distinguish between "was handled promptly", "took a while but not too
+    # bad", and "was backed up for ages".
+    buckets=(
+        1.0,
+        5.0,
+        15.0,
+        60.0,  # 1 minute
+        300.0,  # 5 minutes
+        900.0,  # 15 minutes
+        3600.0,  # 1 hour
+        10800.0,  # 3 hours
+        21600.0,  # 6 hours
+        43200.0,  # 12 hours
+        86400.0,  # 1 day
+        float("inf"),
+    ),
+)
 
 
 class CannotRetry(Exception):
@@ -884,6 +921,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name=task_name,
             task_data=task_data,
             created_by=created_by,
+            # We don't currently need to allow independent control of
+            # pending_at here, but if we're simulating a work request being
+            # started at a particular time then it also makes sense to treat
+            # it as if it had been made pending at that time.
+            pending_at=started_at,
             started_at=started_at,
             status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
@@ -1228,31 +1270,40 @@ class WorkRequest(models.Model):
     =========================
 
     New WorkRequest database entries default to
+    ``WorkRequest.Statuses.BLOCKED``.
+
+    Once the WorkRequest is unblocked (which may happen almost immediately
+    if it has no dependencies), the status is changed to
     ``WorkRequest.Statuses.PENDING``.
 
-    Once the WorkRequest is assigned to a worker and is running starts running
+    Once the WorkRequest is assigned to a worker and is running,
     the status is changed to ``WorkRequest.Statuses.RUNNING``.
 
-    If the WorkRequest is aborted, the Scheduled.Task status is
+    If the WorkRequest is aborted, the status is
     ``WorkRequest.Statuses.ABORTED``.
 
-    If the task finish on the Worker the WorkRequest status will be
+    If the task finishes on the Worker, the WorkRequest status will be
     ``WorkRequest.Statuses.COMPLETED`` and a WorkRequest.Result is then set,
-    ``WorkRequest.Results.PASSED`` or ``WorkRequest.Results.FAILED``.
+    ``WorkRequest.Results.SUCCESS`` or ``WorkRequest.Results.FAILURE``.
 
     .. graphviz::
 
        digraph {
-          Statuses_PENDING -> Statuses_RUNNING -> Statuses_COMPLETED;
-          Statuses_PENDING -> Statuses_COMPLETED;
-          Statuses_PENDING -> Statuses_ABORTED;
-          Statuses_PENDING -> Statuses_RUNNING -> Statuses_ABORTED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_RUNNING
+            -> Statuses_COMPLETED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_COMPLETED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_ABORTED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_RUNNING
+            -> Statuses_ABORTED;
        }
 
+    ``WorkRequest.pending_at`` is set when the WorkRequest moves from
+    ``WorkRequest.Statuses.BLOCKED`` to ``WorkRequest.Statuses.PENDING``.
     ``WorkRequest.started_at`` is set when the WorkRequest moves from
     ``WorkRequest.Statuses.PENDING`` to ``WorkRequest.Statuses.RUNNING``.
     ``WorkRequest.completed_at`` is set when the Task moves from
-    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``.
+    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``
+    or ``WorkRequest.Statuses.ABORTED``.
     """
 
     objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
@@ -1265,6 +1316,7 @@ class WorkRequest(models.Model):
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+    pending_at = models.DateTimeField(blank=True, null=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
     # workflow_last_activity_at was introduced to support UI changes and
@@ -2419,6 +2471,18 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.RUNNING
         self.save()
 
+        if self.pending_at is not None:
+            emit_metric(
+                metric_type="histogram",
+                name="debusine_work_request_start_latency",
+                labels={
+                    "task_type": str(self.task_type),
+                    "task_name": self.task_name,
+                    "priority": self.priority_for_metrics,
+                },
+                value=(self.started_at - self.pending_at).total_seconds(),
+            )
+
         self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as running", self.pk)
@@ -2856,6 +2920,8 @@ class WorkRequest(models.Model):
                 f"Cannot mark WorkRequest {self.pk} as pending:"
                 f" current status is {self.status}"
             )
+
+        self.pending_at = timezone.now()
         self.status = self.Statuses.PENDING
 
         if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
@@ -3243,6 +3309,16 @@ class WorkRequest(models.Model):
         return self.priority_base + self.priority_adjustment
 
     @property
+    def priority_for_metrics(self) -> str:
+        """A low-cardinality label for the effective priority."""
+        if self.priority_effective >= MIN_PRIORITY_NORMAL:
+            return "normal"
+        elif self.priority_effective >= MIN_PRIORITY_BACKGROUND:
+            return "background"
+        else:
+            return "indefinite"
+
+    @property
     def is_workflow(self) -> bool:
         """Return whether this work request is a workflow."""
         return self.task_type == TaskTypes.WORKFLOW
@@ -3436,14 +3512,14 @@ def compute_workflow_last_activity(workflow: WorkRequest) -> dt.datetime | None:
     """
     Compute the last activity timestamp of a workflow.
 
-    This is the latest ``started_at``/``completed_at`` of its descendants.
+    This is the latest relevant timestamp of its descendants.
     """
     last_activity = (
         WorkRequest.objects.filter(id=workflow.id)
         .workflow_flattened(include_invisible=True)
         .aggregate(
             last_activity=Max(
-                Greatest("started_at", "completed_at"),
+                Greatest("pending_at", "started_at", "completed_at"),
                 output_field=DateTimeField(blank=True, null=True),
             )
         )["last_activity"]
