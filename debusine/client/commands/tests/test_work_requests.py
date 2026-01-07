@@ -15,6 +15,7 @@ import json
 import re
 import stat
 from collections.abc import Generator
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -26,7 +27,9 @@ import yaml
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.cli import Cli
+from debusine.client.commands.base import Command
 from debusine.client.commands.tests.base import BaseCliTests
+from debusine.client.commands.work_requests import WorkRequestModelCommand
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
@@ -43,6 +46,118 @@ from debusine.test.test_utils import (
     create_work_request_response,
 )
 from debusine.utils import calculate_hash
+
+
+class WorkRequestModelCommandTests(BaseCliTests):
+    """Tests for :py:class:`WorkRequestModelCommand`."""
+
+    @Command.preserve_registry()
+    def _command(self) -> WorkRequestModelCommand:
+
+        class ConcreteWorkRequestModelCommand(WorkRequestModelCommand):
+            """Concrete version of WorkRequestModelCommand."""
+
+            def run(self) -> None:
+                raise NotImplementedError()
+
+        return self.command(
+            ConcreteWorkRequestModelCommand, workspace="workspace"
+        )
+
+    def test_list_rich(self) -> None:
+        pass
+
+    def test_format_timestamp(self) -> None:
+        command = self._command()
+        for value, expected in (
+            (None, None),
+            (dt.datetime(2026, 1, 1), "2026-01-01 00:00:00"),
+            (dt.datetime(2026, 1, 1, microsecond=42), "2026-01-01 00:00:00"),
+        ):
+            with self.subTest(value=repr(value)):
+                self.assertEqual(command._format_timestamp(value), expected)
+
+    def test_format_int(self) -> None:
+        command = self._command()
+        for value, expected in ((None, None), (0, "0"), (42, "42")):
+            with self.subTest(value=value):
+                self.assertEqual(command._format_int(value), expected)
+
+    def test_show_rich(self) -> None:
+        wr = create_work_request_response()
+        command = self._command()
+        webui_url = command.debusine.webui_url(wr.get_link_url("webui_self"))
+        with (
+            mock.patch(
+                "debusine.client.commands.work_requests.Table",
+                return_value=(table := mock.MagicMock()),
+            ),
+            mock.patch(
+                "debusine.client.commands.work_requests.rich.print"
+            ) as rich_print,
+            mock.patch("rich.json.JSON.from_data", side_effect=lambda x: x),
+        ):
+            stderr, stdout = self.capture_output(
+                partial(command._show_rich, wr)
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        rich_print.assert_called_once()
+
+        self.assertEqual(table.add_row.call_count, 17)
+        rows = [
+            call_args_list.args
+            for call_args_list in table.add_row.call_args_list
+        ]
+        self.assertEqual(rows[0], ("ID:", f"[link={webui_url}]#{wr.id}[/]"))
+        self.assertEqual(rows[1], ("Task type:", wr.task_type))
+        self.assertEqual(rows[2], ("Task name:", wr.task_name))
+        self.assertEqual(rows[3], ("Scope:", wr.scope))
+        self.assertEqual(rows[4], ("Workspace:", wr.workspace))
+        self.assertEqual(
+            rows[5], ("Created at:", command._format_timestamp(wr.created_at))
+        )
+        self.assertEqual(
+            rows[6], ("Started at:", command._format_timestamp(wr.started_at))
+        )
+        self.assertEqual(
+            rows[7],
+            ("Completed at:", command._format_timestamp(wr.completed_at)),
+        )
+        self.assertEqual(
+            rows[8],
+            ("Duration:", command._format_int(wr.duration)),
+        )
+        self.assertEqual(rows[9], ("Status:", wr.status))
+        self.assertEqual(rows[10], ("Result:", wr.result))
+        self.assertEqual(
+            rows[11],
+            ("Worker:", command._format_int(wr.worker)),
+        )
+        self.assertEqual(
+            rows[12],
+            ("Priority base:", command._format_int(wr.priority_base)),
+        )
+        self.assertEqual(
+            rows[13],
+            (
+                "Priority adjustment:",
+                command._format_int(wr.priority_adjustment),
+            ),
+        )
+        self.assertEqual(
+            rows[14],
+            ("Task data:", wr.task_data),
+        )
+        self.assertEqual(
+            rows[15],
+            ("Dynamic task data:", wr.dynamic_task_data),
+        )
+        self.assertEqual(
+            rows[16],
+            ("Artifacts:", wr.artifacts),
+        )
 
 
 class CliCreateWorkRequestTests(BaseCliTests):

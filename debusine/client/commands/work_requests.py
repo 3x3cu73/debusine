@@ -10,17 +10,24 @@
 """Debusine command line interface, work request management commands."""
 
 import argparse
+import datetime as dt
 import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterable
 from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import Any, override
+
+import rich
+import rich.json
+from rich.table import Table
 
 from debusine.artifacts import Upload
 from debusine.client.commands.base import (
     DebusineCommand,
+    ModelCommand,
     RequiredInputDataCommand,
     WorkspaceCommand,
 )
@@ -31,6 +38,72 @@ from debusine.client.models import (
     WorkRequestResponse,
     model_to_json_serializable_dict,
 )
+
+
+class WorkRequestModelCommand(
+    ModelCommand[WorkRequestResponse], DebusineCommand
+):
+    """Output WorkRequestResponse objects."""
+
+    @override
+    def _list_rich(self, instances: Iterable[WorkRequestResponse]) -> None:
+        raise NotImplementedError()
+
+    def _url(self, instance: WorkRequestResponse) -> str:
+        return self.debusine.webui_url(instance.get_link_url("webui_self"))
+
+    def _format_timestamp(self, ts: dt.datetime | None) -> str | None:
+        if ts is None:
+            return None
+        return ts.strftime("%Y-%m-%d %H:%M:%S")
+
+    def _format_int(self, value: int | None) -> str | None:
+        if value is None:
+            return None
+        return str(value)
+
+    @override
+    def _show_rich(self, instance: WorkRequestResponse) -> None:
+        url = self._url(instance)
+        table = Table(box=rich.box.SIMPLE, show_header=False)
+        table.add_column("Name", justify="right")
+        table.add_row("ID:", f"[link={url}]#{instance.id}[/]")
+        table.add_row("Task type:", instance.task_type)
+        table.add_row("Task name:", instance.task_name)
+        table.add_row("Scope:", instance.scope)
+        table.add_row("Workspace:", instance.workspace)
+        table.add_row(
+            "Created at:", self._format_timestamp(instance.created_at)
+        )
+        table.add_row(
+            "Started at:", self._format_timestamp(instance.started_at)
+        )
+        table.add_row(
+            "Completed at:", self._format_timestamp(instance.completed_at)
+        )
+        table.add_row("Duration:", self._format_int(instance.duration))
+        table.add_row("Status:", instance.status)
+        table.add_row("Result:", instance.result)
+        table.add_row("Worker:", self._format_int(instance.worker))
+        table.add_row(
+            "Priority base:", self._format_int(instance.priority_base)
+        )
+        table.add_row(
+            "Priority adjustment:",
+            self._format_int(instance.priority_adjustment),
+        )
+        table.add_row(
+            "Task data:", rich.json.JSON.from_data(instance.task_data)
+        )
+        table.add_row(
+            "Dynamic task data:",
+            rich.json.JSON.from_data(instance.dynamic_task_data),
+        )
+        table.add_row(
+            "Artifacts:",
+            rich.json.JSON.from_data(instance.artifacts),
+        )
+        rich.print(table)
 
 
 class List(DebusineCommand, group="work-request"):
