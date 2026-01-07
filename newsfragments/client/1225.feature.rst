@@ -1,0 +1,3 @@
+Improve human readable output for ``workflow create``, ``work-request create``, ``work-request list``.
+
+Note that the default output of those commands changed: for machine readable output, use ``--yaml``.
