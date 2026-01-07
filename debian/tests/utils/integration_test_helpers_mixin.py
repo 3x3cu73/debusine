@@ -337,10 +337,12 @@ class IntegrationTestHelpersMixin(TestCase):
         assert workflow_template_result.returncode == 0
 
         workflow_id = Client.execute_command(
-            "create-workflow",
+            "workflow",
+            "start",
+            "--yaml",
             f"mmdebstrap-environment-{'-'.join(suites)}",
             stdin=yaml.safe_dump({}),
-        )["workflow_id"]
+        )["id"]
 
         # The worker should get the new work request and start executing it
         assert Client.wait_for_work_request_completed(

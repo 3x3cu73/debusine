@@ -385,10 +385,12 @@ class IntegrationWorkflowDebianPipelineTests(
 
         # Start a workflow with the source artifact downloaded earlier.
         workflow_id = Client.execute_command(
-            "create-workflow",
+            "workflow",
+            "start",
+            "--yaml",
             template_name,
             stdin=yaml.safe_dump({"source_artifact": source_artifact_id}),
-        )["workflow_id"]
+        )["id"]
         assert Client.wait_for_work_request_completed(workflow_id, "success")
 
         # Verify artifacts produced by various parts of the workflow.
@@ -442,18 +444,20 @@ class IntegrationWorkflowDebianPipelineTests(
             )
 
         workflow_id = Client.execute_command(
-            "create-workflow",
+            "workflow",
+            "start",
+            "--yaml",
             f"publish-to-{suite_name}",
             stdin=yaml.safe_dump({"source_artifact": source_artifact_id}),
-        )["workflow_id"]
+        )["id"]
         assert Client.wait_for_work_request_completed(workflow_id, "success")
 
         work_requests = Client.execute_command(
-            "list-work-requests", "--limit", "1000"
+            "work-request", "list", "--yaml", "--limit", "1000"
         )
         update_suites_id = next(
             wr
-            for wr in work_requests["results"]
+            for wr in work_requests.parsed_stdout
             if wr["task_type"] == "Workflow"
             and wr["task_name"] == "update_suites"
         )["id"]
