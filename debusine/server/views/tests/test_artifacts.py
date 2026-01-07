@@ -1048,6 +1048,35 @@ class ArtifactViewTests(TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    def test_workspace_artifact_multiple_child_workspaces(self) -> None:
+        """Unrelated child workspaces don't interfere."""
+        artifact, _ = self.playground.create_artifact()
+        for i in range(2):
+            child_workspace = self.playground.create_workspace(
+                name=f"Child-{i}", public=True
+            )
+            child_workspace.set_inheritance([self.scenario.workspace])
+
+        response = self.client.get(
+            reverse(
+                "api:workspace-artifact",
+                kwargs={
+                    "workspace": self.scenario.workspace.name,
+                    "artifact_id": artifact.id,
+                },
+            ),
+            headers={
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": self.scenario.scope.name,
+            },
+        )
+
+        with urlconf_scope(artifact.workspace.scope.name):
+            expected = self.artifact_as_dict_response(artifact, "testserver")
+
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(data, expected)
+
 
 class UploadFileViewTests(TestCase):
     """Tests for UploadFileView class."""

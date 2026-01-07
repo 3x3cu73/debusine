@@ -203,17 +203,45 @@ class ArtifactManagerTests(TestCase):
             workspace1 = self.playground.create_workspace(
                 name="other", public=True
             )
-            workspace1.set_current()
-            with self.subTest(workspace="other", inherits=False):
+            with (
+                self.subTest(workspace="other", inherits=False),
+                context.local(),
+            ):
+                workspace1.set_current()
                 self.assertQuerySetEqual(
                     Artifact.objects.visible_to_current_workspace(),
                     [],
                 )
             workspace1.set_inheritance([self.scenario.workspace])
-            with self.subTest(workspace="other", inherits=True):
+            with (
+                self.subTest(workspace="other", inherits=True),
+                context.local(),
+            ):
+                workspace1.set_current()
                 self.assertQuerySetEqual(
                     Artifact.objects.visible_to_current_workspace(),
                     [artifact],
+                )
+
+            workspace2 = self.playground.create_workspace(
+                name="multiple-children", public=True
+            )
+            with override_permission(
+                Workspace, "can_create_artifacts", AllowAll
+            ):
+                workspace2_artifact = Artifact.objects.create(
+                    workspace=workspace2
+                )
+            for i in range(2):
+                child_workspace = self.playground.create_workspace(
+                    name=f"child-{i}", public=True
+                )
+                child_workspace.set_inheritance([workspace2])
+            with self.subTest(workspace="multiple-children"), context.local():
+                workspace2.set_current()
+                self.assertQuerySetEqual(
+                    Artifact.objects.visible_to_current_workspace(),
+                    [workspace2_artifact],
                 )
 
         scope1 = Scope.objects.create(name="Scope1")

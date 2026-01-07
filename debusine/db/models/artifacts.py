@@ -97,7 +97,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
         return self.filter(
             Q(workspace=context.require_workspace())
             | Q(workspace__inherited_by=context.require_workspace())
-        )
+        ).distinct()
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
