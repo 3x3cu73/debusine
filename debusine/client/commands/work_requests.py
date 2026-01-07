@@ -18,7 +18,7 @@ import tempfile
 from collections.abc import Iterable
 from itertools import islice
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 import rich
 import rich.json
@@ -47,7 +47,32 @@ class WorkRequestModelCommand(
 
     @override
     def _list_rich(self, instances: Iterable[WorkRequestResponse]) -> None:
-        raise NotImplementedError()
+        table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
+        table.add_column("ID")
+        table.add_column("Task type")
+        table.add_column("Task name")
+        table.add_column("Status")
+        table.add_column("Result")
+        table.add_column("Created at")
+        table.add_column("Started at")
+        table.add_column("Completed at")
+        table.add_column("Worker")
+        table.add_column("Task data")
+        for wr in instances:
+            url = self._url(wr)
+            table.add_row(
+                f"[link={url}]#{wr.id}[/]",
+                wr.task_type,
+                wr.task_name,
+                wr.status,
+                wr.result,
+                self._format_timestamp(wr.created_at),
+                self._format_timestamp(wr.started_at),
+                self._format_timestamp(wr.completed_at),
+                self._format_int(wr.worker),
+                rich.json.JSON.from_data(wr.task_data),
+            )
+        rich.print(table)
 
     def _url(self, instance: WorkRequestResponse) -> str:
         return self.debusine.webui_url(instance.get_link_url("webui_self"))
@@ -106,7 +131,7 @@ class WorkRequestModelCommand(
         rich.print(table)
 
 
-class List(DebusineCommand, group="work-request"):
+class List(WorkRequestModelCommand, DebusineCommand, group="work-request"):
     """List up to limit most recent work requests."""
 
     @classmethod
@@ -127,10 +152,7 @@ class List(DebusineCommand, group="work-request"):
             work_requests = list(
                 islice(self.debusine.work_request_iter(), self.args.limit)
             )
-        result = {
-            "results": [work_request.dict() for work_request in work_requests]
-        }
-        self.print_yaml_output(result)
+        self.list(work_requests)
 
 
 class LegacyList(
@@ -179,7 +201,12 @@ class LegacyShow(
     """Print the status of a work request."""
 
 
-class Create(RequiredInputDataCommand, WorkspaceCommand, group="work-request"):
+class Create(
+    WorkRequestModelCommand,
+    RequiredInputDataCommand,
+    WorkspaceCommand,
+    group="work-request",
+):
     """
     Create a work request and schedule the execution.
 
@@ -224,12 +251,8 @@ class Create(RequiredInputDataCommand, WorkspaceCommand, group="work-request"):
                 work_request
             )
 
-        output: dict[str, Any] = {
-            'result': 'success',
-            'message': (f"Work request registered: {work_request_created.url}"),
-            'work_request_id': work_request_created.id,
-        }
-        self.print_yaml_output(output)
+        self.feedback("Work request started:")
+        self.show(work_request_created)
 
 
 class LegacyCreate(

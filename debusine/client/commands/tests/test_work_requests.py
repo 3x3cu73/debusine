@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
-from urllib.parse import quote, urljoin
 
 import responses
 import yaml
@@ -65,7 +64,41 @@ class WorkRequestModelCommandTests(BaseCliTests):
         )
 
     def test_list_rich(self) -> None:
-        pass
+        wr = create_work_request_response()
+        command = self._command()
+        webui_url = command.debusine.webui_url(wr.get_link_url("webui_self"))
+        with (
+            mock.patch(
+                "debusine.client.commands.work_requests.Table",
+                return_value=(table := mock.MagicMock()),
+            ),
+            mock.patch(
+                "debusine.client.commands.work_requests.rich.print"
+            ) as rich_print,
+            mock.patch("rich.json.JSON.from_data", side_effect=lambda x: x),
+        ):
+            stderr, stdout = self.capture_output(
+                partial(command._list_rich, [wr])
+            )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(stdout, "")
+        rich_print.assert_called_once()
+
+        self.assertEqual(table.add_row.call_count, 1)
+        call = table.add_row.call_args_list[0]
+        self.assertEqual(call.args[0], f"[link={webui_url}]#{wr.id}[/]")
+        self.assertEqual(call.args[1], wr.task_type)
+        self.assertEqual(call.args[2], wr.task_name)
+        self.assertEqual(call.args[3], wr.status)
+        self.assertEqual(call.args[4], wr.result)
+        self.assertEqual(call.args[5], command._format_timestamp(wr.created_at))
+        self.assertEqual(call.args[6], command._format_timestamp(wr.started_at))
+        self.assertEqual(
+            call.args[7], command._format_timestamp(wr.completed_at)
+        )
+        self.assertEqual(call.args[8], command._format_int(wr.worker))
+        self.assertEqual(call.args[9], wr.task_data)
 
     def test_format_timestamp(self) -> None:
         command = self._command()
@@ -201,38 +234,30 @@ class CliCreateWorkRequestTests(BaseCliTests):
         cli: Cli,
         mocked_post_work_request: MagicMock,
         work_request_request: WorkRequestRequest,
-        data_from_stdin: bool = False,
     ) -> None:
         """
         Call cli.execute() and assert the work request is created.
 
         Assert expected stderr/stdout and network call.
-
-        :param data_from_stdin: if True, input data came from stdin.
         """
-        stderr, stdout = self.capture_output(cli.execute)
+        with (
+            mock.patch(
+                "debusine.client.commands.base.Command.feedback"
+            ) as feedback,
+            mock.patch(
+                "debusine.client.commands.work_requests"
+                ".WorkRequestModelCommand.show"
+            ) as show,
+        ):
+            stderr, stdout = self.capture_output(cli.execute)
 
-        base_url = self.get_base_url(self.default_server)
-        scope = self.servers[self.default_server]["scope"]
-        workspace = work_request_request.workspace or "System"
         work_request_id = mocked_post_work_request.return_value.id
-        work_request_url = urljoin(
-            base_url,
-            f"{quote(scope)}/{quote(workspace)}/"
-            f"work-request/{work_request_id}/",
-        )
 
-        expected = yaml.safe_dump(
-            {
-                'result': 'success',
-                'message': f'Work request registered: {work_request_url}',
-                'work_request_id': work_request_id,
-            },
-            sort_keys=False,
-        )
-        if data_from_stdin:
-            expected = f"---\n{expected}"
-        self.assertEqual(stdout, expected)
+        feedback.assert_called_once_with("Work request started:")
+        show.assert_called_once()
+        self.assertEqual(show.call_args.args[0].id, work_request_id)
+
+        self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
 
         actual_work_request_request = mocked_post_work_request.mock_calls[0][1][
@@ -304,7 +329,6 @@ class CliCreateWorkRequestTests(BaseCliTests):
             cli,
             mocked_post_work_request,
             expected_work_request_request,
-            data_from_stdin=use_stdin,
         )
 
     def test_create_work_request_specific_workspace(self) -> None:
@@ -444,21 +468,20 @@ class CliWorkRequestListTests(BaseCliTests):
 
     def setUp(self) -> None:
         """Set up test."""
-        self.artifact = create_artifact_response(
-            id=1,
-        )
+        self.artifact = create_artifact_response(id=1)
         super().setUp()
 
     def test_list_work_requests_success(self) -> None:
         """CLI lists work requests and prints them."""
-        work_request_response_1 = create_work_request_response(id=1)
-        work_request_response_2 = create_work_request_response(id=2)
+        responses = [
+            create_work_request_response(id=1),
+            create_work_request_response(id=2),
+        ]
 
         def work_request_iter(
             self: Debusine,
         ) -> Generator[WorkRequestResponse]:
-            yield work_request_response_1
-            yield work_request_response_2
+            yield from responses
 
         self.enterContext(
             mock.patch.object(
@@ -471,14 +494,15 @@ class CliWorkRequestListTests(BaseCliTests):
 
         cli = self.create_cli(["work-request", "list"])
 
-        stderr, stdout = self.capture_output(cli.execute)
+        with mock.patch(
+            "debusine.client.commands.work_requests.List.list"
+        ) as list_:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        output = [
-            WorkRequestResponse(**kw)
-            for kw in yaml.safe_load(stdout)["results"]
-        ]
-        expected = [work_request_response_1, work_request_response_2]
-        assert output == expected
+        list_.assert_called_with(responses)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
 
 
 class CliWorkRequestStatusTests(BaseCliTests):
