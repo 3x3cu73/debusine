@@ -19,6 +19,7 @@ import lxml.objectify
 from django.contrib import messages
 from django.db.models import Max
 from django.template.response import SimpleTemplateResponse
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
@@ -75,10 +76,35 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         details = self.assertHasElement(
             tree, "//table[@id='workspace-details']"
         )
-        self.assertHasElement(details, "//tr[@id='workspace-details-public']")
+        self.assertHasElement(details, ".//tr[@id='workspace-details-public']")
         self.assertHasElement(
-            details, "//tr[@id='workspace-details-default-expiration']"
+            details, ".//tr[@id='workspace-details-default-expiration']"
         )
+
+    def test_debian_archive_url(self) -> None:
+        for fqdn in (
+            "deb.example.org",
+            ["deb.example.org", "other.example.org"],
+        ):
+            with (
+                self.subTest(fqdn=fqdn),
+                override_settings(DEBUSINE_DEBIAN_ARCHIVE_FQDN=fqdn),
+            ):
+                response = self.client.get(
+                    self.workspace_public.get_absolute_url()
+                )
+                tree = self.assertResponseHTML(response)
+                a = self.assertHasElement(
+                    tree,
+                    "//table[@id='workspace-details']"
+                    "//tr[@id='workspace-debian-archive']/td/a",
+                )
+                url = (
+                    f"https://deb.example.org/{self.scenario.scope.name}/"
+                    f"{self.workspace_public.name}/"
+                )
+                self.assertEqual(a.get("href"), url)
+                self.assertTextContentEqual(a, url)
 
     def test_permissions(self) -> None:
         self.assertSetsCurrentWorkspace(
