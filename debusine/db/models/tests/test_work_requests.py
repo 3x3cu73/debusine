@@ -79,6 +79,7 @@ from debusine.db.models.work_requests import (
     WorkRequestRoleBase,
     WorkRequestRoles,
     compute_workflow_runtime_status,
+    start_latency,
 )
 from debusine.db.playground import scenarios
 from debusine.server.celery import update_workflows
@@ -3556,7 +3557,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_mark_running_no_pending_at_emits_no_metric(self) -> None:
         """If ``pending_at`` is unset, ``mark_running`` emits no metric."""
+        start_latency.labels(
+            task_type=str(self.work_request.task_type),
+            task_name=self.work_request.task_name,
+            priority=self.work_request.priority_for_metrics,
+        )
         registry = save_registry()
+
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
         self.work_request.pending_at = None
         self.work_request.save()
