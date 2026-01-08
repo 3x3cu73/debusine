@@ -24,6 +24,11 @@ from django.db import IntegrityError
 from django.test import RequestFactory
 from django.utils import timezone
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
+
 import debusine.db.models.auth as auth
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
@@ -38,6 +43,7 @@ from debusine.db.models import (
 from debusine.db.models.auth import (
     ClientEnroll,
     GroupAuditLog,
+    GroupAuditLogEntryTypes,
     GroupMembership,
     GroupRoleBase,
     GroupRoles,
@@ -611,8 +617,20 @@ class GroupTests(TestCase):
             self.assertRole(self.group, self.scenario.user, None)
 
     def test_str(self) -> None:
-        """Test stringification."""
         self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
+
+    def test_str_workspaced(self) -> None:
+        self.group.workspace = self.playground.create_workspace(name="other")
+        self.assertEqual(
+            str(self.group), f"{self.scenario.scope.name}/other/group"
+        )
+
+    def test_name_without_scope(self) -> None:
+        self.assertEqual(self.group.name_without_scope, "group")
+
+    def test_name_without_scope_workspaced(self) -> None:
+        self.group.workspace = self.playground.create_workspace(name="other")
+        self.assertEqual(self.group.name_without_scope, "other/group")
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
@@ -636,8 +654,8 @@ class GroupTests(TestCase):
         """Test default values."""
         self.assertFalse(self.group.ephemeral)
 
-    def test_unique(self) -> None:
-        """Test scoped uniqueness."""
+    @mock.patch("debusine.db.models.Group.add_audit_log")
+    def test_unique(self, _: mock.MagicMock) -> None:
         scope2 = self.playground.get_or_create_scope("scope2")
         group2 = self.playground.create_group(self.group.name, scope=scope2)
         self.assertNotEqual(self.group.pk, group2.pk)
@@ -645,10 +663,33 @@ class GroupTests(TestCase):
         with self.assertRaisesRegex(
             IntegrityError,
             # Only match constraint name to support non-english locales
-            # r"duplicate key value violates unique constraint"
-            r"db_group_unique_name_scope",
+            r"db_group_unique_name_scope_workspace",
         ):
             Group.objects.create(name=self.group.name, scope=self.group.scope)
+
+    @mock.patch("debusine.db.models.Group.add_audit_log")
+    def test_unique_with_workspace(self, _: mock.MagicMock) -> None:
+        other_scope = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(name="other")
+        group2 = self.playground.create_group(
+            self.group.name, workspace=workspace
+        )
+        self.assertNotEqual(self.group.pk, group2.pk)
+        group3 = self.playground.create_group(
+            self.group.name, scope=other_scope, workspace=workspace
+        )
+        self.assertNotEqual(group3.pk, group2.pk)
+
+        with self.assertRaisesRegex(
+            IntegrityError,
+            # Only match constraint name to support non-english locales
+            r"db_group_unique_name_scope_workspace",
+        ):
+            Group.objects.create(
+                name=self.group.name,
+                scope=self.group.scope,
+                workspace=self.group.workspace,
+            )
 
     def test_assign_user(self) -> None:
         """Test assigning users to groups."""
@@ -1061,17 +1102,67 @@ class GroupMembershipTests(TestCase):
 class GroupAuditLogEntryTests(TestCase):
     """Test GroupAuditLogEntry models."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
+
+    def test_deserialize_created_pre_workspace(self) -> None:
+        obj: auth.GroupAuditLogCreated = pydantic.parse_obj_as(
+            auth.GroupAuditLogEntry,  # type: ignore[arg-type]
+            {
+                "type": GroupAuditLogEntryTypes.CREATED,
+                "name": "test",
+                "scope": "scope",
+                "ephemeral": False,
+            },
+        )
+        self.assertEqual(obj.type, GroupAuditLogEntryTypes.CREATED)
+        self.assertEqual(obj.name, "test")
+        self.assertEqual(obj.scope, "scope")
+        self.assertIsNone(obj.workspace)
+        self.assertFalse(obj.ephemeral, False)
+
+    def test_deserialize_updated_pre_workspace(self) -> None:
+        obj: auth.GroupAuditLogUpdated = pydantic.parse_obj_as(
+            auth.GroupAuditLogEntry,  # type: ignore[arg-type]
+            {
+                "type": GroupAuditLogEntryTypes.UPDATED,
+                "name": ("test", "test1"),
+                "scope": None,
+                "ephemeral": (False, True),
+            },
+        )
+        self.assertEqual(obj.type, GroupAuditLogEntryTypes.UPDATED)
+        self.assertEqual(obj.name, ("test", "test1"))
+        self.assertIsNone(obj.scope)
+        self.assertIsNone(obj.workspace)
+        self.assertEqual(obj.ephemeral, (False, True))
 
     def test_created_create(self) -> None:
-        """Test GroupAuditLogCreated.create."""
         group = Group(name="test", scope=self.scenario.scope, ephemeral=True)
         entry = auth.GroupAuditLogCreated.create(group)
         self.assertEqual(
             entry,
             auth.GroupAuditLogCreated(
                 name="test",
-                scope="debusine",
+                scope=self.scenario.scope.name,
+                workspace=None,
+                ephemeral=True,
+            ),
+        )
+
+    def test_created_create_workspace_scoped(self) -> None:
+        group = Group(
+            name="test",
+            scope=self.scenario.scope,
+            workspace=self.scenario.workspace,
+            ephemeral=True,
+        )
+        entry = auth.GroupAuditLogCreated.create(group)
+        self.assertEqual(
+            entry,
+            auth.GroupAuditLogCreated(
+                name="test",
+                scope=self.scenario.scope.name,
+                workspace=self.scenario.workspace.name,
                 ephemeral=True,
             ),
         )
@@ -1087,6 +1178,16 @@ class GroupAuditLogEntryTests(TestCase):
                 Group(name="test", scope=self.scenario.scope, ephemeral=False),
                 "actor created group test in scope debusine",
             ),
+            (
+                Group(
+                    name="test",
+                    scope=self.scenario.scope,
+                    workspace=self.scenario.workspace,
+                    ephemeral=False,
+                ),
+                f"actor created group {self.scenario.workspace.name}/test"
+                " in scope debusine",
+            ),
         ):
             with self.subTest(group=repr(group)):
                 entry = auth.GroupAuditLogCreated.create(group)
@@ -1097,7 +1198,6 @@ class GroupAuditLogEntryTests(TestCase):
                 )
 
     def test_updated_create_diff(self) -> None:
-        """Test GroupAuditLogUpdated.create_diff."""
         scope1 = self.playground.get_or_create_scope("scope1")
         group1 = Group(name="test", scope=self.scenario.scope, ephemeral=False)
         group2 = Group(name="test1", scope=scope1, ephemeral=True)
@@ -1106,8 +1206,27 @@ class GroupAuditLogEntryTests(TestCase):
             entry,
             auth.GroupAuditLogUpdated(
                 name=("test", "test1"),
-                scope=("debusine", "scope1"),
+                scope=(self.scenario.scope.name, "scope1"),
                 ephemeral=(False, True),
+            ),
+        )
+
+    def test_updated_create_diff_workspace(self) -> None:
+        group1 = Group(name="test", scope=self.scenario.scope, ephemeral=False)
+        group2 = Group(
+            name="test",
+            scope=self.scenario.scope,
+            workspace=self.scenario.workspace,
+            ephemeral=False,
+        )
+        entry = auth.GroupAuditLogUpdated.create_diff(group1, group2)
+        self.assertEqual(
+            entry,
+            auth.GroupAuditLogUpdated(
+                name=None,
+                scope=None,
+                workspace=(None, self.scenario.workspace.name),
+                ephemeral=None,
             ),
         )
 
@@ -1129,6 +1248,15 @@ class GroupAuditLogEntryTests(TestCase):
             (
                 Group(name="test", scope=self.scenario.scope, ephemeral=True),
                 "actor updated ephemeral: False→True",
+            ),
+            (
+                Group(
+                    name="test",
+                    scope=self.scenario.scope,
+                    workspace=self.scenario.workspace,
+                ),
+                "actor updated workspace:"
+                f" None→{self.scenario.workspace.name!r}",
             ),
             (
                 group,
