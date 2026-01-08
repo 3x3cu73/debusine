@@ -183,14 +183,10 @@ class IntegrationGenericTests(unittest.TestCase):
         )
 
         create_work_request_output = Client.execute_command(
-            'create-work-request', self.TASK_NAME, stdin=task_data
+            "work-request", "create", "--yaml", self.TASK_NAME, stdin=task_data
         )
 
-        # Work Request is registered
-        self.assertEqual(create_work_request_output['result'], 'success')
-        self.assertIn('registered', create_work_request_output['message'])
-
-        work_request_id = create_work_request_output['work_request_id']
+        work_request_id = create_work_request_output["id"]
 
         # The client will check the status of the created request
         show_work_request_output = Client.execute_command(

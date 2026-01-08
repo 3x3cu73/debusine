@@ -28,10 +28,12 @@ from utils.client import Client  # noqa: E402
 
 def last_work_request() -> dict[str, Any]:
     """Return the most recent work request."""
-    result = Client.execute_command("list-work-requests", "--limit", "1")
+    result = Client.execute_command(
+        "work-request", "list", "--yaml", "--limit", "1"
+    )
     try:
         data = yaml.safe_load(result.stdout)
-        return cast(dict[str, Any], data["results"][0])
+        return cast(dict[str, Any], data[0])
     except Exception as exc:
         exc.add_note(f"Stdout: {result.stdout}")
         exc.add_note(f"Stderr: {result.stderr}")

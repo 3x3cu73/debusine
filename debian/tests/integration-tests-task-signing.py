@@ -279,7 +279,9 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             )
 
         work_request_id = Client.execute_command(
-            "create-work-request",
+            "work-request",
+            "create",
+            "--yaml",
             "assemblesignedsource",
             stdin=yaml.safe_dump(
                 {
@@ -288,7 +290,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     "signed": [signing_output_artifact_id],
                 }
             ),
-        )["work_request_id"]
+        )["id"]
         assert isinstance(work_request_id, int)
         return work_request_id
 
@@ -391,10 +393,12 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         assert workflow_template_result.returncode == 0
 
         workflow_id = Client.execute_command(
-            "create-workflow",
+            "workflow",
+            "start",
             "update-suites",
+            "--yaml",
             stdin=yaml.safe_dump({"force_basic_indexes": True}),
-        )["workflow_id"]
+        )["id"]
         assert Client.wait_for_work_request_completed(workflow_id, "success")
 
         # Check that APT is happy with the resulting archive.
