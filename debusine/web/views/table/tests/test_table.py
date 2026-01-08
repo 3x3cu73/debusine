@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory
 
-from debusine.db.models import User
+from debusine.db.models import User, Workspace
 from debusine.test.django import TestCase
 from debusine.web.views.table import Column, FilterText, Ordering, Table
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -286,3 +286,22 @@ class TableTests(TableTestCase):
         ):
             with self.subTest(kwargs=kwargs):
                 self.assertEqual(table.make_link(**kwargs), expected)
+
+    def test_related_fields(self) -> None:
+        class _Table(Table[Workspace]):
+            workspace = Column("Workspace", ordering="name")
+            default_order = "workspace"
+            related_fields = ("scope",)
+
+        for i in range(3):
+            self.playground.create_workspace(name=f"test-{i}")
+        table = _Table(
+            request=RequestFactory().get("/"),
+            object_list=Workspace.objects.all(),
+        )
+        expected_workspaces = list(Workspace.objects.order_by("name"))
+        with self.assertNumQueries(1):
+            rows = table.rows
+            self.assertQuerySetEqual(rows, expected_workspaces)
+        with self.assertNumQueries(0):
+            [row.scope.id for row in rows]

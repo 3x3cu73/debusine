@@ -772,7 +772,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         # that this doesn't make a query for each child work request.
         # Django >= 5.2 makes an extra two queries to put a savepoint around
         # constraint checks.
-        with self.assertNumQueries(34 if django.VERSION >= (5, 2) else 32):
+        with self.assertNumQueries(32 if django.VERSION >= (5, 2) else 30):
             response = self.client.get(child.get_absolute_url())
         self.assertResponseHTML(response)
 

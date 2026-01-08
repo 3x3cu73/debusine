@@ -9,6 +9,7 @@
 
 """Tabular presentation of QuerySets."""
 
+from collections.abc import Sequence
 from functools import cached_property
 from typing import Any, ClassVar, Generic, TYPE_CHECKING, TypeVar, cast
 
@@ -64,6 +65,9 @@ class Table(Generic[M]):
 
     #: The column selected for sorting
     current_column: BoundColumn[M]
+
+    #: Related fields to fetch in the same query, for performance
+    related_fields: Sequence[str] | None = None
 
     @classmethod
     def _collect_declarative(
@@ -293,10 +297,11 @@ class Table(Generic[M]):
     def rows(self) -> QuerySet[M, M]:
         """Return the queryset sorted as the user requested."""
         queryset = self.filters.filter_queryset(self.queryset)
+        if self.related_fields:
+            queryset = queryset.select_related(*self.related_fields)
         if self.orderings.options:
-            return self.orderings.order_queryset(queryset)
-        else:
-            return queryset
+            queryset = self.orderings.order_queryset(queryset)
+        return queryset
 
     def make_link(self, **kwargs: Any) -> str:
         """
