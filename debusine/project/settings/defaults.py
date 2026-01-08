@@ -76,6 +76,10 @@ py:data:`STATIC_ROOT`
     templates supplied by debusine. Defaults to the "templates"
     sub-directory of py:data:`DEBUSINE_DATA_PATH`.
 
+:py:data:`DEBUSINE_TOKENS_DIRECTORY`
+    This directory holds tokens for internal use by Debusine. Defaults to
+    the "tokens" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
+
 :py:data:`DEBUSINE_UPLOAD_DIRECTORY`
     This directory temporarily holds files being uploaded to debusine.
     Defaults to the "uploads" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
@@ -97,6 +101,8 @@ from typing import Any, TYPE_CHECKING
 import django
 from django.core.exceptions import ImproperlyConfigured
 
+from debusine.django.django_utils import in_test_suite
+
 if TYPE_CHECKING:
     from nacl.public import PrivateKey
 else:
@@ -116,6 +122,7 @@ DEBUSINE_TEMPLATE_DIRECTORY: str
 DEBUSINE_LOG_DIRECTORY: str
 DEBUSINE_UPLOAD_DIRECTORY: str
 DEBUSINE_STORE_DIRECTORY: str
+DEBUSINE_TOKENS_DIRECTORY: str
 
 # Local time zone for this installation. Choices can be found here:
 # http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
@@ -144,6 +151,22 @@ MEDIA_URL = '/media/'
 STATIC_URL = '/static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+}
+
+if in_test_suite():
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    }
+else:
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage"
+        ".ManifestStaticFilesStorage"
+    }
 
 # List of finder classes that know how to find static files in
 # various locations.
@@ -539,6 +562,10 @@ _COMPUTE_DEFAULT_SETTINGS = (
     (
         'DEBUSINE_STORE_DIRECTORY',
         lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'store'),
+    ),
+    (
+        'DEBUSINE_TOKENS_DIRECTORY',
+        lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'tokens'),
     ),
 )
 

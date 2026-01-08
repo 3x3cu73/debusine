@@ -149,7 +149,7 @@ class TaskDatabaseTests(TestCase):
     def test_find_related_artifacts(self) -> None:
         """Find artifacts via relations."""
         upload_artifacts = self.playground.create_upload_artifacts(
-            binaries=["libhello1", "hello"]
+            binaries=[("libhello1", "amd64"), ("hello", "all")]
         )
         task_db = TaskDatabase(self.work_request)
 

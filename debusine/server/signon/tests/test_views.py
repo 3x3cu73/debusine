@@ -25,6 +25,7 @@ from django.http import HttpRequest
 from django.test import Client, RequestFactory, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
+from django_prometheus.testutils import assert_metric_diff, save_registry
 
 from debusine.db.models import Identity, User
 from debusine.db.playground import scenarios
@@ -33,8 +34,6 @@ from debusine.server.signon.middleware import RequestSignonProtocol
 from debusine.server.signon.providers import BoundOIDCProvider
 from debusine.server.signon.signon import MapIdentityFailed, Signon
 from debusine.server.signon.tests.test_signon import MockSession
-from debusine.server.signon.views import signon_oidc_callbacks
-from debusine.test.base import MetricsTestMixin
 from debusine.test.django import TestCase, TestResponseType
 
 
@@ -49,14 +48,14 @@ from debusine.test.django import TestCase, TestResponseType
         ),
     ],
 )
-class SalsaSignonViews(MetricsTestMixin, TestCase):
+class SalsaSignonViews(TestCase):
     """Test Signon views."""
 
     scenario = scenarios.DefaultScopeUser()
 
     def setUp(self) -> None:
         super().setUp()
-        self.reset_counter(signon_oidc_callbacks)
+        self.registry = save_registry()
 
     def _collect_urls(
         self, response: TestResponseType, match_re: str
@@ -245,8 +244,12 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": identities[0]}
         )
-        self.assert_metric_equals(
-            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="salsa",
+            activated="False",
         )
 
         # The user is not authenticated, because the identity is not bound
@@ -287,8 +290,12 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": ident}
         )
-        self.assert_metric_equals(
-            signon_oidc_callbacks, 1, issuer="salsa", activated="True"
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="salsa",
+            activated="True",
         )
 
         # The user has been correctly authenticated
@@ -330,8 +337,12 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
         # The identity is not activated
         assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(response.wsgi_request.signon.identities, {})
-        self.assert_metric_equals(
-            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="salsa",
+            activated="False",
         )
 
     def test_oidc_callback_login_user_inactive(self) -> None:
@@ -370,8 +381,12 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
         # The identity is not activated
         assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(response.wsgi_request.signon.identities, {})
-        self.assert_metric_equals(
-            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="salsa",
+            activated="False",
         )
 
         # The user is still marked as inactive
@@ -417,8 +432,12 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": ident}
         )
-        self.assert_metric_equals(
-            signon_oidc_callbacks, 1, issuer="salsa", activated="True"
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="salsa",
+            activated="True",
         )
 
     def test_oidc_callback_wrong_provider(self) -> None:
@@ -432,6 +451,41 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
 
         self.assertEqual(Identity.objects.count(), 0)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="wrong",
+            activated="False",
+        )
+
+    def test_oidc_callback_validation_error(self) -> None:
+        ident = self._make_identity(
+            subject="123",
+            last_used=timezone.now() - dt.timedelta(days=1),
+        )
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
+
+        with self.assertLogs("debusine.server.signon") as log:
+            response = self.client.get(cb_url)
+        self.assertEqual(response.status_code, 403)
+
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer=ident.issuer,
+            activated="False",
+        )
+        self.assertEqual(
+            log.output,
+            [
+                f"INFO:debusine.server.signon:OIDC validation for provider "
+                f"'{ident.issuer}' failed: "
+                f"Request state mismatch: expected state not found in session"
+            ],
+        )
 
     def test_oidc_callback_map_identity_to_user_failed(self) -> None:
         """Test user interaction when activating an identity fails."""
@@ -452,8 +506,12 @@ class SalsaSignonViews(MetricsTestMixin, TestCase):
         self.assertRedirects(response, reverse("homepage:homepage"))
         messages = [m.message for m in get_messages(response.wsgi_request)]
         self.assertEqual(messages, ["Login failed: test message"])
-        self.assert_metric_equals(
-            signon_oidc_callbacks, 1, issuer="salsa", activated="False"
+        assert_metric_diff(
+            self.registry,
+            1,
+            "debusine_signon_oidc_callbacks_total",
+            issuer="salsa",
+            activated="False",
         )
 
         ident.refresh_from_db()

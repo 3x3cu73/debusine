@@ -52,6 +52,7 @@ from debusine.server.workflows import (
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    AutopkgtestWorkflowDynamicData,
     BaseWorkflowData,
     SbuildWorkflowData,
 )
@@ -69,6 +70,8 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     ExtraExternalRepository,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
@@ -771,6 +774,64 @@ class AutopkgtestWorkflowTests(
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
+    def test_populate_mixed_uploads(self) -> None:
+        """The workflow accepts mixed debian:upload artifacts in all inputs."""
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
+        context = self.playground.create_upload_artifacts(
+            binaries=[
+                ("context", "amd64"),
+                ("context", "i386"),
+                ("context-common", "all"),
+            ]
+        )
+        architectures = ["amd64", "i386"]
+
+        wr = self.playground.create_workflow(
+            task_name="autopkgtest",
+            task_data=AutopkgtestWorkflowData(
+                source_artifact=artifacts.upload.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [artifacts.upload.id]
+                ),
+                context_artifacts=LookupMultiple.parse_obj([context.upload.id]),
+                architectures=architectures,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        self.get_workflow(wr).populate()
+        children = list(wr.children.order_by("id").all())
+        self.assertEqual(len(children), len(architectures))
+        for architecture, child in zip(architectures, children):
+            with self.subTest(architecture=architecture):
+                self.assertEqual(
+                    child.task_data["build_architecture"], architecture
+                )
+                self.assertEqual(
+                    child.task_data["input"],
+                    {
+                        "source_artifact": (f"{artifacts.source.id}@artifacts"),
+                        "binary_artifacts": sorted(
+                            f"{artifact.id}@artifacts"
+                            for artifact in artifacts.binaries
+                            if artifact.data["deb_fields"]["Architecture"]
+                            in (architecture, "all")
+                        ),
+                        "context_artifacts": sorted(
+                            f"{artifact.id}@artifacts"
+                            for artifact in context.binaries
+                            if artifact.data["deb_fields"]["Architecture"]
+                            in (architecture, "all")
+                        ),
+                    },
+                )
+
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
         source_artifact = self.playground.create_source_artifact()
@@ -1317,6 +1378,10 @@ class AutopkgtestWorkflowTests(
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+
         wr = self.playground.create_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
@@ -1324,13 +1389,68 @@ class AutopkgtestWorkflowTests(
                 binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
                 vendor="debian",
                 codename="trixie",
+                context_artifacts=LookupMultiple.parse_obj(
+                    [context_artifact.id]
+                ),
             ),
         )
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello_1.0-1"
+            AutopkgtestWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello_1.0-1",
+                source_artifact_id=source_artifact.id,
+                binary_artifacts_ids=[binary_artifact.id],
+                context_artifacts_ids=[context_artifact.id],
             ),
+        )
+
+    def test_get_input_artifacts(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="autopkgtest",
+            task_data=AutopkgtestWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+                context_artifacts=LookupMultiple.parse_obj(
+                    [context_artifact.id]
+                ),
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        workflow.dynamic_data = workflow.compute_dynamic_data(TaskDatabase(wr))
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=source_artifact.id,
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=[binary_artifact.id],
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.context_artifacts,
+                    label="context_artifacts",
+                    artifact_ids=[context_artifact.id],
+                ),
+            ],
         )

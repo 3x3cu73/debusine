@@ -44,14 +44,18 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
 
     image_category = ExecutorImageCategory.TARBALL
 
-    def __init__(self, debusine_api: Debusine, system_image_id: int):
+    def __init__(
+        self, debusine_api: Debusine, system_image_id: int, workspace: str
+    ):
         """
         Instantiate an UnshareExecutor.
 
         :param debusine_api: The object to use the debusine client API.
         :param system_image_id: An artifact id pointing to the system tarball.
         """
-        self._image_cache = ImageCache(debusine_api, self.image_category)
+        self._image_cache = ImageCache(
+            debusine_api, self.image_category, workspace=workspace
+        )
         self._extracted: Path | None = None
         self.system_image = self._image_cache.image_artifact(system_image_id)
 

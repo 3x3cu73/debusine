@@ -587,6 +587,49 @@ class PiupartsWorkflowTests(
         repo = child.task_data["extra_repositories"][0]
         self.assertEqual(repo["suite"], "experimental")
 
+    def test_populate_uploads(self) -> None:
+        """The workflow accepts debian:upload artifacts in all inputs."""
+        artifacts = self.playground.create_upload_artifacts(
+            binaries=[
+                ("hello", "amd64"),
+                ("hello", "i386"),
+                ("hello-doc", "all"),
+            ]
+        )
+        architectures = ["amd64", "i386"]
+
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                source_artifact=artifacts.upload.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [artifacts.upload.id]
+                ),
+                architectures=architectures,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        self.get_workflow(wr).populate()
+        children = list(wr.children.order_by("id").all())
+        self.assertEqual(len(children), len(architectures))
+        for architecture, child in zip(architectures, children):
+            with self.subTest(architecture=architecture):
+                self.assertEqual(
+                    child.task_data["build_architecture"], architecture
+                )
+                self.assertEqual(
+                    child.task_data["input"],
+                    {
+                        "binary_artifacts": sorted(
+                            f"{artifact.id}@artifacts"
+                            for artifact in artifacts.binaries
+                            if artifact.data["deb_fields"]["Architecture"]
+                            in (architecture, "all")
+                        ),
+                    },
+                )
+
     def test_populate_has_current_reference_qa_result(self) -> None:
         """The workflow does nothing with a current reference QA result."""
         self.playground.create_collection("sid", CollectionCategory.SUITE)

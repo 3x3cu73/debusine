@@ -160,6 +160,7 @@ class ChecksTests(TestCase):
                 "DEBUSINE_TEMPLATE_DIRECTORY",
                 "DEBUSINE_UPLOAD_DIRECTORY",
                 "DEBUSINE_STORE_DIRECTORY",
+                "DEBUSINE_TOKENS_DIRECTORY",
             ],
             missing_ok=True,
         )

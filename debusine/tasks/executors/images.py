@@ -43,10 +43,14 @@ class ImageCache:
     image_cache_path: Path = Path.home() / "system-images"
     image_category: ExecutorImageCategory
     backend: BackendType | None = None
+    workspace: str
 
     def __init__(
-        self, debusine_api: Debusine, image_category: ExecutorImageCategory
-    ):
+        self,
+        debusine_api: Debusine,
+        image_category: ExecutorImageCategory,
+        workspace: str,
+    ) -> None:
         """
         Instantiate an ImageCache.
 
@@ -55,6 +59,7 @@ class ImageCache:
         """
         self.debusine_api = debusine_api
         self.image_category = image_category
+        self.workspace = workspace
 
     def cache_artifact_path(self, artifact_id: int) -> Path:
         """Return the path to the image cache pool for artifact_id."""
@@ -74,7 +79,9 @@ class ImageCache:
 
     def image_artifact(self, artifact_id: int) -> ArtifactResponse:
         """Retrieve an Artifact."""
-        r = self.debusine_api.artifact_get(artifact_id)
+        r = self.debusine_api.artifact_get(
+            artifact_id, workspace=self.workspace
+        )
         if r.category != self.image_category.value:
             raise ValueError(
                 f"Unexpected artifact type {r.category}; expected "
@@ -112,7 +119,10 @@ class ImageCache:
         temp_path = destination.parent / (".download.tmp." + destination.name)
         temp_path.unlink(missing_ok=True)
         self.debusine_api.download_artifact_file(
-            artifact_id, path_in_artifact=filename, destination=temp_path
+            artifact_id,
+            path_in_artifact=filename,
+            destination=temp_path,
+            workspace=self.workspace,
         )
         temp_path.rename(destination)
 

@@ -143,9 +143,9 @@ class DeleteExpiredCommandTests(TestCase):
 
         num_artifacts = Artifact.objects.count()
         num_artifact_relations = ArtifactRelation.objects.count()
-        num_files_in_store = FileInStore.objects.all().count()
-        num_work_requests = WorkRequest.objects.all().count()
-        num_collections = Collection.objects.all().count()
+        num_files_in_store = FileInStore.objects.count()
+        num_work_requests = WorkRequest.objects.count()
+        num_collections = Collection.objects.count()
         num_tokens = Token.objects.count()
 
         stdout, stderr, retval = call_command(
@@ -172,11 +172,11 @@ class DeleteExpiredCommandTests(TestCase):
         )
 
         # Files didn't get deleted
-        self.assertEqual(FileInStore.objects.all().count(), num_files_in_store)
+        self.assertEqual(FileInStore.objects.count(), num_files_in_store)
 
         # Work requests and their internal collections didn't get deleted
-        self.assertEqual(WorkRequest.objects.all().count(), num_work_requests)
-        self.assertEqual(Collection.objects.all().count(), num_collections)
+        self.assertEqual(WorkRequest.objects.count(), num_work_requests)
+        self.assertEqual(Collection.objects.count(), num_collections)
 
         # Tokens didn't get deleted
         self.assertEqual(Token.objects.count(), num_tokens)
@@ -502,7 +502,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.operation.dry_run = False
         self.delete_expired._sweep(artifacts_to_keep)
 
-        self.assertEqual(Artifact.objects.all().count(), 2)
+        self.assertEqual(Artifact.objects.count(), 2)
         self.assertEqual(
             self.out.getvalue(),
             _format_deleted_artifacts({artifact_1, artifact_2}),
@@ -543,7 +543,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.operation.dry_run = False
         self.delete_expired._sweep(artifacts_to_keep)
 
-        self.assertEqual(Artifact.objects.all().count(), 0)
+        self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(
             self.out.getvalue(),
             _format_deleted_artifacts({artifact}),
@@ -568,10 +568,10 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         # Both files were added in the artifact; one was added in the store,
         # and the other is uploading
-        self.assertEqual(FileInArtifact.objects.all().count(), 2)
-        self.assertEqual(FileInStore.objects.all().count(), 1)
-        self.assertEqual(FileUpload.objects.all().count(), 1)
-        self.assertEqual(File.objects.all().count(), 2)
+        self.assertEqual(FileInArtifact.objects.count(), 2)
+        self.assertEqual(FileInStore.objects.count(), 1)
+        self.assertEqual(FileUpload.objects.count(), 1)
+        self.assertEqual(File.objects.count(), 2)
 
         # Retrieve the store_backend for the uploaded file
         uploaded_fileobj = File.objects.get(
@@ -591,14 +591,14 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.delete_expired._delete_artifact(artifact)
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
-        self.assertEqual(FileInArtifact.objects.all().count(), 0)
-        self.assertEqual(FileUpload.objects.all().count(), 0)
+        self.assertEqual(FileInArtifact.objects.count(), 0)
+        self.assertEqual(FileUpload.objects.count(), 0)
 
         # FileInStore and File are not deleted: they are deleted after
         # the artifact is deleted in a different transaction (done in
         # DeleteExpiredArtifacts.run() )
-        self.assertEqual(FileInStore.objects.all().count(), 1)
-        self.assertEqual(File.objects.all().count(), 2)
+        self.assertEqual(FileInStore.objects.count(), 1)
+        self.assertEqual(File.objects.count(), 2)
 
         self.assertTrue(filepath.exists())
 
@@ -759,9 +759,9 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         err: io.StringIO,
     ) -> None:
         """Assert result of deletion of artifacts when lock table failed."""
-        self.assertEqual(Artifact.objects.all().count(), expected_artifacts)
+        self.assertEqual(Artifact.objects.count(), expected_artifacts)
         self.assertEqual(
-            ArtifactRelation.objects.all().count(), expected_artifact_relations
+            ArtifactRelation.objects.count(), expected_artifact_relations
         )
 
         self.assertEqual(
@@ -786,8 +786,8 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
             delete_expired._lock_timeout_secs = 0.1
 
             with self.subTest(instance._meta.object_name):
-                expected_artifacts = Artifact.objects.all().count()
-                expected_relations = ArtifactRelation.objects.all().count()
+                expected_artifacts = Artifact.objects.count()
+                expected_relations = ArtifactRelation.objects.count()
 
                 manager = instance._meta.default_manager
                 assert manager is not None

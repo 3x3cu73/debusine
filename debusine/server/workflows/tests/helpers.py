@@ -141,7 +141,7 @@ class WorkflowTestBase(TestCase, Generic[W]):
                 version=source_data.version,
                 binary=True,
                 source=False,
-                bin_architecture=arch,
+                binaries=[(source_data.name, arch)],
                 section=section,
                 priority=priority,
                 workspace=sbuild.workspace,

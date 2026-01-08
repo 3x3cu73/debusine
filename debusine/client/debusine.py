@@ -52,6 +52,7 @@ from debusine.client.models import (
     CollectionData,
     CollectionDataNew,
     CreateWorkflowRequest,
+    EmitMetricRequest,
     FileRequest,
     FilesRequestType,
     LookupChildType,
@@ -184,7 +185,8 @@ class Debusine:
         self.token: str | None = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
 
-        # TODO: Currently Workers require the use of an unscoped client.
+        # TODO: Currently Workers require the use of an unscoped client for
+        # their websocket connection.
         # Ideally 'scope' will become a constructor parameter, where
         # self.scope can't be None, simplifying/hardening the code.
         self.scope: str | None = scope
@@ -391,16 +393,19 @@ class Debusine:
             expected_statuses=[requests.codes.created],
         )
 
-    def artifact_get(self, artifact_id: int) -> ArtifactResponse:
+    def artifact_get(
+        self, artifact_id: int, workspace: str | None = None
+    ) -> ArtifactResponse:
         """
         Get artifact information.
 
         Use download_artifact() to download the artifact.
         """
-        return self._debusine_http_client.get(
-            f"/artifact/{artifact_id}/",
-            ArtifactResponse,
-        )
+        if workspace:
+            path = f"/artifact/{workspace}/{artifact_id}/"
+        else:
+            path = f"/artifact/{artifact_id}/"
+        return self._debusine_http_client.get(path, ArtifactResponse)
 
     def artifact_create(
         self,
@@ -449,8 +454,11 @@ class Debusine:
         # assertion is optimized out then the file upload will fail
         # harmlessly; this just helps with type-checking.
         assert self.token is not None
+        assert self.scope is not None
 
-        file_uploader = FileUploader(self.token, logger=self._logger)
+        file_uploader = FileUploader(
+            self.token, scope=self.scope, logger=self._logger
+        )
 
         for artifact_path, local_path in upload_files.items():
             if not local_path.is_absolute():
@@ -586,6 +594,7 @@ class Debusine:
         destination: Path,
         *,
         tarball: bool = False,
+        workspace: str | None = None,
     ) -> ArtifactResponse:
         """
         Download artifact_id into destination directory.
@@ -595,10 +604,7 @@ class Debusine:
         :param tarball: True to only download the tarball (artifact-id.tar.gz),
           False to uncompress it
         """
-        artifact = self._debusine_http_client.get(
-            f"/artifact/{artifact_id}",
-            ArtifactResponse,
-        )
+        artifact = self.artifact_get(artifact_id, workspace=workspace)
 
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
@@ -678,6 +684,7 @@ class Debusine:
         artifact_id: int | ArtifactResponse,
         path_in_artifact: str,
         destination: Path,
+        workspace: str | None = None,
     ) -> ArtifactResponse:
         """
         Download a single file from artifact into destination directory.
@@ -691,10 +698,7 @@ class Debusine:
         if isinstance(artifact_id, ArtifactResponse):
             artifact = artifact_id
         else:
-            artifact = self._debusine_http_client.get(
-                f"/artifact/{artifact_id}",
-                ArtifactResponse,
-            )
+            artifact = self.artifact_get(artifact_id, workspace=workspace)
 
         if path_in_artifact not in artifact.files:
             raise ValueError(
@@ -974,6 +978,29 @@ class Debusine:
         return self._debusine_http_client.iter_paginated_get(
             f"/collection/{quote(workspace)}/",
             CollectionData,
+        )
+
+    def emit_metric(
+        self,
+        *,
+        metric_type: Literal["counter", "gauge", "summary", "histogram"],
+        name: str,
+        labels: dict[str, str],
+        value: float,
+    ) -> None:
+        """Ask the server to emit a metric on behalf of this client."""
+        self._debusine_http_client.post(
+            "/open-metrics/emit/",
+            data=model_to_json_serializable_dict(
+                EmitMetricRequest(
+                    metric_type=metric_type,
+                    name=name,
+                    labels=labels,
+                    value=value,
+                )
+            ),
+            expected_class=None,
+            expected_statuses=[requests.codes.no_content],
         )
 
     def _log_tenacity_exception(

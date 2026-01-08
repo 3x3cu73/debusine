@@ -106,6 +106,7 @@ def create_artifact_response(
         "data": {},
         "files_to_upload": [],
         "created_at": dt.datetime.now(dt.timezone.utc),
+        "scope": scope,
         "workspace": "Testing",
         "download_tar_gz_url": "https://example.com/some-path",
         "files": FilesResponseType(kwargs.pop("files", {})),

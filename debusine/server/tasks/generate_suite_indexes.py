@@ -740,7 +740,7 @@ class GenerateSuiteIndexes(
                     Value(f"\nFilename: pool/{component}/"),
                     Case(
                         When(
-                            data__package__startswith="lib",
+                            data__srcpkg_name__startswith="lib",
                             then=Left(KT("data__srcpkg_name"), 4),
                         ),
                         default=Left(KT("data__srcpkg_name"), 1),
@@ -811,6 +811,7 @@ class GenerateSuiteIndexes(
         release["Suite"] = release["Codename"] = self.suite.name
 
         release_fields = dict(self.suite.data.get("release_fields", {}))
+        release_fields.setdefault("Acquire-By-Hash", True)
 
         # Convert boolean fields.
         for field in (

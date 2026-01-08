@@ -914,8 +914,8 @@ class GetBinaryPackageVersionTests(TestCase):
             )
 
 
-class GetArchitectureTests(TestCase):
-    """Tests for function get_architecture."""
+class GetArchitecturesTests(TestCase):
+    """Tests for function get_architectures."""
 
     def test_DebianBinaryPackages(self) -> None:
         artifact_data = data_models.DebianBinaryPackage(
@@ -929,7 +929,9 @@ class GetArchitectureTests(TestCase):
             deb_control_files=[],
         )
 
-        self.assertEqual(data_models.get_architecture(artifact_data), "amd64")
+        self.assertEqual(
+            data_models.get_architectures(artifact_data), {"amd64"}
+        )
 
     def test_DebianPackageBuildLog(self) -> None:
         data = data_models.DebianPackageBuildLog(
@@ -938,7 +940,7 @@ class GetArchitectureTests(TestCase):
             architecture="amd64",
             filename="test_1.0-1_amd64.buildlog",
         )
-        self.assertEqual(data_models.get_architecture(data), "amd64")
+        self.assertEqual(data_models.get_architectures(data), {"amd64"})
 
     def test_DebianBinaryPackage(self) -> None:
         data = data_models.DebianBinaryPackage(
@@ -951,7 +953,7 @@ class GetArchitectureTests(TestCase):
             },
             deb_control_files=[],
         )
-        self.assertEqual(data_models.get_architecture(data), "amd64")
+        self.assertEqual(data_models.get_architectures(data), {"amd64"})
 
     def test_DebianUpload(self) -> None:
         data = data_models.DebianUpload(
@@ -962,7 +964,22 @@ class GetArchitectureTests(TestCase):
                 "Files": [{"name": "hello_1.0_amd64.deb"}],
             },
         )
-        self.assertEqual(data_models.get_architecture(data), "amd64")
+        self.assertEqual(data_models.get_architectures(data), {"amd64"})
+
+    def test_mixed_DebianUpload(self) -> None:
+        data = data_models.DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Source": "hello",
+                "Architecture": "amd64 all source",
+                "Files": [
+                    {"name": "hello_1.0.dsc"},
+                    {"name": "hello_1.0_amd64.deb"},
+                    {"name": "hello-doc_1.0_all.deb"},
+                ],
+            },
+        )
+        self.assertEqual(data_models.get_architectures(data), {"amd64", "all"})
 
     def test_invalid_type(self) -> None:
         data = data_models.EmptyArtifactData()
@@ -970,4 +987,4 @@ class GetArchitectureTests(TestCase):
         with self.assertRaisesRegex(
             TypeError, "^Unexpected type: EmptyArtifactData$"
         ):
-            data_models.get_architecture(data)  # type: ignore[arg-type]
+            data_models.get_architectures(data)  # type: ignore[arg-type]

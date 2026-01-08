@@ -38,7 +38,9 @@ class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
         self.image_artifact.data["pkglist"]["python3-minimal"] = "3.0"
 
-        self.executor = QemuExecutor(self.debusine_api, 42)
+        self.executor = QemuExecutor(
+            self.debusine_api, 42, workspace="workspace"
+        )
 
     def test_backend_name(self) -> None:
         """Test that the backend_name attribute was set."""

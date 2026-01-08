@@ -91,6 +91,14 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
         """Filter to artifacts in the current workspace."""
         return self.filter(workspace=context.require_workspace())
 
+    def visible_to_current_workspace(self) -> "ArtifactQuerySet[A]":
+        """Filter to artifacts that the current workspace inherits from."""
+        # TODO: Replace with a CTE to allow recursive inheritance.
+        return self.filter(
+            Q(workspace=context.require_workspace())
+            | Q(workspace__inherited_by=context.require_workspace())
+        )
+
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
         """Keep only Artifacts that can be displayed."""

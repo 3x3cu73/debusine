@@ -3,7 +3,7 @@ Upstream-Name: debusine
 Source: https://salsa.debian.org/freexian-team/debusine
 
 Files: *
-Copyright: 2019-2025 Debusine developers
+Copyright: 2019-2026 Debusine developers
 License: GPL-3.0+
 
 Files: debian/*

@@ -545,9 +545,20 @@ class BaseTaskTests(TestCase):
 
         with (
             self.assertRaisesRegex(ValueError, msg),
-            self.assertLogs(self.task.logger),
+            self.assertLogs(self.task.logger) as log,
         ):
             self.task.execute_logging_exceptions()
+
+        self.assertEqual(len(log.output), 1)
+        lines = log.output[0].splitlines()
+        self.assertEqual(
+            lines[:2],
+            [
+                f"INFO:debusine.tasks:Exception in Task {self.task.name}",
+                "Traceback (most recent call last):",
+            ],
+        )
+        self.assertEqual(lines[-1], f"ValueError: {msg}")
 
     def test_append_to_log_file(self) -> None:
         """BaseTask.append_to_lot_file() appends data to a log file."""
@@ -874,12 +885,12 @@ class BaseExternalTaskTests(TestCase):
         directory = self.create_temporary_directory()
 
         artifact_id = 5
-        artifact_workspace = "test"
 
         self.task.work_request_id = 1
+        self.task.workspace_name = "test"
         self.task.debusine = mock.create_autospec(spec=Debusine)
         artifact_response = create_artifact_response(
-            workspace=artifact_workspace,
+            workspace=self.task.workspace_name,
             id=5,
             category=ArtifactCategory.TEST,
             created_at=dt.datetime.now(),
@@ -897,7 +908,10 @@ class BaseExternalTaskTests(TestCase):
         )
 
         self.task.debusine.download_artifact.assert_called_once_with(
-            artifact_id, directory, tarball=False
+            artifact_id,
+            directory,
+            tarball=False,
+            workspace=self.task.workspace_name,
         )
 
         self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
@@ -2077,6 +2091,7 @@ class BaseTaskWithExecutorTests(TestCase):
 
         task.data.backend = backend
         task.debusine = MagicMock(spec=Debusine)
+        task.workspace_name = "workspace"
         return self.patch_executor(backend, image_category)
 
     def test_backend_auto_default_backend(self) -> None:
@@ -2286,7 +2301,7 @@ class BaseTaskWithExecutorTests(TestCase):
         self.task._prepare_executor()
 
         # Executor is called with the right parameters
-        executor_mocked.assert_called_with(self.task.debusine, 89)
+        executor_mocked.assert_called_with(self.task.debusine, 89, "workspace")
 
         # Executor's download_image() is called
         executor_instance_mock.download_image.assert_called_with()

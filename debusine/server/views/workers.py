@@ -16,7 +16,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.db.models.work_requests import CannotRetry, WorkRequestRetryReason
+from debusine.db.models.work_requests import (
+    CannotRetry,
+    MAX_AUTOMATIC_RETRIES,
+    WorkRequestRetryReason,
+)
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -75,15 +79,30 @@ class GetNextWorkRequestView(BaseAPIView):
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def get(self, request: Request) -> Response:
-        """Return the task to build."""
-        token_key = request.headers['token']
-        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
-        # This can't be None at this point, since IsWorkerAuthenticated
-        # passed.
-        assert worker is not None
-
+    def select_work_request(self, worker: Worker) -> WorkRequest | None:
+        """Pick our work request from the assigned queue."""
         running_work_requests = WorkRequest.objects.running(worker=worker)
+
+        # Did the worker fail before producing anything?
+        # Then it's safe to just re-attempt execution
+        for running in running_work_requests.reassignable(worker=worker):
+            workflow_data = running.workflow_data
+            if workflow_data.retry_count >= MAX_AUTOMATIC_RETRIES:
+                logger.info(
+                    (
+                        "Cannot retry previously-running work request %i: "
+                        "automatic retry limit exceeded."
+                    ),
+                    running.id,
+                )
+                running.mark_aborted()
+                continue
+            logger.info("Re-attempting work request %i", running.id)
+            workflow_data.retry_count += 1
+            running.workflow_data = workflow_data
+            running.save()
+            return running
+
         pending_work_requests = WorkRequest.objects.pending(worker=worker)
 
         # Aborting running work requests may change the first pending work
@@ -106,7 +125,18 @@ class GetNextWorkRequestView(BaseAPIView):
                     "Cannot retry previously-running work request: %s", e
                 )
 
-        work_request = pending_work_requests.first()
+        return pending_work_requests.first()
+
+    def get(self, request: Request) -> Response:
+        """Return the task to build."""
+        token_key = request.headers['token']
+        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+
+        # This can't be None at this point, since IsWorkerAuthenticated
+        # passed.
+        assert worker is not None
+
+        work_request = self.select_work_request(worker)
 
         status_code: int
         if work_request:

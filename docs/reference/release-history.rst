@@ -6,6 +6,147 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.14.2:
+
+debusine 0.14.2 (2026-01-06)
+----------------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add a mechanism to allow Celery workers to emit metrics. (:issue:`1195`)
+- Configure ``Acquire-By-Hash: yes`` in suites by default. (:issue:`1232`)
+- :task:`CopyCollectionItems`: Log details of copies to an output file.
+  (:issue:`1236`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Further optimize filtering for workflows with failed work requests.
+  (:issue:`656`)
+- Repositories: Serve ``by-hash`` responses when multiple artifacts match the
+  hash. (:issue:`1239`)
+- Adjust constraints so the ``delete_expired`` task isn't broken by cloud
+  workers. (:issue:`1240`)
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add QA tab for :workflow:`debian_pipeline`. (:issue:`1214`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Activate ``ManifestStaticFilesStorage`` to avoid UI glitches after upgrades.
+  (:issue:`881`)
+- Return HTTP 403 in the case of an OpenID Connect validation error, rather
+  than logging an uncaught exception. (:issue:`1033`)
+- Create our own dark-mode-aware theme for select2.
+
+  This should align select2-derived widgets to the rest of the site theme.
+  (:issue:`1202`)
+- Text files: fix text layout.
+
+  Text and log files: selecting file contents no longer selects line numbers.
+
+  Log files: clicking an entry in the table of contents opens the section
+  and highlights its name. (:issue:`1227`)
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- dput-ng configuration for debusine.debian.net: Automatically map any unknown
+  distribution to a workflow template named ``upload-to-{distribution}``. This
+  indirectly enables support for bookworm-backports and trixie-backports.
+  (:issue:`883`)
+- dput-ng plugin: Support a ``@DISTRIBUTION@`` special value in
+  ``workflow_data`` that gets replaced by the name of the target distribution.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Allow the client to upload artifacts to a non-default scope. (:issue:`1244`)
+
+
+Workflows
+~~~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- :workflow:`qa`: Pass arch-indep ``binary_artifact`` to all children, even
+  when ``all`` isn't one of the tested architectures. (:issue:`1157`)
+- Support mixed :artifact:`debian:upload` artifacts as input to workflows.
+  (:issue:`1175`)
+
+
+Tasks
+~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Reduce level of log message reporting that a task raised an exception to
+  ``INFO``; the details are also logged in the task's output data, so this
+  doesn't need to be considered an error at the service level. (:issue:`1236`)
+- :task:`GenerateSuiteIndexes`: Generate the correct pool paths for binary
+  packages named ``lib*`` in source packages without a ``lib`` prefix.
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Support non-amd64 worker pools. (:issue:`1203`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Avoid aborting+retrying worker tasks when the worker dies, this causes a lot
+  of damage to parent workflows. (:issue:`1081`)
+- Reassign running work requests when we clean up missing worker pool workers.
+  Deassign any pending work requests when we clean up / terminate worker pool
+  workers.
+  Fix the worker pool provisioner's idle-time query (that was constantly
+  crashing).
+  Fix a couple of completely incorrect queries in the provisioner.
+  (:issue:`1203`)
+- Allow task input artifacts to be inherited from a workspace in another scope.
+  (:issue:`1246`)
+
+
+General
+~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Accept pytest 9 instead of pytest-subtests.
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- :issue:`501`, :issue:`673`
+
+
 .. _release-0.14.1:
 
 debusine 0.14.1 (2025-12-15)

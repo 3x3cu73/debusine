@@ -14,25 +14,35 @@ Manage temporary VMs to discuss UI prototypes.
 
 Setup:
 
-1. apt install python3-gitlab python3-hcloud python3-rich
+1. apt install awscli python3-gitlab python3-boto3 python3-rich
+
 2. edit ~/.config/freexian.ini:
+
    [tokens]
-   hetzner_debusine_playground = <hetzner API token>
-   hetzner_debusine_dev_dns = <hetzner DNS token>
-   debusine_playground_password = <password-for-accessing-the-playground>
-3. add your ssh key to the ssh keys in the Debusine Playground project on
-   Hetzner
-4. if you need to use only ipv4 to connect to the server, also add:
-   [debusine]
-   force_ipv4 = true
+   debusine_playground_password = <password-for-the-playground-user>
+
+3. aws configure sso --profile debusine
+
+   SSO session name (Recommended): debusine
+   SSO start URL [None]: https://freexian.awsapps.com/start/
+   SSO region [None]: eu-west-3
+   SSO registration scopes [sso:account:access]: (leave as they are)
+
+4. aws --profile debusine sso login \
+       --endpoint-url https://freexian.awsapps.com/start/
+
+   Test if successful with: ``aws sts get-caller-identity --profile debusine``
+
+5. aws --profile debusine ec2 import-key-pair --key-name $USER \
+       --public-key-material fileb://~/.ssh/id_ed25519.pub
 
 Usage:
 
-* `playground-vm list`: lists open MRs and corresponding servers (if any)
-* `playground-vm create`: nnn create a server for the given MR
-* `playground-vm provision nnn`: provision the server
-* `playground-vm delete nnn`: remove the server
-* `playground-vm login nnn`: root login on the given server
+* `playground-vm list`: lists open MRs and corresponding instances (if any)
+* `playground-vm create`: nnn create an instance for the given MR
+* `playground-vm provision nnn`: provision the instance
+* `playground-vm delete nnn`: remove the instance
+* `playground-vm login nnn`: root login on the given instance
 
 To redeploy the MR branch after iterating on changes:
 
@@ -42,30 +52,54 @@ To redeploy the MR branch after iterating on changes:
 import abc
 import argparse
 import contextlib
-import json
 import logging
 import os
 import subprocess
 import sys
 import tempfile
+import time as tm
 from collections import defaultdict
+from collections.abc import Generator
 from configparser import ConfigParser
 from functools import cached_property
+from getpass import getuser
 from pathlib import Path
-from typing import Any, NamedTuple, Self
+from typing import Literal, NamedTuple, Self, TYPE_CHECKING, cast
 
+import boto3
 import gitlab
 import gitlab.v4.objects
-import hcloud
-import requests
 import rich
 import yaml
+from botocore.exceptions import TokenRetrievalError
 from rich import box
 from rich.table import Table
 
+if TYPE_CHECKING:
+    from argparse import _SubParsersAction
+
+    from gitlab.v4.objects import Project, ProjectMergeRequest
+    from mypy_boto3_ec2 import EC2Client
+    from mypy_boto3_ec2.literals import InstanceStateNameType, InstanceTypeType
+    from mypy_boto3_ec2.type_defs import FilterTypeDef, InstanceTypeDef
+    from mypy_boto3_route53 import Route53Client
+    from mypy_boto3_route53.literals import ChangeActionType
+    from mypy_boto3_route53.type_defs import ChangeBatchTypeDef, ChangeTypeDef
+
+    SubParsers = _SubParsersAction[argparse.ArgumentParser]
+
 log = logging.getLogger("playground-vm")
 
-OS_IMAGE = "debian-13"
+# Source: https://wiki.debian.org/Cloud/AmazonEC2Image/Trixie
+AMI = "ami-0e0cf09f194b94a22"
+SUBNET = "subnet-08cc8d03ce80f870e"
+
+SECURITY_GROUPS = [
+    "sg-08b4080e3dd2f0b9a",  # ssh
+    "sg-0582fe2faa9363dfd",  # http
+    "sg-0bcafaee56c57590f",  # https,
+    "sg-0c0a99a9fa81cc520",  # egress-all
+]
 
 
 class Fail(Exception):
@@ -159,7 +193,10 @@ DEPLOY_PLAYBOOK = r"""
      become: yes
      become_user: debusine-server
      ansible.builtin.command:
-       argv: ["/srv/sources/debusine/bin/playground-populate"]
+       argv:
+         - /srv/sources/debusine/bin/playground-populate
+         - "--password"
+         - "{{ playground_password }}"
    - name: "Get https certificate for {{hostname}}"
      ansible.builtin.command:
        argv: [certbot, run, "--nginx", "--domain", "{{hostname}}",
@@ -187,24 +224,6 @@ DEPLOY_PLAYBOOK = r"""
       - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
       - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
      notify: Restart nginx
-   - name: Add a master password to access the playground (htpasswd)
-     community.general.htpasswd:
-       path: /etc/nginx/playground.htpasswd
-       name: playground
-       password: "{{playground_password}}"
-       owner: root
-       group: www-data
-       mode: 0640
-     notify: Restart nginx
-   - name: Add a master password to access the playground (config)
-     ansible.builtin.blockinfile:
-       path: /etc/nginx/sites-enabled/debusine
-       insertafter: "location / {"
-       block: |
-         auth_basic           "Debusine Playground";
-         auth_basic_user_file /etc/nginx/playground.htpasswd;
-       marker: "# {mark} ANSIBLE MANAGED AUTH BLOCK"
-     notify: Restart nginx
 """  # noqa: E501
 
 
@@ -223,15 +242,315 @@ def load_config() -> ConfigParser:
     return config
 
 
-class ServerName(NamedTuple):
-    """Parsed server name."""
+class DNSRecord(NamedTuple):
+    """Represents a simple DNS record."""
+
+    name: str
+    type: Literal["A", "AAAA"]
+    ttl: int
+    value: str
+
+    def __str__(self) -> str:
+        """Return a string representation of the DNS record."""
+        return f"{self.name:50s} {self.ttl:5d} IN {self.type:4s} {self.value}"
+
+
+class EC2Instance(NamedTuple):
+    """Represents an AWS EC2 Instance."""
+
+    instance_id: str
+    name: str
+    state: "InstanceStateNameType"
+    public_ipv4: str | None
+    public_ipv6: str
+
+    def dns_records(self, ttl: int) -> Generator[DNSRecord]:
+        """Yield the expected DNS records with supplied ttl."""
+        if self.public_ipv4:
+            yield DNSRecord(
+                name=self.name, type="A", ttl=ttl, value=self.public_ipv4
+            )
+        yield DNSRecord(
+            name=self.name, type="AAAA", ttl=ttl, value=self.public_ipv6
+        )
+
+
+class Route53Zone(NamedTuple):
+    """Represents an AWS Route53 Zone."""
+
+    zone_id: str
+    name: str
+
+
+class InstanceDoesNotExist(Exception):
+    """An EC2 instance does not exist."""
+
+
+class AWSClient:
+    """Wrapper around boto3, simplifying interfaces."""
+
+    session: boto3.Session
+
+    def __init__(self, profile: str, account_id: str) -> None:
+        """Initialize the AWS client."""
+        self.session = self.boto3_session(profile, account_id)
+
+    def boto3_session(self, profile: str, account_id: str) -> boto3.Session:
+        """Log into AWS and return the current session."""
+        session = boto3.Session(profile_name=profile)
+        while True:
+            try:
+                account = session.client("sts").get_caller_identity()
+                if account["Account"] == account_id:
+                    return session
+            except TokenRetrievalError:
+                # FIXME: Can boto do this?
+                subprocess.check_call(
+                    ["aws", "sso", "login", "--profile", profile]
+                )
+
+    @cached_property
+    def ec2(self) -> "EC2Client":
+        """Return a boto3 EC2 client."""
+        return self.session.client("ec2")
+
+    def ec2_instances(self, name: str | None = None) -> Generator[EC2Instance]:
+        """Return EC2 instances matching kv_filters."""
+        filters: list["FilterTypeDef"] = [
+            {"Name": "tag:role", "Values": ["playground"]},
+        ]
+        if name:
+            filters.append({"Name": "tag:Name", "Values": [name]})
+
+        paginator = self.ec2.get_paginator("describe_instances")
+        for page in paginator.paginate(Filters=filters):
+            for reservation in page["Reservations"]:
+                for instance in reservation["Instances"]:
+                    # Skip tombstones
+                    if instance["State"]["Name"] == "terminated":
+                        continue
+                    yield EC2Instance(
+                        instance_id=instance["InstanceId"],
+                        name=self.get_instance_name(instance),
+                        state=instance["State"]["Name"],
+                        public_ipv4=instance.get("PublicIpAddress", None),
+                        public_ipv6=self.get_instance_public_ipv6(instance),
+                    )
+
+    def ec2_instance(self, name: str) -> EC2Instance:
+        """Return the EC2 Instance with name."""
+        instances = self.ec2_instances(name=name)
+        try:
+            instance = next(instances)
+        except StopIteration:
+            raise InstanceDoesNotExist(f"Instance {name!r} does not exist")
+        try:
+            next(instances)
+        except StopIteration:
+            return instance
+        else:
+            raise Fail(f"More than one instance found with name {name!r}")
+
+    def get_instance_name(self, instance: "InstanceTypeDef") -> str:
+        """Extract an instance's name."""
+        for tag in instance["Tags"]:
+            if tag["Key"] == "Name":
+                return tag["Value"]
+        raise AssertionError(f"No name found for {instance['InstanceId']}")
+
+    def get_instance_public_ipv6(self, instance: "InstanceTypeDef") -> str:
+        """Extract an instance's IPv6 address."""
+        for interface in instance["NetworkInterfaces"]:
+            for address in interface["Ipv6Addresses"]:
+                return address["Ipv6Address"]
+        raise AssertionError(
+            f"No IPv6 address found for {instance['InstanceId']}"
+        )
+
+    def ec2_launch(
+        self,
+        *,
+        name: str,
+        ami: str,
+        instance_type: "InstanceTypeType",
+        subnet: str,
+        security_groups: list[str],
+        key_name: str,
+        ipv4: bool,
+    ) -> EC2Instance:
+        """Launch an EC2 instance."""
+        instance = self.ec2.run_instances(
+            BlockDeviceMappings=[
+                {
+                    "Ebs": {
+                        "DeleteOnTermination": True,
+                        "VolumeType": "gp3",
+                        "VolumeSize": 20,
+                    },
+                    "DeviceName": "/dev/xvda",
+                }
+            ],
+            ImageId=ami,
+            InstanceType=instance_type,
+            KeyName=key_name,
+            MinCount=1,
+            MaxCount=1,
+            NetworkInterfaces=[
+                {
+                    "AssociatePublicIpAddress": ipv4,
+                    "DeviceIndex": 0,
+                    "Groups": security_groups,
+                    "Ipv6AddressCount": 1,
+                    "SubnetId": subnet,
+                }
+            ],
+            TagSpecifications=[
+                {
+                    "ResourceType": "instance",
+                    "Tags": [
+                        {
+                            "Key": "Name",
+                            "Value": name,
+                        },
+                        {
+                            "Key": "role",
+                            "Value": "playground",
+                        },
+                    ],
+                }
+            ],
+        )["Instances"][0]
+        if ipv4:
+            print("Waiting for an IPv4 address to be assigned...")
+            while not instance.get("PublicIpAddress", None):
+                tm.sleep(1)
+                instance = self.ec2.describe_instances(
+                    InstanceIds=[instance["InstanceId"]]
+                )["Reservations"][0]["Instances"][0]
+        return EC2Instance(
+            instance_id=instance["InstanceId"],
+            name=name,
+            state=instance["State"]["Name"],
+            public_ipv4=instance.get("PublicIpAddress", None),
+            public_ipv6=self.get_instance_public_ipv6(instance),
+        )
+
+    def ec2_terminate(self, instance: EC2Instance) -> None:
+        """Terminate an EC2 instance."""
+        self.ec2.terminate_instances(InstanceIds=[instance.instance_id])
+
+    @cached_property
+    def route53(self) -> "Route53Client":
+        """Return a boto3 EC2 client."""
+        return self.session.client("route53")
+
+    def route53_zone(self, name: str) -> Route53Zone:
+        """Return the Route 53 zone for name."""
+        name = name.rstrip(".") + "."
+        # No need to paginate, we're only interested in the first entry
+        zones = self.route53.list_hosted_zones_by_name(
+            DNSName=name, MaxItems="1"
+        )["HostedZones"]
+        # DNSName just makes that zone appear first, if it exists
+        if zones and zones[0]["Name"] == name:
+            zone = zones[0]
+            return Route53Zone(
+                zone_id=zone["Id"],
+                name=name,
+            )
+        raise Fail(f"Zone {name!r} does not exist")
+
+    def route53_zone_records(self, zone: Route53Zone) -> Generator[DNSRecord]:
+        """Get all the DNS records in zone."""
+        paginator = self.route53.get_paginator("list_resource_record_sets")
+        for page in paginator.paginate(HostedZoneId=zone.zone_id):
+            for rs in page["ResourceRecordSets"]:
+                for value in rs.get("ResourceRecords", []):
+                    if rs["Type"] in {"A", "AAAA"}:
+                        assert rs["Name"].endswith(zone.name)
+                        yield DNSRecord(
+                            name=rs["Name"][: -(len(zone.name) + 1)],
+                            ttl=rs["TTL"],
+                            type=cast(Literal["A", "AAAA"], rs["Type"]),
+                            value=value["Value"],
+                        )
+
+    def route53_zone_records_for_name(
+        self, zone: Route53Zone, name: str
+    ) -> Generator[DNSRecord]:
+        """Return all DNS records in zone matching name."""
+        # We can't paginate the filtered endpoint, but we aren't expecting >300
+        # results
+        for rs in self.route53.list_resource_record_sets(
+            HostedZoneId=zone.zone_id, StartRecordName=name
+        )["ResourceRecordSets"]:
+            for value in rs.get("ResourceRecords", []):
+                # The name filter is just a starting point
+                if name and rs["Name"] != name:
+                    return
+                if rs["Type"] in {"A", "AAAA"}:
+                    yield DNSRecord(
+                        name=rs["Name"],
+                        ttl=rs["TTL"],
+                        type=cast(Literal["A", "AAAA"], rs["Type"]),
+                        value=value["Value"],
+                    )
+
+    def _route53_change_batch(
+        self, action: "ChangeActionType", records: list[DNSRecord], zone: str
+    ) -> "ChangeBatchTypeDef":
+        assert zone.endswith(".")
+        changes: list["ChangeTypeDef"] = []
+        for record in records:
+            changes.append(
+                {
+                    "Action": action,
+                    "ResourceRecordSet": {
+                        "Name": f"{record.name}.{zone}",
+                        "Type": record.type,
+                        "TTL": record.ttl,
+                        "ResourceRecords": [
+                            {
+                                "Value": record.value,
+                            }
+                        ],
+                    },
+                }
+            )
+        return {"Changes": changes}
+
+    def route53_set_records(
+        self, zone: Route53Zone, records: list[DNSRecord]
+    ) -> None:
+        """Upsert records into zone."""
+        self.route53.change_resource_record_sets(
+            HostedZoneId=zone.zone_id,
+            ChangeBatch=self._route53_change_batch(
+                "UPSERT", records, zone.name
+            ),
+        )
+
+    def route53_delete_records(
+        self, zone: Route53Zone, records: list[DNSRecord]
+    ) -> None:
+        """Delete records from zone."""
+        self.route53.change_resource_record_sets(
+            HostedZoneId=zone.zone_id,
+            ChangeBatch=self._route53_change_batch(
+                "DELETE", records, zone.name
+            ),
+        )
+
+
+class InstanceName(NamedTuple):
+    """Parsed instance name."""
 
     mr: int
     type: str = "playground"
     variant: str = "default"
 
     def __str__(self) -> str:
-        """Format the server name."""
+        """Format the instance name."""
         if self.variant == "default":
             return f"{self.type}-{self.mr}"
         else:
@@ -239,10 +558,10 @@ class ServerName(NamedTuple):
 
     @classmethod
     def parse(cls, text: str) -> Self:
-        """Parse a server name."""
+        """Parse an instance name."""
         match text.count("-"):
             case 0:
-                raise ValueError(f"Server name {text!r} contains no dashes")
+                raise ValueError(f"Instance name {text!r} contains no dashes")
             case 1:
                 server_type, mr = text.split("-", 1)
                 return cls(type=server_type, mr=int(mr))
@@ -259,6 +578,15 @@ class Playground(contextlib.ExitStack):
     optionally a variant identifier.
     """
 
+    args: argparse.Namespace
+    aws: AWSClient
+    config: ConfigParser
+    debusine: "Project"
+    domain: str
+    gitlab: gitlab.Gitlab
+    playground_password: str
+    ttl: int
+
     def __init__(self, args: argparse.Namespace) -> None:
         """Construct a Playground object."""
         super().__init__()
@@ -268,153 +596,108 @@ class Playground(contextlib.ExitStack):
         self.gitlab = gitlab.Gitlab("https://salsa.debian.org")
         self.debusine = self.gitlab.projects.get("freexian-team/debusine")
 
-        token = self.config.get(
-            "tokens", "hetzner_debusine_playground", fallback=None
-        )
-        if token is None:
-            raise Fail(
-                "[tokens]/hetzner_debusine_playground not set in "
-                + self.config.get("META", "source")
-            )
+        profile_name = self.config.get("aws", "profile", fallback="debusine")
+        account_id = self.config.get("aws", "account", fallback="694521941919")
+        self.aws = AWSClient(profile_name, account_id)
 
-        self.hetzner = hcloud.Client(token=token)
-        self.dns = DNS(args)
-
+        self.domain = "aws.debusine.dev"
+        self.ttl = 300
+        self.key_name = self.config.get("user", "nick", fallback=getuser())
         self.playground_password = self.config.get(
             "tokens", "debusine_playground_password"
         )
 
-    def __enter__(self) -> Self:
-        """Enter context."""
-        super().__enter__()
-        self.enter_context(self.dns)
-        return self
-
     @cached_property
-    def server_name(self) -> ServerName:
-        """Get the server name given a MR and a variant."""
-        return ServerName(mr=int(self.args.mr), variant=self.args.variant)
-
-    @cached_property
-    def mr(self) -> gitlab.v4.objects.MergeRequest:
+    def mr(self) -> "ProjectMergeRequest":
         """Get the gitlab merge request object."""
         return self.debusine.mergerequests.get(self.args.mr)
 
     @cached_property
     def mr_source_repository_path(self) -> str:
         """Get the merge request's source repository path."""
-        return self.gitlab.projects.get(
-            self.mr.source_project_id
-        ).path_with_namespace
+        return str(
+            self.gitlab.projects.get(
+                self.mr.source_project_id
+            ).path_with_namespace
+        )
 
     @cached_property
-    def server(self) -> hcloud.servers.client.BoundServer:
-        """Return the user-selected hcloud server object."""
-        server = self.hetzner.servers.get_by_name(str(self.server_name))
-        if server is None:
-            raise Fail(f"Server {self.server_name} does not exist")
-        return server
-
-    def get_address_ipv6(
-        self, server: hcloud.servers.client.BoundServer
-    ) -> str:
-        """Get the IPv6 address to connect to the server."""
-        return server.public_net.ipv6.ip.split("/")[0] + "1"
-
-    def get_address_ipv4(
-        self, server: hcloud.servers.client.BoundServer
-    ) -> str:
-        """Get the IPv4 address to connect to the server."""
-        return server.public_net.ipv4.ip
-
-    def get_address_ssh(self, server: hcloud.servers.client.BoundServer) -> str:
-        """Get the address to use to connect via ssh."""
-        if self.config.getboolean("debusine", "force_ipv4", fallback=False):
-            return self.get_address_ipv4(server)
-        else:
-            return self.get_address_ipv6(server)
+    def instance_name(self) -> InstanceName:
+        """Get the server name given a MR and a variant."""
+        return InstanceName(mr=int(self.args.mr), variant=self.args.variant)
 
     @cached_property
-    def address_ipv6(self) -> str:
-        """Return the IPv6 address to connect to the server."""
-        return self.get_address_ipv6(self.server)
+    def instance_fqdn(self) -> str:
+        """Get the instance's FQDN."""
+        return f"{self.instance_name}.{self.domain}"
 
     @cached_property
-    def address_ipv4(self) -> str:
-        """Return the IPv4 address to connect to the server."""
-        return self.get_address_ipv4(self.server)
+    def instance(self) -> EC2Instance:
+        """Return the instance for the given MR (by server name)."""
+        return self.aws.ec2_instance(name=str(self.instance_name))
+
+    @cached_property
+    def zone(self) -> Route53Zone:
+        """Return the route 53 zone for our domain."""
+        return self.aws.route53_zone(self.domain)
+
+    def zone_records(self) -> Generator[DNSRecord]:
+        """Return the all route 53 records for our zone."""
+        yield from self.aws.route53_zone_records(self.zone)
 
     @cached_property
     def address_ssh(self) -> str:
         """Return the address to connect to the server via ssh."""
-        return self.get_address_ssh(self.server)
+        if self.instance.public_ipv4:
+            return self.instance.public_ipv4
+        return self.instance.public_ipv6
 
-    def create_server_dns_record(
-        self, server: hcloud.servers.client.BoundServer | None = None
+    def create_instance_dns_record(
+        self, instance: EC2Instance | None = None
     ) -> None:
-        """Create a server DNS record."""
-        if server is None:
-            server = self.server
-        address = self.get_address_ipv6(server)
-        log.info("Creating DNS record %s AAAA %s", server.name, address)
-        self.dns.create_record(name=server.name, type="AAAA", value=address)
-        address = self.get_address_ipv4(server)
-        log.info("Creating DNS record %s A %s", server.name, address)
-        self.dns.create_record(name=server.name, type="A", value=address)
-
-    def delete_server_dns_record(self, record: dict[str, Any]) -> None:
-        """Create a server DNS record."""
-        log.info(
-            "Deleting DNS record %s %s %s",
-            record["name"],
-            record["type"],
-            record["value"],
+        """Create DNS records for an EC2 instance."""
+        if instance is None:
+            instance = self.instance
+        log.info("Creating DNS records for %s", instance.name)
+        self.aws.route53_set_records(
+            self.zone, records=list(instance.dns_records(ttl=self.ttl))
         )
-        self.dns.delete_record(record["id"])
 
-    def print_server_status(
-        self, server: hcloud.servers.client.BoundServer | None = None
-    ) -> None:
+    def delete_instance_dns_record(self, instance: EC2Instance) -> None:
+        """Delete DNS records for an EC2 instance."""
+        log.info("Deleting DNS records for %s", instance.name)
+        records = list(
+            self.aws.route53_zone_records_for_name(self.zone, instance.name)
+        )
+        if records:
+            self.aws.route53_delete_records(self.zone, records)
+
+    def print_instance_status(self) -> None:
         """Output the status of a server."""
-        if server is None:
-            server = self.server
-
-        hostname = server.name + "." + self.dns.domain
-
         grid = Table.grid(padding=(0, 1, 0, 0))
         grid.add_column(style="bold", justify="right")
         grid.add_column()
-        grid.add_row("Name: ", f"[link=https://{hostname}]{hostname}[/link]")
-        grid.add_row("Status: ", server.status)
-        grid.add_row("IPv6: ", server.public_net.ipv6.ip)
-        grid.add_row("IPv4: ", server.public_net.ipv4.ip)
+        fqdn = self.instance_fqdn
+        grid.add_row("Name: ", f"[link=https://{fqdn}]{fqdn}[/link]")
+        grid.add_row("Status: ", self.instance.state)
+        grid.add_row("IPv6: ", self.instance.public_ipv6)
+        grid.add_row("IPv4: ", self.instance.public_ipv4)
 
         rich.print(grid)
 
-    def delete_server(
-        self, server: hcloud.servers.client.BoundServer | None = None
-    ) -> None:
+    def terminate_instance(self) -> None:
         """Delete a server."""
-        if server is None:
-            server = self.server
-
         addresses = [
-            self.get_address_ipv6(server),
-            self.get_address_ipv4(server),
-            server.name + "." + self.dns.domain,
+            self.instance_fqdn,
+            self.instance.public_ipv6,
         ]
+        if self.instance.public_ipv4:
+            addresses.append(self.instance.public_ipv4)
 
-        server.delete()
+        self.aws.ec2_terminate(self.instance)
+        self.delete_instance_dns_record(self.instance)
 
-        # Delete DNS record
-        try:
-            record = self.dns.get_record(server.name)
-        except KeyError:
-            pass
-        else:
-            self.delete_server_dns_record(record)
-
-        # Remove a cached known_host key
+        # Remove any cached known_host keys
         for address in addresses:
             subprocess.run(
                 [
@@ -425,106 +708,6 @@ class Playground(contextlib.ExitStack):
                     address,
                 ],
             )
-
-
-class DNS(contextlib.ExitStack):
-    """Common infrastructure to manage debusine.dev DNS."""
-
-    def __init__(
-        self, args: argparse.Namespace, domain: str = "debusine.dev"
-    ) -> None:
-        """Construct a DNS object."""
-        super().__init__()
-        self.args = args
-        self.domain = domain
-        self.config = load_config()
-        token = self.config.get(
-            "tokens", "hetzner_debusine_dev_dns", fallback=None
-        )
-        if token is None:
-            raise Fail(
-                "[tokens]/hetzner_debusine_dev_dns not set in "
-                + self.config.get("META", "source")
-            )
-        self.base_url = "https://dns.hetzner.com/api/v1/"
-        self.session = requests.session()
-        self.session.headers.update(
-            {
-                "Content-Type": "application/json",
-                "Auth-API-Token": token,
-            }
-        )
-
-    def __enter__(self) -> Self:
-        """Enter context."""
-        super().__enter__()
-        self.enter_context(self.session)
-        return self
-
-    def _process_response(self, response: requests.Response) -> dict[str, Any]:
-        """Check for errors in an API response, and return the payload."""
-        result: dict[str, Any] = response.json()
-        if not response.ok:
-            # I have not found Hetzner API documentation for error reporting,
-            # so I am using this code as a substitute reference:
-            # https://github.com/arcanemachine/hetzner-dns-tools/blob/master/src/hetzner_dns_tools/hetzner_dns_helpers.py
-            error_message = f"{response.status_code} {response.reason}"
-            if result.get('error'):
-                error_message += ": " + result['error']['message']
-            elif result.get('message'):
-                error_message += ": " + result['message']
-            raise RuntimeError(f"{response.request.url}: {error_message}")
-        return result
-
-    def get(self, endpoint: str, **kwargs: Any) -> dict[str, Any]:
-        """Perform a GET API request."""
-        response = self.session.get(url=self.base_url + endpoint, params=kwargs)
-        return self._process_response(response)
-
-    def post(self, endpoint: str, **kwargs: Any) -> dict[str, Any]:
-        """Perform a POST API request."""
-        response = self.session.post(
-            url=self.base_url + endpoint, data=json.dumps(kwargs)
-        )
-        return self._process_response(response)
-
-    def delete(self, endpoint: str) -> dict[str, Any]:
-        """Perform a DELETE API request."""
-        response = self.session.delete(url=self.base_url + endpoint)
-        return self._process_response(response)
-
-    def records(self, **kwargs) -> list[dict[str, Any]]:
-        """List DNS records."""
-        return self.get("records", **kwargs)["records"]
-
-    def zones(self, **kwargs) -> list[dict[str, Any]]:
-        """List DNS zones."""
-        return self.get("zones", **kwargs)["zones"]
-
-    @cached_property
-    def zone_id(self) -> str:
-        """Get the zone ID for the default domain."""
-        for zone in self.zones(name=self.domain):
-            return zone["id"]
-        raise KeyError(f"Zone not found for domain {self.domain!r}")
-
-    def create_record(self, **kwargs: Any) -> dict[str, Any]:
-        """Create a DNS record."""
-        kwargs.setdefault("ttl", 300)
-        kwargs.setdefault("zone_id", self.zone_id)
-        response = self.post("records", **kwargs)
-        return response["record"]
-
-    def delete_record(self, record_id: str) -> None:
-        """Delete a DNS record."""
-        self.delete("records/" + record_id)
-
-    def get_record(self, name: str) -> dict[str, Any]:
-        """Get a DNS record."""
-        for record in self.records():
-            if record["name"] == name:
-                return record
-        raise KeyError(f"DNS record not found for {name!r}")
 
 
 class AnsibleEnvironment(contextlib.ExitStack):
@@ -541,9 +724,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
         self.playbook = yaml.safe_load(DEPLOY_PLAYBOOK)
         self.playbook[0]["vars"].update(
             {
-                "hostname": self.playground.server.name
-                + "."
-                + self.playground.dns.domain,
+                "hostname": self.playground.instance_fqdn,
                 "source_repository_path": (
                     self.playground.mr_source_repository_path
                 ),
@@ -565,7 +746,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
         address = self.playground.address_ssh
         with self.path_inventory.open("w") as fd:
             print(
-                f"{self.playground.server_name}"
+                f"{self.playground.instance_name}"
                 " ansible_user=root"
                 f" ansible_host={address}",
                 file=fd,
@@ -576,6 +757,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
 
         env = dict(os.environ)
         env["ANSIBLE_NOCOWS"] = "1"
+        env["ANSIBLE_STRATEGY"] = "linear"
         subprocess.run(
             [
                 "ansible-playbook",
@@ -610,10 +792,11 @@ class Command(contextlib.ExitStack, abc.ABC):
         return self
 
     @classmethod
-    def add_subparser(cls, subparsers):
+    def add_subparser(cls, subparsers: "SubParsers") -> argparse.ArgumentParser:
         """Create a subparser for this command."""
         if cls.NAME is None:
             cls.NAME = cls.__name__.lower()
+        assert cls.__doc__
         parser = subparsers.add_parser(cls.NAME, help=cls.__doc__.strip())
         parser.set_defaults(command=cls)
         parser.add_argument(
@@ -638,12 +821,12 @@ class Command(contextlib.ExitStack, abc.ABC):
         ...
 
 
-class ServerCommand(Command):
-    """Base class for commands that act on a server instance."""
+class InstanceCommand(Command):
+    """Base class for commands that act on an instance."""
 
     @classmethod
-    def add_subparser(cls, subparsers):
-        """Add generic options for server commands."""
+    def add_subparser(cls, subparsers: "SubParsers") -> argparse.ArgumentParser:
+        """Add generic options for instance commands."""
         parser = super().add_subparser(subparsers)
         parser.add_argument("mr", help="merge request number")
         parser.add_argument(
@@ -653,7 +836,7 @@ class ServerCommand(Command):
 
 
 class List(Command):
-    """List existing playground servers."""
+    """List existing playground instances."""
 
     def run(self) -> None:
         """Run `list` command."""
@@ -662,74 +845,76 @@ class List(Command):
         for mr in self.playground.debusine.mergerequests.list(state="opened"):
             mrs[mr.iid] = mr
 
-        # Load information on existing servers
-        servers = defaultdict(dict)
-        for server in self.playground.hetzner.servers.get_all():
+        # Load information on existing instances
+        instances: dict[int, dict[str, EC2Instance]] = defaultdict(dict)
+        for instance in self.playground.aws.ec2_instances():
             try:
-                server_name = ServerName.parse(server.name)
+                instance_name = InstanceName.parse(instance.name)
             except ValueError as e:
                 log.warning(  # noqa: G200
-                    "Invalid server name %r: %s", server.name, e
+                    "Invalid instance name %r: %s", instance.name, e
                 )
-            if server_name.type != "playground":
+            if instance_name.type != "playground":
                 log.warning(
-                    "Server %r has unsupported type prefix %r",
-                    server.name,
-                    server_name.type,
+                    "Instance %r has unsupported type prefix %r",
+                    instance.name,
+                    instance_name.type,
                 )
                 continue
-            servers[server_name.mr][server_name.variant] = server
+            instances[instance_name.mr][instance_name.variant] = instance
 
         mr_table = Table(box=box.SIMPLE)
         mr_table.add_column("MR")
         mr_table.add_column("Author")
         mr_table.add_column("Branch")
         mr_table.add_column("Title")
-        mr_table.add_column("Servers")
+        mr_table.add_column("Instances")
 
         for mr in mrs.values():
-            if (variants := servers.get(mr.iid, None)) is None:
-                server_names = "none"
+            if (variants := instances.get(mr.iid, None)) is None:
+                instance_names = "none"
             else:
-                server_names = ", ".join(
-                    f"[link=https://{server.name}.{self.playground.dns.domain}]"
+                instance_names = ", ".join(
+                    f"[link=https://{instance.name}.{self.playground.domain}]"
                     f"{name}[/link]"
-                    for name, server in sorted(variants.items())
+                    for name, instance in sorted(variants.items())
                 )
             mr_table.add_row(
                 f"[link={mr.web_url}]!{mr.iid}[/link]",
                 f"[link={mr.author['web_url']}]{mr.author['name']}[/link]",
                 f"{mr.source_branch}",
                 mr.title,
-                server_names,
+                instance_names,
             )
 
-        server_table = Table(box=box.SIMPLE)
-        server_table.add_column("MR")
-        server_table.add_column("Variant")
-        server_table.add_column("Name")
-        server_table.add_column("Status")
-        for mr, servers in servers.items():
-            for variant, server in servers.items():
-                server_table.add_row(
-                    f"!{mr}", variant, server.name, server.status
+        instances_table = Table(box=box.SIMPLE)
+        instances_table.add_column("MR")
+        instances_table.add_column("Variant")
+        instances_table.add_column("Name")
+        instances_table.add_column("Status")
+        for mr_id, variants in instances.items():
+            for variant, instance in variants.items():
+                instances_table.add_row(
+                    f"!{mr_id}", variant, instance.name, instance.state
                 )
 
         print("* Open merge requests")
         rich.print(mr_table)
 
-        print("* Servers")
-        rich.print(server_table)
+        print("* Instances")
+        rich.print(instances_table)
 
 
-class Create(ServerCommand):
-    """Create a new playground server."""
+class Create(InstanceCommand):
+    """Create a new playground instance."""
 
     @classmethod
-    def add_subparser(cls, subparsers):
+    def add_subparser(cls, subparsers: "SubParsers") -> argparse.ArgumentParser:
         """Add options for `create` command."""
         parser = super().add_subparser(subparsers)
-        parser.add_argument("--type", default="cx22", help="server type")
+        parser.add_argument(
+            "--type", default="t3a.large", help="EC2 instance type"
+        )
         parser.add_argument(
             "--force", "-f", action="store_true", help="force creation"
         )
@@ -740,86 +925,77 @@ class Create(ServerCommand):
         if not self.args.force and self.playground.mr.state != "opened":
             raise Fail(f"!{self.args.mr} is not an open merge request")
 
-        hclient = self.playground.hetzner
-        server_name = self.playground.server_name
-
-        server = hclient.servers.get_by_name(str(server_name))
-        if server is not None:
-            raise Fail(f"Server {server_name} already exists")
-
-        # List SSH keys
-        ssh_keys = []
-        for key in hclient.ssh_keys.get_all():
-            ssh_keys.append(key)
-        if not ssh_keys:
+        try:
+            self.playground.instance
+        except InstanceDoesNotExist:
+            pass
+        else:
             raise Fail(
-                "No ssh keys configured for this user in the Debusine "
-                "Playground hetzner project"
+                f"Instance {self.playground.instance_name} already exists"
             )
 
-        server_type = hclient.server_types.get_by_name(self.args.type)
-        if server_type is None:
-            raise Fail(f"Server type {self.args.type} not found")
-
-        image = hclient.images.get_by_name(OS_IMAGE)
-        if image is None:
-            raise Fail(f"Image {OS_IMAGE} not found")
-
-        response = hclient.servers.create(
-            name=str(server_name),
-            server_type=server_type,
-            image=image,
-            ssh_keys=ssh_keys,
-            # TODO: skip IPv4?
-            # TODO: ssh host keys?
-            # see https://cloudinit.readthedocs.io/en/latest/reference/modules.html#host-keys "Host keys"  # noqa: E501
-            # and user_data: str is a cloud-init user data
+        self.playground.aws.ec2_launch(
+            name=str(self.playground.instance_name),
+            ami=AMI,
+            instance_type=self.args.type,
+            subnet=SUBNET,
+            security_groups=SECURITY_GROUPS,
+            key_name=self.playground.key_name,
+            ipv4=True,
         )
-        server = response.server
-        self.playground.create_server_dns_record(server)
-        self.playground.print_server_status(server)
+        self.playground.create_instance_dns_record()
+        self.playground.print_instance_status()
 
 
-class Delete(ServerCommand):
+class Delete(InstanceCommand):
     """Delete a playground server."""
 
     def run(self) -> None:
         """Run `delete` command."""
-        self.playground.delete_server()
+        self.playground.terminate_instance()
 
 
-class Login(ServerCommand):
+class Login(InstanceCommand):
     """Log into a server."""
 
-    def run(self):
+    def run(self) -> None:
         """Run `login` command."""
         address = self.playground.address_ssh
         # TODO: run ssh-keygen to edit host keys to auth?
-        os.execlp("ssh", "ssh", f"root@{address}")
+        os.execlp("ssh", "ssh", f"admin@{address}")
 
 
-class Provision(ServerCommand):
+class Provision(InstanceCommand):
     """Provision a newly created server."""
 
-    def run(self):
+    def run(self) -> None:
         """Run `provision` command."""
+        # Enable ssh ssh as root
+        address = self.playground.address_ssh
+        subprocess.check_call(
+            [
+                "ssh",
+                f"admin@{address}",
+                "sudo sed -i 's/^.*\" ssh-/ssh-/' /root/.ssh/authorized_keys",
+            ]
+        )
         with AnsibleEnvironment(self.playground) as env:
             env.run_playbook()
 
 
-class Status(ServerCommand):
+class Status(InstanceCommand):
     """Status of a running server."""
 
-    def run(self):
+    def run(self) -> None:
         """Run `status` command."""
-        self.playground.print_server_status()
+        self.playground.print_instance_status()
 
 
 class Cleanup(Command):
     """Remove servers for closed MRs."""
 
     @classmethod
-    def add_subparser(cls, subparsers):
+    def add_subparser(cls, subparsers: "SubParsers") -> argparse.ArgumentParser:
         """Add options for `cleanup` command."""
         parser = super().add_subparser(subparsers)
         parser.add_argument(
@@ -837,26 +1013,24 @@ class Cleanup(Command):
         for mr in self.playground.debusine.mergerequests.list(state="opened"):
             mrs.add(mr.iid)
 
-        # Load list of existing servers
-        servers: dict[str, list[hcloud.servers.client.BoundServer]] = (
-            defaultdict(list)
-        )
-        for server in self.playground.hetzner.servers.get_all():
-            server_name = ServerName.parse(server.name)
-            if server_name.type != "playground":
+        # Load list of existing instances
+        instances: dict[int, list[EC2Instance]] = defaultdict(list)
+        for instance in self.playground.aws.ec2_instances():
+            instance_name = InstanceName.parse(instance.name)
+            if instance_name.type != "playground":
                 log.warning(
-                    "Server %r has unsupported type prefix %r",
-                    server.name,
-                    server_name.type,
+                    "Instance %r has unsupported type prefix %r",
+                    instance_name,
+                    instance_name.type,
                 )
                 continue
-            servers[server_name.mr].append(server)
+            instances[instance_name.mr].append(instance)
 
-        for iid in servers.keys() - mrs:
-            for server in servers[iid]:
-                print(f"Expired server: {server.name}")
+        for mr_id in instances.keys() - mrs:
+            for instance in instances[mr_id]:
+                print(f"Expired instance: {instance.name}")
                 if not self.args.dry_run:
-                    self.playground.delete_server(server)
+                    self.playground.aws.ec2_terminate(instance)
 
 
 class DNSList(Command):
@@ -864,10 +1038,10 @@ class DNSList(Command):
 
     NAME = "dns-list"
 
-    def run(self):
+    def run(self) -> None:
         """Run `dns-list` command."""
-        for rec in self.playground.dns.records():
-            print(json.dumps(rec, indent=1))
+        for record in self.playground.zone_records():
+            print(record)
 
 
 class DNSCheck(Command):
@@ -876,7 +1050,7 @@ class DNSCheck(Command):
     NAME = "dns-check"
 
     @classmethod
-    def add_subparser(cls, subparsers):
+    def add_subparser(cls, subparsers: "SubParsers") -> argparse.ArgumentParser:
         """Add options for `dns-check` command."""
         parser = super().add_subparser(subparsers)
         parser.add_argument(
@@ -884,85 +1058,85 @@ class DNSCheck(Command):
         )
         return parser
 
-    def run(self):  # noqa: C901
+    def run(self) -> None:  # noqa: C901
         """Run `dns-check` command."""
-        records: dict[str, dict[tuple[str, str], dict[str, Any]]] = defaultdict(
-            dict
-        )
-        for rec in self.playground.dns.records():
-            if rec["type"] not in ("A", "AAAA"):
-                continue
-            records[rec["name"]][(rec["type"], rec["value"])] = rec
+        records: dict[
+            str, dict[tuple[Literal["A", "AAAA"], str], DNSRecord]
+        ] = defaultdict(dict)
+        for rec in self.playground.zone_records():
+            records[rec.name][(rec.type, rec.value)] = rec
 
-        servers: dict[str, hcloud.servers.client.BoundServer] = {}
-        for server in self.playground.hetzner.servers.get_all():
-            servers[server.name] = server
+        instances: dict[str, EC2Instance] = {}
+        for instance in self.playground.aws.ec2_instances():
+            instances[instance.name] = instance
 
-        # Servers without records
-        for name in servers.keys() - records.keys():
-            server = servers[name]
+        # Instances without DNS
+        for name in instances.keys() - records.keys():
+            instance = instances[name]
             if self.args.fix:
-                self.playground.create_server_dns_record(server)
+                self.playground.create_instance_dns_record(instance)
             else:
-                address = self.playground.get_address_ipv6(server)
-                log.info("Missing DNS record %s AAAA %s", name, address)
+                log.info(
+                    "Missing DNS record %s AAAA %s", name, instance.public_ipv6
+                )
 
-        # Servers with incorrect records
-        recreate: set[str] = set()
-        for name in servers.keys() & records.keys():
+        # Instances with incorrect records
+        delete: set[DNSRecord] = set()
+        recreate: set[EC2Instance] = set()
+        for name in instances.keys() & records.keys():
             expected_records = {
-                ("A", self.playground.get_address_ipv4(servers[name])),
-                ("AAAA", self.playground.get_address_ipv6(servers[name])),
+                (record.type, record.value)
+                for record in instance.dns_records(ttl=self.playground.ttl)
             }
             for rec_type, rec_value in expected_records - records[name].keys():
-                recreate.add(name)
+                recreate.add(instance)
                 log.info(
                     "Missing DNS record %s %s %s", name, rec_type, rec_value
                 )
             for rec_type, rec_value in records[name].keys() - expected_records:
-                recreate.add(name)
+                delete.add(records[name][(rec_type, rec_value)])
                 log.info(
                     "Leftover DNS record %s %s %s", name, rec_type, rec_value
                 )
         if self.args.fix:
-            for name in recreate:
-                server = servers[name]
-                for record in records[name].values():
-                    self.playground.delete_server_dns_record(record)
-                self.playground.create_server_dns_record(server)
+            for instance in recreate:
+                self.playground.create_instance_dns_record(instance)
 
-        # Records without servers
-        for name in records.keys() - servers.keys():
+        # Records without instances
+        for name in records.keys() - instances.keys():
             for rec in records[name].values():
-                if self.args.fix:
-                    self.playground.delete_server_dns_record(rec)
-                else:
-                    log.info(
-                        "Leftover DNS record %s %s %s",
-                        name,
-                        rec["type"],
-                        rec["value"],
-                    )
+                delete.add(rec)
+                log.info(
+                    "Leftover DNS record %s %s %s",
+                    rec.name,
+                    rec.type,
+                    rec.value,
+                )
 
-        # Servers with records
+        if self.args.fix:
+            self.playground.aws.route53_delete_records(
+                self.playground.zone, list(delete)
+            )
+
+        # Instances with records
         dns_table = Table(box=box.SIMPLE)
         dns_table.add_column("Name")
         dns_table.add_column("Type")
         dns_table.add_column("TTL")
         dns_table.add_column("Value")
-        for name in records.keys() & servers.keys():
+        for name in records.keys() & instances.keys():
             for rec in records[name].values():
                 dns_table.add_row(
-                    f"[link=https://{name}.{self.playground.dns.domain}]{name}"
+                    f"[link=https://{name}.{self.playground.domain}]{name}"
                     f"[/link]",
-                    rec["type"],
-                    str(rec["ttl"]),
-                    rec["value"],
+                    rec.type,
+                    str(rec.ttl),
+                    rec.value,
                 )
         rich.print(dns_table)
 
 
-def main():
+def main() -> None:
     """Run the playground-vm program."""
     parser = argparse.ArgumentParser(
         description="Manage ephemeral Hetzner machines"

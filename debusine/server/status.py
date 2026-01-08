@@ -133,7 +133,9 @@ class WorkerStatus:
     ) -> dict[WorkerType, TaskQueueSummary]:
         """Re-count queued tasks by worker type."""
         result: dict[WorkerType, TaskQueueSummary] = {
-            worker_type: TaskQueueSummary() for worker_type in WorkerType
+            worker_type: TaskQueueSummary()
+            for worker_type in WorkerType
+            if worker_type != WorkerType.SCHEDULER
         }
         for task_type, worker_type in (
             (TaskTypes.WORKER, WorkerType.EXTERNAL),
@@ -229,7 +231,9 @@ class WorkerStatus:
     def _count_workers_by_type() -> dict[WorkerType, WorkerSummary]:
         """Return number of connected external workers by type."""
         result: dict[WorkerType, WorkerSummary] = {
-            worker_type: WorkerSummary() for worker_type in WorkerType
+            worker_type: WorkerSummary()
+            for worker_type in WorkerType
+            if worker_type != WorkerType.SCHEDULER
         }
 
         for worker in Worker.objects.filter(token__enabled=True):

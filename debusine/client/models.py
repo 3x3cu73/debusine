@@ -239,6 +239,7 @@ class ArtifactResponse(ServerObject):
 
     id: int
     url: str
+    scope: str
     workspace: str
     category: str
     created_at: dt.datetime
@@ -607,6 +608,15 @@ class CollectionData(ServerObject):
     metadata_only_retention_period: int | None = None
     data: dict[str, Any]
     stats: list[dict[str, Any]] | None = None
+
+
+class EmitMetricRequest(StrictBaseModel):
+    """A request for the server to emit a metric on behalf of the client."""
+
+    metric_type: Literal["counter", "gauge", "summary", "histogram"]
+    name: str
+    labels: dict[str, str]
+    value: float
 
 
 def model_to_json_serializable_dict(

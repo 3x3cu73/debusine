@@ -15,17 +15,24 @@ from typing import Any, TypeAlias
 
 from django.utils import timezone
 
+from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResultStatus,
     TaskTypes,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
+from debusine.server.collections.lookup import (
+    artifact_ids,
+    lookup_multiple,
+)
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import WorkflowValidationError
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
+    AutopkgtestWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.regression_tracking import (
@@ -36,7 +43,9 @@ from debusine.tasks.models import (
     AutopkgtestData,
     AutopkgtestInput,
     BackendType,
-    BaseDynamicTaskData,
+    InputArtifact,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     OutputData,
     RegressionAnalysis,
     RegressionAnalysisStatus,
@@ -45,7 +54,9 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class AutopkgtestWorkflow(
-    RegressionTrackingWorkflow[AutopkgtestWorkflowData, BaseDynamicTaskData]
+    RegressionTrackingWorkflow[
+        AutopkgtestWorkflowData, AutopkgtestWorkflowDynamicData
+    ]
 ):
     """Run autopkgtests for a single source on a set of architectures."""
 
@@ -63,7 +74,7 @@ class AutopkgtestWorkflow(
         assert self.workspace is not None
 
         try:
-            architectures = workflow_utils.get_architectures(
+            architectures = workflow_utils.get_lookup_architectures(
                 self, self.data.binary_artifacts
             )
         except ValueError as e:
@@ -138,12 +149,12 @@ class AutopkgtestWorkflow(
         )
         filtered_binary_artifacts = (
             workflow_utils.filter_artifact_lookup_by_arch(
-                self, self.data.binary_artifacts, (architecture, "all")
+                self, self.data.binary_artifacts, {architecture, "all"}
             )
         )
         filtered_context_artifacts = (
             workflow_utils.filter_artifact_lookup_by_arch(
-                self, self.data.context_artifacts, (architecture, "all")
+                self, self.data.context_artifacts, {architecture, "all"}
             )
         )
 
@@ -378,14 +389,70 @@ class AutopkgtestWorkflow(
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> AutopkgtestWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
         :subject: package name of ``source_artifact``
+        :parameter_summary: package name_version
+        :source_artifact_id: id of the source artifact
+        :binary_artifacts_ids: ids of the binary artifacts
+        :context_artifacts_ids: ids of the context artifacts
         """
-        source_data = workflow_utils.source_package_data(self)
-        return BaseDynamicTaskData(
+        source_artifact = workflow_utils.source_package(self)
+        source_data = SourcePackage.create_data(source_artifact.data)
+
+        binary_artifacts_results = lookup_multiple(
+            self.data.binary_artifacts,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+        )
+        context_artifacts_results = lookup_multiple(
+            self.data.context_artifacts,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+        )
+
+        return AutopkgtestWorkflowDynamicData(
             subject=source_data.name,
             parameter_summary=f"{source_data.name}_{source_data.version}",
+            source_artifact_id=source_artifact.id,
+            binary_artifacts_ids=artifact_ids(binary_artifacts_results),
+            context_artifacts_ids=artifact_ids(context_artifacts_results),
         )
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return input artifacts."""
+        return [
+            InputArtifactSingle(
+                lookup=self.data.source_artifact,
+                label="source_artifact",
+                artifact_id=(
+                    self.dynamic_data.source_artifact_id
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+            InputArtifactMultiple(
+                lookup=self.data.binary_artifacts,
+                label="binary_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.binary_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+            InputArtifactMultiple(
+                lookup=self.data.context_artifacts,
+                label="context_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.context_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+        ]

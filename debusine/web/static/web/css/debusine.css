@@ -1,3 +1,5 @@
+@import "debusine-select2.css";
+
 html {
     /*
      * Make anchors visible when scrolling to them. E.g. when sending a link
@@ -72,44 +74,35 @@ footer button {
     color: var(--bs-link-color);
 }
 
-.file_contents_lineno a {
+.file-contents-lineno a {
     display: block;
     width: 100%;
     text-decoration: none;
     color: inherit;
     min-width: 4em;
 }
-.file_contents_lineno a:hover {
+.file-contents-lineno a:hover {
     background-color: #ffc;
     color: #000;
 }
-div.file_highlighted {
-    margin-top: 0.5em;
-    margin-bottom: 0.5em;
-    margin-left: 0;
-    margin-right: 0;
-}
 
-div.log-file-contents {
+div.file-contents {
     display: grid;
-    grid-auto-columns: min-content auto;
+    grid-template-columns: min-content auto;
     align-items: start;
     font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     font-size: 0.875em; /* bootstrap's default for <pre> */
     line-height: 1.25;
     color: #eeeeec;
 }
-div.log-file-contents details {
+div.file-contents details {
     display: contents;
 }
-div.log-file-contents details:open {
-    display: contents;
-}
-div.log-file-contents summary {
+div.file-contents summary {
     grid-column-start: 1;
     grid-column-end: span 2;
 }
-div.log-file-contents a {
+div.file-contents a {
     display: flex;
     width: 100%;
     justify-content: flex-end;
@@ -117,19 +110,23 @@ div.log-file-contents a {
     text-decoration: none;
     padding-left: 0.5em;
     padding-right: 0.5em;
+    user-select: none;
 }
-div.log-file-contents a:hover {
+div.file-contents a:hover {
     background-color: #ffc;
     color: #000;
     white-space: pre-wrap;
 }
-div.log-file-contents a:target {
+div.file-contents a:target {
     background-color: #777;
 }
-div.log-file-contents a:target + div {
+div.file-contents a:target + div {
     background-color: #777;
 }
-div.log-file-contents div {
+div.file-contents summary:target {
+    background-color: #777;
+}
+div.file-contents div {
     border-left: 1px solid #555;
     padding-left: 0.5em;
 }

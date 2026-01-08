@@ -623,7 +623,7 @@ class WorkRequestQuerySet(
 
     def running(
         self, worker: Optional["Worker"] = None
-    ) -> "WorkRequestQuerySet[Any]":
+    ) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks in running status."""
         qs = self.filter(status=WorkRequest.Statuses.RUNNING)
 
@@ -632,15 +632,15 @@ class WorkRequestQuerySet(
 
         return qs
 
-    def completed(self) -> "WorkRequestQuerySet[Any]":
+    def completed(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks in completed status."""
         return self.filter(status=WorkRequest.Statuses.COMPLETED)
 
-    def aborted(self) -> "WorkRequestQuerySet[Any]":
+    def aborted(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks in aborted status."""
         return self.filter(status=WorkRequest.Statuses.ABORTED)
 
-    def aborted_or_failed(self) -> "WorkRequestQuerySet[Any]":
+    def aborted_or_failed(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks that aborted or failed."""
         return self.filter(
             Q(status=WorkRequest.Statuses.ABORTED)
@@ -671,6 +671,24 @@ class WorkRequestQuerySet(
                     at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
                 )
             )
+        )
+
+    def reassignable(
+        self, worker: "Worker"
+    ) -> "WorkRequestQuerySet[WorkRequest]":
+        """
+        Return a QuerySet of tasks that can be re-assigned to another worker.
+
+        Assuming the worker is dead, if the task hasn't produced any output
+        yet, it can safely be reassigned to a different worker.
+        """
+        return self.filter(
+            status__in=(
+                WorkRequest.Statuses.RUNNING,
+                WorkRequest.Statuses.PENDING,
+            ),
+            worker=worker,
+            artifact__id__isnull=True,
         )
 
     def workflows(self) -> "WorkRequestQuerySet[A]":

@@ -8,24 +8,28 @@
 # contained in the LICENSE file.
 
 """View for QA work request."""
+from functools import cached_property
 from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import Artifact
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import QAWorkflow
 from debusine.tasks.models import RegressionAnalysisStatus
-from debusine.web.views.work_request import WorkRequestPlugin
+from debusine.web.views.work_request import Tab, WorkRequestPlugin
 
 
-class QAViewWorkRequestPlugin(WorkRequestPlugin):
-    """View for QA work request."""
+class QATab(Tab):
+    """QA specialized tab."""
 
-    task_type = TaskTypes.WORKFLOW
-    task_name = "qa"
-    task: QAWorkflow
+    def __init__(self, work_request: WorkRequest, task: QAWorkflow) -> None:
+        """Define this tab."""
+        super().__init__(name="qa", label="QA")
+        self.work_request = work_request
+        self.task = task
 
-    @override
-    def is_enabled(self) -> bool:
+    @cached_property
+    def has_data(self) -> bool:
+        """Check if the tab has data to display."""
         return (
             self.work_request.output_data is not None
             and self.work_request.output_data.regression_analysis is not None
@@ -34,7 +38,7 @@ class QAViewWorkRequestPlugin(WorkRequestPlugin):
 
     @override
     def get_context_data(self) -> dict[str, Any]:
-        # Assert the invariants that are checked by is_enabled
+        # Assert the invariants that are checked by has_data
         assert self.work_request.output_data is not None
         regression_analysis = self.work_request.output_data.regression_analysis
         assert regression_analysis is not None
@@ -102,9 +106,29 @@ class QAViewWorkRequestPlugin(WorkRequestPlugin):
             "new": get_artifact(summary.new_artifact_id),
             "rows": rows,
             "warnings": warnings,
-            "specialized_tab": {
-                "label": "QA",
-                "slug": "qa",
-                "template": "web/_qa-work_request-detail.html",
-            },
         }
+
+
+class QAViewWorkRequestPlugin(WorkRequestPlugin):
+    """View for QA work request."""
+
+    task_type = TaskTypes.WORKFLOW
+    task_name = "qa"
+    task: QAWorkflow
+
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Instantiate the tab."""
+        super().__init__(work_request)
+        self.tab = QATab(self.work_request, self.task)
+
+    @override
+    def is_enabled(self) -> bool:
+        return self.tab.has_data
+
+    @override
+    def add_tabs(self, tabs: list[Tab]) -> None:
+        tabs.insert(0, self.tab)
+
+    @override
+    def get_context_data(self) -> dict[str, Any]:
+        return {}

@@ -358,11 +358,12 @@ class DistsByHashFileView(SuiteFileView):
     def get_queryset(self) -> QuerySet[FileInArtifact]:
         """Filter to a file with the requested checksum."""
         # XXX 404 if bytes.fromhex fails
+        # We may match multiple identical files, take the first.
         return (
             super()
             .get_queryset()
             .filter(file__sha256=bytes.fromhex(self.kwargs["checksum"]))
-        )
+        )[:1]
 
 
 class DistsFileView(SuiteFileView):

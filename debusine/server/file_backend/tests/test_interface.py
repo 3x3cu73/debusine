@@ -258,7 +258,7 @@ class FileBackendInterfaceTests(TestCase):
             self.file_backend.add_file(temp_file_path)
 
         # The File in db was not created
-        self.assertFalse(File.objects.all().exists())
+        self.assertFalse(File.objects.exists())
 
     def test_add_file_for_an_added_file(self) -> None:
         """add_file() adds a file that is already in the backend."""

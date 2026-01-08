@@ -61,7 +61,7 @@
 <script src="{% static "vendor/select2.js/select2.min.js" %}"></script>
 <script type="module">
     for (const field of ["statuses", "results", "workflow_templates", "started_by"])
-        $(`#id_{{table.prefix}}filter-${field}`).select2({}).change(function(evt) {
+        $(`#id_{{table.prefix}}filter-${field}`).select2({theme: "debusine"}).change(function(evt) {
             evt.target.form.submit();
         });
 </script>

@@ -35,6 +35,7 @@ from debusine.db.models import (
 )
 from debusine.server.collections.lookup import (
     LookupResult,
+    artifact_ids,
     lookup_multiple,
     lookup_single,
     reconstruct_lookup,
@@ -1303,3 +1304,24 @@ class ReconstructLookupTests(LookupMixin, TestCase):
             ),
             "internal@collections",
         )
+
+
+class ArtifactIdsTests(LookupMixin, TestCase):
+    """Tests for artifact_ids() function."""
+
+    def test_return_artifact_ids(self) -> None:
+        artifact = self.playground.create_minimal_binary_package_artifact()
+        collection = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+
+        items = [
+            LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
+            ),
+            LookupResult(
+                result_type=CollectionItem.Types.COLLECTION,
+                collection=collection,
+            ),
+        ]
+        self.assertEqual(artifact_ids(items), [artifact.id])

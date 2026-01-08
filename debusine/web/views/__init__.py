@@ -11,6 +11,9 @@
 
 from debusine.web.views.autopkgtest import AutopkgtestViewWorkRequestPlugin
 from debusine.web.views.debdiff import DebDiffViewArtifactPlugin
+from debusine.web.views.debian_pipeline import (
+    DebianPipelineViewWorkRequestPlugin,
+)
 from debusine.web.views.lintian import LintianViewWorkRequestPlugin
 from debusine.web.views.qa import QAViewWorkRequestPlugin
 from debusine.web.views.views import HomepageView
@@ -18,6 +21,7 @@ from debusine.web.views.views import HomepageView
 __all__ = [
     "AutopkgtestViewWorkRequestPlugin",
     "DebDiffViewArtifactPlugin",
+    "DebianPipelineViewWorkRequestPlugin",
     "HomepageView",
     "LintianViewWorkRequestPlugin",
     "QAViewWorkRequestPlugin",
