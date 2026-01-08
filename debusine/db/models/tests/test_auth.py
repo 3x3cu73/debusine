@@ -398,7 +398,7 @@ class GroupRolesTests(RolesTestCase[GroupRoles]):
 class GroupManagerTests(TestCase):
     """Test for GroupManager class."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
     scope1: ClassVar[Scope]
     scope2: ClassVar[Scope]
     group1: ClassVar[Group]
@@ -436,9 +436,10 @@ class GroupManagerTests(TestCase):
         self.scenario.set_current()
         user = self.playground.get_default_user()
         group = Group.objects.create_ephemeral(
-            scope=self.scope1, name="test", owner=user
+            self.scenario.workspace, name="test", owner=user
         )
-        self.assertEqual(group.scope, self.scope1)
+        self.assertEqual(group.scope, self.scenario.scope)
+        self.assertEqual(group.workspace, self.scenario.workspace)
         self.assertEqual(group.name, "test")
         self.assertQuerySetEqual(group.users.all(), [user])
 

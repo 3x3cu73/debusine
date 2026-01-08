@@ -134,7 +134,7 @@ class CreateChildWorkspaceTests(TestCase):
         )
 
         group = Group.objects.get(
-            scope=self.scenario.scope, name=new_workspace.name
+            scope=self.scenario.scope, workspace=new_workspace, name="Owners"
         )
         self.assertTrue(group.ephemeral)
         self.assertQuerySetEqual(group.users.all(), [self.scenario.user])

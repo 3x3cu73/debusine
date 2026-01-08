@@ -454,9 +454,16 @@ class GroupManager(models.Manager["Group"]):
         scope_name, group_name = scope_group.split("/", 1)
         return Group.objects.get(scope__name=scope_name, name=group_name)
 
-    def create_ephemeral(self, scope: Scope, name: str, owner: User) -> "Group":
+    def create_ephemeral(
+        self, workspace: Workspace, name: str, owner: User
+    ) -> "Group":
         """Create an ephemeral group for the given user."""
-        group = self.create(scope=scope, name=name, ephemeral=True)
+        group = self.create(
+            scope=workspace.scope,
+            workspace=workspace,
+            name=name,
+            ephemeral=True,
+        )
         # Sets the user as an admin of the newly created group
         group.add_user(owner, Group.Roles.ADMIN)
         return group
