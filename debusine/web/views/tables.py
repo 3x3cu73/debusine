@@ -178,6 +178,7 @@ class WorkRequestTable(Table[WorkRequest]):
 
     template_name = "web/_work_request-list.html"
     default_order = "-created_at"
+    related_fields = ("workspace__scope",)
 
 
 class FilterStatuses(FilterField):
@@ -299,6 +300,7 @@ class WorkflowTable(Table[WorkRequest]):
     template_name = "web/_workflow-list.html"
     default_order = "id.desc"
     filter_form_class = WorkflowFilterForm
+    related_fields = ("workspace__scope", "created_by")
 
     def init_filters(self) -> None:
         """Add filter options based on database contents."""
