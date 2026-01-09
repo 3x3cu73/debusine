@@ -13,6 +13,7 @@ from collections import defaultdict
 from typing import Any, TypeVar
 
 from django.db.models import Model, Q, QuerySet
+from django_cte import With
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import (
@@ -221,15 +222,24 @@ class FilterFailedWorkRequests(FilterToggle):
         # this can only be used to filter top-level workflows.
         assert not queryset.filter(parent__isnull=False).exists()
 
-        return queryset.filter(
-            id__in=(
-                WorkRequest.objects.filter(workflow_root_id__in=queryset)
-                .exclude(task_type=TaskTypes.WORKFLOW)
-                .visible_in_workflow()
-                .filter(result=WorkRequest.Results.FAILURE)
-                .values("workflow_root_id")
+        workflows = With(queryset, name="workflows")
+        filtered = (
+            workflows.join(WorkRequest, id=workflows.col.id)
+            .with_cte(workflows)
+            .filter(
+                id__in=(
+                    workflows.join(
+                        WorkRequest, workflow_root_id=workflows.col.id
+                    )
+                    .exclude(task_type=TaskTypes.WORKFLOW)
+                    .visible_in_workflow()
+                    .filter(result=WorkRequest.Results.FAILURE)
+                    .values("workflow_root_id")
+                )
             )
         )
+        assert isinstance(filtered, QuerySet)
+        return filtered
 
 
 class WorkflowPaginator(Paginator[WorkRequest]):
