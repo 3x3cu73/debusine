@@ -477,10 +477,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             call(
                 amd64_work_request,
                 LookupMultiple.parse_obj(
-                    [
-                        self.new_binary_artifact_lookup("amd64"),
-                        self.new_binary_artifact_lookup("all"),
-                    ]
+                    sorted(
+                        [
+                            self.new_binary_artifact_lookup("amd64"),
+                            self.new_binary_artifact_lookup("all"),
+                        ]
+                    )
                 ),
             ),
             requires_artifact.call_args_list,
