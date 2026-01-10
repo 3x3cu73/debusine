@@ -13,10 +13,13 @@ import itertools
 import json
 from functools import cached_property
 from typing import Any
+from urllib.parse import ParseResult, urlunparse
 
+from django.conf import settings
 from django.contrib import messages
 from django.db.models import Count, QuerySet
 from django.http import HttpRequest, HttpResponse
+from django.urls import get_urlconf, reverse, set_urlconf
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -66,6 +69,40 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         """Return the Place for this page."""
         return self.object.ui(self.request).place
 
+    def get_deb_archive_url(self) -> str:
+        """Return the Debian archive url for the current workspace."""
+        # Use the first archive FQDN as default
+        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
+            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN[0]
+        else:
+            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
+
+        orig = get_urlconf()
+        try:
+            set_urlconf("debusine.web.archives.urls")
+
+            # Assume always https
+            # TODO: If we want to make it configurable, we can allow the admin
+            # to configure the base URL for archives
+            return urlunparse(
+                ParseResult(
+                    "https",
+                    fqdn,
+                    reverse(
+                        "archive-root",
+                        kwargs={
+                            "scope": self.object.scope.name,
+                            "workspace": self.object.name,
+                        },
+                    ),
+                    "",
+                    "",
+                    "",
+                )
+            )
+        finally:
+            set_urlconf(orig)
+
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
         ctx = super().get_context_data(*args, **kwargs)
@@ -93,6 +130,10 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         )
         ctx["collection_stats"] = stats
         ctx["collection_count"] = sum(s["count"] for s in stats)
+        if Collection.objects.filter(
+            workspace=self.object, category=CollectionCategory.ARCHIVE
+        ).exists():
+            ctx["deb_archive_url"] = self.get_deb_archive_url()
 
         return ctx
 

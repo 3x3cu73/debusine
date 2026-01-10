@@ -37,6 +37,14 @@
                     </td>
                 </tr>
             {% endif %}
+            {% if deb_archive_url %}
+                <tr id="workspace-debian-archive">
+                    <th>Debian archive</th>
+                    <td>
+                        <a href="{{ deb_archive_url }}">{{ deb_archive_url }}</a>
+                    </td>
+                </tr>
+            {% endif %}
         </tbody>
     </table>
     {% if ws.can_configure or ws.can_create_collections %}
