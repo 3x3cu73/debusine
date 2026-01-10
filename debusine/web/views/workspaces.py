@@ -130,7 +130,10 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         )
         ctx["collection_stats"] = stats
         ctx["collection_count"] = sum(s["count"] for s in stats)
-        ctx["deb_archive_url"] = self.get_deb_archive_url()
+        if Collection.objects.filter(
+            workspace=self.object, category=CollectionCategory.ARCHIVE
+        ).exists():
+            ctx["deb_archive_url"] = self.get_deb_archive_url()
 
         return ctx
 

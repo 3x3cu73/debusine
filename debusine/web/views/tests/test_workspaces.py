@@ -82,6 +82,11 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
         )
 
     def test_debian_archive_url(self) -> None:
+        Collection.objects.create(
+            workspace=self.workspace_public,
+            category=CollectionCategory.ARCHIVE,
+            name="_",
+        )
         for fqdn in (
             "deb.example.org",
             ["deb.example.org", "other.example.org"],
@@ -105,6 +110,21 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
                 )
                 self.assertEqual(a.get("href"), url)
                 self.assertTextContentEqual(a, url)
+
+    def test_debian_archive_url_archive_not_present(self) -> None:
+        Collection.objects.filter(
+            workspace=self.workspace_public,
+            category=CollectionCategory.ARCHIVE,
+        ).delete()
+        with override_settings(DEBUSINE_DEBIAN_ARCHIVE_FQDN="deb.example.org"):
+            response = self.client.get(self.workspace_public.get_absolute_url())
+            tree = self.assertResponseHTML(response)
+            self.assertFalse(
+                tree.xpath(
+                    "//table[@id='workspace-details']"
+                    "//tr[@id='workspace-debian-archive']"
+                )
+            )
 
     def test_permissions(self) -> None:
         self.assertSetsCurrentWorkspace(
