@@ -49,6 +49,7 @@ If you are new to Debusine, you will want to read
    explanation/roadmap
    explanation/concepts
    explanation/lookups
+   explanation/permissions
    explanation/work-request-scheduling
    explanation/expiration-of-data
    explanation/workflow-orchestration
