@@ -3,7 +3,7 @@ Introduce optional workspace scoping for groups.
 Workspace-related groups can still be assigned roles on other workspaces and
 their resources.
 
-This removes the requirement of having unique workspace names across an entire
+This removes the requirement of having unique group names across an entire
 scope.
 
 The owner group of a newly created child workspace is now scoped to that
