@@ -13,7 +13,6 @@ import contextlib
 import datetime as dt
 import io
 import logging
-import os
 import re
 from configparser import ConfigParser
 from unittest import mock
@@ -40,7 +39,7 @@ class TestCaseTests(TestCase):
         directory = self.create_temp_config_directory(config)
 
         actual_config = ConfigParser()
-        actual_config.read(os.path.join(directory, 'config.ini'))
+        actual_config.read(directory / 'config.ini')
 
         expected_config = ConfigParser()
         expected_config.read_dict(config)

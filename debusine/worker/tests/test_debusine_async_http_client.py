@@ -53,7 +53,7 @@ class TestDebusineAsyncHttpClient(server.DebusineAioHTTPTestCase, TestCase):
             {'General': {'api-url': url}}
         )
 
-        config = ConfigHandler(directories=[config_temp_directory])
+        config = ConfigHandler(directories=[config_temp_directory.as_posix()])
         config['General']['log-file'] = '/dev/null'
 
         return config
