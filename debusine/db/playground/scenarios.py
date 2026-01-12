@@ -1175,6 +1175,12 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         other_group.add_user(self.user)
         other_group.add_user(other_user)
 
+        # Create a workspace-scoped group
+        ws_group = Group.objects.create(
+            name="Admins", scope=self.scope, workspace=self.workspace
+        )
+        ws_group.add_user(self.user)
+
         # Create a worker pool and some workers
         self.worker_pool = self.playground.create_worker_pool("playground")
 

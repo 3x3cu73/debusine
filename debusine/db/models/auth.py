@@ -36,7 +36,15 @@ from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
-from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
+from django.db.models import (
+    CheckConstraint,
+    F,
+    Q,
+    QuerySet,
+    UniqueConstraint,
+    Value,
+)
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
@@ -57,6 +65,7 @@ from debusine.db.models.permissions import (
     resolve_role,
 )
 from debusine.db.models.scopes import Scope
+from debusine.db.models.workspaces import Workspace
 from debusine.server import notifications
 from debusine.utils.typing_utils import copy_signature_from
 
@@ -445,9 +454,16 @@ class GroupManager(models.Manager["Group"]):
         scope_name, group_name = scope_group.split("/", 1)
         return Group.objects.get(scope__name=scope_name, name=group_name)
 
-    def create_ephemeral(self, scope: Scope, name: str, owner: User) -> "Group":
+    def create_ephemeral(
+        self, workspace: Workspace, name: str, owner: User
+    ) -> "Group":
         """Create an ephemeral group for the given user."""
-        group = self.create(scope=scope, name=name, ephemeral=True)
+        group = self.create(
+            scope=workspace.scope,
+            workspace=workspace,
+            name=name,
+            ephemeral=True,
+        )
         # Sets the user as an admin of the newly created group
         group.add_user(owner, Group.Roles.ADMIN)
         return group
@@ -508,6 +524,9 @@ class Group(models.Model):
 
     name = models.CharField(max_length=255, validators=[validate_group_name])
     scope = models.ForeignKey(Scope, null=False, on_delete=models.PROTECT)
+    workspace = models.ForeignKey(
+        Workspace, null=True, blank=True, on_delete=models.PROTECT
+    )
     users = models.ManyToManyField(
         User,
         blank=True,
@@ -524,14 +543,34 @@ class Group(models.Model):
         base_manager_name = "objects"
         constraints = [
             UniqueConstraint(
-                fields=["name", "scope"],
-                name="%(app_label)s_%(class)s_unique_name_scope",
+                F("name"),
+                F("scope"),
+                # Hack to simulate nulls_distinct in Django 4.2
+                Coalesce("workspace", Value(-1)),
+                name="%(app_label)s_%(class)s_unique_name_scope_workspace",
             ),
+            # From Django 5.0
+            # UniqueConstraint(
+            #     fields=["name", "scope", "workspace"],
+            #     name="%(app_label)s_%(class)s_unique_name_scope_workspace",
+            #     nulls_distinct=False,
+            # ),
         ]
 
     def __str__(self) -> str:
         """Return the scoped group name."""
-        return f"{self.scope.name}/{self.name}"
+        if self.workspace is not None:
+            return f"{self.scope.name}/{self.workspace.name}/{self.name}"
+        else:
+            return f"{self.scope.name}/{self.name}"
+
+    @property
+    def name_without_scope(self) -> str:
+        """Get the qualified group name without the scope."""
+        if self.workspace is not None:
+            return f"{self.workspace.name}/{self.name}"
+        else:
+            return self.name
 
     @copy_signature_from(models.Model.save)
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -727,6 +766,7 @@ class GroupAuditLogCreated(GroupAuditLogEntryBase):
     )
     name: str
     scope: str
+    workspace: str | None
     ephemeral: bool
 
     @classmethod
@@ -735,15 +775,17 @@ class GroupAuditLogCreated(GroupAuditLogEntryBase):
         return cls(
             name=group.name,
             scope=str(group.scope),
+            workspace=group.workspace.name if group.workspace else None,
             ephemeral=group.ephemeral,
         )
 
     def description(self) -> str:
         """Format a description for this change."""
         unknown = "<unknown>"
-        group_desc = (
-            f"group {self.name or unknown} in scope {self.scope or unknown}"
-        )
+        group_name = self.name or unknown
+        if self.workspace is not None:
+            group_name = self.workspace + "/" + group_name
+        group_desc = f"group {group_name} in scope {self.scope or unknown}"
         if self.ephemeral:
             return f"{self.actor} created ephemeral {group_desc}"
         else:
@@ -758,6 +800,7 @@ class GroupAuditLogUpdated(GroupAuditLogEntryBase):
     )
     name: tuple[str, str] | None = None
     scope: tuple[str, str] | None = None
+    workspace: tuple[str | None, str | None] | None = None
     ephemeral: tuple[bool, bool] | None = None
 
     @classmethod
@@ -769,19 +812,27 @@ class GroupAuditLogUpdated(GroupAuditLogEntryBase):
         """
         name: tuple[str, str] | None = None
         scope: tuple[str, str] | None = None
+        workspace: tuple[str | None, str | None] | None = None
         ephemeral: tuple[bool, bool] | None = None
         if old.name != new.name:
             name = (old.name, new.name)
         if old.scope != new.scope:
             scope = (str(old.scope), str(new.scope))
+        if old.workspace != new.workspace:
+            workspace = (
+                old.workspace.name if old.workspace else None,
+                new.workspace.name if new.workspace else None,
+            )
         if old.ephemeral != new.ephemeral:
             ephemeral = (old.ephemeral, new.ephemeral)
-        return cls(name=name, scope=scope, ephemeral=ephemeral)
+        return cls(
+            name=name, scope=scope, workspace=workspace, ephemeral=ephemeral
+        )
 
     def description(self) -> str:
         """Format a description for this change."""
         changes: list[str] = []
-        for field in "name", "scope", "ephemeral":
+        for field in "name", "scope", "workspace", "ephemeral":
             change = getattr(self, field)
             if change is None:
                 continue

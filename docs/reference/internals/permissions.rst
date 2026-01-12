@@ -29,6 +29,7 @@ If a resource supports direct role assignment, its Manager class has a
 ``get_roles_model`` method that returns the Model subclass that implements the
 role assignment.
 
+
 Roles inference
 ===============
 

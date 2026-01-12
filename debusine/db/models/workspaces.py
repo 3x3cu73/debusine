@@ -385,12 +385,17 @@ class DeleteWorkspaces:
         # simulate a fully populated database that is kept up to date as
         # new models get added, so for the moment we limit ourselves to
         # adding to this as the need arises.
-        self.workflow_templates = dmodels.WorkflowTemplate.objects.filter(
+        self.artifact_relations = dmodels.ArtifactRelation.objects.filter(
+            Q(artifact__workspace__in=workspaces)
+            | Q(target__workspace__in=workspaces)
+        )
+        self.artifacts = dmodels.Artifact.objects.filter(
             workspace__in=workspaces
         )
-        self.work_requests = dmodels.WorkRequest.objects.filter(
+        self.asset_usages = dmodels.AssetUsage.objects.filter(
             workspace__in=workspaces
         )
+        self.assets = dmodels.Asset.objects.filter(workspace__in=workspaces)
         self.collection_items = dmodels.CollectionItem.objects.filter(
             Q(parent_collection__workspace__in=workspaces)
             | Q(artifact__workspace__in=workspaces)
@@ -402,20 +407,19 @@ class DeleteWorkspaces:
         self.file_in_artifacts = dmodels.FileInArtifact.objects.filter(
             artifact__workspace__in=workspaces
         )
-        self.artifact_relations = dmodels.ArtifactRelation.objects.filter(
-            Q(artifact__workspace__in=workspaces)
-            | Q(target__workspace__in=workspaces)
+        # Group role tables use CASCADE on the foreign key to group, so we
+        # don't need to track where workspace-scoped groups are used and we can
+        # just delete them
+        self.groups = dmodels.Group.objects.filter(workspace__in=workspaces)
+        self.work_requests = dmodels.WorkRequest.objects.filter(
+            workspace__in=workspaces
         )
-        self.artifacts = dmodels.Artifact.objects.filter(
+        self.workflow_templates = dmodels.WorkflowTemplate.objects.filter(
             workspace__in=workspaces
         )
         self.workspace_roles = WorkspaceRole.objects.filter(
             resource__in=workspaces
         )
-        self.asset_usages = dmodels.AssetUsage.objects.filter(
-            workspace__in=workspaces
-        )
-        self.assets = dmodels.Asset.objects.filter(workspace__in=workspaces)
 
     def perform_deletions(self) -> None:
         """Delete the workspaces and all their resources."""
@@ -429,6 +433,7 @@ class DeleteWorkspaces:
         self.asset_usages.delete()
         self.assets.delete()
         self.workspace_roles.delete()
+        self.groups.delete()
         self.workspaces.delete()
 
 

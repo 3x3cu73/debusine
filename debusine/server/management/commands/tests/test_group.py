@@ -255,7 +255,14 @@ class GroupCommandTests(TabularOutputTests, TestCase):
             stderr.splitlines(),
             [
                 "Renamed group would be invalid:",
-                "* Group with this Name and Scope already exists.",
+                (
+                    "* Constraint “db_group_unique_name_scope_workspace”"
+                    " is violated."
+                ),
+                # From django 5.0, when db_group_unique_name_scope_workspace is
+                # redone with nulls_distinct, we can go back to a better error
+                # message:
+                # "* Group with this Name and Scope already exists.",
             ],
         )
 

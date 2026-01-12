@@ -25,7 +25,7 @@
             {% for gm in membership_list %}
                 <tr>
                     <td>
-                        <a href="{{ gm.group.get_absolute_url }}">{{ gm.group.name }}</a>
+                        <a href="{{ gm.group.get_absolute_url }}">{{ gm.group.name_without_scope }}</a>
                     </td>
                     <td>{{ gm.group.users.count }}</td>
                     <td>{{ gm.group.ephemeral|yesno:"yes,no" }}</td>

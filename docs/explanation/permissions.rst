@@ -12,8 +12,14 @@ Debusine uses a permission system inspired from `Role-Based Access Control
 *permissions* are assigned on *resources* based on the *roles* that a user has
 on them.
 
+Resources
+---------
+
 *Resources* are concrete objects in Debusine's data model, like scopes,
 workspaces, collections, artifacts, work requests, and so on.
+
+Roles
+-----
 
 *Roles* define the access level of a *group* of users on a resource. They are
 often written in all-uppercase, like ``OWNER``, ``ADMIN``, ``CONTRIBUTOR``,
@@ -21,16 +27,22 @@ often written in all-uppercase, like ``OWNER``, ``ADMIN``, ``CONTRIBUTOR``,
 built on the idea that all individual work could become teamwork with minimal
 effort.
 
-Permissions are checked by *permission predicates*, which are methods of
-resource objects that take the current user as input and check if a permission
-should be granted.
+Groups
+------
 
-Finally, when a user is added to a group they are assigned a role on the group,
+Groups of users are the main actor in the permission system.
+
+A group is uniquely identified by a scope, a name, and optionally a workspace:
+for example, there can be only one "Admin" group in a scope that is not
+assigned to a workspace, although each workspace can have its own "Admin"
+group.
+
+When a user is added to a group they are also assigned a role on the group,
 which can currently be ``MEMBER`` or ``ADMIN``, to explicitly allow some users
 to add and remove members from the group.
 
 Roles can be inferred
----------------------
+~~~~~~~~~~~~~~~~~~~~~
 
 Checking for permissions on a resource does not only depend on the roles the
 user has on that resource, because roles can be inferred from other roles:
@@ -50,16 +62,22 @@ Roles may also be inferred from resource properties. For example, if
 :py:attr:`debusine.db.models.Workspace.public` attribute is ``True`` then any
 user will have the ``VIEWER`` role on the workspace.
 
+Permissions
+-----------
+
+Permissions are checked by *permission predicates*, which are methods of
+resource objects that take the current user as input and check if a permission
+should be granted.
 
 Permission checks
------------------
+~~~~~~~~~~~~~~~~~
 
 Permission predicates can be used to test permissions on an individual
 resource: can the user display the contents of the collection being requested?
 Can the user write to it?
 
 Permission filters
-------------------
+~~~~~~~~~~~~~~~~~~
 
 Permission predicates can be used to filter resources to display for UI
 navigation or selection lists in forms. For example:

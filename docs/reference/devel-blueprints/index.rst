@@ -6,7 +6,6 @@ Development blueprints
 
 .. toctree::
 
-    permissions
     ui-views
     package-upload
     task-configuration
