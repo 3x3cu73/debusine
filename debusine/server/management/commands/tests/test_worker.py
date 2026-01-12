@@ -161,8 +161,8 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
             b"    - amd64\n"
             b"    - i386\n"
             b"  distributions:\n"
-            b"    - jessie\n"
-            b"    - stretch"
+            b"    - stretch\n"
+            b"    - buster"
         )
         call_command(
             "worker",
@@ -179,7 +179,7 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
             {
                 "sbuild": {
                     "architectures": ["amd64", "i386"],
-                    "distributions": ["jessie", "stretch"],
+                    "distributions": ["stretch", "buster"],
                 }
             },
         )

@@ -2513,39 +2513,38 @@ class ExtraRepositoryMixinTests(TestCase):
             )
         )
 
-    def test_supports_deb822_sources(self) -> None:
-        """Test supports_deb822_sources with 4 sample distributions."""
-        self.assertFalse(self.task.supports_deb822_sources("jessie"))
-        self.assertFalse(self.task.supports_deb822_sources("trusty"))
-        self.assertTrue(self.task.supports_deb822_sources("stretch"))
-        self.assertTrue(self.task.supports_deb822_sources("xenial"))
-
     def test_supports_inline_signed_by(self) -> None:
         """Test supports_inline_signed_by with 4 sample distributions."""
-        self.assertFalse(self.task.supports_deb822_sources("jessie"))
-        self.assertFalse(self.task.supports_deb822_sources("trusty"))
-        self.assertTrue(self.task.supports_deb822_sources("bookworm"))
-        self.assertTrue(self.task.supports_deb822_sources("jammy"))
+        self.assertFalse(self.task.supports_inline_signed_by("stretch"))
+        self.assertFalse(self.task.supports_inline_signed_by("xenial"))
+        self.assertTrue(self.task.supports_inline_signed_by("bookworm"))
+        self.assertTrue(self.task.supports_inline_signed_by("jammy"))
 
-    def test_write_extra_repository_config_jessie_no_keys(self) -> None:
-        """Test repositories without deb822 or keys."""
+    def test_write_extra_repository_config_no_keys(self) -> None:
+        """Test repositories with no keys."""
         self.configure_extra_repositories(
             {
                 "url": "http://example.net",
-                "suite": "bookworm",
+                "suite": "stretch",
                 "components": ["main"],
             },
         )
         self.set_dynamic_data()
 
-        self.task.write_extra_repository_config("jessie", self.directory)
+        self.task.write_extra_repository_config("stretch", self.directory)
 
         self.assertEqual(self.task.extra_repository_keys, [])
-        self.assertEqual(self.task.extra_repository_sources, [])
-        self.assertEqual(len(self.task.extra_repository_lists), 1)
+        self.assertEqual(len(self.task.extra_repository_sources), 1)
         self.assertEqual(
-            self.task.extra_repository_lists[0].read_text(),
-            "deb http://example.net bookworm main\n",
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: stretch
+                Components: main
+                """
+            ),
         )
 
     def test_write_extra_repository_config_two_keys(self) -> None:
@@ -2553,19 +2552,19 @@ class ExtraRepositoryMixinTests(TestCase):
         self.configure_extra_repositories(
             {
                 "url": "http://example.net/",
-                "suite": "a",
+                "suite": "stretch",
                 "components": ["a"],
                 "signing_key": "KEY A",
             },
             {
                 "url": "http://example.net/",
-                "suite": "b/",
+                "suite": "stretch/",
                 "signing_key": "KEY B",
             },
         )
         self.set_dynamic_data()
 
-        self.task.write_extra_repository_config("jessie", self.directory)
+        self.task.write_extra_repository_config("stretch", self.directory)
 
         self.assertEqual(len(self.task.extra_repository_keys), 2)
         expected_keys = ["KEY A\n", "KEY B\n"]
@@ -2574,17 +2573,29 @@ class ExtraRepositoryMixinTests(TestCase):
         ):
             self.assertEqual(key_file.read_text(), expected_key)
 
-        self.assertEqual(self.task.extra_repository_sources, [])
-        self.assertEqual(len(self.task.extra_repository_lists), 2)
+        self.assertEqual(len(self.task.extra_repository_sources), 2)
         self.assertEqual(
-            self.task.extra_repository_lists[0].read_text(),
-            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_0.asc]"
-            " http://example.net/ a a\n",
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net/
+                Suites: stretch
+                Components: a
+                Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
+                """
+            ),
         )
         self.assertEqual(
-            self.task.extra_repository_lists[1].read_text(),
-            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_1.asc]"
-            " http://example.net/ b/\n",
+            self.task.extra_repository_sources[1].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net/
+                Suites: stretch/
+                Signed-By: /etc/apt/keyrings/extra_apt_key_1.asc
+                """
+            ),
         )
 
     def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
@@ -2637,7 +2648,6 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
-        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
         """Test repositories in deb822 format with keys inline."""
@@ -2678,7 +2688,6 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
-        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_debusine_repository_default_components(self) -> None:
         self.configure_extra_repositories(
@@ -2726,7 +2735,6 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
-        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_debusine_repository_missing_components(self) -> None:
         self.configure_extra_repositories(
@@ -2799,47 +2807,6 @@ class ExtraRepositoryMixinTests(TestCase):
                  -----END PGP PUBLIC KEY BLOCK-----
                 """
             ),
-        )
-        self.assertEqual(self.task.extra_repository_lists, [])
-
-    def test_iter_oneline_sources(self) -> None:
-        """Test iter_oneline_sources with a variety of sources."""
-        self.configure_extra_repositories(
-            {
-                "url": "http://example.net",
-                "suite": "flat/",
-            },
-            {
-                "url": "http://example.com",
-                "suite": "bookworm",
-                "components": ["main", "non-free"],
-            },
-            {
-                "url": "http://example.org",
-                "suite": "buster",
-                "components": ["main", "non-free"],
-                "signing_key": "\n".join(
-                    (
-                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                        "",
-                        "ABCDEFGHI",
-                        "-----END PGP PUBLIC KEY BLOCK-----",
-                    )
-                ),
-            },
-        )
-        self.set_dynamic_data()
-        sources = list(self.task.iter_oneline_sources())
-        self.assertEqual(
-            sources,
-            [
-                "deb http://example.net flat/",
-                "deb http://example.com bookworm main non-free",
-                (
-                    "deb [signed-by=/etc/apt/keyrings/extra_apt_key_2.asc] "
-                    "http://example.org buster main non-free"
-                ),
-            ],
         )
 
     def test_get_input_artifacts_ids(self) -> None:

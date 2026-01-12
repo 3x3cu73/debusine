@@ -540,42 +540,11 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Ensure --dist parameter is computed from data."""
         self.configure_task()
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
 
         cmdline = self.task._cmdline()
 
-        self.assertIn("--dist=jessie", cmdline)
-
-    def test_cmdline_extra_repositories_jessie(self) -> None:
-        """Ensure the --extra-repository= parameter is passed to sbuild."""
-        self.configure_task(
-            override={
-                "extra_repositories": [
-                    {
-                        "url": "http://example.com/",
-                        "suite": "unstable",
-                        "components": ["main"],
-                    },
-                    {
-                        "url": "http://example.net/",
-                        "suite": "flat/",
-                    },
-                ],
-            }
-        )
-        self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
-        env = self.task._cmd_env()
-        self.assertIsNone(env)
-
-        cmdline = self.task._cmdline()
-
-        self.assertIn(
-            "--extra-repository=deb http://example.com/ unstable main", cmdline
-        )
-        self.assertIn(
-            "--extra-repository=deb http://example.net/ flat/", cmdline
-        )
+        self.assertIn("--dist=stretch", cmdline)
 
     def test_cmdline_extra_repositories_deb822_keyring(self) -> None:
         """Ensure the --pre-build-commands= parameter is passed to sbuild."""
@@ -720,7 +689,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             }
         )
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
         self.assertIn("--append-to-version=+b1", cmdline)
@@ -740,7 +709,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             }
         )
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
         self.assertIn("--append-to-version=+b1", cmdline)
@@ -754,7 +723,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Check that missing build_profiles key is handled."""
         self.configure_task()
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         for argument in cmdline:
             self.assertFalse(argument.startswith("--profiles="))
@@ -763,7 +732,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Check that empty build_profiles don't appear on the command line."""
         self.configure_task(override={"build_profiles": []})
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         for argument in cmdline:
             self.assertFalse(argument.startswith("--profiles="))
@@ -772,7 +741,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Check that build_profiles make it onto the command line."""
         self.configure_task(override={"build_profiles": ["nodoc", "nocheck"]})
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         self.assertIn("--profiles=nodoc,nocheck", cmdline)
 
@@ -780,7 +749,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """Check that environment isn't modified, without build_profiles."""
         self.configure_task(override={"build_profiles": ["cross"]})
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         env = self.task._cmd_env()
         self.assertIsNone(env)
 
@@ -790,7 +759,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             override={"build_profiles": ["nodoc", "nocheck", "cross"]}
         )
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         env = self.task._cmd_env()
         self.assertIsInstance(env, dict)
         assert env
@@ -831,7 +800,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """The default build_dep_resolver doesn't generate arguments."""
         self.configure_task()
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         for argument in cmdline:
             self.assertFalse(argument.startswith("--build-dep-resolver="))
@@ -840,7 +809,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """The aspcud build_dep_resolver generates arguments."""
         self.configure_task(override={"build_dep_resolver": "aspcud"})
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         self.assertIn("--build-dep-resolver=aspcud", cmdline)
 
@@ -848,7 +817,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         """The default aspcud_criteria doesn't generate arguments."""
         self.configure_task()
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         for argument in cmdline:
             self.assertFalse(argument.startswith("--aspcud-criteria="))
@@ -863,7 +832,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             }
         )
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         self.assertIn(
             "--aspcud-criteria=-count(changed,APT-Release:=/a=experimental/)",
@@ -873,7 +842,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_resolve_alternatives(self) -> None:
         self.configure_task(override={"resolve_alternatives": True})
         self.set_dynamic_data()
-        self.patch_executor(codename="jessie")
+        self.patch_executor(codename="stretch")
         cmdline = self.task._cmdline()
         self.assertIn("--resolve-alternatives", cmdline)
 

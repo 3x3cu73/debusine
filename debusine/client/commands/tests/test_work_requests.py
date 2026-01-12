@@ -298,7 +298,8 @@ class CliCreateWorkRequestTests(BaseCliTests):
 
         self.enterContext(
             self.patch_sys_stdin_read(
-                'distribution: jessie\npackage: http://..../package_1.2-3.dsc\n'
+                "distribution: stretch\n"
+                "package: http://..../package_1.2-3.dsc\n"
             )
         )
 
@@ -366,7 +367,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         mocked_post_work_request = self.patch_work_request_create()
         work_request_id = 11
         data = {
-            "distribution": "jessie",
+            "distribution": "stretch",
             "package": "http://..../package_1.2-3.dsc",
         }
         mocked_post_work_request.return_value = create_work_request_response(

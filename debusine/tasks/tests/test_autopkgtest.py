@@ -761,34 +761,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         self.assertIn("-dd", cmdline)
 
-    def test_cmdline_extra_repositories_jessie(self) -> None:
-        """Ensure the --add-apt-source= parameter is passed to autopkgtest."""
-        self.configure_task(
-            override={
-                "extra_repositories": [
-                    {
-                        "url": "http://example.com/",
-                        "suite": "unstable",
-                        "components": ["main"],
-                    },
-                    {
-                        "url": "http://example.net/",
-                        "suite": "flat/",
-                    },
-                ],
-            }
-        )
-        self.set_dynamic_data()
-        self.mock_executor()
-        assert self.task.executor
-        self.task.executor.system_image.data["codename"] = "jessie"
-        cmdline = self.task._cmdline()
-
-        self.assertIn(
-            "--add-apt-source=deb http://example.com/ unstable main", cmdline
-        )
-        self.assertIn("--add-apt-source=deb http://example.net/ flat/", cmdline)
-
     def test_cmdline_extra_repositories_trixie(self) -> None:
         """Ensure the --copy= parameter is passed to autopkgtest."""
         self.set_dynamic_data()

@@ -1665,19 +1665,13 @@ class ExtraRepositoryMixin(
             for extra_repository in self.data.extra_repositories
         ]
 
-    def supports_deb822_sources(self, codename: str) -> bool:
-        """Determine if codename supports deb822 sources."""
-        return codename not in ("jessie", "trusty")
-
     def supports_inline_signed_by(self, codename: str) -> bool:
         """Determine if codename supports inline signatures."""
         # apt < 2.3.10 has no support for keys inline in Signed-By
         return codename not in (
-            "jessie",
             "stretch",
             "buster",
             "bullseye",
-            "trusty",
             "xenial",
             "bionic",
             "focal",
@@ -1692,9 +1686,8 @@ class ExtraRepositoryMixin(
         ``extra_repository_keys`` will be populated with keys to install
         into /etc/apt/keyrings, if needed.
 
-        If deb822 sources files are supported, ``extra_repository_sources``
-        will be populated with them; otherwise, ``extra_repository_lists``
-        will be populated with one-line sources.
+        ``extra_repository_sources`` will be populated with deb822 sources
+        files.
         """
         assert self.dynamic_data is not None
 
@@ -1710,35 +1703,11 @@ class ExtraRepositoryMixin(
                     self.extra_repository_keys.append(path)
                     signed_by = f"/etc/apt/keyrings/{path.name}"
 
-            # apt < 1.1 has no support for deb822 sources
-            if self.supports_deb822_sources(codename):
-                path = destination / f"extra_repository_{i}.sources"
-                path.write_text(
-                    extra_repo.as_deb822_source(signed_by_filename=signed_by)
-                )
-                self.extra_repository_sources.append(path)
-            else:
-                path = destination / f"extra_repository_{i}.list"
-                path.write_text(
-                    extra_repo.as_oneline_source(signed_by_filename=signed_by)
-                    + "\n"
-                )
-                self.extra_repository_lists.append(path)
-
-    def iter_oneline_sources(self) -> Generator[str]:
-        """
-        Generate apt one-line sources.list entries.
-
-        Use this for releases that don't supports_deb822_sources.
-        """
-        assert self.dynamic_data is not None
-
-        for i, extra_repository in enumerate(
-            self.dynamic_data.extra_repositories or []
-        ):
-            yield extra_repository.as_oneline_source(
-                signed_by_filename=f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
+            path = destination / f"extra_repository_{i}.sources"
+            path.write_text(
+                extra_repo.as_deb822_source(signed_by_filename=signed_by)
             )
+            self.extra_repository_sources.append(path)
 
 
 class DefaultDynamicData(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):

@@ -65,7 +65,6 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             "--format=tar",
             f"--architectures={self.data.bootstrap_options.architecture}",
             "--verbose",
-            "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             # Set "find"'s cwd to "$1". Otherwise, find cwd is the
             # execute_directory as created by RunCommandTask._execute()
             # which is not readable by the mmdebstrap's subuid (find runs
@@ -190,13 +189,9 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         )
 
         main_bootstrap_repository = self.data.bootstrap_repositories[0]
-        try:
-            codename = self._get_value_os_release(
-                execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
-            )
-        except KeyError:
-            # jessie doesn't provide VERSION_CODENAME
-            codename = main_bootstrap_repository.suite
+        codename = self._get_value_os_release(
+            execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
+        )
 
         # /etc/os-release reports the testing release for unstable (#341)
         if main_bootstrap_repository.suite in ("unstable", "sid"):

@@ -364,17 +364,13 @@ class Sbuild(
         """Generate the command line arguments for extra_repositories."""
         args: list[str] = []
 
-        if self.supports_deb822_sources(self._environment_codename()):
-            # sbuild has no native deb822 support, yet: #1089735
-            for path in self.extra_repository_sources:
-                args.append(
-                    f"--pre-build-commands=cat {path} | "
-                    f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
-                    f"/etc/apt/sources.list.d/{path.name}'"
-                )
-        else:
-            for source in self.iter_oneline_sources():
-                args.append(f"--extra-repository={source}")
+        # sbuild has no native deb822 support, yet: #1089735
+        for path in self.extra_repository_sources:
+            args.append(
+                f"--pre-build-commands=cat {path} | "
+                f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
+                f"/etc/apt/sources.list.d/{path.name}'"
+            )
 
         # apt < 2.3.10 has no support for keys embedded in Signed-By
         for path in self.extra_repository_keys:

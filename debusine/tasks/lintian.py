@@ -406,16 +406,11 @@ class Lintian(
 
         Use configuration of self.data and self._lintian_targets.
         """
-        if self.data.target_distribution == "jessie":
-            display_level = "pedantic"
-        else:
-            display_level = "classification"
-
         cmd = [
             "lintian",
             "--no-cfg",
             "--display-level",
-            f">={display_level}",
+            ">=classification",
             "--display-experimental",
             "--info",
             "--show-overrides",

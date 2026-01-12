@@ -52,7 +52,7 @@ consistent configuration across all work requests sharing the same
    build_architecture and to the target suite, on top of parameters
    related to the source package.
 
-   It could be achieved with context values like ``suite=jessie`` and
+   It could be achieved with context values like ``suite=stretch`` and
    ``architecture=arm64``.
 
 Those two values are used to lookup the various snippets of configuration.
@@ -208,7 +208,7 @@ task next to the configuration for the debian-pipeline workflow::
       default_values:
         ...
 
-    Worker:sbuild::jessie:
+    Worker:sbuild::stretch:
       override_values:
         backend: incus-lxc
 
