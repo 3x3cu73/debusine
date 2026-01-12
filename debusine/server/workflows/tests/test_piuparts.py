@@ -40,6 +40,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     PiupartsWorkflowData,
+    PiupartsWorkflowDynamicData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
@@ -56,6 +57,8 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
@@ -1131,8 +1134,11 @@ class PiupartsWorkflowTests(
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello in debian:trixie"
+            PiupartsWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello in debian:trixie",
+                source_artifact_id=source_artifact.id,
+                binary_artifacts_ids=[binary_artifact.id],
             ),
         )
 
@@ -1156,8 +1162,11 @@ class PiupartsWorkflowTests(
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello in debian:trixie"
+            PiupartsWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello in debian:trixie",
+                source_artifact_id=source_artifact.id,
+                binary_artifacts_ids=[binary_artifact.id],
             ),
         )
 
@@ -1189,9 +1198,14 @@ class PiupartsWorkflowTests(
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
+            PiupartsWorkflowDynamicData(
                 subject="hello linux-base",
                 parameter_summary="hello linux-base in debian:trixie",
+                source_artifact_id=source_artifact.id,
+                binary_artifacts_ids=[
+                    binary_artifact_1.id,
+                    binary_artifact_2.id,
+                ],
             ),
         )
 
@@ -1306,8 +1320,29 @@ class PiupartsWorkflowTests(
             )
             self.assertEqual(
                 computed_data,
-                BaseDynamicTaskData(
+                PiupartsWorkflowDynamicData(
                     subject="hello linux-base",
                     parameter_summary="hello linux-base in debian:sid",
+                    source_artifact_id=source_artifact.id,
+                    binary_artifacts_ids=[],
                 ),
             )
+
+    def test_get_input_artifacts(self) -> None:
+        workflow = self.create_piuparts_workflow()
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=None,
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=None,
+                ),
+            ],
+        )

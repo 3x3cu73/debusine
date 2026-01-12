@@ -46,11 +46,13 @@ from debusine.server.workflows import (
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     PackageUploadWorkflowData,
+    PackageUploadWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
-    BaseDynamicTaskData,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LookupMultiple,
     SbuildData,
     SbuildInput,
@@ -77,19 +79,6 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         )
         return self.get_workflow(wr)
 
-    def create_source_package(self, *, name: str = "hello") -> Artifact:
-        """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": name,
-                "version": "1.0",
-                "type": "dpkg",
-                "dsc_fields": {},
-            },
-        )
-        return artifact
-
     def create_source_binary_artifacts(
         self, architectures: Sequence[str] | None = None
     ) -> tuple[Artifact, list[Artifact], Collection]:
@@ -100,7 +89,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             "test", CollectionCategory.TEST
         )
 
-        source = self.create_source_package()
+        source = self.playground.create_minimal_source_package_artifact()
         uploads = []
         for architecture in architectures:
             upload = self.playground.create_upload_artifacts(
@@ -137,7 +126,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         self,
     ) -> None:
         """Raise WorkflowValidationError: vendor and codename required."""
-        source = self.create_source_package()
+        source = self.playground.create_minimal_source_package_artifact()
 
         w = self.create_package_upload_workflow(
             extra_task_data={"source_artifact": source.id},
@@ -201,7 +190,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         -makesourcepackageupload
         -package_upload
         """
-        source = self.create_source_package()
+        source = self.playground.create_minimal_source_package_artifact()
 
         with patch.object(
             PackageUploadWorkflow,
@@ -352,7 +341,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         assert parent.internal_collection is not None
 
         architectures = ("amd64", "i386")
-        source = self.create_source_package()
+        source = self.playground.create_minimal_source_package_artifact()
         for architecture in architectures:
             sbuild = parent.create_child_worker(
                 task_name="sbuild",
@@ -767,7 +756,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_upload_delayed(self) -> None:
         """Upload to a delayed queue."""
-        source = self.create_source_package()
+        source = self.playground.create_minimal_source_package_artifact()
 
         wr = self.orchestrate(
             data={
@@ -828,7 +817,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
     def test_compute_dynamic_data_source_artifact(self) -> None:
-        source_artifact = self.create_source_package(name="hello")
+        source_artifact = (
+            self.playground.create_minimal_source_package_artifact()
+        )
 
         wr = self.playground.create_workflow(
             task_name="package_upload",
@@ -846,8 +837,54 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello → sftp://example.org"
+            PackageUploadWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello → sftp://example.org",
+                source_artifact_id=source_artifact.id,
+                binary_artifacts_ids=[],
+            ),
+        )
+
+    def test_compute_dynamic_data_source_is_promise(self) -> None:
+        parent = self.playground.create_workflow()
+        assert parent.internal_collection is not None
+
+        signing = parent.create_child_worker(
+            task_name="noop",
+        )
+        self.playground.create_bare_data_item(
+            parent.internal_collection,
+            "source",
+            category=BareDataCategory.PROMISE,
+            data=DebusinePromise(
+                promise_work_request_id=signing.id,
+                promise_workflow_id=parent.id,
+                promise_category=ArtifactCategory.SOURCE_PACKAGE,
+                **{"source_package_name": "hello"},
+            ),
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="package_upload",
+            task_data=PackageUploadWorkflowData(
+                source_artifact="internal@collections/name:source",
+                target=pydantic.parse_obj_as(
+                    PackageUploadTarget,
+                    "sftp://example.org",
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+            parent=parent,
+        )
+
+        workflow = self.get_workflow(wr)
+        self.assertEqual(
+            workflow.build_dynamic_data(TaskDatabase(wr)),
+            PackageUploadWorkflowDynamicData(
+                parameter_summary="hello → sftp://example.org",
+                subject="hello",
+                binary_artifacts_ids=[],
             ),
         )
 
@@ -875,7 +912,88 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="hello", parameter_summary="hello → sftp://example.org"
+            PackageUploadWorkflowDynamicData(
+                subject="hello",
+                parameter_summary="hello → sftp://example.org",
+                source_artifact_id=None,
+                binary_artifacts_ids=[binary_artifact.id],
             ),
+        )
+
+    def test_get_input_artifacts_source_artifact(self) -> None:
+        source_artifact = (
+            self.playground.create_minimal_source_package_artifact()
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="package_upload",
+            task_data=PackageUploadWorkflowData(
+                source_artifact=source_artifact.id,
+                target=pydantic.parse_obj_as(
+                    PackageUploadTarget,
+                    "sftp://example.org",
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        workflow.dynamic_data = workflow.build_dynamic_data(
+            TaskDatabase(workflow.work_request)
+        )
+
+        assert workflow.data.source_artifact is not None
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactSingle(
+                    lookup=workflow.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=source_artifact.id,
+                ),
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=[],
+                ),
+            ],
+        )
+
+    def test_get_input_artifacts_binary_artifacts(self) -> None:
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello"
+            )
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="package_upload",
+            task_data=PackageUploadWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                source_artifact=None,
+                target=pydantic.parse_obj_as(
+                    PackageUploadTarget,
+                    "sftp://example.org",
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        workflow.dynamic_data = workflow.build_dynamic_data(
+            TaskDatabase(workflow.work_request)
+        )
+
+        self.assertEqual(
+            workflow.get_input_artifacts(),
+            [
+                InputArtifactMultiple(
+                    lookup=workflow.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=[binary_artifact.id],
+                )
+            ],
         )
