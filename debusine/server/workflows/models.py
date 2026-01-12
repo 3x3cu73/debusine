@@ -221,6 +221,13 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     arch_all_build_architecture: str = "amd64"
 
 
+class PackageUploadWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for PackageUpload workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+
+
 class MakeSignedSourceWorkflowData(BaseWorkflowData):
     """`make_signed_source` workflow data."""
 
@@ -299,6 +306,13 @@ class PiupartsWorkflowData(RegressionTrackingWorkflowData):
     extra_repositories: list[ExtraRepository] | None = None
 
 
+class PiupartsWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for Piuparts workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+
+
 class AutopkgtestWorkflowData(RegressionTrackingWorkflowData):
     """`autopkgtest` workflow data."""
 
@@ -359,6 +373,16 @@ class ReverseDependenciesAutopkgtestWorkflowData(
     extra_repositories: list[ExtraRepository] | None = None
 
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
+
+
+class ReverseDependenciesAutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the ReverseDependenciesAutopkgtest workflow."""
+
+    source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
+    context_artifacts_ids: list[int] | None = None
+
+    qa_suite_id: int | None = None
 
 
 class LintianWorkflowData(RegressionTrackingWorkflowData):
@@ -436,6 +460,13 @@ class BlhcWorkflowData(RegressionTrackingWorkflowData):
                 '"enable_regression_tracking" is set'
             )
         return values
+
+
+class BlhcWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for Blhc workflow."""
+
+    source_artifact_id: int | None = None
+    package_build_logs_ids: list[int] | None = None
 
 
 class QAFailOn(StrEnum):

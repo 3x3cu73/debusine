@@ -25,12 +25,14 @@ from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections.lookup import (
     LookupResult,
+    artifact_ids,
     lookup_multiple,
     reconstruct_lookup,
 )
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     BlhcWorkflowData,
+    BlhcWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.regression_tracking import (
@@ -39,10 +41,12 @@ from debusine.server.workflows.regression_tracking import (
 from debusine.server.workflows.workflow_utils import lookup_result_architectures
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
-    BaseDynamicTaskData,
     BlhcData,
     BlhcFlags,
     BlhcInput,
+    InputArtifact,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     OutputData,
     RegressionAnalysis,
 )
@@ -50,7 +54,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class BlhcWorkflow(
-    RegressionTrackingWorkflow[BlhcWorkflowData, BaseDynamicTaskData]
+    RegressionTrackingWorkflow[BlhcWorkflowData, BlhcWorkflowDynamicData]
 ):
     """Blhc workflow."""
 
@@ -91,19 +95,38 @@ class BlhcWorkflow(
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> BlhcWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
         :subject: distinct ``source`` field (separated by spaces) from each of
           the artifacts' data
+        :source_artifact_id: id of the source_artifact or None
+        :package_build_logs_ids: ids of the package_build_logs
         """
         source_package_names = workflow_utils.get_source_package_names(
             self._lookup_package_build_logs(),
             configuration_key="package_build_logs",
             artifact_expected_categories=(ArtifactCategory.PACKAGE_BUILD_LOG,),
         )
-        return BaseDynamicTaskData(subject=" ".join(source_package_names))
+
+        source_artifact_id = None
+        if self.data.source_artifact is not None:
+            source_artifact_id = workflow_utils.source_package(self).id
+
+        package_build_logs_results = lookup_multiple(
+            self.data.package_build_logs,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+        )
+
+        return BlhcWorkflowDynamicData(
+            subject=" ".join(source_package_names),
+            source_artifact_id=source_artifact_id,
+            package_build_logs_ids=artifact_ids(package_build_logs_results),
+        )
 
     def _has_current_reference_qa_result(
         self, package_build_log: LookupResult, architecture: str
@@ -312,3 +335,34 @@ class BlhcWorkflow(
         self.work_request.output_data = output_data
         self.work_request.save()
         return True
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return the list of input artifacts."""
+        artifacts: list[InputArtifact] = []
+
+        if self.data.source_artifact is not None:
+            artifacts.append(
+                InputArtifactSingle(
+                    lookup=self.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=(
+                        self.dynamic_data.source_artifact_id
+                        if self.dynamic_data is not None
+                        else None
+                    ),
+                )
+            )
+
+        artifacts.append(
+            InputArtifactMultiple(
+                lookup=self.data.package_build_logs,
+                label="package_build_logs",
+                artifact_ids=(
+                    self.dynamic_data.package_build_logs_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            )
+        )
+
+        return artifacts

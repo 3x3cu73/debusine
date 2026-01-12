@@ -20,6 +20,7 @@ from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
+    artifact_ids,
     lookup_multiple,
     lookup_single,
     reconstruct_lookup,
@@ -37,11 +38,14 @@ from debusine.server.workflows import (
 )
 from debusine.server.workflows.models import (
     PackageUploadWorkflowData,
+    PackageUploadWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks.models import (
-    BaseDynamicTaskData,
+    InputArtifact,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     LookupMultiple,
     LookupSingle,
     MakeSourcePackageUploadData,
@@ -54,7 +58,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class PackageUploadWorkflow(
-    Workflow[PackageUploadWorkflowData, BaseDynamicTaskData]
+    Workflow[PackageUploadWorkflowData, PackageUploadWorkflowDynamicData]
 ):
     """Run package uploads for a set of architectures."""
 
@@ -147,13 +151,15 @@ class PackageUploadWorkflow(
 
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    ) -> PackageUploadWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
         :subject: source package names (separated by spaces) of
           ``binary_artifacts`` and ``source_artifact``
         :parameter_summary: package names (same as subject) -> target
+        :source_artifact_id: id of source_artifact or None
+        :binary_artifacts_ids: ids of the binary_artifacts
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -171,6 +177,7 @@ class PackageUploadWorkflow(
             ),
         )
 
+        source_artifact_id = None
         if self.data.source_artifact is not None:
             source_artifact = lookup_single(
                 self.data.source_artifact,
@@ -179,6 +186,9 @@ class PackageUploadWorkflow(
                 user=self.work_request.created_by,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
+
+            if source_artifact.artifact is not None:
+                source_artifact_id = source_artifact.artifact.id
 
             source_artifact_names = workflow_utils.get_source_package_names(
                 [source_artifact],
@@ -194,10 +204,43 @@ class PackageUploadWorkflow(
 
         package_names = " ".join(source_package_names)
 
-        return BaseDynamicTaskData(
+        return PackageUploadWorkflowDynamicData(
             subject=package_names,
             parameter_summary=f"{package_names} → {self.data.target}",
+            source_artifact_id=source_artifact_id,
+            binary_artifacts_ids=artifact_ids(binaries),
         )
+
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return input artifacts."""
+        artifacts: list[InputArtifact] = []
+
+        if self.data.source_artifact is not None:
+            artifacts.append(
+                InputArtifactSingle(
+                    lookup=self.data.source_artifact,
+                    label="source_artifact",
+                    artifact_id=(
+                        self.dynamic_data.source_artifact_id
+                        if self.dynamic_data is not None
+                        else None
+                    ),
+                )
+            )
+
+        artifacts.append(
+            InputArtifactMultiple(
+                lookup=self.data.binary_artifacts,
+                label="binary_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.binary_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            )
+        )
+
+        return artifacts
 
     def _populate_make_source_package_upload(
         self,
