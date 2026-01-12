@@ -520,6 +520,10 @@ class WorkerStatusTests(TestCase):
         self.playground.create_worker(
             worker_type=WorkerType.CELERY,
         ).mark_connected()
+        # And a scheduler worker, which should not appear in the status
+        self.playground.create_worker(
+            worker_type=WorkerType.SCHEDULER
+        ).mark_connected()
 
         # Create a running task
         self.playground.create_worker_task(

@@ -236,7 +236,9 @@ class WorkerStatus:
             if worker_type != WorkerType.SCHEDULER
         }
 
-        for worker in Worker.objects.filter(token__enabled=True):
+        for worker in Worker.objects.filter(token__enabled=True).exclude(
+            worker_type=WorkerType.SCHEDULER
+        ):
             worker_type = WorkerType[worker.worker_type.upper()]
             result[worker_type].registered += 1
             if worker.connected():
