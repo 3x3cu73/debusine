@@ -12,7 +12,6 @@
 import abc
 import logging
 from collections.abc import Callable
-from importlib.metadata import PackageNotFoundError, version
 from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
@@ -38,6 +37,7 @@ from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
 )
+from debusine.utils import debusine_version
 from debusine.web.views.places import IndexPlace, Place
 
 if TYPE_CHECKING:
@@ -181,10 +181,7 @@ class BaseUIView(ContextMixin, View):
                     context.user
                 ).order_by("name")
             )
-        try:
-            ctx["debusine_version"] = version("debusine")
-        except PackageNotFoundError:
-            pass
+        ctx["debusine_version"] = debusine_version()
         return ctx
 
     def _raise_workspace_not_found(

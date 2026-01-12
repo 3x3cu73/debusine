@@ -11,6 +11,7 @@
 
 import hashlib
 import stat
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from unittest import mock
 
@@ -23,6 +24,7 @@ from debusine.utils import (
     DjangoChoicesEnum,
     atomic_writer,
     calculate_hash,
+    debusine_version,
     find_file_suffixes,
     find_files_suffixes,
     is_command_available,
@@ -347,3 +349,19 @@ class TestUtilsTests(TestCase):
             raise RuntimeError("Boom")
 
         self.assertEqual(list(temp_dir.iterdir()), [])
+
+    def test_debusine_version(self) -> None:
+        """``debusine_version`` returns debusine's version if known."""
+        with mock.patch(
+            "debusine.utils.version", return_value="0.1.0"
+        ) as mock_version:
+            self.assertEqual(debusine_version(), "0.1.0")
+
+        mock_version.assert_called_once_with("debusine")
+
+    def test_debusine_version_not_installed(self) -> None:
+        """``debusine_version`` tolerates not knowing debusine's version."""
+        with mock.patch(
+            "debusine.utils.version", side_effect=PackageNotFoundError
+        ):
+            self.assertIsNone(debusine_version())
