@@ -280,8 +280,6 @@ class TaskHelperMixin(Generic[TaskClass]):
             "VERSION_ID": str(version),
         }
 
-        if codename == "jessie":
-            del data["VERSION_CODENAME"]
         if version >= 13:
             del data["VERSION"]
             del data["VERSION_ID"]

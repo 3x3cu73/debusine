@@ -196,19 +196,6 @@ class ExtraExternalRepository(BaseExtraRepository):
             raise ValueError("Components must be specified")
         return values
 
-    def as_oneline_source(self, signed_by_filename: str | None = None) -> str:
-        """Render a one-line sources.list entry."""
-        parts = ["deb"]
-        if self.signing_key:
-            if not signed_by_filename:
-                raise ValueError("No signed_by_filename specified")
-            parts.append(f"[signed-by={signed_by_filename}]")
-        parts.append(self.url)
-        parts.append(self.suite)
-        if self.components:
-            parts += self.components
-        return ' '.join(parts)
-
     def as_deb822_source(self, signed_by_filename: str | None = None) -> str:
         """Render a Deb822 sources.list.d entry."""
         source = deb822.Deb822()

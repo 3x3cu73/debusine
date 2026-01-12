@@ -368,15 +368,9 @@ class Autopkgtest(
     def _cmdline_extra_repository(self) -> list[str]:
         """Generate command line arguments for extra_repositories."""
         args: list[str] = []
-        if self.supports_deb822_sources(self._environment_codename()):
-            # autopkgtest has native deb822 support coming soon: #1089736
-            for path in self.extra_repository_sources:
-                args.append(
-                    f"--copy={path}:/etc/apt/sources.list.d/{path.name}"
-                )
-        else:
-            for source in self.iter_oneline_sources():
-                args.append(f"--add-apt-source={source}")
+        # autopkgtest has native deb822 support coming soon: #1089736
+        for path in self.extra_repository_sources:
+            args.append(f"--copy={path}:/etc/apt/sources.list.d/{path.name}")
 
         # apt < 2.3.10 has no support for keys embedded in Signed-By
         for path in self.extra_repository_keys:

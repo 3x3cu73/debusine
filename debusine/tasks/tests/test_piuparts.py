@@ -732,40 +732,6 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.assertTrue(script.exists())
         return script.read_text()
 
-    def test_prepare_scripts_jessie(self) -> None:
-        """_prepare_scripts with oneline apt sources."""
-        self.configure_task(
-            override={
-                "extra_repositories": [
-                    {
-                        "url": "http://example.net",
-                        "suite": "bookworm",
-                        "components": ["main"],
-                        "signing_key": "KEY A",
-                    },
-                ]
-            }
-        )
-        self.set_dynamic_data()
-        script = self.prepare_scripts("jessie")
-        self.assertIn("mkdir -p /etc/apt/keyrings\n", script)
-        key = shlex.quote("KEY A\n")
-        self.assertIn(
-            f"printf %s {key} > /etc/apt/keyrings/extra_apt_key_0.asc\n",
-            script,
-        )
-        source = shlex.quote(
-            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_0.asc] "
-            "http://example.net bookworm main\n"
-        )
-        self.assertIn(
-            (
-                f"printf %s {source} > "
-                f"/etc/apt/sources.list.d/extra_repository_0.list\n"
-            ),
-            script,
-        )
-
     def test_prepare_scripts_buster(self) -> None:
         """_prepare_scripts with deb822 signed-by apt sources."""
         self.configure_task(
