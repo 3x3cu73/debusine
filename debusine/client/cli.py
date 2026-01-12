@@ -18,6 +18,7 @@ import argcomplete
 
 from debusine.client.commands import Command
 from debusine.client.config import ConfigHandler
+from debusine.utils import debusine_version
 
 
 class Cli:
@@ -45,6 +46,11 @@ class Cli:
             prog='debusine',
             description='Interacts with a Debusine server.',
             formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        )
+        parser.add_argument(
+            "--version",
+            action="version",
+            version=f"%(prog)s {debusine_version() or 'uninstalled-version'}",
         )
 
         parser.add_argument(

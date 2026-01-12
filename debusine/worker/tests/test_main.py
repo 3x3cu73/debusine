@@ -9,6 +9,8 @@
 
 """Tests for the __main__ (Worker's CLI launcher)."""
 
+import contextlib
+import io
 import signal
 from unittest import mock
 from unittest.mock import AsyncMock
@@ -37,6 +39,37 @@ class MainTests(TestCase):
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
         super().tearDown()
+
+    def test_worker_version(self) -> None:
+        stdout = io.StringIO()
+
+        with (
+            contextlib.redirect_stdout(stdout),
+            self.assertRaisesSystemExit(0),
+            mock.patch(
+                "debusine.worker.__main__.debusine_version",
+                return_value="0.1.0",
+            ),
+        ):
+            main(["--version"])
+
+        self.assertEqual("debusine-worker 0.1.0\n", stdout.getvalue())
+
+    def test_worker_version_uninstalled(self) -> None:
+        stdout = io.StringIO()
+
+        with (
+            contextlib.redirect_stdout(stdout),
+            self.assertRaisesSystemExit(0),
+            mock.patch(
+                "debusine.worker.__main__.debusine_version", return_value=None
+            ),
+        ):
+            main(["--version"])
+
+        self.assertEqual(
+            "debusine-worker uninstalled-version\n", stdout.getvalue()
+        )
 
     def patch_config_handler(self) -> None:
         """Mock ConfigHandler to avoid trying to access config.ini."""

@@ -18,6 +18,7 @@ from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from enum import StrEnum
 from enum import property as enum_property
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from types import GenericAlias
 from typing import (
@@ -364,3 +365,11 @@ def atomic_writer(
         except Exception:
             os.unlink(temp.name)
             raise
+
+
+def debusine_version() -> str | None:
+    """Return Debusine's version, if available."""
+    try:
+        return version("debusine")
+    except PackageNotFoundError:
+        return None

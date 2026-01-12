@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 """Tests for the base views."""
 
-from importlib.metadata import PackageNotFoundError
 from typing import cast
 from unittest import mock
 
@@ -170,12 +169,11 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view.request = RequestFactory().get("/")
 
         with mock.patch(
-            "debusine.web.views.base.version", return_value="0.1.0"
-        ) as mock_version:
+            "debusine.web.views.base.debusine_version", return_value="0.1.0"
+        ):
             ctx = view.get_context_data()
 
         self.assertEqual(ctx["debusine_version"], "0.1.0")
-        mock_version.assert_called_once_with("debusine")
 
     def test_get_context_data_without_version(self) -> None:
         """get_context_data tolerates not knowing debusine's version."""
@@ -185,11 +183,11 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view.request = RequestFactory().get("/")
 
         with mock.patch(
-            "debusine.web.views.base.version", side_effect=PackageNotFoundError
+            "debusine.web.views.base.debusine_version", return_value=None
         ):
             ctx = view.get_context_data()
 
-        self.assertNotIn("debusine_version", ctx)
+        self.assertIsNone(ctx["debusine_version"])
 
     def test_navbar_not_logged_in(self) -> None:
         """Test the navbar with no user and no current workspace."""
@@ -276,7 +274,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         with mock.patch(
-            "debusine.web.views.base.version", return_value="0.1.0"
+            "debusine.web.views.base.debusine_version", return_value="0.1.0"
         ):
             response = self.render_base()
         tree = self.assertResponseHTML(response)
@@ -292,7 +290,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         with mock.patch(
-            "debusine.web.views.base.version", side_effect=PackageNotFoundError
+            "debusine.web.views.base.debusine_version", return_value=None
         ):
             response = self.render_base()
         tree = self.assertResponseHTML(response)
