@@ -19,18 +19,20 @@
                             {% include "web/_work_request-result-small.html" with result=workflow.result only %}
                         </div>
                         <div>
-                            {% with work_request_result_count=work_request_result_counts|lookup:workflow.id %}
-                                {% spaceless %}
-                                    {% include "web/_badge-count.html" with title="Work requests completed successfully" bg_class="success" count=work_request_result_count.SUCCESS only %}
+                            {% spaceless %}
+                                {% with work_request_result_count=work_request_result_counts|lookup:workflow.id %}
+                                    {% include "web/_badge-count.html" with title="Work requests completed successfully" bg_class="success" count=work_request_result_count.success only %}
                                     <!-- -->-<!-- -->
-                                    {% include "web/_badge-count.html" with title="Work requests terminated with a failure" bg_class="danger" count=work_request_result_count.FAILURE only %}
-                                {% endspaceless %}
-                                {% spaceless %}
-                                    {% include "web/_badge-count.html" with title="Pending work requests" bg_class="secondary" count=work_request_result_count.PENDING only %}
+                                    {% include "web/_badge-count.html" with title="Work requests terminated with a failure" bg_class="danger" count=work_request_result_count.failure only %}
+                                {% endwith %}
+                            {% endspaceless %}
+                            {% spaceless %}
+                                {% with work_request_status_count=work_request_status_counts|lookup:workflow.id %}
+                                    {% include "web/_badge-count.html" with title="Pending work requests" bg_class="secondary" count=work_request_status_count.pending only %}
                                     <!-- -->-<!-- -->
-                                    {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=work_request_result_count.BLOCKED only %}
-                                {% endspaceless %}
-                            {% endwith %}
+                                    {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=work_request_status_count.blocked only %}
+                                {% endwith %}
+                            {% endspaceless %}
                         </div>
                     </div>
                     <div class="d-flex justify-content-between">
