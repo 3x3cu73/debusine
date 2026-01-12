@@ -253,6 +253,9 @@ class WorkflowPaginator(Paginator[WorkRequest]):
         object_list = self.page_obj.object_list
         assert isinstance(object_list, WorkRequestQuerySet)
         workflows_flattened: dict[int, list[WorkRequest]] = defaultdict(list)
+        work_request_status_counts: dict[
+            int, dict[WorkRequest.Statuses, int]
+        ] = defaultdict(lambda: defaultdict(int))
         work_request_result_counts: dict[
             int, dict[WorkRequest.Results, int]
         ] = defaultdict(lambda: defaultdict(int))
@@ -261,10 +264,15 @@ class WorkflowPaginator(Paginator[WorkRequest]):
                 workflows_flattened[work_request.ancestor_id].append(
                     work_request
                 )
-                work_request_result_counts[work_request.ancestor_id][
-                    work_request.result
+                work_request_status_counts[work_request.ancestor_id][
+                    work_request.status
                 ] += 1
+                if work_request.result:
+                    work_request_result_counts[work_request.ancestor_id][
+                        work_request.result
+                    ] += 1
         ctx["workflows_flattened"] = workflows_flattened
+        ctx["work_request_status_counts"] = work_request_status_counts
         ctx["work_request_result_counts"] = work_request_result_counts
 
         return ctx
