@@ -81,50 +81,41 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             details, ".//tr[@id='workspace-details-default-expiration']"
         )
 
+    @override_settings(DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.org")
     def test_debian_archive_url(self) -> None:
         Collection.objects.create(
             workspace=self.workspace_public,
             category=CollectionCategory.ARCHIVE,
             name="_",
         )
-        for fqdn in (
-            "deb.example.org",
-            ["deb.example.org", "other.example.org"],
-        ):
-            with (
-                self.subTest(fqdn=fqdn),
-                override_settings(DEBUSINE_DEBIAN_ARCHIVE_FQDN=fqdn),
-            ):
-                response = self.client.get(
-                    self.workspace_public.get_absolute_url()
-                )
-                tree = self.assertResponseHTML(response)
-                a = self.assertHasElement(
-                    tree,
-                    "//table[@id='workspace-details']"
-                    "//tr[@id='workspace-debian-archive']/td/a",
-                )
-                url = (
-                    f"https://deb.example.org/{self.scenario.scope.name}/"
-                    f"{self.workspace_public.name}/"
-                )
-                self.assertEqual(a.get("href"), url)
-                self.assertTextContentEqual(a, url)
+        response = self.client.get(self.workspace_public.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        a = self.assertHasElement(
+            tree,
+            "//table[@id='workspace-details']"
+            "//tr[@id='workspace-debian-archive']/td/a",
+        )
+        url = (
+            f"https://deb.example.org/{self.scenario.scope.name}/"
+            f"{self.workspace_public.name}/"
+        )
+        self.assertEqual(a.get("href"), url)
+        self.assertTextContentEqual(a, url)
 
+    @override_settings(DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.org")
     def test_debian_archive_url_archive_not_present(self) -> None:
         Collection.objects.filter(
             workspace=self.workspace_public,
             category=CollectionCategory.ARCHIVE,
         ).delete()
-        with override_settings(DEBUSINE_DEBIAN_ARCHIVE_FQDN="deb.example.org"):
-            response = self.client.get(self.workspace_public.get_absolute_url())
-            tree = self.assertResponseHTML(response)
-            self.assertFalse(
-                tree.xpath(
-                    "//table[@id='workspace-details']"
-                    "//tr[@id='workspace-debian-archive']"
-                )
+        response = self.client.get(self.workspace_public.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+        self.assertFalse(
+            tree.xpath(
+                "//table[@id='workspace-details']"
+                "//tr[@id='workspace-debian-archive']"
             )
+        )
 
     def test_permissions(self) -> None:
         self.assertSetsCurrentWorkspace(

@@ -72,11 +72,7 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     def get_deb_archive_url(self) -> str:
         """Return the Debian archive url for the current workspace."""
         # Use the first archive FQDN as default
-        if isinstance(settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN, list):
-            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN[0]
-        else:
-            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN
-
+        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
         orig = get_urlconf()
         try:
             set_urlconf("debusine.web.archives.urls")
