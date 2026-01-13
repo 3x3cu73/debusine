@@ -347,6 +347,7 @@ class DebianWorkspace(DefaultContext):
     env_sid_autopkgtest_amd64: CollectionItem
     env_sid_lintian_amd64: CollectionItem
 
+    collection_archive: Collection
     collection_qa_results_sid: Collection
     collection_suite_sid: Collection
 
@@ -365,6 +366,10 @@ class DebianWorkspace(DefaultContext):
             codename="sid",
             architecture="amd64",
             variant="lintian",
+            workspace=self.workspace,
+        )
+        self.collection_archive = self.playground.create_singleton_collection(
+            category=CollectionCategory.ARCHIVE,
             workspace=self.workspace,
         )
         self.collection_qa_results_sid = self.playground.create_collection(
