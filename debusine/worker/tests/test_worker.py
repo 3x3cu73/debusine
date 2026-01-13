@@ -96,7 +96,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             {'General': {'api-url': self.api_url}}
         )
 
-        self.config = ConfigHandler(directories=[self.config_temp_directory])
+        self.config = ConfigHandler(
+            directories=[self.config_temp_directory.as_posix()]
+        )
         self.config['General']['log-file'] = '/dev/null'
 
         self.default_sigint_handler = signal.getsignal(signal.SIGINT)
@@ -1586,7 +1588,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         config_temp_directory = self.create_temp_config_directory(
             {'General': {}}
         )
-        config = ConfigHandler(directories=[config_temp_directory])
+        config = ConfigHandler(directories=[config_temp_directory.as_posix()])
 
         log_message = (
             f'Missing required key "api-url" in General '
@@ -1604,7 +1606,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
     async def test_invalid_configuration_missing_general_section(self) -> None:
         """Worker() raises an exception: [General] section is not available."""
         config_temp_directory = self.create_temp_config_directory({})
-        config = ConfigHandler(directories=[config_temp_directory])
+        config = ConfigHandler(directories=[config_temp_directory.as_posix()])
 
         log_message = (
             f'Missing required section "General" in the configuration file '
@@ -1624,7 +1626,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             {"General": {"api-url": "http://example.org/"}}
         )
         config = ConfigHandler(
-            directories=[config_temp_directory], require_https=True
+            directories=[config_temp_directory.as_posix()], require_https=True
         )
 
         log_message = (
@@ -1645,7 +1647,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             {"General": {"api-url": "https://example.org/"}}
         )
         config = ConfigHandler(
-            directories=[config_temp_directory], require_https=True
+            directories=[config_temp_directory.as_posix()], require_https=True
         )
 
         self.setup_worker(config)
