@@ -78,6 +78,7 @@ from debusine.client.models import (
     WorkspaceInheritanceChain,
     model_to_json_serializable_dict,
 )
+from debusine.utils.urls import URLPath
 
 if TYPE_CHECKING:
     from debusine.client.task_configuration import (
@@ -199,11 +200,12 @@ class Debusine:
 
     def webui_url(self, path: str) -> str:
         """Generate a URL to the web UI given a full path."""
-        parsed = urlparse(self.base_api_url.rstrip("/"))
-        new_path = (
-            os.path.dirname(parsed.path).rstrip("/") + "/" + path.lstrip('/')
-        )
-        parsed = parsed._replace(path=new_path)
+        parsed = urlparse(self.base_api_url)
+        parsed_path = URLPath(parsed.path)
+        if parsed_path and parsed_path[-1] == "api":
+            parsed_path.pop()
+        parsed_path += URLPath(path)
+        parsed = parsed._replace(path=str(parsed_path))
         return urlunparse(parsed)
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:

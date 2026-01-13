@@ -33,6 +33,7 @@ from debusine.client.models import (
     EnrollOutcome,
     EnrollPayload,
 )
+from debusine.utils.urls import URLPath
 
 
 class TokenFetchFailed(Exception):
@@ -56,22 +57,18 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
         hostname=platform.node(),
     )
 
-    api_url_parsed = urllib.parse.urlparse(server.api_url)
-
     # URL used to get the token
-    enroll_url_parsed = api_url_parsed._replace(
-        path=os.path.join(api_url_parsed.path, "enroll/")
-    )
+    api_url_parsed = urllib.parse.urlparse(server.api_url)
+    api_url_path = URLPath(api_url_parsed.path, is_file=False)
+    api_url_path += URLPath("enroll/")
+    enroll_url_parsed = api_url_parsed._replace(path=str(api_url_path))
     enroll_url = urllib.parse.urlunparse(enroll_url_parsed)
 
     # URL used for the user to confirm enrollment
-    confirm_url_parsed = api_url_parsed._replace(
-        path=os.path.normpath(
-            os.path.join(
-                api_url_parsed.path, f"../-/enroll/confirm/{payload.nonce}/"
-            )
-        )
-    )
+    confirm_url_path = URLPath(api_url_parsed.path, is_file=False)
+    confirm_url_path.pop()
+    confirm_url_path += URLPath(f"/-/enroll/confirm/{payload.nonce}")
+    confirm_url_parsed = api_url_parsed._replace(path=str(confirm_url_path))
     confirm_url = urllib.parse.urlunparse(confirm_url_parsed)
 
     console.print(
