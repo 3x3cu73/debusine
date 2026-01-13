@@ -429,22 +429,6 @@ class UploadTests(TestCase):
 
         self.assertEqual(artifact, expected)
 
-    def test_create_skip_excluded_files(self) -> None:
-        """Upload.create() does not add the excluded file."""
-        changes_file = self.create_temporary_file(suffix=".changes")
-
-        extra_file = self.create_temporary_file()
-
-        self.write_changes_file(changes_file, files=[extra_file])
-
-        binary_upload = Upload.create(
-            changes_file=changes_file, exclude_files={extra_file}
-        )
-
-        files = {changes_file.name: changes_file}
-
-        self.assertEqual(binary_upload.files, files)
-
     def test_create_no_files_in_changes(self) -> None:
         """Upload.create() return a package, .changes has no files."""
         changes_file = self.create_temporary_file(suffix=".changes")

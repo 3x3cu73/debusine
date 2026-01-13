@@ -380,19 +380,11 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
     _category = data_models.ArtifactCategory.UPLOAD
 
     @classmethod
-    def create(
-        cls,
-        *,
-        changes_file: Path,
-        exclude_files: frozenset[Path] | set[Path] = frozenset(),
-        allow_remote: bool = False,
-    ) -> Self:
+    def create(cls, *, changes_file: Path, allow_remote: bool = False) -> Self:
         """
         Return a Upload. Add the changes_files and files listed in it.
 
         :param changes_file: a .changes file. Parsed by deb822.Changes.
-        :param exclude_files: do not add them in files even if listed in the
-          Files section in the changes_file.
         :param allow_remote: if True, allow files referenced by the .changes
           file to be missing locally; uploading this artifact will require
           them to already exist on the server.
@@ -409,23 +401,21 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
             changes_file, content_type="text/plain; charset=utf-8"
         )
 
-        # Add any files referenced by .changes (excluding the exclude_files)
+        # Add any files referenced by .changes.
         base_directory = changes_file.parent
         for file in data.changes_fields.get("Checksums-Sha256", []):
             path = base_directory / file["name"]
-
-            if path not in exclude_files:
-                if allow_remote and not path.exists():
-                    artifact.add_remote_file(
-                        file["name"],
-                        FileRequest(
-                            size=file["size"],
-                            checksums={"sha256": file["sha256"]},
-                            type="file",
-                        ),
-                    )
-                else:
-                    artifact.add_local_file(path)
+            if allow_remote and not path.exists():
+                artifact.add_remote_file(
+                    file["name"],
+                    FileRequest(
+                        size=file["size"],
+                        checksums={"sha256": file["sha256"]},
+                        type="file",
+                    ),
+                )
+            else:
+                artifact.add_local_file(path)
 
         return artifact
 

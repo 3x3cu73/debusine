@@ -1435,9 +1435,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                     work_request=self.task.work_request_id,
                 ),
                 call(
-                    Upload.create(
-                        changes_file=changes_file, exclude_files=set()
-                    ),
+                    Upload.create(changes_file=changes_file),
                     workspace=self.task.workspace_name,
                     work_request=self.task.work_request_id,
                 ),
@@ -1886,7 +1884,7 @@ broken-packages: 4
                 work_request=self.task.work_request_id,
             ),
             call(
-                Upload.create(changes_file=changes_file, exclude_files=set()),
+                Upload.create(changes_file=changes_file),
                 workspace=self.task.workspace_name,
                 work_request=self.task.work_request_id,
             ),
