@@ -38,6 +38,12 @@ class URLPathTests(TestCase):
                 self.assertEqual(upath.is_file, exp_is_file)
                 self.assertEqual(str(upath), exp_str)
 
+    def test_sequence_behaviour(self) -> None:
+        upath = URLPath("/foo/bar.html")
+        self.assertEqual(len(upath), 2)
+        self.assertEqual(upath[0], "foo")
+        self.assertEqual(upath[1], "bar.html")
+
     def test_add(self) -> None:
         for first, second, expected in (
             ("", "", "/"),
@@ -47,11 +53,22 @@ class URLPathTests(TestCase):
             ("/api/", "/send/", "api/send/"),
         ):
             with self.subTest(first=str(first), second=str(second)):
+                # Add URLPath
                 self.assertEqual(
                     str(URLPath(first) + URLPath(second)), expected
                 )
+
+                # In-place add URLPath
                 p = URLPath(first)
                 p += URLPath(second)
+                self.assertEqual(str(p), expected)
+
+                # Add str
+                self.assertEqual(str(URLPath(first) + second), expected)
+
+                # In-place add str
+                p = URLPath(first)
+                p += second
                 self.assertEqual(str(p), expected)
 
     def test_add_invalid_type(self) -> None:

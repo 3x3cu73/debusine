@@ -204,7 +204,7 @@ class Debusine:
         parsed_path = URLPath(parsed.path)
         if parsed_path and parsed_path[-1] == "api":
             parsed_path.pop()
-        parsed_path += URLPath(path)
+        parsed_path += path
         parsed = parsed._replace(path=str(parsed_path))
         return urlunparse(parsed)
 

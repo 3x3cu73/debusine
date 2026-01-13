@@ -70,14 +70,22 @@ class URLPath:
         """Return a path component by its list index."""
         return self.path[idx]
 
-    def __add__(self, value: "URLPath") -> "URLPath":
+    def __add__(self, value: "URLPath | str") -> "URLPath":
         """
         Append two URLPath objects.
 
-        If the first object is a file, the file component is removed.
+        If the first URLPath is a file, the file component is removed.
+
+        Adding a string will automatically convert it to a URLPath, with
+        is_file autodetected from the presence of a trailing slash.
         """
-        if not isinstance(value, URLPath):
-            return NotImplemented
+        match value:
+            case URLPath():
+                pass
+            case str():
+                value = URLPath(value)
+            case _:
+                return NotImplemented
         res = URLPath()
         if self.is_file:
             res.path += self.path[:-1]
@@ -87,10 +95,22 @@ class URLPath:
         res.is_file = value.is_file
         return res
 
-    def __iadd__(self, value: "URLPath") -> Self:
-        """In-place append."""
-        if not isinstance(value, URLPath):
-            return NotImplemented
+    def __iadd__(self, value: "URLPath | str") -> Self:
+        """
+        In-place append.
+
+        If this URLPath is a file, the file component is removed.
+
+        Adding a string will automatically convert it to a URLPath, with
+        is_file autodetected from the presence of a trailing slash.
+        """
+        match value:
+            case URLPath():
+                pass
+            case str():
+                value = URLPath(value)
+            case _:
+                return NotImplemented
         if self.is_file:
             self.pop()
         self.path += value.path

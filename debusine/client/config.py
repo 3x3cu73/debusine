@@ -134,7 +134,7 @@ class ServerInfo(NamedTuple):
 
         api_path = URLPath(server_url_parsed.path, is_file=False)
         if not api_path or api_path[-1] != "api":
-            api_path += URLPath("api/")
+            api_path += "api/"
 
         api_url = urllib.parse.urlunparse(
             server_url_parsed._replace(path=str(api_path))
