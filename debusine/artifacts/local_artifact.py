@@ -18,7 +18,16 @@ import re
 from collections.abc import Iterable, Sequence
 from json import JSONDecodeError
 from pathlib import Path, PurePath
-from typing import Any, ClassVar, Generic, Self, TypeVar, cast, overload
+from typing import (
+    Any,
+    ClassVar,
+    Generic,
+    Self,
+    TypeVar,
+    assert_never,
+    cast,
+    overload,
+)
 
 from debian import deb822, debfile
 
@@ -35,6 +44,28 @@ from debusine.client.models import FileRequest
 from debusine.utils import extract_generic_type_arguments
 
 AD = TypeVar("AD", bound=data_models.ArtifactData)
+
+
+class NewLocalFile(pydantic.BaseModel):
+    """A new local file to be added to the artifact."""
+
+    #: File in the local file system to be added to the artifact.
+    file: Path
+    #: Base directory of the artifact.  Must be an absolute path.
+    artifact_base_dir: Path | None = None
+    #: Name to use for the file in the artifact instead of `file.name`.
+    override_name: str | None = None
+    #: Content-Type to use when serving the file instead of guessing.
+    content_type: str | None = None
+
+
+class NewRemoteFile(pydantic.BaseModel):
+    """A new remote file to be added to the artifact."""
+
+    #: Path of the file in the artifact.
+    path_in_artifact: str
+    #: Description of the remote file.
+    file_request: FileRequest
 
 
 class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
@@ -74,14 +105,6 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         str, type["LocalArtifact['Any']"]
     ] = {}
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Set category to _category by default."""
-        kwargs.setdefault("category", self._category)
-        if "data" in kwargs:
-            if isinstance(d := kwargs["data"], dict):
-                kwargs["data"] = self.create_data(d)
-        super().__init__(**kwargs)
-
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
         Register subclass into LocalArtifact._local_artifacts_category_to_class.
@@ -100,6 +123,46 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     def create_data(cls, data_dict: dict[str, Any]) -> AD:
         """Instantiate a data model from a dict."""
         return cast(AD, cls._data_type(**data_dict))
+
+    @classmethod
+    def _create(
+        cls,
+        data: dict[str, Any] | AD,
+        files: Sequence[NewLocalFile | NewRemoteFile] | None = None,
+        *,
+        validate_before_adding_files: bool = True,
+    ) -> Self:
+        """
+        Create a new instance of this model.
+
+        If possible, use the higher-level ``create`` method of the
+        appropriate subclass instead.
+        """
+        if isinstance(data, dict):
+            data = cls.create_data(data)
+        if validate_before_adding_files:
+            artifact = cls(category=cls._category, data=data)
+        else:
+            artifact = cls.construct(category=cls._category, data=data)
+        for file in files or ():
+            match file:
+                case NewLocalFile():
+                    artifact.add_local_file(
+                        file.file,
+                        artifact_base_dir=file.artifact_base_dir,
+                        override_name=file.override_name,
+                        content_type=file.content_type,
+                    )
+                case NewRemoteFile():
+                    artifact.add_remote_file(
+                        file.path_in_artifact, file.file_request
+                    )
+                case _ as unreachable:
+                    assert_never(unreachable)
+        *_, error = pydantic.validate_model(cls, artifact.__dict__)
+        if error is not None:
+            raise error
+        return artifact
 
     @staticmethod
     def artifact_categories() -> list[str]:
@@ -273,14 +336,15 @@ class WorkRequestDebugLogs(LocalArtifact[data_models.EmptyArtifactData]):
     @classmethod
     def create(cls, *, files: Iterable[Path]) -> Self:
         """Return a WorkRequestDebugLogs."""
-        artifact = cls(category=cls._category)
-
-        for file in files:
-            artifact.add_local_file(
-                file, content_type="text/plain; charset=utf-8"
-            )
-
-        return artifact
+        return cls._create(
+            data={},
+            files=[
+                NewLocalFile(
+                    file=file, content_type="text/plain; charset=utf-8"
+                )
+                for file in files
+            ],
+        )
 
 
 class DebusineTest(LocalArtifact[data_models.EmptyArtifactData]):
@@ -308,8 +372,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
         bd_uninstallable: data_models.DoseDistCheck | None = None,
     ) -> Self:
         """Return a PackageBuildLog."""
-        artifact = cls(
-            category=cls._category,
+        return cls._create(
             data=data_models.DebianPackageBuildLog(
                 source=source,
                 version=version,
@@ -317,11 +380,12 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
                 filename=file.name,
                 bd_uninstallable=bd_uninstallable,
             ),
+            files=[
+                NewLocalFile(
+                    file=file, content_type="text/plain; charset=utf-8"
+                )
+            ],
         )
-
-        artifact.add_local_file(file, content_type="text/plain; charset=utf-8")
-
-        return artifact
 
     @pydantic.validator("files")
     @classmethod
@@ -395,10 +459,11 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
                 changes_fields=deb822dict_to_dict(deb822.Changes(changes_obj)),
             )
 
-        artifact = cls.construct(category=cls._category, data=data)
-
-        artifact.add_local_file(
-            changes_file, content_type="text/plain; charset=utf-8"
+        files: list[NewLocalFile | NewRemoteFile] = []
+        files.append(
+            NewLocalFile(
+                file=changes_file, content_type="text/plain; charset=utf-8"
+            )
         )
 
         # Add any files referenced by .changes.
@@ -406,18 +471,22 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         for file in data.changes_fields.get("Checksums-Sha256", []):
             path = base_directory / file["name"]
             if allow_remote and not path.exists():
-                artifact.add_remote_file(
-                    file["name"],
-                    FileRequest(
-                        size=file["size"],
-                        checksums={"sha256": file["sha256"]},
-                        type="file",
-                    ),
+                files.append(
+                    NewRemoteFile(
+                        path_in_artifact=file["name"],
+                        file_request=FileRequest(
+                            size=file["size"],
+                            checksums={"sha256": file["sha256"]},
+                            type="file",
+                        ),
+                    )
                 )
             else:
-                artifact.add_local_file(path)
+                files.append(NewLocalFile(file=path))
 
-        return artifact
+        return cls._create(
+            data=data, files=files, validate_before_adding_files=False
+        )
 
     @pydantic.root_validator(pre=True, allow_reuse=True)
     @classmethod
@@ -471,12 +540,9 @@ class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
             dsc_fields=dsc_fields,
         )
 
-        artifact = cls(category=cls._category, data=data)
-
-        for file in files:
-            artifact.add_local_file(file)
-
-        return artifact
+        return cls._create(
+            data=data, files=[NewLocalFile(file=file) for file in files]
+        )
 
     @pydantic.validator("files")
     @classmethod
@@ -529,11 +595,7 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
             deb_control_files=control_files,
         )
 
-        artifact = cls(category=cls._category, data=data)
-
-        artifact.add_local_file(file)
-
-        return artifact
+        return cls._create(data=data, files=[NewLocalFile(file=file)])
 
     @pydantic.validator("files")
     @classmethod
@@ -580,12 +642,9 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
             packages=[path.name.split("_", 1)[0] for path in files],
         )
 
-        artifact = cls(category=cls._category, data=data)
-
-        for file in files:
-            artifact.add_local_file(file)
-
-        return artifact
+        return cls._create(
+            data=data, files=[NewLocalFile(file=file) for file in files]
+        )
 
     @pydantic.validator("files")
     @classmethod
@@ -623,12 +682,13 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
             architecture=architecture, summary=summary
         )
 
-        artifact = cls(category=cls._category, data=data)
-
-        artifact.add_local_file(analysis, override_name="analysis.json")
-        artifact.add_local_file(lintian_output, override_name="lintian.txt")
-
-        return artifact
+        return cls._create(
+            data=data,
+            files=[
+                NewLocalFile(file=analysis, override_name="analysis.json"),
+                NewLocalFile(file=lintian_output, override_name="lintian.txt"),
+            ],
+        )
 
     @pydantic.validator("files")
     @classmethod
@@ -678,7 +738,7 @@ class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
         cls, artifact_directory: Path, data: data_models.DebianAutopkgtest
     ) -> Self:
         """Return AutopkgtestArtifact with the files and data set."""
-        artifact = cls(category=cls._category, data=data)
+        files = []
 
         for file in artifact_directory.rglob("*"):
             if not file.is_file():
@@ -689,9 +749,11 @@ class AutopkgtestArtifact(LocalArtifact[data_models.DebianAutopkgtest]):
                 # Skip binaries/
                 continue
 
-            artifact.add_local_file(file, artifact_base_dir=artifact_directory)
+            files.append(
+                NewLocalFile(file=file, artifact_base_dir=artifact_directory)
+            )
 
-        return artifact
+        return cls._create(data=data, files=files)
 
 
 class PiupartsArtifact(LocalArtifact[data_models.DebianPiuparts]):
@@ -704,11 +766,12 @@ class PiupartsArtifact(LocalArtifact[data_models.DebianPiuparts]):
         cls, *, piuparts_output: Path, data: data_models.DebianPiuparts
     ) -> Self:
         """Return a ``PiupartsArtifact`` with the files and data set."""
-        artifact = cls(category=cls._category, data=data)
-
-        artifact.add_local_file(piuparts_output, override_name="piuparts.txt")
-
-        return artifact
+        return cls._create(
+            data=data,
+            files=[
+                NewLocalFile(file=piuparts_output, override_name="piuparts.txt")
+            ],
+        )
 
 
 class DebianSystemTarballArtifact(
@@ -727,13 +790,10 @@ class DebianSystemTarballArtifact(
         """Return a DebianSystemTarballArtifact with the tarball file."""
         data = data.copy()
         data["filename"] = tarball.name
-        artifact = cls(
-            category=cls._category, data=data_models.DebianSystemTarball(**data)
+        return cls._create(
+            data=data_models.DebianSystemTarball(**data),
+            files=[NewLocalFile(file=tarball)],
         )
-
-        artifact.add_local_file(tarball)
-
-        return artifact
 
     @pydantic.validator("files")
     @classmethod
@@ -764,16 +824,16 @@ class BlhcArtifact(LocalArtifact[data_models.DebianBlhc]):
         build_log: data_models.DebianPackageBuildLog | None,
     ) -> Self:
         """Return a BlhcArtifact with the files set."""
-        data = data_models.DebianBlhc(
-            source=None if build_log is None else build_log.source,
-            version=None if build_log is None else build_log.version,
-            architecture=None if build_log is None else build_log.architecture,
+        return cls._create(
+            data=data_models.DebianBlhc(
+                source=None if build_log is None else build_log.source,
+                version=None if build_log is None else build_log.version,
+                architecture=(
+                    None if build_log is None else build_log.architecture
+                ),
+            ),
+            files=[NewLocalFile(file=blhc_output, override_name="blhc.txt")],
         )
-        artifact = cls(category=cls._category, data=data)
-
-        artifact.add_local_file(blhc_output, override_name="blhc.txt")
-
-        return artifact
 
 
 class DebDiffArtifact(LocalArtifact[data_models.DebDiff]):
@@ -784,13 +844,12 @@ class DebDiffArtifact(LocalArtifact[data_models.DebDiff]):
     @classmethod
     def create(cls, debdiff_output: Path, original: str, new: str) -> Self:
         """Return a DebDiffArtifact with the files set."""
-        data = data_models.DebDiff(original=original, new=new)
-
-        artifact = cls(category=cls._category, data=data)
-
-        artifact.add_local_file(debdiff_output, override_name="debdiff.txt")
-
-        return artifact
+        return cls._create(
+            data=data_models.DebDiff(original=original, new=new),
+            files=[
+                NewLocalFile(file=debdiff_output, override_name="debdiff.txt")
+            ],
+        )
 
 
 class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
@@ -807,13 +866,10 @@ class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
         """Return a DebianSystemImageArtifact with the image file."""
         data = data.copy()
         data["filename"] = image.name
-        artifact = cls(
-            category=cls._category, data=data_models.DebianSystemImage(**data)
+        return cls._create(
+            data=data_models.DebianSystemImage(**data),
+            files=[NewLocalFile(file=image)],
         )
-
-        artifact.add_local_file(image)
-
-        return artifact
 
     @pydantic.validator("files")
     @classmethod
@@ -853,17 +909,20 @@ class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
             ),
             binary_package_name=binary_package_name,
         )
-        artifact = cls(category=cls._category, data=data)
-        for file in files:
-            artifact.add_local_file(
-                file,
-                artifact_base_dir=base_dir,
-                # The content-type here doesn't matter, but we don't want to
-                # involve libmagic in a potentially-sensitive signing
-                # workflow.
-                content_type="application/octet-stream",
-            )
-        return artifact
+        return cls._create(
+            data=data,
+            files=[
+                NewLocalFile(
+                    file=file,
+                    artifact_base_dir=base_dir,
+                    # The content-type here doesn't matter, but we don't
+                    # want to involve libmagic in a potentially-sensitive
+                    # signing workflow.
+                    content_type="application/octet-stream",
+                )
+                for file in files
+            ],
+        )
 
     @pydantic.validator("files")
     @classmethod
@@ -898,17 +957,20 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
             results=list(results),
             binary_package_name=binary_package_name,
         )
-        artifact = cls(category=cls._category, data=data)
-        for file in files:
-            artifact.add_local_file(
-                file,
-                artifact_base_dir=base_dir,
-                # The content-type here doesn't matter, but we don't want to
-                # involve libmagic in a potentially-sensitive signing
-                # workflow.
-                content_type="application/octet-stream",
-            )
-        return artifact
+        return cls._create(
+            data=data,
+            files=[
+                NewLocalFile(
+                    file=file,
+                    artifact_base_dir=base_dir,
+                    # The content-type here doesn't matter, but we don't
+                    # want to involve libmagic in a potentially-sensitive
+                    # signing workflow.
+                    content_type="application/octet-stream",
+                )
+                for file in files
+            ],
+        )
 
 
 class RepositoryIndex(LocalArtifact[data_models.DebianRepositoryIndex]):
@@ -922,8 +984,13 @@ class RepositoryIndex(LocalArtifact[data_models.DebianRepositoryIndex]):
     ) -> Self:
         """Return a RepositoryIndex."""
         data = data_models.DebianRepositoryIndex(path=path)
-        artifact = cls(category=cls._category, data=data)
-        artifact.add_local_file(
-            file, override_name=PurePath(path).name, content_type=content_type
+        return cls._create(
+            data=data,
+            files=[
+                NewLocalFile(
+                    file=file,
+                    override_name=PurePath(path).name,
+                    content_type=content_type,
+                )
+            ],
         )
-        return artifact

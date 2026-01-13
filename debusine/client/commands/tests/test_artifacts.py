@@ -21,9 +21,11 @@ from unittest.mock import MagicMock
 from urllib.parse import quote, urljoin
 
 import yaml
+from debian.deb822 import Dsc
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client import exceptions
 from debusine.client.commands.base import DebusineCommand
 from debusine.client.commands.tests.base import BaseCliTests
@@ -47,14 +49,21 @@ class CliCreateArtifactTests(BaseCliTests):
     """Tests for the Cli functionality related to create artifacts."""
 
     def create_files_to_upload(self) -> list[Path]:
-        """Create three files to upload in the temp directory."""
-        return [
-            self.create_temporary_file(prefix="pkg_1.0.dsc", contents=b"test"),
-            self.create_temporary_file(
-                prefix="pkg_1.0.tar.gz", contents=b"test2"
-            ),
-            self.create_temporary_file(prefix="empty.txt", contents=b""),
-        ]
+        """Create three files to upload in a temporary directory."""
+        temp_directory = self.create_temporary_directory()
+        debian_tar_path = temp_directory / "pkg_1.0-1.debian.tar.gz"
+        debian_tar_path.write_bytes(b"test")
+        orig_tar_path = temp_directory / "pkg_1.0-1.orig.tar.gz"
+        orig_tar_path.write_bytes(b"test2")
+        dsc_path = temp_directory / "pkg_1.0-1.dsc"
+        ArtifactPlayground.write_deb822_file(
+            Dsc,
+            dsc_path,
+            [debian_tar_path, orig_tar_path],
+            source="pkg",
+            version="1.0-1",
+        )
+        return [dsc_path, debian_tar_path, orig_tar_path]
 
     def patch_create_artifact(self) -> MagicMock:
         """Patch Debusine.create_artifact."""
@@ -434,25 +443,27 @@ class CliCreateArtifactTests(BaseCliTests):
             "type": "dpkg",
             "dsc_fields": {},
         }
-        files_to_upload: list[str] = []
+        files_to_upload = self.create_files_to_upload()
 
         create_artifact_return_value = create_artifact_response(
             base_url=self.get_base_url(self.default_server),
             scope=self.servers[self.default_server]["scope"],
             id=artifact_id,
             workspace=expected_workspace,
-            files_to_upload=files_to_upload,
+            files_to_upload=[path.name for path in files_to_upload],
         )
         artifact_category = ArtifactCategory.SOURCE_PACKAGE
-        (
-            stderr_actual,
-            stdout_actual,
-            mocked_create_artifact,
-        ) = self.create_artifact_via_cli(
-            artifact_category,
-            data=yaml.safe_dump(data).encode("utf-8"),
-            create_artifact_return_value=create_artifact_return_value,
-        )
+        with mock.patch.object(Debusine, "upload_files", autospec=True):
+            (
+                stderr_actual,
+                stdout_actual,
+                mocked_create_artifact,
+            ) = self.create_artifact_via_cli(
+                artifact_category,
+                data=yaml.safe_dump(data).encode("utf-8"),
+                create_artifact_return_value=create_artifact_return_value,
+                files_to_upload=[str(path) for path in files_to_upload],
+            )
 
         self.assert_artifact_is_created(
             mocked_create_artifact,

@@ -42,8 +42,11 @@ from debusine.artifacts.local_artifact import (
     AutopkgtestArtifact,
     DebianSystemImageArtifact,
     DebianSystemTarballArtifact,
+    NewLocalFile,
+    NewRemoteFile,
     deb822dict_to_dict,
 )
+from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import KeyPurpose
 from debusine.client.debusine import serialize_local_artifact
 from debusine.client.models import FileRequest, StrMaxLength255
@@ -79,34 +82,29 @@ class LocalArtifactTests(TestCase):
             unregister_local_artifact_subclass, TestArtifact._category
         )
 
+        self.test_artifact_class = TestArtifact
         self.category = TestArtifact._category
         self.data = data_models.EmptyArtifactData()
-        self.files: dict[str, Path] = {}
-
-        self.local_artifact = TestArtifact(
-            category=self.category,
-            files=self.files,
-            data=self.data,
-        )
 
     def test_add_local_file_in_root(self) -> None:
         """add_local_file() add the file in .files."""
         file = self.create_temporary_file()
-        self.local_artifact.add_local_file(file)
-
-        self.assertEqual(
-            self.local_artifact.files,
-            {file.name: file},
+        artifact = self.test_artifact_class._create(
+            data=self.data, files=[NewLocalFile(file=file)]
         )
+
+        self.assertEqual(artifact.files, {file.name: file})
 
     def test_add_local_file_in_override_name(self) -> None:
         """add_local_file() with override_name."""
         file = self.create_temporary_file()
 
         name = "new_name.txt"
-        self.local_artifact.add_local_file(file, override_name=name)
+        artifact = self.test_artifact_class._create(
+            data=self.data, files=[NewLocalFile(file=file, override_name=name)]
+        )
 
-        self.assertEqual(self.local_artifact.files, {name: file})
+        self.assertEqual(artifact.files, {name: file})
 
     def test_add_local_file_artifact_base_dir_does_not_exist(self) -> None:
         """add_local_file() raise ValueError: directory does not exist."""
@@ -116,8 +114,11 @@ class LocalArtifactTests(TestCase):
             ValueError,
             f'"{artifact_base_dir}" does not exist or is not a directory',
         ):
-            self.local_artifact.add_local_file(
-                file, artifact_base_dir=artifact_base_dir
+            self.test_artifact_class._create(
+                data=self.data,
+                files=[
+                    NewLocalFile(file=file, artifact_base_dir=artifact_base_dir)
+                ],
             )
 
     def test_add_local_file_relative_to_artifact_base_dir_does_not_exist(
@@ -132,8 +133,13 @@ class LocalArtifactTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, f'"{filename_absolute}" does not exist'
         ):
-            self.local_artifact.add_local_file(
-                filename, artifact_base_dir=artifact_base_dir
+            self.test_artifact_class._create(
+                data=self.data,
+                files=[
+                    NewLocalFile(
+                        file=filename, artifact_base_dir=artifact_base_dir
+                    )
+                ],
             )
 
     def test_add_local_file_absolute_does_not_exist(self) -> None:
@@ -143,14 +149,18 @@ class LocalArtifactTests(TestCase):
         filename = empty_dir / "a-file-does-not-exist.txt"
 
         with self.assertRaisesRegex(ValueError, f'"{filename}" does not exist'):
-            self.local_artifact.add_local_file(filename)
+            self.test_artifact_class._create(
+                data=self.data, files=[NewLocalFile(file=filename)]
+            )
 
     def test_add_local_file_is_not_a_file(self) -> None:
         """add_local_file() raise ValueError: expected file is a directory."""
         empty_dir = self.create_temporary_directory()
 
         with self.assertRaisesRegex(ValueError, f'"{empty_dir}" is not a file'):
-            self.local_artifact.add_local_file(empty_dir)
+            self.test_artifact_class._create(
+                data=self.data, files=[NewLocalFile(file=empty_dir)]
+            )
 
     def test_add_local_file_relative_to_artifact_base_dir(self) -> None:
         """add_local_file() add relative file from an absolute directory."""
@@ -159,11 +169,14 @@ class LocalArtifactTests(TestCase):
 
         (file := artifact_base_dir / filename).write_bytes(b"")
 
-        self.local_artifact.add_local_file(
-            filename, artifact_base_dir=artifact_base_dir
+        artifact = self.test_artifact_class._create(
+            data=self.data,
+            files=[
+                NewLocalFile(file=filename, artifact_base_dir=artifact_base_dir)
+            ],
         )
 
-        self.assertEqual(self.local_artifact.files, {'README.txt': file})
+        self.assertEqual(artifact.files, {'README.txt': file})
 
     def test_add_local_file_artifact_raise_value_error_dir_is_relative(
         self,
@@ -174,25 +187,24 @@ class LocalArtifactTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, f'"{directory}" must be absolute'
         ):
-            self.local_artifact.add_local_file(
-                file, artifact_base_dir=directory
+            self.test_artifact_class._create(
+                data=self.data,
+                files=[NewLocalFile(file=file, artifact_base_dir=directory)],
             )
 
     def test_add_local_file_absolute_path_no_artifact_base_dir(self) -> None:
         """add_local_file() adds file. No artifact path or artifact_dir."""
         file = self.create_temporary_file()
 
-        self.local_artifact.add_local_file(file)
-
-        self.assertEqual(
-            self.local_artifact.files,
-            {file.name: file},
+        artifact = self.test_artifact_class._create(
+            data=self.data, files=[NewLocalFile(file=file)]
         )
+
+        self.assertEqual(artifact.files, {file.name: file})
 
     def test_add_local_file_duplicated_raise_value_error(self) -> None:
         """add_local_file() raise ValueError: file is already added."""
         file = self.create_temporary_file()
-        self.local_artifact.add_local_file(file)
 
         with self.assertRaisesRegex(
             ValueError,
@@ -202,13 +214,15 @@ class LocalArtifactTests(TestCase):
                 f'is already in the artifact ("{file}" and "{file}")'
             ),
         ):
-            self.local_artifact.add_local_file(file)
+            self.test_artifact_class._create(
+                data=self.data,
+                files=[NewLocalFile(file=file), NewLocalFile(file=file)],
+            )
 
     def test_add_local_file_already_remote(self) -> None:
         """add_local_file() raise ValueError: remote file is already added."""
         file = self.create_temporary_file()
         file_request = FileRequest.create_from(file)
-        self.local_artifact.add_remote_file(file.name, file_request)
 
         with self.assertRaisesRegex(
             ValueError,
@@ -218,7 +232,15 @@ class LocalArtifactTests(TestCase):
                 f'is already in the artifact ("{file_request}" and "{file}")'
             ),
         ):
-            self.local_artifact.add_local_file(file)
+            self.test_artifact_class._create(
+                data=self.data,
+                files=[
+                    NewRemoteFile(
+                        path_in_artifact=file.name, file_request=file_request
+                    ),
+                    NewLocalFile(file=file),
+                ],
+            )
 
     def test_add_remote_file(self) -> None:
         """add_remote_file() adds a file that does not exist locally."""
@@ -229,16 +251,20 @@ class LocalArtifactTests(TestCase):
             },
             type="file",
         )
-        self.local_artifact.add_remote_file("path", file_request)
-
-        self.assertEqual(
-            self.local_artifact.remote_files, {"path": file_request}
+        artifact = self.test_artifact_class._create(
+            data=self.data,
+            files=[
+                NewRemoteFile(
+                    path_in_artifact="path", file_request=file_request
+                )
+            ],
         )
+
+        self.assertEqual(artifact.remote_files, {"path": file_request})
 
     def test_add_remote_file_already_local(self) -> None:
         """add_remote_file() raise ValueError: local file is already added."""
         file = self.create_temporary_file()
-        self.local_artifact.add_local_file(file)
         file_request = FileRequest.create_from(file)
 
         with self.assertRaisesRegex(
@@ -249,7 +275,15 @@ class LocalArtifactTests(TestCase):
                 f'is already in the artifact ("{file}" and "{file_request}")'
             ),
         ):
-            self.local_artifact.add_remote_file(file.name, file_request)
+            self.test_artifact_class._create(
+                data=self.data,
+                files=[
+                    NewLocalFile(file=file),
+                    NewRemoteFile(
+                        path_in_artifact=file.name, file_request=file_request
+                    ),
+                ],
+            )
 
     def test_validate_category(self) -> None:
         """Creating a new artifact validates its category."""
@@ -258,8 +292,8 @@ class LocalArtifactTests(TestCase):
             r"Invalid category: 'nonexistent'",
             WorkRequestDebugLogs,
             category="nonexistent",
-            files=self.files,
             data=self.data,
+            files=[],
         )
 
     def test_validate_files_length(self) -> None:
@@ -798,15 +832,18 @@ class SourcePackageTests(TestCase):
 
     def test_create(self) -> None:
         """Test create(): return expected instance."""
-        file = self.create_temporary_file()
-        dsc_file = self.create_temporary_file(suffix=".dsc")
-
-        dsc_fields = self.write_dsc_example_file(dsc_file)
+        temp_directory = self.create_temporary_directory()
+        tar_file = temp_directory / "hello_1.0.tar.gz"
+        tar_file.write_bytes(b"test")
+        dsc_file = temp_directory / "pkg_1.0.dsc"
+        dsc_fields = ArtifactPlayground.write_deb822_file(
+            deb822.Dsc, dsc_file, [tar_file], source="hello", version="1.0"
+        )
 
         name = dsc_fields["Source"]
         version = dsc_fields["Version"]
 
-        expected_files = {file.name: file, dsc_file.name: dsc_file}
+        expected_files = {tar_file.name: tar_file, dsc_file.name: dsc_file}
         expected_data = data_models.DebianSourcePackage(
             name=name,
             version=version,
@@ -815,7 +852,7 @@ class SourcePackageTests(TestCase):
         )
 
         package = SourcePackage.create(
-            name=name, version=version, files=[file, dsc_file]
+            name=name, version=version, files=[tar_file, dsc_file]
         )
 
         self.assertEqual(package.category, SourcePackage._category)
@@ -1437,7 +1474,6 @@ class SigningInputArtifactTests(TestCase):
 
         artifact = SigningInputArtifact.create([unsigned], base_dir)
 
-        artifact.validate_model()
         self.assertEqual(
             artifact.data, {"trusted_certs": None, "binary_package_name": None}
         )
@@ -1461,7 +1497,6 @@ class SigningInputArtifactTests(TestCase):
             [unsigned_1, unsigned_2], base_dir, trusted_certs=["0" * 64]
         )
 
-        artifact.validate_model()
         self.assertEqual(
             artifact.data,
             {"trusted_certs": ["0" * 64], "binary_package_name": None},
@@ -1492,7 +1527,6 @@ class SigningInputArtifactTests(TestCase):
             [unsigned], base_dir, binary_package_name="hello"
         )
 
-        artifact.validate_model()
         self.assertEqual(
             artifact.data,
             {"trusted_certs": None, "binary_package_name": "hello"},
@@ -1507,10 +1541,8 @@ class SigningInputArtifactTests(TestCase):
         """A SigningInputArtifact must have at least one file."""
         base_dir = self.create_temporary_directory()
 
-        artifact = SigningInputArtifact.create([], base_dir)
-
         with self.assertRaisesRegex(ValueError, "Expected at least one file"):
-            artifact.validate_model()
+            SigningInputArtifact.create([], base_dir)
 
 
 class SigningOutputArtifactTests(TestCase):
@@ -1534,7 +1566,6 @@ class SigningOutputArtifactTests(TestCase):
             base_dir,
         )
 
-        artifact.validate_model()
         self.assertEqual(
             artifact.data,
             {
@@ -1569,7 +1600,6 @@ class SigningOutputArtifactTests(TestCase):
             binary_package_name="hello",
         )
 
-        artifact.validate_model()
         self.assertEqual(
             artifact.data,
             {
@@ -1598,7 +1628,6 @@ class RepositoryIndexTests(TestCase):
 
         artifact = RepositoryIndex.create(file=release, path="Release")
 
-        artifact.validate_model()
         self.assertEqual(
             artifact,
             RepositoryIndex(
@@ -1621,7 +1650,6 @@ class RepositoryIndexTests(TestCase):
             content_type="text/plain; charset=utf-8",
         )
 
-        artifact.validate_model()
         self.assertEqual(
             artifact,
             RepositoryIndex(

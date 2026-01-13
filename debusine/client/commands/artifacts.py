@@ -18,6 +18,7 @@ from dateutil.parser import isoparse
 from requests.exceptions import RequestException
 
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.local_artifact import NewLocalFile
 from debusine.client.client_utils import (
     get_debian_package,
     prepare_changes_for_upload,
@@ -67,7 +68,6 @@ class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
         expire_at = self.args.expire_at
 
         artifact_cls = LocalArtifact.class_from_category(self.args.category)
-        local_artifact = artifact_cls(data=self.input_data or {})
 
         if self.args.upload_base_directory is not None:
             upload_base_dir = Path(self.args.upload_base_directory).absolute()
@@ -75,10 +75,16 @@ class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
             upload_base_dir = None
 
         try:
-            for upload_path in self.args.upload:
-                local_artifact.add_local_file(
-                    Path(upload_path), artifact_base_dir=upload_base_dir
-                )
+            local_artifact = artifact_cls._create(
+                data=self.input_data or {},
+                files=[
+                    NewLocalFile(
+                        file=Path(upload_path),
+                        artifact_base_dir=upload_base_dir,
+                    )
+                    for upload_path in self.args.upload
+                ],
+            )
         except ValueError as exc:
             self._fail(f"Cannot create artifact: {exc}")
 

@@ -48,6 +48,7 @@ except ImportError:
 import yaml
 
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.local_artifact import NewLocalFile
 from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
@@ -499,17 +500,20 @@ class ArtifactForm(BootstrapMixin, ModelFormBase[Artifact]):
 
             self._local_files[file.name] = file_path
 
-        # If adding any new fields in this LocalArtifact fields,
-        # make sure that the form has a field with the same name.
-        # If not, adjust the code handling the ValidationError.
-        sub_local_artifact_kwargs = {
-            "category": artifact_category,
-            "data": cleaned_data.get("data"),
-            "files": self._local_files,
-        }
-
         try:
-            SubLocalArtifact(**sub_local_artifact_kwargs)
+            # If adding any new fields in this LocalArtifact fields,
+            # make sure that the form has a field with the same name.
+            # If not, adjust the code handling the ValidationError.
+            SubLocalArtifact._create(
+                data=cleaned_data.get("data"),
+                files=[
+                    NewLocalFile(
+                        file=file_path,
+                        artifact_base_dir=Path(self._temporary_directory.name),
+                    )
+                    for file_path in self._local_files.values()
+                ],
+            )
         except pydantic.ValidationError as exc:
             for error in exc.errors():
                 field_name = error["loc"][0]

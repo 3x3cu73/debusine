@@ -40,6 +40,7 @@ import requests
 import responses
 
 from debusine.artifacts import LocalArtifact, Upload, WorkRequestDebugLogs
+from debusine.artifacts.local_artifact import NewLocalFile, NewRemoteFile
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -116,6 +117,7 @@ class SerializeLocalArtifactTests(TestCase):
 
         self.addCleanup(unregister_test_artifact)
 
+        self.test_artifact_class = TestArtifact
         self.category = TestArtifact._category
         self.data = EmptyArtifactData()
 
@@ -140,6 +142,7 @@ class SerializeLocalArtifactTests(TestCase):
 
     def test_guesses_content_type(self) -> None:
         """``serialize_local_artifact`` can guess Content-Type."""
+        files = []
         expected_files: list[tuple[Path, str]] = []
         for suffix, content_type in (
             (".buildinfo", "text/plain; charset=utf-8"),
@@ -148,7 +151,7 @@ class SerializeLocalArtifactTests(TestCase):
             (".md", "text/markdown; charset=utf-8"),
         ):
             file = self.create_temporary_file(suffix=suffix)
-            self.local_artifact.add_local_file(file)
+            files.append(NewLocalFile(file=file))
             expected_files.append((file, content_type))
         for contents, content_type in (
             (b"text\n", "text/plain; charset=us-ascii"),
@@ -159,12 +162,11 @@ class SerializeLocalArtifactTests(TestCase):
             (b"\0\1\2\3\4\5\6\7", "application/octet-stream; charset=binary"),
         ):
             file = self.create_temporary_file(contents=contents)
-            self.local_artifact.add_local_file(file)
+            files.append(NewLocalFile(file=file))
             expected_files.append((file, content_type))
+        artifact = self.test_artifact_class._create(data=self.data, files=files)
 
-        serialized = serialize_local_artifact(
-            self.local_artifact, workspace=None
-        )
+        serialized = serialize_local_artifact(artifact, workspace=None)
 
         self.assertEqual(
             serialized["files"],
@@ -179,11 +181,12 @@ class SerializeLocalArtifactTests(TestCase):
     def test_set_content_type(self) -> None:
         """``serialize_local_artifact`` accepts an explicit Content-Type."""
         file = self.create_temporary_file()
-        self.local_artifact.add_local_file(file, content_type="text/x-foo")
-
-        serialized = serialize_local_artifact(
-            self.local_artifact, workspace=None
+        artifact = self.test_artifact_class._create(
+            data=self.data,
+            files=[NewLocalFile(file=file, content_type="text/x-foo")],
         )
+
+        serialized = serialize_local_artifact(artifact, workspace=None)
 
         self.assertEqual(
             serialized["files"],
@@ -239,14 +242,18 @@ class SerializeLocalArtifactTests(TestCase):
         """``serialize_local_artifact`` handles remote files."""
         changes_file = self.create_temporary_file(suffix=".changes")
         tar_file = self.create_temporary_file(suffix=".tar.xz")
-        self.local_artifact.add_local_file(changes_file)
-        self.local_artifact.add_remote_file(
-            tar_file.name, FileRequest.create_from(tar_file)
+        artifact = self.test_artifact_class._create(
+            data=self.data,
+            files=[
+                NewLocalFile(file=changes_file),
+                NewRemoteFile(
+                    path_in_artifact=tar_file.name,
+                    file_request=FileRequest.create_from(tar_file),
+                ),
+            ],
         )
 
-        serialized = serialize_local_artifact(
-            self.local_artifact, workspace=None
-        )
+        serialized = serialize_local_artifact(artifact, workspace=None)
 
         self.assertEqual(
             serialized["files"],

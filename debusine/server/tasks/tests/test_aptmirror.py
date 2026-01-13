@@ -24,14 +24,16 @@ from textwrap import dedent
 from typing import Any, IO
 from unittest.mock import MagicMock, patch
 
-from debian.deb822 import Deb822, Packages, Release, Sources
+from debian.deb822 import Deb822, Dsc, Packages, Release, Sources
 from django_pglocks import advisory_lock
 
+from debusine.artifacts.local_artifact import deb822dict_to_dict
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
 )
+from debusine.artifacts.playground import ArtifactPlayground
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -135,22 +137,26 @@ class APTMirrorTests(TestCase):
         section: str = "devel",
     ) -> Sources:
         """Write a sample source package, returning its index entry."""
-        dsc_contents = dedent(
-            f"""\
-            Format: 3.0 (native)
-            Source: {name}
-            Binary: {name}
-            Architecture: any
-            Version: {version}
-            """
-        ).encode()
-        dsc_hash = hashlib.sha256(dsc_contents).hexdigest()
-        dsc_size = len(dsc_contents)
-        (temp_path / f"{name}_{version}.dsc").write_bytes(dsc_contents)
         tar_contents = b"tar"
         tar_hash = hashlib.sha256(tar_contents).hexdigest()
         tar_size = len(tar_contents)
-        (temp_path / f"{name}_{version}.tar.xz").write_bytes(tar_contents)
+        tar_path = temp_path / f"{name}_{version}.tar.xz"
+        tar_path.write_bytes(tar_contents)
+
+        dsc_path = temp_path / f"{name}_{version}.dsc"
+        ArtifactPlayground.write_deb822_file(
+            Dsc,
+            dsc_path,
+            [tar_path],
+            format_version="3.0 (native)",
+            source=name,
+            version=version,
+            section=section,
+        )
+        dsc_contents = dsc_path.read_bytes()
+        dsc_hash = hashlib.sha256(dsc_contents).hexdigest()
+        dsc_size = len(dsc_contents)
+
         return Sources(
             {
                 "Package": name,
@@ -858,13 +864,7 @@ class APTMirrorTests(TestCase):
                 "name": "hello",
                 "version": "1.0",
                 "type": "dpkg",
-                "dsc_fields": {
-                    "Format": "3.0 (native)",
-                    "Source": "hello",
-                    "Binary": "hello",
-                    "Architecture": "any",
-                    "Version": "1.0",
-                },
+                "dsc_fields": deb822dict_to_dict(Dsc(dsc_contents)),
             },
             {"hello_1.0.dsc": dsc_contents, "hello_1.0.tar.xz": tar_contents},
         )
@@ -1004,13 +1004,7 @@ class APTMirrorTests(TestCase):
                 "name": "hello",
                 "version": "1.0",
                 "type": "dpkg",
-                "dsc_fields": {
-                    "Format": "3.0 (native)",
-                    "Source": "hello",
-                    "Binary": "hello",
-                    "Architecture": "any",
-                    "Version": "1.0",
-                },
+                "dsc_fields": deb822dict_to_dict(Dsc(dsc_contents)),
             },
             {"hello_1.0.dsc": dsc_contents, "hello_1.0.tar.xz": tar_contents},
         )
