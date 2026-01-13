@@ -38,11 +38,23 @@ class URLPathTests(TestCase):
                 self.assertEqual(upath.is_file, exp_is_file)
                 self.assertEqual(str(upath), exp_str)
 
-    def test_sequence_behaviour(self) -> None:
+    def test_sequence(self) -> None:
         upath = URLPath("/foo/bar.html")
+
+        # Container
+        self.assertIn("foo", upath)
+        self.assertNotIn("bar", upath)
+
+        # Sized
         self.assertEqual(len(upath), 2)
+
+        # Iterable
+        self.assertEqual(list(upath), ["foo", "bar.html"])
+
+        # Sequence
         self.assertEqual(upath[0], "foo")
         self.assertEqual(upath[1], "bar.html")
+        self.assertEqual(upath[0:2], ["foo", "bar.html"])
 
     def test_add(self) -> None:
         for first, second, expected in (

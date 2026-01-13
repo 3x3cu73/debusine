@@ -10,12 +10,13 @@
 """URL manipulation utilities."""
 
 import re
-from typing import Literal, Self
+from collections.abc import Sequence
+from typing import Literal, Self, overload
 
 re_url_path_sep = re.compile(r"/+")
 
 
-class URLPath:
+class URLPath(Sequence[str]):
     """
     Store and manipulate the path component of a URL.
 
@@ -66,7 +67,13 @@ class URLPath:
         """Return the number of path components."""
         return len(self.path)
 
-    def __getitem__(self, idx: int) -> str:
+    @overload
+    def __getitem__(self, idx: int, /) -> str: ...  # noqa: D105
+
+    @overload
+    def __getitem__(self, idx: slice, /) -> Sequence[str]: ...  # noqa: D105
+
+    def __getitem__(self, idx: int | slice, /) -> str | Sequence[str]:
         """Return a path component by its list index."""
         return self.path[idx]
 
