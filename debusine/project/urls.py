@@ -82,6 +82,13 @@ if (
         path("__debug__/", include(debug_toolbar.urls)),
     ]
 
+if settings.DEBUG:
+    from debusine.web.archives.urls import urlpatterns as archive_urlpatterns
+
+    service_urlpatterns += [
+        path("__archives__/", include(archive_urlpatterns)),
+    ]
+
 
 def make_urlpatterns(scope: str) -> list[Any]:
     """

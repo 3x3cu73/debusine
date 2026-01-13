@@ -1,0 +1,8 @@
+Serve apt archives locally for development.
+
+When ``DEBUG=True``, archives are served under ``/-/__archives__/`` so
+that interlinking between the main web UI and the archive web UI works.
+
+Also, starting a ``runserver`` on port ``8081`` makes it the serve the
+equivalent of the ``deb.…`` subdomain, to have simpler URLs for setting up apt
+sources for testing.

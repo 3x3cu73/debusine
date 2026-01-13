@@ -81,7 +81,10 @@ class WorkspaceDetailTests(ViewTestMixin, TestCase):
             details, ".//tr[@id='workspace-details-default-expiration']"
         )
 
-    @override_settings(DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.org")
+    @override_settings(
+        DEBUSINE_DEBIAN_ARCHIVE_URL_SCHEME="https",
+        DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.org",
+    )
     def test_debian_archive_url(self) -> None:
         Collection.objects.create(
             workspace=self.workspace_public,

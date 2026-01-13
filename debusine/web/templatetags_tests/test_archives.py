@@ -35,7 +35,11 @@ class DebusineURLTests(TestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.enterContext(override_settings(DEBUSINE_FQDN=self.fqdn))
+        self.enterContext(
+            override_settings(
+                DEBUSINE_URL_SCHEME="https", DEBUSINE_FQDN=self.fqdn
+            )
+        )
 
     def render(self, template_code: str) -> str:
         """Render a template from a string."""
