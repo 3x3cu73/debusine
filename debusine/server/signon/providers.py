@@ -35,8 +35,11 @@ The `restrict` setting can be used to restrict local account creation to
 remote users that have a specific set of claims. It can be set to a sequence of
 strings, each specifying a restriction:
 
-* `group:name` the given group name must be present
-* `email-verified` the primary email needs to be reported as verified
+* ``group:name``: the given group name must be present. Multiple groups can be
+  OR-ed together by separating them with commas; for example
+  ``group:debian,ubuntu`` requires the user to be in one of the ``debian`` or
+  ``ubuntu`` groups.
+* ``email-verified``: the primary email needs to be reported as verified
 
 All listed restrictions must be met (i.e. they are AND-ed together).
 """
