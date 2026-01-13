@@ -53,7 +53,7 @@ class ArtifactUtilsTests(TestCase):
         files_listed_in_dsc = fr"'{file_2.name}'"
 
         expected_msg = (
-            fr"^Files in the package and listed in the \.dsc must match."
+            fr"^Files in the package and listed in the \.dsc must match. "
             fr"Files: \[{files_str}\] "
             fr"Listed in \.dsc: \[{files_listed_in_dsc}\]$"
         )
@@ -80,7 +80,7 @@ class ArtifactUtilsTests(TestCase):
         files_listed_in_dsc = fr"'{file_1.name}'"
 
         expected_msg = (
-            fr"^Files in the package and listed in the \.changes must match."
+            fr"^Files in the package and listed in the \.changes must match. "
             fr"Files: \[{files_str}\] "
             fr"Listed in \.changes: \[{files_listed_in_dsc}\]$"
         )
