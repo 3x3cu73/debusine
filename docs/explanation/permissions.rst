@@ -122,3 +122,9 @@ these condition is valid:
 * The group has been assigned the ``CONTRIBUTOR`` role on the workspace
 * The group has been assigned the ``OWNER`` role on the workspace
 * The group has been assigned the ``OWNER`` role on the containing scope
+
+
+Further reading
+===============
+
+For more details on the permission system, see :ref:`permissions-reference`.
