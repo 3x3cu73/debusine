@@ -13,7 +13,6 @@ import base64
 import datetime as dt
 from typing import Any
 
-from django.conf import settings
 from django.test import RequestFactory, override_settings
 from django.utils import timezone
 from rest_framework import HTTP_HEADER_ENCODING
@@ -32,17 +31,14 @@ class ArchiveAuthenticationTests(TestCase):
     def authenticate(
         self,
         *,
-        host: str | None = None,
+        is_archive_view: bool = True,
         secure: bool = True,
         username: str | None = None,
         password: Token | str | None = None,
         authorization: str | None = None,
     ) -> tuple[User, None] | None:
         """Run the authentication method."""
-        kwargs: dict[str, Any] = {
-            "secure": secure,
-            "HTTP_HOST": host or settings.DEBUSINE_DEBIAN_ARCHIVE_FQDN,
-        }
+        kwargs: dict[str, Any] = {"secure": secure}
         if username is not None and password is not None:
             assert authorization is None
             if isinstance(password, Token):
@@ -55,27 +51,14 @@ class ArchiveAuthenticationTests(TestCase):
         elif authorization is not None:
             kwargs["HTTP_AUTHORIZATION"] = authorization
         request = Request(RequestFactory().get("/", **kwargs))
+        setattr(request, "is_archive_view", is_archive_view)
         return ArchiveAuthentication().authenticate(request)
 
-    def test_not_debian_archive_fqdn(self) -> None:
+    def test_not_debian_archive_view(self) -> None:
         token = self.playground.create_user_token()
         self.assertIsNone(
             self.authenticate(
-                host=settings.DEBUSINE_FQDN,
-                username=self.playground.default_username,
-                password=token,
-            )
-        )
-
-    @override_settings(
-        ALLOWED_HOSTS=["*"],
-        DEBUSINE_DEBIAN_ARCHIVE_FQDN=["deb.example.com", "deb.example.org"],
-    )
-    def test_not_any_of_debian_archive_fqdn(self) -> None:
-        token = self.playground.create_user_token()
-        self.assertIsNone(
-            self.authenticate(
-                host="deb.example.net",
+                is_archive_view=False,
                 username=self.playground.default_username,
                 password=token,
             )
@@ -170,7 +153,6 @@ class ArchiveAuthenticationTests(TestCase):
         token = self.playground.create_user_token()
         self.assertEqual(
             self.authenticate(
-                host="deb.example.org",
                 username=self.playground.default_username,
                 password=token,
             ),
