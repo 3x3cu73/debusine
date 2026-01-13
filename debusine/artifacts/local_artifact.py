@@ -51,7 +51,9 @@ class NewLocalFile(pydantic.BaseModel):
 
     #: File in the local file system to be added to the artifact.
     file: Path
-    #: Base directory of the artifact.  Must be an absolute path.
+    #: Base directory of the artifact.  Must be an absolute path.  If it's
+    #: None, the file is added in the root of the artifact; otherwise, it is
+    #: added with the path of the file relative to `artifact_base_dir`.
     artifact_base_dir: Path | None = None
     #: Name to use for the file in the artifact instead of `file.name`.
     override_name: str | None = None
@@ -60,12 +62,94 @@ class NewLocalFile(pydantic.BaseModel):
 
 
 class NewRemoteFile(pydantic.BaseModel):
-    """A new remote file to be added to the artifact."""
+    """
+    A new remote file to be added to the artifact.
+
+    This may be used when a file does not exist locally, but can be expected
+    to already exist on the server when uploading the rest of the artifact.
+    """
 
     #: Path of the file in the artifact.
     path_in_artifact: str
     #: Description of the remote file.
     file_request: FileRequest
+
+
+class NascentLocalArtifact(pydantic.BaseModel):
+    """Information about files that will be added to a new local artifact."""
+
+    local_files: dict[str, Path] = pydantic.Field(default_factory=dict)
+    remote_files: dict[str, FileRequest] = pydantic.Field(default_factory=dict)
+    content_types: dict[str, str] = pydantic.Field(default_factory=dict)
+
+    def _check_existing_file(
+        self, path_in_artifact: str, new_file: Path | FileRequest
+    ) -> None:
+        """Check whether the nascent artifact already contains a given file."""
+        all_files = self.local_files | self.remote_files
+        if path_in_artifact in all_files:
+            raise ValueError(
+                f"File with the same path ({path_in_artifact}) "
+                f"is already in the artifact "
+                f'("{all_files[path_in_artifact]}" and "{new_file}")'
+            )
+
+    def add_local_file(self, new_file: NewLocalFile) -> None:
+        """
+        Prepare a local file for addition to the artifact.
+
+        :param new_file: information about the new local file.
+        :raises ValueError: artifact_base_dir is not absolute or is not
+          a directory; file does not exist; the path in the artifact already
+          had a file.
+        """
+        file = new_file.file
+        if new_file.artifact_base_dir is not None:
+            if not new_file.artifact_base_dir.is_absolute():
+                raise ValueError(
+                    f'"{new_file.artifact_base_dir}" must be absolute'
+                )
+            if not new_file.artifact_base_dir.is_dir():
+                raise ValueError(
+                    f'"{new_file.artifact_base_dir}" does not exist or '
+                    f'is not a directory'
+                )
+
+            if not file.is_absolute():
+                file = new_file.artifact_base_dir.joinpath(file)
+
+            path_in_artifact = file.relative_to(
+                new_file.artifact_base_dir
+            ).as_posix()
+        else:
+            path_in_artifact = file.name
+
+        if new_file.override_name is not None:
+            path_in_artifact = new_file.override_name
+
+        if not file.exists():
+            raise ValueError(f'"{file}" does not exist')
+
+        if not file.is_file():
+            raise ValueError(f'"{file}" is not a file')
+
+        file_absolute = file.absolute()
+
+        self._check_existing_file(path_in_artifact, file_absolute)
+        self.local_files[path_in_artifact] = file_absolute
+        if new_file.content_type is not None:
+            self.content_types[path_in_artifact] = new_file.content_type
+
+    def add_remote_file(self, new_file: NewRemoteFile) -> None:
+        """
+        Prepare a remote file for addition to the artifact.
+
+        :param new_file: information about the new remote file.
+        """
+        self._check_existing_file(
+            new_file.path_in_artifact, new_file.file_request
+        )
+        self.remote_files[new_file.path_in_artifact] = new_file.file_request
 
 
 class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
@@ -129,8 +213,6 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         cls,
         data: dict[str, Any] | AD,
         files: Sequence[NewLocalFile | NewRemoteFile] | None = None,
-        *,
-        validate_before_adding_files: bool = True,
     ) -> Self:
         """
         Create a new instance of this model.
@@ -140,29 +222,22 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """
         if isinstance(data, dict):
             data = cls.create_data(data)
-        if validate_before_adding_files:
-            artifact = cls(category=cls._category, data=data)
-        else:
-            artifact = cls.construct(category=cls._category, data=data)
+        nascent = NascentLocalArtifact()
         for file in files or ():
             match file:
                 case NewLocalFile():
-                    artifact.add_local_file(
-                        file.file,
-                        artifact_base_dir=file.artifact_base_dir,
-                        override_name=file.override_name,
-                        content_type=file.content_type,
-                    )
+                    nascent.add_local_file(file)
                 case NewRemoteFile():
-                    artifact.add_remote_file(
-                        file.path_in_artifact, file.file_request
-                    )
+                    nascent.add_remote_file(file)
                 case _ as unreachable:
                     assert_never(unreachable)
-        *_, error = pydantic.validate_model(cls, artifact.__dict__)
-        if error is not None:
-            raise error
-        return artifact
+        return cls(
+            category=cls._category,
+            data=data,
+            files=nascent.local_files,
+            remote_files=nascent.remote_files,
+            content_types=nascent.content_types,
+        )
 
     @staticmethod
     def artifact_categories() -> list[str]:
@@ -185,95 +260,6 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """Return class sub_local_artifact."""
         category = LocalArtifact._validate_category(category)
         return LocalArtifact._local_artifacts_category_to_class[category]
-
-    def _check_existing_file(
-        self, path_in_artifact: str, new_file: Path | FileRequest
-    ) -> None:
-        """Check whether the artifact already contains a given file."""
-        all_files = self.files | self.remote_files
-        if path_in_artifact in all_files:
-            raise ValueError(
-                f"File with the same path ({path_in_artifact}) "
-                f"is already in the artifact "
-                f'("{all_files[path_in_artifact]}" and "{new_file}")'
-            )
-
-    def add_local_file(
-        self,
-        file: Path,
-        *,
-        artifact_base_dir: Path | None = None,
-        override_name: str | None = None,
-        content_type: str | None = None,
-    ) -> None:
-        """
-        Add a local file in the artifact.
-
-        :param file: file in the local file system that is added
-           to the artifact
-        :param artifact_base_dir: base directory of the artifact. Must be
-           an absolute path.
-           If it's None: file is added in the root of the artifact.
-           If it's not None: file is added with the relative path of the
-           file with the artifact_base_dir. E.g.
-           file=/tmp/artifact/dir1/file1
-           artifact_base_dir=/tmp/artifact
-           Path of this file in the artifact: dir1/file1
-        :param override_name: if not None: use it instead of file.name
-        :param content_type: if not None: record this as the
-          ``Content-Type`` to be used when serving the file, rather than
-          guessing
-        :raises ValueError: artifact_base_dir is not absolute or is not
-          a directory; file does not exist; the path in the artifact already
-          had a file.
-        """
-        if artifact_base_dir is not None:
-            if not artifact_base_dir.is_absolute():
-                raise ValueError(f'"{artifact_base_dir}" must be absolute')
-            if not artifact_base_dir.is_dir():
-                raise ValueError(
-                    f'"{artifact_base_dir}" does not exist or '
-                    f'is not a directory'
-                )
-
-            if not file.is_absolute():
-                file = artifact_base_dir.joinpath(file)
-
-            path_in_artifact = file.relative_to(artifact_base_dir).as_posix()
-        else:
-            path_in_artifact = file.name
-
-        if override_name is not None:
-            path_in_artifact = override_name
-
-        if not file.exists():
-            raise ValueError(f'"{file}" does not exist')
-
-        if not file.is_file():
-            raise ValueError(f'"{file}" is not a file')
-
-        file_absolute = file.absolute()
-
-        self._check_existing_file(path_in_artifact, file_absolute)
-        self.files[path_in_artifact] = file_absolute
-        if content_type is not None:
-            self.content_types[path_in_artifact] = content_type
-
-    def add_remote_file(
-        self, path_in_artifact: str, file_request: FileRequest
-    ) -> None:
-        """
-        Add a remote file to the artifact.
-
-        This may be used when a file does not exist locally, but can be
-        expected to already exist on the server when uploading the rest of
-        the artifact.
-
-        :param path_in_artifact: path of the file in the artifact
-        :param file_request: description of the remote file
-        """
-        self._check_existing_file(path_in_artifact, file_request)
-        self.remote_files[path_in_artifact] = file_request
 
     def validate_model(self) -> None:
         """Raise ValueError with an error if the model is not valid."""
@@ -484,9 +470,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
             else:
                 files.append(NewLocalFile(file=path))
 
-        return cls._create(
-            data=data, files=files, validate_before_adding_files=False
-        )
+        return cls._create(data=data, files=files)
 
     @pydantic.root_validator(pre=True, allow_reuse=True)
     @classmethod
