@@ -15,6 +15,7 @@ import shutil
 import tarfile
 import tempfile
 from collections.abc import Iterator
+from pathlib import Path
 
 from debusine.db.models import Artifact, File
 
@@ -32,21 +33,21 @@ class TarArtifact:
         self._pos = 0
         self._max_chunk_size = 50 * 1024 * 1024
 
-        self._temp_directory = tempfile.mkdtemp(
-            prefix=f"debusine-artifact-download-{artifact.id}"
+        self._temp_directory = Path(
+            tempfile.mkdtemp(prefix=f"debusine-artifact-download-{artifact.id}")
         )
 
-        tar_file = os.path.join(
-            self._temp_directory, f"artifact-{artifact.id}.tar.gz"
-        )
+        tar_file = self._temp_directory / f"artifact-{artifact.id}.tar.gz"
 
-        self._tar = tarfile.open(tar_file, mode="w|gz")
+        self._tar = tarfile.open(tar_file.as_posix(), mode="w|gz")
         self._tar_closed = False
 
-        self._tar_file = open(tar_file, "rb")
+        self._tar_file = tar_file.open("rb")
 
-        self._block_size = os.stat(tar_file).st_blksize
+        self._block_size = os.fstat(self._tar_file.fileno()).st_blksize
         self._bytes_deleted = 0
+
+        self._closed = False
 
     @staticmethod
     def _get_file_list(
@@ -86,9 +87,13 @@ class TarArtifact:
         except Exception as exc:
             if not isinstance(exc, StopIteration):
                 logging.exception(exc)  # noqa: G200
-            self._tar_file.close()
-            shutil.rmtree(self._temp_directory)
+            self.close()
             raise StopIteration
+
+    def flush_tar(self) -> None:
+        """Close the tar file so that the last pending data gets written."""
+        self._tar.close()
+        self._tar_closed = True
 
     def next(self) -> bytes:
         """Return pending data (from the last added file) and adds a file."""
@@ -117,11 +122,20 @@ class TarArtifact:
             # No data read and the tar file is closed: stop iterating
             raise StopIteration
         elif len(self._files) == 0:
-            # No data read: close the file. On closing the file
-            # some more data might be read on the next iteration
-            self._tar.close()
-            self._tar_closed = True
+            # Once the tar file is finalized, some more data might be read on
+            # the next iteration
+            self.flush_tar()
         else:
             raise AssertionError  # pragma: no cover
 
         return b""
+
+    def close(self) -> None:
+        """Release all resources."""
+        if self._closed:
+            return
+        if not self._tar_closed:
+            self.flush_tar()
+        self._tar_file.close()
+        shutil.rmtree(self._temp_directory)
+        self._closed = True

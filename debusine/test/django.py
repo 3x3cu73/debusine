@@ -46,7 +46,14 @@ import requests
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
-from django.db import OperationalError, connection, connections, transaction
+from django.core.signals import request_finished
+from django.db import (
+    OperationalError,
+    close_old_connections,
+    connection,
+    connections,
+    transaction,
+)
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 from django.test.client import JSON_CONTENT_TYPE_RE
@@ -815,6 +822,21 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 key=itemgetter("collection_item_id", "key"),
             ),
         )
+
+    def close_streaming_response(self, response: HttpResponseBase) -> None:
+        """Close a streaming response without reading the rest of its data."""
+        # See https://code.djangoproject.com/ticket/35618
+        #
+        # django.test.client.ClientHandler does this when closing a response in
+        # the non-streaming case, but I cannot find a standard way to close a
+        # streaming response without invalidating the database connection held
+        # by the tests, which will cause further tests to fail.
+        #
+        # This is a copy of what django.test.client.ClientHandler does in the
+        # non-streaming case
+        request_finished.disconnect(close_old_connections)
+        response.close()  # will fire request_finished
+        request_finished.connect(close_old_connections)
 
 
 class PlaygroundTestCase(BaseDjangoTestCase):
