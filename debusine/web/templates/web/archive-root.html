@@ -7,7 +7,9 @@
             <ul>
                 {% for suite in suites %}
                     <li>
-                        <p>{{ suite.name }}: {{ suite.description|default_if_none:"" }}</p>
+                        <p>
+                            <a href="{% url 'suite-root' scope=scope workspace=workspace suite=suite.name %}">{{ suite.name }}</a>: {{ suite.description|default_if_none:"" }}
+                        </p>
                         <pre><code>{{ suite.as_deb822_source }}</code></pre>
                     </li>
                 {% endfor %}

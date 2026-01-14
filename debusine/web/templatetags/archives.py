@@ -27,15 +27,21 @@ register = template.Library()
 class DebusineURLNode(URLNode):
     """Extend URLNode to generate URLs to the main Debusine web UI."""
 
+    def _make_absolute(self, path: str) -> str:
+        """Make the path absolute and pointing to the main debusine UI."""
+        scheme = settings.DEBUSINE_URL_SCHEME
+        fqdn = settings.DEBUSINE_FQDN
+        return urlunparse(ParseResult(scheme, fqdn, path, "", "", ""))
+
     @override
     def render(self, ctx: Context) -> str:
         with urlconf_scope(context.require_scope().name):
-            if not (path := super().render(ctx)):
+            path = super().render(ctx)
+            if self.asvar:
+                ctx[self.asvar] = self._make_absolute(ctx[self.asvar])
                 return path
-
-            scheme = settings.DEBUSINE_URL_SCHEME
-            fqdn = settings.DEBUSINE_FQDN
-            return urlunparse(ParseResult(scheme, fqdn, path, "", "", ""))
+            else:
+                return self._make_absolute(path)
 
 
 @register.tag
