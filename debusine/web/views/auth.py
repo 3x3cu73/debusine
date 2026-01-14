@@ -67,7 +67,7 @@ class AuthenticationBootstrapForm(BootstrapMixin, AuthenticationForm):
 class LoginView(BaseUIView, auth_views.LoginView):
     """Class for the login view."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "account/login.html"
     form_class = AuthenticationBootstrapForm
     title = "Log in"
@@ -93,7 +93,7 @@ class LogoutView(
 ):
     """Class for the logout view."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "account/logged_out.html"
     title = "Logged out"
 
@@ -108,7 +108,7 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
     """Show user details."""
 
     model = User
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/user-detail.html"
     # We need something that is not "user" not to confuse it with the
     # current user
@@ -164,7 +164,7 @@ class UserDetailView(BaseUIView, DetailViewBase[User]):
 class TokenView(BaseUIView):
     """Base view for token management."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
 
     @cached_property
     def user(self) -> User:
@@ -339,7 +339,7 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
     """List groups for a user."""
 
     model = GroupMembership
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/user_group-list.html"
     context_object_name = "membership_list"
     ordering = "group__name"
