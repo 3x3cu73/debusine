@@ -1,6 +1,5 @@
 {% extends base_template %}
 {% load debusine %}
-{% block navbar %}{% endblock %}
 {% block content %}
     <div id="archive-suites">
         {% if suites %}
@@ -17,9 +16,4 @@
             <p>This archive is empty.</p>
         {% endif %}
     </div>
-{% endblock %}
-{% block footer %}
-    {% withscope scope %}
-        {% include "web/footer.html" %}
-    {% endwithscope %}
 {% endblock %}
