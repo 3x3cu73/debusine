@@ -110,7 +110,7 @@ class Widget(abc.ABC):
 class BaseUIView(ContextMixin, View):
     """Base class for Debusine web views."""
 
-    base_template = "web/_base.html"
+    base_template = "web/_base_scoped.html"
     title = ""
 
     # If a member is defined for these methods
