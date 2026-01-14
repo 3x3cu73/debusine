@@ -52,10 +52,12 @@ from debusine.test.django import TestCase
 class APTMirrorTests(TestCase):
     """Test the :py:class:`APTMirror` task."""
 
-    def create_suite_collection(self, name: str) -> Collection:
+    def create_suite_collection(
+        self, name: str, workspace: Workspace | None = None
+    ) -> Collection:
         """Create a `debian:suite` collection."""
         return self.playground.create_collection(
-            name=name, category=CollectionCategory.SUITE
+            name=name, category=CollectionCategory.SUITE, workspace=workspace
         )
 
     def create_apt_mirror_task(
@@ -80,7 +82,10 @@ class APTMirrorTests(TestCase):
             task_data["components"] = components
         if signing_key is not None:
             task_data["signing_key"] = signing_key
-        return APTMirror(task_data)
+        task = APTMirror(task_data)
+        # Configured by the Celery worker
+        task.workspace = self.playground.get_default_workspace()
+        return task
 
     def create_source_package_artifact(
         self, name: str, version: str, paths: list[str]
@@ -384,7 +389,10 @@ class APTMirrorTests(TestCase):
         task = self.create_apt_mirror_task("nonexistent")
         with self.assertRaisesRegex(
             TaskConfigError,
-            "Collection 'nonexistent' with category 'debian:suite' not found",
+            (
+                "Collection 'nonexistent' in 'debusine/System' with category "
+                "'debian:suite' not found"
+            ),
         ):
             task.collection
 
@@ -396,7 +404,24 @@ class APTMirrorTests(TestCase):
         task = self.create_apt_mirror_task("bookworm")
         with self.assertRaisesRegex(
             TaskConfigError,
-            "Collection 'bookworm' with category 'debian:suite' not found",
+            (
+                "Collection 'bookworm' in 'debusine/System' with category "
+                "'debian:suite' not found"
+            ),
+        ):
+            task.collection
+
+    def test_collection_wrong_workspace(self) -> None:
+        """`collection` raises exception: wrong category."""
+        workspace = self.playground.create_workspace(name="other")
+        self.create_suite_collection(name="bookworm", workspace=workspace)
+        task = self.create_apt_mirror_task("bookworm")
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            (
+                "Collection 'bookworm' in 'debusine/System' with category "
+                "'debian:suite' not found"
+            ),
         ):
             task.collection
 
