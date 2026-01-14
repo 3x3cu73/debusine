@@ -319,8 +319,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_fetch_input_missing_trusted_cert(self) -> None:
         """fetch_input requires trusted_certs to match configuration."""
         trusted_cert = "0" * 64
+        temp_directory = self.create_temporary_directory()
+        (input_file := temp_directory / "data").touch()
         signing_input = SigningInputArtifact.create(
-            [], self.create_temporary_directory(), trusted_certs=[trusted_cert]
+            [input_file], temp_directory, trusted_certs=[trusted_cert]
         )
 
         def download_artifact(
@@ -360,8 +362,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             private_key={},
             public_key=b"",
         )
+        temp_directory = self.create_temporary_directory()
+        (input_file := temp_directory / "data").touch()
         signing_input = SigningInputArtifact.create(
-            [], self.create_temporary_directory(), trusted_certs=[trusted_cert]
+            [input_file], temp_directory, trusted_certs=[trusted_cert]
         )
         signing_input_id = 2
         signing_input_response = self.make_artifact_response(
@@ -407,8 +411,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             private_key={},
         )
 
+        temp_directory = self.create_temporary_directory()
+        (input_file := temp_directory / "data").touch()
         signing_input = SigningInputArtifact.create(
-            [], self.create_temporary_directory()
+            [input_file], temp_directory
         )
         signing_input_id = 2
         signing_input_response = self.make_artifact_response(
@@ -450,8 +456,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_fetch_input_missing_key(self) -> None:
         """fetch_input requires the signing key to exist in the database."""
         fingerprint = "0" * 64
+        temp_directory = self.create_temporary_directory()
+        (input_file := temp_directory / "data").touch()
         signing_input = SigningInputArtifact.create(
-            [], self.create_temporary_directory()
+            [input_file], temp_directory
         )
         signing_input_id = 2
         signing_input_response = self.make_artifact_response(
@@ -499,10 +507,13 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             private_key={},
             public_key=b"",
         )
-        signing_inputs = [
-            SigningInputArtifact.create([], self.create_temporary_directory())
-            for _ in range(2)
-        ]
+        signing_inputs = []
+        for _ in range(2):
+            temp_directory = self.create_temporary_directory()
+            (input_file := temp_directory / "data").touch()
+            signing_inputs.append(
+                SigningInputArtifact.create([input_file], temp_directory)
+            )
         signing_input_ids = [2, 3]
         responses = {
             artifact_id: self.make_artifact_response(artifact, artifact_id)
@@ -553,8 +564,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             private_key={},
             public_key=b"",
         )
+        temp_directory = self.create_temporary_directory()
+        (input_file := temp_directory / "data").touch()
         signing_input = SigningInputArtifact.create(
-            [], self.create_temporary_directory()
+            [input_file], temp_directory
         )
         signing_input_id = 2
         signing_input_response = self.make_artifact_response(
