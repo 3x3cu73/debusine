@@ -64,7 +64,7 @@ from configparser import ConfigParser
 from functools import cached_property
 from getpass import getuser
 from pathlib import Path
-from typing import Literal, NamedTuple, Self, TYPE_CHECKING, cast
+from typing import Literal, NamedTuple, Self, TYPE_CHECKING, TypeAlias, cast
 
 import boto3
 import gitlab
@@ -100,6 +100,8 @@ SECURITY_GROUPS = [
     "sg-0bcafaee56c57590f",  # https,
     "sg-0c0a99a9fa81cc520",  # egress-all
 ]
+
+DNSType: TypeAlias = Literal["A", "AAAA", "CNAME"]
 
 
 class Fail(Exception):
@@ -245,14 +247,38 @@ def load_config() -> ConfigParser:
 class DNSRecord(NamedTuple):
     """Represents a simple DNS record."""
 
+    instance_name: str
     name: str
-    type: Literal["A", "AAAA"]
+    type: DNSType
     ttl: int
     value: str
 
     def __str__(self) -> str:
         """Return a string representation of the DNS record."""
         return f"{self.name:50s} {self.ttl:5d} IN {self.type:4s} {self.value}"
+
+    @classmethod
+    def from_dns(
+        cls, name: str, dns_type: DNSType, ttl: int, value: str
+    ) -> Self:
+        """Instantiate a DNSRecord from an AWS ResourceRecordSet."""
+        match dns_type:
+            case "A" | "AAAA":
+                return DNSRecord(
+                    instance_name=name,
+                    name=name,
+                    ttl=ttl,
+                    type=dns_type,
+                    value=value,
+                )
+            case "CNAME":
+                return DNSRecord(
+                    instance_name=name.rsplit(".", 1)[-1],
+                    name=name,
+                    ttl=ttl,
+                    type=dns_type,
+                    value=value,
+                )
 
 
 class EC2Instance(NamedTuple):
@@ -264,14 +290,29 @@ class EC2Instance(NamedTuple):
     public_ipv4: str | None
     public_ipv6: str
 
-    def dns_records(self, ttl: int) -> Generator[DNSRecord]:
+    def dns_records(self, domain: str, ttl: int) -> Generator[DNSRecord]:
         """Yield the expected DNS records with supplied ttl."""
         if self.public_ipv4:
             yield DNSRecord(
-                name=self.name, type="A", ttl=ttl, value=self.public_ipv4
+                instance_name=self.name,
+                name=self.name,
+                type="A",
+                ttl=ttl,
+                value=self.public_ipv4,
             )
         yield DNSRecord(
-            name=self.name, type="AAAA", ttl=ttl, value=self.public_ipv6
+            instance_name=self.name,
+            name=self.name,
+            type="AAAA",
+            ttl=ttl,
+            value=self.public_ipv6,
+        )
+        yield DNSRecord(
+            instance_name=self.name,
+            name=f"deb.{self.name}",
+            type="CNAME",
+            ttl=ttl,
+            value=f"{self.name}.{domain}.",
         )
 
 
@@ -466,12 +507,12 @@ class AWSClient:
         for page in paginator.paginate(HostedZoneId=zone.zone_id):
             for rs in page["ResourceRecordSets"]:
                 for value in rs.get("ResourceRecords", []):
-                    if rs["Type"] in {"A", "AAAA"}:
+                    if rs["Type"] in {"A", "AAAA", "CNAME"}:
                         assert rs["Name"].endswith(zone.name)
-                        yield DNSRecord(
+                        yield DNSRecord.from_dns(
                             name=rs["Name"][: -(len(zone.name) + 1)],
                             ttl=rs["TTL"],
-                            type=cast(Literal["A", "AAAA"], rs["Type"]),
+                            dns_type=cast(DNSType, rs["Type"]),
                             value=value["Value"],
                         )
 
@@ -488,11 +529,11 @@ class AWSClient:
                 # The name filter is just a starting point
                 if name and rs["Name"] != name:
                     return
-                if rs["Type"] in {"A", "AAAA"}:
-                    yield DNSRecord(
+                if rs["Type"] in {"A", "AAAA", "CNAME"}:
+                    yield DNSRecord.from_dns(
                         name=rs["Name"],
                         ttl=rs["TTL"],
-                        type=cast(Literal["A", "AAAA"], rs["Type"]),
+                        dns_type=cast(DNSType, rs["Type"]),
                         value=value["Value"],
                     )
 
@@ -660,7 +701,8 @@ class Playground(contextlib.ExitStack):
             instance = self.instance
         log.info("Creating DNS records for %s", instance.name)
         self.aws.route53_set_records(
-            self.zone, records=list(instance.dns_records(ttl=self.ttl))
+            self.zone,
+            records=list(instance.dns_records(self.domain, ttl=self.ttl)),
         )
 
     def delete_instance_dns_record(self, instance: EC2Instance) -> None:
@@ -1060,80 +1102,61 @@ class DNSCheck(Command):
 
     def run(self) -> None:  # noqa: C901
         """Run `dns-check` command."""
-        records: dict[
-            str, dict[tuple[Literal["A", "AAAA"], str], DNSRecord]
-        ] = defaultdict(dict)
-        for rec in self.playground.zone_records():
-            records[rec.name][(rec.type, rec.value)] = rec
+        existing: set[DNSRecord] = set(self.playground.zone_records())
+        wanted: set[DNSRecord] = set()
 
         instances: dict[str, EC2Instance] = {}
         for instance in self.playground.aws.ec2_instances():
             instances[instance.name] = instance
-
-        # Instances without DNS
-        for name in instances.keys() - records.keys():
-            instance = instances[name]
-            if self.args.fix:
-                self.playground.create_instance_dns_record(instance)
-            else:
-                log.info(
-                    "Missing DNS record %s AAAA %s", name, instance.public_ipv6
+            wanted.update(
+                instance.dns_records(
+                    self.playground.domain, ttl=self.playground.ttl
                 )
-
-        # Instances with incorrect records
-        delete: set[DNSRecord] = set()
-        recreate: set[EC2Instance] = set()
-        for name in instances.keys() & records.keys():
-            expected_records = {
-                (record.type, record.value)
-                for record in instance.dns_records(ttl=self.playground.ttl)
-            }
-            for rec_type, rec_value in expected_records - records[name].keys():
-                recreate.add(instance)
-                log.info(
-                    "Missing DNS record %s %s %s", name, rec_type, rec_value
-                )
-            for rec_type, rec_value in records[name].keys() - expected_records:
-                delete.add(records[name][(rec_type, rec_value)])
-                log.info(
-                    "Leftover DNS record %s %s %s", name, rec_type, rec_value
-                )
-        if self.args.fix:
-            for instance in recreate:
-                self.playground.create_instance_dns_record(instance)
-
-        # Records without instances
-        for name in records.keys() - instances.keys():
-            for rec in records[name].values():
-                delete.add(rec)
-                log.info(
-                    "Leftover DNS record %s %s %s",
-                    rec.name,
-                    rec.type,
-                    rec.value,
-                )
-
-        if self.args.fix:
-            self.playground.aws.route53_delete_records(
-                self.playground.zone, list(delete)
             )
 
-        # Instances with records
-        dns_table = Table(box=box.SIMPLE)
-        dns_table.add_column("Name")
-        dns_table.add_column("Type")
-        dns_table.add_column("TTL")
-        dns_table.add_column("Value")
-        for name in records.keys() & instances.keys():
-            for rec in records[name].values():
-                dns_table.add_row(
-                    f"[link=https://{name}.{self.playground.domain}]{name}"
-                    f"[/link]",
-                    rec.type,
-                    str(rec.ttl),
-                    rec.value,
-                )
-        rich.print(dns_table)
+        # Current status table
+        status_table = Table(box=box.SIMPLE)
+        status_table.add_column("Instance")
+        status_table.add_column("Name")
+        status_table.add_column("Type")
+        status_table.add_column("TTL")
+        status_table.add_column("Value")
+        status_table.add_column("State")
+        stale: list[DNSRecord] = []
+        missing: list[DNSRecord] = []
+        for record in sorted(existing | wanted):
+            if record in existing and record in wanted:
+                status = "ok"
+            elif record in existing:
+                status = "stale"
+                stale.append(record)
+            elif record in wanted:
+                status = "missing"
+                missing.append(record)
+            url = f"https://{record.instance_name}.{self.playground.domain}"
+            status_table.add_row(
+                f"[link={url}]{record.instance_name}[/link]",
+                record.name,
+                record.type,
+                str(record.ttl),
+                record.value,
+                status,
+            )
+        rich.print(status_table)
+
+        # Delete stale or incorrect DNS records first
+        if self.args.fix:
+            log.info("Deleting %d stale DNS records", len(stale))
+            self.playground.aws.route53_delete_records(
+                self.playground.zone, stale
+            )
+
+        # Create missing or correct records
+        instance_names_to_fix = {x.instance_name for x in missing}
+        for name in instance_names_to_fix:
+            instance = instances[name]
+            log.info("Recreating DNS records for %s", name)
+            self.playground.create_instance_dns_record(instance)
 
 
 def main() -> None:
