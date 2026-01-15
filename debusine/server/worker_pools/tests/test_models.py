@@ -26,7 +26,7 @@ class TestWorkerPoolSpecifications(SimpleTestCase):
 
     def test_worker_pool_specifications_model(self) -> None:
         model = DummyWorkerPoolSpecification(features=["something"])
-        result = worker_pool_specifications_model(model.dict())
+        result = worker_pool_specifications_model(model.model_dump())
         self.assertEqual(model, result)
 
 

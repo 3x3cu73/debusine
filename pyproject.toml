@@ -32,7 +32,7 @@ dependencies = [
   "aiohttp >= 3.8.4",               # deb: python3-aiohttp (>= 3.8.4)
   "fasteners",                      # deb: python3-fasteners
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
-  "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
+  "pydantic >= 2.10.0",             # deb: python3-pydantic (>= 2.10.0)
   "email_validator",                # deb: python3-email-validator
   "pgpy",                           # deb: python3-pgpy
   "prometheus-client",              # deb: python3-prometheus-client

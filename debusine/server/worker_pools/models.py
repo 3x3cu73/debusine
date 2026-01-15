@@ -11,24 +11,17 @@
 
 import abc
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, Self
+
+import pydantic
 
 from debusine.assets import CloudProvidersType
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 
 class BaseWorkerPoolDataModel(pydantic.BaseModel, abc.ABC):
     """Base pydantic model for worker pool configuration."""
 
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = "forbid"
+    model_config = pydantic.ConfigDict(validate_assignment=True, extra="forbid")
 
 
 _worker_pool_specifications_models: dict[
@@ -56,7 +49,7 @@ def worker_pool_specifications_model(
 ) -> WorkerPoolSpecifications:
     """Load the WorkerPoolSpecifications subclass model for data."""
     model = _worker_pool_specifications_models[data["provider_type"]]
-    return model.parse_obj(data)
+    return model.model_validate(data)
 
 
 class WorkerPoolLimits(BaseWorkerPoolDataModel):
@@ -153,14 +146,13 @@ class AWSEC2NetworkInterface(BaseWorkerPoolDataModel):
     SubnetId: str | None = None
     Groups: list[str] | None = None
 
-    @pydantic.validator("Groups")
-    def validate_groups(
-        cls, v: list[str] | None  # noqa: U100
-    ) -> list[str] | None:
+    @pydantic.field_validator("Groups")
+    @classmethod
+    def validate_groups(cls, value: list[str] | None) -> list[str] | None:
         """Ensure Groups is not an empty list."""
-        if v is None or len(v) == 0:
+        if not value:
             return None
-        return v
+        return value
 
 
 class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
@@ -177,27 +169,25 @@ class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
     swap_size: int | None = None
     tags: dict[str, str] = {}
 
-    @pydantic.validator("NetworkInterfaces")
+    @pydantic.field_validator("NetworkInterfaces", mode="after")
+    @classmethod
     def validate_network_interfaces(
-        cls, v: list[AWSEC2NetworkInterface] | None  # noqa: U100
+        cls, value: list[AWSEC2NetworkInterface] | None
     ) -> list[AWSEC2NetworkInterface] | None:
         """Ensure NetworkInterfaces have unique indices and not empty list."""
-        if v is None or len(v) == 0:
+        if value is None or len(value) == 0:
             return None
-        if len({interface.DeviceIndex for interface in v}) < len(v):
+        if len({interface.DeviceIndex for interface in value}) < len(value):
             raise ValueError(
                 "Each NetworkInterface's DeviceIndex must be unique"
             )
-        return v
+        return value
 
-    @pydantic.root_validator(pre=True)
-    @classmethod
-    def instance_type_or_requirements(
-        cls, values: dict[str, Any]
-    ) -> dict[str, Any]:
+    @pydantic.model_validator(mode="after")
+    def instance_type_or_requirements(self) -> Self:
         """Only one of InstanceType or InstanceRequirements is specified."""
-        type_defined = values.get("InstanceType") is not None
-        req_defined = values.get("InstanceRequirements") is not None
+        type_defined = self.InstanceType is not None
+        req_defined = self.InstanceRequirements is not None
         if type_defined and req_defined:
             raise ValueError(
                 "If InstanceType is specified, InstanceRequirements cannot be"
@@ -206,7 +196,7 @@ class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
             raise ValueError(
                 "InstanceType or InstanceRequirements must be specified"
             )
-        return values
+        return self
 
 
 class AWSEC2WorkerPoolSpecification(

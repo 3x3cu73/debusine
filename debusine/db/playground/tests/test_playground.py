@@ -174,10 +174,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(pool.architectures, ["amd64"])
         self.assertEqual(pool.tags, ["a"])
         self.assertEqual(pool.provider_account, provider_account)
-        self.assertEqual(pool.specifications, specifications.dict())
+        self.assertEqual(pool.specifications, specifications.model_dump())
         self.assertFalse(pool.instance_wide)
         self.assertTrue(pool.ephemeral)
-        self.assertEqual(pool.limits, limits.dict())
+        self.assertEqual(pool.limits, limits.model_dump())
 
     def test_create_worker_pool_defaults(self) -> None:
         playground = Playground()
@@ -188,12 +188,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(pool.tags, [])
         self.assertIsNotNone(pool.provider_account, Asset)
         self.assertEqual(
-            pool.specifications,
-            DummyWorkerPoolSpecification().dict(),
+            pool.specifications, DummyWorkerPoolSpecification().model_dump()
         )
         self.assertTrue(pool.instance_wide)
         self.assertFalse(pool.ephemeral)
-        self.assertEqual(pool.limits, WorkerPoolLimits().dict())
+        self.assertEqual(pool.limits, WorkerPoolLimits().model_dump())
 
     def test_create_worker_pool_aws(self) -> None:
         playground = Playground()
@@ -204,7 +203,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         )
         self.assertEqual(
             pool.specifications,
-            AWSEC2WorkerPoolSpecification(launch_templates=[]).dict(),
+            AWSEC2WorkerPoolSpecification(launch_templates=[]).model_dump(),
         )
 
     def test_create_worker_pool_hetzner(self) -> None:
@@ -219,7 +218,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             HetznerCloudWorkerPoolSpecification(
                 server_type="cx22",
                 image_name="debian-13",
-            ).dict(),
+            ).model_dump(),
         )
 
     def test_create_worker_pool_unknown_provider(self) -> None:
