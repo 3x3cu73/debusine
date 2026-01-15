@@ -1379,7 +1379,7 @@ class DebusineTests(TestCase):
             id=99,
             category=AssetCategory.SIGNING_KEY,
             workspace=workspace,
-            data=asset_data,
+            data=asset_data.dict(),
             work_request=work_request,
         )
 
@@ -1426,7 +1426,7 @@ class DebusineTests(TestCase):
                     id=99,
                     category=AssetCategory.SIGNING_KEY,
                     workspace="workspace",
-                    data=asset_data,
+                    data=asset_data.dict(),
                     work_request=12,
                 ).dict()
             ]

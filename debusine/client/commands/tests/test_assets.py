@@ -68,7 +68,7 @@ class CliCreateAssetTests(BaseCliTests):
         else:
             mocked_asset_create.return_value = AssetResponse(
                 id=asset_id,
-                data=data,
+                data=data.dict(),
                 category=category,
                 workspace=workspace,
             )
@@ -166,7 +166,7 @@ class CliListAssetTests(BaseCliTests):
                     b"-----END PGP PUBLIC KEY BLOCK-----\n"
                 ).decode(),
                 description="A Description",
-            ),
+            ).dict(),
             work_request=12,
         ).dict()
         cli = self.create_cli(["asset", "list", *args])

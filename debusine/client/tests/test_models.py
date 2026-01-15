@@ -423,7 +423,7 @@ class AssetsResponsesTest(TestCase):
                         fingerprint="ABC123",
                         public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                         description="Description",
-                    ),
+                    ).dict(),
                 ).dict()
             ]
         )
