@@ -105,7 +105,7 @@ repos:
           - packaging
           - paramiko
           - pgpy
-          - prometheus-client
+          - prometheus-client>=0.24.0
           - psycopg
           - psutil
           - pydantic

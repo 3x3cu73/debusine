@@ -154,10 +154,7 @@ class OpenMetricsView(BaseAPIView):
 
         match request.accepted_renderer.format:
             case RendererFormats.PROMETHEUS:
-                # https://github.com/prometheus/client_python/pull/1149
-                data = prometheus.generate_latest(
-                    non_database_registry  # type: ignore[arg-type]
-                )
+                data = prometheus.generate_latest(non_database_registry)
                 assert not data or data.endswith(b"\n")
                 data += prometheus.generate_latest(database_registry)
                 content_type = prometheus.CONTENT_TYPE_LATEST
