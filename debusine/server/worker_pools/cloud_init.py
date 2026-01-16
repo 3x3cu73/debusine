@@ -128,7 +128,7 @@ class CloudInitConfig(BaseWorkerPoolDataModel):
     def as_str(self) -> str:
         """Render configuration file in YAML."""
         return "#cloud-config\n" + yaml.safe_dump(
-            self.dict(exclude_defaults=True)
+            self.model_dump(exclude_defaults=True)
         )
 
     def as_base64_str(self) -> str:

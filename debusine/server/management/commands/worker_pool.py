@@ -209,7 +209,7 @@ class Command(DebusineBaseCommand):
         This is idempotent, to make it easier to invoke from Ansible.
         """
         specifications_data = self.parse_yaml_data(specifications.read()) or {}
-        limits_data: dict[str, Any] = WorkerPoolLimits().dict()
+        limits_data: dict[str, Any] = WorkerPoolLimits().model_dump()
         if limits is not None:
             limits_data = self.parse_yaml_data(limits.read()) or {}
         with transaction.atomic():

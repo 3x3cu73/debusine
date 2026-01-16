@@ -305,7 +305,9 @@ class AWSEC2WorkerPool(
         if launch_template.InstanceRequirements:
             data["InstanceRequirements"] = cast(
                 InstanceRequirementsRequestTypeDef,
-                launch_template.InstanceRequirements.dict(exclude_unset=True),
+                launch_template.InstanceRequirements.model_dump(
+                    exclude_unset=True
+                ),
             )
         else:
             # mypy_boto3 types this as a very long set of Literal options
@@ -317,7 +319,7 @@ class AWSEC2WorkerPool(
             data["NetworkInterfaces"] = [
                 cast(
                     LaunchTemplateInstanceNetworkInterfaceSpecificationRequestTypeDef,  # noqa: E501
-                    interface.dict(exclude_none=True),
+                    interface.model_dump(exclude_none=True),
                 )
                 for interface in launch_template.NetworkInterfaces
             ]

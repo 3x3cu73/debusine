@@ -985,10 +985,10 @@ class Playground(ArtifactPlayground):
             enabled=enabled,
             architectures=architectures,
             tags=tags,
-            specifications=specifications.dict(),
+            specifications=specifications.model_dump(),
             instance_wide=instance_wide,
             ephemeral=ephemeral,
-            limits=limits.dict(),
+            limits=limits.model_dump(),
             registered_at=timezone.now(),
         )
         return pool
