@@ -199,9 +199,10 @@ DEPLOY_PLAYBOOK = r"""
          - /srv/sources/debusine/bin/playground-populate
          - "--password"
          - "{{ playground_password }}"
-   - name: "Get https certificate for {{hostname}}"
+   - name: "Get https certificate for {{hostname}} and deb.{{hostname}}"
      ansible.builtin.command:
        argv: [certbot, run, "--nginx", "--domain", "{{hostname}}",
+              "--domain", "deb.{{hostname}}",
               "--noninteractive", "--agree-tos",
               "--register-unsafely-without-email",
               "--cert-name", "playground"]
@@ -215,6 +216,11 @@ DEPLOY_PLAYBOOK = r"""
        remote_src: true
        src: /usr/share/doc/debusine-server/examples/nginx-vhost.conf
        dest: /etc/nginx/sites-enabled/debusine
+   - name: Configure nginx (copy template file)
+     ansible.builtin.copy:
+       remote_src: true
+       src: /usr/share/doc/debusine-server/examples/nginx-vhost-deb.conf
+       dest: /etc/nginx/sites-enabled/debusine-deb
      notify: Restart nginx
    - name: Configure nginx (edit template file)
      ansible.builtin.lineinfile:
@@ -223,6 +229,16 @@ DEPLOY_PLAYBOOK = r"""
        regexp: "^\\s*{{item.name}} "
      loop:
       - { name: server_name, value: "{{hostname}}" }
+      - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
+      - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
+     notify: Restart nginx
+   - name: Configure nginx (edit template file)
+     ansible.builtin.lineinfile:
+       path: /etc/nginx/sites-enabled/debusine-deb
+       line: "{{item.name}} {{item.value}};"
+       regexp: "^\\s*{{item.name}} "
+     loop:
+      - { name: server_name, value: "deb.{{hostname}}" }
       - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
       - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
      notify: Restart nginx
