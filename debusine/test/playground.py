@@ -51,7 +51,7 @@ class Playground(playground.Playground, contextlib.ExitStack):
             mem_config = MemoryFileBackendConfiguration(
                 name=self.file_store.name
             )
-            self.file_store.configuration = mem_config.dict()
+            self.file_store.configuration = mem_config.model_dump()
             self.file_store.save()
         else:
             self.stores_path = Path(
@@ -64,7 +64,7 @@ class Playground(playground.Playground, contextlib.ExitStack):
                 base_directory=self.current_store_path.as_posix()
             )
             self.file_store.backend = FileStore.BackendChoices.LOCAL
-            self.file_store.configuration = local_config.dict()
+            self.file_store.configuration = local_config.model_dump()
             self.file_store.save()
         return self
 

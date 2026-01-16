@@ -197,7 +197,7 @@ class FileStoreTests(TestCase):
         self.assertRegex(
             messages["configuration"][0],
             r"(?s)invalid file store configuration:.*"
-            r"extra fields not permitted",
+            r"Extra inputs are not permitted",
         )
 
     def test_files_through(self) -> None:
