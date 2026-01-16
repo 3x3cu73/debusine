@@ -22,6 +22,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from types import GenericAlias
 from typing import (
+    Annotated,
     Any,
     BinaryIO,
     Generic,
@@ -37,6 +38,7 @@ from typing import (
     overload,
 )
 
+import pydantic
 from requests.structures import CaseInsensitiveDict
 
 from debian import deb822
@@ -373,3 +375,15 @@ def debusine_version() -> str | None:
         return version("debusine")
     except PackageNotFoundError:
         return None
+
+
+Base64BytesAsStr = Annotated[
+    pydantic.Base64Bytes,
+    pydantic.BeforeValidator(
+        lambda x: x.encode(), json_schema_input_type="str"
+    ),
+    pydantic.WrapSerializer(
+        lambda value, handler, info: handler(value, info).decode(),
+        return_type="str",
+    ),
+]
