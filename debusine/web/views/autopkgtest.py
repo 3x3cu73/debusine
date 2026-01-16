@@ -13,20 +13,15 @@ import re
 from enum import Enum
 from typing import Any, Optional, assert_never, override
 
+import pydantic
 from more_itertools import peekable
-
-from debusine.web.views.files import LogFileWidget
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Autopkgtest
 from debusine.web.views.artifacts import ArtifactPlugin
+from debusine.web.views.files import LogFileWidget
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
 
 

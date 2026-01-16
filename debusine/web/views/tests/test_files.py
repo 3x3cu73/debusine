@@ -728,26 +728,26 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         self.assertEqual(
             context["sections"],
             [
-                {
-                    "expanded": True,
-                    "content": add_line_numbers(
+                LogFileWidget.RenderedSection(
+                    expanded=True,
+                    content=add_line_numbers(
                         start=1,
                         lines=[
                             "first line",
                             "second line^Mprogress^Mprogress^Mfinished",
                         ],
                     ),
-                    "start_line": 1,
-                    "title": "Start",
-                },
-                {
-                    "expanded": True,
-                    "content": add_line_numbers(
+                    start_line=1,
+                    title="Start",
+                ),
+                LogFileWidget.RenderedSection(
+                    expanded=True,
+                    content=add_line_numbers(
                         start=3, lines=["third line", "fourth line"]
                     ),
-                    "start_line": 3,
-                    "title": "End",
-                },
+                    start_line=3,
+                    title="End",
+                ),
             ],
         )
 
@@ -772,9 +772,9 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         self.assertEqual(
             context["sections"],
             [
-                {
-                    "start_line": 1,
-                    "content": add_line_numbers(
+                LogFileWidget.RenderedSection(
+                    start_line=1,
+                    content=add_line_numbers(
                         start=1,
                         lines=[
                             "first line",
@@ -783,9 +783,9 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                             "fourth line",
                         ],
                     ),
-                    "expanded": True,
-                    "title": None,
-                }
+                    expanded=True,
+                    title=None,
+                )
             ],
         )
 
@@ -809,16 +809,16 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         self.assertEqual(
             context["sections"],
             [
-                {
-                    "content": add_line_numbers(
+                LogFileWidget.RenderedSection(
+                    content=add_line_numbers(
                         start=1, suffix="-tag", lines=["first line"]
                     ),
-                    "expanded": True,
-                    "start_line": 1,
-                    "title": None,
-                },
-                {
-                    "content": add_line_numbers(
+                    expanded=True,
+                    start_line=1,
+                    title=None,
+                ),
+                LogFileWidget.RenderedSection(
+                    content=add_line_numbers(
                         start=2,
                         suffix="-tag",
                         lines=[
@@ -826,18 +826,18 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                             "third line",
                         ],
                     ),
-                    "expanded": True,
-                    "start_line": 2,
-                    "title": "Middle",
-                },
-                {
-                    "content": add_line_numbers(
+                    expanded=True,
+                    start_line=2,
+                    title="Middle",
+                ),
+                LogFileWidget.RenderedSection(
+                    content=add_line_numbers(
                         start=4, suffix="-tag", lines=["fourth line"]
                     ),
-                    "expanded": True,
-                    "start_line": 4,
-                    "title": None,
-                },
+                    expanded=True,
+                    start_line=4,
+                    title=None,
+                ),
             ],
         )
         self.assertEqual(context["suffix"], "-tag")
