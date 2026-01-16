@@ -280,7 +280,6 @@ REST_FRAMEWORK = {
     "debusine_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "debusine.server.views.auth.DebusineTokenAuthentication",
-        "debusine.web.archives.auth.ArchiveAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
 }

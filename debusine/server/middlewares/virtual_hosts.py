@@ -30,3 +30,6 @@ class VirtualHostMiddleware(MiddlewareMixin):
         host = request.get_host()
         if host in self._archive_fqdns:
             setattr(request, "urlconf", "debusine.web.archives.urls")
+            setattr(request, "is_archive_view", True)
+        else:
+            setattr(request, "is_archive_view", False)

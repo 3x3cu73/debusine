@@ -8,19 +8,23 @@
 # contained in the LICENSE file.
 """Transparently add scopes to URLs."""
 
+import base64
+import binascii
 import logging
 import re
 from typing import TYPE_CHECKING
 
 import django.http
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from django.utils.deprecation import MiddlewareMixin
+from rest_framework.authentication import get_authorization_header
 
 from debusine.server.scopes import get_scope_urlconf
 
 if TYPE_CHECKING:
-    from debusine.db.models import Scope
+    from debusine.db.models import Scope, Token, User
 
 scope_prefix_re = re.compile(r'^/([^/]+)(/|$)')
 
@@ -78,6 +82,75 @@ class AuthorizationMiddleware(MiddlewareMixin):
     to validate the access of the worker token.
     """
 
+    def _basic_auth_allowed(self, request: django.http.HttpRequest) -> bool:
+        """Check if we should attempt HTTP basic authentication."""
+        return request.scheme == "https"
+
+    def _get_token_from_basic_auth(
+        self, request: django.http.HttpRequest
+    ) -> "Token | None":
+        """
+        Get a Debusine token sent as basic auth credentials.
+
+        This is used to allow apt to pass Debusine tokens for repositories in
+        private workspaces for archive views.
+        """
+        from debusine.db.models import Token
+
+        if not getattr(request, "is_archive_view", False):
+            return None
+
+        # Force a Django request to d-r-f's get_authorization_header, which we
+        # can do as it only really checks request.META
+        auth = get_authorization_header(
+            request  # type: ignore[arg-type]
+        ).split(None, 1)
+        if not auth or auth[0].lower() != b'basic':
+            return None
+
+        if not self._basic_auth_allowed(request):
+            raise PermissionDenied(
+                "Authenticated access is only allowed using HTTPS"
+            )
+
+        if len(auth) == 1:
+            raise PermissionDenied("No credentials provided")
+
+        try:
+            try:
+                auth_decoded = base64.b64decode(auth[1]).decode('utf-8')
+            except UnicodeDecodeError:
+                auth_decoded = base64.b64decode(auth[1]).decode('latin-1')
+
+            userid, password = auth_decoded.split(':', 1)
+        except (TypeError, ValueError, UnicodeDecodeError, binascii.Error):
+            raise PermissionDenied("Credentials string is malformed")
+
+        # Ensure that a token, and only the right kind of token, is passed via
+        # basic auth
+        token = Token.objects.get_token_or_none(password)
+        if (
+            token is None
+            or hasattr(token, "worker")
+            or (token.user is None)
+            or (token.user.username != userid)
+        ):
+            # Intentionally give the same error message for all cases to avoid
+            # leaking information on failed attempts
+            raise PermissionDenied("Invalid token")
+        return token
+
+    def _get_token_from_header(
+        self, request: django.http.HttpRequest
+    ) -> "Token | None":
+        """Get a Debusine token from a token header."""
+        from debusine.db.models import Token
+
+        if (token_key := request.headers.get("token")) is None:
+            return None
+
+        return Token.objects.get_token_or_none(token_key)
+
     def _validate_and_cache_token(
         self, request: django.http.HttpRequest
     ) -> None:
@@ -86,10 +159,10 @@ class AuthorizationMiddleware(MiddlewareMixin):
 
         setattr(request, "_debusine_token", None)
 
-        if (token_key := request.headers.get("token")) is None:
-            return
-
-        if (token := Token.objects.get_token_or_none(token_key)) is None:
+        token: Token | None = self._get_token_from_header(request)
+        if token is None:
+            token = self._get_token_from_basic_auth(request)
+        if token is None:
             return
 
         token.last_seen_at = timezone.now()
@@ -100,13 +173,59 @@ class AuthorizationMiddleware(MiddlewareMixin):
 
         setattr(request, "_debusine_token", token)
 
+    def _set_worker_token(
+        self, request: django.http.HttpRequest, token: "Token"  # noqa: U100
+    ) -> django.http.HttpResponseForbidden | None:
+        """Set the context from a worker token."""
+        from debusine.db.context import context
+
+        if token.user is not None:
+            return django.http.HttpResponseForbidden(
+                "a token cannot be both a user and a worker token"
+            )
+        context.set_worker_token(token)
+        # Leave the user unset when using a worker token.
+        # TODO: see #523
+        return None
+
+    def _set_user_token(
+        self, request: django.http.HttpRequest, user: "User"
+    ) -> django.http.HttpResponseForbidden | None:
+        """Set the context from a user token."""
+        from debusine.db.context import ContextConsistencyError, context
+
+        # If it's a user token, we may set it in context
+        if request.user.is_authenticated:
+            return django.http.HttpResponseForbidden(
+                "cannot use both Django and user token authentication"
+            )
+
+        if not user.is_active:
+            return django.http.HttpResponseForbidden(
+                "user token has an inactive user"
+            )
+        # We set the user in context but NOT in request.user: that is
+        # the job for rest_framework. Setting it in request.user here
+        # will trigger rest_framework's CSRF protection. See #586 for
+        # details
+        try:
+            context.set_user(user)
+        except ContextConsistencyError as e:
+            return django.http.HttpResponseForbidden(str(e))
+
+        # Quit processing, as we just checked request.user
+        return None
+
     def process_request(
         self, request: django.http.HttpRequest
     ) -> django.http.HttpResponseForbidden | None:
         """Process request in middleware."""
         from debusine.db.context import ContextConsistencyError, context
 
-        self._validate_and_cache_token(request)
+        try:
+            self._validate_and_cache_token(request)
+        except PermissionDenied as e:
+            return django.http.HttpResponseForbidden(str(e))
 
         # request.user may be a lazy object, e.g. as set up by
         # AuthenticationMiddleware.  In that case we must force it to be
@@ -118,36 +237,9 @@ class AuthorizationMiddleware(MiddlewareMixin):
         if (token := getattr(request, "_debusine_token", None)) is not None:
             # If it's a worker token, we set it in context
             if hasattr(token, "worker"):
-                context.set_worker_token(token)
-                if token.user is not None:
-                    return django.http.HttpResponseForbidden(
-                        "a token cannot be both a user and a worker token"
-                    )
-                # Leave the user unset when using a worker token.
-                # TODO: see #523
-                return None
+                return self._set_worker_token(request, token)
             elif user := token.user:
-                # If it's a user token, we may set it in context
-                if request.user.is_authenticated:
-                    return django.http.HttpResponseForbidden(
-                        "cannot use both Django and user token authentication"
-                    )
-
-                if not user.is_active:
-                    return django.http.HttpResponseForbidden(
-                        "user token has an inactive user"
-                    )
-                # We set the user in context but NOT in request.user: that is
-                # the job for rest_framework. Setting it in request.user here
-                # will trigger rest_framework's CSRF protection. See #586 for
-                # details
-                try:
-                    context.set_user(user)
-                except ContextConsistencyError as e:
-                    return django.http.HttpResponseForbidden(str(e))
-
-                # Quit processing, as we just checked request.user
-                return None
+                return self._set_user_token(request, user)
             else:
                 # Temporarily log only, later move to fail
                 logging.warning(

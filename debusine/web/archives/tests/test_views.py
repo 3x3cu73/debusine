@@ -9,13 +9,16 @@
 
 """Test views for package archives."""
 
+import base64
 import datetime as dt
 import hashlib
 from abc import ABC
 from collections.abc import Mapping
+from contextlib import ExitStack
 from operator import attrgetter
 from pathlib import PurePath
 from typing import Any, ClassVar, overload
+from unittest import mock
 
 from debian.copyright import parse_multiline
 from debian.deb822 import Deb822
@@ -25,11 +28,11 @@ from django.utils import timezone
 from django.utils.cache import has_vary_header
 from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
-from rest_framework import status
+from rest_framework import HTTP_HEADER_ENCODING, status
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.assets.models import KeyPurpose
-from debusine.db.models import Collection, CollectionItem
+from debusine.db.models import Collection, CollectionItem, Token, Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase, TestResponseType
 
@@ -80,17 +83,34 @@ class ArchiveViewTests(TestCase, ABC):
         snapshot: dt.datetime | None = None,
         path: str,
         headers: Mapping[str, Any] | None = None,
+        token: Token | None = None,
     ) -> TestResponseType:
         """Get a file from an archive."""
-        fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
-        scope_name = self.scenario.scope.name
-        if workspace_name is None:
-            workspace_name = self.scenario.workspace.name
-        url = f"/{scope_name}/{workspace_name}"
-        if snapshot is not None:
-            url += "/" + self.format_snapshot(snapshot)
-        url += f"/{path}"
-        return self.client.get(url, HTTP_HOST=fqdn, headers=headers)
+        with ExitStack() as stack:
+            fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
+            scope_name = self.scenario.scope.name
+            if workspace_name is None:
+                workspace_name = self.scenario.workspace.name
+            url = f"/{scope_name}/{workspace_name}"
+            if snapshot is not None:
+                url += "/" + self.format_snapshot(snapshot)
+            url += f"/{path}"
+            if token is not None:
+                headers = {**(headers or {})}
+                assert token.user is not None
+                credentials = f"{token.user.username}:{token.key}"
+                base64_credentials = base64.b64encode(
+                    credentials.encode(HTTP_HEADER_ENCODING)
+                ).decode("ascii")
+                headers["Authorization"] = "Basic " + base64_credentials
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.server.middlewares.scopes."
+                        "AuthorizationMiddleware._basic_auth_allowed",
+                        return_value=True,
+                    )
+                )
+            return self.client.get(url, HTTP_HOST=fqdn, headers=headers)
 
     def assert_has_caching_headers(
         self, response: TestResponseType, *, mutable: bool
@@ -358,6 +378,22 @@ class ArchiveRootViewTests(ArchiveViewTests):
         )
 
         self.assertEqual(response.status_code, status.HTTP_406_NOT_ACCEPTABLE)
+
+    def test_private_workspace_not_accessible(self) -> None:
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        response = self.archive_file_get(path="")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_private_workspace_logged_in(self) -> None:
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        token = self.scenario.create_user_token()
+        with self.scenario.assign_role(
+            self.scenario.workspace, Workspace.Roles.CONTRIBUTOR
+        ):
+            response = self.archive_file_get(path="", token=token)
+        self.assertResponseHTML(response)
 
 
 class SuiteRootViewTests(ArchiveViewTests):
