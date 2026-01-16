@@ -1592,11 +1592,15 @@ class GroupAuditLogViewTests(ViewTestMixin, TestCase):
         for n in range(0, 6, 2):
             changes.user = f"{n}"
             GroupAuditLog.objects.create(
-                group=cls.group, actor=cls.scenario.user, changes=changes.dict()
+                group=cls.group,
+                actor=cls.scenario.user,
+                changes=changes.model_dump(),
             )
             changes.user = f"{n + 1}"
             GroupAuditLog.objects.create(
-                group=cls.group, actor=cls.other_user, changes=changes.dict()
+                group=cls.group,
+                actor=cls.other_user,
+                changes=changes.model_dump(),
             )
 
     def assertGetSucceeds(self) -> TestResponseType:
