@@ -24,7 +24,7 @@ except ImportError:
 import yaml
 
 from debusine.artifacts.models import DebusineTaskConfiguration
-from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
+from debusine.assets import AssetCategory, asset_data_model
 from debusine.utils import calculate_hash
 
 
@@ -262,7 +262,7 @@ class AssetCreateRequest(StrictBaseModel):
     """Request for the Asset creation API."""
 
     category: AssetCategory
-    data: BaseAssetDataModel
+    data: dict[str, Any]
     work_request: int | None = None
     workspace: str
 
@@ -272,18 +272,17 @@ class AssetResponse(ServerObject):
 
     id: int
     category: AssetCategory
-    data: BaseAssetDataModel | dict[str, Any]
+    data: dict[str, Any]
     work_request: int | None = None
     workspace: str
 
     @pydantic.root_validator
     @classmethod
-    def parse_data(cls, values: dict[str, Any]) -> dict[str, Any]:
-        """Parse data using the correct data model."""
-        if isinstance(values.get("data"), dict):
-            category = values.get("category")
-            if category:  # pragma: no cover
-                values["data"] = asset_data_model(category, values["data"])
+    def validate_data(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Validate data using the correct data model."""
+        category = values.get("category")
+        if category:  # pragma: no cover
+            asset_data_model(category, values["data"])
         return values
 
 

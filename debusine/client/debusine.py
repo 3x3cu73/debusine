@@ -730,7 +730,7 @@ class Debusine:
                     category=category,
                     workspace=workspace,
                     work_request=work_request,
-                    data=data,
+                    data=data.dict(),
                 ).json()
             ),
             expected_statuses=[requests.codes.created],
