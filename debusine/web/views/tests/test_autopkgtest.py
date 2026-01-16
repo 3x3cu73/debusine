@@ -648,8 +648,8 @@ class AutopkgtestLogParserTests(TestCase):
     def test_parse_log(self) -> None:
         Section = AutopkgtestLogParser.Section
         SubSection = AutopkgtestLogParser.SubSection
-        Section.update_forward_refs()
-        SubSection.update_forward_refs()
+        Section.model_rebuild()
+        SubSection.model_rebuild()
 
         sections, number_of_lines = AutopkgtestLogParser(
             self.scenario.autopkgtest_log
@@ -785,8 +785,8 @@ class AutopkgtestLogParserTests(TestCase):
     def test_parse_log_without_apt_source(self) -> None:
         Section = AutopkgtestLogParser.Section
         SubSection = AutopkgtestLogParser.SubSection
-        Section.update_forward_refs()
-        SubSection.update_forward_refs()
+        Section.model_rebuild()
+        SubSection.model_rebuild()
 
         log_contents = textwrap.dedent(
             """\

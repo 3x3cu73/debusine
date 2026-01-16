@@ -17,8 +17,9 @@ import os.path
 from collections.abc import Generator, Iterable
 from functools import cached_property
 from pathlib import Path
-from typing import Any, NamedTuple, Self, TYPE_CHECKING
+from typing import Annotated, Any, NamedTuple, Self, TYPE_CHECKING
 
+import pydantic
 import pygments
 import pygments.formatters
 import pygments.lexers
@@ -31,11 +32,6 @@ from django.utils.http import parse_header_parameters
 from django.utils.safestring import SafeString
 from django.views.generic.base import View
 from rest_framework import status
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
 
 from debusine.db.models import FileInArtifact
 from debusine.server.views import ProblemResponse
@@ -276,7 +272,9 @@ class LogFileWidget(FileWidget):
         start_line: int
         title: str | None
         expanded: bool
-        content: SafeString
+        content: Annotated[
+            SafeString, pydantic.GetPydanticSchema(lambda _s, h: h(str))
+        ]
 
     template_name = "web/_file_log.html"
 
@@ -292,7 +290,7 @@ class LogFileWidget(FileWidget):
 
         self._sections = sections
 
-        LogFileWidget.RenderedSection.update_forward_refs()
+        LogFileWidget.RenderedSection.model_rebuild()
 
     @staticmethod
     def _add_line_numbers(
