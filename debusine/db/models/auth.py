@@ -30,6 +30,7 @@ from typing import (
     cast,
 )
 
+import pydantic
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
@@ -47,11 +48,6 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
@@ -744,11 +740,7 @@ class GroupAuditLogEntryTypes(StrEnum):
 class GroupAuditLogEntryBase(pydantic.BaseModel, abc.ABC):
     """Base class for all audit log payloads."""
 
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = "forbid"
+    model_config = pydantic.ConfigDict(validate_assignment=True, extra="forbid")
 
     #: Username of the user performing the action
     actor: str = ""
@@ -766,7 +758,7 @@ class GroupAuditLogCreated(GroupAuditLogEntryBase):
     )
     name: str
     scope: str
-    workspace: str | None
+    workspace: str | None = None
     ephemeral: bool
 
     @classmethod
@@ -899,6 +891,10 @@ GroupAuditLogEntry: TypeAlias = Annotated[
     pydantic.Field(discriminator="type"),
 ]
 
+group_audit_log_entry_adapter: pydantic.TypeAdapter[GroupAuditLogEntry] = (
+    pydantic.TypeAdapter(GroupAuditLogEntry)
+)
+
 
 class GroupAuditLogManager(models.Manager["GroupAuditLog"]):
     """Manager for :py:class:`GroupAuditLog`."""
@@ -910,7 +906,9 @@ class GroupAuditLogManager(models.Manager["GroupAuditLog"]):
         changes: GroupAuditLogEntry,
     ) -> "GroupAuditLog":
         """Create GroupAuditLog entry."""
-        return self.create(group=group, actor=actor, changes=changes.dict())
+        return self.create(
+            group=group, actor=actor, changes=changes.model_dump()
+        )
 
 
 class GroupAuditLog(models.Model):
@@ -931,13 +929,7 @@ class GroupAuditLog(models.Model):
     @property
     def changes_model(self) -> GroupAuditLogEntry:
         """Return the pydantic model for changes."""
-        # mypy complains that GroupAuditLogEntry is a "<typing special form>",
-        # but the code works. I'm adding a mypy override for now, and hopefully
-        # this can get cleaned in pydantic2.
-        # See https://salsa.debian.org/freexian-team/debusine/-/merge_requests/1701#note_597300  # noqa: E501
-        return pydantic.parse_obj_as(
-            GroupAuditLogEntry, self.changes  # type: ignore[arg-type]
-        )
+        return group_audit_log_entry_adapter.validate_python(self.changes)
 
 
 class ClientEnroll(models.Model):

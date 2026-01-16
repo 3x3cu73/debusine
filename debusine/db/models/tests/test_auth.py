@@ -24,11 +24,6 @@ from django.db import IntegrityError
 from django.test import RequestFactory
 from django.utils import timezone
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
 import debusine.db.models.auth as auth
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
@@ -47,6 +42,7 @@ from debusine.db.models.auth import (
     GroupMembership,
     GroupRoleBase,
     GroupRoles,
+    group_audit_log_entry_adapter,
     system_user,
 )
 from debusine.db.models.tests.utils import RolesTestCase
@@ -454,7 +450,7 @@ class GroupManagerTests(TestCase):
         self.assertEqual(audit_log.actor, self.scenario.user)
         changes_add = auth.GroupAuditLogCreated.create(group)
         changes_add.actor = self.scenario.user.username
-        self.assertEqual(audit_log.changes, changes_add.dict())
+        self.assertEqual(audit_log.changes, changes_add.model_dump())
         # Admin added audit log
         audit_log = audit_logs[1]
         self.assertEqual(audit_log.group, group)
@@ -464,7 +460,7 @@ class GroupManagerTests(TestCase):
             role=Group.Roles.ADMIN,
             actor=self.scenario.user.username,
         )
-        self.assertEqual(audit_log.changes, changes_memb.dict())
+        self.assertEqual(audit_log.changes, changes_memb.model_dump())
 
     def test_unused_ephemeral_unused(self) -> None:
         """Test unused_ephemeral."""
@@ -930,12 +926,12 @@ class GroupTests(TestCase):
         changes = auth.GroupAuditLogMemberAdded(
             user=self.scenario.user.username, role=Group.Roles.ADMIN
         )
-        entry = self.group.add_audit_log(changes.copy())
+        entry = self.group.add_audit_log(changes.model_copy())
         assert entry is not None
         changes.actor = self.scenario.user.username
         self.assertEqual(entry.group, self.group)
         self.assertEqual(entry.actor, self.scenario.user)
-        self.assertEqual(entry.changes, changes.dict())
+        self.assertEqual(entry.changes, changes.model_dump())
         self.assertIsInstance(
             entry.changes_model, auth.GroupAuditLogMemberAdded
         )
@@ -1106,8 +1102,7 @@ class GroupAuditLogEntryTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     def test_deserialize_created_pre_workspace(self) -> None:
-        obj: auth.GroupAuditLogCreated = pydantic.parse_obj_as(
-            auth.GroupAuditLogEntry,  # type: ignore[arg-type]
+        obj = group_audit_log_entry_adapter.validate_python(
             {
                 "type": GroupAuditLogEntryTypes.CREATED,
                 "name": "test",
@@ -1115,6 +1110,7 @@ class GroupAuditLogEntryTests(TestCase):
                 "ephemeral": False,
             },
         )
+        assert isinstance(obj, auth.GroupAuditLogCreated)
         self.assertEqual(obj.type, GroupAuditLogEntryTypes.CREATED)
         self.assertEqual(obj.name, "test")
         self.assertEqual(obj.scope, "scope")
@@ -1122,8 +1118,7 @@ class GroupAuditLogEntryTests(TestCase):
         self.assertFalse(obj.ephemeral, False)
 
     def test_deserialize_updated_pre_workspace(self) -> None:
-        obj: auth.GroupAuditLogUpdated = pydantic.parse_obj_as(
-            auth.GroupAuditLogEntry,  # type: ignore[arg-type]
+        obj = group_audit_log_entry_adapter.validate_python(
             {
                 "type": GroupAuditLogEntryTypes.UPDATED,
                 "name": ("test", "test1"),
@@ -1131,6 +1126,7 @@ class GroupAuditLogEntryTests(TestCase):
                 "ephemeral": (False, True),
             },
         )
+        assert isinstance(obj, auth.GroupAuditLogUpdated)
         self.assertEqual(obj.type, GroupAuditLogEntryTypes.UPDATED)
         self.assertEqual(obj.name, ("test", "test1"))
         self.assertIsNone(obj.scope)
