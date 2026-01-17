@@ -74,10 +74,8 @@ class RegisterPKCS11StaticKeyCommandTests(TestCase, DjangoTestCase):
             stderr=None,
         )
         key = Key.objects.get(purpose=Key.Purpose.UEFI, fingerprint=fingerprint)
-        assert isinstance(
-            key.stored_private_key.__root__, ProtectedKeyPKCS11Static
-        )
-        self.assertEqual(key.stored_private_key.__root__.pkcs11_uri, pkcs11_uri)
+        assert isinstance(key.stored_private_key.root, ProtectedKeyPKCS11Static)
+        self.assertEqual(key.stored_private_key.root.pkcs11_uri, pkcs11_uri)
         self.assertEqual(bytes(key.public_key), public_key)
         audit_log = AuditLog.objects.latest("created_at")
         self.assertEqual(audit_log.purpose, Key.Purpose.UEFI)
