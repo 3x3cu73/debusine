@@ -424,42 +424,43 @@ class Piuparts(
 
     def _prepare_scripts(self, script_directory: Path) -> None:
         """Prepare scripts for piuparts."""
-        if not self.data.extra_repositories:
-            return
         if not self._base_tar_data:
             raise AssertionError(
                 "self._base_tar_data not set, call _prepare_base_tgz first."
             )
         codename = self._base_tar_data.codename
-        post_unpack_script = script_directory / "post_chroot_unpack_debusine"
-        with (
-            TemporaryDirectory(
-                prefix="debusine-piuparts-"
-            ) as extra_repositories_dir,
-            post_unpack_script.open("w") as f,
-        ):
-            extra_repositories_path = Path(extra_repositories_dir)
-            self.write_extra_repository_config(
-                codename=codename, destination=extra_repositories_path
+        if self.data.extra_repositories:
+            extra_repo_script = (
+                script_directory / "post_chroot_unpack_debusine_extra_repos"
             )
-
-            f.write("#!/bin/sh\nset -eux\n")
-            if self.extra_repository_keys:
-                f.write("mkdir -p /etc/apt/keyrings\n")
-            for key in self.extra_repository_keys:
-                f.write(
-                    f"printf %s {shlex.quote(key.read_text())}"
-                    f" > /etc/apt/keyrings/{key.name}\n"
-                )
-            for source in (
-                self.extra_repository_sources + self.extra_repository_lists
+            with (
+                TemporaryDirectory(
+                    prefix="debusine-piuparts-"
+                ) as extra_repositories_dir,
+                extra_repo_script.open("w") as f,
             ):
-                f.write(
-                    f"printf %s {shlex.quote(source.read_text())}"
-                    f" > /etc/apt/sources.list.d/{source.name}\n"
+                extra_repositories_path = Path(extra_repositories_dir)
+                self.write_extra_repository_config(
+                    codename=codename, destination=extra_repositories_path
                 )
-            f.write("echo DONE\n")
-        post_unpack_script.chmod(0o755)
+
+                f.write("#!/bin/sh\nset -eux\n")
+                if self.extra_repository_keys:
+                    f.write("mkdir -p /etc/apt/keyrings\n")
+                for key in self.extra_repository_keys:
+                    f.write(
+                        f"printf %s {shlex.quote(key.read_text())}"
+                        f" > /etc/apt/keyrings/{key.name}\n"
+                    )
+                for source in (
+                    self.extra_repository_sources + self.extra_repository_lists
+                ):
+                    f.write(
+                        f"printf %s {shlex.quote(source.read_text())}"
+                        f" > /etc/apt/sources.list.d/{source.name}\n"
+                    )
+                f.write("echo DONE\n")
+            extra_repo_script.chmod(0o755)
 
     def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""

@@ -475,6 +475,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.patch_prepare_executor_instance()
 
         with (
+            mock.patch.object(self.task, "_base_tar_data", autospec=True),
             mock.patch.object(
                 self.task, "_prepare_base_tgz", autospec=True
             ) as prepare_base_tgz_mocked,
@@ -721,14 +722,14 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ],
             )
 
-    def prepare_scripts(self, codename: str) -> str:
-        """Build and read the post_chroot_unpack_debusine script."""
+    def prepare_extra_repo_script(self, codename: str) -> str:
+        """Build and read the post_chroot_unpack_debusine_extra_repos script."""
         directory = self.create_temporary_directory()
         with mock.patch.object(self.task, "_base_tar_data", autospec=True):
             assert self.task._base_tar_data
             self.task._base_tar_data.codename = codename
             self.task._prepare_scripts(directory)
-        script = directory / "post_chroot_unpack_debusine"
+        script = directory / "post_chroot_unpack_debusine_extra_repos"
         self.assertTrue(script.exists())
         return script.read_text()
 
@@ -747,7 +748,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             }
         )
         self.set_dynamic_data()
-        script = self.prepare_scripts("buster")
+        script = self.prepare_extra_repo_script("buster")
         self.assertIn("mkdir -p /etc/apt/keyrings\n", script)
         key = shlex.quote("KEY A\n")
         self.assertIn(
@@ -788,7 +789,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             }
         )
         self.set_dynamic_data()
-        script = self.prepare_scripts("bookworm")
+        script = self.prepare_extra_repo_script("bookworm")
         self.assertNotIn("/etc/apt/keyrings", script)
         source = shlex.quote(
             textwrap.dedent(
@@ -839,7 +840,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             )
         )
         self.set_dynamic_data()
-        script = self.prepare_scripts("trixie")
+        script = self.prepare_extra_repo_script("trixie")
         self.assertNotIn("/etc/apt/keyrings", script)
         source = shlex.quote(
             textwrap.dedent(
