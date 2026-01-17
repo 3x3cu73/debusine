@@ -11,6 +11,7 @@
 
 import json
 from typing import Literal
+from unittest import TestCase as SimpleTestCase
 from unittest import mock
 
 import requests
@@ -32,6 +33,18 @@ from prometheus_client import (
 from debusine.db.metrics import BadMetricType, MetricNotFound, emit_metric
 from debusine.project.celery import make_app
 from debusine.test.django import TestCase, TransactionTestCase
+
+
+class ExceptionTests(SimpleTestCase):
+    """Test methods on our custom exceptions."""
+
+    def test_MetricNotFound_str(self) -> None:
+        e = MetricNotFound("some.metric")
+        self.assertEqual(str(e), "Metric 'some.metric' not found")
+
+    def test_BadMetricType_str(self) -> None:
+        e = BadMetricType("some.metric", "Histogram")
+        self.assertEqual(str(e), "Metric 'some.metric' is not a Histogram")
 
 
 class EmitMetricDirectlyTests(TestCase):
