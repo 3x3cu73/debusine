@@ -990,6 +990,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 "--allow-database",
                 "--warn-on-leftovers-after-purge",
                 f"--basetgz={self.task._base_tar}",
+                "--scriptsdir=/etc/piuparts/scripts",
                 f"--scriptsdir={self.task._scripts_dir}",
                 str(file1),
                 str(file2),

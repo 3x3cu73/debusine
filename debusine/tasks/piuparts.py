@@ -483,6 +483,8 @@ class Piuparts(
         # Use pre-generated tarballs (don't debootstrap on the fly)
         cmdline.append(f"--basetgz={self._base_tar}")
 
+        cmdline.append("--scriptsdir=/etc/piuparts/scripts")
+
         # Configure APT sources, etc.
         cmdline.append(f"--scriptsdir={self._scripts_dir}")
 
