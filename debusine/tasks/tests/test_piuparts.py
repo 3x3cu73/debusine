@@ -722,16 +722,30 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ],
             )
 
-    def prepare_extra_repo_script(self, codename: str) -> str:
-        """Build and read the post_chroot_unpack_debusine_extra_repos script."""
+    def prepare_script(self, codename: str, script_name: str) -> str:
+        """Build scripts and return the contents of script_name."""
         directory = self.create_temporary_directory()
         with mock.patch.object(self.task, "_base_tar_data", autospec=True):
             assert self.task._base_tar_data
             self.task._base_tar_data.codename = codename
             self.task._prepare_scripts(directory)
-        script = directory / "post_chroot_unpack_debusine_extra_repos"
+        script = directory / script_name
         self.assertTrue(script.exists())
         return script.read_text()
+
+    def test_prepare_scripts_bad_permissions(self) -> None:
+        """_prepare_scripts overrides pre_remove_50_find_bad_permissions."""
+        self.set_dynamic_data()
+        script = self.prepare_script(
+            "trixie", "pre_remove_50_find_bad_permissions"
+        )
+        self.assertIn("Skipping", script)
+
+    def prepare_extra_repo_script(self, codename: str) -> str:
+        """Build and read the post_chroot_unpack_debusine_extra_repos script."""
+        return self.prepare_script(
+            codename, "post_chroot_unpack_debusine_extra_repos"
+        )
 
     def test_prepare_scripts_buster(self) -> None:
         """_prepare_scripts with deb822 signed-by apt sources."""

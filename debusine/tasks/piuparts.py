@@ -428,6 +428,16 @@ class Piuparts(
             raise AssertionError(
                 "self._base_tar_data not set, call _prepare_base_tgz first."
             )
+
+        bad_permissions_script = (
+            script_directory / "pre_remove_50_find_bad_permissions"
+        )
+        bad_permissions_script.write_text(
+            "#!/bin/sh\n"
+            "echo 'Skipping to avoid https://bugs.debian.org/1125784'\n"
+        )
+        bad_permissions_script.chmod(0o755)
+
         codename = self._base_tar_data.codename
         if self.data.extra_repositories:
             extra_repo_script = (
