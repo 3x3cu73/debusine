@@ -11,6 +11,7 @@
 
 import json
 from typing import Literal
+from unittest import TestCase as SimpleTestCase
 from unittest import mock
 
 import requests
@@ -29,9 +30,26 @@ from prometheus_client import (
     Summary,
 )
 
-from debusine.db.metrics import BadMetricType, MetricNotFound, emit_metric
+from debusine.db.metrics import (
+    BadMetricType,
+    MetricNotFound,
+    emit_metric,
+    logger,
+)
 from debusine.project.celery import make_app
 from debusine.test.django import TestCase, TransactionTestCase
+
+
+class ExceptionTests(SimpleTestCase):
+    """Test methods on our custom exceptions."""
+
+    def test_MetricNotFound_str(self) -> None:
+        e = MetricNotFound("some.metric")
+        self.assertEqual(str(e), "Metric 'some.metric' not found")
+
+    def test_BadMetricType_str(self) -> None:
+        e = BadMetricType("some.metric", "Histogram")
+        self.assertEqual(str(e), "Metric 'some.metric' is not a Histogram")
 
 
 class EmitMetricDirectlyTests(TestCase):
@@ -238,3 +256,33 @@ class EmitMetricFromCeleryTaskTests(TransactionTestCase):
                     )
 
             signals.worker_shutdown.send(sender=celery_worker)
+
+    def test_failure(self) -> None:
+        with (
+            mock.patch("debusine.django.django_utils.test_data_override"),
+            start_worker(
+                make_app(),
+                perform_ping_check=False,
+                hostname=nodename("celery", gethostname()),
+            ) as celery_worker,
+        ):
+            with (
+                responses.RequestsMock(),
+                self.assertLogs(
+                    logger=logger,
+                ) as logs,
+            ):
+                _emit_metric.delay(
+                    metric_type="counter",
+                    name="test_counter",
+                    labels={"foo": "bar"},
+                    value=1.0,
+                ).get()
+        signals.worker_shutdown.send(sender=celery_worker)
+        self.assertRegex(
+            logs.output[0],
+            (
+                r"Failed to report metric back to the server: .* "
+                r"Error: Connection refused by Responses .*"
+            ),
+        )
