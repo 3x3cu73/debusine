@@ -438,6 +438,16 @@ class Piuparts(
         )
         bad_permissions_script.chmod(0o755)
 
+        install_passwd_script = script_directory / "post_setup_00_passwd"
+        install_passwd_script.write_text(
+            "#!/bin/sh\n"
+            "echo 'Installing passwd for https://bugs.debian.org/1125789'\n"
+            "if [ ! -e /usr/sbin/useradd ]; then\n"
+            "    apt-get -y install passwd\n"
+            "fi\n"
+        )
+        install_passwd_script.chmod(0o755)
+
         codename = self._base_tar_data.codename
         if self.data.extra_repositories:
             extra_repo_script = (

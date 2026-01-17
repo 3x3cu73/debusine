@@ -741,6 +741,12 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
         self.assertIn("Skipping", script)
 
+    def test_prepare_scripts_install_useradd(self) -> None:
+        """_prepare_scripts adds a script to install useradd."""
+        self.set_dynamic_data()
+        script = self.prepare_script("trixie", "post_setup_00_passwd")
+        self.assertIn("apt-get -y install passwd", script)
+
     def prepare_extra_repo_script(self, codename: str) -> str:
         """Build and read the post_chroot_unpack_debusine_extra_repos script."""
         return self.prepare_script(
