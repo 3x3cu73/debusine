@@ -471,7 +471,7 @@ class Worker:
             )
             if work_request.status == HTTPOk.status_code:
                 try:
-                    work_request_obj = WorkRequestResponse.parse_raw(
+                    work_request_obj = WorkRequestResponse.model_validate_json(
                         await work_request.text()
                     )
                 except ValidationError as exc:

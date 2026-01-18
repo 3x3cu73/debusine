@@ -163,7 +163,7 @@ class ImageCache:
         record_file = self.cache_artifact_image_path(artifact.id, USAGE_LOG)
         if record_file.exists():
             with record_file.open("r") as f:
-                record = ImageCacheUsageLog.parse_raw(f.read())
+                record = ImageCacheUsageLog.model_validate_json(f.read())
         else:
             record = ImageCacheUsageLog()
 
@@ -234,7 +234,9 @@ class ImageCache:
                     continue
                 try:
                     with record_file.open("r") as f:
-                        record = ImageCacheUsageLog.parse_raw(f.read())
+                        record = ImageCacheUsageLog.model_validate_json(
+                            f.read()
+                        )
                 except Exception:
                     log.warning(
                         "Failed to parse log for artifact %i", artifact_id

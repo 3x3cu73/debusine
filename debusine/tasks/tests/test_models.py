@@ -945,7 +945,7 @@ class EventReactionsTests(TestCase):
 
     def test_deserialize(self) -> None:
         """Test basic deserialization."""
-        task_models.EventReactions.parse_raw(
+        task_models.EventReactions.model_validate_json(
             """
             {
                 "on_success": [
