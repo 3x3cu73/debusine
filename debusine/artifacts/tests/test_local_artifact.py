@@ -1161,7 +1161,7 @@ class DebianSystemTarballArtifactTests(TestCase):
                 "mirror": "https://deb.debian.org",
                 "components": ["main"],
                 "variant": "minbase",
-                "pkglist": [],
+                "pkglist": {},
                 "architecture": "amd64",
                 "with_dev": True,
                 "with_init": True,
