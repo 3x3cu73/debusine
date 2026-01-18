@@ -722,14 +722,12 @@ class Debusine:
         return self._debusine_http_client.post(
             "/asset/",
             AssetResponse,
-            data=json.loads(
-                AssetCreateRequest(
-                    category=category,
-                    workspace=workspace,
-                    work_request=work_request,
-                    data=data.model_dump(),
-                ).json()
-            ),
+            data=AssetCreateRequest(
+                category=category,
+                workspace=workspace,
+                work_request=work_request,
+                data=data.model_dump(),
+            ).model_dump(),
             expected_statuses=[requests.codes.created],
         )
 

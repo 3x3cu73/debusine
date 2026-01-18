@@ -183,7 +183,7 @@ class ImageCache:
             artifact.id, f".tmp.{USAGE_LOG}"
         )
         with tmp_file.open("w") as f:
-            f.write(record.json())
+            f.write(record.model_dump_json())
         tmp_file.replace(record_file)
 
     def clean_up_old_images(self) -> None:
