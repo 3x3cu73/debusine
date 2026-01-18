@@ -785,6 +785,12 @@ Bug Fixes
 General
 ~~~~~~~
 
+Documentation
+^^^^^^^^^^^^^
+
+- Clarify terminology around workflows in explanations and tutorials.
+  (:issue:`868`)
+
 Miscellaneous
 ^^^^^^^^^^^^^
 

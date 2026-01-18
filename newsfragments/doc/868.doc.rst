@@ -1,1 +1,0 @@
-Clarify terminology around workflows in explanations and tutorials.
