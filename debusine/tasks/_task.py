@@ -59,11 +59,6 @@ if TYPE_CHECKING:
 
 from debian.debian_support import Version
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -1638,10 +1633,9 @@ class ExtraRepositoryMixin(
                     # certificate setup within environments, and we know that
                     # our own repositories are signed, so HTTP should be good
                     # enough to use from workers for now.
-                    url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl,
+                    url=(
                         f"http://{self._get_archive_fqdn(task_database)}"
-                        f"/{suite.scope_name}/{suite.workspace_name}",
+                        f"/{suite.scope_name}/{suite.workspace_name}"
                     ),
                     suite=suite.name,
                     components=components,

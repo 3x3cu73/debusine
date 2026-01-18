@@ -29,14 +29,13 @@ from typing import (
     overload,
 )
 
-from debian import deb822, debfile
+import pydantic
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
+# https://github.com/pydantic/pydantic/issues/12720
+from pydantic._internal._generics import get_origin
 
 import debusine.artifacts.models as data_models
+from debian import deb822, debfile
 from debusine import utils
 from debusine.artifacts.artifact_utils import files_in_meta_file_match_files
 from debusine.assets import KeyPurpose
@@ -155,11 +154,7 @@ class NascentLocalArtifact(pydantic.BaseModel):
 class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     """Represent an artifact locally."""
 
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = "forbid"
+    model_config = pydantic.ConfigDict(validate_assignment=True, extra="forbid")
 
     #: Artifact type
     category: data_models.ArtifactCategory
@@ -185,8 +180,8 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     # data_type is marked as PrivateAttr to make mypy happy. Setting
     # underscore_attrs_are_private to True does not seem to be enough
 
-    _local_artifacts_category_to_class: dict[
-        str, type["LocalArtifact['Any']"]
+    _local_artifacts_category_to_class: ClassVar[
+        dict[str, type["LocalArtifact['Any']"]]
     ] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -197,11 +192,19 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """
         super().__init_subclass__(**kwargs)
 
-        # The task data type, computed by introspecting the type argument
-        # used to specialize this generic class.
-        [cls._data_type] = extract_generic_type_arguments(cls, LocalArtifact)
+        if get_origin(cls) is not None:
+            # The task data type, computed by introspecting the type argument
+            # used to specialize this generic class.
+            [cls._data_type] = extract_generic_type_arguments(
+                cls, LocalArtifact
+            )
 
-        LocalArtifact._local_artifacts_category_to_class[cls._category] = cls
+            LocalArtifact._local_artifacts_category_to_class[
+                # This should just be cls._category, but if we try to use
+                # that in mypy we get:
+                # TypeError: unhashable type: 'ModelPrivateAttr'
+                cls._category.default  # type: ignore[attr-defined]
+            ] = cls
 
     @classmethod
     def create_data(cls, data_dict: dict[str, Any]) -> AD:
@@ -244,9 +247,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """Return list of artifact categories."""
         return sorted(LocalArtifact._local_artifacts_category_to_class.keys())
 
-    @pydantic.validator("category", pre=True)
+    @pydantic.field_validator("category", mode="before")
     @classmethod
-    def _validate_category(cls, category: str) -> str:
+    def _validate_category(cls, category: Any) -> Any:
         """Validate that the category is known."""
         if category not in cls._local_artifacts_category_to_class:
             raise ValueError(
@@ -260,13 +263,6 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         """Return class sub_local_artifact."""
         category = LocalArtifact._validate_category(category)
         return LocalArtifact._local_artifacts_category_to_class[category]
-
-    def validate_model(self) -> None:
-        """Raise ValueError with an error if the model is not valid."""
-        *_, error = pydantic.validate_model(self.__class__, self.__dict__)
-
-        if error is not None:
-            raise ValueError(f"Model validation failed: {error}")
 
     @classmethod
     def _validate_files_length(
@@ -294,9 +290,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         return files
 
     @classmethod
-    def _validate_exactly_one_file_ends_in(
-        cls, files: dict[str, Path], suffix: str
-    ) -> dict[str, Path]:
+    def _validate_exactly_one_file_ends_in[T: Any](
+        cls, files: dict[str, T], suffix: str
+    ) -> dict[str, T]:
         """Raise ValueError if files doesn't have exactly 1 file with suffix."""
         changes_files = sum(1 for file in files if file.endswith(suffix))
         if changes_files != 1:
@@ -373,7 +369,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
             ],
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def validate_files_length_is_one(
         cls, files: dict[str, Path]
@@ -381,7 +377,7 @@ class PackageBuildLog(LocalArtifact[data_models.DebianPackageBuildLog]):
         """Validate that artifact has only one file."""
         return super()._validate_files_length(files, 1)
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def file_must_end_in_build(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError if the file does not end in .build."""
@@ -472,21 +468,16 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
 
         return cls._create(data=data, files=files)
 
-    @pydantic.root_validator(pre=True, allow_reuse=True)
-    @classmethod
-    def files_contain_changes(cls, values: dict[str, Any]) -> dict[str, Any]:
+    @pydantic.model_validator(mode="after")
+    def files_contain_changes(self) -> Self:
         """Raise ValueError when files does not have exactly 1 .changes file."""
-        cls._validate_exactly_one_file_ends_in(
-            values.get("files", {}) | values.get("remote_files", {}),
-            ".changes",
+        self._validate_exactly_one_file_ends_in(
+            {**self.files, **self.remote_files}, ".changes"
         )
-        return values
+        return self
 
-    @pydantic.root_validator(pre=True, allow_reuse=True)
-    @classmethod
-    def files_contains_files_in_changes(
-        cls, values: dict[str, Any]
-    ) -> dict[str, Any]:
+    @pydantic.model_validator(mode="after")
+    def files_contains_files_in_changes(self) -> Self:
         """
         Validate that set(files) == set(files_in_changes_file).
 
@@ -494,11 +485,9 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         file.
         """
         files_in_meta_file_match_files(
-            ".changes",
-            deb822.Changes,
-            values.get("files", {}) | values.get("remote_files", {}),
+            ".changes", deb822.Changes, {**self.files, **self.remote_files}
         )
-        return values
+        return self
 
 
 class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
@@ -528,13 +517,13 @@ class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):
             data=data, files=[NewLocalFile(file=file) for file in files]
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def files_contain_one_dsc(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError when files does not have exactly 1 .dsc file."""
         return cls._validate_exactly_one_file_ends_in(files, ".dsc")
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def files_contains_files_in_dsc(
         cls, files: dict[str, Path]
@@ -581,7 +570,7 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
 
         return cls._create(data=data, files=[NewLocalFile(file=file)])
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def files_must_end_in_deb_or_udeb(
         cls, files: dict[str, Path]
@@ -589,7 +578,7 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
         """Raise ValueError if a file does not end in .deb or .udeb."""
         return super()._validate_files_end_in(files, [".deb", ".udeb"])
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def files_exactly_one(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError if len(files) != 1."""
@@ -630,7 +619,7 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
             data=data, files=[NewLocalFile(file=file) for file in files]
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def files_must_end_in_deb_or_udeb(
         cls, files: dict[str, Path]
@@ -638,7 +627,7 @@ class BinaryPackages(LocalArtifact[data_models.DebianBinaryPackages]):
         """Raise ValueError if a file does not end in .deb or .udeb."""
         return super()._validate_files_end_in(files, [".deb", ".udeb"])
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def files_more_than_zero(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Raise ValueError if len(files) == 0."""
@@ -674,7 +663,7 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
             ],
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def _validate_required_files(
         cls, files: dict[str, Path]
@@ -702,7 +691,7 @@ class LintianArtifact(LocalArtifact[data_models.DebianLintian]):
             except JSONDecodeError as exc:
                 raise ValueError(f"{file_name} is not valid JSON: {exc}")
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def _validate_file_analysis_is_json(
         cls, files: dict[str, Path]
@@ -779,7 +768,7 @@ class DebianSystemTarballArtifact(
             files=[NewLocalFile(file=tarball)],
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def _validate_file_name_ends_in_tar_xz(
         cls, files: dict[str, Path]
@@ -855,7 +844,7 @@ class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
             files=[NewLocalFile(file=image)],
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def _validate_files(cls, files: dict[str, Path]) -> dict[str, Path]:
         """Check if the artifact contains only one file and it's ending."""
@@ -908,7 +897,7 @@ class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
             ],
         )
 
-    @pydantic.validator("files")
+    @pydantic.field_validator("files", mode="after")
     @classmethod
     def validate_at_least_one_file(
         cls, files: dict[str, Path]

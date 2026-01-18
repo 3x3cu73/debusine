@@ -13,13 +13,6 @@ from collections.abc import Sequence
 from typing import Any
 from unittest.mock import call, patch
 
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -38,7 +31,6 @@ from debusine.db.models import (
     WorkflowTemplate,
     default_workspace,
 )
-from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import (
     PackageUploadWorkflow,
     WorkflowValidationError,
@@ -49,6 +41,7 @@ from debusine.server.workflows.models import (
     PackageUploadWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     InputArtifactMultiple,
@@ -825,10 +818,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
                 source_artifact=source_artifact.id,
-                target=pydantic.parse_obj_as(
-                    PackageUploadTarget,
-                    "sftp://example.org",
-                ),
+                target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
             ),
@@ -868,10 +858,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
                 source_artifact="internal@collections/name:source",
-                target=pydantic.parse_obj_as(
-                    PackageUploadTarget,
-                    "sftp://example.org",
-                ),
+                target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
             ),
@@ -898,12 +885,11 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         wr = self.playground.create_workflow(
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
-                source_artifact=None,
-                target=pydantic.parse_obj_as(
-                    PackageUploadTarget,
-                    "sftp://example.org",
+                binary_artifacts=LookupMultiple.model_validate(
+                    [binary_artifact.id]
                 ),
+                source_artifact=None,
+                target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
             ),
@@ -929,10 +915,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
                 source_artifact=source_artifact.id,
-                target=pydantic.parse_obj_as(
-                    PackageUploadTarget,
-                    "sftp://example.org",
-                ),
+                target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
             ),
@@ -971,12 +954,11 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         wr = self.playground.create_workflow(
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
-                source_artifact=None,
-                target=pydantic.parse_obj_as(
-                    PackageUploadTarget,
-                    "sftp://example.org",
+                binary_artifacts=LookupMultiple.model_validate(
+                    [binary_artifact.id]
                 ),
+                source_artifact=None,
+                target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
             ),

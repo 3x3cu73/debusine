@@ -11,11 +11,6 @@
 
 from functools import cached_property
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
@@ -25,11 +20,7 @@ from debusine.server.collections.lookup import (
     lookup_single,
     reconstruct_lookup,
 )
-from debusine.server.tasks.models import (
-    PackageUploadData,
-    PackageUploadInput,
-    PackageUploadTarget,
-)
+from debusine.server.tasks.models import PackageUploadData, PackageUploadInput
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import (
     Workflow,
@@ -414,9 +405,7 @@ class PackageUploadWorkflow(
                 task_name="packageupload",
                 task_data=PackageUploadData(
                     input=PackageUploadInput(upload=upload),
-                    target=pydantic.parse_obj_as(
-                        PackageUploadTarget, self.data.target
-                    ),
+                    target=self.data.target,
                     delayed_days=self.data.delayed_days,
                 ),
                 workflow_data=WorkRequestWorkflowData(

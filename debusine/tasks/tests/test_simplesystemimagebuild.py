@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import call, patch
 
+import pydantic
+
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.tasks import SimpleSystemImageBuild
 from debusine.tasks.models import (
@@ -170,7 +172,9 @@ class SimpleSystemImageBuildTests(
                         ),
                         'components': ['main'],
                         'keyring': {
-                            'url': 'https://example.com/keyring.gpg',
+                            'url': pydantic.AnyUrl(
+                                'https://example.com/keyring.gpg'
+                            ),
                         },
                         'mirror': 'https://example.com',
                         'suite': 'bullseye',

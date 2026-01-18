@@ -127,7 +127,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_configure_additional_properties_in_input(self) -> None:
         """Assert no additional properties in task_data input."""
-        error_msg = "extra fields not permitted"
+        error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 task_data={

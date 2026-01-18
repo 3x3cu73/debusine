@@ -11,12 +11,8 @@
 from collections.abc import Callable, Generator
 from typing import Any, TypeVar, overload
 
-try:
-    from pydantic.v1 import BaseModel, ValidationError
-except ImportError:
-    from pydantic import BaseModel, ValidationError  # type: ignore
-
 import requests
+from pydantic import BaseModel, ValidationError
 from requests.compat import json  # type: ignore  # noqa: I202
 from urllib3.util import Retry
 
@@ -64,7 +60,7 @@ class DebusineHttpClient:
                     ) from exc
             if not r.next:
                 break
-            url = r.next
+            url = str(r.next)
 
     @overload
     def post(

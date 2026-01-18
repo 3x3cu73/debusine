@@ -65,7 +65,7 @@ class ArtifactManagerTests(TestCase):
 
         self.assertEqual(artifact.category, local_artifact.category)
         self.assertEqual(artifact.workspace, self.scenario.workspace)
-        self.assertEqual(artifact.data, local_artifact.data)
+        self.assertEqual(artifact.data, local_artifact.data.model_dump())
         self.assertEqual(artifact.created_by_work_request, work_request)
         self.assertEqual(artifact.fileinartifact_set.count(), 2)
         for file_in_artifact, path in zip(

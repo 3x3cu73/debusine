@@ -17,12 +17,8 @@ from pathlib import Path
 from typing import Any, ClassVar
 from unittest import SkipTest, mock
 
+import pydantic
 import yaml
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.models import DebusineTaskConfiguration, TaskTypes
 from debusine.client.models import TaskConfigurationCollection
@@ -339,7 +335,7 @@ class LocalTaskConfigurationRepositoryTests(
         self.assertEqual(exc.exception.__notes__[0], "source: test.yaml")
 
     def test_iter_items_invalid_data(self) -> None:
-        (self.root / "test.yaml").write_text("test: true")
+        (self.root / "test.yaml").write_text("comment: ''")
         with self.assertRaisesRegex(
             ValueError,
             (

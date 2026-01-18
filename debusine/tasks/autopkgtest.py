@@ -14,10 +14,7 @@ import shlex
 from pathlib import Path
 from typing import Any, cast
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
+import pydantic
 
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
@@ -74,7 +71,7 @@ class Autopkgtest(
 
         self._source_package_name: str | None = None
         self._source_package_version: str | None = None
-        self._source_package_url: str | None = None
+        self._source_package_url: pydantic.AnyUrl | None = None
         self._source_package_path: str | None = None
 
         self._parsed: ParsedSummaryFile | None = None
@@ -474,9 +471,7 @@ class Autopkgtest(
                 source_package=DebianAutopkgtestSource(
                     name=self._source_package_name,
                     version=self._source_package_version,
-                    url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl, self._source_package_url
-                    ),
+                    url=self._source_package_url,
                 ),
                 # TODO: Should this be the architecture of the binary
                 # packages instead?  If we're testing `Architecture: all`

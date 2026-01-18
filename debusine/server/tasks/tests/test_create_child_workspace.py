@@ -77,7 +77,7 @@ class CreateChildWorkspaceTests(TestCase):
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
-                    ValueError, "prefix contains invalid characters"
+                    ValueError, r"\bprefix\n.*String should match pattern"
                 ),
             ):
                 CreateChildWorkspaceData(prefix=name, suffix="suffix")
@@ -92,7 +92,7 @@ class CreateChildWorkspaceTests(TestCase):
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
-                    ValueError, "suffix contains invalid characters"
+                    ValueError, r"\bsuffix\n.*String should match pattern"
                 ),
             ):
                 CreateChildWorkspaceData(prefix="prefix", suffix=name)

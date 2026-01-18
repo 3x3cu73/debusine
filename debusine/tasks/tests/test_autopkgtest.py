@@ -16,10 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import MagicMock, call, create_autospec, patch
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
+import pydantic
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
@@ -1023,9 +1020,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             category="Test",
             created_at=dt.datetime.now(),
             data={},
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/not-used"
-            ),
+            download_tar_gz_url="https://example.com/not-used",
             files=FilesResponseType({}),
             files_to_upload=[],
         )
@@ -1038,16 +1033,10 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 size=4000,
                 checksums={},
                 type="file",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl,
-                    "http://example.com/artifact/1/hello.orig.tar.gz",
-                ),
+                url="http://example.com/artifact/1/hello.orig.tar.gz",
             ),
             "hello.dsc": FileResponse(
-                size=258,
-                checksums={},
-                type="file",
-                url=pydantic.parse_obj_as(pydantic.AnyUrl, source_package_url),
+                size=258, checksums={}, type="file", url=source_package_url
             ),
         }
 
@@ -1059,9 +1048,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             category="Test",
             created_at=dt.datetime.now(),
             data={},
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/not-used"
-            ),
+            download_tar_gz_url="https://example.com/not-used",
             files=FilesResponseType(files),
             files_to_upload=[],
         )
@@ -1091,7 +1078,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         debusine_mock.download_artifact.assert_has_calls(calls)
 
-        self.assertEqual(self.task._source_package_url, source_package_url)
+        self.assertEqual(str(self.task._source_package_url), source_package_url)
         self.assertEqual(self.task._source_package_path, "hello.dsc")
 
     def test_fetch_input_context_artifacts(self) -> None:
@@ -1268,7 +1255,9 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         self.task._source_package_path = "test"
         self.task._source_package_name = "hello"
         self.task._source_package_version = "2.0.5b"
-        self.task._source_package_url = "https://some-url.com/test"
+        self.task._source_package_url = pydantic.AnyUrl(
+            "https://some-url.com/test"
+        )
 
         self.task.upload_artifacts(exec_dir, execution_success=True)
 
@@ -1282,9 +1271,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 source_package=DebianAutopkgtestSource(
                     name="hello",
                     version="2.0.5b",
-                    url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl, "https://some-url.com/test"
-                    ),
+                    url="https://some-url.com/test",
                 ),
                 architecture=self.task.data.build_architecture,
                 distribution="debian:bookworm",

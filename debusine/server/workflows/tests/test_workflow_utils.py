@@ -10,11 +10,6 @@
 """Unit tests for the workflow_utils functions."""
 import re
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -1234,10 +1229,7 @@ class WorkflowUtilsTests(TestCase):
                     result,
                     [
                         ExtraExternalRepository(
-                            url=pydantic.parse_obj_as(
-                                pydantic.AnyUrl,
-                                "http://ftp.uk.debian.org/debian",
-                            ),
+                            url="http://ftp.uk.debian.org/debian",
                             suite="experimental",
                             components=["main", "contrib"],
                         ),
@@ -1249,9 +1241,7 @@ class WorkflowUtilsTests(TestCase):
         workflow = self.get_noop_workflow(work_request)
         extra_repositories = [
             ExtraExternalRepository(
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "http://deb.debian.org/debian"
-                ),
+                url="http://deb.debian.org/debian",
                 suite="foo-backports",
                 components=["main"],
             ),

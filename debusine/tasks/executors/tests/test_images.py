@@ -228,7 +228,7 @@ class ImageCacheTests(ImageCacheTest):
                 "usage": [
                     {
                         "filename": "system.tar.xz",
-                        "timestamp": "2024-01-01T00:00:00+00:00",
+                        "timestamp": "2024-01-01T00:00:00Z",
                         "backend": None,
                     }
                 ],
@@ -246,7 +246,7 @@ class ImageCacheTests(ImageCacheTest):
             "usage": [
                 {
                     "filename": "system.tar.xz",
-                    "timestamp": "2024-01-01T00:00:00+00:00",
+                    "timestamp": "2024-01-01T00:00:00Z",
                     "backend": None,
                 }
             ]
@@ -269,7 +269,7 @@ class ImageCacheTests(ImageCacheTest):
             record["usage"][-1],
             {
                 "filename": "system.tar.xz",
-                "timestamp": "2024-01-02T00:00:00+00:00",
+                "timestamp": "2024-01-02T00:00:00Z",
                 "backend": None,
             },
         )

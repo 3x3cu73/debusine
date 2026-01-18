@@ -91,8 +91,7 @@ class SignRepositoryIndexDataTests(TestCase):
     def test_signed_name_not_single_path_segment(self) -> None:
         """``signed_name`` must be a single path segment."""
         with self.assertRaisesRegex(
-            ValueError,
-            "Signed name must be a single path segment; got '../naughty'",
+            ValueError, "String should match pattern.*input_value='../naughty'"
         ):
             SignRepositoryIndexData(
                 suite_collection=1,

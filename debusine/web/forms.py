@@ -15,6 +15,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast, override
 
+import pydantic
+import yaml
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -39,13 +41,6 @@ from django.forms import (
     formset_factory,
 )
 from django.forms.fields import InvalidJSONInput, JSONString
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
-import yaml
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.local_artifact import NewLocalFile

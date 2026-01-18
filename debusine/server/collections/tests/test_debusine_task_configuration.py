@@ -239,7 +239,7 @@ class ConfigLookupTests(TaskConfigTestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r"(?s)debusine:task-configuration item does not validate"
-            r".+extra fields not permitted",
+            r".+Extra inputs are not permitted",
         ):
             lookup_config_by_name(self.collection, entry.name())
 

@@ -16,12 +16,8 @@ from typing import Any, TypeVar, overload
 from unittest import mock
 
 from django.test import Client
+from pydantic import BaseModel
 from rest_framework import status
-
-try:
-    from pydantic.v1 import BaseModel
-except ImportError:
-    from pydantic import BaseModel  # type: ignore
 
 from debusine.client import exceptions
 from debusine.client.debusine import Debusine

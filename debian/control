@@ -60,6 +60,7 @@ Build-Depends:
  python3-psutil <!nocheck> <!nodoc>,
  python3-psycopg-c <!nodoc>,
  python3-pydantic (>= 2.10.0) <!nodoc>,
+ python3-pydantic-core <!nodoc>,
  python3-pyftpdlib <!nocheck>,
  python3-pygments <!nodoc>,
  python3-pytest <!nocheck>,

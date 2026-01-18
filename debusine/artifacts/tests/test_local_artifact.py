@@ -17,11 +17,6 @@ from unittest import mock
 
 import debian.deb822 as deb822
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 import debusine.artifacts.models as data_models
 from debusine.artifacts import (
     BinaryPackage,
@@ -49,7 +44,7 @@ from debusine.artifacts.local_artifact import (
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import KeyPurpose
 from debusine.client.debusine import serialize_local_artifact
-from debusine.client.models import FileRequest, StrMaxLength255
+from debusine.client.models import FileRequest
 from debusine.test import TestCase
 
 
@@ -245,11 +240,7 @@ class LocalArtifactTests(TestCase):
     def test_add_remote_file(self) -> None:
         """add_remote_file() adds a file that does not exist locally."""
         file_request = FileRequest(
-            size=1,
-            checksums={
-                "sha256": pydantic.parse_obj_as(StrMaxLength255, "0" * 64)
-            },
-            type="file",
+            size=1, checksums={"sha256": "0" * 64}, type="file"
         )
         artifact = self.test_artifact_class._create(
             data=self.data,
@@ -417,11 +408,7 @@ class UploadTests(TestCase):
         self.workspace = "workspace"
 
         self.file = FileRequest(
-            size=10,
-            checksums={
-                "sha256": pydantic.parse_obj_as(StrMaxLength255, "hash")
-            },
-            type="file",
+            size=10, checksums={"sha256": "hash"}, type="file"
         )
 
     def test_create(self) -> None:
@@ -508,25 +495,41 @@ class UploadTests(TestCase):
         """Raise ValueError: missing expected .changes file."""
         file = self.create_temporary_file()
 
-        files = {file.name: file}
+        upload = Upload.model_construct(
+            category=Upload._category,
+            files={file.name: file},
+            data=data_models.DebianUpload.model_construct(
+                type="dpkg", changes_fields={}
+            ),
+        )
 
         expected_message = fr"Expecting 1 \.changes file in \['{file.name}'\]"
         with self.assertRaisesRegex(ValueError, expected_message):
-            Upload.files_contain_changes({"files": files})
+            # Model validators appear as non-callable proxies while
+            # type-checking, but can be called at run-time.
+            upload.files_contain_changes()  # type: ignore[operator]
 
     def test_files_contain_2_changes_raise_value_error(self) -> None:
-        """Raise ValueError: missing expected .changes file."""
+        """Raise ValueError: two .changes files."""
         file1 = self.create_temporary_file(suffix=".changes")
         file2 = self.create_temporary_file(suffix=".changes")
 
-        files = {
-            file1.name: file1,
-            file2.name: file2,
-        }
+        upload = Upload.model_construct(
+            category=Upload._category,
+            files={
+                file1.name: file1,
+                file2.name: file2,
+            },
+            data=data_models.DebianUpload.model_construct(
+                type="dpkg", changes_fields={}
+            ),
+        )
 
         expected_message = r"Expecting 1 \.changes file in \["
         with self.assertRaisesRegex(ValueError, expected_message):
-            Upload.files_contain_changes({"files": files})
+            # Model validators appear as non-callable proxies while
+            # type-checking, but can be called at run-time.
+            upload.files_contain_changes()  # type: ignore[operator]
 
     def test_files_contain_changes_return_files(self) -> None:
         """Return files: .changes found."""
@@ -534,10 +537,18 @@ class UploadTests(TestCase):
 
         self.write_changes_file(changes_file, files=[changes_file])
 
-        files = {changes_file.name: changes_file}
+        upload = Upload.model_construct(
+            category=Upload._category,
+            files={changes_file.name: changes_file},
+            data=data_models.DebianUpload.model_construct(
+                type="dpkg", changes_fields={}
+            ),
+        )
 
+        # Model validators appear as non-callable proxies while
+        # type-checking, but can be called at run-time.
         self.assertEqual(
-            Upload.files_contain_changes({"files": files}), {"files": files}
+            upload.files_contain_changes(), upload  # type: ignore[operator]
         )
 
     def test_files_contains_files_in_changes_call_implementation(self) -> None:
@@ -549,9 +560,19 @@ class UploadTests(TestCase):
         mocked = patcher.start()
         self.addCleanup(patcher.stop)
 
+        upload = Upload.model_construct(
+            category=Upload._category,
+            files=files,
+            data=data_models.DebianUpload.model_construct(
+                type="dpkg", changes_fields={}
+            ),
+        )
+
         self.assertEqual(
-            Upload.files_contains_files_in_changes({"files": files}),
-            {"files": files},
+            # Model validators appear as non-callable proxies while
+            # type-checking, but can be called at run-time.
+            upload.files_contains_files_in_changes(),  # type: ignore[operator]
+            upload,
         )
 
         mocked.assert_called_with(
@@ -1473,7 +1494,10 @@ class SigningInputArtifactTests(TestCase):
         artifact = SigningInputArtifact.create([unsigned], base_dir)
 
         self.assertEqual(
-            artifact.data, {"trusted_certs": None, "binary_package_name": None}
+            artifact.data,
+            data_models.DebusineSigningInput(
+                trusted_certs=None, binary_package_name=None
+            ),
         )
         self.assertEqual(artifact.files, {"package/dir/file": unsigned})
         self.assertEqual(
@@ -1497,7 +1521,9 @@ class SigningInputArtifactTests(TestCase):
 
         self.assertEqual(
             artifact.data,
-            {"trusted_certs": ["0" * 64], "binary_package_name": None},
+            data_models.DebusineSigningInput(
+                trusted_certs=["0" * 64], binary_package_name=None
+            ),
         )
         self.assertEqual(
             artifact.files,
@@ -1527,7 +1553,9 @@ class SigningInputArtifactTests(TestCase):
 
         self.assertEqual(
             artifact.data,
-            {"trusted_certs": None, "binary_package_name": "hello"},
+            data_models.DebusineSigningInput(
+                trusted_certs=None, binary_package_name="hello"
+            ),
         )
         self.assertEqual(artifact.files, {"package/dir/file": unsigned})
         self.assertEqual(
@@ -1566,12 +1594,12 @@ class SigningOutputArtifactTests(TestCase):
 
         self.assertEqual(
             artifact.data,
-            {
-                "purpose": KeyPurpose.UEFI,
-                "fingerprint": "0" * 64,
-                "results": [result],
-                "binary_package_name": None,
-            },
+            data_models.DebusineSigningOutput(
+                purpose=KeyPurpose.UEFI,
+                fingerprint="0" * 64,
+                results=[result],
+                binary_package_name=None,
+            ),
         )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
         self.assertEqual(
@@ -1600,12 +1628,12 @@ class SigningOutputArtifactTests(TestCase):
 
         self.assertEqual(
             artifact.data,
-            {
-                "purpose": KeyPurpose.UEFI,
-                "fingerprint": "0" * 64,
-                "results": [result],
-                "binary_package_name": "hello",
-            },
+            data_models.DebusineSigningOutput(
+                purpose=KeyPurpose.UEFI,
+                fingerprint="0" * 64,
+                results=[result],
+                binary_package_name="hello",
+            ),
         )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
         self.assertEqual(

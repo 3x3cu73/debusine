@@ -19,11 +19,7 @@ import os
 from pathlib import Path
 from typing import Any, cast
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
+import pydantic
 import yaml
 
 import debusine.utils

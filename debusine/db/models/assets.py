@@ -9,7 +9,6 @@
 
 """Data models for assets."""
 
-import base64
 import enum
 from collections.abc import Generator, Iterable
 from typing import Any, Generic, Self, TYPE_CHECKING, TypeAlias, TypeVar, cast
@@ -461,4 +460,4 @@ def get_public_keys(signing_keys: Iterable[Asset]) -> Generator[bytes]:
     for signing_key in signing_keys:
         signing_key_data = signing_key.data_model
         assert isinstance(signing_key_data, SigningKeyData)
-        yield base64.b64decode(signing_key_data.public_key)
+        yield signing_key_data.public_key

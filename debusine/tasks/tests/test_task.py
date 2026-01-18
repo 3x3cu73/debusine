@@ -32,11 +32,6 @@ from unittest.mock import MagicMock
 import psutil
 from debian.debian_support import Version
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -895,9 +890,7 @@ class BaseExternalTaskTests(TestCase):
             category=ArtifactCategory.TEST,
             created_at=dt.datetime.now(),
             data={},
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com"
-            ),
+            download_tar_gz_url="https://example.com",
             files_to_upload=[],
         )
         assert isinstance(self.task.debusine, MagicMock)
@@ -2540,7 +2533,7 @@ class ExtraRepositoryMixinTests(TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: stretch
                 Components: main
                 """
@@ -2641,7 +2634,7 @@ class ExtraRepositoryMixinTests(TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: bullseye
                 Components: main non-free
                 Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
@@ -2677,7 +2670,7 @@ class ExtraRepositoryMixinTests(TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: bookworm
                 Components: main non-free
                 Signed-By:

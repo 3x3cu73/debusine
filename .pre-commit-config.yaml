@@ -109,6 +109,7 @@ repos:
           - psycopg
           - psutil
           - pydantic
+          - pydantic-core
           - pyftpdlib
           - PyNaCl
           - pytest

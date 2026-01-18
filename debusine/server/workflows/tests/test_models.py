@@ -60,9 +60,7 @@ class SbuildWorkflowDataTests(TestCase):
     def test_retry_delays_bad_format(self) -> None:
         """Items in `retry_delays` must be integers followed by m/h/d/w."""
         with self.assertRaisesRegex(
-            ValueError,
-            "Item in retry_delays must be an integer followed by "
-            "m, h, d, or w; got '2 weeks'",
+            ValueError, r"String should match pattern.*input_value='2 weeks'"
         ):
             SbuildWorkflowData(
                 input=SbuildInput(source_artifact=42),
@@ -444,7 +442,7 @@ class ChildWorkspaceDataTests(TestCase):
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
-                    ValueError, "prefix contains invalid characters"
+                    ValueError, r"\bprefix\n.*String should match pattern"
                 ),
             ):
                 ChildWorkspaceData(prefix=name, suffix="suffix")
@@ -459,7 +457,7 @@ class ChildWorkspaceDataTests(TestCase):
             with (
                 self.subTest(name=name),
                 self.assertRaisesRegex(
-                    ValueError, "suffix contains invalid characters"
+                    ValueError, r"\bsuffix\n.*String should match pattern"
                 ),
             ):
                 ChildWorkspaceData(suffix=name)

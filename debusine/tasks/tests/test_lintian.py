@@ -18,11 +18,6 @@ from typing import Any, cast
 from unittest import mock
 from unittest.mock import MagicMock, call
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -33,11 +28,7 @@ from debusine.artifacts.models import (
     DebianUpload,
     EmptyArtifactData,
 )
-from debusine.client.models import (
-    FileResponse,
-    FilesResponseType,
-    StrMaxLength255,
-)
+from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import (
@@ -714,7 +705,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """Configuration does not include "output". Check defaults."""
         self.configure_task()
         self.assertEqual(
-            self.task.data.output,
+            self.task.data.output.model_dump(),
             {
                 "source_analysis": True,
                 "binary_all_analysis": True,
@@ -1215,7 +1206,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def test_configure_additional_properties_in_input(self) -> None:
         """Assert no additional properties in task_data input."""
-        error_msg = "extra fields not permitted"
+        error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 override={
@@ -1496,11 +1487,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             file_in_artifact = self.create_temporary_file()
             file_model = FileResponse(
                 size=file_in_artifact.stat().st_size,
-                checksums={
-                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
-                },
+                checksums={"sha256": "not-used"},
                 type="file",
-                url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
+                url="https://not-used",
             )
 
             filename = f"pkg-{artifact_id}_amd64.deb"
@@ -1512,9 +1501,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                     category="Test",
                     created_at=dt.datetime.now(),
                     data={},
-                    download_tar_gz_url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl, "https://example.com/not-used"
-                    ),
+                    download_tar_gz_url="https://example.com/not-used",
                     files=FilesResponseType({filename: file_model}),
                     files_to_upload=[],
                 )

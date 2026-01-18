@@ -21,11 +21,6 @@ from unittest.mock import MagicMock, call
 
 from debian.debian_support import Version
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -40,7 +35,6 @@ from debusine.client.models import (
     FileResponse,
     FilesResponseType,
     RelationType,
-    StrMaxLength255,
 )
 from debusine.tasks import Piuparts, TaskConfigError
 from debusine.tasks.models import (
@@ -397,9 +391,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 empty_files=empty_files,
             )
 
-            fake_url = pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://not-used"
-            )
+            fake_url = "https://not-used"
 
             data = DebianSystemTarball(
                 filename=filename,
@@ -416,9 +408,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
             file_model = FileResponse(
                 size=100,
-                checksums={
-                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
-                },
+                checksums={"sha256": "not-used"},
                 type="file",
                 url=fake_url,
             )
@@ -430,10 +420,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 workspace="System",
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 created_at=dt.datetime.now(),
-                data=data.dict(),
-                download_tar_gz_url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl,
-                    f"http://localhost/artifact/{artifact_id}?archive=tar.gz",
+                data=data.model_dump(),
+                download_tar_gz_url=(
+                    f"http://localhost/artifact/{artifact_id}?archive=tar.gz"
                 ),
                 files_to_upload=[],
                 files=files,
@@ -758,7 +747,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: bookworm
                 Components: main
                 Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
@@ -794,7 +783,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: bookworm
                 Components: main
                 Signed-By:
