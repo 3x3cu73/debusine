@@ -244,7 +244,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
         build_architecture = self._get_build_architecture(architecture)
-        input_ = self.data.input.copy()
+        input_ = self.data.input.model_copy()
 
         input_.source_artifact = (
             workflow_utils.locate_debian_source_package_lookup(

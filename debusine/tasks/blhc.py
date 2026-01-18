@@ -83,7 +83,7 @@ class Blhc(
             input_artifact_id=input_artifact.id,
             # We don't need the dose-distcheck analysis, and it's
             # potentially complex.
-            input_artifact_data=input_artifact.data.copy(
+            input_artifact_data=input_artifact.data.model_copy(
                 update={"bd_uninstallable": None}
             ),
             subject=package_name,
