@@ -39,20 +39,24 @@ class LookupTests(TestCase):
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
-            {
-                "__root__": (
-                    {
-                        "collection": "debian@debian:archive",
-                        "child_type": "artifact",
-                        "category": None,
-                        "name_matcher": None,
-                        "data_matchers": (),
-                        "lookup_filters": (),
-                    },
-                )
-            },
+            (
+                {
+                    "collection": "debian@debian:archive",
+                    "child_type": "artifact",
+                    "category": None,
+                    "name_matcher": None,
+                    "data_matchers": (),
+                    "lookup_filters": (),
+                },
+            ),
         )
         self.assertEqual(lookup.export(), raw_lookup)
+
+    def test_bad_type(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError, r"Expected dict, got <class 'object'>"
+        ):
+            task_models.LookupDict.model_validate(object())
 
     def test_child_type(self) -> None:
         """`child_type` is accepted."""
@@ -63,18 +67,16 @@ class LookupTests(TestCase):
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
-            {
-                "__root__": (
-                    {
-                        "collection": "debian@debian:archive",
-                        "child_type": "collection",
-                        "category": None,
-                        "name_matcher": None,
-                        "data_matchers": (),
-                        "lookup_filters": (),
-                    },
-                )
-            },
+            (
+                {
+                    "collection": "debian@debian:archive",
+                    "child_type": "collection",
+                    "category": None,
+                    "name_matcher": None,
+                    "data_matchers": (),
+                    "lookup_filters": (),
+                },
+            ),
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -87,18 +89,16 @@ class LookupTests(TestCase):
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
-            {
-                "__root__": (
-                    {
-                        "collection": "bookworm@debian:suite",
-                        "child_type": "artifact",
-                        "category": ArtifactCategory.SOURCE_PACKAGE,
-                        "name_matcher": None,
-                        "data_matchers": (),
-                        "lookup_filters": (),
-                    },
-                )
-            },
+            (
+                {
+                    "collection": "bookworm@debian:suite",
+                    "child_type": "artifact",
+                    "category": ArtifactCategory.SOURCE_PACKAGE,
+                    "name_matcher": None,
+                    "data_matchers": (),
+                    "lookup_filters": (),
+                },
+            ),
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -107,10 +107,11 @@ class LookupTests(TestCase):
         raw_lookup = {"collection": "debian@debian:archive", "name": "foo"}
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
-            lookup.dict()["__root__"][0]["name_matcher"],
-            task_models.CollectionItemMatcher(
-                kind=task_models.CollectionItemMatcherKind.EXACT, value="foo"
-            ),
+            lookup.model_dump()[0]["name_matcher"],
+            {
+                "kind": task_models.CollectionItemMatcherKind.EXACT,
+                "value": "foo",
+            },
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -131,10 +132,11 @@ class LookupTests(TestCase):
         }
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
-            lookup.dict()["__root__"][0]["name_matcher"],
-            task_models.CollectionItemMatcher(
-                kind=task_models.CollectionItemMatcherKind.CONTAINS, value="foo"
-            ),
+            lookup.model_dump()[0]["name_matcher"],
+            {
+                "kind": task_models.CollectionItemMatcherKind.CONTAINS,
+                "value": "foo",
+            },
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -174,14 +176,14 @@ class LookupTests(TestCase):
         }
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
-            lookup.dict()["__root__"][0]["data_matchers"],
+            lookup.model_dump()[0]["data_matchers"],
             (
                 (
                     "package",
-                    task_models.CollectionItemMatcher(
-                        kind=task_models.CollectionItemMatcherKind.EXACT,
-                        value="foo",
-                    ),
+                    {
+                        "kind": task_models.CollectionItemMatcherKind.EXACT,
+                        "value": "foo",
+                    },
                 ),
             ),
         )
@@ -208,21 +210,23 @@ class LookupTests(TestCase):
         }
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
-            lookup.dict()["__root__"][0]["data_matchers"],
+            lookup.model_dump()[0]["data_matchers"],
             (
                 (
                     "package",
-                    task_models.CollectionItemMatcher(
-                        kind=task_models.CollectionItemMatcherKind.CONTAINS,
-                        value="foo",
-                    ),
+                    {
+                        "kind": task_models.CollectionItemMatcherKind.CONTAINS,
+                        "value": "foo",
+                    },
                 ),
                 (
                     "version",
-                    task_models.CollectionItemMatcher(
-                        kind=task_models.CollectionItemMatcherKind.STARTSWITH,
-                        value="1.",
-                    ),
+                    {
+                        "kind": (
+                            task_models.CollectionItemMatcherKind.STARTSWITH
+                        ),
+                        "value": "1.",
+                    },
                 ),
             ),
         )
@@ -268,9 +272,9 @@ class LookupTests(TestCase):
             "lookup__foo": subordinate_lookup,
         }
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
-        assert isinstance(lookup.__root__[0], task_models.LookupDict)
+        assert isinstance(lookup.root[0], task_models.LookupDict)
         self.assertEqual(
-            lookup.dict()["__root__"][0]["lookup_filters"],
+            lookup.model_dump()[0]["lookup_filters"],
             (("foo", subordinate_lookup),),
         )
         self.assertEqual(lookup.export(), raw_lookup)
@@ -283,9 +287,9 @@ class LookupTests(TestCase):
             "lookup__same_work_request": subordinate_lookup,
         }
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
-        assert isinstance(lookup.__root__[0], task_models.LookupDict)
+        assert isinstance(lookup.root[0], task_models.LookupDict)
         self.assertEqual(
-            lookup.__root__[0].lookup_filters,
+            lookup.root[0].lookup_filters,
             (
                 (
                     "same_work_request",
@@ -294,7 +298,7 @@ class LookupTests(TestCase):
             ),
         )
         self.assertEqual(
-            lookup.dict()["__root__"][0]["lookup_filters"],
+            lookup.model_dump()[0]["lookup_filters"],
             (("same_work_request", tuple(subordinate_lookup)),),
         )
         self.assertEqual(lookup.export(), raw_lookup)
@@ -310,28 +314,26 @@ class LookupTests(TestCase):
         lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
         self.assertEqual(
             lookup.dict(),
-            {
-                "__root__": (
-                    {
-                        "collection": "debian@debian:archive",
-                        "child_type": "artifact",
-                        "category": None,
-                        "name_matcher": None,
-                        "data_matchers": (),
-                        "lookup_filters": (),
-                    },
-                    {
-                        "collection": "kali@debian:archive",
-                        "child_type": "artifact",
-                        "category": None,
-                        "name_matcher": None,
-                        "data_matchers": (),
-                        "lookup_filters": (),
-                    },
-                    "123@artifacts",
-                    124,
-                )
-            },
+            (
+                {
+                    "collection": "debian@debian:archive",
+                    "child_type": "artifact",
+                    "category": None,
+                    "name_matcher": None,
+                    "data_matchers": (),
+                    "lookup_filters": (),
+                },
+                {
+                    "collection": "kali@debian:archive",
+                    "child_type": "artifact",
+                    "category": None,
+                    "name_matcher": None,
+                    "data_matchers": (),
+                    "lookup_filters": (),
+                },
+                "123@artifacts",
+                124,
+            ),
         )
         self.assertEqual(lookup.export(), raw_lookup)
 
@@ -359,9 +361,7 @@ class ActionRetryWithDelaysTests(TestCase):
     def test_delays_bad_format(self) -> None:
         """Items in `delays` must be integers followed by m/h/d/w."""
         with self.assertRaisesRegex(
-            ValueError,
-            "Item in delays must be an integer followed by m, h, d, or w; got "
-            "'2 weeks'",
+            ValueError, "String should match pattern.*input_value='2 weeks'"
         ):
             task_models.ActionRetryWithDelays(delays=["2 weeks"])
 
@@ -453,6 +453,58 @@ class LintianDataTests(TestCase):
             )
 
 
+class DebDiffDataTests(TestCase):
+    """Tests for DebDiff task data."""
+
+    def test_input_validation(self) -> None:
+        """Test DebDiffInput validation."""
+        task_models.DebDiffInput(source_artifacts=[1, 2])
+        task_models.DebDiffInput(
+            binary_artifacts=[
+                task_models.LookupMultiple.model_validate([1]),
+                task_models.LookupMultiple.model_validate([2, 3]),
+            ]
+        )
+
+        error_msg = (
+            "Exactly one of source_artifacts or binary_artifacts must be set"
+        )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.DebDiffInput()
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.DebDiffInput(
+                source_artifacts=task_models.LookupMultiple.model_validate(
+                    [1, 2]
+                ),
+                binary_artifacts=[
+                    task_models.LookupMultiple.model_validate([1]),
+                    task_models.LookupMultiple.model_validate([2]),
+                ],
+            )
+
+        error_msg = "List should have at least 2 items after validation, not 1"
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.DebDiffInput(source_artifacts=[1])
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.DebDiffInput(
+                binary_artifacts=[
+                    task_models.LookupMultiple.model_validate([1])
+                ]
+            )
+
+        error_msg = "List should have at most 2 items after validation, not 3"
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.DebDiffInput(source_artifacts=[1, 2, 3])
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.DebDiffInput(
+                binary_artifacts=[
+                    task_models.LookupMultiple.model_validate([1]),
+                    task_models.LookupMultiple.model_validate([2]),
+                    task_models.LookupMultiple.model_validate([3]),
+                ]
+            )
+
+
 class SystemBootstrapDataTests(TestCase):
     """Tests for SystemBootstrap task data."""
 
@@ -465,7 +517,7 @@ class SystemBootstrapDataTests(TestCase):
 
         task_models.SystemBootstrapRepository.parse_obj(common_kwargs)
 
-        error_msg = "ensure this value has at least 1 items"
+        error_msg = "List should have at least 1 item"
         with self.assertRaisesRegex(ValueError, error_msg):
             task_models.SystemBootstrapRepository.parse_obj(
                 dict(types=[], **common_kwargs)
@@ -497,7 +549,7 @@ class SystemBootstrapDataTests(TestCase):
 
         task_models.SystemBootstrapRepository.parse_obj(common_kwargs)
 
-        error_msg = "the list has duplicated items"
+        error_msg = "contains duplicate items"
         with self.assertRaisesRegex(ValueError, error_msg):
             task_models.SystemBootstrapRepository.parse_obj(
                 dict(types=["deb", "deb"], **common_kwargs)
@@ -592,8 +644,8 @@ class AutopkgtestDataTests(TestCase):
         for field in ("global", "factor", "short", "install", "test", "copy"):
             with self.subTest(field=field):
                 error_msg = (
-                    f"timeout -> {field}\n"
-                    f"  ensure this value is greater than or equal to 0"
+                    fr"timeout\.{field}\n"
+                    fr"  Input should be greater than or equal to 0"
                 )
                 with self.assertRaisesRegex(ValueError, error_msg):
                     task_models.AutopkgtestData.parse_obj(
@@ -638,7 +690,7 @@ class ExtraExternalRepositoryTests(TestCase):
     def test_file_url(self) -> None:
         """Reject a file:// URL."""
         with self.assertRaisesRegex(
-            ValueError, "invalid or missing URL scheme"
+            ValueError, r"Input should be a valid URL, empty host"
         ):
             task_models.ExtraExternalRepository.parse_obj(
                 {
@@ -650,7 +702,9 @@ class ExtraExternalRepositoryTests(TestCase):
 
     def test_crazy_suite(self) -> None:
         """Reject an unreasonable suite."""
-        with self.assertRaisesRegex(ValueError, "Invalid suite b@d_suite"):
+        with self.assertRaisesRegex(
+            ValueError, r"String should match pattern.*input_value='b@d_suite'"
+        ):
             task_models.ExtraExternalRepository.parse_obj(
                 {
                     "url": "http://example.com/",
@@ -672,9 +726,18 @@ class ExtraExternalRepositoryTests(TestCase):
                 }
             )
 
+    def test_non_flat_repository_without_component(self) -> None:
+        """Reject a non-flat repository without a component."""
+        with self.assertRaisesRegex(ValueError, "Components must be specified"):
+            task_models.ExtraExternalRepository(
+                url="http://example.com/", suite="bookworm"
+            )
+
     def test_crazy_component(self) -> None:
         """Reject an unreasonable component."""
-        with self.assertRaisesRegex(ValueError, "Invalid component foo/bar"):
+        with self.assertRaisesRegex(
+            ValueError, r"String should match pattern.*input_value='foo/bar'"
+        ):
             task_models.ExtraExternalRepository.parse_obj(
                 {
                     "url": "http://example.com/",

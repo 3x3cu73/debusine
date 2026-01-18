@@ -16,18 +16,11 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 
 from debusine.artifacts import SourcePackage
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
 from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_single
-from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.tasks.wait.models import ConfirmData
 from debusine.server.workflows import (
     Workflow,
@@ -682,7 +675,7 @@ class DebianPipelineWorkflow(
                 key=key,
                 binary_key=binary_key,
                 require_signature=require_signature,
-                target=pydantic.parse_obj_as(PackageUploadTarget, target),
+                target=target,
                 delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,

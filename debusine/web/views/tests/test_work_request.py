@@ -1269,12 +1269,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(wr.get_absolute_url())
         tree = self.assertResponseHTML(response)
         el = self.assertHasElement(tree, "//div[@id='validation-error']")
-        self.assertTextContentEqual(
-            el,
-            "{'task_data': ['invalid Worker task data: 1 validation error"
-            " for NoopData\\ninvalid\\n  extra fields not permitted"
-            " (type=value_error.extra)']}",
-            dump_on_error=True,
+        message = self.get_node_text_normalized(el)
+        self.assertRegex(
+            message,
+            r"{'task_data': \['invalid Worker task data: 1 validation error"
+            r" for NoopData\\ninvalid\\n Extra inputs are not permitted"
+            r" \[type=extra_forbidden.*']}",
         )
 
 

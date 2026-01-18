@@ -17,11 +17,6 @@ from unittest import mock
 
 from django.db.models import Model
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -307,10 +302,9 @@ class PackageBuildLog(DefaultContext):
                 },
                 source_package=DebianAutopkgtestSource(
                     name="phing",
-                    url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl,
+                    url=(
                         "https://debusine.debian.net/debian/developers/"
-                        "artifact/2489330/download/phing_3.1.0-1.dsc",
+                        "artifact/2489330/download/phing_3.1.0-1.dsc"
                     ),
                     version="3.1.0-1",
                 ),
@@ -604,9 +598,7 @@ class UIRegressionTesting(DebianWorkspace):
                 source_package=DebianAutopkgtestSource(
                     name=package.data["name"],
                     version=package.data["version"],
-                    url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl, "https://example.org/test"
-                    ),
+                    url="https://example.org/test",
                 ),
                 architecture=architecture,
                 distribution="debian",

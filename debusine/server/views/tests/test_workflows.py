@@ -679,7 +679,7 @@ class WorkflowTemplateViewSetTests(TestCase):
         changed["name"] = "renamed"
         self.sample.refresh_from_db()
         changed["links"] = self.get_links(self.sample)
-        assert WorkflowTemplateData(**new_data) == changed
+        assert WorkflowTemplateData(**new_data).model_dump() == changed
         self.assertEqual(self.sample.name, "renamed")
         self.assertEqual(self.sample.task_name, "noop")
         self.assertEqual(self.sample.priority, 0)
@@ -1024,7 +1024,7 @@ class WorkflowViewTests(TestCase):
             response,
             "Cannot create workflow",
             detail_pattern=(
-                r"extra fields not permitted \(type=value_error\.extra\)"
+                r"Extra inputs are not permitted.*type=extra_forbidden"
             ),
         )
 

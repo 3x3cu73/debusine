@@ -23,11 +23,6 @@ from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from nacl.public import PrivateKey
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts import (
     LocalArtifact,
     SigningInputArtifact,
@@ -49,7 +44,6 @@ from debusine.client.models import (
     FileResponse,
     FilesResponseType,
     RemoteArtifact,
-    StrMaxLength255,
 )
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
@@ -113,7 +107,7 @@ minimal_pecoff_image = (
 )
 
 
-example_url = pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.org/")
+example_url = "http://example.org/"
 
 
 class SignTestMixin:
@@ -131,12 +125,7 @@ class SignTestMixin:
             {
                 name: FileResponse(
                     size=path.stat().st_size,
-                    checksums={
-                        "sha256": pydantic.parse_obj_as(
-                            StrMaxLength255,
-                            calculate_hash(path, "sha256").hex(),
-                        )
-                    },
+                    checksums={"sha256": calculate_hash(path, "sha256").hex()},
                     type="file",
                     url=example_url,
                 )

@@ -47,7 +47,7 @@ class SigningNoopTests(TestCase):
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
-        error_msg = "extra fields not permitted"
+        error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             SigningNoop({"result": "True", "input": {}})
 

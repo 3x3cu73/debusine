@@ -30,12 +30,7 @@ from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
 
 import aiohttp
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
+import pydantic
 import requests
 import responses
 
@@ -70,7 +65,6 @@ from debusine.client.models import (
     RelationResponse,
     RelationType,
     RelationsResponse,
-    StrMaxLength255,
     TaskConfigurationCollection,
     TaskConfigurationCollectionUpdateResults,
     WorkRequestExternalDebsignRequest,
@@ -132,7 +126,7 @@ class SerializeLocalArtifactTests(TestCase):
             serialize_local_artifact(self.local_artifact, workspace=workspace),
             {
                 "category": self.category,
-                "data": self.data,
+                "data": self.data.model_dump(),
                 "expire_at": None,
                 "files": {},
                 "workspace": workspace,
@@ -173,7 +167,7 @@ class SerializeLocalArtifactTests(TestCase):
             {
                 file.name: FileRequest.create_from(
                     file, content_type=content_type
-                )
+                ).model_dump()
                 for file, content_type in expected_files
             },
         )
@@ -193,7 +187,7 @@ class SerializeLocalArtifactTests(TestCase):
             {
                 file.name: FileRequest.create_from(
                     file, content_type="text/x-foo"
-                )
+                ).model_dump()
             },
         )
 
@@ -224,7 +218,9 @@ class SerializeLocalArtifactTests(TestCase):
         # Remove the only file. The "artifact" object will not validate
         artifact.files.popitem()
 
-        with self.assertRaisesRegex(ValueError, "^Model validation failed:"):
+        with self.assertRaisesRegex(
+            ValueError, r"Expecting 1 \.changes file in \[\]"
+        ):
             serialize_local_artifact(artifact, workspace="System")
 
     def test_with_work_request(self) -> None:
@@ -260,7 +256,7 @@ class SerializeLocalArtifactTests(TestCase):
             {
                 file.name: FileRequest.create_from(
                     file, content_type=content_type
-                )
+                ).model_dump()
                 for file, content_type in (
                     (changes_file, "text/plain; charset=utf-8"),
                     (tar_file, None),
@@ -943,7 +939,9 @@ class DebusineTests(TestCase):
         responses.assert_call_count(url, 1)
 
         assert responses.calls[0].request.body is not None
-        request_body = json.loads(responses.calls[0].request.body)
+        request_body = RelationCreateRequest.model_validate_json(
+            responses.calls[0].request.body
+        )
 
         self.assertEqual(
             request_body,
@@ -1019,13 +1017,9 @@ class DebusineTests(TestCase):
         response_files = {
             f"{directory}file{i}": FileResponse(
                 size=file_size,
-                checksums={
-                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "abc123")
-                },
+                checksums={"sha256": "abc123"},
                 type="file",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, f"{artifact_base_url}{directory}file{i}"
-                ),
+                url=f"{artifact_base_url}{directory}file{i}",
             )
             for i in range(files)
         }
@@ -1049,7 +1043,7 @@ class DebusineTests(TestCase):
         artifact_response = self.add_get_download_artifact_response()
         responses.add(
             responses.GET,
-            artifact_response.download_tar_gz_url,
+            str(artifact_response.download_tar_gz_url),
             b"Invalid tar",
         )
 
@@ -1087,7 +1081,7 @@ class DebusineTests(TestCase):
         expected_artifact_response = self.add_get_download_artifact_response()
         responses.add(
             responses.GET,
-            expected_artifact_response.download_tar_gz_url,
+            str(expected_artifact_response.download_tar_gz_url),
             compressed.getvalue(),
         )
 
@@ -1127,7 +1121,7 @@ class DebusineTests(TestCase):
         artifact_id = expected_artifact_response.id
         responses.add(
             responses.GET,
-            expected_artifact_response.download_tar_gz_url,
+            str(expected_artifact_response.download_tar_gz_url),
             compressed.getvalue(),
         )
 
@@ -1155,7 +1149,7 @@ class DebusineTests(TestCase):
 
         responses.add(
             responses.GET,
-            artifact_response.files["file0"].url,
+            str(artifact_response.files["file0"].url),
             contents,
         )
 
@@ -1177,7 +1171,7 @@ class DebusineTests(TestCase):
 
         responses.add(
             responses.GET,
-            artifact_response.download_tar_gz_url,
+            str(artifact_response.download_tar_gz_url),
             compressed.getvalue(),
         )
 
@@ -1202,7 +1196,7 @@ class DebusineTests(TestCase):
 
         responses.add(
             responses.GET,
-            artifact_response.files["directory/sub-directory/file0"].url,
+            str(artifact_response.files["directory/sub-directory/file0"].url),
             contents,
         )
 
@@ -1269,15 +1263,10 @@ class DebusineTests(TestCase):
                     "system.tar.xz": FileResponse(
                         size=len(contents),
                         checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255,
-                                hashlib.sha256(contents).hexdigest(),
-                            )
+                            "sha256": hashlib.sha256(contents).hexdigest()
                         },
                         type="file",
-                        url=pydantic.parse_obj_as(
-                            pydantic.AnyUrl, url_system_tar_xz
-                        ),
+                        url=url_system_tar_xz,
                     )
                 }
             ),
@@ -1312,7 +1301,7 @@ class DebusineTests(TestCase):
         )
         responses.add(
             responses.GET,
-            artifact_response.files["system.tar.xz"].url,
+            str(artifact_response.files["system.tar.xz"].url),
             contents,
         )
         destination = downloaded_directory / "system.tar.xz"
@@ -1336,7 +1325,7 @@ class DebusineTests(TestCase):
         )
         responses.add(
             responses.GET,
-            artifact_response.files["system.tar.xz"].url,
+            str(artifact_response.files["system.tar.xz"].url),
             contents,
         )
         destination = downloaded_directory / "system.tar.xz"
@@ -1614,9 +1603,9 @@ class DebusineTests(TestCase):
     @responses.activate
     def test_streaming_download(self) -> None:
         """Test _streaming_download() sets headers and returns the response."""
-        url = "https://example.net/stream"
+        url = pydantic.AnyUrl("https://example.net/stream")
         body = b"abc123"
-        responses.add(responses.GET, url, body)
+        responses.add(responses.GET, str(url), body)
         r = self.debusine._streaming_download(url)
 
         self.assertEqual(r.content, body)

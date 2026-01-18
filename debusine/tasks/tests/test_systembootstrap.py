@@ -18,11 +18,6 @@ from typing import Any, cast
 from unittest import mock
 from unittest.mock import call
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 import requests
 import responses
 from debian.deb822 import Deb822
@@ -167,10 +162,7 @@ class SystemBootstrapTests(
         keyring: SystemBootstrapRepositoryKeyring | None = None
         if keyring_url is not None:
             keyring = SystemBootstrapRepositoryKeyring(
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl | pydantic.FileUrl, keyring_url
-                ),
-                sha256sum=keyring_sha256sum,
+                url=keyring_url, sha256sum=keyring_sha256sum
             )
         repository = SystemBootstrapRepository(
             types=[SystemBootstrapRepositoryType.DEB],
@@ -257,7 +249,7 @@ class SystemBootstrapTests(
         self.assertIsNotNone(repository.keyring)
         assert repository.keyring
         responses.add(
-            responses.GET, repository.keyring.url, body=keyring_contents
+            responses.GET, str(repository.keyring.url), body=keyring_contents
         )
 
         actual = self.task._deb822_source(
@@ -286,7 +278,7 @@ class SystemBootstrapTests(
         self.assertIsNotNone(repository.keyring)
         assert repository.keyring
         responses.add(
-            responses.GET, repository.keyring.url, body=keyring_contents
+            responses.GET, str(repository.keyring.url), body=keyring_contents
         )
 
         actual = self.task._deb822_source(
@@ -319,7 +311,7 @@ class SystemBootstrapTests(
         assert repository.keyring
 
         responses.add(
-            responses.GET, repository.keyring.url, body=keyring_contents
+            responses.GET, str(repository.keyring.url), body=keyring_contents
         )
 
         actual_sha256 = hashlib.sha256(keyring_contents).hexdigest()
@@ -355,7 +347,7 @@ class SystemBootstrapTests(
         assert repository.keyring
 
         responses.add(
-            responses.GET, repository.keyring.url, body=keyring_contents
+            responses.GET, str(repository.keyring.url), body=keyring_contents
         )
 
         self.task._deb822_source(
@@ -409,9 +401,7 @@ class SystemBootstrapTests(
             check_signature_with=(
                 SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL
             ),
-            keyring=SystemBootstrapRepositoryKeyring(
-                url=pydantic.parse_obj_as(pydantic.AnyUrl, keyring_url)
-            ),
+            keyring=SystemBootstrapRepositoryKeyring(url=keyring_url),
         )
 
         for use_signed_by in [True, False]:

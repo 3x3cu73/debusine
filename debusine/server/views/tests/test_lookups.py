@@ -447,9 +447,9 @@ class LookupMultipleViewTests(TestCase):
             for i, artifact in enumerate(artifacts)
         ]
 
-        lookup = LookupMultiple.parse_obj(
+        lookup = LookupMultiple.model_validate(
             {"collection": f"collection@{CollectionCategory.TEST}"}
-        ).dict()["__root__"]
+        ).model_dump()
         self.assertEqual(
             lookup,
             (

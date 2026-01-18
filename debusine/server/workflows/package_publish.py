@@ -254,7 +254,7 @@ class PackagePublishWorkflow(
         target_workspace: Workspace,
     ) -> None:
         """Add copy items for build logs."""
-        if self.data.binary_artifacts.__root__:
+        if self.data.binary_artifacts:
             try:
                 source_build_logs_collection = self.lookup_singleton_collection(
                     CollectionCategory.PACKAGE_BUILD_LOGS
@@ -295,7 +295,7 @@ class PackagePublishWorkflow(
         target_workspace: Workspace,
     ) -> None:
         """Add copy items for task history."""
-        if self.data.binary_artifacts.__root__:
+        if self.data.binary_artifacts:
             try:
                 source_task_history_collection = (
                     self.lookup_singleton_collection(

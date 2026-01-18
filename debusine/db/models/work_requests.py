@@ -32,6 +32,7 @@ from typing import (
     cast,
 )
 
+import pydantic
 from django.core.exceptions import (
     FieldError,
     ImproperlyConfigured,
@@ -1245,8 +1246,10 @@ class _RuntimeStatuses(models.TextChoices):
 
 
 class _DynamicTaskDataExtraFields(BaseDynamicTaskData):
-    class Config(BaseDynamicTaskData.Config):
-        extra = "allow"
+
+    model_config = BaseDynamicTaskData.model_config | pydantic.ConfigDict(
+        extra="allow"
+    )
 
 
 class WorkRequest(models.Model):

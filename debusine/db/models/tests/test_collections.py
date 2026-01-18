@@ -669,7 +669,7 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.name, name)
         self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
         self.assertEqual(collection_item.category, category)
-        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.data, data.model_dump())
         self.assertEqual(collection_item.created_by_user, self.user)
 
     def test_create_from_bare_data_debusine_promise_invalid_data(self) -> None:

@@ -13,11 +13,7 @@ import itertools
 import logging
 from typing import Any
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
+import pydantic
 from django.http import Http404
 from django.http.response import HttpResponseBase
 from rest_framework import status

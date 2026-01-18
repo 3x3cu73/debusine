@@ -672,7 +672,7 @@ class QAWorkflow(
                 assert subject is not None
                 output_data.regression_analysis[
                     f"{task_name}:{subject}:{key}"
-                ] = analysis
+                ] = RegressionAnalysis.model_validate(analysis)
                 statuses.add(analysis["status"])
 
         # Top-level summary.

@@ -133,7 +133,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             return
         assert isinstance(data, dict)
         for key, value in data.items():
-            if key not in cls.task_data_type.__fields__:
+            if key not in cls.task_data_type.model_fields:
                 raise WorkflowValidationError(
                     f"{key} is not a task_data parameter for {cls.__name__}"
                 )

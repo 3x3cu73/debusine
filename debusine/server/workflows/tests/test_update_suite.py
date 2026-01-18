@@ -9,6 +9,7 @@
 
 """Unit tests for the ``update_suite`` workflow."""
 
+import pydantic_core
 from django.db import connection
 
 from debusine.artifacts.models import CollectionCategory, TaskTypes
@@ -87,7 +88,7 @@ class UpdateSuiteWorkflowTests(TestCase):
                     "generatesuiteindexes",
                     {
                         "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                        "generate_at": now.isoformat(),
+                        "generate_at": pydantic_core.to_jsonable_python(now),
                     },
                     {
                         "display_name": "Generate indexes for sid",

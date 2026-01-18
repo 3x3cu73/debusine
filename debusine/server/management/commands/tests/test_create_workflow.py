@@ -233,7 +233,8 @@ class CreateWorkflowCommandTests(TestCase):
         data = {"target_distribution": "debian:bookworm", "foo": "bar"}
         with self.assertRaisesRegex(
             CommandError,
-            r"foo\\n\s+extra fields not permitted \(type=value_error\.extra\)",
+            r"foo\\n"
+            r"\s+Extra inputs are not permitted \[type=extra_forbidden",
         ) as exc:
             call_command(
                 "create_workflow",

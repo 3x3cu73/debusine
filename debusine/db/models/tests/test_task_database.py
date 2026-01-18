@@ -70,7 +70,9 @@ class TaskDatabaseTests(TestCase):
                 "debian@debian:environments/match:codename=bookworm"
             ),
             ArtifactInfo(
-                id=artifact.id, category=artifact.category, data=artifact.data
+                id=artifact.id,
+                category=artifact.category,
+                data=artifact.create_data(),
             ),
         )
         self.assertEqual(
@@ -79,7 +81,9 @@ class TaskDatabaseTests(TestCase):
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
             ArtifactInfo(
-                id=artifact.id, category=artifact.category, data=artifact.data
+                id=artifact.id,
+                category=artifact.category,
+                data=artifact.create_data(),
             ),
         )
         with self.assertRaisesRegex(
@@ -118,7 +122,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactInfo(
                     id=artifact.id,
                     category=artifact.category,
-                    data=artifact.data,
+                    data=artifact.create_data(),
                 )
                 for artifact in artifacts
             ],
@@ -132,7 +136,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactInfo(
                     id=artifact.id,
                     category=artifact.category,
-                    data=artifact.data,
+                    data=artifact.create_data(),
                 )
                 for artifact in artifacts
             ],
@@ -169,7 +173,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactInfo(
                     id=upload_artifacts.source.id,
                     category=upload_artifacts.source.category,
-                    data=upload_artifacts.source.data,
+                    data=upload_artifacts.source.create_data(),
                 )
             ],
         )
@@ -189,7 +193,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactInfo(
                     id=artifact.id,
                     category=artifact.category,
-                    data=artifact.data,
+                    data=artifact.create_data(),
                 )
                 for artifact in upload_artifacts.binaries
             ],
@@ -208,7 +212,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactInfo(
                     id=upload_artifacts.source.id,
                     category=upload_artifacts.source.category,
-                    data=upload_artifacts.source.data,
+                    data=upload_artifacts.source.create_data(),
                 )
             ],
         )

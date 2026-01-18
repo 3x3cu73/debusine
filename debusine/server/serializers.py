@@ -22,16 +22,11 @@ from typing import (
     TypeVar,
 )
 
+import pydantic
 from django.conf import settings
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail, ValidationError
 

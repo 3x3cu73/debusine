@@ -11,14 +11,6 @@
 import textwrap
 from typing import ClassVar, override
 
-from debusine.db.playground import scenarios
-from debusine.web.views.files import LogFileWidget
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
 from django.http import HttpResponseBase
 from django.template.loader import get_template
 from django.template.response import SimpleTemplateResponse
@@ -31,6 +23,7 @@ from debusine.artifacts.models import (
     DebianAutopkgtestSource,
 )
 from debusine.db.models import Artifact, WorkRequest, Workspace
+from debusine.db.playground import scenarios
 from debusine.tasks.models import (
     AutopkgtestData,
     AutopkgtestDynamicData,
@@ -45,6 +38,7 @@ from debusine.web.views.autopkgtest import (
     AutopkgtestTab,
     AutopkgtestViewWorkRequestPlugin,
 )
+from debusine.web.views.files import LogFileWidget
 from debusine.web.views.work_request import Tab
 
 
@@ -939,11 +933,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
             results={},
             cmdline="autopkgtest",
             source_package=DebianAutopkgtestSource(
-                name="hello",
-                version="1.0",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "https://example.com"
-                ),
+                name="hello", version="1.0", url="https://example.com"
             ),
             architecture="amd64",
             distribution="debian:trixie",
@@ -968,11 +958,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
             results={},
             cmdline="autopkgtest",
             source_package=DebianAutopkgtestSource(
-                name="hello",
-                version="1.0",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "https://example.com"
-                ),
+                name="hello", version="1.0", url="https://example.com"
             ),
             architecture="amd64",
             distribution="debian:trixie",
@@ -1002,11 +988,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
             results={},
             cmdline="autopkgtest",
             source_package=DebianAutopkgtestSource(
-                name="hello",
-                version="1.0",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "https://example.com"
-                ),
+                name="hello", version="1.0", url="https://example.com"
             ),
             architecture="amd64",
             distribution="debian:trixie",

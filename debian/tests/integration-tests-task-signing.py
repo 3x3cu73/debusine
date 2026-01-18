@@ -15,7 +15,6 @@ Debusine integration tests.
 Test signing service.
 """
 
-import base64
 import json
 import socket
 import subprocess
@@ -89,7 +88,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         """Verify a signed file against its UEFI signing key."""
         with cls._temporary_directory() as temp_path:
             (certificate := temp_path / "uefi.crt").write_bytes(
-                base64.b64decode(signing_key_data.public_key)
+                signing_key_data.public_key
             )
             (image := temp_path / "image").write_bytes(image_data)
             (signature := temp_path / "image.sig").write_bytes(

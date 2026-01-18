@@ -804,16 +804,16 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "Cannot create task",
             detail_pattern=(
                 r"Task data: {'foo': 'bar'} Error: "
-                r"ValidationError\(model='NoopData',.*"
+                r"1 validation error for NoopData"
             ),
-            validation_errors_pattern=r"extra fields not permitted",
+            validation_errors_pattern=r"Extra inputs are not permitted",
         )
 
         assert isinstance(response, JSONResponseProtocol)
         self.assertIsInstance(response.json()["validation_errors"], dict)
         self.assertEqual(
             response.json()["validation_errors"],
-            {'foo': ['extra fields not permitted']},
+            {'foo': ['Extra inputs are not permitted']},
         )
 
     def test_post_work_request_task_data_task_config_error(self) -> None:

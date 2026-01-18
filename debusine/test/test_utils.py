@@ -19,11 +19,6 @@ from itertools import count
 from typing import Any
 from urllib.parse import quote, urljoin
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts.models import DebianSystemTarball
 from debusine.client.models import (
     ArtifactResponse,
@@ -184,11 +179,7 @@ def create_listing_response(
     """Return a single page of PaginatedResponse, containing args."""
     return PaginatedResponse(
         count=None,
-        next=(
-            pydantic.parse_obj_as(pydantic.AnyUrl, next_url)
-            if next_url is not None
-            else None
-        ),
+        next=next_url,
         previous=None,
         results=[arg.dict() for arg in args],
     )
@@ -205,9 +196,7 @@ def create_system_tarball_data(
         vendor="debian",
         codename=codename,
         components=["main"],
-        mirror=pydantic.parse_obj_as(
-            pydantic.AnyUrl, "https://deb.debian.org/debian"
-        ),
+        mirror="https://deb.debian.org/debian",
         variant=variant,
         pkglist={},
         architecture=architecture,

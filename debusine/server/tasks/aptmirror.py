@@ -215,7 +215,7 @@ class APTMirror(
 
         source = {
             "Types": "deb deb-src",
-            "URIs": self.data.url,
+            "URIs": str(self.data.url),
             "Suites": self.data.suite,
         }
         if self.data.components is not None:

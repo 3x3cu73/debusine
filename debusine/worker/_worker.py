@@ -54,14 +54,9 @@ from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
 import aiohttp
-from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
-
-try:
-    from pydantic.v1 import ValidationError
-except ImportError:
-    from pydantic import ValidationError  # type: ignore
-
 import tenacity
+from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
+from pydantic import ValidationError
 
 from debusine.artifacts.models import RuntimeStatistics, TaskTypes
 from debusine.client.debusine import Debusine

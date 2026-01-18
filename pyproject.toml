@@ -110,6 +110,7 @@ tests = [
   "daphne",                         # deb: python3-daphne
   "lxml >= 4.9.23",                 # deb: python3-lxml
   "paramiko",                       # deb: python3-paramiko
+  "pydantic-core",                  # deb: python3-pydantic-core
   "pyftpdlib",                      # deb: python3-pyftpdlib
   "pytest",                         # deb: python3-pytest
   "pytest-asyncio",                 # deb: python3-pytest-asyncio
@@ -166,7 +167,6 @@ filterwarnings = [
     "ignore:SelectableGroups dict interface is deprecated:DeprecationWarning:kombu.utils.compat",
     # https://github.com/SecurityInnovation/PGPy/pull/443
     "ignore:'imghdr' is deprecated and slated for removal:DeprecationWarning:pgpy.constants",
-    "ignore:Failing to pass a value to the 'type_params' parameter of 'typing.ForwardRef._evaluate' is deprecated:DeprecationWarning:pydantic.v1.typing",
     "ignore:'crypt' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
     "ignore:'spwd' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
     "ignore:The asynchat module is deprecated and will be removed:DeprecationWarning:pyftpdlib.handlers",

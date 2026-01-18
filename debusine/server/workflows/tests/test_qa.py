@@ -13,11 +13,6 @@ from typing import Any, ClassVar
 
 from django.utils import timezone
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -1949,11 +1944,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 },
                 cmdline="unused",
                 source_package=DebianAutopkgtestSource(
-                    name="hello",
-                    version="1.0-1",
-                    url=pydantic.parse_obj_as(
-                        pydantic.AnyUrl, reference_source_url
-                    ),
+                    name="hello", version="1.0-1", url=reference_source_url
                 ),
                 architecture="amd64",
                 distribution="sid",
@@ -2034,9 +2025,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 },
                 cmdline="unused",
                 source_package=DebianAutopkgtestSource(
-                    name="hello",
-                    version="1.0-2",
-                    url=pydantic.parse_obj_as(pydantic.AnyUrl, new_source_url),
+                    name="hello", version="1.0-2", url=new_source_url
                 ),
                 architecture="amd64",
                 distribution="sid",
@@ -2119,9 +2108,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 },
                 cmdline="unused",
                 source_package=DebianAutopkgtestSource(
-                    name="hello",
-                    version="1.0-2",
-                    url=pydantic.parse_obj_as(pydantic.AnyUrl, new_source_url),
+                    name="hello", version="1.0-2", url=new_source_url
                 ),
                 architecture="amd64",
                 distribution="sid",

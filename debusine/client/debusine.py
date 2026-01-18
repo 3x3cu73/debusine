@@ -32,6 +32,7 @@ from urllib.parse import quote, urlencode, urlparse, urlunparse
 
 import aiohttp
 import magic
+import pydantic
 import requests
 import tenacity
 from requests_toolbelt.downloadutils.stream import stream_response_to_file
@@ -138,7 +139,7 @@ def serialize_local_artifact(
     for artifact_path, file_request in artifact.remote_files.items():
         files[artifact_path] = file_request
 
-    artifact.validate_model()
+    artifact.model_validate(artifact)
 
     serialized = model_to_json_serializable_dict(
         ArtifactCreateRequest(
@@ -580,13 +581,10 @@ class Debusine:
                 return False
         return total_size < 100 * 1024 * 1024
 
-    def _streaming_download(
-        self,
-        url: str,
-    ) -> requests.Response:
+    def _streaming_download(self, url: pydantic.AnyUrl) -> requests.Response:
         """Streaming download of url."""
         headers = {"Token": self.token}
-        response = requests.get(url, headers=headers, stream=True)
+        response = requests.get(str(url), headers=headers, stream=True)
         response.raise_for_status()
         return response
 
@@ -647,7 +645,7 @@ class Debusine:
         self,
         raw_response: io.IOBase,
         destination: Path,
-        url: str,
+        url: pydantic.AnyUrl,
     ) -> None:
         with (
             tempfile.TemporaryFile() as stderr_file,
@@ -865,7 +863,7 @@ class Debusine:
     ) -> LookupMultipleResponse[LookupSingleResponse]:
         """Look up multiple collection items."""
         request = LookupMultipleRequest(
-            lookup=lookup.dict()["__root__"],
+            lookup=lookup.model_dump(),
             work_request=work_request,
             expect_type=expect_type,
             default_category=default_category,

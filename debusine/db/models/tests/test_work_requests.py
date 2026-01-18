@@ -18,6 +18,8 @@ from functools import partial
 from typing import Any, ClassVar, Literal, cast
 from unittest import mock
 
+import pydantic
+import pydantic_core
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -30,11 +32,6 @@ from django.db import IntegrityError, transaction
 from django.test import RequestFactory, override_settings
 from django.utils import timezone
 from django_prometheus.testutils import assert_metric_diff, save_registry
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -483,7 +480,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            ValidationError, "extra fields not permitted"
+            ValidationError, "Extra inputs are not permitted"
         ):
             self.playground.create_workflow(template, task_data={"noise": 1})
 
@@ -1522,8 +1519,7 @@ class WorkRequestTests(TestCase):
         wr.task_data = make_task_data()
         wr.task_data["invalid-key"] = None
         with self.assertRaisesRegex(
-            ValidationError,
-            "extra fields not permitted",
+            ValidationError, "Extra inputs are not permitted"
         ):
             wr.full_clean()
 
@@ -1531,7 +1527,7 @@ class WorkRequestTests(TestCase):
         del wr.task_data["environment"]
         with self.assertRaisesRegex(
             ValidationError,
-            r'environment\\n\s+field required \(type=value_error\.missing\)',
+            r"environment\\n\s+Field required.*type=missing",
         ):
             wr.full_clean()
 
@@ -1544,8 +1540,7 @@ class WorkRequestTests(TestCase):
         assert wr.configured_task_data is not None
         wr.configured_task_data["spurious"] = True
         with self.assertRaisesRegex(
-            ValidationError,
-            "extra fields not permitted",
+            ValidationError, "Extra inputs are not permitted"
         ):
             wr.full_clean()
 
@@ -5155,7 +5150,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             wr_delay = wr_new.dependencies.latest("created_at")
             self.assertEqual(wr_delay.status, WorkRequest.Statuses.PENDING)
             self.assertEqual(
-                wr_delay.task_data["delay_until"], (now + delay).isoformat()
+                wr_delay.task_data["delay_until"],
+                pydantic_core.to_jsonable_python(now + delay),
             )
 
             # Pretend that the delay task has expired.
@@ -6355,7 +6351,8 @@ class ConfigureForWorkerTests(TestCase):
         self._add_config(entry)
         with self.assertRaisesRegex(
             TaskConfigError,
-            r"(?s)Configured task data is invalid.+extra fields not permitted",
+            r"(?s)Configured task data is invalid"
+            r".+Extra inputs are not permitted",
         ):
             self.work_request.configure_for_worker(self.worker)
 

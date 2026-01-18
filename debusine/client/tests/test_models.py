@@ -14,10 +14,8 @@ import datetime as dt
 import secrets
 from typing import Any, NotRequired, TypedDict
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
+import pydantic
+import pydantic_core
 
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.models import (
@@ -39,7 +37,6 @@ from debusine.client.models import (
     RelationType,
     RelationsResponse,
     ServerObject,
-    StrMaxLength255,
     StrictBaseModel,
     WorkspaceInheritanceChain,
     WorkspaceInheritanceChainElement,
@@ -110,10 +107,9 @@ class FileTests(TestCase):
         super().setUp()
         self.size = 10
         self.checksums = {
-            "sha256": pydantic.parse_obj_as(
-                StrMaxLength255,
+            "sha256": (
                 "bf2cb58a68f684d95a3b78ef8f661c"
-                "9a4e5b09e82cc8f9cc88cce90528caeb27",
+                "9a4e5b09e82cc8f9cc88cce90528caeb27"
             )
         }
 
@@ -131,7 +127,7 @@ class FileTests(TestCase):
         """Assert size cannot be negative."""
         with self.assertRaisesRegex(
             pydantic.ValidationError,
-            r"ensure this value is greater than or equal to 0",
+            r"Input should be greater than or equal to 0",
         ):
             FileRequest(size=-10, checksums=self.checksums, type="file")
 
@@ -142,19 +138,17 @@ class FileTests(TestCase):
     def test_file_type_only_file(self) -> None:
         """Assert file_type cannot be "link" (only "file")."""
         with self.assertRaisesRegex(
-            pydantic.ValidationError, r"permitted: 'file'.*given=link"
+            pydantic.ValidationError,
+            r"Input should be 'file'.*input_value='link'",
         ):
-            FileRequest(
-                size=self.size,
-                checksums=self.checksums,
-                type="link",  # type: ignore[arg-type]
-            )
+            FileRequest(size=self.size, checksums=self.checksums, type="link")
 
     def test_checksum_not_bigger_than_255(self) -> None:
         """Assert checksums cannot be longer than 255."""
-        checksums = {"sha256": StrMaxLength255("a" * 256)}
+        checksums = {"sha256": "a" * 256}
         with self.assertRaisesRegex(
-            pydantic.ValidationError, r"max_length.*255"
+            pydantic.ValidationError,
+            r"String should have at most 255 characters",
         ):
             FileRequest(size=self.size, checksums=checksums, type="file")
 
@@ -170,11 +164,7 @@ class ArtifactCreateRequestTests(TestCase):
         self.files = FilesRequestType(
             {
                 "README": FileRequest(
-                    size=10,
-                    checksums={
-                        "sha256": pydantic.parse_obj_as(StrMaxLength255, "aaaa")
-                    },
-                    type="file",
+                    size=10, checksums={"sha256": "aaaa"}, type="file"
                 )
             }
         )
@@ -275,11 +265,7 @@ class RelationCreateRequestTests(TestCase):
     def test_relation_type_raise_error(self) -> None:
         """Exception is raised if a non-valid relation type is set."""
         with self.assertRaises(pydantic.ValidationError):
-            RelationCreateRequest(
-                artifact=1,
-                target=2,
-                type="does-not-exist",  # type: ignore[arg-type]
-            )
+            RelationCreateRequest(artifact=1, target=2, type="does-not-exist")
 
 
 class RelationsResponseTests(TestCase):
@@ -370,7 +356,10 @@ class ModelToDictTests(TestCase):
         created_at = dt.datetime.now(tz=dt.timezone.utc)
 
         model = ModelToTest(id=obj_id, created_at=created_at)
-        expected = {"id": obj_id, "created_at": created_at.isoformat()}
+        expected = {
+            "id": obj_id,
+            "created_at": pydantic_core.to_jsonable_python(created_at),
+        }
 
         self.assertEqual(model_to_json_serializable_dict(model), expected)
 
@@ -453,7 +442,9 @@ class EnrollPayloadTest(TestCase):
         ):
             with (
                 self.subTest(nonce=nonce),
-                self.assertRaisesRegex(ValueError, "Nonce is malformed"),
+                self.assertRaisesRegex(
+                    ValueError, r"\bnonce\s+String should match pattern"
+                ),
             ):
                 EnrollPayload(
                     nonce=nonce,
@@ -513,7 +504,9 @@ class EnrollPayloadTest(TestCase):
         ):
             with (
                 self.subTest(challenge=challenge),
-                self.assertRaisesRegex(ValueError, "Challenge is malformed"),
+                self.assertRaisesRegex(
+                    ValueError, r"\bchallenge\s+String should match pattern"
+                ),
             ):
                 EnrollPayload(
                     nonce="12345678",
@@ -578,7 +571,9 @@ class EnrollConfirmPayloadTest(TestCase):
         ):
             with (
                 self.subTest(token=token),
-                self.assertRaisesRegex(ValueError, "Token is malformed"),
+                self.assertRaisesRegex(
+                    ValueError, r"\btoken\s+String should match pattern"
+                ),
             ):
                 EnrollConfirmPayload(outcome=EnrollOutcome.CONFIRM, token=token)
 

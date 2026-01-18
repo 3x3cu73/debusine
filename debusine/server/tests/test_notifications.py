@@ -17,11 +17,6 @@ from asgiref.sync import sync_to_async
 from django.core import mail
 from django.core.mail import EmailMessage
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
@@ -273,9 +268,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             on_failure=[
                 ActionSendNotification(
                     channel=channel_name,
-                    data=NotificationDataEmail(
-                        to=[pydantic.EmailStr("a@example.com")]
-                    ),
+                    data=NotificationDataEmail(to=["a@example.com"]),
                 )
             ]
         )

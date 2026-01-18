@@ -22,11 +22,6 @@ from typing import Any, Generic, Protocol, TypeVar, cast, overload
 from unittest import mock
 from unittest.mock import MagicMock
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
@@ -34,7 +29,6 @@ from debusine.client.models import (
     FileResponse,
     FilesResponseType,
     RelationType,
-    StrMaxLength255,
 )
 from debusine.tasks import BaseExternalTask, BaseTask, BaseTaskWithExecutor
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
@@ -413,23 +407,14 @@ class ExternalTaskHelperMixin(
                 "vendor": "debian",
                 "pkglist": {},
             },
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/download-42/"
-            ),
+            download_tar_gz_url="https://example.com/download-42/",
             files=FilesResponseType(
                 {
                     "system.tar.xz": FileResponse(
                         size=4001,
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            )
-                        },
+                        checksums={"sha256": "abc123"},
                         type="file",
-                        url=pydantic.parse_obj_as(
-                            pydantic.AnyUrl,
-                            "https://example.com/download-system.tar.xz",
-                        ),
+                        url="https://example.com/download-system.tar.xz",
                     ),
                 }
             ),
@@ -454,23 +439,14 @@ class ExternalTaskHelperMixin(
                 "boot_mechanism": "efi",
                 "pkglist": {},
             },
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/download-42/"
-            ),
+            download_tar_gz_url="https://example.com/download-42/",
             files=FilesResponseType(
                 {
                     "image.qcow2": FileResponse(
                         size=4001,
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            )
-                        },
+                        checksums={"sha256": "abc123"},
                         type="file",
-                        url=pydantic.parse_obj_as(
-                            pydantic.AnyUrl,
-                            "https://example.com/download-image.qcow2",
-                        ),
+                        url="https://example.com/download-image.qcow2",
                     ),
                 }
             ),
@@ -490,23 +466,14 @@ class ExternalTaskHelperMixin(
                 "type": "dpkg",
                 "dsc_fields": {},
             },
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/download-6/"
-            ),
+            download_tar_gz_url="https://example.com/download-6/",
             files=FilesResponseType(
                 {
                     "foo_1.0-1.dsc": FileResponse(
                         size=10,
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            )
-                        },
+                        checksums={"sha256": "abc123"},
                         type="file",
-                        url=pydantic.parse_obj_as(
-                            pydantic.AnyUrl,
-                            "https://example.com/foo_1.0-1.dsc",
-                        ),
+                        url="https://example.com/foo_1.0-1.dsc",
                     ),
                 }
             ),
@@ -527,23 +494,14 @@ class ExternalTaskHelperMixin(
                 "dsc_fields": {},
                 "dsc_control_files": [],
             },
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/download-7/"
-            ),
+            download_tar_gz_url="https://example.com/download-7/",
             files=FilesResponseType(
                 {
                     "foo_1.0-1_all.deb": FileResponse(
                         size=10,
-                        checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255, "abc123"
-                            )
-                        },
+                        checksums={"sha256": "abc123"},
                         type="file",
-                        url=pydantic.parse_obj_as(
-                            pydantic.AnyUrl,
-                            "https://example.com/foo_1.0-1_all.deb",
-                        ),
+                        url="https://example.com/foo_1.0-1_all.deb",
                     ),
                 }
             ),
@@ -575,23 +533,16 @@ class ExternalTaskHelperMixin(
                     "Files": [{"name": name} for name in names],
                 },
             },
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com/download-8/"
-            ),
+            download_tar_gz_url="https://example.com/download-8/",
             files=FilesResponseType(
                 {
                     name: FileResponse(
                         size=len(name),
                         checksums={
-                            "sha256": pydantic.parse_obj_as(
-                                StrMaxLength255,
-                                hashlib.sha256(name.encode()).hexdigest(),
-                            )
+                            "sha256": hashlib.sha256(name.encode()).hexdigest()
                         },
                         type="file",
-                        url=pydantic.parse_obj_as(
-                            pydantic.AnyUrl, f"https://example.com/{name}"
-                        ),
+                        url=f"https://example.com/{name}",
                     )
                     for name in [
                         f"{source_package_name}_1.0-1_{architecture}.changes",

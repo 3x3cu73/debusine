@@ -395,7 +395,7 @@ class CliCreateArtifactTests(BaseCliTests):
             stderr,
             data_from_stdin=True,
         )
-        self.assertEqual(artifact_request.data, data)
+        self.assertEqual(artifact_request.data.model_dump(), data)
 
     def test_create_artifact_invalid_data_file_type(self) -> None:
         """Cli try to create an artifact, data file does not contain a dict."""
@@ -848,7 +848,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             "deb_fields": expected_deb_fields,
             "deb_control_files": ["control"],
         }
-        self.assertEqual(artifact.data, expected)
+        self.assertEqual(artifact.data.model_dump(), expected)
         self.assertEqual(set(artifact.files), {f"pkg_{version}_all.deb"})
 
     def assertUpload(
@@ -1187,7 +1187,7 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         self, *args: RelationResponse
     ) -> RelationsResponse:
         """Return a RelationsResponse containing args."""
-        return RelationsResponse(__root__=args)
+        return RelationsResponse(args)
 
     def test_show_artifact_relations(self) -> None:
         """Test show-artifact-relations shows all relations."""
@@ -1221,9 +1221,9 @@ class CliShowArtifactRelationsTests(BaseCliTests):
 
         self.assertEqual(stderr, "")
 
-        output = RelationsResponse(__root__=yaml.safe_load(stdout))
+        output = RelationsResponse(yaml.safe_load(stdout))
         expected = RelationsResponse(
-            __root__=[
+            [
                 RelationResponse(
                     artifact=11,
                     target=15,
@@ -1273,9 +1273,9 @@ class CliShowArtifactRelationsTests(BaseCliTests):
 
         self.assertEqual(stderr, "")
 
-        output = RelationsResponse(__root__=yaml.safe_load(stdout))
+        output = RelationsResponse(yaml.safe_load(stdout))
         expected = RelationsResponse(
-            __root__=[
+            [
                 RelationResponse(
                     artifact=8,
                     target=11,

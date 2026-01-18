@@ -358,9 +358,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 }
             )
             sign = signs.get(
-                task_data__unsigned=unsigned.dict(exclude_unset=True)[
-                    "__root__"
-                ]
+                task_data__unsigned=unsigned.model_dump(exclude_unset=True)
             )
             self.assertEqual(
                 {
@@ -409,7 +407,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 }
             )
             assemble_signed_source = assemble_signed_sources.get(
-                task_data__signed=signed.dict(exclude_unset=True)["__root__"]
+                task_data__signed=signed.model_dump(exclude_unset=True)
             )
 
             self.assertEqual(
