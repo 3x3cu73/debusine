@@ -319,13 +319,6 @@ class PackageBuildLogTests(TestCase):
     def setUp(self) -> None:
         """Set up for the tests."""
         super().setUp()
-        self.file = FileRequest(
-            size=10,
-            checksums={
-                "sha256": pydantic.parse_obj_as(StrMaxLength255, "hash")
-            },
-            type="file",
-        )
 
         self.directory = self.create_temporary_directory()
 
@@ -375,7 +368,7 @@ class PackageBuildLogTests(TestCase):
 
     def test_validate_files_number_success(self) -> None:
         """files_number_must_be_one() return files."""
-        files = {"log.build": self.file}
+        files = {"log.build": self.build_file}
 
         self.assertEqual(
             PackageBuildLog.validate_files_length_is_one(files),
@@ -384,7 +377,7 @@ class PackageBuildLogTests(TestCase):
 
     def test_validate_file_ends_with_build(self) -> None:
         """File ends with .build: files_must_end_in_build return files."""
-        files = {"log.build": self.file}
+        files = {"log.build": self.build_file}
 
         self.assertEqual(PackageBuildLog.file_must_end_in_build(files), files)
 
@@ -648,14 +641,14 @@ class BinaryPackageTests(TestCase):
         """files_must_end_in_deb_or_udeb() returns the files."""
         for name in ("hello_2.10-2_amd64.deb", "hello_2.10-2_amd64.udeb"):
             self.assertEqual(
-                BinaryPackage.files_must_end_in_deb_or_udeb({name: None}),
-                {name: None},
+                BinaryPackage.files_must_end_in_deb_or_udeb({name: Path(name)}),
+                {name: Path(name)},
             )
 
     def test_files_must_end_in_deb_raise_value_error(self) -> None:
         """files_must_end_in_deb_or_udeb() raises ValueError."""
         filename = "README.txt"
-        files = {filename: None}
+        files = {filename: Path(filename)}
         with self.assertRaisesRegex(
             ValueError,
             rf"^Valid file suffixes: \['.deb', '.udeb'\]. "
@@ -665,7 +658,7 @@ class BinaryPackageTests(TestCase):
 
     def test_files_exactly_one(self) -> None:
         """files_exactly_one() returns the files."""
-        files = {"hello.deb": None}
+        files = {"hello.deb": Path("hello.deb")}
 
         self.assertEqual(BinaryPackage.files_exactly_one(files), files)
 
@@ -678,7 +671,10 @@ class BinaryPackageTests(TestCase):
         """files_exactly_one() raises ValueError: too many files."""
         with self.assertRaisesRegex(ValueError, "Must have exactly one file"):
             BinaryPackage.files_exactly_one(
-                {"hello.deb": None, "hello2.deb": None}
+                {
+                    "hello.deb": Path("hello.deb"),
+                    "hello2.deb": Path("hello2.deb"),
+                }
             )
 
     def test_json_serializable(self) -> None:
@@ -740,8 +736,8 @@ class BinaryPackagesTests(TestCase):
     def test_files_must_end_in_deb_or_udeb(self) -> None:
         """files_must_end_in_deb_or_udeb() return the files."""
         files = {
-            "hello_2.10-2_amd64.deb": None,
-            "hello_2.10-2_amd64.udeb": None,
+            name: Path(name)
+            for name in ("hello_2.10-2_amd64.deb", "hello_2.10-2_amd64.udeb")
         }
         self.assertEqual(
             BinaryPackages.files_must_end_in_deb_or_udeb(files),
@@ -751,7 +747,7 @@ class BinaryPackagesTests(TestCase):
     def test_files_must_end_in_deb_raise_value_error(self) -> None:
         """files_must_end_in_deb_or_udeb() raise ValueError."""
         filename = "README.txt"
-        files = {filename: None}
+        files = {filename: Path(filename)}
         with self.assertRaisesRegex(
             ValueError,
             rf"^Valid file suffixes: \['.deb', '.udeb'\]. "
@@ -761,7 +757,7 @@ class BinaryPackagesTests(TestCase):
 
     def test_files_more_than_zero(self) -> None:
         """files_more_than_zero() return the files."""
-        files = {"hello.deb": None, "hello2.deb": None}
+        files = {name: Path(name) for name in ("hello.deb", "hello2.deb")}
 
         self.assertEqual(BinaryPackages.files_more_than_zero(files), files)
 
@@ -1036,7 +1032,7 @@ class LintianTests(TestCase):
 
     def test_validate_required_files_valid(self) -> None:
         """Test validate_required_files: is valid. return files."""
-        files = {"analysis.json": "", "lintian.txt": ""}
+        files = {name: Path(name) for name in ("analysis.json", "lintian.txt")}
 
         self.assertEqual(LintianArtifact._validate_required_files(files), files)
 
@@ -1047,7 +1043,9 @@ class LintianTests(TestCase):
         msg = r"^Files required: \['analysis.json', 'lintian.txt'\]$"
 
         with self.assertRaisesRegex(ValueError, msg):
-            LintianArtifact._validate_required_files({"summary.json": ""})
+            LintianArtifact._validate_required_files(
+                {"summary.json": Path("summary.json")}
+            )
 
     def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
