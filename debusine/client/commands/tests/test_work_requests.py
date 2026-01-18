@@ -249,7 +249,7 @@ class WorkRequestModelCommandTests(BaseCliTests):
         )
         self.assertEqual(
             rows[6],
-            ("Duration:", command._format_int(wr.duration)),
+            ("Duration:", command._format_float(wr.duration)),
         )
         self.assertEqual(rows[7], ("Status:", f"{wr.status} {wr.result}"))
         self.assertEqual(

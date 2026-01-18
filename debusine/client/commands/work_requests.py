@@ -94,6 +94,9 @@ class WorkRequestModelCommand(
             return None
         return str(value)
 
+    def _format_float(self, value: float) -> str | None:
+        return f"{value:.2f}"
+
     @override
     def _show_rich(self, instance: WorkRequestResponse) -> None:
         url = self._url(instance)
@@ -114,7 +117,7 @@ class WorkRequestModelCommand(
                 "Completed at:", self._format_timestamp(instance.completed_at)
             )
         if instance.duration is not None:
-            table.add_row("Duration:", self._format_int(instance.duration))
+            table.add_row("Duration:", self._format_float(instance.duration))
         if instance.result == WorkRequestResults.NONE:
             table.add_row("Status:", instance.status)
         else:

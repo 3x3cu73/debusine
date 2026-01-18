@@ -96,7 +96,7 @@ class WorkRequestResponse(ServerObject):
     created_at: dt.datetime
     started_at: dt.datetime | None = None
     completed_at: dt.datetime | None = None
-    duration: int | None = None
+    duration: float | None = None
     status: str
     result: str
     worker: int | None = None
