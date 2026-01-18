@@ -57,20 +57,20 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"debsign": True})
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         metadata = task.analyze_worker()
         self.assertEqual(metadata["signing:debsign:available"], True)
 
     def test_analyze_worker_debsign_not_available(self) -> None:
         """analyze_worker() handles debsign not being available."""
         self.mock_is_command_available({"debsign": False})
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         metadata = task.analyze_worker()
         self.assertEqual(metadata["signing:debsign:available"], False)
 
     def test_can_run_on(self) -> None:
         """can_run_on returns True if debsign is available."""
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertTrue(
             task.can_run_on(
                 {
@@ -83,7 +83,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertFalse(
             task.can_run_on(
                 {
@@ -96,7 +96,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_can_run_on_missing_tool(self) -> None:
         """can_run_on returns False if debsign is not available."""
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertFalse(
             task.can_run_on(
                 {
@@ -565,5 +565,5 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
 
     def test_label(self) -> None:
         """Test get_label."""
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertEqual(task.get_label(), "sign upload")
