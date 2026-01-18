@@ -974,7 +974,7 @@ class DebusineTests(TestCase):
 
         self.assertEqual(
             self.debusine.relation_list(artifact_id=1),
-            RelationsResponse.parse_obj([relation_response]),
+            RelationsResponse([relation_response]),
         )
 
         responses.assert_call_count(url, 1)
@@ -990,7 +990,7 @@ class DebusineTests(TestCase):
 
         self.assertEqual(
             self.debusine.relation_list(target_id=2),
-            RelationsResponse.parse_obj([relation_response]),
+            RelationsResponse([relation_response]),
         )
 
         responses.assert_call_count(url, 1)
@@ -1406,7 +1406,7 @@ class DebusineTests(TestCase):
             public_key=base64.b64encode(b"PUBLIC KEY").decode(),
             description="Description",
         )
-        assets_response = AssetsResponse.parse_obj(
+        assets_response = AssetsResponse(
             [
                 AssetResponse(
                     id=99,
@@ -1414,7 +1414,7 @@ class DebusineTests(TestCase):
                     workspace="workspace",
                     data=asset_data.dict(),
                     work_request=12,
-                ).dict()
+                )
             ]
         )
         assets_response_json = [
@@ -1565,7 +1565,7 @@ class DebusineTests(TestCase):
 
         self.assertEqual(
             response,
-            LookupMultipleResponse.parse_obj(
+            LookupMultipleResponse(
                 [
                     LookupSingleResponse(
                         result_type=LookupResultType.ARTIFACT,

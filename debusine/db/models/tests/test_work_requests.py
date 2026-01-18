@@ -4545,8 +4545,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.playground.advance_work_request(wr, mark_pending=True)
         self.playground.create_collection("test", CollectionCategory.TEST)
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {"lookup": lookup, "collection_item_id": None}
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=None
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4564,8 +4564,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             "test", CollectionCategory.TEST
         )
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {"lookup": lookup, "collection_item_id": None}
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=None
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4595,8 +4595,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         wr = workflow.create_child_worker(task_name="noop")
         self.playground.advance_work_request(wr, mark_pending=True)
         self.playground.create_collection("test", CollectionCategory.TEST)
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {"lookup": "", "collection_item_id": None}
+        action = ActionSkipIfLookupResultChanged(
+            lookup="", collection_item_id=None
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4629,12 +4629,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             created_by_user=self.playground.get_default_user(),
         )
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {
-                "lookup": lookup,
-                "collection_item_id": item_1.id,
-                "promise_name": "expected",
-            }
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=item_1.id, promise_name="expected"
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4683,12 +4679,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
         item_1 = self.playground.create_bare_data_item(collection, "foo")
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {
-                "lookup": lookup,
-                "collection_item_id": item_1.id,
-                "promise_name": "expected",
-            }
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=item_1.id, promise_name="expected"
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4782,19 +4774,17 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             work_request=wr,
         )
 
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {
-                    "category": ArtifactCategory.TEST,
-                    "data__deb_fields__Package__startswith": "actiontest",
-                },
-                "collection": "internal@collections",
-                "name_template": "{name}_{type}",
-                "variables": {
-                    "$name": "deb_fields.Package",
-                    "$type": "type",
-                },
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={
+                "category": ArtifactCategory.TEST,
+                "data__deb_fields__Package__startswith": "actiontest",
+            },
+            collection="internal@collections",
+            name_template="{name}_{type}",
+            variables={
+                "$name": "deb_fields.Package",
+                "$type": "type",
+            },
         )
         wr.event_reactions = EventReactions(
             on_success=[action],
@@ -4831,14 +4821,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             data={"architecture": "amd64"},
             work_request=wr,
         )
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {
-                    "category": ArtifactCategory.SYSTEM_TARBALL
-                },
-                "collection": "debian@debian:environments",
-                "variables": {"codename": "bookworm", "variant": "buildd"},
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": ArtifactCategory.SYSTEM_TARBALL},
+            collection="debian@debian:environments",
+            variables={"codename": "bookworm", "variant": "buildd"},
         )
         wr.event_reactions = EventReactions(on_success=[action])
 
@@ -4910,11 +4896,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     ) -> None:
         """A failure to filter artifacts is an error."""
         wr = self.playground.create_workflow(task_name="noop")
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {"xxx": "yyy"},
-                "collection": "internal@collections",
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"xxx": "yyy"},
+            collection="internal@collections",
         )
         wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
@@ -4930,13 +4914,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.playground.create_artifact(
             category=ArtifactCategory.TEST, work_request=wr
         )
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {"category": ArtifactCategory.TEST},
-                "collection": "internal@collections",
-                "name_template": "{name}",
-                "variables": {"$name": "zzz"},
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": ArtifactCategory.TEST},
+            collection="internal@collections",
+            name_template="{name}",
+            variables={"$name": "zzz"},
         )
         wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
@@ -4957,13 +4939,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=different_workspace,
         )
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "collection": (
-                    "test_differentworkspace@debusine:workflow-internal"
-                ),
-                "artifact_filters": {"category": ArtifactCategory.TEST},
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            collection="test_differentworkspace@debusine:workflow-internal",
+            artifact_filters={"category": ArtifactCategory.TEST},
         )
         wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
@@ -4988,13 +4966,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             workflow.internal_collection
         )
 
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": "internal@collections",
-                "category": BareDataCategory.TEST,
-                "name_template": "{package}_{version}",
-                "data": {"package": "hello", "version": "1.0-1"},
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="internal@collections",
+            category=BareDataCategory.TEST,
+            name_template="{package}_{version}",
+            data={"package": "hello", "version": "1.0-1"},
         )
         workflow.create_child_worker(
             "noop", event_reactions=EventReactions(on_creation=[action])
@@ -5011,13 +4987,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             workflow.internal_collection
         )
 
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": "internal@collections",
-                "category": BareDataCategory.TEST,
-                "name_template": "{package}_{version}",
-                "data": {"package": "hello", "version": "1.0-1"},
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="internal@collections",
+            category=BareDataCategory.TEST,
+            name_template="{package}_{version}",
+            data={"package": "hello", "version": "1.0-1"},
         )
         wr = workflow.create_child_worker(
             "noop", event_reactions=EventReactions(on_unblock=[action])
@@ -5066,12 +5040,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Without name_template, name=None is passed."""
         workflow = self.playground.create_workflow(task_name="noop")
 
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": "internal@collections",
-                "category": BareDataCategory.TEST,
-                "data": {"package": "hello", "version": "1.0-1"},
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="internal@collections",
+            category=BareDataCategory.TEST,
+            data={"package": "hello", "version": "1.0-1"},
         )
         # We don't currently have a collection that accepts creating bare
         # data items without a name, but that's OK because the log message
@@ -5098,13 +5070,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=different_workspace,
         )
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": (
-                    "test_differentworkspace@debusine:workflow-internal"
-                ),
-                "category": BareDataCategory.TEST,
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="test_differentworkspace@debusine:workflow-internal",
+            category=BareDataCategory.TEST,
         )
         with self.assertLogsContains(
             "'test_differentworkspace@debusine:workflow-internal' does not "

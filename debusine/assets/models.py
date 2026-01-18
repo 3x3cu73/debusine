@@ -86,7 +86,7 @@ def asset_data_model(
                 f"{modelcategory.discriminator}={discriminator_value}."
             )
         model = modelcategory.models[discriminator_value]
-    return model.parse_obj(data)
+    return model(**data)
 
 
 def asset_categories() -> list[AssetCategory]:

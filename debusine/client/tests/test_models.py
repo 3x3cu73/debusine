@@ -59,9 +59,7 @@ class LinkTests(TestCase):
                 self.assertEqual(link.can_be_str(), expected)
 
     def test_extra_arguments(self) -> None:
-        link = Link.parse_obj(
-            {"href": "foo", "rel": "bar", "title": "Baz", "type": "wibble"}
-        )
+        link = Link(href="foo", rel="bar", title="Baz", type="wibble")
         self.assertEqual(link.href, "foo")
         self.assertEqual(link.type, "wibble")
         self.assertFalse(hasattr(link, "rel"))
@@ -73,8 +71,7 @@ class ServerObjectTests(TestCase):
     def test_extra_json_fields(self) -> None:
         # Ensure client models ignore extra fields in serialized data, so that
         # new ones can be added without breaking old clients
-        serialized = {"extra": 1}
-        o = ServerObject.parse_obj(serialized)
+        o = ServerObject(extra=1)
         self.assertEqual(o.links, {})
         self.assertFalse(hasattr(o, "extra"))
 
@@ -271,7 +268,7 @@ class RelationsResponseTests(TestCase):
 
     def test_iter(self) -> None:
         """`__iter__` iterates over individual relation responses."""
-        response = RelationsResponse.parse_obj(
+        response = RelationsResponse.model_validate(
             [
                 {"id": i, "artifact": i + 1, "target": i, "type": "extends"}
                 for i in (1, 2)
@@ -295,7 +292,7 @@ class LookupMultipleResponseTests(TestCase):
     def test_iter(self) -> None:
         """`__iter__` iterates over individual lookup results."""
         response: LookupMultipleResponse[LookupSingleResponseArtifact] = (
-            LookupMultipleResponse.parse_obj(
+            LookupMultipleResponse.model_validate(
                 [
                     {"result_type": "a", "artifact": artifact}
                     for artifact in (1, 2)
@@ -355,7 +352,7 @@ class AssetResponseTest(TestCase):
             },
             "work_request": 5,
         }
-        AssetResponse.parse_obj(body)
+        AssetResponse(**body)
 
     def test_parse_no_category(self) -> None:
         """Test parsing an asset without a category."""
@@ -367,7 +364,7 @@ class AssetResponseTest(TestCase):
             "work_request": 5,
         }
         with self.assertRaisesRegex(pydantic.ValidationError, r".*category.*"):
-            AssetResponse.parse_obj(body)
+            AssetResponse(**body)
 
 
 class AssetsResponsesTest(TestCase):
@@ -375,7 +372,7 @@ class AssetsResponsesTest(TestCase):
 
     def test_iter(self) -> None:
         """Test that AssetsResponses are iterable."""
-        responses = AssetsResponse.parse_obj(
+        responses = AssetsResponse(
             [
                 AssetResponse(
                     id=99,
@@ -387,7 +384,7 @@ class AssetsResponsesTest(TestCase):
                         public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                         description="Description",
                     ).dict(),
-                ).dict()
+                )
             ]
         )
         self.assertEqual(len(list(responses)), 1)

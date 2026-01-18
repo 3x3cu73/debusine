@@ -168,7 +168,7 @@ class CliListAssetTests(BaseCliTests):
                 description="A Description",
             ).dict(),
             work_request=12,
-        ).dict()
+        )
         cli = self.create_cli(["asset", "list", *args])
 
         if simulate_failure:
@@ -179,9 +179,7 @@ class CliListAssetTests(BaseCliTests):
             mocked_asset_list.side_effect = DebusineError(**error_details)
             exception = self.assertShowsError(cli.execute)
         else:
-            mocked_asset_list.return_value = AssetsResponse.parse_obj(
-                [asset_response]
-            )
+            mocked_asset_list.return_value = AssetsResponse([asset_response])
             stderr, stdout = self.capture_output(cli.execute)
 
         mocked_asset_list.assert_has_calls([expected_call])
@@ -191,7 +189,7 @@ class CliListAssetTests(BaseCliTests):
             self.assertDebusineError(exception, error_details)
         else:
             expected_data: list[dict[str, Any]] | dict[str, Any] = [
-                asset_response
+                asset_response.model_dump()
             ]
             expected = yaml.safe_dump(
                 expected_data, sort_keys=False, width=math.inf

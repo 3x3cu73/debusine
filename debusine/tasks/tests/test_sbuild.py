@@ -1514,7 +1514,7 @@ broken-packages: 4
                         source=dsc["Source"],
                         version=dsc["Version"],
                         architecture=self.task._host_architecture,
-                        bd_uninstallable=DoseDistCheck.parse_obj(
+                        bd_uninstallable=DoseDistCheck.model_validate(
                             {
                                 "output-version": "1.2",
                                 "native-architecture": "amd64",
@@ -1600,7 +1600,7 @@ broken-packages: 1
         )
         self.assertEqual(
             self.task._extract_dose3_explanation(log_file),
-            DoseDistCheck.parse_obj(
+            DoseDistCheck.model_validate(
                 {
                     'output-version': '1.2',
                     'native-architecture': 'amd64',
@@ -1693,7 +1693,7 @@ broken-packages: 1
 
         self.assertEqual(
             self.task._extract_dose3_explanation(log_file),
-            DoseDistCheck.parse_obj(
+            DoseDistCheck.model_validate(
                 {
                     'output-version': '1.2',
                     'native-architecture': 'amd64',
@@ -1775,7 +1775,7 @@ broken-packages: 4
         )
         self.assertEqual(
             self.task._extract_dose3_explanation(log_file),
-            DoseDistCheck.parse_obj(
+            DoseDistCheck.model_validate(
                 {
                     'output-version': '1.2',
                     'report': [
@@ -2462,24 +2462,22 @@ broken-packages: 4
                 BinaryPackage(
                     category=BinaryPackage._category,
                     files={package_file.name: package_file},
-                    data=DebianBinaryPackage.parse_obj(
-                        {
-                            "srcpkg_name": dsc_data["Source"],
-                            "srcpkg_version": dsc_data["Version"],
-                            "deb_fields": {
-                                "Package": "package",
-                                "Version": "1.0",
-                                "Architecture": "amd64",
-                                "Maintainer": "Example Maintainer"
-                                " <example@example.org>",
-                                "Description": "Example description",
-                                "Source": (
-                                    f"{dsc_data['Source']} "
-                                    f"({dsc_data['Version']})"
-                                ),
-                            },
-                            "deb_control_files": ["control"],
-                        }
+                    data=DebianBinaryPackage(
+                        srcpkg_name=dsc_data["Source"],
+                        srcpkg_version=dsc_data["Version"],
+                        deb_fields={
+                            "Package": "package",
+                            "Version": "1.0",
+                            "Architecture": "amd64",
+                            "Maintainer": (
+                                "Example Maintainer <example@example.org>"
+                            ),
+                            "Description": "Example description",
+                            "Source": (
+                                f"{dsc_data['Source']} ({dsc_data['Version']})"
+                            ),
+                        },
+                        deb_control_files=["control"],
                     ),
                 ),
             ],
