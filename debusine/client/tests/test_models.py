@@ -15,7 +15,6 @@ import secrets
 from typing import Any, NotRequired, TypedDict
 
 import pydantic
-import pydantic_core
 
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.models import (
@@ -40,7 +39,6 @@ from debusine.client.models import (
     StrictBaseModel,
     WorkspaceInheritanceChain,
     WorkspaceInheritanceChainElement,
-    model_to_json_serializable_dict,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -338,30 +336,6 @@ class StrictBaseModelTests(TestCase):
         """Raise ValidationError: try to initialize a non-existing field."""
         with self.assertRaises(pydantic.ValidationError):
             StrictBaseClass(does_not_exist=20)  # type: ignore[call-arg]
-
-
-class ModelToTest(pydantic.BaseModel):
-    """Simple model to be used in a test."""
-
-    id: int
-    created_at: dt.datetime
-
-
-class ModelToDictTests(TestCase):
-    """Tests for model_to_json_serializable_dict function."""
-
-    def test_model_to_json_serializable_dict(self) -> None:
-        """model_to_json_serializable_dict return datetime as str."""
-        obj_id = 4
-        created_at = dt.datetime.now(tz=dt.timezone.utc)
-
-        model = ModelToTest(id=obj_id, created_at=created_at)
-        expected = {
-            "id": obj_id,
-            "created_at": pydantic_core.to_jsonable_python(created_at),
-        }
-
-        self.assertEqual(model_to_json_serializable_dict(model), expected)
 
 
 class AssetResponseTest(TestCase):

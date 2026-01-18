@@ -37,7 +37,6 @@ from debusine.client.models import (
     RelationType,
     RelationsResponse,
     RemoteArtifact,
-    model_to_json_serializable_dict,
 )
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -1159,8 +1158,8 @@ class CliShowArtifactTests(BaseCliTests):
         _, expected_output = self.capture_output(
             DebusineCommand._print_yaml,
             [
-                model_to_json_serializable_dict(
-                    debusine.return_value.artifact_get.return_value
+                debusine.return_value.artifact_get.return_value.model_dump(
+                    mode="json"
                 )
             ],
         )

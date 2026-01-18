@@ -21,7 +21,6 @@ from django.utils import timezone
 from rest_framework import status
 
 from debusine.artifacts.models import RuntimeStatistics
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.models.work_requests import MAX_AUTOMATIC_RETRIES
 from debusine.server.views.rest import IsWorkerAuthenticated
@@ -595,8 +594,8 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
 
         data: dict[str, Any] = {"result": result}
         if output_data is not None:
-            data["output_data"] = model_to_json_serializable_dict(
-                output_data, exclude_unset=True
+            data["output_data"] = output_data.model_dump(
+                mode="json", exclude_unset=True
             )
         response = self.client.put(
             reverse(

@@ -71,7 +71,6 @@ from debusine.client.models import (
     WorkRequestRequest,
     WorkspaceInheritanceChain,
     WorkspaceInheritanceChainElement,
-    model_to_json_serializable_dict,
 )
 from debusine.client.task_configuration import (
     InvalidRepository,
@@ -335,7 +334,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.GET,
             f'{self.debusine.api_url}/work-request/',
-            json=model_to_json_serializable_dict(listing_response),
+            json=listing_response.model_dump(mode="json"),
         )
 
         self.assertEqual(list(self.debusine.work_request_iter()), work_requests)
@@ -350,7 +349,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.GET,
             f'{self.debusine.api_url}/work-request/{work_request_id}/',
-            json=model_to_json_serializable_dict(work_request_response),
+            json=work_request_response.model_dump(mode="json"),
         )
 
         self.assertEqual(
@@ -370,7 +369,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.PATCH,
             f"{self.debusine.api_url}/work-request/{work_request_id}/",
-            json=model_to_json_serializable_dict(work_request_response),
+            json=work_request_response.model_dump(mode="json"),
         )
 
         self.assertEqual(
@@ -392,7 +391,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f"{self.debusine.api_url}/work-request/{work_request_id}/retry/",
-            json=model_to_json_serializable_dict(work_request_response),
+            json=work_request_response.model_dump(mode="json"),
         )
 
         self.assertEqual(
@@ -410,7 +409,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f"{self.debusine.api_url}/work-request/{work_request_id}/abort/",
-            json=model_to_json_serializable_dict(work_request_response),
+            json=work_request_response.model_dump(mode="json"),
         )
 
         self.assertEqual(
@@ -443,9 +442,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f'{self.debusine.api_url}/work-request/',
-            json=model_to_json_serializable_dict(
-                expected_work_request_response
-            ),
+            json=expected_work_request_response.model_dump(mode="json"),
         )
 
         work_request_fields: dict[str, Any] = {
@@ -546,7 +543,7 @@ class DebusineTests(TestCase):
             responses.GET,
             f'{self.debusine.api_url}/work-request/{work_request_id}/'
             f'external-debsign/',
-            json=model_to_json_serializable_dict(work_request_response),
+            json=work_request_response.model_dump(mode="json"),
         )
 
         self.assertEqual(
@@ -572,7 +569,7 @@ class DebusineTests(TestCase):
             responses.POST,
             f'{self.debusine.api_url}/work-request/{work_request_id}/'
             f'external-debsign/',
-            json=model_to_json_serializable_dict(work_request_response),
+            json=work_request_response.model_dump(mode="json"),
         )
 
         self.assertEqual(
@@ -605,7 +602,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f"{self.debusine.api_url}/workflow/",
-            json=model_to_json_serializable_dict(expected_workflow_response),
+            json=expected_workflow_response.model_dump(mode="json"),
             status=requests.codes.created,
         )
 
@@ -678,7 +675,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.GET,
             f"{self.api_url}/1.0/artifact/{get_artifact_response.id}/",
-            json=model_to_json_serializable_dict(get_artifact_response),
+            json=get_artifact_response.model_dump(mode="json"),
         )
 
         artifact = self.debusine.artifact_get(artifact_id)
@@ -722,7 +719,7 @@ class DebusineTests(TestCase):
                 f"{self.api_url}/1.0/artifact/{workspace}/"
                 f"{get_artifact_response.id}/"
             ),
-            json=model_to_json_serializable_dict(get_artifact_response),
+            json=get_artifact_response.model_dump(mode="json"),
         )
 
         artifact = self.debusine.artifact_get(artifact_id, workspace=workspace)
@@ -762,7 +759,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f"{self.api_url}/1.0/artifact/",
-            json=model_to_json_serializable_dict(artifact_response),
+            json=artifact_response.model_dump(mode="json"),
             status=requests.codes.created,
         )
 
@@ -1864,9 +1861,7 @@ class DebusineTests(TestCase):
         )
         listing_response = create_listing_response(data)
         responses.add(
-            responses.GET,
-            url,
-            json=model_to_json_serializable_dict(listing_response),
+            responses.GET, url, json=listing_response.model_dump(mode="json")
         )
         res = list(self.debusine.collection_iter("System"))
         self.assertEqual(res, [data])

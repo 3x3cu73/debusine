@@ -15,10 +15,7 @@ from typing import Any
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
 
-from debusine.client.models import (
-    OnWorkRequestCompleted,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import OnWorkRequestCompleted
 
 
 @dataclass
@@ -60,13 +57,11 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 await ws.send_json(
                     {
                         "text": "work_request_completed",
-                        **model_to_json_serializable_dict(
-                            OnWorkRequestCompleted(
-                                work_request_id=self.WORK_REQUEST_ID + loop,
-                                result=self.WORK_REQUEST_RESULT,
-                                completed_at=self.COMPLETED_AT,
-                            )
-                        ),
+                        **OnWorkRequestCompleted(
+                            work_request_id=self.WORK_REQUEST_ID + loop,
+                            result=self.WORK_REQUEST_RESULT,
+                            completed_at=self.COMPLETED_AT,
+                        ).model_dump(mode="json"),
                     }
                 )
 

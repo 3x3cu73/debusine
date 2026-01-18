@@ -37,7 +37,6 @@ from debusine.client.models import (
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
-    model_to_json_serializable_dict,
 )
 
 
@@ -202,7 +201,7 @@ class Show(DebusineCommand, group="work-request"):
             with self._api_call_or_fail():
                 artifact_information = self.debusine.artifact_get(artifact_id)
             artifacts_information.append(
-                model_to_json_serializable_dict(artifact_information)
+                artifact_information.model_dump(mode="json")
             )
 
         result = work_request.dict()

@@ -21,10 +21,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.client.models import (
-    LookupChildType,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -150,17 +147,14 @@ class CopyCollectionItemsTests(TestCase):
             }
         )
         task = CopyCollectionItems(
-            task_data=model_to_json_serializable_dict(
-                CopyCollectionItemsData(
-                    copies=[
-                        CopyCollectionItemsCopies(
-                            source_items=source_items,
-                            target_collection=self.target_build_logs.id,
-                        )
-                    ]
-                ),
-                exclude_unset=True,
-            )
+            task_data=CopyCollectionItemsData(
+                copies=[
+                    CopyCollectionItemsCopies(
+                        source_items=source_items,
+                        target_collection=self.target_build_logs.id,
+                    )
+                ]
+            ).model_dump(mode="json", exclude_unset=True)
         )
         self.addCleanup(cleanup_task, task)
         results = lookup_multiple(

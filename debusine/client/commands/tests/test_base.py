@@ -32,10 +32,7 @@ from debusine.client.commands.base import (
 )
 from debusine.client.commands.tests.base import BaseCliTests
 from debusine.client.exceptions import DebusineError, NotFoundError
-from debusine.client.models import (
-    StrictBaseModel,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import StrictBaseModel
 
 
 class CommandTests(BaseCliTests):
@@ -640,7 +637,7 @@ class ModelCommandTests(BaseCliTests):
             partial(command._list_yaml, [sample])
         )
         self.assertEqual(
-            yaml.safe_load(stdout), [model_to_json_serializable_dict(sample)]
+            yaml.safe_load(stdout), [sample.model_dump(mode="json")]
         )
         self.assertEqual(stderr, "")
         self.assertEqual(stdout.splitlines()[0], "- {}")
@@ -653,7 +650,7 @@ class ModelCommandTests(BaseCliTests):
             partial(command._list_yaml, [sample])
         )
         self.assertEqual(
-            yaml.safe_load(stdout), [model_to_json_serializable_dict(sample)]
+            yaml.safe_load(stdout), [sample.model_dump(mode="json")]
         )
         self.assertEqual(stderr, "")
         self.assertEqual(stdout.splitlines()[0], "---")
@@ -696,9 +693,7 @@ class ModelCommandTests(BaseCliTests):
         stderr, stdout = self.capture_output(
             partial(command._show_yaml, sample)
         )
-        self.assertEqual(
-            yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
-        )
+        self.assertEqual(yaml.safe_load(stdout), sample.model_dump(mode="json"))
         self.assertNotEqual(stdout.splitlines()[0], "---")
         self.assertEqual(stderr, "")
 
@@ -709,9 +704,7 @@ class ModelCommandTests(BaseCliTests):
         stderr, stdout = self.capture_output(
             partial(command._show_yaml, sample)
         )
-        self.assertEqual(
-            yaml.safe_load(stdout), model_to_json_serializable_dict(sample)
-        )
+        self.assertEqual(yaml.safe_load(stdout), sample.model_dump(mode="json"))
         self.assertEqual(stdout.splitlines()[0], "---")
         self.assertEqual(stderr, "")
 

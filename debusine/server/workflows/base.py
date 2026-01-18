@@ -25,11 +25,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
-from debusine.client.models import (
-    LookupChildType,
-    RuntimeParameter,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import LookupChildType, RuntimeParameter
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -166,10 +162,8 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """Ensure that this workflow's dynamic task data has been computed."""
         if self.work_request.dynamic_task_data is None:
             dynamic_task_data = self.compute_dynamic_data(task_database)
-            self.work_request.dynamic_task_data = (
-                model_to_json_serializable_dict(
-                    dynamic_task_data, exclude_unset=True
-                )
+            self.work_request.dynamic_task_data = dynamic_task_data.model_dump(
+                mode="json", exclude_unset=True
             )
             self.work_request.save()
             self.dynamic_data = self.dynamic_task_data_type(
@@ -428,8 +422,8 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         if task_data_filter is None:
             task_data_filter = Q(
-                task_data=model_to_json_serializable_dict(
-                    task_data or BaseTaskData(), exclude_unset=True
+                task_data=(task_data or BaseTaskData()).model_dump(
+                    mode="json", exclude_unset=True
                 )
             )
         try:

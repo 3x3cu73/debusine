@@ -24,7 +24,6 @@ from debusine.artifacts.models import (
     BaseArtifactDataModel,
     CollectionCategory,
 )
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -150,7 +149,7 @@ class CollectionManagerInterface(ABC):
                 f'not supported by the collection'
             )
         if isinstance(data, BaseArtifactDataModel):
-            data = model_to_json_serializable_dict(data, exclude_unset=True)
+            data = data.model_dump(mode="json", exclude_unset=True)
 
         return self.do_add_bare_data(
             category,
