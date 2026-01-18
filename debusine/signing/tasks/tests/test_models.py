@@ -24,7 +24,7 @@ class SignDataTests(TestCase):
         """``purpose=KeyPurpose.UEFI`` is accepted."""
         data = SignData(
             purpose=KeyPurpose.UEFI,
-            unsigned=LookupMultiple.parse_obj([1]),
+            unsigned=LookupMultiple((1,)),
             key="ABC123",
         )
         self.assertEqual(data.dict()["purpose"], KeyPurpose.UEFI)
@@ -33,7 +33,7 @@ class SignDataTests(TestCase):
         """``purpose=KeyPurpose.OPENPGP_UPLOAD`` is accepted."""
         data = SignData(
             purpose=KeyPurpose.OPENPGP_UPLOAD,
-            unsigned=LookupMultiple.parse_obj([1]),
+            unsigned=LookupMultiple((1,)),
             key="ABC123",
         )
         self.assertEqual(data.dict()["purpose"], KeyPurpose.OPENPGP_UPLOAD)
@@ -47,7 +47,7 @@ class SignDataTests(TestCase):
         ):
             SignData(
                 purpose=KeyPurpose.OPENPGP_REPOSITORY,
-                unsigned=LookupMultiple.parse_obj([1]),
+                unsigned=LookupMultiple((1,)),
                 key="ABC123",
             )
 

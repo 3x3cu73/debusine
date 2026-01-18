@@ -60,8 +60,7 @@ class DebianQAResultsManagerTests(TestCase):
         """Set up tests."""
         super().setUp()
         self.autopkgtest_data_input = AutopkgtestInput(
-            source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([1, 2, 3]),
+            source_artifact=1, binary_artifacts=LookupMultiple((1, 2, 3))
         )
         # Task data that passes validation, useful to create mock autopkgtest
         # work requests
@@ -72,7 +71,7 @@ class DebianQAResultsManagerTests(TestCase):
         )
 
         self.piuparts_data_input = PiupartsDataInput(
-            binary_artifacts=LookupMultiple.parse_obj([1, 2, 3])
+            binary_artifacts=LookupMultiple((1, 2, 3))
         )
         self.piuparts_data = PiupartsData(
             input=self.piuparts_data_input,
@@ -83,8 +82,7 @@ class DebianQAResultsManagerTests(TestCase):
 
         self.lintian_data = LintianData(
             input=LintianInput(
-                source_artifact=1,
-                binary_artifacts=LookupMultiple.parse_obj([1, 2, 3]),
+                source_artifact=1, binary_artifacts=LookupMultiple((1, 2, 3))
             )
         )
 

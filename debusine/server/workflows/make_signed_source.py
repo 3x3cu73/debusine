@@ -264,7 +264,7 @@ class MakeSignedSourceWorkflow(
                 artifact_filters={"category": ArtifactCategory.SIGNING_INPUT},
             ),
         )
-        lookup = LookupMultiple.parse_obj(
+        lookup = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "child_type": LookupChildType.ARTIFACT,
@@ -320,7 +320,7 @@ class MakeSignedSourceWorkflow(
                 artifact_filters={"category": ArtifactCategory.SIGNING_OUTPUT},
             ),
         )
-        lookup = LookupMultiple.parse_obj(
+        lookup = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "child_type": LookupChildType.ARTIFACT,

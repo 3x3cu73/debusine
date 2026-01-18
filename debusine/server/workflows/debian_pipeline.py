@@ -182,7 +182,7 @@ class DebianPipelineWorkflow(
         )
 
         # sbuild workflow promises the build-{arch} artifacts
-        binary_artifacts = LookupMultiple.parse_obj(
+        binary_artifacts = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
@@ -191,7 +191,7 @@ class DebianPipelineWorkflow(
         )
 
         # sbuild workflow promises the buildlog-{arch} artifacts
-        package_build_logs = LookupMultiple.parse_obj(
+        package_build_logs = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
@@ -274,7 +274,7 @@ class DebianPipelineWorkflow(
                     populate_qa(
                         prefix="reference-qa-result|",
                         source_artifact=reference_source.id,
-                        binary_artifacts=LookupMultiple.parse_obj(
+                        binary_artifacts=LookupMultiple.model_validate(
                             {
                                 "collection": self.data.qa_suite,
                                 "category": ArtifactCategory.BINARY_PACKAGE,
@@ -589,7 +589,7 @@ class DebianPipelineWorkflow(
                     (
                         f"internal@collections/name:"
                         f"signed-source-{arch}-{name}",
-                        LookupMultiple.parse_obj(
+                        LookupMultiple.model_validate(
                             {
                                 "collection": "internal@collections",
                                 "child_type": (
@@ -604,7 +604,9 @@ class DebianPipelineWorkflow(
                     )
                 )
 
-        signing_template_artifacts = LookupMultiple.parse_obj(signing_artifacts)
+        signing_template_artifacts = LookupMultiple.model_validate(
+            signing_artifacts
+        )
         wr = self.work_request_ensure_child_workflow(
             task_name="make_signed_source",
             task_data=MakeSignedSourceWorkflowData(
@@ -665,9 +667,7 @@ class DebianPipelineWorkflow(
                     source_artifact if include_source or signed_source else None
                 ),
                 binary_artifacts=(
-                    binary_artifacts
-                    if include_binaries
-                    else LookupMultiple.parse_obj(())
+                    binary_artifacts if include_binaries else LookupMultiple(())
                 ),
                 merge_uploads=merge_uploads,
                 since_version=since_version,

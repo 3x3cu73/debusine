@@ -157,8 +157,8 @@ class PackagePublishWorkflow(
 
         copies.append(
             CopyCollectionItemsCopies(
-                source_items=LookupMultiple.parse_obj(
-                    [f"{source_artifact.id}@artifacts"]
+                source_items=LookupMultiple(
+                    (f"{source_artifact.id}@artifacts",)
                 ),
                 # Identify the target collection by ID to avoid strange
                 # behaviour if the lookup result changes between now and
@@ -232,8 +232,8 @@ class PackagePublishWorkflow(
 
         copies.append(
             CopyCollectionItemsCopies(
-                source_items=LookupMultiple.parse_obj(
-                    [f"{binary_artifact.id}@artifacts"]
+                source_items=LookupMultiple(
+                    (f"{binary_artifact.id}@artifacts",)
                 ),
                 # Identify the target collection by ID to avoid strange
                 # behaviour if the lookup result changes between now and
@@ -275,7 +275,7 @@ class PackagePublishWorkflow(
             ):
                 copies.append(
                     CopyCollectionItemsCopies(
-                        source_items=LookupMultiple.parse_obj(
+                        source_items=LookupMultiple.model_validate(
                             {
                                 "collection": source_build_logs_collection.id,
                                 "lookup__same_work_request": (
@@ -321,7 +321,7 @@ class PackagePublishWorkflow(
             ):
                 copies.append(
                     CopyCollectionItemsCopies(
-                        source_items=LookupMultiple.parse_obj(
+                        source_items=LookupMultiple.model_validate(
                             {
                                 "collection": source_task_history_collection.id,
                                 "lookup__same_workflow": (

@@ -116,7 +116,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (LookupMultiple.parse_obj([10, 11]), None): [
+                (LookupMultiple((10, 11)), None): [
                     ArtifactInfo(
                         id=10,
                         category=ArtifactCategory.BINARY_PACKAGE,
@@ -604,8 +604,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
-        self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
+        binary_artifacts_lookup = LookupMultiple((10, 11))
+        self.task.data.input.context_artifacts = LookupMultiple.model_validate(
             {"collection": "bookworm@debian:suite"}
         )
         self.task_db.multiple_lookups[(binary_artifacts_lookup, None)] = [
@@ -655,7 +655,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         source_artifact's category is unexpected.
         """
-        self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
+        self.task.data.input.context_artifacts = LookupMultiple.model_validate(
             {"collection": "bookworm@debian:suite"}
         )
         self.task_db.single_lookups[(5, None)] = ArtifactInfo(
@@ -1090,7 +1090,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         destination = self.create_temporary_directory()
 
         data_input = self.task.data.input
-        data_input.context_artifacts = LookupMultiple.parse_obj([50, 51])
+        data_input.context_artifacts = LookupMultiple((50, 51))
         assert self.task.dynamic_data
         self.task.dynamic_data.input_context_artifacts_ids = [50, 51]
 

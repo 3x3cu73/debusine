@@ -400,7 +400,7 @@ class AssetPermissionCheckViewTests(TestCase):
             task_name="sign",
             task_data=SignData(
                 purpose=KeyPurpose.UEFI,
-                unsigned=LookupMultiple.parse_obj(signing_input_ids),
+                unsigned=LookupMultiple.model_validate(signing_input_ids),
                 key=asset_model.fingerprint,
             ),
             mark_running=True,

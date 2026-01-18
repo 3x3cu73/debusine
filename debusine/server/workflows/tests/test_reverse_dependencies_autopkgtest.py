@@ -99,7 +99,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         """Create a reverse_dependencies_autopkgtest workflow."""
         task_data = {
             "source_artifact": self.source_artifact.pk,
-            "binary_artifacts": ["internal@collections/name:build-amd64"],
+            "binary_artifacts": ("internal@collections/name:build-amd64",),
             "qa_suite": "sid@debian:suite",
             "vendor": "debian",
             "codename": "sid",
@@ -200,7 +200,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             name="trixie", category=CollectionCategory.SUITE
         )
         source_artifact = self.source_artifact.pk
-        binary_artifacts = ["internal@collections/name:build-arm64"]
+        binary_artifacts = ("internal@collections/name:build-arm64",)
         qa_suite = "trixie@debian:suite"
         vendor = "debian"
         codename = "trixie"
@@ -219,8 +219,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
 
         self.assertEqual(workflow.data.source_artifact, source_artifact)
         self.assertEqual(
-            workflow.data.binary_artifacts,
-            LookupMultiple.parse_obj(binary_artifacts),
+            workflow.data.binary_artifacts, LookupMultiple(binary_artifacts)
         )
         self.assertEqual(workflow.data.qa_suite, qa_suite)
         self.assertEqual(workflow.data.vendor, vendor)
@@ -650,7 +649,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     task_name="reverse_dependencies_autopkgtest",
                     task_data=ReverseDependenciesAutopkgtestWorkflowData(
                         source_artifact=source_artifact.id,
-                        binary_artifacts=LookupMultiple.parse_obj(
+                        binary_artifacts=LookupMultiple.model_validate(
                             [
                                 f"internal@collections/"
                                 f"name:build-{architecture}"
@@ -1136,10 +1135,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             task_name="reverse_dependencies_autopkgtest",
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
-                context_artifacts=LookupMultiple.parse_obj(
-                    [context_artifact.id]
-                ),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
+                context_artifacts=LookupMultiple((context_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
                 qa_suite="sid@debian:suite",
@@ -1187,11 +1184,11 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             task_name="reverse_dependencies_autopkgtest",
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
-                    [binary_artifact_1.id, binary_artifact_2.id]
+                binary_artifacts=LookupMultiple(
+                    (binary_artifact_1.id, binary_artifact_2.id)
                 ),
-                context_artifacts=LookupMultiple.parse_obj(
-                    [context_artifact_1.id, context_artifact_2.id]
+                context_artifacts=LookupMultiple(
+                    (context_artifact_1.id, context_artifact_2.id)
                 ),
                 vendor="debian",
                 codename="trixie",

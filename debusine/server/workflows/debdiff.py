@@ -260,8 +260,10 @@ class DebDiffWorkflow(
                 else architecture
             )
             self._populate_binary_artifact_debdiff(
-                originals=LookupMultiple.parse_obj(sorted(original_relevants)),
-                news=LookupMultiple.parse_obj(sorted(new_relevants)),
+                originals=LookupMultiple.model_validate(
+                    sorted(original_relevants)
+                ),
+                news=LookupMultiple.model_validate(sorted(new_relevants)),
                 architecture=architecture,
                 build_architecture=build_arch,
                 environment=environment,
@@ -284,7 +286,7 @@ class DebDiffWorkflow(
         if source_package_version is not None:
             kwargs["data__srcpkg_version"] = source_package_version
 
-        lookup = LookupMultiple.parse_obj(kwargs)
+        lookup = LookupMultiple.model_validate(kwargs)
 
         return lookup_multiple(
             lookup,

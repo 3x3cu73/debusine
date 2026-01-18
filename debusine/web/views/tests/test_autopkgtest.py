@@ -112,12 +112,12 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_lookup = environment_artifact.id
         task_data_input = AutopkgtestInput(
             source_artifact=source_artifact.id,
-            binary_artifacts=LookupMultiple.parse_obj(
+            binary_artifacts=LookupMultiple.model_validate(
                 [binary_artifact.id for binary_artifact in binary_artifacts]
             ),
         )
         if context_artifacts:
-            task_data_input.context_artifacts = LookupMultiple.parse_obj(
+            task_data_input.context_artifacts = LookupMultiple.model_validate(
                 [context_artifact.id for context_artifact in context_artifacts]
             )
 
@@ -577,9 +577,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         self.assert_contains_artifacts_information(
             response,
             "Binary artifacts",
-            LookupMultiple.parse_obj(
-                [binary_artifact_1.id, binary_artifact_2.id]
-            ),
+            LookupMultiple((binary_artifact_1.id, binary_artifact_2.id)),
             [binary_artifact_1.id, binary_artifact_2.id],
         )
 

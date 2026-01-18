@@ -826,7 +826,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         )
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([6]), None): [
+            (LookupMultiple((6,)), None): [
                 ArtifactInfo(
                     id=6,
                     category=ArtifactCategory.BINARY_PACKAGE,
@@ -886,7 +886,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.configure_task(override={"input": {"binary_artifacts": [6]}})
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([6]), None): [
+            (LookupMultiple((6,)), None): [
                 ArtifactInfo(
                     id=6,
                     category=ArtifactCategory.BINARY_PACKAGE,
@@ -972,7 +972,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         )
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([6]), None): [
+            (LookupMultiple((6,)), None): [
                 ArtifactInfo(
                     id=6,
                     category=ArtifactCategory.SOURCE_PACKAGE,

@@ -640,7 +640,7 @@ class TaskHistoryManagerTests(TestCase):
         )
         self.assertCountEqual(
             lookup_multiple(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {
                         "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
@@ -675,7 +675,7 @@ class TaskHistoryManagerTests(TestCase):
             )
             for work_request in work_requests
         ]
-        subordinate_lookup = LookupMultiple.parse_obj(
+        subordinate_lookup = LookupMultiple.model_validate(
             [f"{upload.id}@artifacts" for upload in uploads]
         )
 
@@ -701,7 +701,7 @@ class TaskHistoryManagerTests(TestCase):
         )
         self.assertCountEqual(
             lookup_multiple(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {
                         "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
@@ -754,7 +754,7 @@ class TaskHistoryManagerTests(TestCase):
         )
         self.assertCountEqual(
             lookup_multiple(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {
                         "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,
@@ -797,7 +797,7 @@ class TaskHistoryManagerTests(TestCase):
             )
             for work_request in work_requests
         ]
-        subordinate_lookup = LookupMultiple.parse_obj(
+        subordinate_lookup = LookupMultiple.model_validate(
             [f"{upload.id}@artifacts" for upload in uploads]
         )
 
@@ -816,7 +816,7 @@ class TaskHistoryManagerTests(TestCase):
         )
         self.assertCountEqual(
             lookup_multiple(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {
                         "collection": self.collection_lookup,
                         "child_type": LookupChildType.BARE,

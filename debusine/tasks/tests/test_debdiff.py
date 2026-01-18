@@ -142,7 +142,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -157,7 +157,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.UPLOAD,
@@ -197,7 +197,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -212,7 +212,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.UPLOAD,
@@ -262,14 +262,14 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=EmptyArtifactData(),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.BINARY_PACKAGE,
@@ -300,7 +300,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -314,7 +314,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.BINARY_PACKAGE,
@@ -342,7 +342,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500, 501]), None): [
+            (LookupMultiple((500, 501)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -368,7 +368,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([502, 503]), None): [
+            (LookupMultiple((502, 503)), None): [
                 ArtifactInfo(
                     id=502,
                     category=ArtifactCategory.UPLOAD,
@@ -408,8 +408,8 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         self.configure_task(override={"input": {"binary_artifacts": [[], []]}})
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([]), None): [],
-            (LookupMultiple.parse_obj([]), None): [],
+            (LookupMultiple(()), None): [],
+            (LookupMultiple(()), None): [],
         }
 
         with self.assertRaisesRegex(

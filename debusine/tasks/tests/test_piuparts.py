@@ -115,7 +115,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (LookupMultiple.parse_obj([421]), None): [
+                (LookupMultiple((421,)), None): [
                     ArtifactInfo(
                         id=421,
                         category=ArtifactCategory.UPLOAD,
@@ -230,7 +230,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         }
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([421, 422]), None): [
+            (LookupMultiple((421, 422)), None): [
                 ArtifactInfo(
                     id=421,
                     category=ArtifactCategory.UPLOAD,
@@ -288,7 +288,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         binary_artifact artifact category is unexpected.
         """
-        self.task_db.multiple_lookups[(LookupMultiple.parse_obj([421]), None)][
+        self.task_db.multiple_lookups[(LookupMultiple((421,)), None)][
             0
         ].category = ArtifactCategory.SYSTEM_TARBALL
 

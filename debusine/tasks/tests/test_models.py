@@ -36,7 +36,7 @@ class LookupTests(TestCase):
     def test_dict(self) -> None:
         """Multiple-item lookups accept dicts."""
         raw_lookup = {"collection": "debian@debian:archive"}
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             (
@@ -64,7 +64,7 @@ class LookupTests(TestCase):
             "collection": "debian@debian:archive",
             "child_type": "collection",
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             (
@@ -86,7 +86,7 @@ class LookupTests(TestCase):
             "collection": "bookworm@debian:suite",
             "category": ArtifactCategory.SOURCE_PACKAGE,
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             (
@@ -105,7 +105,7 @@ class LookupTests(TestCase):
     def test_name_matcher(self) -> None:
         """A `name` lookup is accepted."""
         raw_lookup = {"collection": "debian@debian:archive", "name": "foo"}
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.model_dump()[0]["name_matcher"],
             {
@@ -120,7 +120,7 @@ class LookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: name__exact"
         ):
-            task_models.LookupMultiple.parse_obj(
+            task_models.LookupMultiple.model_validate(
                 {"collection": "debian@debian:archive", "name__exact": "foo"}
             )
 
@@ -130,7 +130,7 @@ class LookupTests(TestCase):
             "collection": "debian@debian:archive",
             "name__contains": "foo",
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.model_dump()[0]["name_matcher"],
             {
@@ -145,7 +145,7 @@ class LookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: name__foo__bar"
         ):
-            task_models.LookupMultiple.parse_obj(
+            task_models.LookupMultiple.model_validate(
                 {"collection": "debian@debian:archive", "name__foo__bar": "foo"}
             )
 
@@ -158,7 +158,7 @@ class LookupTests(TestCase):
                 "'name__endswith', 'name__startswith']"
             ),
         ):
-            task_models.LookupMultiple.parse_obj(
+            task_models.LookupMultiple.model_validate(
                 {
                     "collection": "debian@debian:archive",
                     "name": "foo",
@@ -174,7 +174,7 @@ class LookupTests(TestCase):
             "collection": "debian@debian:archive",
             "data__package": "foo",
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.model_dump()[0]["data_matchers"],
             (
@@ -194,7 +194,7 @@ class LookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: data__package__exact"
         ):
-            task_models.LookupMultiple.parse_obj(
+            task_models.LookupMultiple.model_validate(
                 {
                     "collection": "debian@debian:archive",
                     "data__package__exact": "foo",
@@ -208,7 +208,7 @@ class LookupTests(TestCase):
             "data__package__contains": "foo",
             "data__version__startswith": "1.",
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.model_dump()[0]["data_matchers"],
             (
@@ -237,7 +237,7 @@ class LookupTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Unrecognized matcher: data__package__foo__bar"
         ):
-            task_models.LookupMultiple.parse_obj(
+            task_models.LookupMultiple.model_validate(
                 {
                     "collection": "debian@debian:archive",
                     "data__package__foo__bar": "foo",
@@ -254,7 +254,7 @@ class LookupTests(TestCase):
                 "'data__package__startswith']"
             ),
         ):
-            task_models.LookupMultiple.parse_obj(
+            task_models.LookupMultiple.model_validate(
                 {
                     "collection": "debian@debian:archive",
                     "data__package": "foo",
@@ -271,7 +271,7 @@ class LookupTests(TestCase):
             "collection": "_@debian:package-build-logs",
             "lookup__foo": subordinate_lookup,
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         assert isinstance(lookup.root[0], task_models.LookupDict)
         self.assertEqual(
             lookup.model_dump()[0]["lookup_filters"],
@@ -286,14 +286,16 @@ class LookupTests(TestCase):
             "collection": "_@debian:package-build-logs",
             "lookup__same_work_request": subordinate_lookup,
         }
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         assert isinstance(lookup.root[0], task_models.LookupDict)
         self.assertEqual(
             lookup.root[0].lookup_filters,
             (
                 (
                     "same_work_request",
-                    task_models.LookupMultiple.parse_obj(subordinate_lookup),
+                    task_models.LookupMultiple.model_validate(
+                        subordinate_lookup
+                    ),
                 ),
             ),
         )
@@ -311,7 +313,7 @@ class LookupTests(TestCase):
             "123@artifacts",
             124,
         ]
-        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
             lookup.dict(),
             (
@@ -344,7 +346,7 @@ class LookupTests(TestCase):
             "Lookup of multiple collection items must be a dictionary or a "
             "list",
         ):
-            task_models.LookupMultiple.parse_obj("foo")
+            task_models.LookupMultiple.model_validate("foo")
 
 
 class ActionRetryWithDelaysTests(TestCase):
@@ -438,10 +440,10 @@ class LintianDataTests(TestCase):
         """Test LintianInput validation."""
         task_models.LintianInput(source_artifact=1)
         task_models.LintianInput(
-            binary_artifacts=task_models.LookupMultiple.parse_obj([1])
+            binary_artifacts=task_models.LookupMultiple((1,))
         )
         task_models.LintianInput(
-            binary_artifacts=task_models.LookupMultiple.parse_obj([1, 2])
+            binary_artifacts=task_models.LookupMultiple((1, 2))
         )
 
         error_msg = "One of source_artifact or binary_artifacts must be set"
@@ -449,7 +451,7 @@ class LintianDataTests(TestCase):
             task_models.LintianInput()
         with self.assertRaisesRegex(ValueError, error_msg):
             task_models.LintianInput(
-                binary_artifacts=task_models.empty_lookup_multiple()
+                binary_artifacts=task_models.LookupMultiple(())
             )
 
 

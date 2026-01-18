@@ -251,7 +251,7 @@ class AutopkgtestWorkflowTests(
     def test_create_orchestrator(self) -> None:
         """An AutopkgtestWorkflow can be instantiated."""
         source_artifact = self.source_artifact.pk
-        binary_artifacts = ["internal@collections/name:build-arm64"]
+        binary_artifacts = ("internal@collections/name:build-arm64",)
         vendor = "debian"
         codename = "trixie"
         w = self.create_autopkgtest_workflow(
@@ -266,7 +266,7 @@ class AutopkgtestWorkflowTests(
 
         self.assertEqual(w.data.source_artifact, source_artifact)
         self.assertEqual(
-            w.data.binary_artifacts, LookupMultiple.parse_obj(binary_artifacts)
+            w.data.binary_artifacts, LookupMultiple(binary_artifacts)
         )
         self.assertEqual(w.data.vendor, vendor)
         self.assertEqual(w.data.codename, codename)
@@ -429,7 +429,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([]),
+                binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -458,7 +458,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([]),
+                binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -503,7 +503,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([]),
+                binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -532,7 +532,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([]),
+                binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -554,7 +554,7 @@ class AutopkgtestWorkflowTests(
         root = self.orchestrate(
             task_data=AutopkgtestWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{architecture}"
                         for architecture in ("all", *architectures)
@@ -665,7 +665,7 @@ class AutopkgtestWorkflowTests(
         root = self.orchestrate(
             task_data=AutopkgtestWorkflowData(
                 source_artifact=upload_artifacts.upload.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{architecture}"
                         for architecture in ("all", *architectures)
@@ -791,10 +791,8 @@ class AutopkgtestWorkflowTests(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 source_artifact=artifacts.upload.id,
-                binary_artifacts=LookupMultiple.parse_obj(
-                    [artifacts.upload.id]
-                ),
-                context_artifacts=LookupMultiple.parse_obj([context.upload.id]),
+                binary_artifacts=LookupMultiple((artifacts.upload.id,)),
+                context_artifacts=LookupMultiple((context.upload.id,)),
                 architectures=architectures,
                 vendor="debian",
                 codename="sid",
@@ -840,7 +838,7 @@ class AutopkgtestWorkflowTests(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="experimental",
             ),
@@ -876,7 +874,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -925,7 +923,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -1038,7 +1036,7 @@ class AutopkgtestWorkflowTests(
             task_data=AutopkgtestWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -1110,7 +1108,7 @@ class AutopkgtestWorkflowTests(
                 update_qa_results=True,
                 architectures=architectures,
                 source_artifact=reference_source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{arch}"
                         for arch in architectures
@@ -1132,7 +1130,7 @@ class AutopkgtestWorkflowTests(
                 enable_regression_tracking=True,
                 architectures=architectures,
                 source_artifact=new_source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{arch}"
                         for arch in architectures
@@ -1373,12 +1371,10 @@ class AutopkgtestWorkflowTests(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
-                context_artifacts=LookupMultiple.parse_obj(
-                    [context_artifact.id]
-                ),
+                context_artifacts=LookupMultiple((context_artifact.id,)),
             ),
         )
         workflow = self.get_workflow(wr)
@@ -1409,12 +1405,10 @@ class AutopkgtestWorkflowTests(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
-                context_artifacts=LookupMultiple.parse_obj(
-                    [context_artifact.id]
-                ),
+                context_artifacts=LookupMultiple((context_artifact.id,)),
             ),
         )
         workflow = self.get_workflow(wr)

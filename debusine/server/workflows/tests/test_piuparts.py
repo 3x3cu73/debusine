@@ -293,7 +293,7 @@ class PiupartsWorkflowTests(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -334,7 +334,7 @@ class PiupartsWorkflowTests(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -375,7 +375,7 @@ class PiupartsWorkflowTests(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -605,9 +605,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 source_artifact=artifacts.upload.id,
-                binary_artifacts=LookupMultiple.parse_obj(
-                    [artifacts.upload.id]
-                ),
+                binary_artifacts=LookupMultiple((artifacts.upload.id,)),
                 architectures=architectures,
                 vendor="debian",
                 codename="sid",
@@ -663,7 +661,7 @@ class PiupartsWorkflowTests(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -703,7 +701,7 @@ class PiupartsWorkflowTests(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -815,7 +813,7 @@ class PiupartsWorkflowTests(
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -898,7 +896,7 @@ class PiupartsWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
                 source_artifact=reference_source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         artifact.id
                         for artifact in reference_binary_artifacts.values()
@@ -919,7 +917,7 @@ class PiupartsWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 enable_regression_tracking=True,
                 source_artifact=new_source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{arch}"
                         for arch in architectures
@@ -1119,7 +1117,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
             ),
@@ -1147,7 +1145,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
             ),
@@ -1181,8 +1179,8 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
-                    [binary_artifact_1.id, binary_artifact_2.id]
+                binary_artifacts=LookupMultiple(
+                    (binary_artifact_1.id, binary_artifact_2.id)
                 ),
                 vendor="debian",
                 codename="trixie",
@@ -1217,8 +1215,8 @@ class PiupartsWorkflowTests(
                 task_name="piuparts",
                 task_data=PiupartsWorkflowData(
                     source_artifact=source_artifact.id,
-                    binary_artifacts=LookupMultiple.parse_obj(
-                        [f"{binary_artifact.id}@collections"]
+                    binary_artifacts=LookupMultiple(
+                        (f"{binary_artifact.id}@collections",)
                     ),
                     vendor="debian",
                     codename="trixie",
@@ -1289,12 +1287,12 @@ class PiupartsWorkflowTests(
                         task_name="piuparts",
                         task_data=PiupartsWorkflowData(
                             source_artifact=source_artifact.id,
-                            binary_artifacts=LookupMultiple.parse_obj(
-                                [
+                            binary_artifacts=LookupMultiple(
+                                (
                                     "internal@collections/name:build-amd64",
                                     "internal@collections/name:build-arm64",
                                     "internal@collections/name:build-i386",
-                                ]
+                                )
                             ),
                             vendor="debian",
                             codename="sid",

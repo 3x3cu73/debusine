@@ -15,6 +15,7 @@ from abc import ABC
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from itertools import groupby
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal, Self, TypeAlias, Union
@@ -712,18 +713,13 @@ class NoopData(BaseTaskDataWithExecutor):
     result: bool = True
 
 
-def empty_lookup_multiple() -> LookupMultiple:
-    """Return an empty :py:class:`LookupMultiple`."""
-    return LookupMultiple.parse_obj(())
-
-
 class AutopkgtestInput(BaseTaskDataModel):
     """Input for an autopkgtest task."""
 
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
     context_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
 
 
@@ -795,7 +791,7 @@ class LintianInput(BaseTaskDataModel):
 
     source_artifact: LookupSingle | None = None
     binary_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
 
     @pydantic.model_validator(mode="after")
@@ -1164,7 +1160,7 @@ class SbuildInput(BaseTaskDataModel):
 
     source_artifact: LookupSingle
     extra_binary_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
 
 

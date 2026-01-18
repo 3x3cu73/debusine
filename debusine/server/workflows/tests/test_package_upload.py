@@ -152,8 +152,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         self.assertEqual(w.data.source_artifact, source_artifact.id)
         self.assertEqual(
-            w.data.binary_artifacts,
-            LookupMultiple.parse_obj([binary_artifact.id]),
+            w.data.binary_artifacts, LookupMultiple((binary_artifact.id,))
         )
 
         self.assertEqual(w.data.target_distribution, target_distribution)

@@ -126,7 +126,7 @@ class AssembleSignedSourceTests(
             },
             multiple_lookups={
                 # signed
-                (LookupMultiple.parse_obj([12]), None): [
+                (LookupMultiple((12,)), None): [
                     ArtifactInfo(
                         id=12,
                         category=ArtifactCategory.SIGNING_OUTPUT,

@@ -1560,7 +1560,7 @@ class DebusineTests(TestCase):
         )
 
         response = self.debusine.lookup_multiple(
-            lookup=LookupMultiple.parse_obj({"collection": "collection"}),
+            lookup=LookupMultiple.model_validate({"collection": "collection"}),
             work_request=1,
             expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,

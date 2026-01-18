@@ -124,7 +124,7 @@ class LookupMultipleView(BaseAPIView):
             lookup_user = work_request.created_by
 
         try:
-            lookup = LookupMultiple.parse_obj(
+            lookup = LookupMultiple.model_validate(
                 lookup_deserialized.validated_data["lookup"]
             )
         except ValueError as e:
