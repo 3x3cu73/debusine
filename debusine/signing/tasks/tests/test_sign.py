@@ -167,7 +167,11 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"sbsign": True})
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1}
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
         )
         metadata = task.analyze_worker()
         self.assertEqual(metadata["signing:sign:available:uefi"], True)
@@ -176,7 +180,11 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         """analyze_worker() handles sbsign not being available."""
         self.mock_is_command_available({"sbsign": False})
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1}
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
         )
         metadata = task.analyze_worker()
         self.assertEqual(metadata["signing:sign:available:uefi"], False)
@@ -184,7 +192,11 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_can_run_on_uefi(self) -> None:
         """can_run_on returns True for UEFI if sbsign is available."""
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1}
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
         )
         self.assertTrue(
             task.can_run_on(
@@ -202,7 +214,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             task_data={
                 "purpose": KeyPurpose.OPENPGP_UPLOAD,
                 "unsigned": [2],
-                "key": 1,
+                "key": "ABC123",
             }
         )
         self.assertTrue(
@@ -217,7 +229,11 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1}
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
         )
         self.assertFalse(
             task.can_run_on(
@@ -232,7 +248,11 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_can_run_on_uefi_missing_tool(self) -> None:
         """can_run_on returns False for UEFI if sbsign is not available."""
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1}
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
         )
         self.assertFalse(
             task.can_run_on(
@@ -331,7 +351,11 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             return self.make_artifact_response(signing_input, artifact_id)
 
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1},
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            },
             dynamic_task_data={"unsigned_ids": [2]},
         )
         task.work_request_id = 1
@@ -1158,6 +1182,10 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
     def test_label(self) -> None:
         """Test get_label."""
         task = Sign(
-            task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1}
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
         )
         self.assertEqual(task.get_label(), "sign data for uefi")
