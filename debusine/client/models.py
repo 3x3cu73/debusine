@@ -575,15 +575,6 @@ def model_to_json_serializable_dict(
     return model.model_dump(mode="json", exclude_unset=exclude_unset)
 
 
-def model_to_json_serializable_list(
-    model: pydantic.RootModel[Sequence[Any]], exclude_unset: bool = False
-) -> list[dict[Any, Any]]:
-    """Similar to model_to_json_serializable_dict, but for a list response."""
-    representation = model.model_dump(mode="json", exclude_unset=exclude_unset)
-    assert isinstance(representation, list)
-    return representation
-
-
 # Workarounds for https://github.com/yaml/pyyaml/issues/722
 yaml.SafeDumper.add_multi_representer(
     StrEnum,

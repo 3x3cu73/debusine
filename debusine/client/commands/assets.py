@@ -17,7 +17,6 @@ from debusine.client.commands.base import (
     RequiredInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.models import model_to_json_serializable_list
 
 
 class Create(RequiredInputDataCommand, WorkspaceCommand, group="asset"):
@@ -109,7 +108,7 @@ class List(DebusineCommand, group="asset"):
                 workspace=workspace,
             )
 
-        self.print_yaml_output(model_to_json_serializable_list(assets))
+        self.print_yaml_output(assets.model_dump(mode="json"))
 
 
 class LegacyList(List, name="list-assets", deprecated="see `asset list`"):
