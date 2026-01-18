@@ -16,4 +16,4 @@ cat << EOF >> /etc/debusine/server/test.py
 from .pkg_paths import *  # noqa
 EOF
 
-runuser -u debusine-server -- pytest --rootdir=/usr/lib/python3/dist-packages -c pyproject.toml -v --pyargs debusine.db debusine.django debusine.project debusine.server debusine.test debusine.web
+runuser -u debusine-server -- pytest --rootdir=/usr/lib/python3/dist-packages -c pyproject.toml -v --maxprocesses=16 --pyargs debusine.db debusine.django debusine.project debusine.server debusine.test debusine.web
