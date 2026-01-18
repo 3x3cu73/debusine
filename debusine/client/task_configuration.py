@@ -165,7 +165,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
             raise InvalidRepository("Repository manifest has not been set")
         try:
             with self.manifest_path.open("wt") as fd:
-                yaml.safe_dump(self.manifest.dict(), fd)
+                yaml.safe_dump(self.manifest.model_dump(), fd)
         except Exception as exc:
             exc.add_note(f"manifest: {self.manifest_path}")
             raise

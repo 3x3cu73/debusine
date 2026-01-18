@@ -579,14 +579,14 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         playground = Playground()
         asset = playground.create_cloud_provider_account_asset()
         self.assertEqual(
-            asset.data, DummyProviderAccountData(name="test").dict()
+            asset.data, DummyProviderAccountData(name="test").model_dump()
         )
 
     def test_create_cloud_provider_account_asset_custom_data(self) -> None:
         playground = Playground()
         data = DummyProviderAccountData(name="test", secret="custom-secret")
         asset = playground.create_cloud_provider_account_asset(data=data)
-        self.assertEqual(asset.data, data.dict())
+        self.assertEqual(asset.data, data.model_dump())
 
     def test_create_cloud_provider_account_asset_aws(self) -> None:
         playground = Playground()
@@ -604,7 +604,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     access_key_id="access-key",
                     secret_access_key="secret-key",
                 ),
-            ).dict(),
+            ).model_dump(),
         )
 
     def test_create_asset_usage_defaults(self) -> None:

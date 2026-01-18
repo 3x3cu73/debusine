@@ -83,7 +83,7 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
         f' "[bold]{payload.challenge}[/]"',
     )
 
-    payload_dict = payload.dict()
+    payload_dict = payload.model_dump()
     try:
         response = requests.post(enroll_url, json=payload_dict)
     except Exception as e:

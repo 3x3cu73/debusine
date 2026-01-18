@@ -475,7 +475,7 @@ class DebusineTests(TestCase):
         # "workspace" if it was None
         self.assertEqual(
             json.loads(responses.calls[0].request.body or "null"),
-            work_request_to_post.dict(include=fields_to_post),
+            work_request_to_post.model_dump(include=fields_to_post),
         )
 
     @responses.activate
@@ -633,7 +633,7 @@ class DebusineTests(TestCase):
         # "workspace" if it was None.
         self.assertEqual(
             json.loads(responses.calls[0].request.body or "null"),
-            workflow_to_post.dict(include=fields_to_post),
+            workflow_to_post.model_dump(include=fields_to_post),
         )
 
     @responses.activate
@@ -970,7 +970,7 @@ class DebusineTests(TestCase):
         relation_response = RelationResponse(
             id=7, artifact=1, target=2, type=RelationType.EXTENDS
         )
-        responses.add(responses.GET, url, json=[dict(relation_response)])
+        responses.add(responses.GET, url, json=[relation_response.model_dump()])
 
         self.assertEqual(
             self.debusine.relation_list(artifact_id=1),
@@ -986,7 +986,7 @@ class DebusineTests(TestCase):
         relation_response = RelationResponse(
             id=7, artifact=1, target=2, type=RelationType.EXTENDS
         )
-        responses.add(responses.GET, url, json=[dict(relation_response)])
+        responses.add(responses.GET, url, json=[relation_response.model_dump()])
 
         self.assertEqual(
             self.debusine.relation_list(target_id=2),
@@ -1351,21 +1351,21 @@ class DebusineTests(TestCase):
         asset_request = {
             "category": AssetCategory.SIGNING_KEY,
             "workspace": workspace,
-            "data": asset_data.dict(),
+            "data": asset_data.model_dump(),
             "work_request": work_request,
         }
         asset_response_json = {
             "id": 99,
             "category": AssetCategory.SIGNING_KEY,
             "workspace": workspace,
-            "data": asset_data.dict(),
+            "data": asset_data.model_dump(),
             "work_request": work_request,
         }
         asset_response = AssetResponse(
             id=99,
             category=AssetCategory.SIGNING_KEY,
             workspace=workspace,
-            data=asset_data.dict(),
+            data=asset_data.model_dump(),
             work_request=work_request,
         )
 
@@ -1412,7 +1412,7 @@ class DebusineTests(TestCase):
                     id=99,
                     category=AssetCategory.SIGNING_KEY,
                     workspace="workspace",
-                    data=asset_data.dict(),
+                    data=asset_data.model_dump(),
                     work_request=12,
                 )
             ]
@@ -1422,7 +1422,7 @@ class DebusineTests(TestCase):
                 "id": 99,
                 "category": AssetCategory.SIGNING_KEY,
                 "workspace": "workspace",
-                "data": asset_data.dict(),
+                "data": asset_data.model_dump(),
                 "work_request": 12,
             }
         ]
@@ -1488,7 +1488,7 @@ class DebusineTests(TestCase):
                 f"{self.debusine.api_url}/asset/debusine%3Asigning-key/"
                 f"openpgp%3AABC123/sign_with/"
             ),
-            json=permission_check_response.dict(),
+            json=permission_check_response.model_dump(),
         )
         response = self.debusine.asset_permission_check(
             asset_category="debusine:signing-key",
@@ -1637,7 +1637,7 @@ class DebusineTests(TestCase):
             f"{self.debusine.api_url}/task-configuration/System/default/",
             json={
                 "collection": {"id": 1, "name": "default", "data": {}},
-                "items": [config.dict(), template.dict()],
+                "items": [config.model_dump(), template.model_dump()],
             },
         )
         repository = self.debusine.fetch_task_configuration_collection(
@@ -1665,7 +1665,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f"{self.debusine.api_url}/task-configuration/System/default/",
-            json=result.dict(),
+            json=result.model_dump(),
         )
         repo = LocalTaskConfigurationRepository(
             self.create_temporary_directory()
@@ -1698,7 +1698,7 @@ class DebusineTests(TestCase):
         responses.add(
             responses.POST,
             f"{self.debusine.api_url}/task-configuration/System/default/",
-            json=result.dict(),
+            json=result.model_dump(),
         )
         repo = LocalTaskConfigurationRepository(
             self.create_temporary_directory()
@@ -1725,7 +1725,7 @@ class DebusineTests(TestCase):
         result = TaskConfigurationCollectionUpdateResults(
             added=2, removed=3, updated=4, unchanged=5
         )
-        responses.add(responses.POST, url, json=result.dict())
+        responses.add(responses.POST, url, json=result.model_dump())
         repo = LocalTaskConfigurationRepository(
             self.create_temporary_directory()
         )
@@ -1761,7 +1761,7 @@ class DebusineTests(TestCase):
             ),
         ]
         result = WorkspaceInheritanceChain(chain=chain)
-        responses.add(responses.GET, url, json=result.dict())
+        responses.add(responses.GET, url, json=result.model_dump())
         res = self.debusine.get_workspace_inheritance("System")
         self.assertEqual(res.chain, chain)
         responses.assert_call_count(url, 1)
@@ -1770,7 +1770,7 @@ class DebusineTests(TestCase):
     def test_set_workspace_inheritance(self) -> None:
         url = f"{self.debusine.api_url}/workspace/System/inheritance/"
         result = WorkspaceInheritanceChain(chain=[])
-        responses.add(responses.POST, url, json=result.dict())
+        responses.add(responses.POST, url, json=result.model_dump())
         res = self.debusine.set_workspace_inheritance(
             "System", chain=WorkspaceInheritanceChain(chain=[])
         )
@@ -1788,7 +1788,7 @@ class DebusineTests(TestCase):
             metadata_only_retention_period=None,
             data={"test": True},
         )
-        responses.add(responses.GET, url, json=result.dict())
+        responses.add(responses.GET, url, json=result.model_dump())
         res = self.debusine.collection_get("System", "debian:suite", "sid")
         self.assertEqual(res, result)
         responses.assert_call_count(url, 1)
@@ -1804,7 +1804,7 @@ class DebusineTests(TestCase):
             metadata_only_retention_period=4,
             data={"test": True},
         )
-        responses.add(responses.GET, url, json=result.dict())
+        responses.add(responses.GET, url, json=result.model_dump())
         res = self.debusine.collection_get(
             "System", result.category, result.name
         )
@@ -1821,11 +1821,11 @@ class DebusineTests(TestCase):
             metadata_only_retention_period=14,
             data={"test": 2},
         )
-        result = CollectionData(id=41, **data.dict())
+        result = CollectionData(id=41, **data.model_dump())
         responses.add(
             responses.POST,
             url,
-            json=result.dict(),
+            json=result.model_dump(),
             status=requests.codes.created,
         )
         res = self.debusine.collection_create("System", data)
@@ -1843,7 +1843,7 @@ class DebusineTests(TestCase):
             metadata_only_retention_period=14,
             data={"test": 2},
         )
-        responses.add(responses.PATCH, url, json=result.dict())
+        responses.add(responses.PATCH, url, json=result.model_dump())
         res = self.debusine.collection_update("System", result)
         self.assertEqual(res, result)
         responses.assert_call_count(url, 1)

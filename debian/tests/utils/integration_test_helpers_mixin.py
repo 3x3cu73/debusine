@@ -176,10 +176,10 @@ class IntegrationTestHelpersMixin(TestCase):
                 src_artifact = SourcePackage.create(
                     name=package_name, version=version, files=files
                 )
-                data = src_artifact.data.dict()
+                data = src_artifact.data.model_dump()
             elif artifact_type == ArtifactCategory.BINARY_PACKAGE:
                 bin_artifact = BinaryPackage.create(file=files[0])
-                data = bin_artifact.data.dict()
+                data = bin_artifact.data.model_dump()
             else:
                 raise NotImplementedError(
                     f"cannot generate artifact data for {artifact_type}"

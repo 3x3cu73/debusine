@@ -78,7 +78,7 @@
                 {% for item in config_items %}
                     <div class="card mt-4">
                         <div class="card-header">{{ item.name }}</div>
-                        {% include "web/_card-body.html" with data=item.dict|format_yaml:"unsorted" only %}
+                        {% include "web/_card-body.html" with data=item.model_dump|format_yaml:"unsorted" only %}
                     </div>
                 {% endfor %}
             </div>

@@ -103,7 +103,9 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
             token = None
 
         confirmation = EnrollConfirmPayload(outcome=outcome, token=token)
-        async_to_sync(channel_layer.send)(channel_name, confirmation.dict())
+        async_to_sync(channel_layer.send)(
+            channel_name, confirmation.model_dump()
+        )
 
         return redirect(
             reverse(

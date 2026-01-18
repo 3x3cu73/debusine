@@ -116,7 +116,7 @@ class TestAWSEC2WorkerPool(TestCase):
             "https://example.com/"
         )
         with context.disable_permission_checks():
-            self.provider_account.data = provider_account_data.dict(
+            self.provider_account.data = provider_account_data.model_dump(
                 exclude_unset=True
             )
             self.provider_account.save()

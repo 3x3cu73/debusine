@@ -204,7 +204,7 @@ class Show(DebusineCommand, group="work-request"):
                 artifact_information.model_dump(mode="json")
             )
 
-        result = work_request.dict()
+        result = work_request.model_dump()
         result["artifacts"] = artifacts_information
 
         self.print_yaml_output(result)

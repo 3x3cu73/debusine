@@ -111,7 +111,7 @@ class DebusineHttpClientTests(TestCase):
                     break
                 obj = objects.popleft()
                 obj.page = pageno
-                body["results"].append(obj.dict())
+                body["results"].append(obj.model_dump())
             if objects:
                 body["next"] = base_url + f"?page={pageno + 1}"
             if pageno > 1:

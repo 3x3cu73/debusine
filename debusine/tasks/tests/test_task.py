@@ -339,7 +339,9 @@ class BaseTaskTests(TestCase):
         }
 
         with self.assertRaisesRegex(TaskConfigError, "notifications"):
-            SampleBaseTask2({**task_data.dict(), **task_data_notification})
+            SampleBaseTask2(
+                {**task_data.model_dump(), **task_data_notification}
+            )
 
     def test_configure_fails_with_bad_schema(self) -> None:
         """configure() raises TaskConfigError if schema is not respected."""
@@ -351,7 +353,7 @@ class BaseTaskTests(TestCase):
         """configure() doesn't raise TaskConfigError."""
         task_data = SampleBaseTask2Data(foo="bar", bar=3.14)
 
-        task2 = SampleBaseTask2(task_data.dict())
+        task2 = SampleBaseTask2(task_data.model_dump())
 
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)

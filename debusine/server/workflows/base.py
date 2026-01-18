@@ -389,7 +389,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         try:
             return self.work_request.children.get(
                 task_name=task_name,
-                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WORKER,
             )
         except WorkRequest.DoesNotExist:
@@ -430,7 +430,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             return self.work_request.children.get(
                 task_data_filter,
                 task_name=task_name,
-                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.SERVER,
             )
         except WorkRequest.DoesNotExist:
@@ -461,7 +461,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         try:
             return self.work_request.children.get(
                 task_name=task_name,
-                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.INTERNAL,
             )
         except WorkRequest.DoesNotExist:
@@ -497,7 +497,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             return self.work_request.children.get(
                 task_data_filter or Q(),
                 task_name=task_name,
-                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WORKFLOW,
             )
         except WorkRequest.DoesNotExist:
@@ -529,7 +529,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         try:
             return self.work_request.children.get(
                 task_name=task_name,
-                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.SIGNING,
             )
         except WorkRequest.DoesNotExist:
@@ -557,7 +557,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         try:
             return self.work_request.children.get(
                 task_name=task_name,
-                workflow_data_json=workflow_data.dict(exclude_unset=True),
+                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WAIT,
             )
         except WorkRequest.DoesNotExist:

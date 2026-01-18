@@ -142,7 +142,7 @@ class CreateTests(BaseCliTests):
             self._command(task_name, template_name, "--yaml", *args)
         )
         assert isinstance(command, DebusineCommand)
-        result = WorkflowTemplateData(id=42, **data.dict())
+        result = WorkflowTemplateData(id=42, **data.model_dump())
         result.links = {"self": "/api/wt/42", "webui_self": "/wt/42"}
         with mock.patch.object(
             command.debusine, "workflow_template_create", return_value=result

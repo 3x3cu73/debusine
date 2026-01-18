@@ -68,14 +68,14 @@ class CliCreateAssetTests(BaseCliTests):
         else:
             mocked_asset_create.return_value = AssetResponse(
                 id=asset_id,
-                data=data.dict(),
+                data=data.model_dump(),
                 category=category,
                 workspace=workspace,
             )
 
         create_cli_options = [category, "--workspace", workspace]
 
-        yaml_data = yaml.safe_dump(data.dict())
+        yaml_data = yaml.safe_dump(data.model_dump())
         if use_stdin:
             self.enterContext(self.patch_sys_stdin_read(yaml_data))
             create_cli_options.extend(["--data", "-"])
@@ -166,7 +166,7 @@ class CliListAssetTests(BaseCliTests):
                     b"-----END PGP PUBLIC KEY BLOCK-----\n"
                 ).decode(),
                 description="A Description",
-            ).dict(),
+            ).model_dump(),
             work_request=12,
         )
         cli = self.create_cli(["asset", "list", *args])

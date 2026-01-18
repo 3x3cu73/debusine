@@ -160,7 +160,7 @@ class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
             if link.can_be_str():
                 links[name] = link.href
             else:
-                links[name] = link.dict(exclude_unset=True)
+                links[name] = link.model_dump(exclude_unset=True)
         res = super().to_representation(instance)
         res["links"] = links
         return res
@@ -831,7 +831,7 @@ class PydanticSerializerMixin(
 
     def to_representation(self, instance: PydanticModel) -> dict[str, Any]:
         """Delegate representation to pydantic."""
-        return instance.dict()
+        return instance.model_dump()
 
     def to_internal_value(self, data: Any) -> PydanticModel:
         """Delegate validation to pydantic."""

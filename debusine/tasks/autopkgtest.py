@@ -341,7 +341,9 @@ class Autopkgtest(
         cmd.append(f"--needs-internet={self.data.needs_internet}")
 
         if self.data.timeout is not None:
-            for key, timeout in self.data.timeout.dict(by_alias=True).items():
+            for key, timeout in self.data.timeout.model_dump(
+                by_alias=True
+            ).items():
                 if timeout is not None:
                     cmd.append(f"--timeout-{key}={timeout}")
 

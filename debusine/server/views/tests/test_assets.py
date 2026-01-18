@@ -122,7 +122,7 @@ class AssetViewTests(TestCase):
                 fingerprint=fingerprint,
                 public_key=base64.b64encode(public_key.encode()).decode(),
                 description=description,
-            ).dict(),
+            ).model_dump(),
         }
 
     def test_create_asset(self) -> None:
@@ -318,7 +318,7 @@ class AssetPermissionCheckViewTests(TestCase):
         )
         wr.dynamic_task_data = DebsignDynamicData(
             unsigned_id=upload_artifacts.upload.id
-        ).dict()
+        ).model_dump()
         wr.save()
         return wr
 
@@ -408,7 +408,7 @@ class AssetPermissionCheckViewTests(TestCase):
         )
         wr.dynamic_task_data = SignDynamicData(
             unsigned_ids=signing_input_ids
-        ).dict()
+        ).model_dump()
         wr.save()
         return wr
 
@@ -468,7 +468,7 @@ class AssetPermissionCheckViewTests(TestCase):
         )
         wr.dynamic_task_data = SignRepositoryIndexDynamicData(
             signing_keys=[asset_model.fingerprint], unsigned_id=index.id
-        ).dict()
+        ).model_dump()
         wr.save()
         return wr
 

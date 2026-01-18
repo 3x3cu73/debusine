@@ -674,7 +674,7 @@ class WorkflowTemplateViewSetTests(TestCase):
     def test_patch_rename(self) -> None:
         response = self.patch(data={"name": "renamed"})
         new_data = self.assertAPIResponseOk(response)
-        changed = self.sample_client.dict()
+        changed = self.sample_client.model_dump()
         changed["name"] = "renamed"
         self.sample.refresh_from_db()
         changed["links"] = self.get_links(self.sample)
