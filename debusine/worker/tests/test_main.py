@@ -101,7 +101,7 @@ class MainTests(TestCase):
 
     def patch_worker(self) -> mock.MagicMock:
         """Patch Worker class and returns its mock."""
-        patch = mock.patch("debusine.worker.__main__.Worker", autospec=True)
+        patch = mock.patch("debusine.worker.__main__.Worker")
         worker_mocked = patch.start()
         self.addCleanup(patch.stop)
 
