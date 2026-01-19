@@ -563,12 +563,10 @@ class AutopkgtestWorkflowTests(
                 vendor="debian",
                 codename="sid",
                 extra_repositories=[
-                    ExtraExternalRepository.parse_obj(
-                        {
-                            "url": "http://example.com/",
-                            "suite": "bookworm",
-                            "components": ["main"],
-                        }
+                    ExtraExternalRepository(
+                        url="http://example.com/",
+                        suite="bookworm",
+                        components=["main"],
                     )
                 ],
             ),
@@ -674,12 +672,10 @@ class AutopkgtestWorkflowTests(
                 vendor="debian",
                 codename="sid",
                 extra_repositories=[
-                    ExtraExternalRepository.parse_obj(
-                        {
-                            "url": "http://example.com/",
-                            "suite": "bookworm",
-                            "components": ["main"],
-                        }
+                    ExtraExternalRepository(
+                        url="http://example.com/",
+                        suite="bookworm",
+                        components=["main"],
                     )
                 ],
             ),

@@ -517,20 +517,16 @@ class SystemBootstrapDataTests(TestCase):
             "suite": "bookworm",
         }
 
-        task_models.SystemBootstrapRepository.parse_obj(common_kwargs)
+        task_models.SystemBootstrapRepository(**common_kwargs)
 
         error_msg = "List should have at least 1 item"
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                dict(types=[], **common_kwargs)
-            )
+            task_models.SystemBootstrapRepository(types=[], **common_kwargs)
 
-        task_models.SystemBootstrapRepository.parse_obj(
-            dict(
-                check_signature_with="external",
-                keyring={"url": "https://example.com/keyring_file.txt"},
-                **common_kwargs,
-            )
+        task_models.SystemBootstrapRepository(
+            check_signature_with="external",
+            keyring={"url": "https://example.com/keyring_file.txt"},
+            **common_kwargs,
         )
 
         error_msg = (
@@ -538,8 +534,8 @@ class SystemBootstrapDataTests(TestCase):
             " 'check_signature_with' is set to 'external'"
         )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                dict(check_signature_with="external", **common_kwargs)
+            task_models.SystemBootstrapRepository(
+                check_signature_with="external", **common_kwargs
             )
 
     def test_repository_validation_duplicate_list_items(self) -> None:
@@ -549,46 +545,38 @@ class SystemBootstrapDataTests(TestCase):
             "suite": "bookworm",
         }
 
-        task_models.SystemBootstrapRepository.parse_obj(common_kwargs)
+        task_models.SystemBootstrapRepository(**common_kwargs)
 
         error_msg = "contains duplicate items"
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                dict(types=["deb", "deb"], **common_kwargs)
+            task_models.SystemBootstrapRepository(
+                types=["deb", "deb"], **common_kwargs
             )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                dict(components=["main", "main"], **common_kwargs)
+            task_models.SystemBootstrapRepository(
+                components=["main", "main"], **common_kwargs
             )
 
     def test_keyring_file_url_under_usr_share_keyrings(self) -> None:
         """Keyring file:// URLs under /usr/share/keyrings/ are allowed."""
-        task_models.SystemBootstrapRepository.parse_obj(
-            {
-                "mirror": "https://deb.debian.org/deb",
-                "suite": "bookworm",
-                "check_signature_with": "external",
-                "keyring": {
-                    "url": (
-                        "file:///usr/share/keyrings/debian-archive-keyring.gpg"
-                    )
-                },
-            }
+        task_models.SystemBootstrapRepository(
+            mirror="https://deb.debian.org/deb",
+            suite="bookworm",
+            check_signature_with="external",
+            keyring={
+                "url": "file:///usr/share/keyrings/debian-archive-keyring.gpg"
+            },
         )
 
     def test_keyring_file_url_under_usr_local_share_keyrings(self) -> None:
         """Keyring file:// URLs under /usr/local/share/keyrings/ are allowed."""
-        task_models.SystemBootstrapRepository.parse_obj(
-            {
-                "mirror": "https://deb.debian.org/deb",
-                "suite": "bookworm",
-                "check_signature_with": "external",
-                "keyring": {
-                    "url": (
-                        "file:///usr/local/share/keyrings/local-keyring.gpg"
-                    )
-                },
-            }
+        task_models.SystemBootstrapRepository(
+            mirror="https://deb.debian.org/deb",
+            suite="bookworm",
+            check_signature_with="external",
+            keyring={
+                "url": "file:///usr/local/share/keyrings/local-keyring.gpg"
+            },
         )
 
     def test_keyring_file_url_not_under_allowed_directory(self) -> None:
@@ -604,26 +592,18 @@ class SystemBootstrapDataTests(TestCase):
             "/usr/local/share/keyrings/"
         )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                {"keyring": {"url": "file:///etc/passwd", **common_kwargs}}
+            task_models.SystemBootstrapRepository(
+                keyring={"url": "file:///etc/passwd"}, **common_kwargs
             )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                {
-                    "keyring": {
-                        "url": "file:///usr/share/keyringssuffix",
-                        **common_kwargs,
-                    }
-                }
+            task_models.SystemBootstrapRepository(
+                keyring={"url": "file:///usr/share/keyringssuffix"},
+                **common_kwargs,
             )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository.parse_obj(
-                {
-                    "keyring": {
-                        "url": "file:///usr/share/keyrings/../escape",
-                        **common_kwargs,
-                    }
-                }
+            task_models.SystemBootstrapRepository(
+                keyring={"url": "file:///usr/share/keyrings/../escape"},
+                **common_kwargs,
             )
 
 
@@ -641,7 +621,7 @@ class AutopkgtestDataTests(TestCase):
             "environment": 1,
         }
 
-        task_models.AutopkgtestData.parse_obj(common_kwargs)
+        task_models.AutopkgtestData(**common_kwargs)
 
         for field in ("global", "factor", "short", "install", "test", "copy"):
             with self.subTest(field=field):
@@ -650,8 +630,8 @@ class AutopkgtestDataTests(TestCase):
                     fr"  Input should be greater than or equal to 0"
                 )
                 with self.assertRaisesRegex(ValueError, error_msg):
-                    task_models.AutopkgtestData.parse_obj(
-                        dict(timeout={field: -1}, **common_kwargs)
+                    task_models.AutopkgtestData(
+                        timeout={field: -1}, **common_kwargs
                     )
 
 
@@ -660,32 +640,24 @@ class ExtraExternalRepositoryTests(TestCase):
 
     def test_valid_sources(self) -> None:
         """Accept a typical valid source."""
-        task_models.ExtraExternalRepository.parse_obj(
-            {
-                "url": "http://deb.debian.org/debian",
-                "suite": "bookworm",
-                "components": ["main", "non-free-firmware"],
-            }
+        task_models.ExtraExternalRepository(
+            url="http://deb.debian.org/debian",
+            suite="bookworm",
+            components=["main", "non-free-firmware"],
         )
 
     def test_source_with_key(self) -> None:
         """Accept a valid flat source with a key."""
-        task_models.ExtraExternalRepository.parse_obj(
-            {
-                "url": "http://example.com/repo",
-                "suite": "./",
-                "signing_key": "PUBLIC KEY",
-            }
+        task_models.ExtraExternalRepository(
+            url="http://example.com/repo",
+            suite="./",
+            signing_key="PUBLIC KEY",
         )
 
     def test_flat_source_with_empty_components_list(self) -> None:
         """Rewrite an empty components list to None."""
-        repo = task_models.ExtraExternalRepository.parse_obj(
-            {
-                "url": "http://example.com/repo",
-                "suite": "./",
-                "components": [],
-            }
+        repo = task_models.ExtraExternalRepository(
+            url="http://example.com/repo", suite="./", components=[]
         )
         self.assertIsNone(repo.components)
 
@@ -694,12 +666,8 @@ class ExtraExternalRepositoryTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, r"Input should be a valid URL, empty host"
         ):
-            task_models.ExtraExternalRepository.parse_obj(
-                {
-                    "url": "file:/etc/passwd",
-                    "suite": "bookworm",
-                    "components": ["main"],
-                }
+            task_models.ExtraExternalRepository(
+                url="file:/etc/passwd", suite="bookworm", components=["main"]
             )
 
     def test_crazy_suite(self) -> None:
@@ -707,12 +675,10 @@ class ExtraExternalRepositoryTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, r"String should match pattern.*input_value='b@d_suite'"
         ):
-            task_models.ExtraExternalRepository.parse_obj(
-                {
-                    "url": "http://example.com/",
-                    "suite": "b@d_suite",
-                    "components": ["main"],
-                }
+            task_models.ExtraExternalRepository(
+                url="http://example.com/",
+                suite="b@d_suite",
+                components=["main"],
             )
 
     def test_flat_repository_with_component(self) -> None:
@@ -720,12 +686,8 @@ class ExtraExternalRepositoryTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Components cannot be specified for a flat repository"
         ):
-            task_models.ExtraExternalRepository.parse_obj(
-                {
-                    "url": "http://example.com/",
-                    "suite": "flat/",
-                    "components": ["main"],
-                }
+            task_models.ExtraExternalRepository(
+                url="http://example.com/", suite="flat/", components=["main"]
             )
 
     def test_non_flat_repository_without_component(self) -> None:
@@ -740,21 +702,16 @@ class ExtraExternalRepositoryTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, r"String should match pattern.*input_value='foo/bar'"
         ):
-            task_models.ExtraExternalRepository.parse_obj(
-                {
-                    "url": "http://example.com/",
-                    "suite": "bookworm",
-                    "components": ["foo/bar"],
-                }
+            task_models.ExtraExternalRepository(
+                url="http://example.com/",
+                suite="bookworm",
+                components=["foo/bar"],
             )
 
     def test_as_deb822_source_flat(self) -> None:
         """Render a flat sources.list entry to a string."""
-        repo = task_models.ExtraExternalRepository.parse_obj(
-            {
-                "url": "http://example.com/",
-                "suite": "flat/",
-            }
+        repo = task_models.ExtraExternalRepository(
+            url="http://example.com/", suite="flat/"
         )
         self.assertEqual(
             repo.as_deb822_source(),
@@ -769,12 +726,10 @@ class ExtraExternalRepositoryTests(TestCase):
 
     def test_as_deb822_source_components(self) -> None:
         """Render a regular sources.list entry to a string."""
-        repo = task_models.ExtraExternalRepository.parse_obj(
-            {
-                "url": "http://example.com/",
-                "suite": "bookworm",
-                "components": ["foo", "bar"],
-            }
+        repo = task_models.ExtraExternalRepository(
+            url="http://example.com/",
+            suite="bookworm",
+            components=["foo", "bar"],
         )
         self.assertEqual(
             repo.as_deb822_source(),
@@ -790,20 +745,18 @@ class ExtraExternalRepositoryTests(TestCase):
 
     def test_as_deb822_source_signed(self) -> None:
         """Render a signed-by sources.list entry to a string."""
-        repo = task_models.ExtraExternalRepository.parse_obj(
-            {
-                "url": "http://example.com/",
-                "suite": "bookworm",
-                "components": ["foo", "bar"],
-                "signing_key": "\n".join(
-                    (
-                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                        "",
-                        "ABCDEFGHI",
-                        "-----END PGP PUBLIC KEY BLOCK-----",
-                    )
-                ),
-            }
+        repo = task_models.ExtraExternalRepository(
+            url="http://example.com/",
+            suite="bookworm",
+            components=["foo", "bar"],
+            signing_key="\n".join(
+                (
+                    "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                    "",
+                    "ABCDEFGHI",
+                    "-----END PGP PUBLIC KEY BLOCK-----",
+                )
+            ),
         )
         self.assertEqual(
             repo.as_deb822_source(),
@@ -881,18 +834,14 @@ class ExtractForSigningDataTests(TestCase):
 
     def test_backend_validation_succeeds(self) -> None:
         """Test ExtractForSigningData accepts no backend or backend=auto."""
-        task_models.ExtractForSigningData.parse_obj(
-            {
-                "environment": 1,
-                "input": {"template_artifact": 2, "binary_artifacts": [3]},
-            }
+        task_models.ExtractForSigningData(
+            environment=1,
+            input={"template_artifact": 2, "binary_artifacts": [3]},
         )
-        task_models.ExtractForSigningData.parse_obj(
-            {
-                "environment": 1,
-                "backend": task_models.BackendType.AUTO,
-                "input": {"template_artifact": 2, "binary_artifacts": [3]},
-            }
+        task_models.ExtractForSigningData(
+            environment=1,
+            backend=task_models.BackendType.AUTO,
+            input={"template_artifact": 2, "binary_artifacts": [3]},
         )
 
     def test_backend_validation_fails(self) -> None:
@@ -901,12 +850,10 @@ class ExtractForSigningDataTests(TestCase):
             ValueError,
             'ExtractForSigning only accepts backend "auto", not "qemu"',
         ):
-            task_models.ExtractForSigningData.parse_obj(
-                {
-                    "environment": 1,
-                    "backend": task_models.BackendType.QEMU,
-                    "input": {"template_artifact": 2, "binary_artifacts": [3]},
-                }
+            task_models.ExtractForSigningData(
+                environment=1,
+                backend=task_models.BackendType.QEMU,
+                input={"template_artifact": 2, "binary_artifacts": [3]},
             )
 
 
@@ -915,20 +862,14 @@ class AssembleSignedSourceDataTests(TestCase):
 
     def test_backend_validation_succeeds(self) -> None:
         """Test AssembleSignedSourceData accepts no backend or backend=auto."""
-        task_models.AssembleSignedSourceData.parse_obj(
-            {
-                "environment": 1,
-                "template": 2,
-                "signed": [3],
-            }
+        task_models.AssembleSignedSourceData(
+            environment=1, template=2, signed=[3]
         )
-        task_models.AssembleSignedSourceData.parse_obj(
-            {
-                "environment": 1,
-                "backend": task_models.BackendType.AUTO,
-                "template": 2,
-                "signed": [3],
-            }
+        task_models.AssembleSignedSourceData(
+            environment=1,
+            backend=task_models.BackendType.AUTO,
+            template=2,
+            signed=[3],
         )
 
     def test_backend_validation_fails(self) -> None:
@@ -937,13 +878,11 @@ class AssembleSignedSourceDataTests(TestCase):
             ValueError,
             'AssembleSignedSource only accepts backend "auto", not "qemu"',
         ):
-            task_models.AssembleSignedSourceData.parse_obj(
-                {
-                    "environment": 1,
-                    "backend": task_models.BackendType.QEMU,
-                    "template": 2,
-                    "signed": [3],
-                }
+            task_models.AssembleSignedSourceData(
+                environment=1,
+                backend=task_models.BackendType.QEMU,
+                template=2,
+                signed=[3],
             )
 
 

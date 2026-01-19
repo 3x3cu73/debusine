@@ -363,7 +363,7 @@ class AssembleSignedSourceTests(
         }
 
         def relation_list(artifact_id: int) -> RelationsResponse:
-            return RelationsResponse.parse_obj(
+            return RelationsResponse.model_validate(
                 [
                     {
                         "id": 1,
@@ -1119,7 +1119,7 @@ class AssembleSignedSourceTests(
             return artifacts[artifact_id]
 
         def relation_list(artifact_id: int) -> RelationsResponse:
-            return RelationsResponse.parse_obj(
+            return RelationsResponse.model_validate(
                 [
                     {
                         "id": 1,

@@ -251,7 +251,7 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
 
     def make_data(self, **kwargs: Any) -> QAWorkflowData:
         """Make a `QAWorkflowData`."""
-        return QAWorkflowData.parse_obj(
+        return QAWorkflowData.model_validate(
             {
                 "source_artifact": 1,
                 "binary_artifacts": LookupMultiple((2,)),

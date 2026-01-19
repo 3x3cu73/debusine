@@ -1321,7 +1321,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 analysis=analysis_file,
                 lintian_output=lintian_output,
                 architecture=architecture,
-                summary=DebianLintianSummary.parse_obj(analysis["summary"]),
+                summary=DebianLintianSummary.model_validate(
+                    analysis["summary"]
+                ),
             )
 
             upload_artifact_calls.append(

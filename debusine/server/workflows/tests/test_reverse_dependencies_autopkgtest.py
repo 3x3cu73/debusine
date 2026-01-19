@@ -715,12 +715,10 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             architectures,
             extra_data={
                 "extra_repositories": [
-                    ExtraExternalRepository.parse_obj(
-                        {
-                            "url": "http://example.com/",
-                            "suite": "bookworm",
-                            "components": ["main"],
-                        }
+                    ExtraExternalRepository(
+                        url="http://example.com/",
+                        suite="bookworm",
+                        components=["main"],
                     )
                 ]
             },
