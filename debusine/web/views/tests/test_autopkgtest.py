@@ -840,7 +840,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
 
         response = self.client.get(artifact.get_absolute_url())
 
-        self.assertResponseHTML(response)
+        tree = self.assertResponseHTML(response)
 
         assert isinstance(response, SimpleTemplateResponse)
         assert response.context_data is not None
@@ -925,6 +925,10 @@ class AutopkgtestArtifactPluginTests(TestCase):
                 ),
             ],
         )
+
+        # Assert line number rendering is correct (has the ID and content)
+        line_number_1 = self.assertHasElement(tree, "//a[@id='L1']")
+        self.assertTextContentEqual(line_number_1, "1")
 
     def test_get_context_data_empty_log(self) -> None:
         data = DebianAutopkgtest(
