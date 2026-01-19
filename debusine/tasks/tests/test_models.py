@@ -409,7 +409,7 @@ class OutputDataTests(TestCase):
         merged = left.merge(right)
 
         self.assertEqual(
-            merged.__fields_set__, {"runtime_statistics", "errors"}
+            merged.model_fields_set, {"runtime_statistics", "errors"}
         )
         self.assertEqual(
             merged.runtime_statistics, RuntimeStatistics(duration=1)
@@ -430,7 +430,7 @@ class OutputDataTests(TestCase):
 
         merged = left.merge(right)
 
-        self.assertEqual(merged.__fields_set__, {"runtime_statistics"})
+        self.assertEqual(merged.model_fields_set, {"runtime_statistics"})
         self.assertEqual(
             merged.runtime_statistics, RuntimeStatistics(duration=1, cpu_time=1)
         )
