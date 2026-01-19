@@ -15,6 +15,8 @@ import textwrap
 from typing import get_args
 from unittest import TestCase
 
+from pydantic import ValidationError
+
 import debusine.tasks.models as task_models
 from debusine.artifacts.models import ArtifactCategory, RuntimeStatistics
 
@@ -977,4 +979,42 @@ class EventReactionsTests(TestCase):
                 ]
             }
         """
+        )
+
+
+class DebDiffDynamicDataTests(TestCase):
+    """Tests for DebDiffDynamicData."""
+
+    def test_source_artifacts_and_binary_artifacts_set(self) -> None:
+        with self.assertRaisesRegex(
+            ValidationError,
+            re.escape(
+                "Only one of 'input_source_artifacts_ids' or "
+                "'input_binary_artifacts_ids' may be set (not both)."
+            ),
+        ):
+            task_models.DebDiffDynamicData(
+                input_source_artifacts_ids=[1, 2],
+                input_binary_artifacts_ids=[[3], [4]],
+                environment_id=3,
+            )
+
+    def test_source_artifacts_and_binary_artifacts_none(self) -> None:
+        # Does not raise
+        task_models.DebDiffDynamicData(
+            input_source_artifacts_ids=None,
+            input_binary_artifacts_ids=None,
+            environment_id=3,
+        )
+
+    def test_source_artifacts_only(self) -> None:
+        task_models.DebDiffDynamicData(
+            input_source_artifacts_ids=[1, 2], environment_id=3
+        )
+
+    def test_binary_artifacts_only(self) -> None:
+        # Does not raise
+        task_models.DebDiffDynamicData(
+            input_binary_artifacts_ids=[[1, 2, 3], [10, 20, 30]],
+            environment_id=3,
         )
