@@ -1680,21 +1680,21 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
     def test_create_work_request_invalid_task_data(self) -> None:
         """Test form invalid due to some_method raising a ValidationError."""
-        source_artifact, _ = self.playground.create_artifact()
+        source_artifact = self.playground.create_source_artifact()
 
         self.client.force_login(self.scenario.user)
         workspace = self.scenario.workspace
         name = "sbuild"
 
         task_data_yaml = textwrap.dedent(
-            """
+            f"""
             build_architecture: amd64
             build_components:
             - any
             - all
             environment: does-not-exist/match:codename=trixie:variant=sbuild
             input:
-                source_artifact: 536
+                source_artifact: {source_artifact.id}
             """
         )
 
