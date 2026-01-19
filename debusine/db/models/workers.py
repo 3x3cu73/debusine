@@ -124,8 +124,14 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
         """
         tasks = WorkRequest.objects.filter(worker=OuterRef("pk"))
 
+        running_tasks = tasks.filter(status=WorkRequest.Statuses.RUNNING)
+
+        last_tasks = tasks.filter(
+            completed_at__gt=F("worker__instance_created_at")
+        )
+
         last_completed_at = Subquery(
-            tasks.annotate(last_completed_at=Max("completed_at")).values(
+            last_tasks.annotate(last_completed_at=Max("completed_at")).values(
                 "last_completed_at"
             )
         )
@@ -136,11 +142,11 @@ class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
         return self.annotate(
             idle_time=Case(
                 When(
-                    Exists(tasks.filter(status=WorkRequest.Statuses.RUNNING)),
+                    Exists(running_tasks),
                     then=0,
                 ),
                 When(
-                    Exists(tasks),
+                    Exists(last_tasks),
                     then=Extract(Now() - last_completed_at, "epoch"),
                 ),
                 default=Extract(

@@ -448,6 +448,28 @@ class WorkerManagerTests(TestCase):
         self.assertGreaterEqual(idle_time, 6 * 3600)
         self.assertLessEqual(idle_time, 7 * 3600)
 
+    def test_with_idle_time_old_completed_task(self) -> None:
+        """Compute idle_time with a completed task from a previous instance."""
+        worker = Worker.objects.create_with_fqdn(
+            'worker-a', token=Token.objects.create(enabled=True)
+        )
+        worker.registered_at = timezone.now() - dt.timedelta(days=7)
+        worker.instance_created_at = timezone.now() - dt.timedelta(seconds=5)
+        worker.save()
+        for hours_ago in (10, 6):
+            work_request = self.playground.create_worker_task(
+                worker=worker, result=WorkRequest.Results.SUCCESS
+            )
+            work_request.completed_at = timezone.now() - dt.timedelta(
+                hours=hours_ago
+            )
+            work_request.save()
+
+        idle_time = (
+            Worker.objects.with_idle_time().get(pk=worker.pk)
+        ).idle_time
+        self.assertLessEqual(idle_time, 60)
+
     def test_mark_all_disconnected(self) -> None:
         """WorkerManager.mark_all_disconnected() affects non-Celery workers."""
         worker_connected_external = self.playground.create_worker(
