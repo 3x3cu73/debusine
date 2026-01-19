@@ -31,6 +31,7 @@ from django.utils.html import escape, format_html
 from django.utils.http import parse_header_parameters
 from django.utils.safestring import SafeString
 from django.views.generic.base import View
+from pydantic_core import core_schema
 from rest_framework import status
 
 from debusine.db.models import FileInArtifact
@@ -273,7 +274,10 @@ class LogFileWidget(FileWidget):
         title: str | None
         expanded: bool
         content: Annotated[
-            SafeString, pydantic.GetPydanticSchema(lambda _s, h: h(str))
+            SafeString,
+            pydantic.GetPydanticSchema(
+                lambda *_: core_schema.is_instance_schema(SafeString)
+            ),
         ]
 
     template_name = "web/_file_log.html"
