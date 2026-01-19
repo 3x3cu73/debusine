@@ -585,6 +585,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                     context,
                     {
                         "file_in_artifact": file,
+                        "file_lineno_width": 1,
                         "file_ui": FileUI.from_file_in_artifact(file),
                         "file_contents_div_id": "file-contents",
                     },
@@ -629,8 +630,8 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             textwrap.dedent(
                 """\
                 <div class="file-contents">
-                <a id="L1" href="#L1">1</a><div># Title\n</div>
-                <a id="L2" href="#L2">2</a><div>Text\n</div>
+                <a id="L1" href="#L1">1</a><i># Title\n</i>
+                <a id="L2" href="#L2">2</a><i>Text\n</i>
                 </div>\n
                 """
             ),
@@ -759,6 +760,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
             {
                 "file_contents_div_id",
                 "file_in_artifact",
+                "file_lineno_width",
                 "file_ui",
                 "sections",
                 "suffix",
@@ -849,6 +851,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
             {
                 "file_contents_div_id",
                 "file_in_artifact",
+                "file_lineno_width",
                 "file_ui",
                 "sections",
                 "suffix",
@@ -902,9 +905,9 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
             textwrap.dedent(
                 """
                 <a id="L2-big" href="#L2-big">2</a>
-                <div>second &lt;b&gt;line&lt;/b&gt;</div>
+                <i>second &lt;b&gt;line&lt;/b&gt;</i>
                 <a id="L3-big" href="#L3-big">3</a>
-                <div>third &lt;b&gt;line&lt;/b&gt;</div>"""
+                <i>third &lt;b&gt;line&lt;/b&gt;</i>"""
             ),
         )
 
