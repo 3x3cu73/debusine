@@ -406,9 +406,9 @@ class PackagePublishWorkflow(
         )
         WorkRequest.objects.create_workflow(
             template=template,
-            data=UpdateSuitesData(only_suites=[self.target_suite.name]).dict(
-                exclude_unset=True
-            ),
+            data=UpdateSuitesData(
+                only_suites=[self.target_suite.name]
+            ).model_dump(exclude_unset=True),
         ).mark_pending()
         return True
 

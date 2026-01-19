@@ -186,7 +186,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 binary_artifact_1.id,
                 binary_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         result_artifact = self.create_autopkgtest_artifact(work_request)
         context_data = self.get_tab(work_request).get_context_data()
@@ -264,7 +264,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 context_artifact_1.id,
                 context_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         context_data = self.get_tab(work_request).get_context_data()
 
@@ -327,7 +327,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         environment_artifact.delete()
         context_data = self.get_tab(work_request).get_context_data()
@@ -351,7 +351,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         tab = self.get_tab(work_request)
         context_data = tab.get_context_data()
@@ -370,7 +370,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=self.environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         source_artifact_id = self.source_artifact.id
         self.source_artifact.files.clear()
@@ -397,7 +397,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=self.environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         context_data = self.get_tab(work_request).get_context_data()
         self.assertIsNone(context_data["request_data"]["source_name"])
@@ -425,7 +425,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 binary_artifact_1.id,
                 binary_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         binary_artifact_1_id = binary_artifact_1.id
         binary_artifact_1.files.clear()
@@ -467,7 +467,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=self.environment_artifact.id,
             input_source_artifact_id=source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
 
         context_data = self.get_tab(work_request).get_context_data()
@@ -554,7 +554,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 binary_artifact_1.id,
                 binary_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         self.create_autopkgtest_artifact(work_request)
 
