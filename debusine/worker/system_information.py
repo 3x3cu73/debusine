@@ -82,3 +82,10 @@ def system_metadata(worker_type: WorkerType) -> dict[str, Any]:
         metadata["system:architectures"] = kernel_supported_archs
 
     return metadata
+
+
+def system_provided_tags(worker_type: WorkerType) -> set[str]:
+    """Return the tags provided by the worker system."""
+    tags: set[str] = set()
+    tags.add(f"system:worker_type:{worker_type}")
+    return tags

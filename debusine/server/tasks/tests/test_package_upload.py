@@ -90,7 +90,13 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            PackageUploadDynamicData(input_upload_id=10),
+            PackageUploadDynamicData(
+                input_upload_id=10,
+                required_tags={
+                    "system:worker_type:celery",
+                    "server:packageupload:version:1",
+                },
+            ),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

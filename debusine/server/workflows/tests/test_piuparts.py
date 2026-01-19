@@ -1131,6 +1131,7 @@ class PiupartsWorkflowTests(
                 parameter_summary="hello in debian:trixie",
                 source_artifact_id=source_artifact.id,
                 binary_artifacts_ids=[binary_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -1159,6 +1160,7 @@ class PiupartsWorkflowTests(
                 parameter_summary="hello in debian:trixie",
                 source_artifact_id=source_artifact.id,
                 binary_artifacts_ids=[binary_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -1198,6 +1200,7 @@ class PiupartsWorkflowTests(
                     binary_artifact_1.id,
                     binary_artifact_2.id,
                 ],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -1317,6 +1320,7 @@ class PiupartsWorkflowTests(
                     parameter_summary="hello linux-base in debian:sid",
                     source_artifact_id=source_artifact.id,
                     binary_artifacts_ids=[],
+                    required_tags=["system:worker_type:not_assignable"],
                 ),
             )
 

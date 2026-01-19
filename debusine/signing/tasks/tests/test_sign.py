@@ -278,7 +278,12 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             task.compute_dynamic_data(task_db),
             SignDynamicData(
-                unsigned_ids=[2], unsigned_binary_package_names=[None]
+                unsigned_ids=[2],
+                unsigned_binary_package_names=[None],
+                required_tags=[
+                    "system:worker_type:signing",
+                    "signing:sign:version:1",
+                ],
             ),
         )
 
@@ -307,7 +312,12 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             task.compute_dynamic_data(task_db),
             SignDynamicData(
-                unsigned_ids=[2], unsigned_binary_package_names=["hello"]
+                unsigned_ids=[2],
+                unsigned_binary_package_names=["hello"],
+                required_tags=[
+                    "system:worker_type:signing",
+                    "signing:sign:version:1",
+                ],
             ),
         )
 
@@ -322,7 +332,13 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         self.assertEqual(task.get_input_artifacts_ids(), [])
 
-        task.dynamic_data = SignDynamicData(unsigned_ids=[2])
+        task.dynamic_data = SignDynamicData(
+            unsigned_ids=[2],
+            required_tags=[
+                "system:worker_type:signing",
+                "signing:sign:version:1",
+            ],
+        )
         self.assertEqual(task.get_input_artifacts_ids(), [2])
 
     def test_fetch_input_missing_trusted_cert(self) -> None:

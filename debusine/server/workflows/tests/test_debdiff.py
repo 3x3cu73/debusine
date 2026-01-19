@@ -816,6 +816,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                     artifact.id
                     for artifact in self.new_binary_artifacts.values()
                 ],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -889,6 +890,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                     artifact.id
                     for artifact in self.new_binary_artifacts.values()
                 ],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -914,6 +916,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                     artifact.id
                     for artifact in self.new_binary_artifacts.values()
                 ],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

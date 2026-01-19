@@ -133,6 +133,10 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 input_binary_artifacts_ids=None,
                 subject="source:hello",
                 parameter_summary="hello: 1.0 → 1.1 (source)",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:debdiff:version:1",
+                },
             ),
         )
 
@@ -182,6 +186,10 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 input_binary_artifacts_ids=[[500], [501]],
                 subject="binary:hello",
                 parameter_summary="hello: 1.0-1 → 1.1-1 (amd64)",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:debdiff:version:1",
+                },
             ),
         )
 
@@ -236,6 +244,10 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 input_source_artifacts_ids=None,
                 input_binary_artifacts_ids=[[500], [501]],
                 subject=None,
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:debdiff:version:1",
+                },
             ),
         )
 

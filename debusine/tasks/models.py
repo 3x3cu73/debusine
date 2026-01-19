@@ -632,6 +632,9 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     # same task, and is used to look up configuration parameters.
     configuration_context: str | None = None
 
+    #: Tags that a worker must provide in order to be able to run this task.
+    required_tags: set[str] | None = None
+
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""

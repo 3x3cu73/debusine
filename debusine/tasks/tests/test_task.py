@@ -787,10 +787,9 @@ class BaseTaskTests(TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase()
-
-        self.assertEqual(
-            self.task.compute_dynamic_data(task_db), BaseDynamicTaskData()
-        )
+        dynamic_data = self.task.compute_dynamic_data(task_db)
+        dynamic_data.required_tags = None
+        self.assertEqual(dynamic_data, BaseDynamicTaskData())
 
 
 class SampleBaseExternalTask1(
@@ -2470,9 +2469,9 @@ class DefaultDynamicDataTest(TestCase):
     def test_dynamic_data(self) -> None:
         """Test build_dynamic_data."""
         task = SampleDefaultDynamicData({})
-        self.assertEqual(
-            task.compute_dynamic_data(FakeTaskDatabase()), BaseDynamicTaskData()
-        )
+        dynamic_data = task.compute_dynamic_data(FakeTaskDatabase())
+        dynamic_data.required_tags = None
+        self.assertEqual(dynamic_data, BaseDynamicTaskData())
 
 
 class ExtraRepositoryMixinTests(TestCase):

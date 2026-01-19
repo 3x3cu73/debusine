@@ -152,6 +152,10 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context="all+any:amd64:amd64",
                 configuration_context="sid",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:sbuild:version:1",
+                },
             ),
         )
 

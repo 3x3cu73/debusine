@@ -1151,6 +1151,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 binary_artifacts_ids=[binary_artifact.id],
                 context_artifacts_ids=[context_artifact.id],
                 qa_suite_id=self.sid.id,
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

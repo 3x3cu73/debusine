@@ -823,6 +823,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                 source_artifact_id=self.source_artifact.id,
                 target_suite_id=target_suite.id,
                 binary_artifacts_ids=[upload_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

@@ -428,6 +428,32 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         return metadata
 
+    @classmethod
+    def get_provided_worker_tags(self) -> set[str]:
+        """
+        Return the set of worker tags provided by this task class.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        return {self.prefix_with_task_name(f"version:{self.TASK_VERSION}")}
+
+    @classmethod
+    def get_provided_worker_tags_all_tasks(cls) -> set[str]:
+        """
+        Return the set of worker tags provided by all available tasks.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        tags: set[str] = set()
+
+        for registry in cls._sub_tasks.values():
+            for task_class in registry.values():
+                tags |= task_class.get_provided_worker_tags()
+
+        return tags
+
     def build_architecture(self) -> str | None:
         """
         Return the architecture to run this task on.
@@ -495,6 +521,35 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         return True
 
+    @property
+    def required_tags(self) -> set[str]:
+        """Tags that a worker must have in order to run this task."""
+        required_tags: set[str] = set()
+
+        # The worker must have code that can handle this task version.
+        task_version_tag = (
+            f"{self.TASK_TYPE.lower()}:{self.name}:version:{self.TASK_VERSION}"
+        )
+
+        # The worker must be of a type that can run this task.
+        match self.TASK_TYPE:
+            case TaskTypes.WORKER:
+                required_tags.add(f"system:worker_type:{WorkerType.EXTERNAL}")
+                required_tags.add(task_version_tag)
+            case TaskTypes.SERVER:
+                required_tags.add(f"system:worker_type:{WorkerType.CELERY}")
+                required_tags.add(task_version_tag)
+            case TaskTypes.SIGNING:
+                required_tags.add(f"system:worker_type:{WorkerType.SIGNING}")
+                required_tags.add(task_version_tag)
+            case _:
+                # Other tasks should never be dispatched to workers, but
+                # make sure of that by requiring a tag that will never
+                # exist.
+                required_tags.add("system:worker_type:not_assignable")
+
+        return required_tags
+
     @abstractmethod
     def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
         """
@@ -512,7 +567,9 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         This may involve resolving artifact lookups.
         """
-        return self.build_dynamic_data(task_database)
+        dynamic_data = self.build_dynamic_data(task_database)
+        dynamic_data.required_tags = self.required_tags
+        return dynamic_data
 
     def _configure(
         self,

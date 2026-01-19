@@ -96,6 +96,10 @@ class MakeSourcePackageUploadTests(
                 input_source_artifact_id=421,
                 subject="hello",
                 parameter_summary="hello_1.0",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:makesourcepackageupload:version:1",
+                },
             ),
         )
 

@@ -960,6 +960,7 @@ class BlhcWorkflowTests(
                     package_build_log_1.id,
                     package_build_log_2.id,
                 ],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

@@ -87,6 +87,10 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
                 parameter_summary="bookworm (amd64)",
                 runtime_context="amd64:None:hello,python3",
                 configuration_context="amd64",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:mmdebstrap:version:1",
+                },
             ),
         )
 

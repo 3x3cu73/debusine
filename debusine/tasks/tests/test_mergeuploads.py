@@ -134,6 +134,10 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 input_uploads_ids=[421, 666],
                 subject="hello",
                 parameter_summary="hello (amd64, s390x)",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:mergeuploads:version:1",
+                },
             ),
         )
 
@@ -161,6 +165,10 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 input_uploads_ids=[421, 666],
                 subject=None,
                 parameter_summary=None,
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:mergeuploads:version:1",
+                },
             ),
         )
 

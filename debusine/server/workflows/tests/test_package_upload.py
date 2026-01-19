@@ -831,6 +831,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 parameter_summary="hello → sftp://example.org",
                 source_artifact_id=source_artifact.id,
                 binary_artifacts_ids=[],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -865,13 +866,13 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         )
 
         workflow = self.get_workflow(wr)
-        self.assertEqual(
-            workflow.build_dynamic_data(TaskDatabase(wr)),
-            PackageUploadWorkflowDynamicData(
-                parameter_summary="hello → sftp://example.org",
-                subject="hello",
-                binary_artifacts_ids=[],
-            ),
+        assert workflow.compute_dynamic_data(
+            TaskDatabase(wr)
+        ) == PackageUploadWorkflowDynamicData(
+            parameter_summary="hello → sftp://example.org",
+            subject="hello",
+            binary_artifacts_ids=[],
+            required_tags=["system:worker_type:not_assignable"],
         )
 
     def test_compute_dynamic_data_binary_artifacts(self) -> None:
@@ -902,6 +903,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 parameter_summary="hello → sftp://example.org",
                 source_artifact_id=None,
                 binary_artifacts_ids=[binary_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

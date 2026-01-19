@@ -105,8 +105,11 @@ class WorkRequestTestCase(TestCase):
         with urlconf_scope(work_request.workspace.scope.name):
             work_request_url = work_request.get_absolute_url()
 
+        response_data = response.json()
+        response_dynamic_task_data = response_data.pop("dynamic_task_data")
+
         self.assertEqual(
-            response.json(),
+            response_data,
             {
                 'id': work_request.pk,
                 'url': work_request_url,
@@ -121,11 +124,6 @@ class WorkRequestTestCase(TestCase):
                     work_request.configured_task_data
                     if work_request.configured_task_data
                     else work_request.task_data
-                ),
-                'dynamic_task_data': (
-                    dynamic_task_data
-                    if work_request.dynamic_task_data is None
-                    else work_request.dynamic_task_data
                 ),
                 'priority_base': work_request.priority_base,
                 'priority_adjustment': work_request.priority_adjustment,
@@ -150,6 +148,24 @@ class WorkRequestTestCase(TestCase):
                 "links": self.get_links(work_request),
             },
         )
+
+        if work_request.dynamic_task_data:
+            expected_dynamic_task_data = work_request.dynamic_task_data
+        else:
+            expected_dynamic_task_data = dynamic_task_data
+
+        response_required_tags = (
+            response_dynamic_task_data.pop("required_tags", ())
+            if response_dynamic_task_data
+            else ()
+        )
+        expected_required_tags = (
+            expected_dynamic_task_data.pop("required_tags", ())
+            if expected_dynamic_task_data
+            else ()
+        )
+        self.assertEqual(response_dynamic_task_data, expected_dynamic_task_data)
+        self.assertCountEqual(response_required_tags, expected_required_tags)
 
     def check_response_for_work_request_list(
         self,
@@ -2311,7 +2327,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
 
     def test_get_different_user(self) -> None:
@@ -2326,7 +2345,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
 
     def test_get_honours_scope(self) -> None:
@@ -2354,7 +2376,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
 
     def test_get_private_workspace_unauthorized(self) -> None:
@@ -2387,7 +2412,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
 
     def test_post_token_must_be_enabled(self) -> None:
@@ -2601,7 +2629,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
         self.assertEqual(
             self.work_request.status, WorkRequest.Statuses.COMPLETED
@@ -2638,7 +2669,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
         self.assertEqual(
             self.work_request.status, WorkRequest.Statuses.COMPLETED
@@ -2678,7 +2712,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.check_response_for_work_request(
             response,
             self.work_request,
-            dynamic_task_data={"unsigned_id": self.unsigned.id},
+            dynamic_task_data={
+                "unsigned_id": self.unsigned.id,
+                "required_tags": ["system:worker_type:not_assignable"],
+            },
         )
         self.assertEqual(
             self.work_request.status, WorkRequest.Statuses.COMPLETED

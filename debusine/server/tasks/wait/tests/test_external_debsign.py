@@ -43,7 +43,10 @@ class ExternalDebsignTaskTests(TestCase):
         task = ExternalDebsign(task_data={"unsigned": unsigned_lookup})
         self.assertEqual(
             task.compute_dynamic_data(task_db),
-            ExternalDebsignDynamicData(unsigned_id=1),
+            ExternalDebsignDynamicData(
+                unsigned_id=1,
+                required_tags={"system:worker_type:not_assignable"},
+            ),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

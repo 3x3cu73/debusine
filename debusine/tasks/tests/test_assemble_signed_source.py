@@ -185,6 +185,10 @@ class AssembleSignedSourceTests(
                 subject="hello",
                 parameter_summary="hello_1.0-1 (amd64)",
                 runtime_context=None,
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:assemblesignedsource:version:1",
+                },
             ),
         )
 

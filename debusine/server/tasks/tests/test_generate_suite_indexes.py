@@ -105,10 +105,16 @@ class GenerateSuiteIndexesTests(TestCase):
             self.playground.create_worker(worker_type=WorkerType.CELERY)
         )
         self.assertEqual(
-            work_request.dynamic_task_data,
+            GenerateSuiteIndexesDynamicData.model_validate(
+                work_request.dynamic_task_data
+            ),
             GenerateSuiteIndexesDynamicData(
-                suite_collection_id=collection.pk
-            ).model_dump(exclude_unset=True),
+                suite_collection_id=collection.pk,
+                required_tags={
+                    "server:generatesuiteindexes:version:1",
+                    "system:worker_type:celery",
+                },
+            ),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

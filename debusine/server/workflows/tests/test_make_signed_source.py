@@ -191,6 +191,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 parameter_summary="hello linux-base for debian:trixie",
                 binary_artifacts_ids=[binary_artifact.id, upload_artifact.id],
                 signing_template_artifacts_ids=[signing_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

@@ -248,6 +248,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 source_artifact_id=self.source_artifact.id,
                 binary_artifacts_ids=[self.binary_artifact.id],
                 package_build_logs_ids=[self.package_build_log.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -289,6 +290,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 reference_source_artifact_id=reference_source_artifact.id,
                 binary_artifacts_ids=[self.binary_artifact.id],
                 package_build_logs_ids=[self.package_build_log.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -401,6 +403,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             binary_artifacts_ids=[self.binary_artifact.id],
             reference_source_artifact_id=reference_source_artifact.id,
             package_build_logs_ids=[self.package_build_log.id],
+            required_tags=["system:worker_type:not_assignable"],
         )
 
         assert workflow.data.reference_source_artifact is not None

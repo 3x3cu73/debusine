@@ -317,6 +317,7 @@ class UpdateEnvironmentsWorkflowTests(
             BaseDynamicTaskData(
                 subject="debian",
                 parameter_summary="debian (1 target)",
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -347,5 +348,6 @@ class UpdateEnvironmentsWorkflowTests(
             BaseDynamicTaskData(
                 subject="debian",
                 parameter_summary="debian (2 targets)",
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )

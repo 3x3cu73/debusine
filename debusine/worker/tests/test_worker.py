@@ -627,6 +627,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 "debusine.tasks.BaseTask.analyze_worker_all_tasks",
                 return_value={},
             ),
+            mock.patch(
+                "debusine.worker._worker.Worker._get_provided_tags",
+                autospec=True,
+                return_value=set(),
+            ),
         ):
             await self.worker.connect()
 
@@ -639,13 +644,13 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             self.server_latest_request.json_content,
             {
                 **system_metadata(task_models.WorkerType.SIGNING),
+                "provided_tags": [],
             },
         )
 
     async def test_send_dynamic_metadata(self) -> None:
         """Test a successful dynamic metadata update."""
-        executors_metadata = {"executor:unshare:available": True}
-        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
+        worker_metadata = {"test": True}
 
         self.setup_worker()
         self.setup_valid_token()
@@ -653,14 +658,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         with (
             mock.patch(
-                "debusine.worker._worker.analyze_worker_all_executors",
+                "debusine.worker._worker.Worker._get_worker_metadata",
                 autospec=True,
-                return_value=executors_metadata,
-            ),
-            mock.patch(
-                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
-                autospec=True,
-                return_value=tasks_metadata,
+                return_value=worker_metadata,
             ),
             self.assertLogs(level=logging.DEBUG) as logs,
         ):
@@ -680,12 +680,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertTrue(self.server_latest_request.is_authenticated)
 
         self.assertEqual(
-            self.server_latest_request.json_content,
-            {
-                **system_metadata(task_models.WorkerType.EXTERNAL),
-                **executors_metadata,
-                **tasks_metadata,
-            },
+            self.server_latest_request.json_content, worker_metadata
         )
 
     async def test_send_dynamic_metadata_failed(self) -> None:
@@ -2019,3 +2014,64 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             await self.worker._send_task_result(
                 11, concurrent.futures.Future(), client=client
             )
+
+    async def test_get_provided_tags(self) -> None:
+        self.setup_worker()
+        assert self.worker is not None
+        with mock.patch(
+            "debusine.worker._worker.system_provided_tags",
+            autospec=True,
+            return_value={"system"},
+        ):
+            tags = self.worker._get_provided_tags()
+        self.assertIn("noop:version:1", tags)
+        self.assertIn("system", tags)
+
+    async def test_get_worker_metadata(self) -> None:
+        system_metadata = {"system": True, "se": 1, "set": 1, "st": 1}
+        executors_metadata = {"executor": True, "se": 2, "set": 2, "et": 1}
+        tasks_metadata = {"tasks": True, "set": 3, "et": 2, "st": 2}
+        provided_tags = {"tag"}
+
+        self.setup_worker()
+        assert self.worker is not None
+
+        with (
+            mock.patch(
+                "debusine.worker._worker.system_metadata",
+                autospec=True,
+                return_value=system_metadata,
+            ),
+            mock.patch(
+                "debusine.worker._worker.analyze_worker_all_executors",
+                autospec=True,
+                return_value=executors_metadata,
+            ),
+            mock.patch(
+                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                autospec=True,
+                return_value=tasks_metadata,
+            ),
+            mock.patch(
+                "debusine.worker._worker.Worker._get_provided_tags",
+                autospec=True,
+                return_value=provided_tags,
+            ),
+        ):
+            metadata = self.worker._get_worker_metadata()
+
+        self.assertEqual(
+            metadata,
+            {
+                "system": True,
+                "executor": True,
+                "tasks": True,
+                "provided_tags": ["tag"],
+                # These keys are intended to test the order of precedence of
+                # keys in the metadata, when provided by multiple subsystems
+                "set": 3,
+                "se": 2,
+                "st": 2,
+                "et": 2,
+            },
+        )

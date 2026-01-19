@@ -148,6 +148,10 @@ class SystemBootstrapTests(
                 parameter_summary="bookworm (amd64-buildd)",
                 runtime_context="amd64:buildd:hello,python3",
                 configuration_context="amd64",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:systembootstrapimpl:version:1",
+                },
             ),
         )
 

@@ -588,18 +588,21 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
-            AutopkgtestDynamicData(
-                environment_id=1,
-                input_source_artifact_id=5,
-                input_binary_artifacts_ids=[10, 11],
-                input_context_artifacts_ids=[],
-                subject="hello",
-                parameter_summary="hello_1.0 (amd64)",
-                runtime_context="amd64:unshare",
-                configuration_context="sid",
-            ),
+        assert self.task.compute_dynamic_data(
+            self.task_db
+        ) == AutopkgtestDynamicData(
+            environment_id=1,
+            input_source_artifact_id=5,
+            input_binary_artifacts_ids=[10, 11],
+            input_context_artifacts_ids=[],
+            subject="hello",
+            parameter_summary="hello_1.0 (amd64)",
+            runtime_context="amd64:unshare",
+            configuration_context="sid",
+            required_tags={
+                "system:worker_type:external",
+                "worker:autopkgtest:version:1",
+            },
         )
 
     def test_compute_dynamic_data_context(self) -> None:
@@ -646,6 +649,10 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context="amd64:unshare",
                 configuration_context="sid",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:autopkgtest:version:1",
+                },
             ),
         )
 

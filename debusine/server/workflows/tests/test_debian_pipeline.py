@@ -144,6 +144,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                 subject="hello",
                 parameter_summary="hello_1.0-1",
                 input_source_artifact_id=source_artifact.id,
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -160,7 +161,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             self.playground.create_workflow(
                 task_name="debian_pipeline",
                 task_data=DebianPipelineWorkflowData(
-                    source_artifact=artifact.id, vendor="debian", codename="sid"
+                    source_artifact=artifact.id,
+                    vendor="debian",
+                    codename="sid",
                 ),
             )
 

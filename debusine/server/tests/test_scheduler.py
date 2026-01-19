@@ -806,6 +806,8 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             work_request.task_data
             | {"task_configuration": task_config_collection.pk},
         )
+        assert result.dynamic_task_data is not None
+        required_tags = result.dynamic_task_data["required_tags"]
         self.assertEqual(
             result.dynamic_task_data,
             {
@@ -816,7 +818,12 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "parameter_summary": "hello_1.0-1",
                 "runtime_context": "binary-all+binary-any+source:sid",
                 "configuration_context": "sid",
+                "required_tags": required_tags,
             },
+        )
+        self.assertCountEqual(
+            required_tags,
+            ["worker:lintian:version:1", "system:worker_type:external"],
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)

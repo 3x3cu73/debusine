@@ -149,6 +149,10 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                 subject="hello",
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context=None,
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:blhc:version:1",
+                },
             ),
         )
 

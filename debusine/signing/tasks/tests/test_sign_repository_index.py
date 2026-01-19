@@ -85,7 +85,12 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             task.compute_dynamic_data(task_db),
             SignRepositoryIndexDynamicData(
-                signing_keys=["ABC123"], unsigned_id=2
+                signing_keys=["ABC123"],
+                unsigned_id=2,
+                required_tags=[
+                    "system:worker_type:signing",
+                    "signing:signrepositoryindex:version:1",
+                ],
             ),
         )
 
@@ -166,7 +171,12 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             task.compute_dynamic_data(task_db),
             SignRepositoryIndexDynamicData(
-                signing_keys=["ABC123"], unsigned_id=2
+                signing_keys=["ABC123"],
+                unsigned_id=2,
+                required_tags=[
+                    "system:worker_type:signing",
+                    "signing:signrepositoryindex:version:1",
+                ],
             ),
         )
 
@@ -201,7 +211,14 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         self.assertEqual(
             task.compute_dynamic_data(task_db),
-            SignRepositoryIndexDynamicData(signing_keys=[], unsigned_id=2),
+            SignRepositoryIndexDynamicData(
+                signing_keys=[],
+                unsigned_id=2,
+                required_tags=[
+                    "system:worker_type:signing",
+                    "signing:signrepositoryindex:version:1",
+                ],
+            ),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

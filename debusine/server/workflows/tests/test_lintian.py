@@ -1383,6 +1383,7 @@ class LintianWorkflowTests(
                 parameter_summary="hello_1.0-1",
                 source_artifact_id=source_artifact.id,
                 binary_artifacts_ids=[binary_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 
@@ -1426,6 +1427,7 @@ class LintianWorkflowTests(
         workflow.dynamic_data = LintianWorkflowDynamicData(
             source_artifact_id=source_artifact.id,
             binary_artifacts_ids=[binary_artifact.id],
+            required_tags=["system:worker_type:not_assignable"],
         )
 
         self.assertEqual(

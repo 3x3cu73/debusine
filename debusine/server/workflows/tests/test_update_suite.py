@@ -54,7 +54,10 @@ class UpdateSuiteWorkflowTests(TestCase):
 
         self.assertEqual(
             wr.get_task().compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(subject="sid"),
+            BaseDynamicTaskData(
+                subject="sid",
+                required_tags=["system:worker_type:not_assignable"],
+            ),
         )
 
     def test_populate(self) -> None:

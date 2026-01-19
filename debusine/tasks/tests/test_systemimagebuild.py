@@ -88,6 +88,10 @@ class SystemImageBuildTests(
                 parameter_summary="stable (amd64)",
                 runtime_context="amd64:None:hello,python3",
                 configuration_context="amd64",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:systemimagebuildimpl:version:1",
+                },
             ),
         )
 

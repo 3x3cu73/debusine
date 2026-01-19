@@ -6177,6 +6177,8 @@ class ConfigureForWorkerTests(TestCase):
             self.work_request.configured_task_data,
             task_data | {"task_configuration": self.config_collection.pk},
         )
+        assert self.work_request.dynamic_task_data is not None
+        required_tags = self.work_request.dynamic_task_data["required_tags"]
         self.assertEqual(
             self.work_request.dynamic_task_data,
             {
@@ -6191,7 +6193,12 @@ class ConfigureForWorkerTests(TestCase):
                 "runtime_context": "any:amd64:amd64",
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1 (amd64)",
+                "required_tags": required_tags,
             },
+        )
+        self.assertCountEqual(
+            required_tags,
+            ["worker:sbuild:version:1", "system:worker_type:external"],
         )
 
     def test_with_task_config(self) -> None:
@@ -6226,6 +6233,8 @@ class ConfigureForWorkerTests(TestCase):
             },
         )
         # It also affects dynamic_task_data
+        assert self.work_request.dynamic_task_data is not None
+        required_tags = self.work_request.dynamic_task_data["required_tags"]
         self.assertEqual(
             self.work_request.dynamic_task_data,
             {
@@ -6242,7 +6251,12 @@ class ConfigureForWorkerTests(TestCase):
                 "runtime_context": None,
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1 (amd64)",
+                "required_tags": required_tags,
             },
+        )
+        self.assertCountEqual(
+            required_tags,
+            ["worker:sbuild:version:1", "system:worker_type:external"],
         )
 
     def test_apply_defaults(self) -> None:
@@ -6289,6 +6303,8 @@ class ConfigureForWorkerTests(TestCase):
             },
         )
         # It also affects dynamic_task_data
+        assert self.work_request.dynamic_task_data is not None
+        required_tags = self.work_request.dynamic_task_data["required_tags"]
         self.assertEqual(
             self.work_request.dynamic_task_data,
             {
@@ -6305,7 +6321,12 @@ class ConfigureForWorkerTests(TestCase):
                 "runtime_context": None,
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1 (amd64)",
+                "required_tags": required_tags,
             },
+        )
+        self.assertCountEqual(
+            required_tags,
+            ["worker:sbuild:version:1", "system:worker_type:external"],
         )
 
     def test_invalid_config(self) -> None:

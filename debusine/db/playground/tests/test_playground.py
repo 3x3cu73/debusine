@@ -891,6 +891,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 parameter_summary="hello_1.0-1 (amd64)",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
+                required_tags={
+                    "worker:sbuild:version:1",
+                    "system:worker_type:external",
+                },
             ),
         )
         self.assertIsNone(wr.parent)
@@ -1043,6 +1047,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 parameter_summary="test_2.0 (amd64)",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
+                required_tags={
+                    "worker:sbuild:version:1",
+                    "system:worker_type:external",
+                },
             ),
         )
         self.assertIsNone(wr.parent)

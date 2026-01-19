@@ -203,6 +203,10 @@ class ExtractForSigningTests(
                 input_binary_artifacts_ids=[3, 4],
                 subject="hello",
                 parameter_summary="hello_1.0-1 (amd64, arm64)",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:extractforsigning:version:1",
+                },
             ),
         )
 
@@ -265,15 +269,18 @@ class ExtractForSigningTests(
             ]
         }
 
-        self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
-            ExtractForSigningDynamicData(
-                environment_id=1,
-                input_template_artifact_id=2,
-                input_binary_artifacts_ids=[5, 6, 7],
-                subject="hello",
-                parameter_summary="hello_1.0-1 (all, amd64)",
-            ),
+        assert self.task.compute_dynamic_data(
+            self.task_db
+        ) == ExtractForSigningDynamicData(
+            environment_id=1,
+            input_template_artifact_id=2,
+            input_binary_artifacts_ids=[5, 6, 7],
+            subject="hello",
+            parameter_summary="hello_1.0-1 (all, amd64)",
+            required_tags={
+                "system:worker_type:external",
+                "worker:extractforsigning:version:1",
+            },
         )
 
     def test_compute_dynamic_data_raise_task_config_error_template(

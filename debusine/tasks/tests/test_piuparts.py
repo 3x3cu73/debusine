@@ -158,6 +158,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context="sid:amd64",
                 configuration_context="sid",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:piuparts:version:1",
+                },
             ),
         )
 
@@ -199,6 +203,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context="bookworm:amd64",
                 configuration_context="bookworm",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:piuparts:version:1",
+                },
             ),
         )
 

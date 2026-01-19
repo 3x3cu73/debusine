@@ -41,7 +41,11 @@ class CreateChildWorkspaceWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
-            BaseDynamicTaskData(subject="test", parameter_summary="test"),
+            BaseDynamicTaskData(
+                subject="test",
+                parameter_summary="test",
+                required_tags=["system:worker_type:not_assignable"],
+            ),
         )
 
     def test_get_label_without_parameter_summary(self) -> None:

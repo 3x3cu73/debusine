@@ -1383,6 +1383,7 @@ class AutopkgtestWorkflowTests(
                 source_artifact_id=source_artifact.id,
                 binary_artifacts_ids=[binary_artifact.id],
                 context_artifacts_ids=[context_artifact.id],
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

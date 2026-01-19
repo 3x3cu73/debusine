@@ -196,6 +196,10 @@ class SimpleSystemImageBuildTests(
                 parameter_summary="stable (amd64)",
                 runtime_context="amd64:None:hello",
                 configuration_context="amd64",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:simplesystemimagebuild:version:1",
+                },
             ),
         )
 

@@ -160,6 +160,7 @@ class SbuildWorkflowTests(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
                 source_artifact_id=source_artifact.id,
+                required_tags=["system:worker_type:not_assignable"],
             ),
         )
 

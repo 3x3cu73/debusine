@@ -746,6 +746,10 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 parameter_summary="hello_1.0",
                 runtime_context="binary-all+binary-any+source:sid",
                 configuration_context="sid",
+                required_tags={
+                    "system:worker_type:external",
+                    "worker:lintian:version:1",
+                },
             ),
         )
 
