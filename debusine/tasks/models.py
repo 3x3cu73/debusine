@@ -405,7 +405,7 @@ class LookupMultiple(pydantic.RootModel[tuple[LookupSingle | LookupDict, ...]]):
 
 
 # Resolve circular reference to LookupMultiple.
-LookupDict.update_forward_refs()
+LookupDict.model_rebuild()
 
 
 class NotificationDataEmail(BaseTaskDataModel):
