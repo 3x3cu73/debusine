@@ -12,22 +12,35 @@ A fake FTP server for testing.
 
 Do not use this in production!  It has only the features required for the
 tests that currently use it, and no security.
-
-Parts of this file have no test coverage due to difficulties getting
-coverage.py to handle multiprocessing while also handling Django channels
-elsewhere.
 """
 
-from multiprocessing import Process
 from pathlib import Path
+from threading import Event, Thread
 
 from pyftpdlib.authorizers import DummyAuthorizer
 from pyftpdlib.handlers import FTPHandler
-from pyftpdlib.servers import FTPServer
+from pyftpdlib.ioloop import IOLoop
+from pyftpdlib.servers import ThreadedFTPServer
 
 
-class FakeFTPServerProcess(Process):
-    """Process that runs a fake FTP server for testing."""
+# mypy complains that IOLoop is untyped, which is true, but we can't fix
+# that here.
+class InterruptibleIOLoop(IOLoop):  # type: ignore[misc]
+    """A poller that can be interrupted by an event."""
+
+    stop_event: Event | None = None
+
+    def poll(self, timeout: float) -> None:
+        """Poll once."""
+        if (
+            self.stop_event is not None and self.stop_event.is_set()
+        ):  # pragma: no cover
+            return
+        super().poll(timeout)
+
+
+class FakeFTPServerThread(Thread):
+    """Thread that runs a fake FTP server for testing."""
 
     def __init__(self, username: str, home_directory: Path) -> None:
         """Initialize the server and start listening."""
@@ -37,7 +50,9 @@ class FakeFTPServerProcess(Process):
         authorizer.add_user(username, "", str(home_directory), perm="ew")
         handler = FTPHandler
         handler.authorizer = authorizer
-        self.server = FTPServer(("", 0), handler)
+        ioloop_class = InterruptibleIOLoop
+        ioloop_class.stop_event = self.stop_event = Event()
+        self.server = ThreadedFTPServer(("", 0), handler, ioloop=ioloop_class())
 
     @property
     def address(self) -> tuple[str, int]:
@@ -47,11 +62,12 @@ class FakeFTPServerProcess(Process):
         assert isinstance(port, int)
         return host, port
 
-    def run(self) -> None:  # pragma: no cover
+    def run(self) -> None:
         """Run the server."""
         self.server.serve_forever()
 
     def stop(self) -> None:
         """Stop the server."""
-        self.terminate()
+        self.stop_event.set()
+        self.server.close_all()
         self.join()
