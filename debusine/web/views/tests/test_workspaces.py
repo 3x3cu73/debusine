@@ -621,7 +621,7 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
             configuration_items.div[0].div[0], item.name()
         )
         self.assertYAMLContentEqual(
-            configuration_items.div[0].div[1], item.dict()
+            configuration_items.div[0].div[1], item.model_dump()
         )
 
     def test_form_invalid(self) -> None:

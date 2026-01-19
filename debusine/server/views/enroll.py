@@ -81,7 +81,7 @@ class EnrollView(View):
         # Store the request in the database
         try:
             self.object = await ClientEnroll.objects.acreate(
-                nonce=payload.nonce, payload=payload.dict()
+                nonce=payload.nonce, payload=payload.model_dump()
             )
         except django.db.DatabaseError:
             return self.error_response(

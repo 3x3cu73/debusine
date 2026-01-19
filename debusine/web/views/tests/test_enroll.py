@@ -62,7 +62,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
 
     def test_POST_anonymous(self) -> None:
         """Anonymous GET redirects to login."""
-        response = self.client.post(self.url, data=self.payload.dict())
+        response = self.client.post(self.url, data=self.payload.model_dump())
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_GET_missing_nonce(self) -> None:
@@ -109,7 +109,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         """Invalid payload in database on GET."""
         self.payload.scope = "does-not-exist"
         ClientEnroll.objects.create(
-            nonce=self.payload.nonce, payload=self.payload.dict()
+            nonce=self.payload.nonce, payload=self.payload.model_dump()
         )
         self.client.force_login(self.scenario.user)
         response = self.client.get(self.url)
@@ -136,7 +136,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
     def test_POST_bad_outcome(self) -> None:
         """Invalid outcome in POST data."""
         ClientEnroll.objects.create(
-            nonce=self.payload.nonce, payload=self.payload.dict()
+            nonce=self.payload.nonce, payload=self.payload.model_dump()
         )
         self.client.force_login(self.scenario.user)
         response = self.client.post(self.url, data={"outcome": "mischief"})
@@ -148,7 +148,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
     def test_valid_GET(self) -> None:
         """Test a valid GET."""
         ce = ClientEnroll.objects.create(
-            nonce=self.payload.nonce, payload=self.payload.dict()
+            nonce=self.payload.nonce, payload=self.payload.model_dump()
         )
         ce.created_at = dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc)
         ce.save()
@@ -175,7 +175,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
     def test_valid_POST_confirm(self) -> None:
         """Test a valid POST with the confirm button."""
         ClientEnroll.objects.create(
-            nonce=self.payload.nonce, payload=self.payload.dict()
+            nonce=self.payload.nonce, payload=self.payload.model_dump()
         )
         self.client.force_login(self.scenario.user)
         response = self.client.post(self.url, data={"outcome": "confirm"})
@@ -212,7 +212,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         """Test a valid POST with the cancel button."""
         initial_token_count = Token.objects.count()
         ClientEnroll.objects.create(
-            nonce=self.payload.nonce, payload=self.payload.dict()
+            nonce=self.payload.nonce, payload=self.payload.model_dump()
         )
         self.client.force_login(self.scenario.user)
         response = self.client.post(self.url, data={"outcome": "cancel"})

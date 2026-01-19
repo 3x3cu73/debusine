@@ -115,8 +115,8 @@ class S3FileBackendTests(TestCase):
             provider_account_data.configuration.s3_endpoint_url = (
                 "https://s3.eu-west-2.amazonaws.com/"
             )
-            self.file_store.provider_account.data = provider_account_data.dict(
-                exclude_unset=True
+            self.file_store.provider_account.data = (
+                provider_account_data.model_dump(exclude_unset=True)
             )
             self.file_store.provider_account.save()
 
@@ -278,8 +278,8 @@ class S3FileBackendTests(TestCase):
             provider_account_data.configuration.s3_endpoint_url = (
                 "https://hel1.your-objectstorage.com/"
             )
-            self.file_store.provider_account.data = provider_account_data.dict(
-                exclude_unset=True
+            self.file_store.provider_account.data = (
+                provider_account_data.model_dump(exclude_unset=True)
             )
             self.file_store.provider_account.save()
 

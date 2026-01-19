@@ -181,7 +181,7 @@ def create_listing_response(
         count=None,
         next=next_url,
         previous=None,
-        results=[arg.dict() for arg in args],
+        results=[arg.model_dump() for arg in args],
     )
 
 

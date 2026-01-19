@@ -55,7 +55,7 @@ class LinkTests(TestCase):
             (Link(href="foo"), True),
             (Link(href="foo", type="bar"), False),
         ):
-            with self.subTest(link=link.dict(exclude_unset=True)):
+            with self.subTest(link=link.model_dump(exclude_unset=True)):
                 self.assertEqual(link.can_be_str(), expected)
 
     def test_extra_arguments(self) -> None:
@@ -383,7 +383,7 @@ class AssetsResponsesTest(TestCase):
                         fingerprint="ABC123",
                         public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                         description="Description",
-                    ).dict(),
+                    ).model_dump(),
                 )
             ]
         )

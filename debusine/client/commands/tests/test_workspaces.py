@@ -69,7 +69,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 self.assertEqual(
                     stdout,
                     yaml.safe_dump(
-                        submitted.dict(),
+                        submitted.model_dump(),
                         sort_keys=False,
                         width=math.inf,
                     ),
@@ -79,7 +79,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
                 self.assertEqual(
                     stdout,
                     yaml.safe_dump(
-                        current.dict(),
+                        current.model_dump(),
                         sort_keys=False,
                         width=math.inf,
                     ),
@@ -196,7 +196,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
 
     def test_edit(self) -> None:
         def mock_edit(self_: YamlEditor[list[Any]]) -> bool:
-            self_.value = self.chain(el3, el2, el1).dict()["chain"]
+            self_.value = self.chain(el3, el2, el1).model_dump()["chain"]
             self_.cleanup()
             return True
 
@@ -214,7 +214,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
 
     def test_edit_old_new_same(self) -> None:
         def mock_edit(self_: YamlEditor[list[Any]]) -> bool:
-            self_.value = self.chain(el1, el2, el3).dict()["chain"]
+            self_.value = self.chain(el1, el2, el3).model_dump()["chain"]
             self_.cleanup()
             return True
 
@@ -252,9 +252,9 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
 
     def test_edit_failed_apply_inheritance_failed_one_retry(self) -> None:
         def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
-            self_.value = self.chain(El(workspace="does-not-exist")).dict()[
-                "chain"
-            ]
+            self_.value = self.chain(
+                El(workspace="does-not-exist")
+            ).model_dump()["chain"]
             self_.cleanup()
             return True
 
@@ -297,7 +297,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
 
     def test_edit_api_call_failed(self) -> None:
         def mock_edit(self_: YamlEditor[dict[str, Any]]) -> bool:
-            self_.value = self.chain(el3, el2, el1).dict()["chain"]
+            self_.value = self.chain(el3, el2, el1).model_dump()["chain"]
             self_.cleanup()
             return True
 

@@ -35,7 +35,7 @@ class TestBaseAssetDataModel(TestCase):
             public_key=base64.b64encode(b"PUBLIC").decode(),
             description="A Test Signing Key",
         )
-        model = asset_data_model(AssetCategory.SIGNING_KEY, data.dict())
+        model = asset_data_model(AssetCategory.SIGNING_KEY, data.model_dump())
         self.assertEqual(model, data)
 
     def test_asset_data_model_unknown(self) -> None:
@@ -60,7 +60,7 @@ class TestBaseAssetDataModel(TestCase):
             ),
         )
         model = asset_data_model(
-            AssetCategory.CLOUD_PROVIDER_ACCOUNT, data.dict()
+            AssetCategory.CLOUD_PROVIDER_ACCOUNT, data.model_dump()
         )
         self.assertEqual(model, data)
 

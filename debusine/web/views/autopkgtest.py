@@ -114,7 +114,7 @@ class AutopkgtestTab(Tab):
             "extra_environment": task_data.extra_environment,
             "needs_internet": task_data.needs_internet,
             "fail_on_scenarios": self._get_fail_on_scenarios(
-                task_data.fail_on.dict()
+                task_data.fail_on.model_dump()
             ),
             "timeout": task_data.timeout,
         }

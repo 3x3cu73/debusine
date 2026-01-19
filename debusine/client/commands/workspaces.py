@@ -106,7 +106,7 @@ class Inheritance(WorkspaceCommand, group="workspace"):
     ) -> WorkspaceInheritanceChain:
         """Run the interactive YAML edit flow and return new inheritance."""
         editor: YamlEditor[list[Any]] = YamlEditor(
-            current.dict()["chain"],
+            current.model_dump()["chain"],
             help_text=[
                 "Here you can configure the inheritance"
                 f" of workspace '{workspace}'.",
@@ -172,7 +172,7 @@ class Inheritance(WorkspaceCommand, group="workspace"):
             new = WorkspaceInheritanceChain.from_strings(self.args.set)
         if self.args.edit:
             new = self._edit_inheritance(workspace, current)
-            self._print_yaml(new.dict())
+            self._print_yaml(new.model_dump())
             # self._edit_inheritance() applies the inheritance, all done
             return
 
@@ -184,7 +184,7 @@ class Inheritance(WorkspaceCommand, group="workspace"):
                 self._print_server_error(error)
                 raise SystemExit(3)
 
-        self._print_yaml(new.dict())
+        self._print_yaml(new.model_dump())
 
 
 class LegacyInheritance(

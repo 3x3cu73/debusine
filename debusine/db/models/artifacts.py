@@ -209,7 +209,7 @@ class ArtifactManager(models.Manager["Artifact"]):
         artifact = Artifact.objects.create(
             category=local_artifact.category,
             workspace=workspace,
-            data=local_artifact.data.dict(),
+            data=local_artifact.data.model_dump(),
             created_by_work_request=created_by_work_request,
         )
 

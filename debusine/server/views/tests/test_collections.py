@@ -340,7 +340,7 @@ class TaskConfigurationCollectionViewTests(TestCase):
         response = self.get()
         data = self.assertAPIResponseOk(response)
         items = data["items"]
-        self.assertEqual(items, [item.dict()])
+        self.assertEqual(items, [item.model_dump()])
 
     def test_post_matches_collection(self) -> None:
         self.playground.create_group_role(
@@ -386,7 +386,7 @@ class TaskConfigurationCollectionViewTests(TestCase):
                     "name": self.collection.name,
                     "data": self.collection.data,
                 },
-                "items": [item.dict()],
+                "items": [item.model_dump()],
             }
         )
         data = self.assertAPIResponseOk(response)
@@ -444,7 +444,7 @@ class TaskConfigurationCollectionViewTests(TestCase):
                     "name": self.collection.name,
                     "data": self.collection.data,
                 },
-                "items": [new.dict()],
+                "items": [new.model_dump()],
             }
         )
         data = self.assertAPIResponseOk(response)
@@ -474,7 +474,7 @@ class TaskConfigurationCollectionViewTests(TestCase):
                     "name": self.collection.name,
                     "data": self.collection.data,
                 },
-                "items": [new.dict()],
+                "items": [new.model_dump()],
                 "dry_run": True,
             }
         )

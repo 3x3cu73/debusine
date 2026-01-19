@@ -176,9 +176,9 @@ class LocalTaskConfigurationRepositoryTestsBase(
         path.parent.mkdir(exist_ok=True, parents=True)
         with path.open("wt") as fd:
             if isinstance(item, pydantic.BaseModel):
-                yaml.safe_dump(item.dict(), fd)
+                yaml.safe_dump(item.model_dump(), fd)
             else:
-                yaml.safe_dump([i.dict() for i in item], fd)
+                yaml.safe_dump([i.model_dump() for i in item], fd)
 
     def list_files(self) -> list[Path]:
         """List files present in self.root."""
@@ -198,9 +198,9 @@ class LocalTaskConfigurationRepositoryTestsBase(
         with path.open() as fd:
             actual = yaml.safe_load(fd)
         if isinstance(expected, pydantic.BaseModel):
-            self.assertEqual(actual, expected.dict())
+            self.assertEqual(actual, expected.model_dump())
         else:
-            self.assertEqual(actual, [i.dict() for i in expected])
+            self.assertEqual(actual, [i.model_dump() for i in expected])
 
 
 class LocalTaskConfigurationRepositoryTests(

@@ -1492,7 +1492,7 @@ class Playground(ArtifactPlayground):
             paths={filename: contents},
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             workspace=workspace or self.get_default_workspace(),
-            data=data.dict(),
+            data=data.model_dump(),
             work_request=work_request,
             created_by=created_by,
             create_files=True,
@@ -1576,7 +1576,11 @@ class Playground(ArtifactPlayground):
         return Asset.objects.create(
             category=category,
             workspace=workspace,
-            data=data.dict() if isinstance(data, BaseAssetDataModel) else data,
+            data=(
+                data.model_dump()
+                if isinstance(data, BaseAssetDataModel)
+                else data
+            ),
             created_by=created_by,
             created_by_work_request=created_by_work_request,
         )

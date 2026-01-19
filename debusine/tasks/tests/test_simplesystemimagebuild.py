@@ -150,7 +150,7 @@ class SimpleSystemImageBuildTests(
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
         self.assertEqual(
-            self.task.data.dict(exclude_unset=True),
+            self.task.data.model_dump(exclude_unset=True),
             {
                 'bootstrap_options': {
                     'architecture': 'amd64',

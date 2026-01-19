@@ -719,7 +719,7 @@ class AssetSerializerTests(TestCase):
                     fingerprint="ABC123",
                     public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                     purpose=KeyPurpose.OPENPGP_UPLOAD,
-                ).dict(),
+                ).model_dump(),
                 "work_request": work_request.id,
             },
         )
@@ -741,7 +741,7 @@ class AssetSerializerTests(TestCase):
                     fingerprint="ABC123",
                     public_key=base64.b64encode(b"PUBLIC KEY").decode(),
                     purpose=KeyPurpose.OPENPGP_UPLOAD,
-                ).dict(),
+                ).model_dump(),
             },
         )
         self.assertTrue(serializer.is_valid())

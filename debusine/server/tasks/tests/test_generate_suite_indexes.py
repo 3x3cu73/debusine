@@ -108,7 +108,7 @@ class GenerateSuiteIndexesTests(TestCase):
             work_request.dynamic_task_data,
             GenerateSuiteIndexesDynamicData(
                 suite_collection_id=collection.pk
-            ).dict(exclude_unset=True),
+            ).model_dump(exclude_unset=True),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

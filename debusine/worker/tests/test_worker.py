@@ -744,7 +744,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 build_architecture="amd64",
                 backend=BackendType.UNSHARE,
                 environment="debian/match:codename=sid",
-            ).dict()
+            ).model_dump()
         )
         with mock.patch(
             "debusine.tasks.executors.images.ImageCache.image_artifact",

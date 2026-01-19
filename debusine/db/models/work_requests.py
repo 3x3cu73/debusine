@@ -905,11 +905,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         kwargs: dict[str, Any] = {}
         if event_reactions is not None:
-            kwargs["event_reactions_json"] = event_reactions.dict(
+            kwargs["event_reactions_json"] = event_reactions.model_dump(
                 exclude_unset=True
             )
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
 
@@ -959,7 +959,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
 
@@ -1034,7 +1034,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Create a WorkRequest with type=SIGNING."""
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
 
@@ -1067,7 +1067,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Create a WorkRequest with type=INTERNAL."""
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
         wr = self.create(
@@ -1106,7 +1106,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
-            workflow_data_json=workflow_data.dict(exclude_unset=True),
+            workflow_data_json=workflow_data.model_dump(exclude_unset=True),
             priority_base=priority_base,
         )
         wr.full_clean()
@@ -1171,7 +1171,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workflow_template=template,
             workflow_data_json=WorkRequestWorkflowData(
                 workflow_template_name=template.name
-            ).dict(exclude_unset=True),
+            ).model_dump(exclude_unset=True),
             created_by=created_by,
             status=WorkRequest.Statuses.BLOCKED,
             task_type=TaskTypes.WORKFLOW,
@@ -1707,7 +1707,7 @@ class WorkRequest(models.Model):
     def output_data(self, value: OutputData | None) -> None:
         """Set output_data_json from a pydantic structure."""
         self.output_data_json = (
-            None if value is None else value.dict(exclude_unset=True)
+            None if value is None else value.model_dump(exclude_unset=True)
         )
 
     @property
@@ -1733,7 +1733,7 @@ class WorkRequest(models.Model):
     @event_reactions.setter
     def event_reactions(self, value: EventReactions) -> None:
         """Set event_reactions_json from a pydantic structure."""
-        self.event_reactions_json = value.dict(exclude_unset=True)
+        self.event_reactions_json = value.model_dump(exclude_unset=True)
 
     def add_event_reaction(
         self,
@@ -1904,10 +1904,12 @@ class WorkRequest(models.Model):
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective + relative_priority,
             workflow_data_json=(
-                workflow_data.dict(exclude_unset=True) if workflow_data else {}
+                workflow_data.model_dump(exclude_unset=True)
+                if workflow_data
+                else {}
             ),
             event_reactions_json=(
-                event_reactions.dict() if event_reactions else {}
+                event_reactions.model_dump() if event_reactions else {}
             ),
         )
 

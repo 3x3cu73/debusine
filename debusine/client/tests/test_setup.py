@@ -268,7 +268,7 @@ class ServerInfoTests(TestCase):
                 challenge=challenge,
                 hostname="hostname",
                 scope=server.scope,
-            ).dict(),
+            ).model_dump(),
         )
 
         output_lines = console.output.getvalue().splitlines()
@@ -297,7 +297,7 @@ class ServerInfoTests(TestCase):
             "https://debusine.debian.net/api/enroll/",
             json=EnrollConfirmPayload(
                 outcome=EnrollOutcome.CONFIRM, token=token
-            ).dict(),
+            ).model_dump(),
         )
 
         # Fetch the token
@@ -318,7 +318,9 @@ class ServerInfoTests(TestCase):
         responses.add(
             responses.POST,
             "https://debusine.debian.net/api/enroll/",
-            json=EnrollConfirmPayload(outcome=EnrollOutcome.CANCEL).dict(),
+            json=EnrollConfirmPayload(
+                outcome=EnrollOutcome.CANCEL
+            ).model_dump(),
         )
 
         # Fetch the token

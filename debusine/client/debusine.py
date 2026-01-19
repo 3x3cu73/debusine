@@ -288,7 +288,7 @@ class Debusine:
         :return: WorkRequest returned by the server.
         :raises: see _api_request method documentation.
         """
-        data = work_request.dict()
+        data = work_request.model_dump()
 
         # If workspace is None: the client does not want to specify
         # a workspace. Do not send it to the server: the server will
@@ -317,7 +317,7 @@ class Debusine:
         external_debsign_request: WorkRequestExternalDebsignRequest,
     ) -> WorkRequestResponse:
         """Provide external `debsign` data to a work request."""
-        data = external_debsign_request.dict()
+        data = external_debsign_request.model_dump()
 
         return self._debusine_http_client.post(
             f"/work-request/{work_request_id}/external-debsign/",
@@ -337,7 +337,7 @@ class Debusine:
         return self._debusine_http_client.post(
             f"/workflow-template/{quote(workspace)}/",
             WorkflowTemplateData,
-            data=workflow_template.dict(),
+            data=workflow_template.model_dump(),
             expected_statuses=[requests.codes.created],
         )
 
@@ -378,7 +378,7 @@ class Debusine:
         :return: Workflow WorkRequest returned by the server.
         :raises: see _api_request method documentation.
         """
-        data = create_workflow.dict()
+        data = create_workflow.model_dump()
 
         # If workspace is None: the client does not want to specify a
         # workspace. Do not send it to the server: the server will assign
@@ -529,7 +529,9 @@ class Debusine:
         return self._debusine_http_client.post(
             "/artifact-relation/",
             RelationResponse,
-            data=relation_request.dict(include={"artifact", "target", "type"}),
+            data=relation_request.model_dump(
+                include={"artifact", "target", "type"}
+            ),
             expected_statuses=[requests.codes.ok, requests.codes.created],
         )
 
@@ -821,7 +823,7 @@ class Debusine:
             default_category=default_category,
         )
         return self._debusine_http_client.post(
-            "/lookup/single/", LookupSingleResponse, data=request.dict()
+            "/lookup/single/", LookupSingleResponse, data=request.model_dump()
         )
 
     @overload
@@ -866,7 +868,9 @@ class Debusine:
             default_category=default_category,
         )
         return self._debusine_http_client.post(
-            "/lookup/multiple/", LookupMultipleResponse, data=request.dict()
+            "/lookup/multiple/",
+            LookupMultipleResponse,
+            data=request.model_dump(),
         )
 
     def fetch_task_configuration_collection(
@@ -900,8 +904,8 @@ class Debusine:
             raise InvalidRepository("repository has no manifest")
 
         data = {
-            "collection": repo.manifest.collection.dict(),
-            "items": [i.item.dict() for i in repo.entries.values()],
+            "collection": repo.manifest.collection.model_dump(),
+            "items": [i.item.model_dump() for i in repo.entries.values()],
             "dry_run": dry_run,
         }
 

@@ -336,7 +336,7 @@ class CreateTests(BaseCliTests):
         )
         assert isinstance(command, DebusineCommand)
 
-        created = CollectionData(id=42, **self.sent.dict())
+        created = CollectionData(id=42, **self.sent.model_dump())
         with (
             mock.patch.object(
                 command.debusine, "collection_create", return_value=created
