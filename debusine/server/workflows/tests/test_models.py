@@ -43,7 +43,7 @@ class SbuildWorkflowDataTests(TestCase):
             retry_delays=delays,
         )
         self.assertEqual(
-            data.dict(exclude_unset=True),
+            data.model_dump(exclude_unset=True),
             {
                 "input": {"source_artifact": 42},
                 "target_distribution": "debian:bookworm",

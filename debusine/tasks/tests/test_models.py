@@ -38,7 +38,7 @@ class LookupTests(TestCase):
         raw_lookup = {"collection": "debian@debian:archive"}
         lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
-            lookup.dict(),
+            lookup.model_dump(),
             (
                 {
                     "collection": "debian@debian:archive",
@@ -66,7 +66,7 @@ class LookupTests(TestCase):
         }
         lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
-            lookup.dict(),
+            lookup.model_dump(),
             (
                 {
                     "collection": "debian@debian:archive",
@@ -88,7 +88,7 @@ class LookupTests(TestCase):
         }
         lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
-            lookup.dict(),
+            lookup.model_dump(),
             (
                 {
                     "collection": "bookworm@debian:suite",
@@ -315,7 +315,7 @@ class LookupTests(TestCase):
         ]
         lookup = task_models.LookupMultiple.model_validate(raw_lookup)
         self.assertEqual(
-            lookup.dict(),
+            lookup.model_dump(),
             (
                 {
                     "collection": "debian@debian:archive",
@@ -357,7 +357,8 @@ class ActionRetryWithDelaysTests(TestCase):
         delays = ["30m", "1h", "2d", "1w"]
         action = task_models.ActionRetryWithDelays(delays=delays)
         self.assertEqual(
-            action.dict(), {"action": "retry-with-delays", "delays": delays}
+            action.model_dump(),
+            {"action": "retry-with-delays", "delays": delays},
         )
 
     def test_delays_bad_format(self) -> None:
@@ -901,16 +902,20 @@ class EventReactionsTests(TestCase):
             on_success=[update_collection_with_artifacts]
         )
         self.assertEqual(
-            value.dict(exclude_unset=True),
+            value.model_dump(exclude_unset=True),
             {
                 "on_success": [
-                    update_collection_with_artifacts.dict(exclude_unset=True)
+                    update_collection_with_artifacts.model_dump(
+                        exclude_unset=True
+                    )
                 ],
             },
         )
 
         # Try deserializing the serialized version
-        value1 = task_models.EventReactions(**value.dict(exclude_unset=True))
+        value1 = task_models.EventReactions(
+            **value.model_dump(exclude_unset=True)
+        )
         self.assertEqual(value1, value)
 
     def test_add_reaction(self) -> None:
@@ -926,10 +931,12 @@ class EventReactionsTests(TestCase):
         value.add_reaction("on_success", update_collection_with_artifacts)
 
         self.assertEqual(
-            value.dict(exclude_unset=True),
+            value.model_dump(exclude_unset=True),
             {
                 "on_success": [
-                    update_collection_with_artifacts.dict(exclude_unset=True)
+                    update_collection_with_artifacts.model_dump(
+                        exclude_unset=True
+                    )
                 ],
             },
         )

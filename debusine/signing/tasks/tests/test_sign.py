@@ -142,7 +142,7 @@ class SignTestMixin:
             workspace="System",
             category=artifact.category,
             created_at=timezone.now(),
-            data=artifact.data.dict(),
+            data=artifact.data.model_dump(),
             download_tar_gz_url=example_url,
             files_to_upload=[],
             files=self.make_files_response(artifact.files),

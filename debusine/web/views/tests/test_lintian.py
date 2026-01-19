@@ -105,7 +105,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
                 distribution="debian/bookworm",
                 tags_count_by_severity={},
             ),
-        ).dict()
+        ).model_dump()
 
         cls.binary_artifact, _ = cls.playground.create_artifact(
             paths=["summary.json", "lintian.txt"],
@@ -129,7 +129,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
                 distribution="debian/bookworm",
                 tags_count_by_severity={},
             ),
-        ).dict()
+        ).model_dump()
 
         cls.source_artifact, _ = cls.playground.create_artifact(
             paths=["lintian.txt"],
@@ -347,7 +347,9 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         }
 
         actual = {
-            filename: {tag_name: tag.dict() for tag_name, tag in tags.items()}
+            filename: {
+                tag_name: tag.model_dump() for tag_name, tag in tags.items()
+            }
             for filename, tags in context_data["tags"].items()
         }
 
@@ -367,7 +369,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         self.work_request.dynamic_task_data = LintianDynamicData(
             input_source_artifact_id=task_data_input["source_artifact"],
             input_binary_artifacts_ids=task_data_input["binary_artifacts"],
-        ).dict(exclude_unset=True)
+        ).model_dump(exclude_unset=True)
         self.work_request.save()
 
         context_data = self.get_tab(self.work_request).get_context_data()
@@ -428,7 +430,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         self.work_request.dynamic_task_data = LintianDynamicData(
             input_source_artifact_id=task_data_input["source_artifact"],
             input_binary_artifacts_ids=task_data_input["binary_artifacts"],
-        ).dict(exclude_unset=True)
+        ).model_dump(exclude_unset=True)
         self.work_request.save()
         source_artifact_id = task_data_input["source_artifact"]
         source_artifact = Artifact.objects.get(id=source_artifact_id)
@@ -446,7 +448,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         self.work_request.dynamic_task_data = LintianDynamicData(
             input_source_artifact_id=task_data_input["source_artifact"],
             input_binary_artifacts_ids=task_data_input["binary_artifacts"],
-        ).dict(exclude_unset=True)
+        ).model_dump(exclude_unset=True)
         self.work_request.save()
         binary_artifact_0_id = task_data_input["binary_artifacts"][0]
         binary_artifact_0 = Artifact.objects.get(id=binary_artifact_0_id)
@@ -495,7 +497,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         self.work_request.dynamic_task_data = LintianDynamicData(
             input_source_artifact_id=task_data_input["source_artifact"],
             input_binary_artifacts_ids=task_data_input["binary_artifacts"],
-        ).dict(exclude_unset=True)
+        ).model_dump(exclude_unset=True)
         self.work_request.save()
         self.add_file_in_artifact(
             self.binary_artifact,
@@ -578,7 +580,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
             input_binary_artifacts_ids=self.work_request.task_data["input"][
                 "binary_artifacts"
             ],
-        ).dict(exclude_unset=True)
+        ).model_dump(exclude_unset=True)
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
@@ -588,7 +590,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
     def test_template_output_no_binary_artifacts(self) -> None:
         """The view renders OK if there was no binary artifact in the input."""
         del self.work_request.task_data["input"]["binary_artifacts"]
-        self.work_request.dynamic_task_data = LintianDynamicData().dict(
+        self.work_request.dynamic_task_data = LintianDynamicData().model_dump(
             exclude_unset=True
         )
         self.work_request.save()
@@ -661,7 +663,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
             input_binary_artifacts_ids=task_data_input["binary_artifacts"],
             environment_id=0,
             subject="hello",
-        ).dict(exclude_unset=True)
+        ).model_dump(exclude_unset=True)
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
