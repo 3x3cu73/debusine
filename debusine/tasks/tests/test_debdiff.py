@@ -441,16 +441,6 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
 
-    def test_get_input_artifacts_ids_source_binary_artifacts(self) -> None:
-        self.task.dynamic_data = DebDiffDynamicData(
-            environment_id=1,
-            input_source_artifacts_ids=[1, 2],
-            input_binary_artifacts_ids=[[3, 4], [5, 6]],
-        )
-        self.assertEqual(
-            self.task.get_input_artifacts_ids(), [1, 2, 3, 4, 5, 6]
-        )
-
     def test_fetch_input_source(self) -> None:
         """Test fetching different source inputs."""
         self.configure_task(override={"input": {'source_artifacts': [1, 2]}})

@@ -942,6 +942,26 @@ class DebDiffDynamicData(BaseDynamicTaskDataWithExecutor):
         list[list[int]] | None, pydantic.Field(min_length=2, max_length=2)
     ] = None
 
+    @pydantic.model_validator(mode="after")
+    def validate_source_or_binary_exclusive(self) -> Self:
+        """
+        Validate mutually exclusive input artifacts.
+
+        Ensure input_source_artifacts_ids and input_binary_artifacts_ids
+        are not both set.
+        """
+        # It currently allows to have "input_source_artifacts_ids" == None and
+        # "input_binary_artifacts_ids" == None to allow backwards compatibility
+        # with older data
+        if (self.input_source_artifacts_ids is not None) and (
+            self.input_binary_artifacts_ids is not None
+        ):
+            raise ValueError(
+                "Only one of 'input_source_artifacts_ids' or "
+                "'input_binary_artifacts_ids' may be set (not both)."
+            )
+        return self
+
 
 class MmDebstrapVariant(StrEnum):
     """Variants supported by `mmdebstrap`."""
