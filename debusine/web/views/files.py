@@ -154,7 +154,7 @@ def add_line_number(
     return format_html(
         '<a id="L{line_number}{suffix}" href="#L{line_number}{suffix}">'
         '{line_number}</a>'
-        '<div>{line}</div>',
+        '<i>{line}</i>\n',
         line_number=line_number,
         suffix=suffix,
         line=line,
@@ -167,19 +167,19 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
     def __init__(self, *args: Any, suffix: str, **kwargs: Any) -> None:
         """Keep a count of line numbers."""
         self.suffix = suffix
+        self.linenumber_count = 0
         super().__init__(*args, **kwargs)
 
     def wrap(  # type: ignore[no-untyped-def]
         self, source
     ) -> Generator[tuple[int, str]]:
         """Format each line with the line number."""
-        lineno = 0
         for formatted, line in source:
             # f can be 1 (line of formatted code) or 0 (Pygments wrapping)
             if formatted:
-                lineno += 1
+                self.linenumber_count += 1
                 yield 1, add_line_number(
-                    line_number=lineno,
+                    line_number=self.linenumber_count,
                     suffix=self.suffix,
                     line=SafeString(line),
                 )
@@ -303,9 +303,9 @@ class LogFileWidget(FileWidget):
             )
         )
 
-    def _render(self, file_contents: str, suffix: str) -> list[RenderedSection]:
-        file_contents_list = file_contents.split("\n")
-
+    def _render(
+        self, file_contents: list[str], suffix: str
+    ) -> list[RenderedSection]:
         rendered_sections = []
         line: int = 1
         for section in self._sections:
@@ -318,7 +318,7 @@ class LogFileWidget(FileWidget):
                         title=None,
                         expanded=True,
                         content=self._add_line_numbers(
-                            file_contents_list,
+                            file_contents,
                             start=line,
                             end=section.start_line - 1,
                             suffix=suffix,
@@ -332,7 +332,7 @@ class LogFileWidget(FileWidget):
                     title=section.title,
                     expanded=section.expanded,
                     content=self._add_line_numbers(
-                        file_contents_list,
+                        file_contents,
                         start=section.start_line,
                         end=section.end_line,
                         suffix=suffix,
@@ -342,7 +342,7 @@ class LogFileWidget(FileWidget):
 
             line = section.end_line + 1
 
-        end_line = len(file_contents_list)
+        end_line = len(file_contents)
         if line <= end_line:
             # Add any remaining lines of the file
             rendered_sections.append(
@@ -351,7 +351,7 @@ class LogFileWidget(FileWidget):
                     title=None,
                     expanded=True,
                     content=self._add_line_numbers(
-                        file_contents_list,
+                        file_contents,
                         start=line,
                         end=end_line,
                         suffix=suffix,
@@ -379,8 +379,11 @@ class LogFileWidget(FileWidget):
         file_contents = raw_str.replace("\r", "^M")
         file_contents = file_contents.rstrip("\n")
 
-        context["sections"] = self._render(file_contents, self.suffix())
+        file_contents_list = file_contents.split("\n")
+
+        context["sections"] = self._render(file_contents_list, self.suffix())
         context["suffix"] = self.suffix()
+        context["file_lineno_width"] = len(str(len(file_contents_list)))
 
         return context
 
@@ -438,6 +441,7 @@ class TextFileWidget(FileWidget):
                 formatted = pygments.highlight(stream.read(), lexer, formatter)
 
             context["file_content"] = SafeString(formatted)
+            context["file_lineno_width"] = len(str(formatter.linenumber_count))
 
         return context
 
