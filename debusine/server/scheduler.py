@@ -210,6 +210,23 @@ def _assign_work_request_to_worker_or_error(
         return None
 
 
+def get_provided_worker_tags(worker_metadata: dict[str, Any]) -> set[str]:
+    """Get the set of tags provided by a worker."""
+    provided_tags = worker_metadata.get("provided_tags", ())
+    if provided_tags is None:
+        return set()
+    return set(provided_tags)
+
+
+def get_required_worker_tags(work_request: WorkRequest) -> set[str]:
+    """Get the set of tags required by a work request."""
+    if (dynamic_data := work_request.dynamic_task_data) is None:
+        return set()
+    if (required_tags := dynamic_data.get("required_tags", ())) is None:
+        return set()
+    return set(required_tags)
+
+
 @transaction.atomic
 def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     """
@@ -225,6 +242,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         return None
 
     worker_metadata = worker.metadata()
+    provided_worker_tags = get_provided_worker_tags(worker_metadata)
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
     tasks_denylist = worker_metadata.get("tasks_denylist", [])
 
@@ -242,6 +260,10 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
+        # TODO: move this filtering to the queryset
+        required_worker_tags = get_required_worker_tags(work_request)
+        if not (required_worker_tags <= provided_worker_tags):
+            continue
         assigned_work_request = _assign_work_request_to_worker_or_error(
             work_request, worker
         )

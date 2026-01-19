@@ -45,6 +45,8 @@ from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
     _work_request_changed,
     _worker_changed,
+    get_provided_worker_tags,
+    get_required_worker_tags,
     schedule,
     schedule_for_worker,
 )
@@ -957,6 +959,69 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             task_name="servernoop", mark_pending=True
         )
         self.assertIsNone(schedule_for_worker(worker))
+
+    def test_get_provided_worker_tags(self) -> None:
+        for worker_metadata, expected in (
+            ({}, set()),
+            ({"provided_tags": None}, set()),
+            ({"provided_tags": []}, set()),
+            ({"provided_tags": ["a", "b"]}, {"a", "b"}),
+        ):
+            with self.subTest(worker_metadata=worker_metadata):
+                self.assertEqual(
+                    get_provided_worker_tags(worker_metadata), expected
+                )
+
+    def test_get_required_worker_tags(self) -> None:
+        work_request = self.create_sample_sbuild_work_request()
+        for dynamic_data, expected in (
+            (None, set()),
+            ({}, set()),
+            ({"required_tags": None}, set()),
+            ({"required_tags": []}, set()),
+            ({"required_tags": ["a", "b"]}, {"a", "b"}),
+        ):
+            with self.subTest(dynamic_data=dynamic_data):
+                work_request.dynamic_task_data = dynamic_data
+                self.assertEqual(
+                    get_required_worker_tags(work_request), expected
+                )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_required_tags_enforced(self) -> None:
+        work_request = self.create_sample_sbuild_work_request()
+        for required, provided, accepted in (
+            ([], [], True),
+            ([], ["a"], True),
+            (["a"], [], False),
+            (["a"], ["a"], True),
+            (["a"], ["b"], False),
+            (["a", "b", "c"], ["a", "b"], False),
+            (["a", "b", "c"], ["a", "b", "c"], True),
+            (["a", "b", "c"], ["a", "b", "c", "d"], True),
+        ):
+            with (
+                self.subTest(required=repr(required), provided=repr(provided)),
+                mock.patch(
+                    "debusine.server.scheduler.get_required_worker_tags",
+                    return_value=set(required),
+                ),
+                mock.patch(
+                    "debusine.server.scheduler.get_provided_worker_tags",
+                    return_value=set(provided),
+                ),
+                mock.patch(
+                    "debusine.server.scheduler"
+                    "._assign_work_request_to_worker_or_error"
+                ) as assign_work_request,
+            ):
+                schedule_for_worker(self.worker), work_request
+                if accepted:
+                    assign_work_request.assert_called_with(
+                        work_request, self.worker
+                    )
+                else:
+                    assign_work_request.assert_not_called()
 
     def test_work_request_changed_has_kwargs(self) -> None:
         """
