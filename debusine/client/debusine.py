@@ -77,7 +77,6 @@ from debusine.client.models import (
     WorkflowTemplateData,
     WorkflowTemplateDataNew,
     WorkspaceInheritanceChain,
-    model_to_json_serializable_dict,
 )
 from debusine.utils.urls import URLPath
 
@@ -141,20 +140,18 @@ def serialize_local_artifact(
 
     artifact.model_validate(artifact)
 
-    serialized = model_to_json_serializable_dict(
-        ArtifactCreateRequest(
-            workspace=workspace,
-            category=artifact.category,
-            files=files,
-            data=(
-                artifact.data.dict()
-                if isinstance(artifact.data, ArtifactData)
-                else artifact.data
-            ),
-            work_request=work_request,
-            expire_at=expire_at,
-        )
-    )
+    serialized = ArtifactCreateRequest(
+        workspace=workspace,
+        category=artifact.category,
+        files=files,
+        data=(
+            artifact.data.model_dump()
+            if isinstance(artifact.data, ArtifactData)
+            else artifact.data
+        ),
+        work_request=work_request,
+        expire_at=expire_at,
+    ).model_dump(mode="json")
 
     # If the workspace was not specified: do not send it to the API.
     # The server will assign it.
@@ -275,8 +272,8 @@ class Debusine:
             path=self.work_request_completed_path(work_request_id),
             data={
                 "result": result,
-                "output_data": model_to_json_serializable_dict(
-                    output_data, exclude_unset=True
+                "output_data": output_data.model_dump(
+                    mode="json", exclude_unset=True
                 ),
             },
             expected_class=None,
@@ -368,7 +365,7 @@ class Debusine:
         """Set information for a workflow template."""
         return self._debusine_http_client.patch(
             f"/workflow-template/{quote(workspace)}/{data.id}/",
-            data=model_to_json_serializable_dict(data),
+            data=data.model_dump(mode="json"),
             expected_class=WorkflowTemplateData,
         )
 
@@ -930,7 +927,7 @@ class Debusine:
         """Set a workspace inheritance chain."""
         return self._debusine_http_client.post(
             f"/workspace/{quote(workspace)}/inheritance/",
-            data=model_to_json_serializable_dict(chain),
+            data=chain.model_dump(mode="json"),
             expected_class=WorkspaceInheritanceChain,
         )
 
@@ -951,7 +948,7 @@ class Debusine:
         """Create a new collection."""
         return self._debusine_http_client.post(
             f"/collection/{quote(workspace)}/",
-            data=model_to_json_serializable_dict(data),
+            data=data.model_dump(mode="json"),
             expected_class=CollectionData,
             expected_statuses=[requests.codes.created],
         )
@@ -962,7 +959,7 @@ class Debusine:
         """Set information for a collection."""
         return self._debusine_http_client.patch(
             f"/collection/{quote(workspace)}/{data.id}/",
-            data=model_to_json_serializable_dict(data),
+            data=data.model_dump(mode="json"),
             expected_class=CollectionData,
         )
 
@@ -991,14 +988,9 @@ class Debusine:
         """Ask the server to emit a metric on behalf of this client."""
         self._debusine_http_client.post(
             "/open-metrics/emit/",
-            data=model_to_json_serializable_dict(
-                EmitMetricRequest(
-                    metric_type=metric_type,
-                    name=name,
-                    labels=labels,
-                    value=value,
-                )
-            ),
+            data=EmitMetricRequest(
+                metric_type=metric_type, name=name, labels=labels, value=value
+            ).model_dump(mode="json"),
             expected_class=None,
             expected_statuses=[requests.codes.no_content],
         )

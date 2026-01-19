@@ -72,7 +72,6 @@ from debusine.client.models import (
     LookupChildType,
     RuntimeParameter,
     RuntimeParameters,
-    model_to_json_serializable_dict,
 )
 from debusine.db.context import context
 from debusine.db.metrics import emit_metric
@@ -900,9 +899,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WORKER."""
         if isinstance(task_data, BaseTaskData):
-            task_data = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            task_data = task_data.model_dump(mode="json", exclude_unset=True)
         else:
             task_data = task_data or {}
 
@@ -956,9 +953,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a WorkRequest with type=SERVER."""
         if isinstance(task_data, BaseTaskData):
-            task_data = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            task_data = task_data.model_dump(mode="json", exclude_unset=True)
         else:
             task_data = task_data or {}
 
@@ -989,9 +984,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> dict[str, Any]:
         """Serialize an input task_data to be stored in a JSONField."""
         if isinstance(task_data, BaseTaskData):
-            return model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            return task_data.model_dump(mode="json", exclude_unset=True)
         else:
             return task_data or {}
 
@@ -1728,8 +1721,8 @@ class WorkRequest(models.Model):
     @workflow_data.setter
     def workflow_data(self, value: "WorkRequestWorkflowData") -> None:
         """Set workflow_data_json from a python structure."""
-        self.workflow_data_json = model_to_json_serializable_dict(
-            value, exclude_unset=True
+        self.workflow_data_json = value.model_dump(
+            mode="json", exclude_unset=True
         )
 
     @property
@@ -1788,8 +1781,8 @@ class WorkRequest(models.Model):
     ) -> dict[str, Any]:
         """Annotate task_data with the current task_configuration value."""
         if task_data is not None:
-            task_data_json = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
+            task_data_json = task_data.model_dump(
+                mode="json", exclude_unset=True
             )
         else:
             task_data_json = {}
@@ -3229,8 +3222,8 @@ class WorkRequest(models.Model):
                 config_collection = lookup_result.collection
 
         # Compute the configured task data
-        self.configured_task_data = model_to_json_serializable_dict(
-            task.data, exclude_unset=True
+        self.configured_task_data = task.data.model_dump(
+            mode="json", exclude_unset=True
         )
 
         # Compute dynamic task data once to extract subject and
@@ -3263,8 +3256,8 @@ class WorkRequest(models.Model):
         dynamic_task_data = configured_task.compute_dynamic_data(
             TaskDatabase(self)
         )
-        self.dynamic_task_data = model_to_json_serializable_dict(
-            dynamic_task_data, exclude_unset=True
+        self.dynamic_task_data = dynamic_task_data.model_dump(
+            mode="json", exclude_unset=True
         )
 
     def assign_worker(self, worker: "Worker") -> None:

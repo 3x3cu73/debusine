@@ -36,11 +36,7 @@ from debusine.client.client_utils import copy_file
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import (
-    FileResponse,
-    StrictBaseModel,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import FileResponse, StrictBaseModel
 
 Model = TypeVar("Model", bound=StrictBaseModel)
 
@@ -484,9 +480,7 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
         """Print the list as YAML."""
         if self.yaml_in_input:
             print("---")  # avoid confusion between input and output
-        self._print_yaml(
-            [model_to_json_serializable_dict(i) for i in instances]
-        )
+        self._print_yaml([i.model_dump(mode="json") for i in instances])
 
     @abc.abstractmethod
     def _list_rich(self, instances: Iterable[Model]) -> None:
@@ -503,7 +497,7 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
         """Show an instance in machine parsable YAML."""
         if self.yaml_in_input:
             print("---")  # avoid confusion between input and output
-        self._print_yaml(model_to_json_serializable_dict(instance))
+        self._print_yaml(instance.model_dump(mode="json"))
 
     @abc.abstractmethod
     def _show_rich(self, instance: Model) -> None:

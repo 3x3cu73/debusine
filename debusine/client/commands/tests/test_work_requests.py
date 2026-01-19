@@ -36,7 +36,6 @@ from debusine.client.models import (
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
-    model_to_json_serializable_dict,
 )
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -646,9 +645,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
 
         for artifact_id in artifact_ids:
             expected_artifacts.append(
-                model_to_json_serializable_dict(
-                    self.artifact_get(None, artifact_id)
-                )
+                self.artifact_get(None, artifact_id).model_dump(mode="json")
             )
 
         stdout_parsed = yaml.safe_load(stdout)

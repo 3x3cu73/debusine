@@ -561,29 +561,6 @@ class EmitMetricRequest(StrictBaseModel):
     value: float
 
 
-def model_to_json_serializable_dict(
-    model: pydantic.BaseModel, exclude_unset: bool = False
-) -> dict[Any, Any]:
-    """
-    Similar to model.dict() but the returned dictionary is JSON serializable.
-
-    For example, a datetime() is not JSON serializable. Using this method will
-    return a dictionary with a string instead of a datetime object.
-
-    Replace with model_dump() in Pydantic 2.
-    """
-    return model.model_dump(mode="json", exclude_unset=exclude_unset)
-
-
-def model_to_json_serializable_list(
-    model: pydantic.RootModel[Sequence[Any]], exclude_unset: bool = False
-) -> list[dict[Any, Any]]:
-    """Similar to model_to_json_serializable_dict, but for a list response."""
-    representation = model.model_dump(mode="json", exclude_unset=exclude_unset)
-    assert isinstance(representation, list)
-    return representation
-
-
 # Workarounds for https://github.com/yaml/pyyaml/issues/722
 yaml.SafeDumper.add_multi_representer(
     StrEnum,

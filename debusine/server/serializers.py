@@ -39,7 +39,6 @@ from debusine.client.models import (
     Link,
     LookupChildType,
     WorkspaceInheritanceChainElement,
-    model_to_json_serializable_dict,
 )
 from debusine.db.context import context
 from debusine.db.models import (
@@ -361,8 +360,8 @@ class WorkRequestExternalDebsignSerializer(
             data["dynamic_task_data"] = (
                 None
                 if dynamic_task_data is None
-                else model_to_json_serializable_dict(
-                    dynamic_task_data, exclude_unset=True
+                else dynamic_task_data.model_dump(
+                    mode="json", exclude_unset=True
                 )
             )
         except Exception as exc:
@@ -905,12 +904,11 @@ class WorkspaceChainItemField(
 
     def to_representation(self, value: Workspace) -> dict[str, Any]:
         """Trivially serialize workspaces with IDs."""
-        res = WorkspaceInheritanceChainElement(
+        return WorkspaceInheritanceChainElement(
             id=value.id,
             scope=value.scope.name,
             workspace=value.name,
-        )
-        return model_to_json_serializable_dict(res)
+        ).model_dump(mode="json")
 
     def _workspace_from_id(
         self, el: WorkspaceInheritanceChainElement

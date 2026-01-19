@@ -26,7 +26,6 @@ from debusine.client.models import (
     StrictBaseModel,
     WorkflowTemplateData,
     WorkflowTemplateDataNew,
-    model_to_json_serializable_dict,
 )
 from debusine.db.models import (
     Scope,
@@ -104,7 +103,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             case dict():
                 return data
             case StrictBaseModel():
-                return model_to_json_serializable_dict(data)
+                return data.model_dump(mode="json")
             case None:
                 return {}
             case _ as unreachable:

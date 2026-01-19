@@ -19,7 +19,6 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianQAResult,
 )
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.collections import (
@@ -640,17 +639,15 @@ class DebianQAResultsManagerTests(TestCase):
                 )[0],
                 parent_collection=self.collection,
                 name=f"autopkgtest_hello_1.0-1_amd64_{i + 1}",
-                data=model_to_json_serializable_dict(
-                    DebianQAResult(
-                        task_name="autopkgtest",
-                        package="hello",
-                        version="1.0-1",
-                        architecture="amd64",
-                        timestamp=int(now.timestamp()) - 10 + i,
-                        work_request_id=work_request.id,
-                        result=WorkRequest.Results.SUCCESS,
-                    )
-                ),
+                data=DebianQAResult(
+                    task_name="autopkgtest",
+                    package="hello",
+                    version="1.0-1",
+                    architecture="amd64",
+                    timestamp=int(now.timestamp()) - 10 + i,
+                    work_request_id=work_request.id,
+                    result=WorkRequest.Results.SUCCESS,
+                ).model_dump(mode="json"),
                 created_by_user=self.scenario.user,
                 created_by_workflow=self.workflow,
             )

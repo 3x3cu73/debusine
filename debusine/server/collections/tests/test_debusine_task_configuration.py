@@ -18,7 +18,6 @@ from debusine.artifacts.models import (
     DebusineTaskConfiguration,
     TaskTypes,
 )
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Collection, CollectionItem
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebusineTaskConfigurationManager
@@ -128,9 +127,7 @@ class DebusineTaskConfigurationManagerTests(TaskConfigTestCase):
             replace=True,
         )
 
-        serialized_data = model_to_json_serializable_dict(
-            data, exclude_unset=True
-        )
+        serialized_data = data.model_dump(mode="json", exclude_unset=True)
 
         item_old.refresh_from_db()
         self.assertEqual(item_old.name, "template:test")
@@ -157,7 +154,7 @@ class DebusineTaskConfigurationManagerTests(TaskConfigTestCase):
         self.assertEqual(item.name, "template:test")
         self.assertEqual(item.child_type, CollectionItem.Types.BARE)
         self.assertEqual(
-            item.data, model_to_json_serializable_dict(data, exclude_unset=True)
+            item.data, data.model_dump(mode="json", exclude_unset=True)
         )
 
     def test_remove_item_bare_data(self) -> None:

@@ -60,11 +60,7 @@ from debusine.assets import (
     KeyPurpose,
     SigningKeyData,
 )
-from debusine.client.models import (
-    RuntimeParameter,
-    RuntimeParameters,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import RuntimeParameter, RuntimeParameters
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -530,9 +526,7 @@ class Playground(ArtifactPlayground):
                 )
 
         if isinstance(task_data, BaseWorkflowData):
-            task_data = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            task_data = task_data.model_dump(mode="json", exclude_unset=True)
 
         with contextlib.ExitStack() as stack:
             stack.enter_context(context.local())
@@ -829,8 +823,8 @@ class Playground(ArtifactPlayground):
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
         if isinstance(task_data, BaseTaskData):
-            defaults["task_data"] = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
+            defaults["task_data"] = task_data.model_dump(
+                mode="json", exclude_unset=True
             )
         else:
             defaults["task_data"] = task_data or {}
@@ -1095,7 +1089,7 @@ class Playground(ArtifactPlayground):
 
         match data:
             case ArtifactData():
-                raw_data = model_to_json_serializable_dict(data)
+                raw_data = data.model_dump(mode="json")
             case dict():
                 raw_data = data
             case None:

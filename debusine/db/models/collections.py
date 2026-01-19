@@ -53,7 +53,6 @@ from debusine.artifacts.models import (
     DebusinePromise,
     SINGLETON_COLLECTION_CATEGORIES,
 )
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.context import context
 from debusine.db.models.permissions import (
@@ -404,7 +403,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
     ) -> "CollectionItem":
         """Create a CollectionItem from bare data."""
         if isinstance(data, BaseArtifactDataModel):
-            data = model_to_json_serializable_dict(data, exclude_unset=True)
+            data = data.model_dump(mode="json", exclude_unset=True)
 
         match category:
             case BareDataCategory.PROMISE:

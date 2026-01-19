@@ -11,7 +11,6 @@
 
 from typing import Any
 
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import TaskDatabase, WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateChildWorkspaceWorkflow
@@ -84,7 +83,7 @@ class CreateChildWorkspaceWorkflowTests(TestCase):
         )
         root = self.playground.create_workflow(
             task_name="create_child_workspace",
-            task_data=model_to_json_serializable_dict(task_data),
+            task_data=task_data.model_dump(mode="json"),
         )
         self.assertEqual(root.workspace, template.workspace)
         self.assertTrue(orchestrate_workflow(root))

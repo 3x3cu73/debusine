@@ -30,7 +30,7 @@ from debusine.client.commands.base import (
     OptionalInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.models import RelationType, model_to_json_serializable_dict
+from debusine.client.models import RelationType
 
 
 class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
@@ -132,7 +132,7 @@ class Show(DebusineCommand, group="artifact"):
         """Run the command."""
         with self._api_call_or_fail():
             artifact = self.debusine.artifact_get(self.args.id)
-        self.print_yaml_output(model_to_json_serializable_dict(artifact))
+        self.print_yaml_output(artifact.model_dump(mode="json"))
 
 
 class LegacyShow(Show, name="show-artifact", deprecated="see `artifact show`"):
@@ -164,7 +164,7 @@ class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
             else:
                 models = self.debusine.relation_list(artifact_id=artifact_id)
 
-        relations = [model_to_json_serializable_dict(model) for model in models]
+        relations = [model.model_dump(mode="json") for model in models]
         self.print_yaml_output(relations)
 
 

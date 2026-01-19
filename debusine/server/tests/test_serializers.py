@@ -21,10 +21,7 @@ from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import CollectionCategory, RuntimeStatistics
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
-from debusine.client.models import (
-    LookupChildType,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -328,12 +325,9 @@ class WorkRequestCompletedSerializerTests(TestCase):
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={
                 "result": "success",
-                "output_data": model_to_json_serializable_dict(
-                    OutputData(
-                        runtime_statistics=RuntimeStatistics(duration=60)
-                    ),
-                    exclude_unset=True,
-                ),
+                "output_data": OutputData(
+                    runtime_statistics=RuntimeStatistics(duration=60)
+                ).model_dump(mode="json", exclude_unset=True),
             }
         )
         self.assertTrue(work_request_completed_serializer.is_valid())

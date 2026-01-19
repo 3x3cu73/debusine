@@ -20,11 +20,7 @@ from typing import Any, NamedTuple, Self, TypeAlias
 import yaml
 
 from debusine.artifacts.models import DebusineTaskConfiguration, TaskTypes
-from debusine.client.models import (
-    StrictBaseModel,
-    TaskConfigurationCollection,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import StrictBaseModel, TaskConfigurationCollection
 
 
 class InvalidRepository(Exception):
@@ -292,11 +288,9 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
 
                 new_data: Any
                 if len(entries) == 1:
-                    new_data = model_to_json_serializable_dict(entries[0].item)
+                    new_data = entries[0].item.model_dump(mode="json")
                 else:
-                    new_data = [
-                        model_to_json_serializable_dict(e.item) for e in entries
-                    ]
+                    new_data = [e.item.model_dump(mode="json") for e in entries]
 
                 # If the file content is unchanged, leave it alone
                 if old_data == new_data:
@@ -313,11 +307,9 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         # Write out new files
         for relpath, entries in entries_by_path.items():
             if len(entries) == 1:
-                new_data = model_to_json_serializable_dict(entries[0].item)
+                new_data = entries[0].item.model_dump(mode="json")
             else:
-                # new_data = [
-                #     model_to_json_serializable_dict(e.item) for e in entries
-                # ]
+                # new_data = [e.item.model_dump(mode="json") for e in entries]
                 raise NotImplementedError(
                     "Writing new files with multiple entries is not supported,"
                     " since new entries are never bundled into a single file"

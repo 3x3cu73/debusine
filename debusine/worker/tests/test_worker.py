@@ -45,7 +45,6 @@ import debusine.tasks.models as task_models
 from debusine.artifacts.models import RuntimeStatistics, TaskTypes
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
@@ -1254,7 +1253,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             workspace="TestWorkspace",
         )
         self.server_config.get_next_for_worker = json_response(
-            model_to_json_serializable_dict(next_work_request)
+            next_work_request.model_dump(mode="json")
         )
 
         await self.assert_execute_work_request_send_and_log_error(
@@ -1301,7 +1300,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             workspace="TestWorkspace",
         )
         self.server_config.get_next_for_worker = json_response(
-            model_to_json_serializable_dict(next_work_request)
+            next_work_request.model_dump(mode="json")
         )
 
         await self.assert_execute_work_request_send_and_log_error(
@@ -1330,7 +1329,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             workspace="TestWorkspace",
         )
         self.server_config.get_next_for_worker = json_response(
-            model_to_json_serializable_dict(next_work_request)
+            next_work_request.model_dump(mode="json")
         )
 
         await self.assert_execute_work_request_send_and_log_error(
@@ -1379,7 +1378,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             workspace="TestWorkspace",
         )
         self.server_config.get_next_for_worker = json_response(
-            model_to_json_serializable_dict(next_work_request)
+            next_work_request.model_dump(mode="json")
         )
 
         await self.receive_task_submit_result(
@@ -1411,7 +1410,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             workspace="TestWorkspace",
         )
         self.server_config.get_next_for_worker = json_response(
-            model_to_json_serializable_dict(next_work_request)
+            next_work_request.model_dump(mode="json")
         )
 
         await self.assert_execute_work_request_send_and_log_error(
