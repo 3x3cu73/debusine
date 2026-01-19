@@ -210,7 +210,7 @@ class BlhcWorkflowTests(
         )
 
         if extra_task_data is not None:
-            task_data = task_data.copy(update=extra_task_data)
+            task_data = task_data.model_copy(update=extra_task_data)
 
         example_pipeline = self.orchestrate(
             task_data=task_data,

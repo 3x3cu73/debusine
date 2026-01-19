@@ -150,7 +150,7 @@ class LintianWorkflow(
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
         for arch in sorted(architectures):
-            output = self.data.output.copy()
+            output = self.data.output.model_copy()
             if arch != source_all_analysis_architecture:
                 output.source_analysis = False
                 output.binary_all_analysis = False

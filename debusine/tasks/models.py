@@ -405,7 +405,7 @@ class LookupMultiple(pydantic.RootModel[tuple[LookupSingle | LookupDict, ...]]):
 
 
 # Resolve circular reference to LookupMultiple.
-LookupDict.update_forward_refs()
+LookupDict.model_rebuild()
 
 
 class NotificationDataEmail(BaseTaskDataModel):
@@ -701,7 +701,7 @@ class OutputData(BaseTaskDataModel):
         field is set on both models, the values in ``other`` take
         precedence.
         """
-        merged = self.copy()
+        merged = self.model_copy()
         for name in other.model_fields_set:
             setattr(merged, name, getattr(other, name))
         return merged

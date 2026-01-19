@@ -185,7 +185,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
 
     def _merge_manifest(self, manifest: Manifest) -> None:
         if self.manifest is None:
-            self.manifest = manifest.copy()
+            self.manifest = manifest.model_copy()
         elif (
             self.manifest.workspace != manifest.workspace
             or self.manifest.collection.id != manifest.collection.id

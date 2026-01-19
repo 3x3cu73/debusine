@@ -402,7 +402,7 @@ class ManageTests(BaseCliTests):
             runtime_parameters={},
             priority=42,
         )
-        self.edited = self.sample.copy()
+        self.edited = self.sample.model_copy()
 
     def call(
         self, *args: str, assert_system_exit_code: int | None = None
@@ -526,7 +526,7 @@ class EditTests(BaseCliTests):
             runtime_parameters={},
             priority=42,
         )
-        self.edited = self.sample.copy()
+        self.edited = self.sample.model_copy()
 
     def edit(
         self,

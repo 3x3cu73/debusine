@@ -417,7 +417,7 @@ class LocalTaskConfigurationRepositoryTests(
 
     def test_pull_update(self) -> None:
         old = self.config1
-        new = self.config1.copy(update={"comment": "updated"})
+        new = self.config1.model_copy(update={"comment": "updated"})
 
         server_repo = self.make_remote_repo([new])
 
@@ -446,7 +446,7 @@ class LocalTaskConfigurationRepositoryTests(
 
     def test_pull_update_preserves_mtime(self) -> None:
         old = self.config1
-        new = self.config1.copy(update={"comment": "updated"})
+        new = self.config1.model_copy(update={"comment": "updated"})
 
         server_repo = self.make_remote_repo([new, self.config2])
 
@@ -487,7 +487,7 @@ class LocalTaskConfigurationRepositoryTests(
 
     def test_pull_update_second_in_file(self) -> None:
         old = self.config1
-        new = self.config1.copy(update={"comment": "updated"})
+        new = self.config1.model_copy(update={"comment": "updated"})
 
         server_repo = self.make_remote_repo([new])
 

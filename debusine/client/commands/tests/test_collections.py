@@ -420,7 +420,7 @@ class ManageTests(BaseCliTests):
             metadata_only_retention_period=14,
             data={"test": 2},
         )
-        self.edited = self.sample.copy()
+        self.edited = self.sample.model_copy()
 
     def assertManages(self, *args: str) -> None:
         """Call collection_update with the given arguments match self.edited."""

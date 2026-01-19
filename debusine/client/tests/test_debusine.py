@@ -886,7 +886,7 @@ class DebusineTests(TestCase):
                 id=remote_id,
                 workspace=workspace,
                 files_to_upload=[filename],
-            ).json(),
+            ).model_dump_json(),
             status=requests.codes.created,
         )
 
@@ -1029,7 +1029,9 @@ class DebusineTests(TestCase):
             files=response_files,
         )
         responses.add(
-            "GET", url_artifact_information, body=artifact_response.json()
+            "GET",
+            url_artifact_information,
+            body=artifact_response.model_dump_json(),
         )
 
         return artifact_response
@@ -1269,7 +1271,9 @@ class DebusineTests(TestCase):
             ),
         )
         responses.add(
-            "GET", url_artifact_information, body=artifact_response.json()
+            "GET",
+            url_artifact_information,
+            body=artifact_response.model_dump_json(),
         )
 
         return artifact_response

@@ -213,7 +213,7 @@ class DebusineHttpClient:
                 return None
         else:
             try:
-                return expected_class.parse_raw(content)
+                return expected_class.model_validate_json(content)
             except ValidationError as exc:
                 raise exceptions.UnexpectedResponseError(
                     f"Server ({url}) did not return valid object. "

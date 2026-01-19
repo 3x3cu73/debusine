@@ -603,7 +603,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
           as Debusine.artifact_get() (so it can be used in a mock)
         :param artifact_id: if of the returned artifact.
         """
-        artifact = self.artifact.copy()
+        artifact = self.artifact.model_copy()
         artifact.id = artifact_id
         return artifact
 

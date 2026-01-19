@@ -163,7 +163,7 @@ class ImageCache:
         record_file = self.cache_artifact_image_path(artifact.id, USAGE_LOG)
         if record_file.exists():
             with record_file.open("r") as f:
-                record = ImageCacheUsageLog.parse_raw(f.read())
+                record = ImageCacheUsageLog.model_validate_json(f.read())
         else:
             record = ImageCacheUsageLog()
 
@@ -183,7 +183,7 @@ class ImageCache:
             artifact.id, f".tmp.{USAGE_LOG}"
         )
         with tmp_file.open("w") as f:
-            f.write(record.json())
+            f.write(record.model_dump_json())
         tmp_file.replace(record_file)
 
     def clean_up_old_images(self) -> None:
@@ -234,7 +234,9 @@ class ImageCache:
                     continue
                 try:
                     with record_file.open("r") as f:
-                        record = ImageCacheUsageLog.parse_raw(f.read())
+                        record = ImageCacheUsageLog.model_validate_json(
+                            f.read()
+                        )
                 except Exception:
                     log.warning(
                         "Failed to parse log for artifact %i", artifact_id
