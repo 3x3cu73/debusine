@@ -21,7 +21,9 @@ from django.http.response import HttpResponseBase, HttpResponseRedirectBase
 from django.template import engines
 from django.test import override_settings
 from django.utils.datastructures import CaseInsensitiveMapping
+from django.utils.html import escape
 from django.utils.safestring import SafeString, mark_safe
+from pydantic import ValidationError
 from rest_framework import status
 
 from debusine.db.models import File, FileInArtifact
@@ -937,6 +939,31 @@ class LinenoHtmlFormatterTests(TestCase):
         add_line_numbers.assert_called_once_with(
             line_number=1, suffix="-suffix", line="foo"
         )
+
+
+class RenderedSectionTests(TestCase):
+    """Tests for RenderedSection."""
+
+    def test_content_raise_not_safe_string(self) -> None:
+        with self.assertRaises(ValidationError) as exc:
+            LogFileWidget.RenderedSection(
+                start_line=1,
+                title=None,
+                expanded=True,
+                content="<b>unsafe</b>",
+            )
+
+        self.assertIn("content", str(exc.exception))
+
+    def test_content_validator(self) -> None:
+        # Does not raise
+        rendered_section = LogFileWidget.RenderedSection(
+            start_line=1,
+            title=None,
+            expanded=True,
+            content=escape("<b>safe</b>"),
+        )
+        self.assertIsInstance(rendered_section.content, SafeString)
 
 
 def add_line_numbers(
