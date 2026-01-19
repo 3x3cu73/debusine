@@ -194,7 +194,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         assert channel_layer is not None
         channel_name = f"enroll.{self.payload.nonce}"
         msg = async_to_sync(channel_layer.receive)(channel_name)
-        confirm_payload = EnrollConfirmPayload.parse_obj(msg)
+        confirm_payload = EnrollConfirmPayload.model_validate(msg)
 
         self.assertEqual(confirm_payload.outcome, EnrollOutcome.CONFIRM)
         self.assertIsNotNone(confirm_payload.token)
@@ -231,7 +231,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         assert channel_layer is not None
         channel_name = f"enroll.{self.payload.nonce}"
         msg = async_to_sync(channel_layer.receive)(channel_name)
-        confirm_payload = EnrollConfirmPayload.parse_obj(msg)
+        confirm_payload = EnrollConfirmPayload.model_validate(msg)
 
         self.assertEqual(confirm_payload.outcome, EnrollOutcome.CANCEL)
         self.assertIsNone(confirm_payload.token)

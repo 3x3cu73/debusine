@@ -880,7 +880,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             task_data | {"task_configuration": task_config_collection.id},
         )
         self.assertEqual(
-            SbuildDynamicData.parse_obj(wr.dynamic_task_data),
+            SbuildDynamicData.model_validate(wr.dynamic_task_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
@@ -1032,7 +1032,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
         self.assertEqual(
-            SbuildDynamicData.parse_obj(wr.dynamic_task_data),
+            SbuildDynamicData.model_validate(wr.dynamic_task_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,

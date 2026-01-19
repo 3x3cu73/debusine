@@ -740,7 +740,7 @@ class ArtifactFormTests(TestCase):
         with self.assertRaises(pydantic.ValidationError) as raised:
             PackageBuildLog(
                 category=category,
-                data=DebianPackageBuildLog.parse_obj(data),
+                data=DebianPackageBuildLog.model_validate(data),
                 files={file_name: Path("not-used.txt")},
             )
 
@@ -784,7 +784,7 @@ class ArtifactFormTests(TestCase):
         with self.assertRaises(pydantic.ValidationError) as raised:
             PackageBuildLog(
                 category=category,
-                data=DebianPackageBuildLog.parse_obj(data),
+                data=DebianPackageBuildLog.model_validate(data),
                 files={file_name: Path("not-used.txt")},
             )
 

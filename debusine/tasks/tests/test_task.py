@@ -322,7 +322,7 @@ class BaseTaskTests(TestCase):
             "foo": "bar",
         }
 
-        data = SampleBaseTask2Data.parse_obj(task_data)
+        data = SampleBaseTask2Data.model_validate(task_data)
 
         self.assertEqual(
             data,
@@ -2491,11 +2491,11 @@ class ExtraRepositoryMixinTests(TestCase):
         for repo in extra_repositories:
             if repo.get("url"):
                 parsed_extra_repositories.append(
-                    ExtraExternalRepository.parse_obj(repo)
+                    ExtraExternalRepository.model_validate(repo)
                 )
             else:
                 parsed_extra_repositories.append(
-                    ExtraDebusineRepository.parse_obj(repo)
+                    ExtraDebusineRepository.model_validate(repo)
                 )
         self.task.data.extra_repositories = parsed_extra_repositories
 

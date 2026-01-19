@@ -1012,7 +1012,7 @@ class Debusine:
         last_completed_at: Path | None,
         msg_content: dict[str, Any],
     ) -> None:
-        on_work_request_completed = OnWorkRequestCompleted.parse_obj(
+        on_work_request_completed = OnWorkRequestCompleted.model_validate(
             msg_content
         )
 

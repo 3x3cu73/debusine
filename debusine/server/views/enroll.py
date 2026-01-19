@@ -70,7 +70,7 @@ class EnrollView(View):
 
         # Validate input with pydantic
         try:
-            payload = EnrollPayload.parse_obj(payload_unparsed)
+            payload = EnrollPayload.model_validate(payload_unparsed)
         except ValueError:
             return self.error_response(
                 "payload data is invalid", status.HTTP_400_BAD_REQUEST

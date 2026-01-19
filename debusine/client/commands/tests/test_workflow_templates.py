@@ -160,7 +160,7 @@ class CreateTests(BaseCliTests):
         result: WorkflowTemplateData,
     ) -> None:
         """Ensure the program stdout matches the given result."""
-        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
+        actual = WorkflowTemplateData.model_validate(yaml.safe_load(stdout))
         self.assertEqual(actual, result)
 
     def test_invalid_task_name(self) -> None:

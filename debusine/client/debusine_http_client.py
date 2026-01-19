@@ -52,7 +52,7 @@ class DebusineHttpClient:
             r = self._api_request("GET", url, PaginatedResponse)
             for result in r.results:
                 try:
-                    yield expected_class.parse_obj(result)
+                    yield expected_class.model_validate(result)
                 except ValidationError as exc:
                     raise exceptions.UnexpectedResponseError(
                         f"Server ({url}) did not return valid object. "

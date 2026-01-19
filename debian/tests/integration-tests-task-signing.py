@@ -343,7 +343,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         generate_task_id = self.generate_signing_key()
         self.wait_and_assert_result(generate_task_id)
         signing_asset = self.find_created_asset(generate_task_id)
-        signing_key_data = SigningKeyData.parse_obj(signing_asset["data"])
+        signing_key_data = SigningKeyData.model_validate(signing_asset["data"])
         signed_package_name = self.grub_signed_package_name()
         if signed_package_name is None:
             # Not all architectures have signed grub, just stop here

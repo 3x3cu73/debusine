@@ -107,7 +107,7 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
         raise TokenFetchFailed("Invalid JSON in response")
 
     try:
-        confirmation = EnrollConfirmPayload.parse_obj(result)
+        confirmation = EnrollConfirmPayload.model_validate(result)
     except ValueError:
         raise TokenFetchFailed("Invalid response payload")
 

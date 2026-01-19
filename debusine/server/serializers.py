@@ -239,7 +239,7 @@ class WorkRequestSerializer(
     def validate_event_reactions(self, value: Any) -> Any:
         """Validate event reactions."""
         try:
-            EventReactions.parse_obj(value)
+            EventReactions.model_validate(value)
         except pydantic.ValidationError as e:
             raise serializers.ValidationError(f"Invalid event_reactions: {e}")
         return value
@@ -425,7 +425,7 @@ class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
     def validate_output_data(self, value: Any) -> Any:
         """Validate output_data."""
         try:
-            OutputData.parse_obj(value)
+            OutputData.model_validate(value)
         except pydantic.ValidationError as e:
             raise serializers.ValidationError(f"Invalid output_data: {e}")
         return value

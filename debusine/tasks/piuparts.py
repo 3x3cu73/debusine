@@ -291,7 +291,7 @@ class Piuparts(
         base_tgz_response = self.fetch_artifact(
             self.dynamic_data.base_tgz_id, base_tar_dir
         )
-        self._base_tar_data = DebianSystemTarball.parse_obj(
+        self._base_tar_data = DebianSystemTarball.model_validate(
             base_tgz_response.data
         )
         self._base_tar = base_tar_dir / self._base_tar_data.filename

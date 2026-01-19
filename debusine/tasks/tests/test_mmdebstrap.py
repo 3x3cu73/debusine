@@ -349,11 +349,11 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         packages = self.patch_subprocess_run_pkglist()
 
         mirror = (
-            MmDebstrapData.parse_obj(self.SAMPLE_TASK_DATA)
+            MmDebstrapData.model_validate(self.SAMPLE_TASK_DATA)
             .bootstrap_repositories[0]
             .mirror
         )
-        bootstrap_options = MmDebstrapBootstrapOptions.parse_obj(
+        bootstrap_options = MmDebstrapBootstrapOptions.model_validate(
             self.SAMPLE_TASK_DATA["bootstrap_options"]
         )
 
@@ -406,11 +406,11 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         packages = self.patch_subprocess_run_pkglist()
 
         mirror = (
-            MmDebstrapData.parse_obj(self.SAMPLE_TASK_DATA)
+            MmDebstrapData.model_validate(self.SAMPLE_TASK_DATA)
             .bootstrap_repositories[0]
             .mirror
         )
-        bootstrap_options = MmDebstrapBootstrapOptions.parse_obj(
+        bootstrap_options = MmDebstrapBootstrapOptions.model_validate(
             self.SAMPLE_TASK_DATA["bootstrap_options"]
         )
         self.task.data.bootstrap_repositories[0].suite = "unstable"
@@ -487,7 +487,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
 
         calls = []
 
-        bootstrap_options = MmDebstrapBootstrapOptions.parse_obj(
+        bootstrap_options = MmDebstrapBootstrapOptions.model_validate(
             self.SAMPLE_TASK_DATA["bootstrap_options"]
         )
         expected_system_artifact = DebianSystemTarballArtifact.create(

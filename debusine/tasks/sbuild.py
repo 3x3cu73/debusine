@@ -477,7 +477,7 @@ class Sbuild(
             # https://gitlab.com/irill/dose3/-/issues/18
             parsed_dict = yaml.load(output, yaml.CBaseLoader)
             try:
-                return DoseDistCheck.parse_obj(parsed_dict)
+                return DoseDistCheck.model_validate(parsed_dict)
             except pydantic.ValidationError:
                 return None
 

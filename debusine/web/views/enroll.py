@@ -50,7 +50,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
         ctx = super().get_context_data(**kwargs)
         payload: EnrollPayload | None
         try:
-            payload = EnrollPayload.parse_obj(self.object.payload)
+            payload = EnrollPayload.model_validate(self.object.payload)
         except ValueError:
             payload = None
         ctx["payload"] = payload
@@ -78,7 +78,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
             raise PermissionDenied()
         self.object = self.get_object()
         try:
-            payload = EnrollPayload.parse_obj(self.object.payload)
+            payload = EnrollPayload.model_validate(self.object.payload)
         except ValueError:
             return HttpResponseServerError("Invalid payload in database")
         channel_layer = get_channel_layer()
