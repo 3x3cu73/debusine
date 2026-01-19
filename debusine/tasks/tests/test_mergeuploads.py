@@ -67,7 +67,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         self.task_db = FakeTaskDatabase(
             multiple_lookups={
                 # input.uploads
-                (LookupMultiple.parse_obj([421, 666]), None): [
+                (LookupMultiple((421, 666)), None): [
                     ArtifactInfo(
                         id=421,
                         category=ArtifactCategory.UPLOAD,
@@ -139,7 +139,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
+        binary_artifacts_lookup = LookupMultiple((421, 666))
         self.task_db.multiple_lookups[(binary_artifacts_lookup, None)][1] = (
             ArtifactInfo(
                 id=666,
@@ -165,7 +165,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
     def test_compute_dynamic_raise_task_error_wrong_category(self) -> None:
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
+        binary_artifacts_lookup = LookupMultiple((421, 666))
         self.task_db.multiple_lookups[(binary_artifacts_lookup, None)][0] = (
             ArtifactInfo(
                 id=421,

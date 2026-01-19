@@ -124,7 +124,7 @@ class ExtractForSigningTests(
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (LookupMultiple.parse_obj([3, 4]), None): [
+                (LookupMultiple((3, 4)), None): [
                     ArtifactInfo(
                         id=3,
                         category=ArtifactCategory.BINARY_PACKAGE,
@@ -210,7 +210,7 @@ class ExtractForSigningTests(
         """compute_dynamic_data follows relations from upload artifacts."""
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([3, 4]), None): [
+            (LookupMultiple((3, 4)), None): [
                 ArtifactInfo(
                     id=3,
                     category=ArtifactCategory.UPLOAD,
@@ -298,7 +298,7 @@ class ExtractForSigningTests(
     ) -> None:
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([3, 4]), None): [
+            (LookupMultiple((3, 4)), None): [
                 ArtifactInfo(
                     id=3,
                     category=ArtifactCategory.BINARY_PACKAGES,

@@ -11,6 +11,7 @@
 
 import datetime as dt
 from enum import StrEnum
+from functools import partial
 from typing import Annotated, Any, Self
 
 import pydantic
@@ -35,7 +36,6 @@ from debusine.tasks.models import (
     LookupSingle,
     SbuildBinNMU,
     SbuildInput,
-    empty_lookup_multiple,
     require_unique,
 )
 
@@ -197,7 +197,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
 
     source_artifact: LookupSingle | None = None
     binary_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
     merge_uploads: bool = False
     since_version: str | None = None
@@ -303,7 +303,7 @@ class AutopkgtestWorkflowData(RegressionTrackingWorkflowData):
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
     context_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
 
     vendor: str
@@ -340,7 +340,7 @@ class ReverseDependenciesAutopkgtestWorkflowData(
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
     context_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
 
     # RegressionTrackingWorkflowData declares this as optional, but it's
@@ -673,7 +673,7 @@ class PackagePublishWorkflowData(BaseWorkflowData):
 
     source_artifact: LookupSingle | None = None
     binary_artifacts: LookupMultiple = pydantic.Field(
-        default_factory=empty_lookup_multiple
+        default_factory=partial(LookupMultiple, ())
     )
     target_suite: LookupSingle
     unembargo: bool = False

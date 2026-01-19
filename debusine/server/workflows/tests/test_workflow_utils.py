@@ -98,7 +98,7 @@ class WorkflowUtilsTests(TestCase):
             "lintian",
             LintianWorkflowData(
                 source_artifact=source_package.id,
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
             ),
@@ -732,7 +732,7 @@ class WorkflowUtilsTests(TestCase):
         self.assertEqual(
             workflow_utils.filter_artifact_lookup_by_arch(
                 wf,
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     [
                         {
                             "collection": "internal@collections",
@@ -743,11 +743,11 @@ class WorkflowUtilsTests(TestCase):
                 ),
                 {"amd64", "armel", "ppc64el"},
             ),
-            LookupMultiple.parse_obj(
-                [
+            LookupMultiple(
+                (
                     "internal@collections/name:hello-amd64",
                     "internal@collections/name:hello-armel",
-                ]
+                )
             ),
         )
 
@@ -760,10 +760,10 @@ class WorkflowUtilsTests(TestCase):
         self.assertEqual(
             workflow_utils.filter_artifact_lookup_by_arch(
                 wf,
-                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                LookupMultiple((f"{artifacts.upload.id}@artifacts",)),
                 architectures,
             ),
-            LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+            LookupMultiple((f"{artifacts.upload.id}@artifacts",)),
         )
 
     def test_filter_artifact_lookup_by_arch_with_mixed_upload(self) -> None:
@@ -781,10 +781,10 @@ class WorkflowUtilsTests(TestCase):
         self.assertEqual(
             workflow_utils.filter_artifact_lookup_by_arch(
                 wf,
-                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                LookupMultiple((f"{artifacts.upload.id}@artifacts",)),
                 architectures,
             ),
-            LookupMultiple.parse_obj(
+            LookupMultiple.model_validate(
                 [
                     f"{artifact.id}@artifacts"
                     for artifact in artifacts.binaries
@@ -827,7 +827,7 @@ class WorkflowUtilsTests(TestCase):
         self.assertEqual(
             workflow_utils.get_lookup_architectures(
                 wf,
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     [
                         {
                             "collection": "internal@collections",
@@ -853,8 +853,7 @@ class WorkflowUtilsTests(TestCase):
         )
         self.assertEqual(
             workflow_utils.get_lookup_architectures(
-                wf,
-                LookupMultiple.parse_obj([f"{artifacts.upload.id}@artifacts"]),
+                wf, LookupMultiple((f"{artifacts.upload.id}@artifacts",))
             ),
             {"amd64", "i386", "all"},
         )

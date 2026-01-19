@@ -202,7 +202,9 @@ class BlhcWorkflowTests(
             source_artifact=(
                 self.source_artifact.id if include_source_artifact else None
             ),
-            package_build_logs=LookupMultiple.parse_obj(package_build_logs),
+            package_build_logs=LookupMultiple.model_validate(
+                package_build_logs
+            ),
             vendor="debian",
             codename="bookworm",
         )
@@ -298,7 +300,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -332,7 +334,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -366,7 +368,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -399,7 +401,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -445,7 +447,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj(
+                package_build_logs=LookupMultiple.model_validate(
                     [f"test@{CollectionCategory.TEST}/name:test"]
                 ),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
@@ -514,7 +516,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 source_artifact=upload_artifacts.upload.id,
-                package_build_logs=LookupMultiple.parse_obj([log.id]),
+                package_build_logs=LookupMultiple((log.id,)),
                 vendor="debian",
                 codename="sid",
             ),
@@ -542,7 +544,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -581,7 +583,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -678,7 +680,7 @@ class BlhcWorkflowTests(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix="reference-qa-result|",
-                package_build_logs=LookupMultiple.parse_obj([build_log.id]),
+                package_build_logs=LookupMultiple((build_log.id,)),
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -739,7 +741,7 @@ class BlhcWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
                 source_artifact=reference_source_artifact.id,
-                package_build_logs=LookupMultiple.parse_obj(
+                package_build_logs=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:buildlog-{arch}"
                         for arch in architectures
@@ -761,7 +763,7 @@ class BlhcWorkflowTests(
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 enable_regression_tracking=True,
                 source_artifact=self.source_artifact.id,
-                package_build_logs=LookupMultiple.parse_obj(
+                package_build_logs=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:buildlog-{arch}"
                         for arch in architectures

@@ -43,7 +43,6 @@ from debusine.tasks.models import (
     MakeSourcePackageUploadInput,
     MergeUploadsData,
     MergeUploadsInput,
-    empty_lookup_multiple,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -80,7 +79,7 @@ class PackageUploadWorkflow(
         """Raise WorkflowValidationError if needed."""
         if (
             self.data.source_artifact is None
-            and self.data.binary_artifacts == empty_lookup_multiple()
+            and self.data.binary_artifacts == LookupMultiple(())
         ):
             raise WorkflowValidationError(
                 '"source_artifact" or "binary_artifacts" must be set'
@@ -342,7 +341,7 @@ class PackageUploadWorkflow(
                 task_name="mergeuploads",
                 task_data=MergeUploadsData(
                     input=MergeUploadsInput(
-                        uploads=LookupMultiple.parse_obj(
+                        uploads=LookupMultiple.model_validate(
                             [
                                 upload
                                 for upload, _ in self._artifacts_pending_upload

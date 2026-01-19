@@ -258,7 +258,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task_db = FakeTaskDatabase(
             multiple_lookups={
                 # unsigned
-                (LookupMultiple.parse_obj([2]), None): [
+                (LookupMultiple((2,)), None): [
                     ArtifactInfo(
                         id=2,
                         category=ArtifactCategory.SIGNING_INPUT,
@@ -287,7 +287,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task_db = FakeTaskDatabase(
             multiple_lookups={
                 # unsigned
-                (LookupMultiple.parse_obj([2]), None): [
+                (LookupMultiple((2,)), None): [
                     ArtifactInfo(
                         id=2,
                         category=ArtifactCategory.SIGNING_INPUT,

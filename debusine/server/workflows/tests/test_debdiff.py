@@ -464,11 +464,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         self.assertIn(
             call(
                 amd64_work_request,
-                LookupMultiple.parse_obj(
-                    [
+                LookupMultiple(
+                    (
                         f"{bookworm_lookup}/name:hello_1.0.0_all",
                         f"{bookworm_lookup}/name:hello_1.0.0_amd64",
-                    ]
+                    )
                 ),
             ),
             requires_artifact.call_args_list,
@@ -476,7 +476,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         self.assertIn(
             call(
                 amd64_work_request,
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     sorted(
                         [
                             self.new_binary_artifact_lookup("amd64"),
@@ -556,9 +556,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
         # Make workflow.data.binary_artifacts contain an artifact of an
         # unexpected category
-        workflow.data.binary_artifacts = LookupMultiple.parse_obj(
-            [source_artifact.id]
-        )
+        workflow.data.binary_artifacts = LookupMultiple((source_artifact.id,))
         with self.assertRaisesRegex(
             ValueError, "Unexpected category 'debian:source-package'"
         ):

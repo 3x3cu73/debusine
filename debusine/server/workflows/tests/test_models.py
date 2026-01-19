@@ -26,12 +26,7 @@ from debusine.server.workflows.models import (
     ReverseDependenciesAutopkgtestWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.tasks.models import (
-    LookupMultiple,
-    LookupSingle,
-    SbuildInput,
-    empty_lookup_multiple,
-)
+from debusine.tasks.models import LookupMultiple, LookupSingle, SbuildInput
 from debusine.test.django import TestCase
 
 
@@ -147,7 +142,7 @@ class PiupartsWorkflowDataTests(
         """Make a `PiupartsWorkflowData`."""
         return PiupartsWorkflowData(
             source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
+            binary_artifacts=LookupMultiple((2,)),
             vendor="debian",
             codename="sid",
             **kwargs,
@@ -163,7 +158,7 @@ class AutopkgtestWorkflowDataTests(
         """Make an `AutopkgtestWorkflowData`."""
         return AutopkgtestWorkflowData(
             source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
+            binary_artifacts=LookupMultiple((2,)),
             vendor="debian",
             codename="sid",
             **kwargs,
@@ -185,7 +180,7 @@ class ReverseDependenciesAutopkgtestWorkflowDataTests(
         """Make a `ReverseDependenciesAutopkgtestWorkflowData`."""
         data: dict[str, Any] = {
             "source_artifact": 1,
-            "binary_artifacts": LookupMultiple.parse_obj([2]),
+            "binary_artifacts": LookupMultiple((2,)),
             "qa_suite": "sid@debian:suite",
             "vendor": "debian",
             "codename": "sid",
@@ -203,7 +198,7 @@ class LintianWorkflowDataTests(
         """Make a `LintianWorkflowData`."""
         return LintianWorkflowData(
             source_artifact=1,
-            binary_artifacts=LookupMultiple.parse_obj([2]),
+            binary_artifacts=LookupMultiple((2,)),
             vendor="debian",
             codename="sid",
             **kwargs,
@@ -221,7 +216,7 @@ class BlhcWorkflowDataTests(
         """Make a `BlhcWorkflowData`."""
         return BlhcWorkflowData(
             source_artifact=source_artifact,
-            package_build_logs=LookupMultiple.parse_obj([2]),
+            package_build_logs=LookupMultiple((2,)),
             vendor="debian",
             codename="sid",
             **kwargs,
@@ -259,8 +254,8 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
         return QAWorkflowData.parse_obj(
             {
                 "source_artifact": 1,
-                "binary_artifacts": LookupMultiple.parse_obj([2]),
-                "package_build_logs": LookupMultiple.parse_obj([3]),
+                "binary_artifacts": LookupMultiple((2,)),
+                "package_build_logs": LookupMultiple((3,)),
                 "vendor": "debian",
                 "codename": "sid",
                 **kwargs,
@@ -411,11 +406,11 @@ class PackagePublishWorkflowDataTests(TestCase):
             source_artifact=1, target_suite="bookworm@debian:suite"
         )
         PackagePublishWorkflowData(
-            binary_artifacts=LookupMultiple.parse_obj([1]),
+            binary_artifacts=LookupMultiple((1,)),
             target_suite="bookworm@debian:suite",
         )
         PackagePublishWorkflowData(
-            binary_artifacts=LookupMultiple.parse_obj([1, 2]),
+            binary_artifacts=LookupMultiple((1, 2)),
             target_suite="bookworm@debian:suite",
         )
 
@@ -424,7 +419,7 @@ class PackagePublishWorkflowDataTests(TestCase):
             PackagePublishWorkflowData(target_suite="bookworm@debian:suite")
         with self.assertRaisesRegex(ValueError, error_msg):
             PackagePublishWorkflowData(
-                binary_artifacts=empty_lookup_multiple(),
+                binary_artifacts=LookupMultiple(()),
                 target_suite="bookworm@debian:suite",
             )
 

@@ -77,8 +77,8 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
             task_data=LintianData(
                 input=LintianInput(
                     source_artifact=source_artifact.id,
-                    binary_artifacts=LookupMultiple.parse_obj(
-                        [binary_artifact_1.id, binary_artifact_2.id]
+                    binary_artifacts=LookupMultiple(
+                        (binary_artifact_1.id, binary_artifact_2.id)
                     ),
                 ),
                 fail_on_severity=cls.fail_on_severity,

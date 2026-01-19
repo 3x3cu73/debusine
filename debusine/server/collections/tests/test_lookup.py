@@ -644,7 +644,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self, data: dict[str, Any] | Sequence[int | str | dict[str, Any]]
     ) -> LookupMultiple:
         """Parse the lookup syntax."""
-        return LookupMultiple.parse_obj(data)
+        return LookupMultiple.model_validate(data)
 
     def assert_lookup_equal(
         self,
@@ -884,7 +884,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         LookupError,
                         f"Result from"
-                        f" {LookupMultiple.parse_obj([lookup]).export()}"
+                        f" {LookupMultiple.model_validate([lookup]).export()}"
                         f" is of type '.*' instead of expected"
                         f" {expect_type.name.lower()!r}",
                     ):

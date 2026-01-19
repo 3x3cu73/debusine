@@ -215,7 +215,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         """
         if key == "same_work_request":
             if isinstance(value, LookupSingle):
-                value = LookupMultiple.parse_obj([value])
+                value = LookupMultiple((value,))
             items = lookup_multiple(
                 value, workspace, user=user, workflow_root=workflow_root
             )

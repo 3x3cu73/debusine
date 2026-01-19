@@ -114,7 +114,7 @@ class TaskDatabaseTests(TestCase):
 
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {"collection": "debian@debian:environments"}
                 )
             ),
@@ -129,7 +129,7 @@ class TaskDatabaseTests(TestCase):
         )
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
-                LookupMultiple.parse_obj({"collection": "debian"}),
+                LookupMultiple.model_validate({"collection": "debian"}),
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
             [
@@ -147,7 +147,7 @@ class TaskDatabaseTests(TestCase):
             "supply a default",
         ):
             task_db.lookup_multiple_artifacts(
-                LookupMultiple.parse_obj({"collection": "debian"})
+                LookupMultiple.model_validate({"collection": "debian"})
             )
 
     def test_find_related_artifacts(self) -> None:

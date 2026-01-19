@@ -523,7 +523,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         )
         self.assertCountEqual(
             lookup_multiple(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {
                         "collection": self.collection_lookup,
                         "lookup__same_work_request": subordinate_lookup,
@@ -574,7 +574,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             )
             for build_log in build_logs
         ]
-        subordinate_lookup = LookupMultiple.parse_obj(
+        subordinate_lookup = LookupMultiple.model_validate(
             [f"{upload.id}@artifacts" for upload in uploads]
         )
 
@@ -600,7 +600,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         )
         self.assertCountEqual(
             lookup_multiple(
-                LookupMultiple.parse_obj(
+                LookupMultiple.model_validate(
                     {
                         "collection": self.collection_lookup,
                         "lookup__same_work_request": subordinate_lookup,

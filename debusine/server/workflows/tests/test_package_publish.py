@@ -116,21 +116,20 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
     def test_create_orchestrator(self) -> None:
         """A PackagePublishWorkflow can be instantiated."""
         source_artifact = self.source_artifact.pk
-        binary_artifacts = [self.binary_artifact.pk]
+        binary_artifacts = (self.binary_artifact.pk,)
         target_suite = self.create_suite_collection("bookworm").pk
 
         workflow = self.create_package_publish_workflow(
             PackagePublishWorkflowData(
                 source_artifact=source_artifact,
-                binary_artifacts=LookupMultiple.parse_obj(binary_artifacts),
+                binary_artifacts=LookupMultiple(binary_artifacts),
                 target_suite=target_suite,
             )
         )
 
         self.assertEqual(workflow.data.source_artifact, source_artifact)
         self.assertEqual(
-            workflow.data.binary_artifacts,
-            LookupMultiple.parse_obj(binary_artifacts),
+            workflow.data.binary_artifacts, LookupMultiple(binary_artifacts)
         )
         self.assertEqual(workflow.data.target_suite, target_suite)
 
@@ -277,7 +276,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
                 source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{arch}"
                         for arch in architectures
@@ -420,9 +419,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         ) as log:
             root = self.orchestrate(
                 task_data=PackagePublishWorkflowData(
-                    binary_artifacts=LookupMultiple.parse_obj(
-                        [binary_artifact.id]
-                    ),
+                    binary_artifacts=LookupMultiple((binary_artifact.id,)),
                     target_suite=(
                         f"{target_suite.name}@{CollectionCategory.SUITE}"
                     ),
@@ -514,9 +511,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             root = self.orchestrate(
                 task_data=PackagePublishWorkflowData(
                     source_artifact=source_artifact.id,
-                    binary_artifacts=LookupMultiple.parse_obj(
-                        [binary_artifact.id]
-                    ),
+                    binary_artifacts=LookupMultiple((binary_artifact.id,)),
                     target_suite=(
                         f"{target_suite.name}@{CollectionCategory.SUITE}"
                     ),
@@ -628,7 +623,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     binary_artifacts_lookup
                 ),
                 target_suite=(
@@ -737,7 +732,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj(
+                binary_artifacts=LookupMultiple.model_validate(
                     binary_artifacts_lookup
                 ),
                 target_suite=(
@@ -811,7 +806,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
         workflow = self.create_package_publish_workflow(
             task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj([upload_artifact.id]),
+                binary_artifacts=LookupMultiple((upload_artifact.id,)),
                 target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
@@ -839,7 +834,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
         workflow = self.create_package_publish_workflow(
             PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj([upload_artifact.id]),
+                binary_artifacts=LookupMultiple((upload_artifact.id,)),
                 target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
@@ -877,7 +872,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
         workflow = self.create_package_publish_workflow(
             task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj([upload_artifact.id]),
+                binary_artifacts=LookupMultiple((upload_artifact.id,)),
                 target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),

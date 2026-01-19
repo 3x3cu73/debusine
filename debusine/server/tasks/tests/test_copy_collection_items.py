@@ -143,7 +143,7 @@ class CopyCollectionItemsTests(TestCase):
         self, lookup: dict[str, Any]
     ) -> tuple[CopyCollectionItems, Sequence[LookupResult]]:
         """Set up a task and lookup results to test ``copy_item``."""
-        source_items = LookupMultiple.parse_obj(
+        source_items = LookupMultiple.model_validate(
             {
                 "collection": f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}",
                 **lookup,
@@ -626,7 +626,7 @@ class CopyCollectionItemsTests(TestCase):
             category=CollectionCategory.SUITE,
             workspace=self.target_workspace,
         )
-        binary_package_lookup = LookupMultiple.parse_obj(
+        binary_package_lookup = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "category": ArtifactCategory.BINARY_PACKAGE,
@@ -646,7 +646,7 @@ class CopyCollectionItemsTests(TestCase):
                         },
                     ),
                     CopyCollectionItemsCopies(
-                        source_items=LookupMultiple.parse_obj(
+                        source_items=LookupMultiple.model_validate(
                             {
                                 "collection": (
                                     f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
@@ -730,7 +730,7 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_execute_copy_fails(self) -> None:
         self.create_build_log_placeholder()
-        source_items = LookupMultiple.parse_obj(
+        source_items = LookupMultiple.model_validate(
             {
                 "collection": self.source_build_logs.id,
                 "child_type": LookupChildType.BARE,
