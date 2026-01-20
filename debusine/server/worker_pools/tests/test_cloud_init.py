@@ -105,6 +105,26 @@ class CloudInitConfigTest(SimpleTestCase):
 class TestWorkerBootstrapCloudInit(TestCase):
     """Tests for worker_bootstrap_cloud_init."""
 
+    def get_file_by_path_if_exists(
+        self, files: list[WriteFile], path: str
+    ) -> WriteFile | None:
+        """Return the file with path in files, if it exists."""
+        for file in files:
+            if file.path == path:
+                return file
+        return None
+
+    def get_file_by_path(self, files: list[WriteFile], path: str) -> WriteFile:
+        """Return the file with path in files."""
+        file = self.get_file_by_path_if_exists(files, path)
+        assert file is not None, f"File with {path=} not found in {files=}"
+        return file
+
+    def assertFileNotCreated(self, files: list[WriteFile], path: str) -> None:
+        """Assert that path is not in files."""
+        file = self.get_file_by_path_if_exists(files, path)
+        self.assertIsNone(file)
+
     def test_worker_bootstrap_cloud_init_simple(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
@@ -118,52 +138,32 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertEqual("worker", config.hostname)
         self.assertIn("debusine-worker", config.packages)
         self.assertIn("incus", config.packages)
-        apt_pin_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/preferences.d/90-debusine"
-        ]
-        self.assertEqual(len(apt_pin_files), 1)
-        self.assertIn("src:debusine", apt_pin_files[0].content)
-        self.assertIn("a=stable-backports", apt_pin_files[0].content)
-        token_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/debusine/worker/activation-token"
-        ]
-        self.assertEqual(len(token_files), 1)
-        self.assertEqual(token_files[0].content, token.key)
-        self.assertIsNone(token_files[0].owner)
-        nftables_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/nftables.conf"
-        ]
-        self.assertEqual(len(nftables_files), 1)
-        daily_build_sources = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/sources.list.d/debusine.sources"
-        ]
-        self.assertEqual(len(daily_build_sources), 0)
+        apt_pin_file = self.get_file_by_path(
+            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        )
+        self.assertIn("src:debusine", apt_pin_file.content)
+        self.assertIn("a=stable-backports", apt_pin_file.content)
+        token_file = self.get_file_by_path(
+            config.write_files, "/etc/debusine/worker/activation-token"
+        )
+        self.assertEqual(token_file.content, token.key)
+        self.assertIsNone(token_file.owner)
+        self.get_file_by_path(config.write_files, "/etc/nftables.conf")
+        self.assertFileNotCreated(
+            config.write_files, "/etc/apt/sources.list.d/debusine.sources"
+        )
 
     def test_worker_bootstrap_cloud_init_daily(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
             "worker", token, DebusineInstallSource.DAILY_BUILDS, None
         )
-        apt_pin_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/preferences.d/90-debusine"
-        ]
-        self.assertEqual(len(apt_pin_files), 0)
-        daily_build_sources = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/sources.list.d/debusine.sources"
-        ]
-        self.assertEqual(len(daily_build_sources), 1)
+        self.assertFileNotCreated(
+            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        )
+        self.get_file_by_path(
+            config.write_files, "/etc/apt/sources.list.d/debusine.sources"
+        )
 
     def test_worker_bootstrap_cloud_init_pre_installed(self) -> None:
         token = self.playground.create_bare_token()
@@ -199,15 +199,12 @@ class TestWorkerBootstrapCloudInit(TestCase):
             DebusineInstallSource.BACKPORTS,
             DebianRelease.BOOKWORM,
         )
-        apt_pin_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/preferences.d/90-debusine"
-        ]
-        self.assertEqual(len(apt_pin_files), 1)
-        self.assertIn("src:debusine", apt_pin_files[0].content)
-        self.assertIn("src:python-django", apt_pin_files[0].content)
-        self.assertIn("n=bookworm-backports", apt_pin_files[0].content)
+        apt_pin_file = self.get_file_by_path(
+            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        )
+        self.assertIn("src:debusine", apt_pin_file.content)
+        self.assertIn("src:python-django", apt_pin_file.content)
+        self.assertIn("n=bookworm-backports", apt_pin_file.content)
 
     def test_worker_bootstrap_bookworm_daily(self) -> None:
         token = self.playground.create_bare_token()
@@ -230,21 +227,15 @@ class TestWorkerBootstrapCloudInit(TestCase):
                 """
             ),
         )
-        apt_pin_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/preferences.d/90-debusine"
-        ]
-        self.assertEqual(len(apt_pin_files), 1)
-        self.assertNotIn("src:debusine", apt_pin_files[0].content)
-        self.assertIn("src:python-django", apt_pin_files[0].content)
-        self.assertIn("n=bookworm-backports", apt_pin_files[0].content)
-        daily_build_sources = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/sources.list.d/debusine.sources"
-        ]
-        self.assertEqual(len(daily_build_sources), 1)
+        apt_pin_file = self.get_file_by_path(
+            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        )
+        self.assertNotIn("src:debusine", apt_pin_file.content)
+        self.assertIn("src:python-django", apt_pin_file.content)
+        self.assertIn("n=bookworm-backports", apt_pin_file.content)
+        self.get_file_by_path(
+            config.write_files, "/etc/apt/sources.list.d/debusine.sources"
+        )
 
     def test_worker_bootstrap_trixie(self) -> None:
         token = self.playground.create_bare_token()
@@ -252,12 +243,9 @@ class TestWorkerBootstrapCloudInit(TestCase):
             "worker", token, DebusineInstallSource.RELEASE, DebianRelease.TRIXIE
         )
         self.assertIsNone(config.apt)
-        apt_pin_files = [
-            file
-            for file in config.write_files
-            if file.path == "/etc/apt/preferences.d/90-debusine"
-        ]
-        self.assertEqual(len(apt_pin_files), 0)
+        self.assertFileNotCreated(
+            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        )
 
     def test_worker_bootstrap_cloud_init_without_key(self) -> None:
         token = Token()
