@@ -26,6 +26,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianSystemTarball,
     DebianUpload,
+    WorkRequestResults,
     get_source_package_name,
     get_source_package_version,
 )
@@ -566,7 +567,7 @@ class Lintian(
         self,
         exec_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload the LintianArtifact with the files and relationships."""
         if not self.debusine:
@@ -645,9 +646,9 @@ class Lintian(
         return architecture_to_analysis
 
     @override
-    def task_succeeded(
+    def task_result(
         self, returncode: int | None, execute_directory: Path
-    ) -> bool:
+    ) -> WorkRequestResults:
         """
         Evaluate task output and return success.
 
@@ -655,12 +656,12 @@ class Lintian(
         -lintian must have generated the output file
         -no tags of severity self.data["fail_on"] or higher
 
-        :return: True for success, False failure.
+        :return: SUCCESS for success, False failure.
         """
         fail_on_severity = self.data.fail_on_severity
 
         if fail_on_severity == "none":
-            return True
+            return WorkRequestResults.SUCCESS
 
         fail_on_severity_level = self._severities_to_level[fail_on_severity]
         lintian_file = execute_directory / self.CAPTURE_OUTPUT_FILENAME
@@ -671,9 +672,9 @@ class Lintian(
                 self._severities_to_level[tag["severity"]]
                 >= fail_on_severity_level
             ):
-                return False
+                return WorkRequestResults.FAILURE
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     def _get_lintian_version(self) -> str:
         if not self.executor_instance:

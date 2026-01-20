@@ -37,6 +37,7 @@ from debusine.artifacts.models import (
     DebianPiuparts,
     DebianSystemTarball,
     DebianUpload,
+    WorkRequestResults,
     get_source_package_name,
     get_source_package_version,
 )
@@ -542,7 +543,7 @@ class Piuparts(
         self,
         execute_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload a PiupartsArtifact with the files, data, and relationships."""
         assert self.debusine is not None

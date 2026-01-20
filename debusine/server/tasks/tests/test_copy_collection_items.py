@@ -669,7 +669,7 @@ class CopyCollectionItemsTests(TestCase):
             copy_collection_items.created_by,
             Workspace.Roles.CONTRIBUTOR,
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequest.Results.SUCCESS)
 
         debug_logs_artifact = copy_collection_items.artifact_set.get(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS

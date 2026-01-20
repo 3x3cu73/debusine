@@ -13,6 +13,7 @@ from typing import Annotated
 
 import pydantic
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.assets import KeyPurpose
 from debusine.signing.models import SigningMode
 from debusine.tasks.models import (
@@ -26,7 +27,7 @@ from debusine.tasks.models import (
 class SigningNoopData(BaseTaskData):
     """In-memory task data for the SigningNoop task."""
 
-    result: bool = False
+    result: WorkRequestResults = WorkRequestResults.FAILURE
 
 
 class GenerateKeyData(BaseTaskData):

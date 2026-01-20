@@ -50,7 +50,7 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         wr.refresh_from_db()
         self.assertIsNotNone(wr.completed_at)
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -89,7 +89,7 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(wr.id,))
 
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         wr.refresh_from_db()
         self.assertIsNotNone(wr.completed_at)
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -121,7 +121,7 @@ class RunWorkflowTaskTests(TestCase):
         ):
             result = run_workflow_task.apply(args=(sub_wr.id,))
 
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         sub_wr.refresh_from_db()
         self.assertIsNotNone(sub_wr.started_at)
         self.assertIsNotNone(sub_wr.completed_at)

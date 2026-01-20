@@ -13,7 +13,7 @@ import datetime as dt
 import inspect
 import logging
 from collections.abc import Callable
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, override
 from unittest import mock
 
 from celery import states
@@ -435,7 +435,8 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         class WaitNoop(SampleBaseWaitTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_VERSION = 1
 
-            def _execute(self) -> bool:
+            @override
+            def _execute(self) -> WorkRequest.Results:
                 raise NotImplementedError()
 
         parent = self.playground.create_workflow(mark_running=True)

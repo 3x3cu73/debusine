@@ -32,6 +32,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
+    WorkRequestResults,
     get_architectures,
     get_binary_package_name,
     get_binary_package_version,
@@ -453,7 +454,7 @@ class AssembleSignedSource(
         self._upload_artifact = Upload.create(changes_file=local_changes_path)
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Do the main assembly work."""
         assert self._template_deb_name is not None
         assert self._template_deb_file is not None
@@ -486,17 +487,20 @@ class AssembleSignedSource(
         changes_path = self._build_source_package(local_source_path)
         self._create_artifacts(changes_path)
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
+        self,
+        execute_directory: Path,
+        *,
+        execution_result: WorkRequestResults,
     ) -> None:
         """Upload artifacts for the task."""
         assert self.work_request_id is not None
         assert self.debusine is not None
 
-        if execution_success:
+        if execution_result == WorkRequestResults.SUCCESS:
             assert self._built_using_ids is not None
             assert self._source_package_artifact is not None
             assert self._upload_artifact is not None

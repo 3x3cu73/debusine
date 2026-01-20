@@ -31,6 +31,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DoseDistCheck,
     EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
@@ -978,7 +979,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def run_execute(
         self,
         cmdline: list[str],
-    ) -> bool:
+    ) -> WorkRequestResults:
         """Run Sbuild.execute() mocking cmdline. Return execute()."""
         self.mock_cmdline(cmdline)
 
@@ -991,9 +992,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         return self.task.execute()
 
-    def test_execute_returns_true(self) -> None:
+    def test_execute_returns_success(self) -> None:
         """
-        The execute method returns True when cmd returns 0.
+        The execute method returns SUCCESS when cmd returns 0.
 
         Also check that check_directory_for_consistency_errors() didn't
         return errors.
@@ -1003,7 +1004,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.patch_sbuild_debusine()
         self.patch_fetch_input(return_value=True)
         self.patch_configure_for_execution(return_value=True)
-        self.patch_task_succeeded(return_value=True)
+        self.patch_task_result(return_value=WorkRequestResults.SUCCESS)
 
         check_directory_for_consistency_errors_mocked = (
             self.patch_check_directory_for_consistency_errors()
@@ -1017,7 +1018,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "echo stderr output of the command >&2'"
         )
 
-        self.assertTrue(self.run_execute(cmd))
+        self.assertEqual(self.run_execute(cmd), WorkRequestResults.SUCCESS)
 
         expected = textwrap.dedent(
             f"""\
@@ -1048,14 +1049,14 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         check_directory_for_consistency_errors_mocked.assert_called()
 
-    def test_execute_return_false_no_fetch_required_input_files(self) -> None:
-        """execute() method returns False: cannot fetch required input files."""
+    def test_execute_return_failure_no_fetch_required_input_files(self) -> None:
+        """execute() returns FAILURE: cannot fetch required input files."""
         self.patch_fetch_input(return_value=False)
-        self.assertFalse(self.run_execute(["true"]))
+        self.assertEqual(self.run_execute(["true"]), WorkRequestResults.FAILURE)
 
     def test_execute_check_build_consistency_error_returns_errors(self) -> None:
         """
-        execute() method returns False: check_build_consistency returned errors.
+        execute() method returns FAILURE: check_build_consistency errors.
 
         Assert check_build_consistency() was called.
         """
@@ -1070,13 +1071,13 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "some error"
         ]
 
-        self.assertFalse(self.run_execute(["true"]))
+        self.assertEqual(self.run_execute(["true"]), WorkRequestResults.FAILURE)
 
         check_directory_for_consistency_errors_mocked.assert_called()
 
-    def test_execute_returns_false(self) -> None:
+    def test_execute_returns_failure(self) -> None:
         """
-        The execute method returns False when cmd returns 1.
+        The execute method returns FAILURE when cmd returns 1.
 
         Assert check_build_consistency() was not called.
         """
@@ -1086,7 +1087,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.patch_fetch_input(return_value=True)
 
-        self.assertFalse(self.run_execute(["false"]))
+        self.assertEqual(
+            self.run_execute(["false"]), WorkRequestResults.FAILURE
+        )
 
         check_build_consistency_mocked.assert_not_called()
 
@@ -1164,14 +1167,16 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task.executor.system_image.data = {"codename": codename}
         return mocked
 
-    def patch_task_succeeded(self, *, return_value: bool) -> mock.Mock:
+    def patch_task_result(
+        self, *, return_value: WorkRequestResults
+    ) -> mock.Mock:
         """
-        Patch self.task.task_succeeded.
+        Patch self.task.task_result.
 
         :param return_value: set mocked.return_value = return_value
         :return: the mock
         """
-        patcher = mock.patch.object(self.task, "task_succeeded", autospec=True)
+        patcher = mock.patch.object(self.task, "task_result", autospec=True)
         mocked = patcher.start()
         mocked.return_value = return_value
         self.addCleanup(patcher.stop)
@@ -1201,7 +1206,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.patch_sbuild_debusine()
         self.patch_fetch_input(return_value=True)
         self.patch_configure_for_execution(return_value=True)
-        self.patch_task_succeeded(return_value=True)
+        self.patch_task_result(return_value=WorkRequestResults.SUCCESS)
 
         execute_directory, download_directory = self.patch_temporary_directory(
             2
@@ -1223,7 +1228,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.assertEqual(upload_artifacts_mocked.call_count, 1)
         upload_artifacts_mocked.assert_called_with(
-            execute_directory, execution_success=True
+            execute_directory, execution_result=WorkRequestResults.SUCCESS
         )
 
         self.assertEqual(upload_work_request_debug_logs_mocked.call_count, 1)
@@ -1270,7 +1275,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         run_cmd = self.patch_run_cmd()
 
-        self.assertFalse(self.task.execute())
+        self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
 
         run_cmd.assert_not_called()
 
@@ -1356,20 +1361,24 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_task_succeeded_returncode_aborted(self) -> None:
-        """task_succeeded returns False if sbuild was aborted."""
+    def test_task_result_returncode_aborted(self) -> None:
+        """task_result returns FAILURE if sbuild was aborted."""
         directory = self.create_temporary_directory()
 
-        self.assertFalse(self.task.task_succeeded(None, directory))
+        self.assertEqual(
+            self.task.task_result(None, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_returncode_non_zero(self) -> None:
-        """task_succeeded returns False if sbuild returns non-zero."""
+    def test_task_result_returncode_non_zero(self) -> None:
+        """task_result returns FAILURE if sbuild returns non-zero."""
         directory = self.create_temporary_directory()
 
-        self.assertFalse(self.task.task_succeeded(1, directory))
+        self.assertEqual(
+            self.task.task_result(1, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_status_skipped(self) -> None:
-        """task_succeeded returns False for "Status: skipped"."""
+    def test_task_result_status_skipped(self) -> None:
+        """task_result returns FAILURE for "Status: skipped"."""
         directory = self.create_temporary_directory()
         (directory / "log.build").write_text(
             textwrap.dedent(
@@ -1383,10 +1392,12 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             )
         )
 
-        self.assertFalse(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_status_successful(self) -> None:
-        """task_succeeded returns True for "Status: successful"."""
+    def test_task_result_status_successful(self) -> None:
+        """task_result returns SUCCESS for "Status: successful"."""
         directory = self.create_temporary_directory()
         (directory / "log.build").write_text(
             textwrap.dedent(
@@ -1400,7 +1411,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             )
         )
 
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
     def test_upload_artifacts_no_deb_files(self) -> None:
         """upload_artifacts() does not try to upload deb files."""
@@ -1420,7 +1433,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.write_changes_file(changes_file, [file1])
 
-        self.task.upload_artifacts(temp_directory, execution_success=True)
+        self.task.upload_artifacts(
+            temp_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         self.assertEqual(debusine_mock.upload_artifact.call_count, 3)
 
@@ -1460,10 +1475,12 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         dsc = self.write_dsc_example_file(self.task._dsc_file)
         (log_file := temp_directory / "log.build").write_text("log file")
 
-        self.task.upload_artifacts(temp_directory, execution_success=False)
+        self.task.upload_artifacts(
+            temp_directory, execution_result=WorkRequestResults.FAILURE
+        )
 
         # Only one artifact is uploaded: PackageBuildLog
-        # (because execution_success=False)
+        # (because execution_result=FAILURE)
         self.assertEqual(debusine_mock.upload_artifact.call_count, 1)
 
         debusine_mock.upload_artifact.assert_has_calls(
@@ -1506,7 +1523,9 @@ broken-packages: 4
 """
         )
 
-        self.task.upload_artifacts(temp_directory, execution_success=False)
+        self.task.upload_artifacts(
+            temp_directory, execution_result=WorkRequestResults.FAILURE
+        )
 
         debusine_mock.upload_artifact.assert_has_calls(
             [
@@ -1555,7 +1574,9 @@ broken-packages: 4
             autospec=True,
             return_value=None,
         ) as dose3_extract_mock:
-            self.task.upload_artifacts(temp_directory, execution_success=True)
+            self.task.upload_artifacts(
+                temp_directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         dose3_extract_mock.assert_not_called()
 
@@ -1868,7 +1889,9 @@ broken-packages: 4
         )
 
         # Upload the artifacts
-        self.task.upload_artifacts(build_directory, execution_success=True)
+        self.task.upload_artifacts(
+            build_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         source = dsc_data["Source"]
         version = dsc_data["Version"]
@@ -1965,7 +1988,7 @@ broken-packages: 4
         self.patch_configure_for_execution(return_value=True)
         self.patch_upload_work_request_debug_logs()
         self.patch_executor()
-        self.assertFalse(self.task.execute())
+        self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
 
     def patch_upload_package_build_log(self) -> MagicMock:
         """Patch self.task._upload_package_build_log. Return its mock."""
@@ -1996,7 +2019,9 @@ broken-packages: 4
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        self.task.upload_artifacts(temp_directory, execution_success=False)
+        self.task.upload_artifacts(
+            temp_directory, execution_result=WorkRequestResults.FAILURE
+        )
 
         debusine_mock.relation_create.assert_called_with(
             upload_package_build_log_mocked.return_value.id,
@@ -2021,14 +2046,16 @@ broken-packages: 4
 
         upload_package_build_log_mocked = self.patch_upload_package_build_log()
 
-        self.task.upload_artifacts(build_directory, execution_success=False)
+        self.task.upload_artifacts(
+            build_directory, execution_result=WorkRequestResults.FAILURE
+        )
 
         upload_package_build_log_mocked.assert_called_with(
             build_directory,
             dsc_data["Source"],
             dsc_data["Version"],
             self.task._host_architecture,
-            execution_success=False,
+            execution_result=WorkRequestResults.FAILURE,
         )
 
     def test_upload_artifacts_no_dsc_file(self) -> None:
@@ -2037,7 +2064,9 @@ broken-packages: 4
 
         debusine_mock = self.patch_sbuild_debusine()
 
-        self.task.upload_artifacts(build_directory, execution_success=False)
+        self.task.upload_artifacts(
+            build_directory, execution_result=WorkRequestResults.FAILURE
+        )
 
         debusine_mock.upload_artifact.assert_not_called()
 
@@ -2048,7 +2077,9 @@ broken-packages: 4
         self.write_dsc_example_file(self.task._dsc_file)
         debusine_mock = self.patch_sbuild_debusine()
 
-        self.task.upload_artifacts(build_directory, execution_success=False)
+        self.task.upload_artifacts(
+            build_directory, execution_result=WorkRequestResults.FAILURE
+        )
 
         debusine_mock.upload_artifact.assert_not_called()
 
@@ -2060,7 +2091,9 @@ broken-packages: 4
         self.write_deb_file(build_directory / "hello_1.0_amd64.deb")
         debusine_mock = self.patch_sbuild_debusine()
 
-        self.task.upload_artifacts(build_directory, execution_success=True)
+        self.task.upload_artifacts(
+            build_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         workspace_name = self.task.workspace_name
         expected_upload_artifact_calls = [
@@ -2103,7 +2136,9 @@ broken-packages: 4
         changes_file = temp_directory / "python-network.changes"
         self.write_changes_file(changes_file, [file1, file2])
 
-        self.task.upload_artifacts(temp_directory, execution_success=True)
+        self.task.upload_artifacts(
+            temp_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         workspace_name = self.task.workspace_name
 

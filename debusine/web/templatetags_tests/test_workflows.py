@@ -9,6 +9,8 @@
 
 """Tests for workflows."""
 
+from typing import override
+
 from django.template import Context
 from django.test import RequestFactory
 
@@ -80,7 +82,8 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
         ):
             TASK_VERSION = 1
 
-            def _execute(self) -> bool:
+            @override
+            def _execute(self) -> WorkRequest.Results:
                 raise NotImplementedError()
 
         self.workflow.create_child_worker(

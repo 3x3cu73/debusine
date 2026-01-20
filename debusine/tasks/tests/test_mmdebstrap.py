@@ -17,6 +17,7 @@ from unittest import mock
 from unittest.mock import call
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import MmDebstrap
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -358,7 +359,9 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
             self.SAMPLE_TASK_DATA["bootstrap_options"]
         )
 
-        self.task.upload_artifacts(directory, execution_success=True)
+        self.task.upload_artifacts(
+            directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 
@@ -416,7 +419,9 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         )
         self.task.data.bootstrap_repositories[0].suite = "unstable"
 
-        self.task.upload_artifacts(directory, execution_success=True)
+        self.task.upload_artifacts(
+            directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 
@@ -446,9 +451,11 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
     def test_upload_artifacts_do_nothing(self) -> None:
-        """Test upload_artifacts() doing nothing: execution_success=False."""
+        """Test upload_artifacts() doing nothing: execution_result=FAILURE."""
         self.mock_debusine()
-        self.task.upload_artifacts(Path(), execution_success=False)
+        self.task.upload_artifacts(
+            Path(), execution_result=WorkRequestResults.FAILURE
+        )
 
     def test_upload_no_components_specified(self) -> None:
         """Test upload_artifacts() falls back to sources_file's components."""
@@ -484,7 +491,9 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
 
         packages = self.patch_subprocess_run_pkglist()
 
-        self.task.upload_artifacts(directory, execution_success=True)
+        self.task.upload_artifacts(
+            directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 

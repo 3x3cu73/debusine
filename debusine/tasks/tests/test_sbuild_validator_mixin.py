@@ -10,7 +10,9 @@
 """Unit tests for the SbuildValidatorMixin class."""
 
 from pathlib import Path
+from typing import override
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
@@ -26,7 +28,8 @@ class TaskWithSbuildValidatorMixin(
 ):
     """Minimum class to test SbuildValidatorMixin."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 

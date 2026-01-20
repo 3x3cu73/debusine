@@ -35,6 +35,7 @@ from debusine.artifacts.models import (
     DebusineSigningOutput,
     EmptyArtifactData,
     SigningResult,
+    WorkRequestResults,
 )
 from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.debusine import Debusine
@@ -671,7 +672,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         with mock.patch(
             "debusine.signing.tasks.sign.sign", side_effect=Exception("Boom")
         ):
-            self.assertFalse(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.FAILURE
+            )
 
         self.assertEqual(
             task._results,
@@ -713,7 +716,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign") as mock_sign:
-            self.assertTrue(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.SUCCESS
+            )
 
         self.assertEqual(
             task._results,
@@ -769,7 +774,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign"):
-            self.assertTrue(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.SUCCESS
+            )
 
         self.assertEqual(
             task._results,
@@ -813,7 +820,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign"):
-            self.assertFalse(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.FAILURE
+            )
 
         self.assertEqual(
             task._results,
@@ -928,7 +937,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         # The task uploaded an artifact with the expected properties.
         self.assertEqual(len(uploaded_paths), 3)
@@ -1093,7 +1102,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         debusine_mock.asset_permission_check.assert_called_once_with(
             asset_category=AssetCategory.SIGNING_KEY,

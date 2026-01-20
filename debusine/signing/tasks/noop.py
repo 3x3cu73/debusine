@@ -12,6 +12,7 @@
 from pathlib import Path
 from typing import override
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SigningNoopData
 from debusine.tasks import DefaultDynamicData
@@ -28,7 +29,7 @@ class SigningNoop(
     TASK_VERSION = 1
 
     @override
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def run(self, execute_directory: Path) -> WorkRequestResults:  # noqa: U100
         """Do nothing."""
         return self.data.result
 

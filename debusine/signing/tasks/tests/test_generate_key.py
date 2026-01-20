@@ -20,7 +20,7 @@ from django.test import TransactionTestCase, override_settings
 from nacl.public import PrivateKey, SealedBox
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import EmptyArtifactData
+from debusine.artifacts.models import EmptyArtifactData, WorkRequestResults
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.debusine import Debusine
 from debusine.signing.db.models import Key
@@ -55,7 +55,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct subject.
@@ -108,7 +108,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct UID.
@@ -163,7 +163,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct UID.
@@ -216,7 +216,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             "generate",
             side_effect=Exception("Key generation failed"),
         ):
-            self.assertFalse(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.FAILURE)
 
         # No key was generated.
         self.assertQuerySetEqual(Key.objects.all(), [])

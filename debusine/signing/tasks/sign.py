@@ -19,7 +19,7 @@ from django.conf import settings
 
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
-from debusine.artifacts.models import SigningResult
+from debusine.artifacts.models import SigningResult, WorkRequestResults
 from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.models import (
     AssetPermissionCheckResponse,
@@ -178,7 +178,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         shutil.copytree(download_directory, execute_directory / "input")
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Sign all the requested files."""
         assert self.work_request_id is not None
         assert self._files is not None
@@ -246,14 +246,16 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                             )
                         )
 
-        return signed_any and not failed
+        if signed_any and not failed:
+            return WorkRequestResults.SUCCESS
+        return WorkRequestResults.FAILURE
 
     @override
     def upload_artifacts(
         self,
         execute_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload artifacts for the task."""
         assert self.dynamic_data is not None

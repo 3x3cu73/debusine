@@ -61,7 +61,7 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.worker_native_architecture = native_architecture()
 
     @override
-    def execute(self) -> bool:
+    def execute(self) -> WorkRequest.Results:
         """Execute task, setting up a suitable context."""
         assert self.work_request is not None
         assert self.workspace is not None
