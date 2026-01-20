@@ -9,14 +9,16 @@
             <p id="collection-is-empty">The collection is empty.</p>
         {% else %}
             <p id="collection-contains-items">
-                The collection contains <b>{{ items_total }}</b> items:
+                The collection contains <b>{{ items_total }}</b> item{{ items_total|pluralize }}:
             </p>
-            <table class="table table-sm">
+            <table class="table table-sm table-striped">
                 <thead>
-                    <th>Type</th>
-                    <th>Category</th>
-                    <th>Status</th>
-                    <th>Count</th>
+                    <tr>
+                        <th>Type</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Count</th>
+                    </tr>
                 </thead>
                 <tbody>
                     {% for stats in item_stats %}
