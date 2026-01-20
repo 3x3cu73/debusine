@@ -1205,15 +1205,24 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             "test_name\tSKIP", {"skipped_test": True}
         )
         self.assertEqual(
-            self.task.task_result(0, directory), WorkRequestResults.FAILURE
+            self.task.task_result(8, directory), WorkRequestResults.FAILURE
+        )
+
+    def test_task_result_all_skipped(self) -> None:
+        """Tests are skipped. Skipped."""
+        directory = self.setup_task_result(
+            "test_name\tSKIP", {"skipped_test": False}
+        )
+        self.assertEqual(
+            self.task.task_result(8, directory), WorkRequestResults.SKIPPED
         )
 
     def test_task_result_skipped_test_do_not_fail_on_skipped_failure(
         self,
     ) -> None:
-        """Test is skipped, fail on skipped_test=False. Success."""
+        """A test is skipped, fail on skipped_test=False. Success."""
         directory = self.setup_task_result(
-            "test_name\tSKIP", {"skipped_test": False}
+            "test_name\tSKIP\ntest_2\tPASS", {"skipped_test": False}
         )
         self.assertEqual(
             self.task.task_result(0, directory), WorkRequestResults.SUCCESS

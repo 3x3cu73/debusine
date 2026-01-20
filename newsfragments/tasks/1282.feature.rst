@@ -1,0 +1,1 @@
+:task:`Autopkgtest`: Return a SKIPPED result if all tests were skipped.

@@ -448,6 +448,11 @@ class Autopkgtest(
         if returncode == 8 and fail_on.skipped_test:
             return WorkRequestResults.FAILURE
 
+        if returncode == 8 and all(
+            result.status == "SKIP" for result in self._parsed.values()
+        ):
+            return WorkRequestResults.SKIPPED
+
         # Return True if autopkgtest has run successfully.
         # 0 all tests passed
         # 2 at least one test was skipped (or at least one flaky test failed)
