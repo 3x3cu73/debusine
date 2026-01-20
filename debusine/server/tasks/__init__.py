@@ -19,7 +19,6 @@ from debusine.server.tasks.base import BaseServerTask  # isort: split
 # BaseTask.__init_subclass__.
 from debusine.server.tasks.aptmirror import APTMirror
 from debusine.server.tasks.base import ServerTaskPermissionDenied
-from debusine.server.tasks.cloud_provisioning import CloudProvisioning
 from debusine.server.tasks.copy_collection_items import CopyCollectionItems
 from debusine.server.tasks.create_child_workspace import CreateChildWorkspace
 from debusine.server.tasks.generate_suite_indexes import GenerateSuiteIndexes
@@ -29,7 +28,6 @@ from debusine.server.tasks.package_upload import PackageUpload
 __all__ = [
     "APTMirror",
     "BaseServerTask",
-    "CloudProvisioning",
     "CopyCollectionItems",
     "CreateChildWorkspace",
     "GenerateSuiteIndexes",
