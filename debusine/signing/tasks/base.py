@@ -10,7 +10,7 @@
 """Base support for tasks that run on signing workers."""
 
 from abc import ABCMeta
-from typing import TypeVar
+from typing import TypeVar, override
 
 from django.db import close_old_connections, transaction
 
@@ -27,6 +27,7 @@ class BaseSigningTask(BaseExternalTask[TD, DTD], metaclass=ABCMeta):
 
     TASK_TYPE = TaskTypes.SIGNING
 
+    @override
     def execute(self) -> bool:
         """
         Execute task in a transaction.

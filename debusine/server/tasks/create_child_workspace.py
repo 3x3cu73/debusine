@@ -14,6 +14,7 @@ See docs/reference/devel-blueprints/experiment-workspaces.rst
 """
 
 import datetime as dt
+from typing import override
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
@@ -41,6 +42,7 @@ class CreateChildWorkspace(
         """Build the name of the child workspace."""
         return f"{self.data.prefix}-{self.data.suffix}"
 
+    @override
     def _execute(self) -> bool:
         """Execute the task."""
         assert self.work_request is not None
@@ -118,6 +120,7 @@ class CreateChildWorkspace(
 
         return True
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"create child workspace {self.get_child_workspace_name()!r}"

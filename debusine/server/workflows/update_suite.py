@@ -11,6 +11,7 @@
 
 import datetime as dt
 from functools import cached_property
+from typing import override
 
 from django.db import connection
 from django.db.models import Q
@@ -67,6 +68,7 @@ class UpdateSuiteWorkflow(
         )
         return suite
 
+    @override
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100
@@ -78,6 +80,7 @@ class UpdateSuiteWorkflow(
         """
         return BaseDynamicTaskData(subject=self.suite_collection.name)
 
+    @override
     def populate(self) -> None:
         """Create child work requests."""
         # TODO: It would be useful to be able to run this workflow for a

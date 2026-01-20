@@ -13,7 +13,7 @@ import shutil
 from collections import defaultdict
 from itertools import zip_longest
 from pathlib import Path
-from typing import Any, assert_never
+from typing import Any, assert_never, override
 
 from django.conf import settings
 
@@ -38,6 +38,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
     TASK_VERSION = 1
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -51,6 +52,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         self._permission_checks: dict[int, AssetPermissionCheckResponse] = {}
         self._results: dict[int, list[SigningResult]] = defaultdict(list)
 
+    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -62,6 +64,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         return metadata
 
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -78,6 +81,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         return True
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SignDynamicData:
@@ -91,12 +95,14 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             ],
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
             return []
         return self.dynamic_data.unsigned_ids
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Fetch artifacts and database objects needed by the task."""
         assert self.debusine is not None
@@ -155,6 +161,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         return True
 
+    @override
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
     ) -> bool:
@@ -162,12 +169,14 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         # Nothing to do here; fetch_input does it all.
         return True
 
+    @override
     def prepare_to_run(
         self, download_directory: Path, execute_directory: Path
     ) -> None:
         """Copy downloaded files into the execution directory."""
         shutil.copytree(download_directory, execute_directory / "input")
 
+    @override
     def run(self, execute_directory: Path) -> bool:
         """Sign all the requested files."""
         assert self.work_request_id is not None
@@ -238,6 +247,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         return signed_any and not failed
 
+    @override
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
@@ -274,6 +284,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 RelationType.RELATES_TO,
             )
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"sign data for {self.data.purpose}"

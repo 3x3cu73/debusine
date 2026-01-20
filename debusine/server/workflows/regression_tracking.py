@@ -12,7 +12,7 @@
 import datetime as dt
 from abc import ABCMeta
 from functools import cached_property
-from typing import TypeAlias, TypeVar
+from typing import TypeAlias, TypeVar, override
 
 from django.db.models import Max, Window
 from django.db.models.fields.json import KT
@@ -77,6 +77,7 @@ class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
+    @override
     def validate_input(self) -> None:
         """Thorough validation of input data."""
         # Validate that we can look up self.data.qa_suite and

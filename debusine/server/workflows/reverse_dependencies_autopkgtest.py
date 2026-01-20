@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cached_property, partial
 from itertools import chain
-from typing import Any, Self
+from typing import Any, Self, override
 
 from debian.deb822 import PkgRelation
 from django.contrib.postgres.expressions import ArraySubquery
@@ -170,6 +170,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
     TASK_NAME = "reverse_dependencies_autopkgtest"
 
+    @override
     def post_init(self) -> None:
         """Initialize."""
         if self.data.backend == BackendType.AUTO:
@@ -440,11 +441,13 @@ class ReverseDependenciesAutopkgtestWorkflow(
         # results in the internal collection.
         self.orchestrate_child(wr)
 
+    @override
     def populate(self) -> None:
         """Create autopkgtest sub-workflows for all reverse-dependencies."""
         for source, binaries in self.get_reverse_dependencies():
             self._populate_single(source, binaries)
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> ReverseDependenciesAutopkgtestWorkflowDynamicData:
@@ -492,6 +495,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             qa_suite_id=qa_suite_id,
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         return [

@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path, PurePath
-from typing import Any
+from typing import Any, override
 
 from debusine.artifacts import SigningInputArtifact
 from debusine.artifacts.models import (
@@ -52,6 +52,7 @@ class ExtractForSigning(
 
     TASK_VERSION = 1
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -73,10 +74,12 @@ class ExtractForSigning(
             dict[str, SigningInputArtifact] | None
         ) = None
 
+    @override
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
         raise NotImplementedError()
 
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -85,6 +88,7 @@ class ExtractForSigning(
         executor_available_key = f"executor:{self.backend}:available"
         return bool(worker_metadata.get(executor_available_key, False))
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> ExtractForSigningDynamicData:
@@ -163,6 +167,7 @@ class ExtractForSigning(
             f"({architectures_str})",
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -173,6 +178,7 @@ class ExtractForSigning(
             *self.dynamic_data.input_binary_artifacts_ids,
         ]
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         assert self.dynamic_data is not None
@@ -224,6 +230,7 @@ class ExtractForSigning(
 
         return True
 
+    @override
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
     ) -> bool:
@@ -353,6 +360,7 @@ class ExtractForSigning(
             binary_package_name=package,
         )
 
+    @override
     def run(self, execute_directory: Path) -> bool:
         """Do the main extraction work."""
         assert self.executor_instance is not None
@@ -371,6 +379,7 @@ class ExtractForSigning(
 
         return True
 
+    @override
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
@@ -399,6 +408,7 @@ class ExtractForSigning(
                         RelationType.RELATES_TO,
                     )
 
+    @override
     def cleanup(self) -> None:
         """Clean up after running the task."""
         if self._local_execute_directory is not None:

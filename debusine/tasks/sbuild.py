@@ -17,7 +17,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic
 import email.utils
 import os
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, cast, override
 
 import pydantic
 import yaml
@@ -64,6 +64,7 @@ class Sbuild(
 
     TASK_VERSION = 1
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -78,6 +79,7 @@ class Sbuild(
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
@@ -165,6 +167,7 @@ class Sbuild(
             case _:
                 return self.data.build_architecture
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of input artifact IDs used by this task.
@@ -181,6 +184,7 @@ class Sbuild(
         result.extend(self.dynamic_data.input_extra_binary_artifacts_ids)
         return result
 
+    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -191,6 +195,7 @@ class Sbuild(
 
         return metadata
 
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check the specified worker can run the requested task."""
         if not super().can_run_on(worker_metadata):
@@ -209,6 +214,7 @@ class Sbuild(
 
         return True
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the source artifact."""
         if not self.debusine:
@@ -278,6 +284,7 @@ class Sbuild(
 
         return cast(str, self.executor.system_image.data["codename"])
 
+    @override
     def _cmdline(self) -> list[str]:
         """
         Build the sbuild command line.
@@ -409,6 +416,7 @@ class Sbuild(
             if profile in ("nocheck", "nodoc")
         ]
 
+    @override
     def _cmd_env(self) -> dict[str, str] | None:
         """Set DEB_BUILD_OPTIONS for build profiles."""
         if build_options := self._build_options():
@@ -419,6 +427,7 @@ class Sbuild(
             return env
         return None
 
+    @override
     def task_succeeded(
         self,
         returncode: int | None,  # noqa: U100
@@ -662,6 +671,7 @@ class Sbuild(
                 RelationType.RELATES_TO,
             )
 
+    @override
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
     ) -> bool:
@@ -679,6 +689,7 @@ class Sbuild(
 
         return True
 
+    @override
     def upload_artifacts(
         self, directory: Path, *, execution_success: bool
     ) -> None:

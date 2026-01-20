@@ -874,15 +874,16 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             script,
         )
 
-    def test_execution_consistency_no_errors(self) -> None:
+    def test_check_directory_for_consistency_errors_none(self) -> None:
         """There are no consistency errors."""
         build_directory = self.create_temporary_directory()
         (build_directory / self.task.CAPTURE_OUTPUT_FILENAME).touch()
         self.assertEqual(
-            self.task.execution_consistency_errors(build_directory), []
+            self.task.check_directory_for_consistency_errors(build_directory),
+            [],
         )
 
-    def test_execution_consistency_errors(self) -> None:
+    def test_check_directory_for_consistency_errors(self) -> None:
         """There is one consistency error: no piuparts.txt."""
         build_directory = self.create_temporary_directory()
 
@@ -890,7 +891,8 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             f"{self.task.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"
         )
         self.assertEqual(
-            self.task.execution_consistency_errors(build_directory), [expected]
+            self.task.check_directory_for_consistency_errors(build_directory),
+            [expected],
         )
 
     def test_upload_artifacts(self) -> None:

@@ -14,7 +14,7 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
-from typing import Any, Literal, TypeVar, TypedDict, cast
+from typing import Any, Literal, TypeVar, TypedDict, cast, override
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
@@ -93,6 +93,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     work_request: WorkRequest
     workspace: Workspace
 
+    @override
     def __init__(
         self,
         *,
@@ -586,6 +587,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """Return the list of input artifacts used by this workflow."""
         return []
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of artifact ids used by this workflow.
@@ -599,6 +601,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             for artifact_id in input_artifact.resolved_ids()
         ]
 
+    @override
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()

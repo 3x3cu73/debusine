@@ -10,6 +10,7 @@
 """Package upload workflow."""
 
 from functools import cached_property
+from typing import override
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
@@ -55,6 +56,7 @@ class PackageUploadWorkflow(
     TASK_NAME = "package_upload"
     _artifacts_pending_upload: list[tuple[LookupSingle, bool]]
 
+    @override
     def post_init(self) -> None:
         """Initialize."""
         self._artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
@@ -75,6 +77,7 @@ class PackageUploadWorkflow(
             )
         )
 
+    @override
     def validate_input(self) -> None:
         """Raise WorkflowValidationError if needed."""
         if (
@@ -95,6 +98,7 @@ class PackageUploadWorkflow(
                 f'artifact category is {ArtifactCategory.SOURCE_PACKAGE}'
             )
 
+    @override
     def populate(self) -> None:
         """Create package upload work requests."""
         artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
@@ -139,6 +143,7 @@ class PackageUploadWorkflow(
 
         self._populate_package_uploads()
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> PackageUploadWorkflowDynamicData:
@@ -201,6 +206,7 @@ class PackageUploadWorkflow(
             binary_artifacts_ids=artifact_ids(binaries),
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         artifacts: list[InputArtifact] = []

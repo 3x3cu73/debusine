@@ -9,6 +9,8 @@
 
 """qa workflow."""
 
+from typing import override
+
 from django.db.models import Q, QuerySet
 
 from debusine.artifacts import SourcePackage
@@ -57,6 +59,7 @@ class QAWorkflow(
 
     TASK_NAME = "qa"
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> QAWorkflowDynamicData:
@@ -113,6 +116,7 @@ class QAWorkflow(
             package_build_logs_ids=build_logs_artifacts_ids,
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return the list of input artifacts."""
         artifacts: list[InputArtifact] = [
@@ -164,6 +168,7 @@ class QAWorkflow(
 
         return artifacts
 
+    @override
     def populate(self) -> None:
         """Create work requests."""
         if (data_archs := self.data.architectures) is not None:

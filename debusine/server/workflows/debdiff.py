@@ -10,7 +10,7 @@
 """debdiff workflow."""
 from collections import defaultdict
 from collections.abc import Sequence
-from typing import NewType
+from typing import NewType, override
 
 from debian.debian_support import Version
 
@@ -65,6 +65,7 @@ class DebDiffWorkflow(
 
     TASK_NAME = "debdiff"
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> DebDiffWorkflowDynamicData:
@@ -145,6 +146,7 @@ class DebDiffWorkflow(
             original_id=original_source_package_id,
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         return [
@@ -177,6 +179,7 @@ class DebDiffWorkflow(
             ),
         ]
 
+    @override
     def populate(self) -> None:
         """Create work requests."""
         new_source_data = workflow_utils.source_package_data(self)

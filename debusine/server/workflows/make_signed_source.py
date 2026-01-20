@@ -10,6 +10,7 @@
 """Make signed source workflow."""
 
 from functools import cached_property
+from typing import override
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.assets import KeyPurpose
@@ -51,6 +52,7 @@ class MakeSignedSourceWorkflow(
 
     TASK_NAME = "make_signed_source"
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> MakeSignedSourceWorkflowDynamicData:
@@ -98,6 +100,7 @@ class MakeSignedSourceWorkflow(
             signing_template_artifacts_ids=artifact_ids(signing_templates),
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         return [
@@ -136,6 +139,7 @@ class MakeSignedSourceWorkflow(
             .intersection(self.data.architectures)
         )
 
+    @override
     def populate(self) -> None:
         """Create work requests and sub-workflows."""
         workflow_root = self.work_request.workflow_root

@@ -12,7 +12,7 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, cast, override
 
 import pydantic
 
@@ -61,6 +61,7 @@ class Autopkgtest(
     ARTIFACT_DIR = "artifact-dir"
     SUMMARY_FILE = "artifact-dir/summary"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -77,6 +78,7 @@ class Autopkgtest(
         self._parsed: ParsedSummaryFile | None = None
         self._autopkgtest_targets: list[Path] = []
 
+    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -87,6 +89,7 @@ class Autopkgtest(
 
         return metadata
 
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -99,6 +102,7 @@ class Autopkgtest(
             and worker_metadata.get(available_key, False)
         )
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> AutopkgtestDynamicData:
@@ -184,6 +188,7 @@ class Autopkgtest(
             configuration_context=environment.data.codename,
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -195,6 +200,7 @@ class Autopkgtest(
             *self.dynamic_data.input_context_artifacts_ids,
         ]
 
+    @override
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
     ) -> list[str]:
@@ -272,6 +278,7 @@ class Autopkgtest(
             )
         return cast(str, self.executor.system_image.data["codename"])
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         assert self.dynamic_data
@@ -300,6 +307,7 @@ class Autopkgtest(
 
         return True
 
+    @override
     def _cmdline(self) -> list[str]:
         """
         Return autopkgtest command line (idempotent).
@@ -376,6 +384,7 @@ class Autopkgtest(
             args.append(f"--copy={path}:/etc/apt/keyrings/{path.name}")
         return args
 
+    @override
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
     ) -> bool:
@@ -407,6 +416,7 @@ class Autopkgtest(
 
         return True
 
+    @override
     def task_succeeded(
         self, returncode: int | None, execute_directory: Path  # noqa: U100
     ) -> bool:
@@ -444,6 +454,7 @@ class Autopkgtest(
         # 8 no tests in this package, or all non-superficial tests were skipped
         return returncode in {0, 2, 8}
 
+    @override
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:

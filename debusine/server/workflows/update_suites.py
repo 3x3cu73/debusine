@@ -10,6 +10,7 @@
 """Workflow to coordinate metadata updates for all archives in a workspace."""
 
 import logging
+from typing import override
 
 from django.db.models import Exists, F, Max, Q, QuerySet
 from django.db.models.sql.constants import LOUTER
@@ -50,6 +51,7 @@ class UpdateSuitesWorkflow(
 
     TASK_NAME = "update_suites"
 
+    @override
     def validate_input(self) -> None:
         """Thorough validation of input data."""
         # Only a workspace owner may run this workflow, since that implies
@@ -193,6 +195,7 @@ class UpdateSuitesWorkflow(
         ):
             self.orchestrate_child(update_suite)
 
+    @override
     def populate(self) -> None:
         """Create child work requests for all stale suites."""
         try:
