@@ -110,7 +110,6 @@ pre.file-contents a {
 pre.file-contents a:hover {
     background-color: #ffc;
     color: #000;
-    white-space: pre-wrap;
 }
 
 pre.file-contents i {

@@ -587,7 +587,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                     context,
                     {
                         "file_in_artifact": file,
-                        "file_lineno_width": 1,
+                        "file_lineno_width": 2,
                         "file_ui": FileUI.from_file_in_artifact(file),
                         "file_contents_div_id": "file-contents",
                     },
