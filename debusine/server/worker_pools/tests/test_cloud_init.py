@@ -138,11 +138,16 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertEqual("worker", config.hostname)
         self.assertIn("debusine-worker", config.packages)
         self.assertIn("incus", config.packages)
-        apt_pin_file = self.get_file_by_path(
-            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        backports_pin_file = self.get_file_by_path(
+            config.write_files, "/etc/apt/preferences.d/90-debusine-backports"
         )
-        self.assertIn("src:debusine", apt_pin_file.content)
-        self.assertIn("a=stable-backports", apt_pin_file.content)
+        self.assertIn("src:debusine", backports_pin_file.content)
+        self.assertIn("a=stable-backports", backports_pin_file.content)
+        self.assertIn("a=stable\n", backports_pin_file.content)
+        self.assertFileNotCreated(
+            config.write_files,
+            "/etc/apt/preferences.d/90-debusine-ignore-debian",
+        )
         token_file = self.get_file_by_path(
             config.write_files, "/etc/debusine/worker/activation-token"
         )
@@ -159,8 +164,13 @@ class TestWorkerBootstrapCloudInit(TestCase):
             "worker", token, DebusineInstallSource.DAILY_BUILDS, None
         )
         self.assertFileNotCreated(
-            config.write_files, "/etc/apt/preferences.d/90-debusine"
+            config.write_files, "/etc/apt/preferences.d/90-debusine-backports"
         )
+        ignore_debian_pin_file = self.get_file_by_path(
+            config.write_files,
+            "/etc/apt/preferences.d/90-debusine-ignore-debian",
+        )
+        self.assertIn("release o=Debian", ignore_debian_pin_file.content)
         self.get_file_by_path(
             config.write_files, "/etc/apt/sources.list.d/debusine.sources"
         )
@@ -198,7 +208,11 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
         self.assertIsNone(config.apt)
         self.assertFileNotCreated(
-            config.write_files, "/etc/apt/preferences.d/90-debusine"
+            config.write_files, "/etc/apt/preferences.d/90-debusine-backports"
+        )
+        self.assertFileNotCreated(
+            config.write_files,
+            "/etc/apt/preferences.d/90-debusine-ignore-debian",
         )
 
     def test_worker_bootstrap_trixie_bpo(self) -> None:
@@ -211,7 +225,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
         self.assertIsNone(config.apt)
         self.get_file_by_path(
-            config.write_files, "/etc/apt/preferences.d/90-debusine"
+            config.write_files, "/etc/apt/preferences.d/90-debusine-backports"
         )
 
     def test_worker_bootstrap_cloud_init_without_key(self) -> None:

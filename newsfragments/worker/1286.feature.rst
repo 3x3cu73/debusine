@@ -1,0 +1,1 @@
+Cloud Workers: Pin debusine sources so that an older version wouldn't accidentally be installed from ``stable`` (or similar), due to network/repository issues.

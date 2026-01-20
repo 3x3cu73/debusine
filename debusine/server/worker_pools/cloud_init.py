@@ -234,26 +234,44 @@ def worker_bootstrap_cloud_init(
 
     if backports_packages:
         if debian_release:
-            pin_release = f"n={debian_release}-backports"
+            pin_release = f"n={debian_release}"
         else:
-            pin_release = "a=stable-backports"
-        config.write_files.append(
+            pin_release = "a=stable"
+        config.write_files += [
             WriteFile(
-                path="/etc/apt/preferences.d/90-debusine",
+                path="/etc/apt/preferences.d/90-debusine-backports",
                 content=dedent(
                     f"""\
                     Package: {" ".join(backports_packages)}
-                    Pin: release {pin_release}
+                    Pin: release {pin_release}-backports
                     Pin-Priority: 900
+
+                    Package: {" ".join(backports_packages)}
+                    Pin: release {pin_release}
+                    Pin-Priority: -1
                     """
                 ),
-            )
-        )
+            ),
+        ]
     if debusine_install_source == DebusineInstallSource.DAILY_BUILDS:
-        config.write_files.append(
+        config.write_files += [
             WriteFile(
                 path="/etc/apt/sources.list.d/debusine.sources",
                 content=DAILY_BUILD_SOURCE,
             ),
-        )
+            WriteFile(
+                path="/etc/apt/preferences.d/90-debusine-ignore-debian",
+                content=dedent(
+                    """\
+                    Package: src:debusine
+                    Pin: release o=Debian Backports
+                    Pin-Priority: -1
+
+                    Package: src:debusine
+                    Pin: release o=Debian
+                    Pin-Priority: -1
+                    """
+                ),
+            ),
+        ]
     return config
