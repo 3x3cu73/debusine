@@ -387,7 +387,7 @@ class LogFileWidget(FileWidget):
 
         context["sections"] = self._render(file_contents_list, self.suffix())
         context["suffix"] = self.suffix()
-        context["file_lineno_width"] = len(str(len(file_contents_list)))
+        context["file_lineno_width"] = max(len(str(len(file_contents_list))), 2)
 
         return context
 
@@ -445,7 +445,9 @@ class TextFileWidget(FileWidget):
                 formatted = pygments.highlight(stream.read(), lexer, formatter)
 
             context["file_content"] = SafeString(formatted)
-            context["file_lineno_width"] = len(str(formatter.linenumber_count))
+            context["file_lineno_width"] = max(
+                len(str(formatter.linenumber_count)), 2
+            )
 
         return context
 
