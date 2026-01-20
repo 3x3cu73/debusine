@@ -10,7 +10,7 @@
 """debian_pipeline workflow."""
 
 from functools import partial
-from typing import assert_never
+from typing import assert_never, override
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
@@ -60,6 +60,7 @@ class DebianPipelineWorkflow(
 
     TASK_NAME = "debian_pipeline"
 
+    @override
     def validate_input(self) -> None:
         """Thorough validation of input data."""
         if self.data.qa_suite is not None:
@@ -74,6 +75,7 @@ class DebianPipelineWorkflow(
             except LookupError as e:
                 raise WorkflowValidationError(str(e)) from e
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> DebianPipelineWorkflowDynamicData:
@@ -92,6 +94,7 @@ class DebianPipelineWorkflow(
             input_source_artifact_id=source_artifact.id,
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return workflow input artifacts (the source package)."""
         return [
@@ -141,6 +144,7 @@ class DebianPipelineWorkflow(
             )
         return extra_repositories
 
+    @override
     def populate(self) -> None:  # noqa: C901
         """Create work requests."""
         assert self.dynamic_data is not None

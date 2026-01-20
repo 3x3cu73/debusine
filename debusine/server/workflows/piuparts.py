@@ -9,7 +9,7 @@
 
 """Piuparts workflow."""
 
-from typing import Any
+from typing import Any, override
 
 from django.utils import timezone
 
@@ -61,6 +61,7 @@ class PiupartsWorkflow(
     # Workflow name (used by create-workflow-template)
     TASK_NAME = "piuparts"
 
+    @override
     def post_init(self) -> None:
         """Initialize."""
         if self.data.backend == BackendType.AUTO:
@@ -215,6 +216,7 @@ class PiupartsWorkflow(
             regression_analysis.add_dependency(wr)
             self.orchestrate_child(regression_analysis)
 
+    @override
     def populate(self) -> None:
         """Create a Piuparts task for each concrete architecture."""
         # piuparts will be run on the intersection of the provided
@@ -312,6 +314,7 @@ class PiupartsWorkflow(
         self.work_request.save()
         return True
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> PiupartsWorkflowDynamicData:
@@ -350,6 +353,7 @@ class PiupartsWorkflow(
             binary_artifacts_ids=artifact_ids(binaries),
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return the list of input artifacts."""
         return [

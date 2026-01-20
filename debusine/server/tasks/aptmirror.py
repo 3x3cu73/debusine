@@ -20,7 +20,7 @@ from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, override
 
 from debian.deb822 import Deb822, Packages, Sources
 from django.db import transaction
@@ -769,6 +769,7 @@ class APTMirror(
             for remove in plan.remove:
                 self.collection_manager.remove_item(remove)
 
+    @override
     def _execute(self) -> bool:
         """Execute the task."""
         with advisory_lock(
@@ -803,6 +804,7 @@ class APTMirror(
                 self.update_indexes(self.plan_indexes(temp_path))
             return True
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"mirror {self.data.collection} from {self.data.url}"

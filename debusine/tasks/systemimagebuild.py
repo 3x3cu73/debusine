@@ -9,6 +9,7 @@
 
 """Ontology definition of SystemImageBuild."""
 import abc
+from typing import override
 
 from debusine.tasks import DefaultDynamicData, RunCommandTask
 from debusine.tasks.models import BaseDynamicTaskData, SystemImageBuildData
@@ -24,6 +25,7 @@ class SystemImageBuild(
 
     TASK_VERSION = 1
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:

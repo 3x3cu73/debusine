@@ -11,7 +11,7 @@
 
 import copy
 from dataclasses import dataclass
-from typing import Any, Literal, assert_never
+from typing import Any, Literal, assert_never, override
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -189,6 +189,7 @@ class UpdateEnvironmentsWorkflow(
                 ),
             )
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
@@ -207,6 +208,7 @@ class UpdateEnvironmentsWorkflow(
             subject=self.data.vendor, parameter_summary=summary
         )
 
+    @override
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""
         assert self.work_request is not None

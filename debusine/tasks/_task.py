@@ -51,6 +51,7 @@ from typing import (
     Union,
     assert_never,
     overload,
+    override,
 )
 
 if TYPE_CHECKING:
@@ -100,6 +101,7 @@ from debusine.utils import extract_generic_type_arguments
 class TaskConfigError(Exception):
     """Exception raised when there is an issue with a task configuration."""
 
+    @override
     def __init__(
         self, message: str | None, original_exception: Exception | None = None
     ):
@@ -839,6 +841,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         """Clean up after running the task."""
         # Do nothing by default.
 
+    @override
     def _execute(self) -> bool:  # noqa: C901
         """
         Fetch the required input, execute the command and upload artifacts.
@@ -1290,6 +1293,7 @@ class RunCommandTask(
     CMD_LOG_SEPARATOR = "--------------------"
     CMD_LOG_FILENAME = "cmd-output.log"
 
+    @override
     def run(self, execute_directory: Path) -> bool:
         """
         Run a single command via the executor.
@@ -1707,12 +1711,14 @@ class ExtraRepositoryMixin(
 class DefaultDynamicData(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
     """Base class for tasks that do not add to dynamic task data."""
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of source artifact IDs used by this task."""
         return []

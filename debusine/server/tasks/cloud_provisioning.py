@@ -13,6 +13,8 @@ Task to orchestrate provisioning of cloud workers.
 See docs/reference/devel-blueprints/dynamic-compute.rst
 """
 
+from typing import override
+
 from debusine.server.provisioning import provision
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import DefaultDynamicData
@@ -28,6 +30,7 @@ class CloudProvisioning(
     TASK_VERSION = 1
     TASK_NAME = "cloud_provisioning"
 
+    @override
     def _execute(self) -> bool:
         """Execute the task."""
         assert self.work_request is not None
@@ -36,6 +39,7 @@ class CloudProvisioning(
 
         return True
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return "provisioning of cloud instances"

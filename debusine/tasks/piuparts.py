@@ -23,7 +23,7 @@ from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, override
 
 from debian.debian_support import Version
 
@@ -63,6 +63,7 @@ class Piuparts(
 
     CAPTURE_OUTPUT_FILENAME = "piuparts.txt"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -84,6 +85,7 @@ class Piuparts(
         self._base_tar_data: DebianSystemTarball | None = None
         self._scripts_dir: Path | None = None
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> PiupartsDynamicData:
@@ -167,6 +169,7 @@ class Piuparts(
             configuration_context=configuration_context,
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -177,6 +180,7 @@ class Piuparts(
             *self.dynamic_data.input_binary_artifacts_ids,
         ]
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Populate work directory with user-specified binary artifact(s)."""
         assert self.dynamic_data
@@ -185,6 +189,7 @@ class Piuparts(
             self.fetch_artifact(artifact_id, destination)
         return True
 
+    @override
     def configure_for_execution(self, download_directory: Path) -> bool:
         r"""
         Find the .deb files for piuparts.
@@ -482,6 +487,7 @@ class Piuparts(
                 f.write("echo DONE\n")
             extra_repo_script.chmod(0o755)
 
+    @override
     def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""
         cmdline = ["piuparts"]
@@ -513,11 +519,13 @@ class Piuparts(
 
         return cmdline
 
+    @override
     @staticmethod
     def _cmdline_as_root() -> bool:
         """Piuparts must run as root."""
         return True
 
+    @override
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
     ) -> list[str]:
@@ -529,6 +537,7 @@ class Piuparts(
 
         return []
 
+    @override
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:

@@ -14,6 +14,7 @@ import shutil
 import tempfile
 from ftplib import FTP
 from pathlib import Path
+from typing import override
 
 import tenacity
 from fabric import Connection
@@ -40,6 +41,7 @@ class PackageUpload(
 
     TASK_VERSION = 1
 
+    @override
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,
@@ -51,6 +53,7 @@ class PackageUpload(
             ).id,
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -177,6 +180,7 @@ class PackageUpload(
             )
             raise
 
+    @override
     def _execute(self) -> bool:
         """Execute the task."""
         with tempfile.TemporaryDirectory(
@@ -203,6 +207,7 @@ class PackageUpload(
             self.append_to_log_file("package-upload.log", ["Upload succeeded"])
             return True
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"upload to {self._make_target()}"

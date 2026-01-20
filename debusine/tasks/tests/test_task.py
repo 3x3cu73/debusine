@@ -25,7 +25,7 @@ import traceback
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -498,6 +498,7 @@ class BaseTaskTests(TestCase):
                 def _execute(self) -> bool:
                     raise NotImplementedError()
 
+                @override
                 def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
@@ -1471,6 +1472,7 @@ class RunCommandTaskForTesting(
         assert self._popen
         self._popen.wait(timeout=5)
 
+    @override
     def _wait_popen(
         self, popen: subprocess.Popen[Any], timeout: float  # noqa: U100
     ) -> int:
@@ -1500,6 +1502,7 @@ class RunCommandTaskForTesting(
                 # If _wait_popen is called again: no killing again
                 self._wait_popen_sigkill = False
 
+    @override
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
         raise NotImplementedError()

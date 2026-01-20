@@ -14,7 +14,7 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Generic, TypeVar, cast
+from typing import Any, Generic, TypeVar, cast, override
 from urllib.parse import urljoin
 
 import requests
@@ -47,6 +47,7 @@ class SystemBootstrap(
 
     _OS_RELEASE_FILE = "os-release"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -208,6 +209,7 @@ class SystemBootstrap(
 
         return components
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
@@ -239,6 +241,7 @@ class SystemBootstrap(
             configuration_context=architecture,
         )
 
+    @override
     def configure_for_execution(self, download_dir: Path) -> bool:
         """Create file.sources and add it into the log."""
         # Create file.sources (keyrings are downloaded, if needed)

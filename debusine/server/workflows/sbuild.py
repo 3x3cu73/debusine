@@ -10,6 +10,7 @@
 
 import re
 from functools import cached_property
+from typing import override
 
 from debian.debian_support import DpkgArchTable
 
@@ -51,11 +52,13 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
     TASK_NAME = "sbuild"
 
+    @override
     def post_init(self) -> None:
         """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> SbuildWorkflowDynamicData:
@@ -194,6 +197,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             )
         return Artifact.objects.get(id=env_id)
 
+    @override
     def validate_input(self) -> None:
         """Thorough validation of input data."""
         # Validate target_distribution
@@ -213,6 +217,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             # Attempt to get the environment to validate its lookup
             self._get_environment(arch)
 
+    @override
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
         assert self.work_request is not None
@@ -396,6 +401,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                 },
             )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return workflow input artifacts (the source package)."""
         return [

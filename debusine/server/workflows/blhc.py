@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 from operator import itemgetter
-from typing import Any
+from typing import Any, override
 
 from django.utils import timezone
 
@@ -93,6 +93,7 @@ class BlhcWorkflow(
                 f"with 'source_package_name' and 'source_package_version'"
             )
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BlhcWorkflowDynamicData:
@@ -156,6 +157,7 @@ class BlhcWorkflow(
             and latest_result.data["version"] == source_version
         )
 
+    @override
     def populate(self) -> None:
         """Create work requests."""
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
@@ -336,6 +338,7 @@ class BlhcWorkflow(
         self.work_request.save()
         return True
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return the list of input artifacts."""
         artifacts: list[InputArtifact] = []

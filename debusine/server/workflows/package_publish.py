@@ -10,7 +10,7 @@
 """Package publishing workflow."""
 
 import logging
-from typing import Any
+from typing import Any, override
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -335,6 +335,7 @@ class PackagePublishWorkflow(
                     )
                 )
 
+    @override
     def populate(self) -> None:
         """Create work requests."""
         assert self.dynamic_data is not None
@@ -412,6 +413,7 @@ class PackagePublishWorkflow(
         ).mark_pending()
         return True
 
+    @override
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100
@@ -468,6 +470,7 @@ class PackagePublishWorkflow(
             target_suite_id=target_suite_id,
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         artifacts: list[InputArtifact] = []

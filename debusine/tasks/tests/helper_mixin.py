@@ -18,7 +18,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Generic, Protocol, TypeVar, cast, overload
+from typing import Any, Generic, Protocol, TypeVar, cast, overload, override
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -561,6 +561,7 @@ DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 class SampleBaseTask(BaseTask[TD, DTD]):
     """Common test implementation of abstract task methods."""
 
+    @override
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100
@@ -568,6 +569,7 @@ class SampleBaseTask(BaseTask[TD, DTD]):
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         return []
