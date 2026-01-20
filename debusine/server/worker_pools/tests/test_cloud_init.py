@@ -191,52 +191,6 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
         self.assertEqual(config.packages, [])
 
-    def test_worker_bootstrap_bookworm_bpo(self) -> None:
-        token = self.playground.create_bare_token()
-        config = worker_bootstrap_cloud_init(
-            "worker",
-            token,
-            DebusineInstallSource.BACKPORTS,
-            DebianRelease.BOOKWORM,
-        )
-        apt_pin_file = self.get_file_by_path(
-            config.write_files, "/etc/apt/preferences.d/90-debusine"
-        )
-        self.assertIn("src:debusine", apt_pin_file.content)
-        self.assertIn("src:python-django", apt_pin_file.content)
-        self.assertIn("n=bookworm-backports", apt_pin_file.content)
-
-    def test_worker_bootstrap_bookworm_daily(self) -> None:
-        token = self.playground.create_bare_token()
-        config = worker_bootstrap_cloud_init(
-            "worker",
-            token,
-            DebusineInstallSource.DAILY_BUILDS,
-            DebianRelease.BOOKWORM,
-        )
-        self.assertIsNotNone(config.apt)
-        assert config.apt
-        self.assertFalse(config.apt.preserve_sources_list)
-        self.assertEqual(
-            config.apt.sources_list,
-            dedent(
-                """\
-                deb $MIRROR $RELEASE main contrib non-free-firmware
-                deb $MIRROR $RELEASE-backports main contrib non-free-firmware
-                deb $SECURITY $RELEASE-security main contrib non-free-firmware
-                """
-            ),
-        )
-        apt_pin_file = self.get_file_by_path(
-            config.write_files, "/etc/apt/preferences.d/90-debusine"
-        )
-        self.assertNotIn("src:debusine", apt_pin_file.content)
-        self.assertIn("src:python-django", apt_pin_file.content)
-        self.assertIn("n=bookworm-backports", apt_pin_file.content)
-        self.get_file_by_path(
-            config.write_files, "/etc/apt/sources.list.d/debusine.sources"
-        )
-
     def test_worker_bootstrap_trixie(self) -> None:
         token = self.playground.create_bare_token()
         config = worker_bootstrap_cloud_init(
@@ -244,6 +198,19 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
         self.assertIsNone(config.apt)
         self.assertFileNotCreated(
+            config.write_files, "/etc/apt/preferences.d/90-debusine"
+        )
+
+    def test_worker_bootstrap_trixie_bpo(self) -> None:
+        token = self.playground.create_bare_token()
+        config = worker_bootstrap_cloud_init(
+            "worker",
+            token,
+            DebusineInstallSource.BACKPORTS,
+            DebianRelease.TRIXIE,
+        )
+        self.assertIsNone(config.apt)
+        self.get_file_by_path(
             config.write_files, "/etc/apt/preferences.d/90-debusine"
         )
 

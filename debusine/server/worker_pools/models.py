@@ -85,7 +85,6 @@ class DummyWorkerPoolSpecification(
 class DebianRelease(StrEnum):
     """Debian release that the image is based on."""
 
-    BOOKWORM = "bookworm"
     TRIXIE = "trixie"
     FORKY = "forky"
 

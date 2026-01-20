@@ -229,27 +229,6 @@ def worker_bootstrap_cloud_init(
         ],
     )
     backports_packages: list[str] = []
-    if debian_release == DebianRelease.BOOKWORM:
-        backports_packages += [
-            "src:autopkgtest",
-            "src:incus",
-            "src:python-django",
-            # Required by incus backport
-            "src:qemu",
-            # Required by QEMU backport
-            "src:seabios",
-        ]
-        config.apt = AptConfig(
-            preserve_sources_list=False,
-            sources_list=dedent(
-                """\
-                deb $MIRROR $RELEASE main contrib non-free-firmware
-                deb $MIRROR $RELEASE-backports main contrib non-free-firmware
-                deb $SECURITY $RELEASE-security main contrib non-free-firmware
-                """
-            ),
-        )
-
     if debusine_install_source == DebusineInstallSource.BACKPORTS:
         backports_packages.append("src:debusine")
 
