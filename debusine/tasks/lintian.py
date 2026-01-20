@@ -539,7 +539,7 @@ class Lintian(
 
         return True
 
-    def execution_consistency_errors(
+    def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
     ) -> list[str]:
         """Return list of errors."""

@@ -1223,16 +1223,18 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         build_directory = self.create_temporary_directory()
         (build_directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
         self.assertEqual(
-            self.task.execution_consistency_errors(build_directory), []
+            self.task.check_directory_for_consistency_errors(build_directory),
+            [],
         )
 
-    def test_execution_consistency_errors(self) -> None:
+    def test_check_directory_for_consistency_errors(self) -> None:
         """There is one consistency error: no lintian.txt."""
         build_directory = self.create_temporary_directory()
 
         expected = f"{Lintian.CAPTURE_OUTPUT_FILENAME} not in {build_directory}"
         self.assertEqual(
-            self.task.execution_consistency_errors(build_directory), [expected]
+            self.task.check_directory_for_consistency_errors(build_directory),
+            [expected],
         )
 
     def test_upload_artifacts(self) -> None:
