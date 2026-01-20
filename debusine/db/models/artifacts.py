@@ -20,6 +20,7 @@ from django.db import models, transaction
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
 from django.urls import reverse
+from django_cte import CTEQuerySet, With
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory, ArtifactData
@@ -93,11 +94,23 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
 
     def visible_to_current_workspace(self) -> "ArtifactQuerySet[A]":
         """Filter to artifacts that the current workspace inherits from."""
-        # TODO: Replace with a CTE to allow recursive inheritance.
+        visible = With(
+            Workspace.objects.can_display(context.user), name="visible"
+        )
+        chain = With.recursive(
+            context.require_workspace().make_inheritance_chain_cte(visible),
+            name="chain",
+        )
         return self.filter(
-            Q(workspace=context.require_workspace())
-            | Q(workspace__inherited_by=context.require_workspace())
-        ).distinct()
+            workspace__in=(
+                chain.join(
+                    CTEQuerySet(Workspace, using=Workspace.objects._db),
+                    pk=chain.col.chain_parent,
+                )
+                .with_cte(visible)
+                .with_cte(chain)
+            )
+        )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
