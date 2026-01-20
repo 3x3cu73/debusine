@@ -52,7 +52,7 @@
                 <tfoot>
                     <tr>
                         <td colspan="3">
-                            <a href="{% url 'groups:audit-log' group=object.name %}">(view more)</a>
+                            <a href="{{ object.get_absolute_url_audit_log }}">(view more)</a>
                         </td>
                     </tr>
                 </tfoot>

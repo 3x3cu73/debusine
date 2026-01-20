@@ -980,6 +980,9 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
         members = self.assertHasElement(tree, "//table[@id='members']")
         self.assertEqual(len(members.tbody.tr), len(contents))
         for idx, (user, role) in enumerate(contents):
+            gm = GroupMembership.objects.get(
+                group=self.group_queried, user=user
+            )
             tr = members.tbody.tr[idx]
             suffix = " (you)" if user == self.scenario.user else ""
             self.assertTextContentEqual(tr.td[0], user.username + suffix)
@@ -987,26 +990,12 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
             self.assertTextContentEqual(tr.td[2], role)
             if is_admin:
                 self.assertEqual(
-                    tr.td[2].a.get("href"),
-                    reverse(
-                        "groups:update-member",
-                        kwargs={
-                            "group": self.group_queried.name,
-                            "user": user.username,
-                        },
-                    ),
+                    tr.td[2].a.get("href"), gm.get_absolute_url_update()
                 )
 
                 self.assertTextContentEqual(tr.td[3].a, "Remove")
                 self.assertEqual(
-                    tr.td[3].a.get("href"),
-                    reverse(
-                        "groups:remove-member",
-                        kwargs={
-                            "group": self.group_queried.name,
-                            "user": user.username,
-                        },
-                    ),
+                    tr.td[3].a.get("href"), gm.get_absolute_url_remove()
                 )
             else:
                 self.assertEqual(len(tr.td), 3)
@@ -1017,7 +1006,7 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""
-        url = reverse("groups:detail", kwargs={"group": self.group.name})
+        url = self.group.get_absolute_url()
         self.client.force_login(self.scenario.user)
 
         self.assertEnforcesPermission(
@@ -1038,9 +1027,7 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_as_anonymous(self) -> None:
         """Test that the right permissions are enforced."""
-        response = self.client.get(
-            reverse("groups:detail", kwargs={"group": self.group.name})
-        )
+        response = self.client.get(self.group.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_get_as_nonmember(self) -> None:
@@ -1132,6 +1119,18 @@ class GroupDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         self.assertEphemeral(tree, False)
         self.assertFormErrors(tree, True)
+
+    def test_workspace_scoping(self) -> None:
+        ws_group = self.playground.create_group(
+            name=self.group.name,
+            scope=self.group.scope,
+            workspace=self.scenario.workspace,
+            users=[self.scenario.user],
+        )
+        for group in (self.group, ws_group):
+            with self.subTest(group=repr(group)):
+                response = self.assertGetSucceeds(group)
+                self.assertEqual(response.context["group"].pk, group.pk)
 
 
 class GroupDetailViewMemberPaginationTests(ViewTestMixin, TestCase):
@@ -1326,28 +1325,19 @@ class MembershipUpdateViewTests(ViewTestMixin, TestCase):
         cls.other_user = cls.playground.create_user("other")
         cls.playground.add_user(cls.group, cls.other_user)
 
-    def _get(self, user: User) -> TestResponseType:
+    def _get(self, user: User, group: Group | None = None) -> TestResponseType:
         """GET to the view for the given user."""
+        if group is None:
+            group = self.group
         self.client.force_login(self.scenario.user)
-        url = reverse(
-            "groups:update-member",
-            kwargs={
-                "group": self.group.name,
-                "user": user.username,
-            },
-        )
-        return self.client.get(url)
+        gm = GroupMembership.objects.get(group=group, user=user)
+        return self.client.get(gm.get_absolute_url_update())
 
     def _post(self, user: User, data: dict[str, Any]) -> TestResponseType:
         """POST to the view for the given user."""
         self.client.force_login(self.scenario.user)
-        url = reverse(
-            "groups:update-member",
-            kwargs={
-                "group": self.group.name,
-                "user": user.username,
-            },
-        )
+        gm = GroupMembership.objects.get(group=self.group, user=user)
+        url = gm.get_absolute_url_update()
         return self.client.post(url, data=data)
 
     def assertRole(self, user: User, role: Group.Roles) -> None:
@@ -1357,13 +1347,10 @@ class MembershipUpdateViewTests(ViewTestMixin, TestCase):
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""
-        url = reverse(
-            "groups:update-member",
-            kwargs={
-                "group": self.group.name,
-                "user": self.scenario.user.username,
-            },
+        gm = GroupMembership.objects.get(
+            group=self.group, user=self.scenario.user
         )
+        url = gm.get_absolute_url_update()
         self.client.force_login(self.scenario.user)
 
         self.assertEnforcesPermission(
@@ -1455,6 +1442,21 @@ class MembershipUpdateViewTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_workspace_scoping(self) -> None:
+        ws_group = self.playground.create_group(
+            name=self.group.name,
+            scope=self.group.scope,
+            workspace=self.scenario.workspace,
+        )
+        self.playground.add_user(
+            ws_group, self.scenario.user, Group.Roles.ADMIN
+        )
+        for group in (self.group, ws_group):
+            with self.subTest(group=repr(group)):
+                response = self._get(self.scenario.user, group)
+                self.assertResponseHTML(response)
+                self.assertEqual(response.context["object"].group.pk, group.pk)
+
 
 class MembershipDeleteViewTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`MembershipDeleteView`."""
@@ -1484,39 +1486,28 @@ class MembershipDeleteViewTests(ViewTestMixin, TestCase):
             GroupMembership.objects.filter(group=self.group, user=user).exists()
         )
 
-    def _get(self, user: User) -> TestResponseType:
-        """POST to the view for the given user."""
+    def _get(self, user: User, group: Group | None = None) -> TestResponseType:
+        """GET to the view for the given user."""
+        if group is None:
+            group = self.group
         self.client.force_login(self.scenario.user)
-        url = reverse(
-            "groups:remove-member",
-            kwargs={
-                "group": self.group.name,
-                "user": user.username,
-            },
-        )
-        return self.client.get(url)
+        gm = GroupMembership.objects.get(group=group, user=user)
+        return self.client.get(gm.get_absolute_url_remove())
 
-    def _post(self, user: User) -> TestResponseType:
+    def _post(self, user: User, group: Group | None = None) -> TestResponseType:
         """POST to the view for the given user."""
+        if group is None:
+            group = self.group
         self.client.force_login(self.scenario.user)
-        url = reverse(
-            "groups:remove-member",
-            kwargs={
-                "group": self.group.name,
-                "user": user.username,
-            },
-        )
-        return self.client.post(url)
+        gm = GroupMembership.objects.get(group=group, user=user)
+        return self.client.post(gm.get_absolute_url_remove())
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""
-        url = reverse(
-            "groups:remove-member",
-            kwargs={
-                "group": self.group.name,
-                "user": self.scenario.user.username,
-            },
+        gm = GroupMembership.objects.get(
+            group=self.group, user=self.scenario.user
         )
+        url = gm.get_absolute_url_remove()
         self.client.force_login(self.scenario.user)
 
         self.assertEnforcesPermission(
@@ -1574,6 +1565,24 @@ class MembershipDeleteViewTests(ViewTestMixin, TestCase):
         self.assertIsNotMember(self.scenario.user)
         self.assertIsMember(self.other_user)
 
+    def test_workspace_scoping(self) -> None:
+        ws_group = self.playground.create_group(
+            name=self.group.name,
+            scope=self.group.scope,
+            workspace=self.scenario.workspace,
+        )
+        self.playground.add_user(
+            ws_group, self.scenario.user, Group.Roles.ADMIN
+        )
+        for group in (self.group, ws_group):
+            with self.subTest(group=repr(group)):
+                response = self._get(self.scenario.user, group)
+                self.assertResponseHTML(response)
+                self.assertEqual(response.context["object"].group.pk, group.pk)
+
+                response = self._post(self.scenario.user, group)
+                self.assertRedirects(response, group.get_absolute_url())
+
 
 class GroupAuditLogViewTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`GroupAuditLogView`."""
@@ -1603,12 +1612,12 @@ class GroupAuditLogViewTests(ViewTestMixin, TestCase):
                 changes=changes.model_dump(),
             )
 
-    def assertGetSucceeds(self) -> TestResponseType:
+    def assertGetSucceeds(self, group: Group | None = None) -> TestResponseType:
         """GET the page and ensure the request succeeds."""
+        if group is None:
+            group = self.group
         self.client.force_login(self.scenario.user)
-        response = self.client.get(
-            reverse("groups:audit-log", kwargs={"group": self.group.name})
-        )
+        response = self.client.get(group.get_absolute_url_audit_log())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         return response
 
@@ -1626,7 +1635,7 @@ class GroupAuditLogViewTests(ViewTestMixin, TestCase):
 
     def test_permissions(self) -> None:
         """Test that the right permissions are enforced."""
-        url = reverse("groups:audit-log", kwargs={"group": self.group.name})
+        url = self.group.get_absolute_url_audit_log()
         self.client.force_login(self.scenario.user)
 
         self.assertEnforcesPermission(
@@ -1639,9 +1648,7 @@ class GroupAuditLogViewTests(ViewTestMixin, TestCase):
 
     def test_get_as_anonymous(self) -> None:
         """Test that the right permissions are enforced."""
-        response = self.client.get(
-            reverse("groups:audit-log", kwargs={"group": self.group.name})
-        )
+        response = self.client.get(self.group.get_absolute_url_audit_log())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_get_as_nonmember(self) -> None:
@@ -1668,3 +1675,15 @@ class GroupAuditLogViewTests(ViewTestMixin, TestCase):
         tree = self.assertResponseHTML(response)
         rows = self.assertHasRows(tree)
         self.assertEqual(rows, [5, 4, 3, 2, 1, 0])
+
+    def test_workspace_scoping(self) -> None:
+        ws_group = self.playground.create_group(
+            name=self.group.name,
+            scope=self.group.scope,
+            workspace=self.scenario.workspace,
+            users=[self.scenario.user],
+        )
+        for group in (self.group, ws_group):
+            with self.subTest(group=repr(group)):
+                response = self.assertGetSucceeds(group)
+                self.assertEqual(response.context["group"].pk, group.pk)

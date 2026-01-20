@@ -63,6 +63,7 @@ class GroupMembershipTable(Table[GroupMembership]):
 
     template_name = "web/_group_membership-list.html"
     default_order = "role"
+    related_fields = ("user",)
 
 
 class GroupMembershipAdminTable(GroupMembershipTable):

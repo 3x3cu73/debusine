@@ -69,7 +69,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.web.views.ui.auth import GroupUI, UserUI
+    from debusine.web.views.ui.auth import GroupMembershipUI, GroupUI, UserUI
 
     # https://github.com/typeddjango/django-stubs/issues/2112
     AbstractUserMeta = TypedModelMeta
@@ -587,15 +587,38 @@ class Group(models.Model):
         return GroupUI.get(request, self)
 
     def get_absolute_url(self) -> str:
-        """Return an absolute URL to this user."""
+        """Return an absolute URL to this group."""
         # Prevent circular import
         from debusine.server.scopes import urlconf_scope
 
         with urlconf_scope(self.scope.name):
-            return reverse(
-                "groups:detail",
-                kwargs={"group": self.name},
-            )
+            if self.workspace is None:
+                return reverse(
+                    "groups:detail",
+                    kwargs={"group": self.name},
+                )
+            else:
+                return reverse(
+                    "workspaces:groups:detail",
+                    kwargs={"wname": self.workspace.name, "group": self.name},
+                )
+
+    def get_absolute_url_audit_log(self) -> str:
+        """Return an absolute URL to this group's audit log."""
+        # Prevent circular import
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.scope.name):
+            if self.workspace is None:
+                return reverse(
+                    "groups:audit-log",
+                    kwargs={"group": self.name},
+                )
+            else:
+                return reverse(
+                    "workspaces:groups:audit-log",
+                    kwargs={"wname": self.workspace.name, "group": self.name},
+                )
 
     @permission_check("{user} cannot display {resource}")
     def can_display(self, user: PermissionUser) -> bool:
@@ -717,6 +740,60 @@ class GroupMembership(models.Model):
     def __str__(self) -> str:
         """Return a string representation."""
         return f"{self.group}:{self.user}"
+
+    def ui(self, request: "HttpRequest") -> "GroupMembershipUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.auth import GroupMembershipUI
+
+        return GroupMembershipUI.get(request, self)
+
+    def get_absolute_url_update(self) -> str:
+        """Return an absolute URL to manage this memberhsip."""
+        # Prevent circular import
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.group.scope.name):
+            if self.group.workspace is None:
+                return reverse(
+                    "groups:update-member",
+                    kwargs={
+                        "group": self.group.name,
+                        "user": self.user.username,
+                    },
+                )
+            else:
+                return reverse(
+                    "workspaces:groups:update-member",
+                    kwargs={
+                        "wname": self.group.workspace.name,
+                        "group": self.group.name,
+                        "user": self.user.username,
+                    },
+                )
+
+    def get_absolute_url_remove(self) -> str:
+        """Return an absolute URL to remove this memberhsip."""
+        # Prevent circular import
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.group.scope.name):
+            if self.group.workspace is None:
+                return reverse(
+                    "groups:remove-member",
+                    kwargs={
+                        "group": self.group.name,
+                        "user": self.user.username,
+                    },
+                )
+            else:
+                return reverse(
+                    "workspaces:groups:remove-member",
+                    kwargs={
+                        "wname": self.group.workspace.name,
+                        "group": self.group.name,
+                        "user": self.user.username,
+                    },
+                )
 
     class Meta(TypedModelMeta):
         constraints = [

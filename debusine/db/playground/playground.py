@@ -88,6 +88,7 @@ from debusine.db.models import (
 from debusine.db.models.permissions import (
     PermissionUser,
     get_resource_scope,
+    get_resource_workspace,
     resolve_role,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -285,13 +286,19 @@ class Playground(ArtifactPlayground):
     ) -> Group:
         """Create a group with the given role on a resource."""
         if name is None:
-            name = f"{str(resource).replace('/', '-')}-{role}"
+            if isinstance(resource, Workspace):
+                name = role
+            else:
+                name = f"{str(resource).replace('/', '-')}-{role}"
         if users is None:
             users = []
-
         role = resolve_role(resource, role)
-        group_scope = get_resource_scope(resource)
-        group = self.create_group(name, users, scope=group_scope)
+        group = self.create_group(
+            name,
+            users,
+            workspace=get_resource_workspace(resource),
+            scope=get_resource_scope(resource),
+        )
         roles_model = getattr(resource.__class__, "objects").get_roles_model()
         roles_model.objects.filter(group=group).delete()
         group.assign_role(resource, role)

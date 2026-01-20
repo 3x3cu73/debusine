@@ -2,7 +2,8 @@
 <table class="table table-sm table-hover table-striped" id="members">
     {% widget paginator.thead %}
     <tbody>
-        {% for gm in members.page_obj.object_list %}
+        {% for gm in paginator.page_obj.object_list %}
+            {% ui gm.group as group %}
             <tr>
                 <td>
                     {% if gm.user == user %}
@@ -13,16 +14,15 @@
                 </td>
                 <td>{{ gm.user.get_full_name }}</td>
                 <td>
-                    {% if can_manage %}
-                        <a href="{% url 'groups:update-member' group=group.name user=gm.user.username %}"><i class="bi bi-gear-fill"></i> {{ gm.role }}</a>
+                    {% if group.can_manage %}
+                        <a href="{{ gm.get_absolute_url_update }}"><i class="bi bi-gear-fill"></i> {{ gm.role }}</a>
                     {% else %}
                         {{ gm.role }}
                     {% endif %}
                 </td>
-                {% if members.table.columns.actions %}
+                {% if paginator.table.columns.actions %}
                     <td>
-                        <a class="btn btn-sm btn-danger"
-                           href="{% url 'groups:remove-member' group=group.name user=gm.user.username %}">Remove</a>
+                        <a class="btn btn-sm btn-danger" href="{{ gm.get_absolute_url_remove }}">Remove</a>
                     </td>
                 {% endif %}
             </tr>
