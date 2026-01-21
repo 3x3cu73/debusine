@@ -12,7 +12,7 @@
 import datetime as dt
 import enum
 import re
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from typing import (
     Any,
     Generic,
@@ -793,42 +793,30 @@ class Workspace(models.Model):
                 child=self, parent=workspace, order=idx
             )
 
-    def get_collection(
-        self,
-        *,
-        # TODO: allow user to be None to mean take it from context?
-        user: Union["User", "AnonymousUser"],
-        category: str,
-        name: str,
-    ) -> "Collection":
+    def make_inheritance_chain_cte(
+        self, visible: With
+    ) -> Callable[[With], "WorkspaceQuerySet[Workspace]"]:
         """
-        Lookup a collection by category and name.
+        Make a recursive CTE factory to follow a workspace's inheritance chain.
 
-        If the collection is not found in this workspace, it follows the
-        workspace inheritance chain using a depth-first search.
-
-        :param user: user to use for permission checking
-        :param category: collection category
-        :param name: collection name
-        :raises Collection.DoesNotExist: if the collection was not found
+        :param visible: A Common Table Expression with the results of
+          ``Workspace.objects.can_display(user)``, which will be used by
+          this CTE.
+        :return: a function that can be passed as the first argument to
+          ``With.recursive``.  The ``path_order`` field in the ``QuerySet``
+          it returns allows ordering the results as for a depth-first
+          search.
         """
-        from debusine.db.models import Collection
 
-        visible = With(Workspace.objects.can_display(user), name="visible")
-
-        def chain_cte(cte: With) -> QuerySet[Any]:
-            """
-            Follow a workspace's inheritance chain.
-
-            The ``path_order`` field allows ordering the results as for a
-            depth-first search.
-            """
+        def chain_cte(cte: With) -> WorkspaceQuerySet[Workspace]:
             path_order_field: ArrayField[int, int] = ArrayField(
                 IntegerField(), name="path_order"
             )
             path_field: ArrayField[int, int] = ArrayField(
                 BigIntegerField(), name="path"
             )
+            path_field_contains = path_field.get_lookup("contains")
+            assert path_field_contains is not None
             recursive = (
                 visible.join(Workspace, id=visible.col.id)
                 .filter(id=self.id)
@@ -838,8 +826,11 @@ class Workspace(models.Model):
                     path_order=RawSQL(
                         "ARRAY[]::integer[]", (), output_field=path_order_field
                     ),
-                    path=RawSQL(
-                        "ARRAY[db_workspace.id]", (), output_field=path_field
+                    path=Func(
+                        F("id"),
+                        function="ARRAY",
+                        template="%(function)s[%(expressions)s]",
+                        output_field=path_field,
                     ),
                 )
                 .union(
@@ -849,9 +840,14 @@ class Workspace(models.Model):
                     )
                     # Break inheritance loops.
                     .annotate(
-                        is_cycle=RawSQL(
-                            "chain.path @> ARRAY[db_workspacechain.parent_id]",
-                            (),
+                        is_cycle=path_field_contains(
+                            cte.col.path,
+                            Func(
+                                F("parent_id"),
+                                function="ARRAY",
+                                template="%(function)s[%(expressions)s]",
+                                output_field=path_field,
+                            ),
                         )
                     )
                     .filter(is_cycle=False)
@@ -874,10 +870,31 @@ class Workspace(models.Model):
                     all=True,
                 )
             )
-            assert isinstance(recursive, QuerySet)
+            assert isinstance(recursive, WorkspaceQuerySet)
             return recursive
 
-        chain = With.recursive(chain_cte, name="chain")
+        return chain_cte
+
+    def get_collection(
+        self, *, user: PermissionUser, category: str, name: str
+    ) -> "Collection":
+        """
+        Look up a collection by category and name.
+
+        If the collection is not found in this workspace, it follows the
+        workspace inheritance chain using a depth-first search.
+
+        :param user: user to use for permission checking
+        :param category: collection category
+        :param name: collection name
+        :raises Collection.DoesNotExist: if the collection was not found
+        """
+        from debusine.db.models import Collection
+
+        visible = With(Workspace.objects.can_display(user), name="visible")
+        chain = With.recursive(
+            self.make_inheritance_chain_cte(visible), name="chain"
+        )
         collection = (
             chain.join(
                 CTEQuerySet(Collection, using=Collection.objects._db),

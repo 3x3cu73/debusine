@@ -223,6 +223,17 @@ class ArtifactManagerTests(TestCase):
                     [artifact],
                 )
 
+            grandchild_workspace = self.playground.create_workspace(
+                name="grandchild", public=True
+            )
+            grandchild_workspace.set_inheritance([workspace1])
+            with self.subTest(workspace="grandchild"), context.local():
+                grandchild_workspace.set_current()
+                self.assertQuerySetEqual(
+                    Artifact.objects.visible_to_current_workspace(),
+                    [artifact],
+                )
+
             workspace2 = self.playground.create_workspace(
                 name="multiple-children", public=True
             )
