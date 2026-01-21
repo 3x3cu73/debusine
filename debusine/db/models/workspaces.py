@@ -876,12 +876,7 @@ class Workspace(models.Model):
         return chain_cte
 
     def get_collection(
-        self,
-        *,
-        # TODO: allow user to be None to mean take it from context?
-        user: Union["User", "AnonymousUser"],
-        category: str,
-        name: str,
+        self, *, user: PermissionUser, category: str, name: str
     ) -> "Collection":
         """
         Look up a collection by category and name.
