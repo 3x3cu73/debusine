@@ -784,7 +784,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
                 source_artifact_original.id,
                 source_artifact_new.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
 
         response = self.client.get(work_request.get_absolute_url())
@@ -861,14 +861,14 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
             task_data=DebDiffData(
                 input=DebDiffInput(
                     binary_artifacts=[
-                        LookupMultiple.parse_obj(
-                            [
+                        LookupMultiple(
+                            (
                                 binary_artifact_original_1.id,
                                 binary_artifact_original_2.id,
-                            ]
+                            )
                         ),
-                        LookupMultiple.parse_obj(
-                            [binary_artifact_new_1.id, binary_artifact_new_2.id]
+                        LookupMultiple(
+                            (binary_artifact_new_1.id, binary_artifact_new_2.id)
                         ),
                     ]
                 ),
@@ -884,7 +884,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
                 [binary_artifact_original_1.id, binary_artifact_original_2.id],
                 [binary_artifact_new_1.id, binary_artifact_new_2.id],
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
 
         response = self.client.get(work_request.get_absolute_url())
@@ -952,7 +952,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
             environment_id=environment.id,
             subject="hello",
             parameter_summary="hello: 1.0.0-1 → 1.0.0-2",
-        ).dict()
+        ).model_dump()
         work_request.save()
 
         response = self.client.get(work_request.get_absolute_url())
