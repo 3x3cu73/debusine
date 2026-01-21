@@ -815,6 +815,8 @@ class Workspace(models.Model):
             path_field: ArrayField[int, int] = ArrayField(
                 BigIntegerField(), name="path"
             )
+            path_field_contains = path_field.get_lookup("contains")
+            assert path_field_contains is not None
             recursive = (
                 visible.join(Workspace, id=visible.col.id)
                 .filter(id=self.id)
@@ -824,8 +826,11 @@ class Workspace(models.Model):
                     path_order=RawSQL(
                         "ARRAY[]::integer[]", (), output_field=path_order_field
                     ),
-                    path=RawSQL(
-                        "ARRAY[db_workspace.id]", (), output_field=path_field
+                    path=Func(
+                        F("id"),
+                        function="ARRAY",
+                        template="%(function)s[%(expressions)s]",
+                        output_field=path_field,
                     ),
                 )
                 .union(
@@ -835,9 +840,14 @@ class Workspace(models.Model):
                     )
                     # Break inheritance loops.
                     .annotate(
-                        is_cycle=RawSQL(
-                            "chain.path @> ARRAY[db_workspacechain.parent_id]",
-                            (),
+                        is_cycle=path_field_contains(
+                            cte.col.path,
+                            Func(
+                                F("parent_id"),
+                                function="ARRAY",
+                                template="%(function)s[%(expressions)s]",
+                                output_field=path_field,
+                            ),
                         )
                     )
                     .filter(is_cycle=False)
