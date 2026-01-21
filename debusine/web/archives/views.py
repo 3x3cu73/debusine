@@ -123,7 +123,7 @@ class SigningKeysResponse(HttpResponse):
 class ArchiveView(BaseUIView, ABC):
     """A view of something in an archive."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_archives.html"
     archive: Collection
 
     @property

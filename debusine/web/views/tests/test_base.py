@@ -37,7 +37,7 @@ from debusine.web.views.tests.utils import ViewTestMixin
 class TemplateBaseUIView(BaseUIView, TemplateView):
     """BaseUIView and TemplateView to test base template rendering."""
 
-    template_name = "web/_base.html"
+    template_name = "web/_base_scoped.html"
 
 
 class TestBaseUI(ViewTestMixin, TestCase):
@@ -130,7 +130,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view = BaseUIView()
         view.request = RequestFactory().get("/")
         ctx = view.get_context_data()
-        self.assertEqual(ctx["base_template"], "web/_base.html")
+        self.assertEqual(ctx["base_template"], "web/_base_scoped.html")
         place = ctx["place"]
         self.assertIsInstance(place, IndexPlace)
         self.assertEqual(place.url, "/")
@@ -147,7 +147,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view = BaseUIView()
         view.request = RequestFactory().get("/")
         ctx = view.get_context_data()
-        self.assertEqual(ctx["base_template"], "web/_base.html")
+        self.assertEqual(ctx["base_template"], "web/_base_scoped.html")
         place = ctx["place"]
         self.assertIsInstance(place, IndexPlace)
         self.assertEqual(place.url, "/")

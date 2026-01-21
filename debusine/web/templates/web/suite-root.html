@@ -1,6 +1,5 @@
 {% extends base_template %}
 {% load debusine %}
-{% block navbar %}{% endblock %}
 {% block content %}
     <div id="suite-summary">
         <p>{{ suite.name }}: {{ suite.description|default_if_none:"" }}</p>
@@ -30,9 +29,4 @@
         <p>APT source:</p>
         <pre><code>{{ suite.as_deb822_source }}</code></pre>
     </div>
-{% endblock %}
-{% block footer %}
-    {% withscope scope %}
-        {% include "web/footer.html" %}
-    {% endwithscope %}
 {% endblock %}

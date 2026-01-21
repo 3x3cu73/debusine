@@ -32,7 +32,7 @@ from debusine.web.views.base import BaseUIView, DetailViewBase
 class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
     """Confirm a waiting client."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/enroll-confirm.html"
     title = "Confirm 'debusine setup'"
     model = ClientEnroll

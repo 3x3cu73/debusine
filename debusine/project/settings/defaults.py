@@ -480,6 +480,9 @@ os.environ.setdefault("PROMETHEUS_DISABLE_CREATED_SERIES", "1")
 # The fully qualified domain name for the Debusine deployment
 DEBUSINE_FQDN: str = socket.getfqdn()
 
+# URL scheme to use to construct Debusine URLs
+DEBUSINE_URL_SCHEME: str = "https"
+
 # The fully qualified domain name for Debian-format archives hosted by this
 # deployment
 DEBUSINE_DEBIAN_ARCHIVE_FQDN: str | list[str] = f"deb.{DEBUSINE_FQDN}"

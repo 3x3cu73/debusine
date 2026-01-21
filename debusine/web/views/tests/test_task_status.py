@@ -181,7 +181,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
                 "arch_status": arch_status,
                 "worker_status": worker_status,
                 "workspace": context.workspace,
-                "base_template": "web/_base_unscoped.html",
+                "base_template": "web/_base_debusine.html",
             }
         )
 

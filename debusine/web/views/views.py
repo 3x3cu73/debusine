@@ -61,7 +61,7 @@ class ScopeWorkspaceTable(Table[Workspace]):
 class HomepageView(BaseUIView, TemplateView):
     """Class for the homepage view."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/homepage.html"
     title = "Main page"
 
@@ -114,7 +114,7 @@ class HomepageView(BaseUIView, TemplateView):
 class ToastView(BaseUIView, TemplateView):
     """Plumbing view to test toasts."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/toasts.html"
     title = "Test showing django messages"
 

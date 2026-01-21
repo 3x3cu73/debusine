@@ -20,7 +20,7 @@ from debusine.web.views.base import BaseUIView
 class TaskStatusView(BaseUIView, TemplateView):
     """View to display task status."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/task_status.html"
     title = "Task queue"
 
