@@ -58,13 +58,13 @@ class FakeSSHServer(ServerInterface):
         )
 
     def get_allowed_auths(
-        self, username: str  # noqa: U100
+        self, username: str  # noqa: ARG002, U100
     ) -> str:  # pragma: no cover
         """Return supported authentication methods."""
         return "publickey"
 
     def check_auth_publickey(
-        self, username: str, key: PKey  # noqa: U100
+        self, username: str, key: PKey  # noqa: ARG002, U100
     ) -> int:
         """Determine if a client key is acceptable for authentication."""
         return AUTH_SUCCESSFUL if key == self.user_key else AUTH_FAILED

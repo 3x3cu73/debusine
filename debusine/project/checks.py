@@ -51,7 +51,7 @@ def _check_directories_owners(
 
 @register()
 def directories_owners_check(
-    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: ARG001, U100
 ) -> list[Error]:
     """Check optional directories, if they exist, have the correct owner."""
     if is_migration_command():
@@ -74,7 +74,7 @@ def directories_owners_check(
 
 @register()
 def secret_key_not_default_in_debug_0(
-    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: ARG001, U100
 ) -> list[Error]:
     """Check SECRET_KEY is not the default if Debug=False (unless testing)."""
     if getattr(settings, "TEST_MODE", False):
@@ -99,7 +99,7 @@ def secret_key_not_default_in_debug_0(
 
 @register()
 def disable_automatic_scheduling_false_in_production(
-    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: ARG001, U100
 ) -> list[Error]:
     """Check DISABLE_AUTOMATIC_SCHEDULING is enabled only in TEST_MODE."""
     if getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False) and not getattr(
@@ -121,7 +121,7 @@ register(partial(all_migrations_applied, "debusine-admin"))
 
 @register()
 def local_file_store_directories_writable(
-    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: ARG001, U100
 ) -> list[Error]:
     """
     Check that each local file store base_directory exist.

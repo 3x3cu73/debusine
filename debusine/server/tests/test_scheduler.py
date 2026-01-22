@@ -930,7 +930,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
 
     @mock.patch("debusine.server.scheduler.run_server_task.apply_async")
     def test_schedule_for_worker_concurrency(
-        self, mock_apply_async: mock.MagicMock  # noqa: U100
+        self, mock_apply_async: mock.MagicMock  # noqa: ARG002, U100
     ) -> None:
         """Consider a Worker's concurrency when assigning a WorkRequest."""
         worker = Worker.objects.get_or_create_celery()

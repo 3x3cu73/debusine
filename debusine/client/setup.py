@@ -322,18 +322,18 @@ class ServerConfigEditor(DataEntry):
             "(make) [bold]d[/]efault, [bold]s[/]ave, [bold]q[/]uit:"
         )
 
-    def do_default(self, arg: str) -> None:  # noqa: U100
+    def do_default(self, arg: str) -> None:  # noqa: ARG002, U100
         """Set as default server."""
         self.config.set_default()
 
-    def do_scope(self, arg: str) -> None:  # noqa: U100
+    def do_scope(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the scope."""
         server = self.config.server
         self.config.set_scope(
             self.input_line("Enter scope", initial=server.scope, required=True)
         )
 
-    def do_url(self, arg: str) -> None:  # noqa: U100
+    def do_url(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the API URL."""
         server = self.config.server
         self.config.set_api_url(
@@ -342,7 +342,7 @@ class ServerConfigEditor(DataEntry):
             )
         )
 
-    def do_token(self, arg: str) -> None:  # noqa: U100
+    def do_token(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the token."""
         server = self.config.server
         self.config.set_api_token(
@@ -352,7 +352,7 @@ class ServerConfigEditor(DataEntry):
             or None
         )
 
-    def do_workspace(self, arg: str) -> None:  # noqa: U100
+    def do_workspace(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the default workspace."""
         server = self.config.server
         self.config.set_default_workspace(
@@ -370,7 +370,7 @@ class ServerConfigEditor(DataEntry):
         )
         return super().do_quit(arg)
 
-    def do_save(self, arg: str) -> bool:  # noqa: U100
+    def do_save(self, arg: str) -> bool:  # noqa: ARG002, U100
         """Save the new configuration."""
         if not self.config.server.api_token:
             while True:
@@ -439,7 +439,7 @@ class ServerSelector(DataEntry):
             f"{numbers}[bold]n[/]ew, [bold]q[/]uit:", highlight=False
         )
 
-    def do_new(self, arg: str) -> bool:  # noqa: U100
+    def do_new(self, arg: str) -> bool:  # noqa: ARG002, U100
         """Create a new entry."""
         entry = self.input_line("New server name or URL")
         if not entry:

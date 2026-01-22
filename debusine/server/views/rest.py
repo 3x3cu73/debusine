@@ -60,7 +60,7 @@ class IsTokenAuthenticated(BasePermission):
     """Allow access to requests with a valid token."""
 
     def has_permission(
-        self, request: Request, view: "APIView"  # noqa: U100
+        self, request: Request, view: "APIView"  # noqa: ARG002, U100
     ) -> bool:
         """Return True if the request is authenticated with a Token."""
         from debusine.db.models import Token
@@ -72,7 +72,7 @@ class IsTokenUserAuthenticated(IsTokenAuthenticated):
     """Allow access if the request has an enabled Token with associated user."""
 
     def has_permission(
-        self, request: Request, view: "APIView"  # noqa: U100
+        self, request: Request, view: "APIView"  # noqa: ARG002, U100
     ) -> bool:
         """Return True if valid token has a User assigned."""
         from debusine.db.models import Token
@@ -108,7 +108,7 @@ class IsGet(BasePermission):
     """Allow access if the request's method is GET."""
 
     def has_permission(
-        self, request: Request, view: "APIView"  # noqa: U100
+        self, request: Request, view: "APIView"  # noqa: ARG002, U100
     ) -> bool:
         """Return True if request.method == "GET"."""
         return request.method == "GET"

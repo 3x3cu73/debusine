@@ -65,7 +65,9 @@ class MemoryFileBackendEntry(
             temp_file.flush()
             yield Path(temp_file.name)
 
-    def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
+    def get_url(
+        self, content_type: str | None = None  # noqa: ARG002, U100
+    ) -> None:
         """Return None: no remote URLs for in-memory files."""
         return None
 

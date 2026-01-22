@@ -123,8 +123,8 @@ class JsonDataUniqueConstraint(BaseConstraint):
 
     def remove_sql(
         self,
-        model: type[Model] | None,  # noqa: U100
-        schema_editor: BaseDatabaseSchemaEditor | None,  # noqa: U100
+        model: type[Model] | None,  # noqa: ARG002, U100
+        schema_editor: BaseDatabaseSchemaEditor | None,  # noqa: ARG002, U100
     ) -> str:
         """Remove the index."""
         sql = "DROP INDEX %(name)s"

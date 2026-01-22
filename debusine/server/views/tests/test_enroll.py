@@ -262,7 +262,9 @@ class EnrollViewTests(TestCase):
             def __init__(self) -> None:
                 self.future: asyncio.Future[None] = asyncio.Future()
 
-            async def receive(self, channel_name: str) -> Never:  # noqa: U100
+            async def receive(
+                self, channel_name: str  # noqa: ARG002, U100
+            ) -> Never:
                 await self.future
                 raise AssertionError(
                     "the future should have raised CancelledError"

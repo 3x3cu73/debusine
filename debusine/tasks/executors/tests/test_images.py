@@ -182,10 +182,10 @@ class ImageCacheTests(ImageCacheTest):
         """Test that _download_image_artifact does a 2-stage download."""
 
         def download_tarball(
-            artifact_id: int,  # noqa: U100
-            path_in_artifact: str,  # noqa: U100
+            artifact_id: int,  # noqa: ARG001, U100
+            path_in_artifact: str,  # noqa: ARG001, U100
             destination: Path,
-            workspace: str,  # noqa: U100
+            workspace: str,  # noqa: ARG001, U100
         ) -> None:
             destination.write_bytes(b"downloaded!")
 

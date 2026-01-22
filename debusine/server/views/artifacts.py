@@ -82,7 +82,9 @@ class ArtifactView(GenericAPIViewBase[Artifact], BaseAPIView):
                 title=str(exc), status_code=status.HTTP_404_NOT_FOUND
             )
 
-    def get(self, request: Request, artifact_id: int) -> Response:  # noqa: U100
+    def get(
+        self, request: Request, artifact_id: int  # noqa: ARG002, U100
+    ) -> Response:
         """Return information of artifact_id."""
         artifact = self.get_object()
         self.set_current_workspace(artifact.workspace)
@@ -224,7 +226,10 @@ class WorkspaceArtifactView(RetrieveAPIViewBase[Artifact], BaseAPIView):
             )
 
     def get(
-        self, request: Request, workspace: str, artifact_id: int  # noqa: U100
+        self,
+        request: Request,
+        workspace: str,
+        artifact_id: int,  # noqa: ARG002, U100
     ) -> Response:
         """Return information of artifact_id."""
         self.set_current_workspace(workspace)

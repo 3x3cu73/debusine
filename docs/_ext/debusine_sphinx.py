@@ -148,7 +148,7 @@ class DebusineDomain(Domain):
 
     def resolve_xref(
         self,
-        env: BuildEnvironment,  # noqa: U100
+        env: BuildEnvironment,  # noqa: ARG002, U100
         fromdocname: str,
         builder: Builder,
         typ: str,

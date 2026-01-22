@@ -43,7 +43,9 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         """Yield the path to a possibly-temporary local copy of the file."""
         raise NotImplementedError()
 
-    def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
+    def get_url(
+        self, content_type: str | None = None  # noqa: ARG002, U100
+    ) -> None:
         """Return URL of entry."""
         return None
 
@@ -51,7 +53,7 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         """Record the addition."""
         self.backend.add_file_calls.append(local_path.read_bytes())
 
-    def same_contents(self, local_path: Path) -> bool:  # noqa: U100
+    def same_contents(self, local_path: Path) -> bool:  # noqa: ARG002, U100
         """Check whether this entry has the same contents as `local_path`."""
         return True
 

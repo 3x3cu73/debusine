@@ -169,7 +169,7 @@ class FunctionJoin(BaseTable):
     def as_sql(
         self,
         compiler: SQLCompiler,
-        connection: BaseDatabaseWrapper,  # noqa: U100
+        connection: BaseDatabaseWrapper,  # noqa: ARG002, U100
     ) -> tuple[str, list[str | int]]:
         """Generate an SQL fragment to be included in the current query."""
         alias_str = (

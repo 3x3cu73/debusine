@@ -322,8 +322,8 @@ class ExternalTaskHelperMixin(
         debusine_mock.artifact_get.return_value = artifact_response
 
         def download_tarball(
-            artifact_id: int,  # noqa: U100
-            filename: str,  # noqa: U100
+            artifact_id: int,  # noqa: ARG001, U100
+            filename: str,  # noqa: ARG001, U100
             destination: Path,
         ) -> None:
             with tarfile.open(destination, "w:xz") as f:
@@ -338,8 +338,8 @@ class ExternalTaskHelperMixin(
                 f.addfile(tarinfo, BytesIO(b"123"))
 
         def download_image(
-            artifact_id: int,  # noqa: U100
-            filename: str,  # noqa: U100
+            artifact_id: int,  # noqa: ARG001, U100
+            filename: str,  # noqa: ARG001, U100
             destination: Path,
         ) -> None:
             with destination.open("wb") as f:

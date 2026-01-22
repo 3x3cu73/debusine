@@ -255,7 +255,7 @@ class FileUploaderTests(TestCase):
         """Client upload file, there is a conflict and uploads it again."""
 
         def succeeds_after_one_attempt(
-            request: requests.PreparedRequest,  # noqa: U100
+            request: requests.PreparedRequest,  # noqa: ARG001, U100
         ) -> tuple[int, dict[str, str], None]:
             first_attempt = getattr(succeeds_after_one_attempt, "first", True)
 

@@ -376,7 +376,7 @@ class AssembleSignedSourceTests(
             )
 
         def artifact_get(
-            artifact_id: int, workspace: str  # noqa: U100
+            artifact_id: int, workspace: str  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             return create_artifact_response(
                 id=6, category=artifact_categories[artifact_id]
@@ -1109,7 +1109,7 @@ class AssembleSignedSourceTests(
             artifact_id: int,
             destination: Path,
             tarball: bool = False,
-            workspace: str | None = None,  # noqa: U100
+            workspace: str | None = None,  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             assert not tarball
             for file_name in artifacts[artifact_id].files:
@@ -1132,7 +1132,7 @@ class AssembleSignedSourceTests(
             )
 
         def artifact_get(
-            artifact_id: int, workspace: str  # noqa: U100
+            artifact_id: int, workspace: str  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             return create_artifact_response(
                 id=6, category=artifact_categories[artifact_id]
@@ -1162,7 +1162,7 @@ class AssembleSignedSourceTests(
 
         def run(
             args: list[str],
-            run_as_root: bool = False,  # noqa: U100
+            run_as_root: bool = False,  # noqa: ARG001, U100
             **kwargs: Any,
         ) -> subprocess.CompletedProcess[AnyStr]:
             if args[0] == "apt-get":

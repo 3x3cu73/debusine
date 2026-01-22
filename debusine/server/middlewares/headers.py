@@ -19,7 +19,7 @@ class HeadersMiddleware(MiddlewareMixin):
 
     def process_response(
         self,
-        request: HttpRequest,  # noqa: U100
+        request: HttpRequest,  # noqa: ARG002, U100
         response: HttpResponseBase,
     ) -> HttpResponseBase:
         """Process response in middleware."""

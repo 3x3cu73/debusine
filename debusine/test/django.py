@@ -86,7 +86,7 @@ from debusine.tasks.models import BaseTaskDataModel
 from debusine.test.playground import Playground
 
 # Relative import needed to break an import loop
-from .base import TestCase as BaseTestCase  # noqa: ABS101
+from .base import TestCase as BaseTestCase  # noqa: ABS101, TID252
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -121,12 +121,14 @@ class PermissionOverride(abc.ABC, Generic[M]):
 class AllowAll(PermissionOverride[M]):
     """Permission override allowing all."""
 
-    def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: U100
+    def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: ARG002, U100
         """Test the predicate on an object."""
         return True
 
     def filter(
-        self, queryset: QuerySet[M, M], user: PermissionUser  # noqa: U100
+        self,
+        queryset: QuerySet[M, M],
+        user: PermissionUser,  # noqa: ARG002, U100
     ) -> QuerySet[M, M]:
         """Filter a QuerySet with the predicate."""
         return queryset
@@ -135,12 +137,14 @@ class AllowAll(PermissionOverride[M]):
 class DenyAll(PermissionOverride[M]):
     """Permission override denying all."""
 
-    def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: U100
+    def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: ARG002, U100
         """Test the predicate on an object."""
         return False
 
     def filter(
-        self, queryset: QuerySet[M, M], user: PermissionUser  # noqa: U100
+        self,
+        queryset: QuerySet[M, M],
+        user: PermissionUser,  # noqa: ARG002, U100
     ) -> QuerySet[M, M]:
         """Filter a QuerySet with the predicate."""
         return queryset.none()
@@ -157,7 +161,7 @@ class ListFilter(PermissionOverride[M]):
         self._include = include
         self._exclude = exclude
 
-    def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: U100
+    def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: ARG002, U100
         """Test the predicate on an object."""
         if self._include is not None:
             return obj in self._include
@@ -166,7 +170,9 @@ class ListFilter(PermissionOverride[M]):
         return True
 
     def filter(
-        self, queryset: QuerySet[M, M], user: PermissionUser  # noqa: U100
+        self,
+        queryset: QuerySet[M, M],
+        user: PermissionUser,  # noqa: ARG002, U100
     ) -> QuerySet[M, M]:
         """Filter a QuerySet with the predicate."""
         res = queryset

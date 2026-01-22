@@ -20,7 +20,7 @@ from debusine.server.views.base import BaseAPIView
 class ServiceStatusView(BaseAPIView):
     """View used to get the service status."""
 
-    def get(self, request: Request) -> Response:  # noqa: U100
+    def get(self, request: Request) -> Response:  # noqa: ARG002, U100
         """Return system health status."""
         health_status = WorkerStatus.get_status()
         data = health_status.model_dump(mode="json")
