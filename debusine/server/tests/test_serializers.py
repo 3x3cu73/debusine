@@ -869,7 +869,7 @@ class WorkspaceChainItemFieldTests(TestCase):
         with self.assertRaisesRegex(
             ValidationError, r"Workspace with id \d+ does not exist"
         ):
-            field.to_internal_value({"id": hidden.pk}),
+            field.to_internal_value({"id": hidden.pk})
 
     def test_from_scope_workspace(self) -> None:
         field = WorkspaceChainItemField()
@@ -914,7 +914,7 @@ class WorkspaceChainItemFieldTests(TestCase):
             ValidationError,
             r"Workspace 'hidden' does not exist in scope 'debusine'",
         ):
-            field.to_internal_value({"workspace": "hidden"}),
+            field.to_internal_value({"workspace": "hidden"})
 
     def test_from_invalid(self) -> None:
         field = WorkspaceChainItemField()

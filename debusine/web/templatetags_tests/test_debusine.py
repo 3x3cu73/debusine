@@ -402,7 +402,7 @@ class WithscopeTests(TestCase):
             self.render(
                 "{% load debusine %}"
                 "{% withscope %}{{scope}}{% endwithscope %}"
-            ),
+            )
 
     def test_withscope_toomanyargs(self) -> None:
         """Test withscope with too many args."""
@@ -412,7 +412,7 @@ class WithscopeTests(TestCase):
             self.render(
                 "{% load debusine %}"
                 "{% withscope a b %}{{scope}}{% endwithscope %}"
-            ),
+            )
 
 
 class MockResource:

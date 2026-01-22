@@ -344,6 +344,7 @@ select = [
     "ARG",      # flake8-unused-arguments
     "ASYNC",    # flake8-async
     "C90",      # mccabe
+    "COM818",   # flake8-commas: trailing-comma-on-bare-tuple
     "D",        # pydocstyle
     "E",        # pycodestyle: Error
     "F",        # pyflakes
