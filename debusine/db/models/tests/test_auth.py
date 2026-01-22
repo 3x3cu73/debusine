@@ -309,13 +309,13 @@ class UserTests(TestCase):
             "can_manage",
             self.scenario.user,
             allowed=self.scenario.user,
-            denied=self.user,
+            denied=[self.system_user, self.user],
         )
         self.assertPermission(
             "can_manage",
             self.user,
             allowed=self.user,
-            denied=self.scenario.user,
+            denied=[self.system_user, self.scenario.user],
         )
 
     def test_ui(self) -> None:
