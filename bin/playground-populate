@@ -31,7 +31,7 @@ import yaml
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
 django.setup()
-from django.db import transaction  # noqa: E402, I100, I202
+from django.db import transaction  # noqa: E402
 
 from debusine.db.models import Group, User, Worker, WorkerPool  # noqa: E402
 from debusine.db.models.auth import Identity  # noqa: E402
