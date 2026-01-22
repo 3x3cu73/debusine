@@ -58,7 +58,7 @@ class WorkspaceInheritanceView(BaseAPIView):
             chain.model_dump(mode="json"), status=status.HTTP_200_OK
         )
 
-    def post(self, request: Request, workspace: str) -> Response:  # noqa: U100
+    def post(self, request: Request, workspace: str) -> Response:
         """Update the contents of the collection."""
         self.set_current_workspace(workspace)
         current = context.require_workspace()
