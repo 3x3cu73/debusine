@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling", "hatch-vcs"]
+requires = ["hatchling >= 1.26.0", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
@@ -15,7 +15,7 @@ description = "Debusine is a general purpose software factory tailored to the ne
 readme = "README.md"
 requires-python = ">= 3.13"
 license = "GPL-3.0-or-later"
-license-files = { paths = ["LICENSE"] }
+license-files = ["LICENSE"]
 authors = [
   { name = "The Debusine Developers", email = "raphael@freexian.com" },
 ]
