@@ -22,7 +22,6 @@ from typing import (
     TYPE_CHECKING,
     TypeVar,
     Union,
-    assert_never,
     cast,
     runtime_checkable,
 )
@@ -232,17 +231,15 @@ def permission_check(
             if context.permission_checks_disabled:
                 return True
 
+            overrides = {
+                Allow.ALWAYS: True,
+                Allow.NEVER: False,
+                Allow.PASS: None,
+            }
             # TODO: see #523
             if context.worker_token and user is None:
-                match workers:
-                    case Allow.ALWAYS:
-                        return True
-                    case Allow.NEVER:
-                        return False
-                    case Allow.PASS:
-                        pass
-                    case _ as unreachable:
-                        assert_never(unreachable)
+                if (override := overrides[workers]) is not None:
+                    return override
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -250,15 +247,8 @@ def permission_check(
                     raise ContextConsistencyError("user was not set in context")
 
                 if not user.is_authenticated:
-                    match anonymous:
-                        case Allow.ALWAYS:
-                            return True
-                        case Allow.NEVER:
-                            return False
-                        case Allow.PASS:
-                            pass
-                        case _ as unreachable:
-                            assert_never(unreachable)
+                    if (override := overrides[anonymous]) is not None:
+                        return override
 
             return f(self, user)
 
@@ -296,17 +286,15 @@ def permission_filter(
             if context.permission_checks_disabled:
                 return self
 
+            overrides = {
+                Allow.ALWAYS: self,
+                Allow.NEVER: self.none(),
+                Allow.PASS: None,
+            }
             # TODO: see #523
             if context.worker_token and user is None:
-                match workers:
-                    case Allow.ALWAYS:
-                        return self
-                    case Allow.NEVER:
-                        return self.none()
-                    case Allow.PASS:
-                        pass
-                    case _ as unreachable:
-                        assert_never(unreachable)
+                if (override := overrides[workers]) is not None:
+                    return override
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -314,15 +302,8 @@ def permission_filter(
                     raise ContextConsistencyError("user was not set in context")
 
                 if not user.is_authenticated:
-                    match anonymous:
-                        case Allow.ALWAYS:
-                            return self
-                        case Allow.NEVER:
-                            return self.none()
-                        case Allow.PASS:
-                            pass
-                        case _ as unreachable:
-                            assert_never(unreachable)
+                    if (override := overrides[anonymous]) is not None:
+                        return override
 
             return f(self, user)
 
