@@ -13,6 +13,7 @@ from unittest import mock
 
 from django.core.management import CommandError
 
+from debusine.db.context import context
 from debusine.db.models import Group, Scope, User
 from debusine.db.playground import scenarios
 from debusine.django.management.tests import call_command
@@ -24,7 +25,7 @@ from debusine.test.django import TestCase
 class GroupCommandTests(TabularOutputTests, TestCase):
     """Tests for group create management command."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
     group: ClassVar[Group]
 
     @classmethod
@@ -125,22 +126,21 @@ class GroupCommandTests(TabularOutputTests, TestCase):
             command.get_users(["missing1", "missing2"])
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
-    def test_list_empty(self) -> None:
-        """Test group list with no users."""
+    def test_list_no_users(self) -> None:
         with self.assertPrintsTable() as output:
             stdout, stderr, exit_code = call_command(
                 "group", "list", "debusine"
             )
 
         self.assertEqual(output.col(0), ["debusine"])
-        self.assertEqual(output.col(1), ["group"])
-        self.assertEqual(output.col(2), ["0"])
+        self.assertEqual(output.col(1), ["-"])
+        self.assertEqual(output.col(2), ["group"])
+        self.assertEqual(output.col(3), ["0"])
 
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
     def test_list(self) -> None:
-        """Test group list."""
         self.playground.add_user(self.group, self.scenario.user)
         with self.assertPrintsTable() as output:
             stdout, stderr, exit_code = call_command(
@@ -148,8 +148,27 @@ class GroupCommandTests(TabularOutputTests, TestCase):
             )
 
         self.assertEqual(output.col(0), ["debusine"])
-        self.assertEqual(output.col(1), ["group"])
-        self.assertEqual(output.col(2), ["1"])
+        self.assertEqual(output.col(1), ["-"])
+        self.assertEqual(output.col(2), ["group"])
+        self.assertEqual(output.col(3), ["1"])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_list_workspace(self) -> None:
+        self.playground.add_user(self.group, self.scenario.user)
+        with context.disable_permission_checks():
+            self.group.workspace = self.scenario.workspace
+            self.group.save()
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "list", "debusine"
+            )
+
+        self.assertEqual(output.col(0), ["debusine"])
+        self.assertEqual(output.col(1), ["System"])
+        self.assertEqual(output.col(2), ["group"])
+        self.assertEqual(output.col(3), ["1"])
 
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
