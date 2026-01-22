@@ -13,13 +13,111 @@ from unittest import mock
 
 from django.core.management import CommandError
 
-from debusine.db.context import context
 from debusine.db.models import Group, Scope, User
 from debusine.db.playground import scenarios
 from debusine.django.management.tests import call_command
-from debusine.server.management.commands.group import Command
+from debusine.server.management.commands.group import (
+    Command,
+    ParsedGroupArgument,
+)
 from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
+
+
+class ParsedGroupArgumentTests(TestCase):
+    """Tests for :py:class:`ParsedGroupArgument` class."""
+
+    scenario = scenarios.DefaultContext()
+    group: ClassVar[Group]
+    workspace_group: ClassVar[Group]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.group = cls.playground.create_group("group")
+        cls.workspace_group = cls.playground.create_group(
+            "group", workspace=cls.scenario.workspace
+        )
+
+    def test_str(self) -> None:
+        for value in ("foo/bar", "foo/bar/baz"):
+            with self.subTest(value=value):
+                parsed = ParsedGroupArgument.parse(value)
+                self.assertEqual(str(parsed), value)
+                self.assertEqual(repr(parsed), f"ParsedGroupArgument({value})")
+
+    def test_parse(self) -> None:
+        for value, scope, workspace, name in (
+            ("foo/bar", "foo", None, "bar"),
+            ("foo/bar/baz", "foo", "bar", "baz"),
+        ):
+            with self.subTest(value=value):
+                parsed = ParsedGroupArgument.parse(value)
+                self.assertEqual(parsed.scope, scope)
+                self.assertEqual(parsed.workspace, workspace)
+                self.assertEqual(parsed.name, name)
+
+    def test_as_queryset_filter(self) -> None:
+        for value, expected in (
+            (
+                "foo/bar",
+                {"scope__name": "foo", "workspace": None, "name": "bar"},
+            ),
+            (
+                "foo/bar/baz",
+                {"scope__name": "foo", "workspace__name": "bar", "name": "baz"},
+            ),
+        ):
+            with self.subTest(value=value):
+                parsed = ParsedGroupArgument.parse(value)
+                self.assertEqual(parsed.as_queryset_filter(), expected)
+
+    def test_scope_instance(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/name")
+        self.assertEqual(parsed.scope_instance, self.scenario.scope)
+
+    def test_scope_instance_invalid(self) -> None:
+        parsed = ParsedGroupArgument.parse("invalid/name")
+        with self.assertRaisesRegex(
+            CommandError, "Scope 'invalid' not found"
+        ) as exc:
+            parsed.scope_instance
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
+    def test_workspace_instance(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/System/name")
+        self.assertEqual(parsed.workspace_instance, self.scenario.workspace)
+
+    def test_workspace_instance_unset(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/name")
+        self.assertIsNone(parsed.workspace_instance)
+
+    def test_workspace_instance_invalid(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/invalid/name")
+        with self.assertRaisesRegex(
+            CommandError, "Workspace 'debusine/invalid' not found"
+        ) as exc:
+            parsed.workspace_instance
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
+    def test_group_instance(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/group")
+        self.assertEqual(parsed.group_instance, self.group)
+
+    def test_group_instance_workspaced(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/System/group")
+        self.assertEqual(parsed.group_instance, self.workspace_group)
+
+    def test_group_instance_invalid(self) -> None:
+        parsed = ParsedGroupArgument.parse("debusine/System/invalid")
+        with self.assertRaisesRegex(
+            CommandError,
+            "Group 'invalid' not found in scope 'debusine'"
+            " and workspace 'System'",
+        ) as exc:
+            parsed.group_instance
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
 
 class GroupCommandTests(TabularOutputTests, TestCase):
@@ -44,6 +142,21 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.assertQuerySetEqual(group.users.all(), users, ordered=False)
         return group
 
+    def test_get_scope_and_workspace(self) -> None:
+        command = Command()
+        for arg, scope, workspace in (
+            ("debusine", self.scenario.scope, None),
+            (
+                "debusine/System",
+                self.scenario.scope,
+                self.scenario.workspace,
+            ),
+        ):
+            with self.subTest(arg=arg):
+                arg_scope, arg_workspace = command.get_scope_and_workspace(arg)
+                self.assertEqual(arg_scope, scope)
+                self.assertEqual(arg_workspace, workspace)
+
     def test_invalid_action(self) -> None:
         """Test invoking an invalid subcommand."""
         with self.assertRaisesRegex(
@@ -62,44 +175,6 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         ) as exc:
             command.handle(action="does_not_exist")
 
-        self.assertEqual(getattr(exc.exception, "returncode"), 3)
-
-    def test_get_scope_and_group_name(self) -> None:
-        """Test get_scope_and_group_name."""
-        command = Command()
-        self.assertEqual(
-            command.get_scope_and_group_name("debusine/group"),
-            (self.scenario.scope, "group"),
-        )
-        self.assertEqual(
-            command.get_scope_and_group_name("debusine/test"),
-            (self.scenario.scope, "test"),
-        )
-
-        with self.assertRaisesRegex(
-            CommandError,
-            r"scope_group 'group' should be in the form 'scopename/groupname'",
-        ) as exc:
-            command.get_scope_and_group_name("group")
-        self.assertEqual(getattr(exc.exception, "returncode"), 3)
-
-        with self.assertRaisesRegex(
-            CommandError, r"Scope 'test' not found"
-        ) as exc:
-            command.get_scope_and_group_name("test/group")
-        self.assertEqual(getattr(exc.exception, "returncode"), 3)
-
-    def test_get_group(self) -> None:
-        """Test get_group."""
-        command = Command()
-        self.assertEqual(
-            command.get_group(self.scenario.scope, "group"), self.group
-        )
-
-        with self.assertRaisesRegex(
-            CommandError, r"Group 'test' not found in scope 'debusine'"
-        ) as exc:
-            command.get_group(self.scenario.scope, "test")
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
     def test_get_users(self) -> None:
@@ -157,19 +232,16 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(exit_code, 0)
 
     def test_list_workspace(self) -> None:
-        self.playground.add_user(self.group, self.scenario.user)
-        with context.disable_permission_checks():
-            self.group.workspace = self.scenario.workspace
-            self.group.save()
+        self.playground.create_group("group", workspace=self.scenario.workspace)
         with self.assertPrintsTable() as output:
             stdout, stderr, exit_code = call_command(
-                "group", "list", "debusine"
+                "group", "list", "debusine/System"
             )
 
         self.assertEqual(output.col(0), ["debusine"])
         self.assertEqual(output.col(1), ["System"])
         self.assertEqual(output.col(2), ["group"])
-        self.assertEqual(output.col(3), ["1"])
+        self.assertEqual(output.col(3), ["0"])
 
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
@@ -223,19 +295,27 @@ class GroupCommandTests(TabularOutputTests, TestCase):
 
         self.assertEqual(group.pk, group1.pk)
 
+    def test_create_invalid_argument(self) -> None:
+        with self.assertRaisesRegex(
+            CommandError,
+            r"should be in the form 'scopename\[/workspacename\]/groupname",
+        ) as exc:
+            call_command("group", "create", "debusine/workspace/group/invalid")
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
+        self.assertQuerySetEqual(Group.objects.filter(name="group/invalid"), [])
+
     def test_create_invalid_name(self) -> None:
-        """Test a successful create."""
         stdout, stderr, exit_code = call_command(
-            "group", "create", "debusine/group/name"
+            "group", "create", "debusine/@name"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(
             stderr,
             "Created group would be invalid:\n"
-            "* name: 'group/name' is not a valid group name\n",
+            "* name: '@name' is not a valid group name\n",
         )
         self.assertEqual(exit_code, 3)
-        self.assertQuerySetEqual(Group.objects.filter(name="group/name"), [])
+        self.assertQuerySetEqual(Group.objects.filter(name="@name"), [])
 
     def test_rename(self) -> None:
         """Test a successful rename."""
