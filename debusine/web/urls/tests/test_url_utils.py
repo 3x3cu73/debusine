@@ -9,10 +9,14 @@
 
 """Debusine URL helpers tests."""
 
+from importlib import reload
+from typing import override
+
 from django.test import override_settings
-from django.urls import reverse
+from django.urls import clear_url_caches, reverse, set_urlconf
 from django.urls.exceptions import NoReverseMatch
 
+import debusine.project.urls
 from debusine.test.django import TestCase
 from debusine.web.urls.url_utils import (
     make_absolute_archives,
@@ -55,21 +59,38 @@ class MakeAbsoluteArchivesTests(TestCase):
 class UrlconfArchivesTests(TestCase):
     """Tests for :py:func:`urlconf_archives`."""
 
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+
+        # The current urlconf is set by setting up the request, but when
+        # testing URLs outside of requests it helps to have it reset to a
+        # default state, in case a previous test request has left it set to
+        # some non-default one
+        set_urlconf(None)
+        # Clear the urlconf resolver cache, as some urlconfs may have different
+        # entries depending on settings
+        clear_url_caches()
+        reload(debusine.project.urls)
+
+    @override
+    def tearDown(self) -> None:
+        # Since we reload project urls with DEBUG=True, reload it afterwards to
+        # get its default value
+        clear_url_caches()
+        reload(debusine.project.urls)
+        super().tearDown()
+
     def test_reverse_default(self) -> None:
-        """Test URL reverse in the default scope."""
         self.assertEqual(reverse("homepage:homepage"), "/")
         self.assertEqual(reverse("theme-selection"), "/-/theme/")
         with self.assertRaises(NoReverseMatch):
-            self.assertEqual(
-                reverse(
-                    "archive-root",
-                    kwargs={"scope": "testscope", "workspace": "testworkspace"},
-                ),
-                "/todo",
+            reverse(
+                "archive-root",
+                kwargs={"scope": "testscope", "workspace": "testworkspace"},
             )
 
     def test_reverse_in_archives(self) -> None:
-        """Test URL reverse after setting a scope."""
         with urlconf_archives():
             with self.assertRaises(NoReverseMatch):
                 self.assertEqual(reverse("homepage:homepage"), "/")
@@ -84,7 +105,7 @@ class UrlconfArchivesTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_reverse_in_debug_archives(self) -> None:
-        """Test URL reverse after setting a scope."""
+        reload(debusine.project.urls)
         with urlconf_archives():
             with self.assertRaises(NoReverseMatch):
                 self.assertEqual(reverse("homepage:homepage"), "/")
