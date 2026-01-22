@@ -10,16 +10,15 @@
 """Template tag library for archive pages."""
 
 from typing import override
-from urllib.parse import ParseResult, urlunparse
 
 from django import template
-from django.conf import settings
 from django.template import Context, TemplateSyntaxError
 from django.template.base import Parser, Token, kwarg_re
 from django.template.defaulttags import URLNode
 
 from debusine.db.context import context
 from debusine.server.scopes import urlconf_scope
+from debusine.web.urls.url_utils import make_absolute_webui
 
 register = template.Library()
 
@@ -27,21 +26,15 @@ register = template.Library()
 class DebusineURLNode(URLNode):
     """Extend URLNode to generate URLs to the main Debusine web UI."""
 
-    def _make_absolute(self, path: str) -> str:
-        """Make the path absolute and pointing to the main debusine UI."""
-        scheme = settings.DEBUSINE_URL_SCHEME
-        fqdn = settings.DEBUSINE_FQDN
-        return urlunparse(ParseResult(scheme, fqdn, path, "", "", ""))
-
     @override
     def render(self, ctx: Context) -> str:
         with urlconf_scope(context.require_scope().name):
             path = super().render(ctx)
             if self.asvar:
-                ctx[self.asvar] = self._make_absolute(ctx[self.asvar])
+                ctx[self.asvar] = make_absolute_webui(ctx[self.asvar])
                 return path
             else:
-                return self._make_absolute(path)
+                return make_absolute_webui(path)
 
 
 @register.tag

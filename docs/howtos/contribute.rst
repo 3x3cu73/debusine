@@ -147,6 +147,15 @@ development:
 
      Visit the URL returned to have access to the test website.
 
+     To start also to serve apt repositories, start a second server on port ``8081``:
+
+     .. code-block:: console
+
+       $ ./manage.py runserver 8081
+       [...]
+       Starting development server at http://127.0.0.1:8001/
+       Quit the server with CONTROL-C.
+
   #. If you want to run tasks, then start the Celery workers, from separate
      shells:
 

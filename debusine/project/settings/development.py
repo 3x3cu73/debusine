@@ -12,16 +12,19 @@ except (ModuleNotFoundError, PermissionError):
     from debusine.project.settings.db_postgresql_default import DATABASES
 
 __all__ = [
-    'ADMINS',
-    'CACHES',
-    'DATABASES',
-    'DEBUG',
-    'EMAIL_BACKEND',
-    'INSTALLED_APPS',
-    'INTERNAL_IPS',
-    'MIDDLEWARE',
-    'SITE_URL',
-    'XHR_SIMULATED_DELAY',
+    "ADMINS",
+    "CACHES",
+    "DATABASES",
+    "DEBUG",
+    "DEBUSINE_DEBIAN_ARCHIVE_FQDN",
+    "DEBUSINE_DEBIAN_ARCHIVE_URL_SCHEME",
+    "DEBUSINE_FQDN",
+    "DEBUSINE_URL_SCHEME",
+    "EMAIL_BACKEND",
+    "INSTALLED_APPS",
+    "INTERNAL_IPS",
+    "MIDDLEWARE",
+    "XHR_SIMULATED_DELAY",
 ]
 
 DEBUG = True
@@ -30,7 +33,10 @@ ADMINS = ()
 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-SITE_URL = 'http://127.0.0.1:8000'
+DEBUSINE_FQDN = "127.0.0.1:8000"
+DEBUSINE_URL_SCHEME = "http"
+DEBUSINE_DEBIAN_ARCHIVE_FQDN = "127.0.0.1:8001"
+DEBUSINE_DEBIAN_ARCHIVE_URL_SCHEME = "http"
 
 CACHES = {
     'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}

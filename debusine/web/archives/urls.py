@@ -60,11 +60,16 @@ archive_urlpatterns = [
     path("<path:path>", TopLevelFileView.as_view(), name="top-level-file"),
 ]
 
-urlpatterns = [
-    path("-/", include(service_urlpatterns)),
+# When embedding the archives site under __archives__/, skip the service
+# urlpatterns as they are already present in the enclosing urlconf
+embedded_urlpatterns = [
     path(
         "<str:scope>/<str:workspace>/<snapshot:snapshot>/",
         include(archive_urlpatterns),
     ),
     path("<str:scope>/<str:workspace>/", include(archive_urlpatterns)),
 ]
+
+urlpatterns = [
+    path("-/", include(service_urlpatterns)),
+] + embedded_urlpatterns

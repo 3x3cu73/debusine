@@ -39,11 +39,6 @@ from debusine.web.views.auth import LoginView, LogoutView
 from debusine.web.views.task_status import TaskStatusView
 from debusine.web.views.views import ThemeSelectionView, ToastView
 
-# from django.conf import settings
-
-# if settings.DEBUG:
-#     import debug_toolbar
-
 service_urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
     path("status/queue/", TaskStatusView.as_view(), name="task-status"),
@@ -80,6 +75,15 @@ if (
 
     service_urlpatterns += [
         path("__debug__/", include(debug_toolbar.urls)),
+    ]
+
+if settings.DEBUG:  # pragma: no cover
+    from debusine.web.archives.urls import (
+        embedded_urlpatterns as archive_urlpatterns,
+    )
+
+    service_urlpatterns += [
+        path("__archives__/", include(archive_urlpatterns)),
     ]
 
 

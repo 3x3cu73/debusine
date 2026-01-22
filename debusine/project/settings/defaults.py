@@ -487,6 +487,9 @@ DEBUSINE_URL_SCHEME: str = "https"
 # deployment
 DEBUSINE_DEBIAN_ARCHIVE_FQDN: str | list[str] = f"deb.{DEBUSINE_FQDN}"
 
+# URL scheme to use to construct debian archive URLs
+DEBUSINE_DEBIAN_ARCHIVE_URL_SCHEME: str = "https"
+
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS: dict[str, dict[str, Any]] = {
     "default": {
