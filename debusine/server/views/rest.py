@@ -87,9 +87,7 @@ class IsTokenUserAuthenticated(IsTokenAuthenticated):
 class IsWorkerAuthenticated(IsTokenAuthenticated):
     """Allow access to requests with a token assigned to a worker."""
 
-    def has_permission(
-        self, request: Request, view: "APIView"  # noqa: U100
-    ) -> bool:
+    def has_permission(self, request: Request, view: "APIView") -> bool:
         """
         Return True if the request is an authenticated worker.
 

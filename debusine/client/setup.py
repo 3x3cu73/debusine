@@ -363,7 +363,7 @@ class ServerConfigEditor(DataEntry):
             )
         )
 
-    def do_quit(self, arg: str) -> bool:  # noqa: U100
+    def do_quit(self, arg: str) -> bool:
         """Quit editor."""
         self.console.print(
             ":hand_with_fingers_splayed: Configuration left unchanged"
