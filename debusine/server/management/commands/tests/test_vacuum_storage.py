@@ -2003,8 +2003,7 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
         self.assertEqual(
             Command._list_directory(
-                files_and_directories["root"],
-                filters=[lambda x: False],  # noqa: U100
+                files_and_directories["root"], filters=[lambda _: False]
             ),
             set(),
         )
@@ -2017,7 +2016,7 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
             Command._list_directory(
                 files_and_directories["root"],
                 files_only=True,
-                filters=[lambda x: True],  # noqa: U100,
+                filters=[lambda _: True],
             ),
             files_and_directories["files"],
         )

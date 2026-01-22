@@ -409,7 +409,6 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         self.task_db.multiple_lookups = {
             # binary artifacts
             (LookupMultiple(()), None): [],
-            (LookupMultiple(()), None): [],
         }
 
         with self.assertRaisesRegex(

@@ -696,7 +696,7 @@ class ScopeWorkerAllocatorTests(TestCase):
                 side_effect=limited_to,
             ),
         ):
-            for a, l, e in zip(asked, limited_to, expected):
+            for a, e in zip(asked, expected):
                 with mock.patch.object(
                     pool, "launch_workers"
                 ) as launch_workers:

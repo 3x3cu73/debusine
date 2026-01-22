@@ -55,7 +55,7 @@ class CliWorkspaceInheritanceTests(BaseCliTests):
             mock.patch.object(
                 self.debusine,
                 "set_workspace_inheritance",
-                side_effect=lambda self, chain: chain,
+                side_effect=lambda _self, chain: chain,
             ) as set_inheritance,
         ):
             cli = self.create_cli(

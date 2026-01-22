@@ -68,7 +68,7 @@ class MiddlewareTestMixin(TestCase, Generic[_M]):
         return self.middleware_class(
             cast(
                 Callable[[django.http.HttpRequest], django.http.HttpResponse],
-                lambda x: MOCK_RESPONSE,  # noqa: U100
+                lambda _: MOCK_RESPONSE,
             )
         )
 

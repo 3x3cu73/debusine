@@ -229,7 +229,7 @@ class LookupDict(BaseTaskDataModel):
 
     @pydantic.model_validator(mode="before")
     @classmethod
-    def normalize_matchers(cls, data: Any) -> dict[str, Any]:
+    def normalize_matchers(cls, data: Any) -> dict[str, Any]:  # noqa: C901
         """
         Transform the lookup syntax into a form more convenient for pydantic.
 

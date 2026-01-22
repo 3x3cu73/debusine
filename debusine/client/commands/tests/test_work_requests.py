@@ -557,7 +557,7 @@ class CliWorkRequestListTests(BaseCliTests):
         ]
 
         def work_request_iter(
-            self: Debusine,
+            _self: Debusine,
         ) -> Generator[WorkRequestResponse]:
             yield from responses
 

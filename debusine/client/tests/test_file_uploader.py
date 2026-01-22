@@ -411,9 +411,9 @@ class FileUploaderTests(TestCase):
             uploaded_size=2, status_code_upload=requests.codes.conflict
         )
 
-        error_msg = r"Error uploading .* to {} \({} retries\)".format(
-            self.url,
-            self.file_uploader._MAX_FILE_UPLOAD_RETRIES,
+        error_msg = (
+            fr"Error uploading .* to {self.url} "
+            fr"\({self.file_uploader._MAX_FILE_UPLOAD_RETRIES} retries\)"
         )
         with self.assertRaisesRegex(FileUploadError, error_msg):
             self.file_uploader.upload(self.file_path, self.url)

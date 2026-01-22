@@ -299,7 +299,7 @@ class Command(abc.ABC):
                 summary="Fix the YAML data",
             )
 
-        if (data_type := type(data)) != dict:
+        if (data_type := type(data)) is not dict:
             cls._fail(
                 f"Error: data must be a dictionary. "
                 f"It is: {data_type.__name__}"
