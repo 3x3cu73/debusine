@@ -141,16 +141,17 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(exit_code, 0)
 
     def test_list(self) -> None:
+        self.playground.create_group("group", workspace=self.scenario.workspace)
         self.playground.add_user(self.group, self.scenario.user)
         with self.assertPrintsTable() as output:
             stdout, stderr, exit_code = call_command(
                 "group", "list", "debusine"
             )
 
-        self.assertEqual(output.col(0), ["debusine"])
-        self.assertEqual(output.col(1), ["-"])
-        self.assertEqual(output.col(2), ["group"])
-        self.assertEqual(output.col(3), ["1"])
+        self.assertEqual(output.col(0), ["debusine", "debusine"])
+        self.assertEqual(output.col(1), ["-", "System"])
+        self.assertEqual(output.col(2), ["group", "group"])
+        self.assertEqual(output.col(3), ["1", "0"])
 
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
@@ -167,6 +168,22 @@ class GroupCommandTests(TabularOutputTests, TestCase):
 
         self.assertEqual(output.col(0), ["debusine"])
         self.assertEqual(output.col(1), ["System"])
+        self.assertEqual(output.col(2), ["group"])
+        self.assertEqual(output.col(3), ["1"])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_list_no_workspace(self) -> None:
+        self.playground.add_user(self.group, self.scenario.user)
+        self.playground.create_group("group", workspace=self.scenario.workspace)
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "list", "debusine", "--no-workspace"
+            )
+
+        self.assertEqual(output.col(0), ["debusine"])
+        self.assertEqual(output.col(1), ["-"])
         self.assertEqual(output.col(2), ["group"])
         self.assertEqual(output.col(3), ["1"])
 

@@ -23,10 +23,15 @@ from django.core.management.base import OutputWrapper
 from django.db import transaction
 
 from debusine.db.context import context
-from debusine.db.models import Group, Scope, User
+from debusine.db.models import Group, Scope, User, Workspace
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.management_utils import Groups, Users, get_scope
+from debusine.server.management.management_utils import (
+    Groups,
+    Users,
+    get_scope,
+    get_workspace,
+)
 
 
 def print_validation_error(error: ValidationError, file: OutputWrapper) -> None:
@@ -56,8 +61,14 @@ class Command(DebusineBaseCommand):
             '--yaml', action="store_true", help="Machine readable YAML output"
         )
         group_list.add_argument(
-            "scope",
-            help="list groups for this scope",
+            "--no-workspace",
+            action="store_true",
+            help="Do not list workspace-specific groups",
+        )
+        group_list.add_argument(
+            "scope_workspace",
+            metavar="scope[/workspace]",
+            help="list groups for this scope or workspace",
         )
 
         create = subparsers.add_parser(
@@ -121,6 +132,16 @@ class Command(DebusineBaseCommand):
             help="set members to listed users",
         )
 
+    def get_scope_and_workspace(
+        self, scope_workspace: str
+    ) -> tuple[Scope, Workspace | None]:
+        """Lookup a ``scopename[/workspace]`` string."""
+        if "/" not in scope_workspace:
+            return get_scope(scope_workspace), None
+        else:
+            workspace = get_workspace(scope_workspace, require_scope=True)
+            return workspace.scope, workspace
+
     def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
         """Lookup a scopename/groupname string."""
         if "/" not in scope_group:
@@ -179,11 +200,21 @@ class Command(DebusineBaseCommand):
 
         func(*args, **options)
 
-    def handle_list(self, **options: Any) -> NoReturn:
+    def handle_list(
+        self,
+        no_workspace: bool,
+        yaml: bool,
+        scope_workspace: str,
+        **options: Any,
+    ) -> NoReturn:
         """List groups in a scope."""
-        scope = get_scope(options["scope"])
-        groups = Group.objects.filter(scope=scope)
-        Groups(options["yaml"]).print(groups, self.stdout)
+        scope, workspace = self.get_scope_and_workspace(scope_workspace)
+        groups = Group.objects.filter(scope=scope).order_by("workspace", "name")
+        if workspace is not None:
+            groups = groups.filter(workspace=workspace)
+        elif no_workspace:
+            groups = groups.filter(workspace=None)
+        Groups(yaml).print(groups, self.stdout)
         raise SystemExit(0)
 
     @context.disable_permission_checks()
