@@ -699,8 +699,29 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
 
         return errors
 
+    def _check_predicate_filter_output(
+        self,
+        prefix: str,
+        filtered: list[str],
+        expected: list[str],
+        errors: list[str],
+    ) -> None:
+        if filtered == expected:
+            return
+        error = prefix
+        if filtered:
+            error += ", ".join(filtered)
+        else:
+            error += "nothing"
+        error += " instead of "
+        if expected:
+            error += ", ".join(expected)
+        else:
+            error += "nothing"
+        errors.append(error)
+
     @context.local()
-    def assertPermission(  # noqa: C901
+    def assertPermission(
         self,
         name: str,
         users: PermissionUser | AbcCollection[PermissionUser],
@@ -748,24 +769,27 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             # Pick the model class from the first element of allow or
             # denied
             model_cls = next(itertools.chain(allowed, denied)).__class__
-            manager = getattr(model_cls, "objects")
+            queryset = getattr(model_cls, "objects")
+            filter_predicate = getattr(queryset, name)
 
-            filtered = sorted(
-                str(obj) for obj in getattr(manager, name)(user=user)
-            )
+            # Check that there are no allowed resources that weren't in the
+            # allowed list
+            filtered = sorted(str(obj) for obj in filter_predicate(user=user))
             expected = sorted(str(obj) for obj in allowed)
-            if filtered != expected:
-                error = f"{name} for {user} selects "
-                if filtered:
-                    error += ", ".join(filtered)
-                else:
-                    error += "nothing"
-                error += " instead of "
-                if expected:
-                    error += ", ".join(expected)
-                else:
-                    error += "nothing"
-                errors.append(error)
+            self._check_predicate_filter_output(
+                f"{name} for {user} selects ", filtered, expected, errors
+            )
+
+            # Check that there are no allowed resources that weren't in the
+            # allowed list
+            filtered = sorted(
+                str(obj)
+                for obj in queryset.exclude(pk__in=filter_predicate(user=user))
+            )
+            expected = sorted(str(obj) for obj in denied)
+            self._check_predicate_filter_output(
+                f"{name} for {user} denies ", filtered, expected, errors
+            )
 
         if errors:
             with io.StringIO() as buf:
