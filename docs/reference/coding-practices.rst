@@ -624,13 +624,13 @@ is needed, you can omit the summary in the docstring::
         checks available architectures and "all" and use them.
         """
 
-flake8 tests for test code have been relaxed accordingly.
+``ruff`` tests for test code have been relaxed accordingly.
 
 For a short guideline for writing docstrings for tests, have a look at `How to
 write docstrings for tests <https://jml.io/test-docstrings/>`_.
 
 Unfortunately it is not possible to distinguish between test method names and
-other method names in flake8 configuration, so please make sure to have
+other method names in ``ruff`` configuration, so please make sure to have
 appropriate docstrings for all ``assert*`` and other helper methods.
 
 Naming data keys
