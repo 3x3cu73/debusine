@@ -13,7 +13,7 @@ from typing import Any, TypeVar, overload
 
 import requests
 from pydantic import BaseModel, ValidationError
-from requests.compat import json  # type: ignore  # noqa: I202
+from requests.compat import json  # type: ignore
 from urllib3.util import Retry
 
 from debusine.client import exceptions
