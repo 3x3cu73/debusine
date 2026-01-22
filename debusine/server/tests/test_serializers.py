@@ -979,6 +979,23 @@ class CollectionSerializerTests(TestCase):
             name="sid", category=CollectionCategory.SUITE
         )
 
+    def create(self, **data: Any) -> CollectionSerializer:
+        """Create a CollectionSerializer with data overrides."""
+        defaults = CollectionSerializer(self.sid).data
+        return CollectionSerializer(data=defaults | data)
+
+    def test_name_validation(self) -> None:
+        for value, expected in (
+            ("sid", True),
+            ("_", True),
+            ("sid/test", False),
+            ("_a", False),
+            ("9000", False),
+        ):
+            with self.subTest(name=value):
+                s = self.create(name=value)
+                self.assertIs(s.is_valid(), expected)
+
     def test_duration(self) -> None:
         for value, expected in (
             (None, None),

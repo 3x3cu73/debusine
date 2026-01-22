@@ -53,6 +53,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.collections import validate_collection_name
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.exceptions import (
     DebusineAPIException,
@@ -1051,6 +1052,11 @@ class CollectionSerializer(
             }
             for x in instance.get_item_stats()
         ]
+
+    def validate_name(self, value: str) -> str:
+        """Ensure that name is valid."""
+        validate_collection_name(value)
+        return value
 
     class Meta:
         model = Collection
