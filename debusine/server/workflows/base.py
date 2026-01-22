@@ -14,6 +14,8 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
+from collections.abc import Callable
+from functools import partial
 from typing import Any, Literal, TypeVar, TypedDict, cast, override
 
 from django.contrib.auth.models import AnonymousUser
@@ -626,15 +628,24 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
 
     Return False if any errors were logged, otherwise True.
     """
-    try:
+
+    def run_or_raise_workflow_run_error[R: Any](
+        func: Callable[[], R], message_template: str, code: str
+    ) -> R:
         try:
-            work_request.mark_running()
-        except StatusChangeError:
+            return func()
+        except Exception as exc:
+            message = describe_exc(exc)
             raise WorkflowRunError(
-                work_request,
-                "Failed to mark work request as running",
-                "status-change-failed",
-            )
+                work_request, message_template.format(message=message), code
+            ) from exc
+
+    try:
+        run_or_raise_workflow_run_error(
+            work_request.mark_running,
+            "Failed to mark work request as running",
+            "status-change-failed",
+        )
 
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
@@ -663,30 +674,25 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
         match (work_request.task_type, work_request.task_name):
             case (TaskTypes.INTERNAL, "workflow"):
                 parent = orchestrator.work_request
-                try:
-                    orchestrator.ensure_dynamic_data(TaskDatabase(parent))
-                except Exception as exc:
-                    # Workflow callbacks compute dynamic data for their
-                    # parent workflow.  If this fails, it's probably least
-                    # confusing to log information about both the workflow
-                    # callback and the workflow.
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Failed to compute dynamic data for "
-                        f"{parent.task_type}/{parent.task_name} ({parent.id}): "
-                        f"{exc}",
-                        "dynamic-data-failed",
-                    ) from exc
+                # Workflow callbacks compute dynamic data for their parent
+                # workflow.  If this fails, it's probably least confusing to
+                # log information about both the workflow callback and the
+                # workflow.
+                run_or_raise_workflow_run_error(
+                    partial(
+                        orchestrator.ensure_dynamic_data, TaskDatabase(parent)
+                    ),
+                    f"Failed to compute dynamic data for "
+                    f"{parent.task_type}/{parent.task_name} ({parent.id}): "
+                    f"{{message}}",
+                    "dynamic-data-failed",
+                )
 
-                try:
-                    succeeded = orchestrator.callback(work_request)
-                except Exception as exc:
-                    message = describe_exc(exc)
-                    raise WorkflowRunError(
-                        work_request,
-                        f"Orchestrator failed: {message}",
-                        "orchestrator-failed",
-                    ) from exc
+                succeeded = run_or_raise_workflow_run_error(
+                    partial(orchestrator.callback, work_request),
+                    "Orchestrator failed: {message}",
+                    "orchestrator-failed",
+                )
 
                 work_request.mark_completed(
                     WorkRequest.Results.SUCCESS
@@ -696,27 +702,20 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
 
             case (TaskTypes.WORKFLOW, _):
                 with work_request.running_workflow_orchestrator():
-                    try:
-                        orchestrator.ensure_dynamic_data(
-                            TaskDatabase(orchestrator.work_request)
-                        )
-                    except Exception as exc:
-                        message = describe_exc(exc)
-                        raise WorkflowRunError(
-                            work_request,
-                            f"Failed to compute dynamic data: {message}",
-                            "dynamic-data-failed",
-                        ) from exc
+                    run_or_raise_workflow_run_error(
+                        partial(
+                            orchestrator.ensure_dynamic_data,
+                            TaskDatabase(orchestrator.work_request),
+                        ),
+                        "Failed to compute dynamic data: {message}",
+                        "dynamic-data-failed",
+                    )
 
-                    try:
-                        orchestrator.populate()
-                    except Exception as exc:
-                        message = describe_exc(exc)
-                        raise WorkflowRunError(
-                            work_request,
-                            f"Orchestrator failed: {message}",
-                            "orchestrator-failed",
-                        ) from exc
+                    run_or_raise_workflow_run_error(
+                        orchestrator.populate,
+                        "Orchestrator failed: {message}",
+                        "orchestrator-failed",
+                    )
 
                     if work_request.children.exists():
                         orchestrator.work_request.unblock_workflow_children()
