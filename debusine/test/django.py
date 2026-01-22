@@ -55,7 +55,9 @@ from django.db import (
     transaction,
 )
 from django.db.models import Model, QuerySet
+from django.http import HttpRequest
 from django.http.response import HttpResponseBase
+from django.template import engines
 from django.test.client import JSON_CONTENT_TYPE_RE
 from rest_framework import status
 
@@ -861,6 +863,16 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         request_finished.disconnect(close_old_connections)
         response.close()  # will fire request_finished
         request_finished.connect(close_old_connections)
+
+    def render_string(
+        self,
+        template_code: str,
+        request: HttpRequest,
+        **context: Any,
+    ) -> str:
+        """Render a template from a string."""
+        template = engines["django"].from_string(template_code)
+        return template.render(context, request=request)
 
 
 class PlaygroundTestCase(BaseDjangoTestCase):

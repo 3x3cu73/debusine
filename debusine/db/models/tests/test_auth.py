@@ -538,6 +538,7 @@ class GroupTests(TestCase):
     group: ClassVar[Group]
     other_scope: ClassVar[Scope]
     other_group: ClassVar[Group]
+    workspace_group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -547,6 +548,9 @@ class GroupTests(TestCase):
         cls.other_scope = cls.playground.get_or_create_scope(name="other")
         cls.other_group = cls.playground.create_group(
             "other", scope=cls.other_scope
+        )
+        cls.workspace_group = cls.playground.create_group(
+            "group", workspace=cls.scenario.workspace
         )
 
     def assertRole(
@@ -631,14 +635,23 @@ class GroupTests(TestCase):
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
-        self.assertEqual(
-            self.group.get_absolute_url(),
-            "/debusine/-/groups/group/",
-        )
-        self.assertEqual(
-            self.other_group.get_absolute_url(),
-            "/other/-/groups/other/",
-        )
+        for group, expected in (
+            (self.group, "/debusine/-/groups/group/"),
+            (self.other_group, "/other/-/groups/other/"),
+            (self.workspace_group, "/debusine/System/groups/group/"),
+        ):
+            with self.subTest(group=repr(group)):
+                self.assertEqual(group.get_absolute_url(), expected)
+
+    def test_get_absolute_url_audit_log(self) -> None:
+        """Test the get_absolute_url_audit_log method."""
+        for group, expected in (
+            (self.group, "/debusine/-/groups/group/audit-log/"),
+            (self.other_group, "/other/-/groups/other/audit-log/"),
+            (self.workspace_group, "/debusine/System/groups/group/audit-log/"),
+        ):
+            with self.subTest(group=repr(group)):
+                self.assertEqual(group.get_absolute_url_audit_log(), expected)
 
     def test_ui(self) -> None:
         from debusine.web.views.ui.auth import GroupUI
@@ -942,7 +955,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display",
             users=AnonymousUser(),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
         )
 
     def test_can_display_workers(self) -> None:
@@ -954,7 +967,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display",
             users=[None],
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -974,7 +987,12 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display",
             users=[self.scenario.user, admin, member, other],
-            allowed=[self.group, owner_group, self.other_group],
+            allowed=[
+                self.group,
+                owner_group,
+                self.other_group,
+                self.workspace_group,
+            ],
         )
 
     def test_can_display_audit_log_anonymous(self) -> None:
@@ -982,7 +1000,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display_audit_log",
             users=AnonymousUser(),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
         )
 
     def test_can_display_audit_log_workers(self) -> None:
@@ -994,7 +1012,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display_audit_log",
             users=[None],
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -1016,7 +1034,12 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display_audit_log",
             users=[self.scenario.user, admin, member, other],
-            allowed=[self.group, owner_group, self.other_group],
+            allowed=[
+                self.group,
+                owner_group,
+                self.other_group,
+                self.workspace_group,
+            ],
         )
 
     def test_can_manage_anonymous(self) -> None:
@@ -1024,7 +1047,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=AnonymousUser(),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
         )
 
     def test_can_manage_workers(self) -> None:
@@ -1036,7 +1059,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=[None],
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -1048,7 +1071,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=self.scenario.user,
-            allowed=[self.group, owner_group],
+            allowed=[self.group, owner_group, self.workspace_group],
             denied=[self.other_group],
         )
 
@@ -1058,7 +1081,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=(None, AnonymousUser(), self.scenario.user),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -1071,29 +1094,86 @@ class GroupTests(TestCase):
             "can_manage",
             users=self.scenario.user,
             allowed=self.group,
-            denied=self.other_group,
+            denied=[self.other_group, self.workspace_group],
         )
 
 
 class GroupMembershipTests(TestCase):
     """Test for py:class:`GroupMembership`."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
+
+    other_scope: ClassVar[Scope]
+
+    group: ClassVar[Group]
+    other_group: ClassVar[Group]
+    workspace_group: ClassVar[Group]
 
     membership: ClassVar[GroupMembership]
+    other_membership: ClassVar[GroupMembership]
+    workspace_membership: ClassVar[GroupMembership]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        group = cls.playground.create_group("group", users=[cls.scenario.user])
+        cls.other_scope = cls.playground.get_or_create_scope(name="other")
+
+        cls.group = cls.playground.create_group(
+            "group", users=[cls.scenario.user]
+        )
+        cls.other_group = cls.playground.create_group(
+            "group", scope=cls.other_scope, users=[cls.scenario.user]
+        )
+        cls.workspace_group = cls.playground.create_group(
+            "group", workspace=cls.scenario.workspace, users=[cls.scenario.user]
+        )
+
         cls.membership = GroupMembership.objects.get(
-            user=cls.scenario.user, group=group
+            user=cls.scenario.user, group=cls.group
+        )
+        cls.other_membership = GroupMembership.objects.get(
+            user=cls.scenario.user, group=cls.other_group
+        )
+        cls.workspace_membership = GroupMembership.objects.get(
+            user=cls.scenario.user, group=cls.workspace_group
         )
 
     def test_str(self) -> None:
-        """Test stringification."""
-        self.assertEqual(str(self.membership), "debusine/group:playground")
+        for membership, expected in (
+            (self.membership, "debusine/group:playground"),
+            (self.other_membership, "other/group:playground"),
+            (
+                self.workspace_membership,
+                "debusine/System/group:playground",
+            ),
+        ):
+            with self.subTest(group=repr(membership.group)):
+                self.assertEqual(str(membership), expected)
+
+    def test_get_absolute_url_update(self) -> None:
+        for membership, expected in (
+            (self.membership, "/debusine/-/groups/group/edit/playground/"),
+            (self.other_membership, "/other/-/groups/group/edit/playground/"),
+            (
+                self.workspace_membership,
+                "/debusine/System/groups/group/edit/playground/",
+            ),
+        ):
+            with self.subTest(group=repr(membership.group)):
+                self.assertEqual(membership.get_absolute_url_update(), expected)
+
+    def test_get_absolute_url_remove(self) -> None:
+        for membership, expected in (
+            (self.membership, "/debusine/-/groups/group/remove/playground/"),
+            (self.other_membership, "/other/-/groups/group/remove/playground/"),
+            (
+                self.workspace_membership,
+                "/debusine/System/groups/group/remove/playground/",
+            ),
+        ):
+            with self.subTest(group=repr(membership.group)):
+                self.assertEqual(membership.get_absolute_url_remove(), expected)
 
 
 class GroupAuditLogEntryTests(TestCase):

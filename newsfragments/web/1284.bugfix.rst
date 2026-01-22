@@ -1,0 +1,5 @@
+Add UI for workspace-specifc groups.
+
+The UI was lagging behind after the introduction of workspace-specific group.
+Now the group management URL structure is duplicated under the workspace URL
+namespace, to manage a workspace's groups.

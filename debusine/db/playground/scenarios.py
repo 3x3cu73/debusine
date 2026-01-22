@@ -1162,7 +1162,10 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
 
         # Make them owners of the playground workspace...
         role_group = self.playground.create_group_role(
-            self.workspace, Workspace.Roles.OWNER, users=[self.user]
+            self.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.user],
+            name="Admins",
         )
         # ...and admin of the owners group
         role_group.set_user_role(self.user, Group.Roles.ADMIN)
@@ -1172,11 +1175,10 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         other_group.add_user(self.user)
         other_group.add_user(other_user)
 
-        # Create a workspace-scoped group
-        ws_group = Group.objects.create(
-            name="Admins", scope=self.scope, workspace=self.workspace
-        )
+        # Create an unscoped Admins group
+        ws_group = Group.objects.create(name="Admins", scope=self.scope)
         ws_group.add_user(self.user)
+        ws_group.set_user_role(self.user, Group.Roles.ADMIN)
 
         # Create a worker pool and some workers
         self.worker_pool = self.playground.create_worker_pool("playground")

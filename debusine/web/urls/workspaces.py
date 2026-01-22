@@ -68,6 +68,10 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
         views.TaskConfigInspectorView.as_view(),
         name="task_configuration_inspector",
     ),
+    path(
+        "groups/",
+        include("debusine.web.urls.groups", namespace="groups"),
+    ),
 ]
 
 urlpatterns = [
