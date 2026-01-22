@@ -18,3 +18,4 @@ Development blueprints
     experiment-workspaces
     page-title-refactoring
     more-flexible-workflow-templates
+    tag-based-scheduling
