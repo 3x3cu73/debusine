@@ -247,7 +247,7 @@ class TestCase(unittest.TestCase):
     @contextlib.contextmanager
     def assertLogsContains(
         self, message: str, expected_count: int = 1, **assert_logs_kwargs: Any
-    ) -> "Generator[_LoggingWatcher, None, None]":
+    ) -> "Generator[_LoggingWatcher]":
         """
         Raise failureException if message is not in the logs.
 

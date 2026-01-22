@@ -785,13 +785,13 @@ class TaskConfigurationInspectorForm(BootstrapMixin, Form):
         cast(ChoiceField, self.fields["subject"]).choices = subject_choices
 
         context_choices = [("", "(unspecified)")]
-        for context in (
+        for child_context in (
             children.order_by("data__context")
             .values_list("data__context", flat=True)
             .distinct()
         ):
-            if context is not None:
-                context_choices.append((context, context))
+            if child_context is not None:
+                context_choices.append((child_context, child_context))
         cast(ChoiceField, self.fields["context"]).choices = context_choices
 
 
