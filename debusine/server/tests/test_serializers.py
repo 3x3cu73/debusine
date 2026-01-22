@@ -996,6 +996,16 @@ class CollectionSerializerTests(TestCase):
                 s = self.create(name=value)
                 self.assertIs(s.is_valid(), expected)
 
+    def test_category_validation(self) -> None:
+        for value, expected in (
+            ("debian:suite", True),
+            ("foobar", False),
+            ("9000", False),
+        ):
+            with self.subTest(category=value):
+                s = self.create(category=value)
+                self.assertIs(s.is_valid(), expected)
+
     def test_duration(self) -> None:
         for value, expected in (
             (None, None),

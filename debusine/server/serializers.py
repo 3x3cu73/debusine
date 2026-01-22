@@ -32,6 +32,7 @@ from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    CollectionCategory,
     DebusineTaskConfiguration,
 )
 from debusine.assets import AssetCategory, asset_data_model
@@ -1004,7 +1005,9 @@ class CollectionSerializer(
 
     validation_error_title = "Cannot deserialize collection"
 
-    category = serializers.CharField(required=False)
+    category = serializers.ChoiceField(
+        choices=list(CollectionCategory), required=False
+    )
     name = serializers.CharField(required=False)
     full_history_retention_period = DurationInDays(
         allow_null=True, required=False
