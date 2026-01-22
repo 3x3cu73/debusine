@@ -84,7 +84,7 @@ class SidebarItem(Widget):
 class SidebarElement(SidebarItem):
     """Informative element for the right sidebar."""
 
-    def render(self, context: BaseContext) -> str:  # noqa: U100
+    def render(self, context: BaseContext) -> str:  # noqa: ARG002, U100
         """Render this item."""
         if self.icon_tooltip:
             icon_title = format_html(' title="{}"', self.icon_tooltip)
@@ -108,7 +108,7 @@ class SidebarAction(SidebarItem):
     # Action URL
     url: str
 
-    def render(self, context: BaseContext) -> str:  # noqa: U100
+    def render(self, context: BaseContext) -> str:  # noqa: ARG002, U100
         """Render this item."""
         if self.icon_tooltip:
             icon_title = format_html(' title="{}"', self.icon_tooltip)

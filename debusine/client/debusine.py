@@ -1062,7 +1062,9 @@ class Debusine:
 
             self._logger.info("Requesting %s", url)
 
-            def connected(msg_content: dict[Any, Any]) -> None:  # noqa: U100
+            def connected(
+                msg_content: dict[Any, Any],  # noqa: ARG001, U100
+            ) -> None:
                 self._logger.info("Connected!")
 
             async with session.ws_connect(

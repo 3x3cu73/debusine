@@ -155,7 +155,7 @@ class CreateTests(BaseCliTests):
 
     def assertStdoutYaml(
         self,
-        workspace: str,  # noqa: U100
+        workspace: str,  # noqa: ARG002, U100
         stdout: str,
         result: WorkflowTemplateData,
     ) -> None:

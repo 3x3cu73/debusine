@@ -27,7 +27,7 @@ class SampleBaseSigningTask(
 ):
     """Sample class to test BaseSigningTask class."""
 
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def run(self, execute_directory: Path) -> bool:  # noqa: ARG002, U100
         """Succeed if this task is running in a transaction."""
         return connections["default"].in_atomic_block
 

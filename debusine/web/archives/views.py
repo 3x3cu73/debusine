@@ -234,7 +234,10 @@ class SigningKeysView(ArchiveView):
     """Signing keys for an archive or a suite."""
 
     def get(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self,
+        request: HttpRequest,  # noqa: ARG002, U100
+        *args: Any,
+        **kwargs: Any,
     ) -> HttpResponse:
         """Show signing keys for an archive or a suite."""
         self.set_archive()
@@ -274,7 +277,10 @@ class ArchiveFileView(ArchiveView, FileDownloadMixin, ABC):
         )
 
     def get(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self,
+        request: HttpRequest,  # noqa: ARG002, U100
+        *args: Any,
+        **kwargs: Any,
     ) -> HttpResponseBase:
         """Download a file."""
         self.set_archive()

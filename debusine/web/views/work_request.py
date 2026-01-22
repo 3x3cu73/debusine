@@ -647,7 +647,10 @@ class WorkRequestRetryView(
         return redirect(new_work_request.get_absolute_url())
 
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self,
+        request: HttpRequest,  # noqa: ARG002, U100
+        *args: Any,
+        **kwargs: Any,
     ) -> HttpResponse:
         """Handle POST requests."""
         work_request = self.get_object()
@@ -737,7 +740,10 @@ class WorkRequestUnblockView(
 
     @catch_http_errors
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self,
+        request: HttpRequest,  # noqa: ARG002, U100
+        *args: Any,
+        **kwargs: Any,
     ) -> HttpResponse:
         """Handle POST requests."""
         work_request = self.get_object()
@@ -808,7 +814,10 @@ class WorkRequestConfirmView(
 
     @catch_http_errors
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self,
+        request: HttpRequest,  # noqa: ARG002, U100
+        *args: Any,
+        **kwargs: Any,
     ) -> HttpResponse:
         """Handle POST requests."""
         work_request = self.get_object()

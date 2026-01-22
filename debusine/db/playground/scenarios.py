@@ -614,7 +614,7 @@ class UIRegressionTesting(DebianWorkspace):
 
     def add_result_lintian(
         self,
-        package: Artifact,  # noqa: U100
+        package: Artifact,  # noqa: ARG002, U100
         architecture: str,
         *,
         parent: WorkRequest,
@@ -645,7 +645,7 @@ class UIRegressionTesting(DebianWorkspace):
 
     def add_result_piuparts(
         self,
-        package: Artifact,  # noqa: U100
+        package: Artifact,  # noqa: ARG002, U100
         architecture: str,
         *,
         parent: WorkRequest,

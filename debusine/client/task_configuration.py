@@ -151,7 +151,7 @@ class LocalTaskConfigurationRepository(TaskConfigurationRepositoryBase):
         """Return the hash of the current git commit."""
         return None
 
-    def has_commit(self, commit: str) -> bool:  # noqa: U100
+    def has_commit(self, commit: str) -> bool:  # noqa: ARG002, U100
         """Check if the given commit hash is in our history."""
         return False
 

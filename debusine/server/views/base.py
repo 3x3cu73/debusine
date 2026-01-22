@@ -205,9 +205,9 @@ class CanDisplayFilterBackend(BaseFilterBackend):
 
     def filter_queryset(
         self,
-        request: Request,  # noqa: U100
+        request: Request,  # noqa: ARG002, U100
         queryset: QuerySet[_M],
-        view: APIView,  # noqa: U100
+        view: APIView,  # noqa: ARG002, U100
     ) -> QuerySet[_M]:
         """Keep only objects that can be displayed."""
         assert isinstance(queryset, SupportsCanDisplay)

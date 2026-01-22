@@ -437,11 +437,13 @@ class Worker:
          and it logs the reason.
         """
 
-        def connected(msg_content: dict[Any, Any]) -> None:  # noqa: U100
+        def connected(
+            msg_content: dict[Any, Any],  # noqa: ARG001, U100
+        ) -> None:
             logging.info("Connected to %s", self._config.api_url)
 
         async def work_request_available(
-            msg_content: dict[Any, Any],  # noqa: U100
+            msg_content: dict[Any, Any],  # noqa: ARG001, U100
         ) -> None:
             await self._request_and_execute_work_request()
 
@@ -490,7 +492,7 @@ class Worker:
         return await inner()
 
     async def _send_dynamic_metadata(
-        self, msg_content: dict[Any, Any]  # noqa: U100
+        self, msg_content: dict[Any, Any]  # noqa: ARG002, U100
     ) -> None:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 

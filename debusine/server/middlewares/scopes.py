@@ -174,7 +174,9 @@ class AuthorizationMiddleware(MiddlewareMixin):
         setattr(request, "_debusine_token", token)
 
     def _set_worker_token(
-        self, request: django.http.HttpRequest, token: "Token"  # noqa: U100
+        self,
+        request: django.http.HttpRequest,  # noqa: ARG002, U100
+        token: "Token",
     ) -> django.http.HttpResponseForbidden | None:
         """Set the context from a worker token."""
         from debusine.db.context import context

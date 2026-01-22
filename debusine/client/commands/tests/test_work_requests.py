@@ -594,7 +594,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
         super().setUp()
 
     def artifact_get(
-        self, debusine: None, artifact_id: int  # noqa: U100
+        self, debusine: None, artifact_id: int  # noqa: ARG002, U100
     ) -> ArtifactResponse:
         """
         Return copy of self.artifact changing its id to artifact_id.

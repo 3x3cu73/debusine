@@ -335,7 +335,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int,
+            destination: Path,  # noqa: ARG001, U100
+            **kwargs: Any,
         ) -> ArtifactResponse:
             return self.make_artifact_response(signing_input, artifact_id)
 
@@ -537,7 +539,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         }
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int,
+            destination: Path,  # noqa: ARG001, U100
+            **kwargs: Any,
         ) -> ArtifactResponse:
             return responses[artifact_id]
 

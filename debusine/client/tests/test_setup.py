@@ -1158,7 +1158,9 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token, user confirmed."""
         cfg = self._config()
 
-        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(
+            console: BufferConsole,  # noqa: ARG001, U100
+        ) -> bool:
             cfg.set_api_token("12345678")
             return True
 
@@ -1182,7 +1184,9 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token, user cancelled."""
         cfg = self._config()
 
-        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(
+            console: BufferConsole,  # noqa: ARG001, U100
+        ) -> bool:
             cfg.set_api_token(None)
             return True
 
@@ -1208,7 +1212,9 @@ class ServerConfigEditorTests(TestCase):
 
         call_count = 0
 
-        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(
+            console: BufferConsole,  # noqa: ARG001, U100
+        ) -> bool:
             nonlocal call_count
             try:
                 match call_count:

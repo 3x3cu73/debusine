@@ -619,12 +619,12 @@ class ModelCommandTests(BaseCliTests):
                 raise NotImplementedError("MockWorkspaceCommand.run")
 
             def _list_rich(
-                self, instances: Iterable[StrictBaseModel]  # noqa: U100
+                self, instances: Iterable[StrictBaseModel]  # noqa: ARG002, U100
             ) -> None:
                 print("LIST")
 
             def _show_rich(
-                self, instance: StrictBaseModel  # noqa: U100
+                self, instance: StrictBaseModel  # noqa: ARG002, U100
             ) -> None:
                 print("SHOW")
 

@@ -74,8 +74,8 @@ class RoleBase(str):
     def __new__(
         cls,
         value: str,
-        label: str | None = None,  # noqa: U100
-        implied_by: ImpliedByCollection = (),  # noqa: U100
+        label: str | None = None,  # noqa: ARG004, U100
+        implied_by: ImpliedByCollection = (),  # noqa: ARG004, U100
     ) -> Self:
         """Construct the string from value, ignoring other args."""
         return super().__new__(cls, value)

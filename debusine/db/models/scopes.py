@@ -198,7 +198,7 @@ class Scope(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.ALWAYS,
     )
-    def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
+    def can_display(self, user: PermissionUser) -> bool:  # noqa: ARG002, U100
         """Check if the scope can be displayed."""
         return True
 

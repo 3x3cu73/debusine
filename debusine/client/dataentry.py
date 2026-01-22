@@ -125,7 +125,7 @@ class DataEntry(cmd.Cmd, abc.ABC):
                 self.console.print(inspect.getdoc(func))
                 self.console.print()
 
-    def do_quit(self, arg: str) -> bool:  # noqa: U100
+    def do_quit(self, arg: str) -> bool:  # noqa: ARG002, U100
         """Quit editor."""
         return True
 
@@ -164,7 +164,7 @@ class DataEntry(cmd.Cmd, abc.ABC):
             self.menu()
         return res
 
-    def cmdloop(self, intro: Any | None = None) -> None:  # noqa: U100
+    def cmdloop(self, intro: Any | None = None) -> None:  # noqa: ARG002, U100
         """Show menu when entering the loop."""
         self.menu()
         super().cmdloop()

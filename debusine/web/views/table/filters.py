@@ -45,7 +45,7 @@ class FilterWidget(Widget):
 class MenuEntry(FilterWidget):
     """Standard menu entry, activating the filter form."""
 
-    def render(self, context: Context) -> str:  # noqa: U100
+    def render(self, context: Context) -> str:  # noqa: ARG002, U100
         """Render the filter as widget."""
         return format_html(
             "<a class='dropdown-item debusine-dropdown-remote'"
@@ -60,7 +60,7 @@ class MenuEntry(FilterWidget):
 class MenuEntryToggle(FilterWidget):
     """Menu entry that toggles the filter value."""
 
-    def render(self, context: Context) -> str:  # noqa: U100
+    def render(self, context: Context) -> str:  # noqa: ARG002, U100
         """Render the filter as widget."""
         if self.filter.value:
             url = self.filter.qs_remove
@@ -250,10 +250,10 @@ class BoundFilter(Generic[M]):
 
     def add_option(
         self,
-        name: str,  # noqa: U100
-        label: str,  # noqa: U100
-        query: Q,  # noqa: U100
-        icon: str | None = None,  # noqa: U100
+        name: str,  # noqa: ARG002, U100
+        label: str,  # noqa: ARG002, U100
+        query: Q,  # noqa: ARG002, U100
+        icon: str | None = None,  # noqa: ARG002, U100
     ) -> None:
         """Add an option to the selection list."""
         raise ImproperlyConfigured(
@@ -437,7 +437,7 @@ class FilterSelectOne(Filter):
         self.options = options
 
     def filter_queryset(
-        self, queryset: QuerySet[M, M], value: Any  # noqa: U100
+        self, queryset: QuerySet[M, M], value: Any  # noqa: ARG002, U100
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         raise ImproperlyConfigured(

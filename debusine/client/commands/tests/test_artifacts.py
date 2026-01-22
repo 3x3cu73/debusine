@@ -605,10 +605,10 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
         def upload_artifact(
             _self: Debusine,
-            local_artifact: LocalArtifact[Any],  # noqa: U100
+            local_artifact: LocalArtifact[Any],  # noqa: ARG001, U100
             *,
-            workspace: str | None,  # noqa: U100
-            expire_at: dt.datetime | None,  # noqa: U100
+            workspace: str | None,
+            expire_at: dt.datetime | None,  # noqa: ARG001, U100
         ) -> RemoteArtifact:
             if workspace is None:  # pragma: no cover
                 workspace = "System"

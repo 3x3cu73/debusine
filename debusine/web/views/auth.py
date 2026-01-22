@@ -451,7 +451,10 @@ class GroupDetailView(
     # Adapted from BaseDeleteView, since ProcessFormView does not set
     # self.object
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self,
+        request: HttpRequest,  # noqa: ARG002, U100
+        *args: Any,
+        **kwargs: Any,
     ) -> HttpResponse:
         """Handle POST requests."""
         self.object = self.get_object()
@@ -554,7 +557,7 @@ class MembershipDeleteView(
         )
 
     def form_valid(
-        self, form: ModelFormBase[GroupMembership]  # noqa: U100
+        self, form: ModelFormBase[GroupMembership]  # noqa: ARG002, U100
     ) -> HttpResponse:
         """Remove the group member."""
         success_url = self.get_success_url()

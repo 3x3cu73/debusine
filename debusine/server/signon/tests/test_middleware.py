@@ -30,7 +30,9 @@ PROVIDERS_CONFIG = [
 ]
 
 
-def mock_get_response(request: HttpRequest) -> HttpResponse:  # noqa: U100
+def mock_get_response(
+    request: HttpRequest,  # noqa: ARG001, U100
+) -> HttpResponse:
     """Mock version of get_response to use for testing middlewares."""
     return HttpResponse()
 

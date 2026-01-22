@@ -793,7 +793,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         self._source_artifacts_ids.append(artifact_id)
         return artifact_response
 
-    def fetch_input(self, destination: Path) -> bool:  # noqa: U100
+    def fetch_input(self, destination: Path) -> bool:  # noqa: ARG002, U100
         """
         Download artifacts needed by the task, update self.source_artifacts_ids.
 
@@ -806,7 +806,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         return True
 
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self, download_directory: Path  # noqa: ARG002, U100
     ) -> bool:
         """
         Configure task: set variables needed for the self._cmdline().
@@ -816,17 +816,19 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         return True
 
     def prepare_to_run(
-        self, download_directory: Path, execute_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: ARG002, U100
+        execute_directory: Path,  # noqa: ARG002, U100
     ) -> None:
         """Prepare the execution environment to do the main work of the task."""
         # Do nothing by default.
 
     @abstractmethod
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def run(self, execute_directory: Path) -> bool:  # noqa: ARG002, U100
         """Do the main work of the task."""
 
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+        self, build_directory: Path  # noqa: ARG002, U100
     ) -> list[str]:
         """Return list of errors after doing the main work of the task."""
         return []
@@ -1321,8 +1323,8 @@ class RunCommandTask(
 
     def task_succeeded(
         self,
-        returncode: int | None,  # noqa: U100
-        execute_directory: Path,  # noqa: U100
+        returncode: int | None,
+        execute_directory: Path,  # noqa: ARG002, U100
     ) -> bool:
         """
         Sub-tasks can evaluate if the task was a success or failure.

@@ -526,7 +526,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         assert self.worker is not None
 
         async def process_message(
-            msg: aiohttp.WSMessage, client: Debusine  # noqa: U100
+            msg: aiohttp.WSMessage, client: Debusine  # noqa: ARG001, U100
         ) -> bool:
             assert self.worker is not None
             await self.worker.close()
@@ -1154,7 +1154,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.setup_worker()
         assert self.worker is not None
 
-        def sleep(delay: float) -> None:  # noqa: U100
+        def sleep(delay: float) -> None:  # noqa: ARG001, U100
             self.server_config.get_next_for_worker = (
                 ServerConfig.GetNextForWorkerResponse.VALID_WORK_REQUEST
             )

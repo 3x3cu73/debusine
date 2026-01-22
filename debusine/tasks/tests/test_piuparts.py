@@ -372,7 +372,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         def _create_basetgz_file(
             artifact_id: int,
             destination: Path,
-            default_category: CollectionCategory | None = None,  # noqa: U100
+            default_category: (  # noqa: ARG001, U100
+                CollectionCategory | None
+            ) = None,
         ) -> ArtifactResponse:
             symlinks: list[tuple[Path, Path]] = []
             empty_files: list[Path] = []

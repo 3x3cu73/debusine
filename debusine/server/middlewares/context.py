@@ -25,7 +25,7 @@ class ContextMiddleware(MiddlewareMixin):
     """Run get_response in a private contextvar context."""
 
     def process_request(
-        self, request: django.http.HttpRequest  # noqa: U100
+        self, request: django.http.HttpRequest  # noqa: ARG002, U100
     ) -> None:
         """Process request in middleware."""
         from debusine.db.context import context

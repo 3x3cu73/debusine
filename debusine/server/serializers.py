@@ -149,7 +149,7 @@ class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
 class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
     """Add a links record to a serializer."""
 
-    def get_links(self, instance: T) -> dict[str, Link]:  # noqa: U100
+    def get_links(self, instance: T) -> dict[str, Link]:  # noqa: ARG002, U100
         """Return links for this object."""
         return {}
 
@@ -570,7 +570,7 @@ class ArtifactSerializerResponse(
 
         return files
 
-    def _download_tar_gz_url(self, obj: Artifact) -> str:  # noqa: U100
+    def _download_tar_gz_url(self, obj: Artifact) -> str:  # noqa: ARG002, U100
         """Based on self._base_download_url return URL to download .tar.gz."""
         return self._base_download_url + "?archive=tar.gz"
 

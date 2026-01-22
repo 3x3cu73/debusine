@@ -394,7 +394,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         debusine_mock = self.mock_debusine()
 
         def artifact_get(
-            artifact_id: int, workspace: str  # noqa: U100
+            artifact_id: int, workspace: str  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             """Fake for debusine client artifact_get."""
             if artifact_id == source_artifact.id:
@@ -1947,7 +1947,9 @@ broken-packages: 4
         """The build directory is checked for consistency errors."""
 
         def populate_sbuild_directory(
-            cmd: list[str], working_directory: Path, **kwargs: Any  # noqa: U100
+            cmd: list[str],  # noqa: ARG001, U100
+            working_directory: Path,
+            **kwargs: Any,
         ) -> int:
             (dsc := working_directory / "hello.dsc").touch()
             self.write_changes_file(working_directory / "hello.changes", [dsc])
