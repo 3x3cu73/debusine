@@ -78,15 +78,15 @@ class WorkerPool(models.Model):
         """Return the id and name of the WorkerPool."""
         return f"Id: {self.id} Name: {self.name}"
 
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to view this WorkerPool."""
+        return reverse("worker-pools:detail", kwargs={"name": self.name})
+
     def ui(self, request: "HttpRequest") -> "WorkerPoolUI":
         """Return a UI helper for this instance."""
         from debusine.web.views.ui.worker_pools import WorkerPoolUI
 
         return WorkerPoolUI.get(request, self)
-
-    def get_absolute_url(self) -> str:
-        """Return an absolute URL to view this WorkerPool."""
-        return reverse("worker-pools:detail", kwargs={"name": self.name})
 
     @property
     def limits_model(self) -> WorkerPoolLimits:
@@ -233,17 +233,17 @@ class ScopeWorkerPool(models.Model):
     priority = models.IntegerField(default=0)
     limits = JSONField(default=dict, blank=True)
 
-    @property
-    def limits_model(self) -> ScopeWorkerPoolLimits:
-        """Return the pydantic model for limits."""
-        return ScopeWorkerPoolLimits.model_validate(self.limits)
-
     def __str__(self) -> str:
         """Return the id and name of the ScopeWorkerPool."""
         return (
             f"Id: {self.id} WorkerPool: {self.worker_pool.name} "
             f"Scope: {self.scope.name}"
         )
+
+    @property
+    def limits_model(self) -> ScopeWorkerPoolLimits:
+        """Return the pydantic model for limits."""
+        return ScopeWorkerPoolLimits.model_validate(self.limits)
 
 
 class WorkerPoolTaskExecutionStatistics(models.Model):

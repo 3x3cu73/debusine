@@ -135,8 +135,6 @@ class KeyManager(models.Manager["Key"]):
 class Key(models.Model):
     """A key managed by the debusine signing service."""
 
-    objects = KeyManager()
-
     Purpose: TypeAlias = KeyPurpose
 
     purpose = models.CharField(max_length=32, choices=Purpose.choices)
@@ -145,6 +143,8 @@ class Key(models.Model):
     public_key = models.BinaryField()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(blank=True, null=True)
+
+    objects = KeyManager()
 
     class Meta(TypedModelMeta):
         app_label = "signing"

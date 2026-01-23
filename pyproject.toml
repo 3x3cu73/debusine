@@ -319,6 +319,7 @@ ignore = [
     "D106",     # undocumented-public-nested-class
     "D203",     # incorrect-blank-line-before-class
     "D212",     # multi-line-summary-first-line
+    "DJ008",    # django-model-without-dunder-str
     "RUF001",   # ambiguous-unicode-character-string
     "RUF002",   # ambiguous-unicode-character-docstring
     "RUF005",   # collection-literal-concatenation
@@ -344,6 +345,7 @@ select = [
     "C90",      # mccabe
     "COM818",   # flake8-commas: trailing-comma-on-bare-tuple
     "D",        # pydocstyle
+    "DJ",       # flake8-django
     "E",        # pycodestyle: Error
     "F",        # pyflakes
     "FURB",     # refurb

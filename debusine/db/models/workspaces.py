@@ -439,8 +439,6 @@ class Workspace(models.Model):
 
     Roles: TypeAlias = WorkspaceRoles
 
-    objects = WorkspaceManager.from_queryset(WorkspaceQuerySet)()
-
     name = models.CharField(
         max_length=255, validators=[validate_workspace_name]
     )
@@ -474,6 +472,8 @@ class Workspace(models.Model):
         ),
     )
 
+    objects = WorkspaceManager.from_queryset(WorkspaceQuerySet)()
+
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
         constraints = [
@@ -483,11 +483,21 @@ class Workspace(models.Model):
             ),
         ]
 
-    def ui(self, request: "HttpRequest") -> "WorkspaceUI":
-        """Return a UI helper for this instance."""
-        from debusine.web.views.ui.workspaces import WorkspaceUI
+    def __str__(self) -> str:
+        """Return basic information of Workspace."""
+        return f"{self.scope.name}/{self.name}"
 
-        return WorkspaceUI.get(request, self)
+    @copy_signature_from(models.Model.save)
+    def save(self, **kwargs: Any) -> None:
+        """Wrap save with permission checks."""
+        if self._state.adding:
+            # Create
+            enforce(self.scope.can_create_workspace)
+        else:
+            # Update
+            ...  # TODO: check for update permissions
+
+        return super().save(**kwargs)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this workspace."""
@@ -495,6 +505,12 @@ class Workspace(models.Model):
 
         with urlconf_scope(self.scope.name):
             return reverse("workspaces:detail", kwargs={"wname": self.name})
+
+    def ui(self, request: "HttpRequest") -> "WorkspaceUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.workspaces import WorkspaceUI
+
+        return WorkspaceUI.get(request, self)
 
     def get_absolute_url_configure(self) -> str:
         """Return an absolute URL to configure this workspace."""
@@ -511,18 +527,6 @@ class Workspace(models.Model):
             return reverse(
                 "workspaces:update_inheritance", kwargs={"wname": self.name}
             )
-
-    @copy_signature_from(models.Model.save)
-    def save(self, **kwargs: Any) -> None:
-        """Wrap save with permission checks."""
-        if self._state.adding:
-            # Create
-            enforce(self.scope.can_create_workspace)
-        else:
-            # Update
-            ...  # TODO: check for update permissions
-
-        return super().save(**kwargs)
 
     def set_current(self) -> None:
         """
@@ -956,10 +960,6 @@ class Workspace(models.Model):
             yield from chain.parent.list_accessible_collections(
                 user, category, ws_seen=ws_seen, coll_seen=coll_seen
             )
-
-    def __str__(self) -> str:
-        """Return basic information of Workspace."""
-        return f"{self.scope.name}/{self.name}"
 
 
 class WorkspaceChain(models.Model):

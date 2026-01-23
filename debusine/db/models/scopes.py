@@ -151,8 +151,6 @@ class Scope(models.Model):
 
     Roles: TypeAlias = ScopeRoles
 
-    objects = ScopeManager.from_queryset(ScopeQuerySet)()
-
     name = models.CharField(
         max_length=255,
         unique=True,
@@ -176,6 +174,8 @@ class Scope(models.Model):
     file_stores = models.ManyToManyField(
         FileStore, related_name="scopes", through="db.FileStoreInScope"
     )
+
+    objects = ScopeManager.from_queryset(ScopeQuerySet)()
 
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
@@ -376,7 +376,10 @@ class FileStoreInScope(models.Model):
 
     #: If this field is set, then constrain `drain` to use the store with
     #: the given name in this scope.
-    drain_to = models.TextField(blank=True, null=True)
+    #
+    # TODO: ruff is correct that we shouldn't use null=True on a TextField,
+    # but fixing that retroactively is non-trivial.
+    drain_to = models.TextField(blank=True, null=True)  # noqa: DJ001
 
     #: If True, debusine will not add new files to this store.  Use this in
     #: combination with `drain` to prepare for removing the file store.

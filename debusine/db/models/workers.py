@@ -370,6 +370,14 @@ class Worker(models.Model):
             )
         ]
 
+    def __str__(self) -> str:
+        """Return the id and name of the Worker."""
+        return f"Id: {self.id} Name: {self.name}"
+
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to view this worker."""
+        return reverse("workers:detail", kwargs={"name": self.name})
+
     def mark_disconnected(self) -> None:
         """Update and save relevant Worker fields after disconnecting."""
         self.connected_at = None
@@ -433,16 +441,8 @@ class Worker(models.Model):
         self.dynamic_metadata_updated_at = timezone.now()
         self.save()
 
-    def __str__(self) -> str:
-        """Return the id and name of the Worker."""
-        return f"Id: {self.id} Name: {self.name}"
-
     def ui(self, request: "HttpRequest") -> "WorkerUI":
         """Return a UI helper for this instance."""
         from debusine.web.views.ui.workers import WorkerUI
 
         return WorkerUI.get(request, self)
-
-    def get_absolute_url(self) -> str:
-        """Return an absolute URL to view this worker."""
-        return reverse("workers:detail", kwargs={"name": self.name})

@@ -270,6 +270,28 @@ class Asset(models.Model):
             ),
         ]
 
+    def __str__(self) -> str:
+        """Return basic information of Asset."""
+        return (
+            f"Id: {self.id} "
+            f"Category: {self.category} "
+            f"Workspace: {self.workspace}"
+        )
+
+    @copy_signature_from(models.Model.save)
+    def save(self, **kwargs: Any) -> None:
+        """Wrap save with permission checks."""
+        from debusine.db.context import context
+
+        if context.permission_checks_disabled:
+            pass
+        elif self._state.adding:
+            enforce(self.can_create)
+        else:
+            enforce(self.can_edit)
+
+        return super().save(**kwargs)
+
     def clean(self) -> None:
         """
         Ensure that data is valid for this asset category.
@@ -343,28 +365,6 @@ class Asset(models.Model):
                     ),
                 },
             ) from e
-
-    @copy_signature_from(models.Model.save)
-    def save(self, **kwargs: Any) -> None:
-        """Wrap save with permission checks."""
-        from debusine.db.context import context
-
-        if context.permission_checks_disabled:
-            pass
-        elif self._state.adding:
-            enforce(self.can_create)
-        else:
-            enforce(self.can_edit)
-
-        return super().save(**kwargs)
-
-    def __str__(self) -> str:
-        """Return basic information of Asset."""
-        return (
-            f"Id: {self.id} "
-            f"Category: {self.category} "
-            f"Workspace: {self.workspace}"
-        )
 
 
 class AssetRole(models.Model):
