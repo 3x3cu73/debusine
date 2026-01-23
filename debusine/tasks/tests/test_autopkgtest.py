@@ -24,14 +24,12 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResult,
-)
-from debusine.artifacts.models import DebianAutopkgtestResultStatus as rs
-from debusine.artifacts.models import (
     DebianAutopkgtestSource,
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
 )
+from debusine.artifacts.models import DebianAutopkgtestResultStatus as rs
 from debusine.client.debusine import Debusine
 from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError

@@ -56,6 +56,7 @@ from typing import (
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
+
     from debusine.db.models import WorkRequest
 
 from debian.debian_support import Version

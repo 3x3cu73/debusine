@@ -20,9 +20,8 @@ import itertools
 import json
 import traceback
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Sequence
 from collections.abc import Collection as AbcCollection
-from collections.abc import Generator, Sequence
 from operator import itemgetter
 from pathlib import Path
 from typing import (
