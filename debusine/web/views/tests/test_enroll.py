@@ -150,7 +150,7 @@ class ConfirmViewTests(ViewTestMixin, TestCase):
         ce = ClientEnroll.objects.create(
             nonce=self.payload.nonce, payload=self.payload.model_dump()
         )
-        ce.created_at = dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc)
+        ce.created_at = dt.datetime(2025, 1, 1, tzinfo=dt.UTC)
         ce.save()
 
         self.client.force_login(self.scenario.user)

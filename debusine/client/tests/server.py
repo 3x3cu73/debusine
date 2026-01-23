@@ -28,7 +28,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
     WORK_REQUEST_ID = 10
     WORK_REQUEST_RESULT = "success"
-    COMPLETED_AT = dt.datetime.now(dt.timezone.utc)
+    COMPLETED_AT = dt.datetime.now(dt.UTC)
     ON_COMPLETED_WORK_REQUESTS = 1
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

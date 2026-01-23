@@ -57,13 +57,9 @@ class UtilsTest(TestCase):
         yesterday_date = yesterday()
 
         # time zone aware
-        self.assertEqual(yesterday_date.tzinfo, dt.timezone.utc)
+        self.assertEqual(yesterday_date.tzinfo, dt.UTC)
 
-        delta = (
-            yesterday_date
-            - dt.datetime.now(dt.timezone.utc)
-            - dt.timedelta(days=1)
-        )
+        delta = yesterday_date - dt.datetime.now(dt.UTC) - dt.timedelta(days=1)
 
         self.assertLess(delta, dt.timedelta(seconds=1))
 
@@ -72,21 +68,15 @@ class UtilsTest(TestCase):
         tomorrow_date = tomorrow()
 
         # time zone aware
-        self.assertEqual(tomorrow_date.tzinfo, dt.timezone.utc)
+        self.assertEqual(tomorrow_date.tzinfo, dt.UTC)
 
-        delta = (
-            dt.datetime.now(dt.timezone.utc)
-            + dt.timedelta(days=1)
-            - tomorrow_date
-        )
+        delta = dt.datetime.now(dt.UTC) + dt.timedelta(days=1) - tomorrow_date
 
         self.assertLessEqual(delta, dt.timedelta(seconds=1))
 
     def test_date_time_to_isoformat_rest_framework_utc(self) -> None:
         """Test method when timezone is UTC."""
-        value = dt.datetime(
-            2023, 4, 21, 13, 14, 43, 999949, tzinfo=dt.timezone.utc
-        )
+        value = dt.datetime(2023, 4, 21, 13, 14, 43, 999949, tzinfo=dt.UTC)
         self.assertEqual(
             date_time_to_isoformat_rest_framework(value),
             "2023-04-21T13:14:43.999949Z",

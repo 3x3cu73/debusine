@@ -694,7 +694,7 @@ class TestCase(unittest.TestCase):
                 " a YYYY-MM-DD HH:MM datetime"
             )
         actual = dt.datetime.strptime(m.group(), "%Y-%m-%d %H:%M").replace(
-            tzinfo=dt.timezone.utc
+            tzinfo=dt.UTC
         )
         expected = d.replace(second=0, microsecond=0)
         self.assertEqual(actual, expected)

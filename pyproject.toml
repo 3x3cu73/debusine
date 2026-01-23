@@ -332,7 +332,6 @@ ignore = [
     "RUF059",   # unused-unpacked-variable
     "RUF100",   # unused-noqa
     "UP007",    # non-pep604-annotation-union - due to quoted annotations
-    "UP017",    # datetime-timezone-utc
     "UP031",    # printf-string-formatting
     "UP037",    # quoted-annotation
     "UP040",    # non-pep695-type-alias

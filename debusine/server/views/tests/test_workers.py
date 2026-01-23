@@ -296,13 +296,13 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """A partially-completed work request is aborted and retried."""
         # Create WorkRequest pending
         work_request_pending = self.create_work_request(
-            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.UTC),
             mark_pending=True,
         )
 
         # Create WorkRequest running with output
         work_request_running = self.create_work_request(
-            dt.datetime(2022, 1, 5, 11, 14, 22, 242178, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 11, 14, 22, 242178, dt.UTC),
             mark_running=True,
         )
         self.playground.create_build_log_artifact(
@@ -333,11 +333,11 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def test_get_running_work_request_cannot_retry(self) -> None:
         """If a running work request cannot be retried, it is logged."""
         work_request_pending = self.create_work_request(
-            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.UTC),
             mark_pending=True,
         )
         work_request_running = self.create_work_request(
-            dt.datetime(2022, 1, 5, 11, 14, 22, 242178, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 11, 14, 22, 242178, dt.UTC),
             mark_running=True,
         )
         work_request_running.task_data = {"invalid": True}
@@ -371,7 +371,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def test_get_work_request_change_status(self) -> None:
         """Get a WorkRequest change the status to running."""
         work_request = self.create_work_request(
-            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.UTC),
             mark_pending=True,
         )
 
@@ -392,7 +392,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def test_get_work_request_configured_task_data(self) -> None:
         """Get a WorkRequest shows configured task data."""
         work_request = self.create_work_request(
-            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.UTC),
             mark_pending=True,
         )
         work_request.task_data = {"test": 1}
@@ -414,12 +414,12 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """View return the older pending work request."""
         # Create WorkRequest pending
         work_request_pending_01 = self.create_work_request(
-            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 20, 204242, dt.UTC),
             mark_pending=True,
         )
 
         work_request_pending_02 = self.create_work_request(
-            dt.datetime(2022, 1, 5, 10, 13, 22, 204242, dt.timezone.utc),
+            dt.datetime(2022, 1, 5, 10, 13, 22, 204242, dt.UTC),
             mark_pending=True,
         )
         # Request
@@ -438,7 +438,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Change created_at to force a change in the order that debusine
         # sends the WorkRequests to the client
         work_request_pending_01.created_at = dt.datetime(
-            2022, 1, 5, 10, 13, 24, 204242, dt.timezone.utc
+            2022, 1, 5, 10, 13, 24, 204242, dt.UTC
         )
 
         work_request_pending_01.save()
