@@ -50,6 +50,7 @@ import socket
 import time as tm
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from textwrap import dedent
 from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
@@ -803,11 +804,15 @@ class Worker:
         stdout, stderr = await p.communicate()
         if p.returncode != 0:
             logging.warning(
-                "Hooks failed to execute in %r .\n"
-                "stdout:\n"
-                "%s\n"
-                "stderr:\n"
-                "%s",
+                dedent(
+                    """\
+                    Hooks failed to execute in %r .
+                    stdout:
+                    %s
+                    stderr:
+                    %s
+                    """
+                ).rstrip("\n"),
                 str(hook_dir),
                 stdout.decode("utf-8", errors="replace"),
                 stderr.decode("utf-8", errors="replace"),
