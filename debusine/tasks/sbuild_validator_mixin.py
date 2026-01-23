@@ -153,5 +153,4 @@ class SbuildValidatorMixin:
                         f"Size expected: {expected_size} actual: {actual_size}"
                     )
 
-                if file in files_in_directory:
-                    files_in_directory.remove(file)
+                files_in_directory.discard(file)

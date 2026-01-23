@@ -347,6 +347,7 @@ select = [
     "D",        # pydocstyle
     "E",        # pycodestyle: Error
     "F",        # pyflakes
+    "FURB",     # refurb
     "G",        # flake8-logging-format
     "I",        # isort
     "ICN",      # flake8-import-conventions

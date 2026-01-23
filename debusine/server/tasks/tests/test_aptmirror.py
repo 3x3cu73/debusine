@@ -649,13 +649,13 @@ class APTMirrorTests(TestCase):
 
         sources_path = temp_path / "Sources"
         with open(sources_path, "w") as sources:
-            for name, version in (("pkg1", "1.0"), ("pkg2", "2.0")):
-                sources.write(
-                    self.write_sample_source_package(
-                        temp_path, name, version
-                    ).dump()
-                    + "\n"
-                )
+            sources.writelines(
+                self.write_sample_source_package(
+                    temp_path, name, version
+                ).dump()
+                + "\n"
+                for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
+            )
 
         targets = [
             {
@@ -1143,13 +1143,13 @@ class APTMirrorTests(TestCase):
 
         packages_path = temp_path / "Packages"
         with open(packages_path, "w") as packages:
-            for name, version in (("pkg1", "1.0"), ("pkg2", "2.0")):
-                packages.write(
-                    self.write_sample_binary_package(
-                        temp_path, name, version, "amd64"
-                    ).dump()
-                    + "\n"
-                )
+            packages.writelines(
+                self.write_sample_binary_package(
+                    temp_path, name, version, "amd64"
+                ).dump()
+                + "\n"
+                for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
+            )
 
         targets = [
             {
