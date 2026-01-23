@@ -147,7 +147,7 @@ class ThemeSelectionView(View):
     """Select and save the current theme."""
 
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self, request: HttpRequest, *args: Any, **kwargs: Any
     ) -> HttpResponse:
         """Set the selected theme."""
         value = request.POST.get("theme", "auto")

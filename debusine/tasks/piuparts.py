@@ -527,7 +527,7 @@ class Piuparts(
 
     @override
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+        self, build_directory: Path
     ) -> list[str]:
         """Return list of errors."""
         if build_directory / self.CAPTURE_OUTPUT_FILENAME not in set(

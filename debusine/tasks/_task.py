@@ -501,9 +501,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         :returns: the newly created dynamic task data
         """
 
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> DTD:
+    def compute_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
         """
         Compute dynamic data for this task.
 
@@ -677,7 +675,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
     def get_event_reactions(
         self,
-        event_name: Literal[  # noqa: U100
+        event_name: Literal[
             "on_creation",
             "on_unblock",
             "on_assignment",

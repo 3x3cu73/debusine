@@ -298,9 +298,7 @@ class WorkspaceUpdateInheritanceView(
             .place_update_inheritance
         )
 
-    def get_context_data(
-        self, *args: Any, **kwargs: Any
-    ) -> dict[str, Any]:  # noqa: U100
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context data for the view."""
         ctx = super().get_context_data(**kwargs)
         ctx["available"] = json.dumps(
@@ -319,7 +317,7 @@ class WorkspaceUpdateInheritanceView(
         return ctx
 
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self, request: HttpRequest, *args: Any, **kwargs: Any
     ) -> HttpResponse:
         """Handle POST requests."""
         self.object = self.get_object()

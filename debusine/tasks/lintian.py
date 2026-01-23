@@ -547,7 +547,7 @@ class Lintian(
 
     @override
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+        self, build_directory: Path
     ) -> list[str]:
         """Return list of errors."""
         files_in_directory: set[Path] = set(build_directory.iterdir())
@@ -642,7 +642,7 @@ class Lintian(
 
     @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path
     ) -> bool:
         """
         Evaluate task output and return success.

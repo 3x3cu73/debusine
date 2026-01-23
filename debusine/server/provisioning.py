@@ -282,9 +282,7 @@ class ScopeWorkerAllocator:
             ),
         )
 
-    def allocate_workers(
-        self, pool: WorkerPool, amount: int  # noqa: U100
-    ) -> int:
+    def allocate_workers(self, pool: WorkerPool, amount: int) -> int:
         """
         Allocate workers on pool for the given scope.
 

@@ -429,9 +429,7 @@ class Sbuild(
 
     @override
     def task_succeeded(
-        self,
-        returncode: int | None,  # noqa: U100
-        execute_directory: Path,  # noqa: U100
+        self, returncode: int | None, execute_directory: Path
     ) -> bool:
         """
         Check whether the task succeeded.

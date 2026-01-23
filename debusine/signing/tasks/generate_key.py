@@ -47,7 +47,7 @@ class GenerateKey(
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self, execute_directory: Path, *, execution_success: bool
     ) -> None:
         """Create a signing key asset."""
         assert self.debusine is not None

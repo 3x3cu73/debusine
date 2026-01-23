@@ -559,7 +559,7 @@ class SignRepositoryIndexIntegrationTests(
         }
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             assert artifact_id == unsigned_id
             shutil.copy(release_path, destination)
@@ -709,7 +709,7 @@ class SignRepositoryIndexIntegrationTests(
         }
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             assert artifact_id == unsigned_id
             shutil.copy(release_path, destination)
@@ -848,7 +848,7 @@ class SignRepositoryIndexIntegrationTests(
         unsigned_response = self.make_artifact_response(unsigned, unsigned_id)
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             assert artifact_id == unsigned_id
             shutil.copy(release_path, destination)

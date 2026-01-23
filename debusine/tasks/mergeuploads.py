@@ -311,7 +311,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         return Upload.create(changes_file=merged_changes_path)
 
     @override
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def run(self, execute_directory: Path) -> bool:
         """Do the main work of the task."""
         all_changes = [self._read_changes(path) for path in self._changes_paths]
         merged_changes_path = self.merge_changes(execute_directory, all_changes)

@@ -35,9 +35,7 @@ class DebusineBaseCommand(BaseCommand):
         signum, frame  # fake usage for vulture
         raise SystemExit(3)
 
-    def cleanup_arguments(
-        self, *args: Any, **options: Any  # noqa: U100
-    ) -> None:
+    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
         """
         Clean up objects created by parsing arguments.
 

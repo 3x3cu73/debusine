@@ -386,7 +386,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         }
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             assert artifact_id == upload_id
             shutil.copy(dsc_path, destination)
@@ -507,7 +507,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         upload_response = self.make_artifact_response(upload, upload_id)
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             assert artifact_id == upload_id
             shutil.copy(dsc_path, destination)
