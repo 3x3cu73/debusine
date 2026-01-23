@@ -12,15 +12,7 @@
 import copy
 import datetime as dt
 import hashlib
-from typing import (
-    Any,
-    Generic,
-    Optional,
-    TYPE_CHECKING,
-    TypeVar,
-    cast,
-    overload,
-)
+from typing import Any, Optional, TYPE_CHECKING, cast, overload
 
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
@@ -54,10 +46,8 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
-A = TypeVar("A")
 
-
-class WorkerQuerySet(QuerySet["Worker", A], Generic[A]):
+class WorkerQuerySet[A](QuerySet["Worker", A]):
     """Custom QuerySet for Worker."""
 
     def connected(self) -> "WorkerQuerySet[Any]":

@@ -21,13 +21,11 @@ from itertools import chain
 from typing import (
     Any,
     Final,
-    Generic,
     Literal,
     Optional,
     Self,
     TYPE_CHECKING,
     TypeAlias,
-    TypeVar,
     assert_never,
     cast,
 )
@@ -121,8 +119,6 @@ else:
     TypedModelMeta = object
 
 logger = logging.getLogger(__name__)
-
-A = TypeVar("A")
 
 #: Limit on how many times a work request may be retried automatically.
 MAX_AUTOMATIC_RETRIES = 3
@@ -326,7 +322,7 @@ class WellKnownWorkflowTemplate(enum.StrEnum):
     UPDATE_SUITES = "update-suites"
 
 
-class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
+class WorkflowTemplateQuerySet[A](QuerySet["WorkflowTemplate", A]):
     """Custom QuerySet for WorkflowTemplate."""
 
     def in_current_scope(self) -> "WorkflowTemplateQuerySet[A]":
@@ -515,10 +511,9 @@ class WorkflowTemplate(models.Model):
             )
 
 
-class WorkRequestQuerySet(
+class WorkRequestQuerySet[A](
     CTEQuerySet,  # type: ignore[misc]
     QuerySet["WorkRequest", A],
-    Generic[A],
 ):
     """Custom QuerySet for WorkRequest."""
 

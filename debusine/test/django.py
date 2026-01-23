@@ -27,10 +27,8 @@ from pathlib import Path
 from typing import (
     Any,
     ClassVar,
-    Generic,
     Protocol,
     TYPE_CHECKING,
-    TypeVar,
     Union,
     cast,
     runtime_checkable,
@@ -74,7 +72,6 @@ from debusine.db.models.permissions import (
     Allow,
     PermissionCheckPredicate,
     PermissionUser,
-    Roles,
     get_resource_scope,
     get_resource_workspace,
     resolve_roles_list,
@@ -94,16 +91,13 @@ if TYPE_CHECKING:
 else:
     TestMixinBase = object
 
-M = TypeVar("M", bound=Model)
-R = TypeVar("R", bound=Roles)
-
 #: Type alias for response objects returned by the Django test client
 type TestResponseType = "_MonkeyPatchedWSGIResponse"
 #: Type alias for any response type
 type AnyResponseType = Union[HttpResponseBase, "_MonkeyPatchedWSGIResponse"]
 
 
-class PermissionOverride(abc.ABC, Generic[M]):
+class PermissionOverride[M: Model](abc.ABC):
     """Base class for configurable permission overrides for tests."""
 
     @abc.abstractmethod
@@ -117,7 +111,7 @@ class PermissionOverride(abc.ABC, Generic[M]):
         """Filter a QuerySet with the predicate."""
 
 
-class AllowAll(PermissionOverride[M]):
+class AllowAll[M: Model](PermissionOverride[M]):
     """Permission override allowing all."""
 
     def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: ARG002, U100
@@ -133,7 +127,7 @@ class AllowAll(PermissionOverride[M]):
         return queryset
 
 
-class DenyAll(PermissionOverride[M]):
+class DenyAll[M: Model](PermissionOverride[M]):
     """Permission override denying all."""
 
     def check(self, obj: M, user: PermissionUser) -> bool:  # noqa: ARG002, U100
@@ -149,7 +143,7 @@ class DenyAll(PermissionOverride[M]):
         return queryset.none()
 
 
-class ListFilter(PermissionOverride[M]):
+class ListFilter[M: Model](PermissionOverride[M]):
     """Permission override that includes or excludes specific items."""
 
     def __init__(
@@ -194,7 +188,7 @@ def set_context_for_resource(resource: Model, user: PermissionUser) -> None:
 
 
 @contextlib.contextmanager
-def override_permission(
+def override_permission[M: Model](
     model_cls: type[M],
     pred: str,
     override_cls: type[PermissionOverride[M]],
@@ -653,7 +647,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             self.assertNotIn(resource, list(filtered))
 
     @context.local()
-    def _test_check_predicate(
+    def _test_check_predicate[M: Model](
         self,
         user: PermissionUser,
         obj: M,
@@ -728,7 +722,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         errors.append(error)
 
     @context.local()
-    def assertPermission(
+    def assertPermission[M: Model](
         self,
         name: str,
         users: PermissionUser | AbcCollection[PermissionUser],

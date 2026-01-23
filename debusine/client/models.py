@@ -386,6 +386,9 @@ class LookupSingleResponseCollection(LookupSingleResponse):
     collection: int
 
 
+# TODO: We should use PEP 695 type parameter declarations here instead, but
+# that causes "Overloaded function implementation cannot produce return
+# type" errors on Debusine.lookup_multiple.
 LSR = TypeVar("LSR", bound=LookupSingleResponse, covariant=True)
 
 

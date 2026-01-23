@@ -11,7 +11,7 @@
 
 from base64 import b64decode
 from collections import UserList
-from typing import Any, TYPE_CHECKING, TypeVar, override
+from typing import Any, TYPE_CHECKING, override
 from unittest import TestCase as SimpleTestCase
 from unittest.mock import call, patch
 
@@ -39,10 +39,7 @@ else:
     DescribeInstancesResultTypeDef = dict[str, Any]
 
 
-LI = TypeVar("LI")
-
-
-class UnsortedList(UserList[LI]):
+class UnsortedList[LI](UserList[LI]):
     """List that compares values in any order."""
 
     @override

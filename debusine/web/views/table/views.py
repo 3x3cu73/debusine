@@ -9,7 +9,7 @@
 
 """View mixins for pagination."""
 
-from typing import Any, Generic, TYPE_CHECKING, TypeVar
+from typing import Any, TYPE_CHECKING
 
 from django.db.models import Model
 from django.views.generic import View
@@ -23,10 +23,8 @@ if TYPE_CHECKING:
 
     _SupportsPagination  # fake usage for vulture
 
-M = TypeVar("M", bound=Model)
 
-
-class TableMixin(MultipleObjectMixinBase[M], Generic[M], View):
+class TableMixin[M: Model](MultipleObjectMixinBase[M], View):
     """Mixin for ListViews using Debusine's Paginator."""
 
     table_class: type[Table[M]]

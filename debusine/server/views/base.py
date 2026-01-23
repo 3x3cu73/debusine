@@ -13,12 +13,10 @@ import logging
 from collections.abc import Callable
 from typing import (
     Any,
-    Generic,
     Protocol,
     Self,
     TYPE_CHECKING,
     TypeAlias,
-    TypeVar,
     runtime_checkable,
 )
 
@@ -136,13 +134,10 @@ class BaseAPIView(APIView):
             raise_workspace_not_found(workspace)
 
 
-_M = TypeVar("_M", bound=Model, covariant=True)
-
-
-class GetOrCreateAPIView(CreateAPIViewBase[_M], BaseAPIView, Generic[_M]):
+class GetOrCreateAPIView[M: Model](CreateAPIViewBase[M], BaseAPIView):
     """Class to create a new object (return 201 created) or return 200."""
 
-    def get_object(self) -> _M:
+    def get_object(self) -> M:
         """Override to return more API-friendly errors."""
         try:
             return super().get_object()
@@ -151,7 +146,7 @@ class GetOrCreateAPIView(CreateAPIViewBase[_M], BaseAPIView, Generic[_M]):
                 title=str(exc), status_code=status.HTTP_404_NOT_FOUND
             )
 
-    def get_existing_object(self, serializer: BaseSerializer[_M]) -> _M:
+    def get_existing_object(self, serializer: BaseSerializer[M]) -> M:
         """
         If there is an existing object matching Serializer, return it.
 
@@ -193,7 +188,7 @@ class GetOrCreateAPIView(CreateAPIViewBase[_M], BaseAPIView, Generic[_M]):
 
 
 @runtime_checkable
-class SupportsCanDisplay(Protocol[_M]):
+class SupportsCanDisplay(Protocol):
     """A query set that supports `can_display` filtering."""
 
     def can_display(self, user: PermissionUser) -> Self:
@@ -203,12 +198,12 @@ class SupportsCanDisplay(Protocol[_M]):
 class CanDisplayFilterBackend(BaseFilterBackend):
     """Filter that only allows objects that can be displayed."""
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self,
         request: Request,  # noqa: ARG002, U100
-        queryset: QuerySet[_M],
+        queryset: QuerySet[M],
         view: APIView,  # noqa: ARG002, U100
-    ) -> QuerySet[_M]:
+    ) -> QuerySet[M]:
         """Keep only objects that can be displayed."""
         assert isinstance(queryset, SupportsCanDisplay)
         return queryset.can_display(context.user)

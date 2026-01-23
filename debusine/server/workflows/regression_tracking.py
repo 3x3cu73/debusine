@@ -12,7 +12,7 @@
 import datetime as dt
 from abc import ABCMeta
 from functools import cached_property
-from typing import TypeAlias, TypeVar, override
+from typing import TypeAlias, override
 
 from django.db.models import Max, Window
 from django.db.models.fields.json import KT
@@ -31,11 +31,10 @@ from debusine.tasks.models import (
     RegressionAnalysisStatus,
 )
 
-WD = TypeVar("WD", bound=RegressionTrackingWorkflowData)
-DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
-
-class RegressionTrackingWorkflow(Workflow[WD, DTD], metaclass=ABCMeta):
+class RegressionTrackingWorkflow[
+    WD: RegressionTrackingWorkflowData, DTD: BaseDynamicTaskData
+](Workflow[WD, DTD], metaclass=ABCMeta):
     """Common code for a workflow that handles regression tracking."""
 
     @cached_property

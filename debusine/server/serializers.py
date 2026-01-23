@@ -12,15 +12,7 @@
 import datetime as dt
 from collections.abc import Callable
 from copy import copy
-from typing import (
-    Any,
-    Generic,
-    NamedTuple,
-    Never,
-    TYPE_CHECKING,
-    TypeAlias,
-    TypeVar,
-)
+from typing import Any, NamedTuple, Never, TYPE_CHECKING, TypeAlias
 
 import pydantic
 from django.conf import settings
@@ -95,11 +87,8 @@ else:
 
     FieldBase = _FieldBase
 
-T = TypeVar("T")
-PydanticModel = TypeVar("PydanticModel", bound=pydantic.BaseModel)
 
-
-class DebusineSerializerMixin(SerializerMixinBase[T], Generic[T]):
+class DebusineSerializerMixin[T](SerializerMixinBase[T]):
     """Adjust a serializer with debusine-specific behaviour."""
 
     validation_error_title: str
@@ -146,7 +135,7 @@ class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
             self.fail("required")
 
 
-class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
+class LinksSerializerMixin[T](SerializerMixinBase[T]):
     """Add a links record to a serializer."""
 
     def get_links(self, instance: T) -> dict[str, Link]:  # noqa: ARG002, U100
@@ -822,8 +811,8 @@ class CreateWorkflowRequestSerializer(
         ]
 
 
-class PydanticSerializerMixin(
-    SerializerMixinBase[PydanticModel], Generic[PydanticModel]
+class PydanticSerializerMixin[PydanticModel: pydantic.BaseModel](
+    SerializerMixinBase[PydanticModel]
 ):
     """Serialize pydantic models."""
 

@@ -9,7 +9,7 @@
 
 """DebusineHttpClient interact with the debusine server API."""
 from collections.abc import Callable, Generator
-from typing import Any, TypeVar, overload
+from typing import Any, overload
 
 import requests
 from pydantic import BaseModel, ValidationError
@@ -18,8 +18,6 @@ from urllib3.util import Retry
 
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse
-
-ClientModel = TypeVar("ClientModel", bound=BaseModel)
 
 
 class DebusineHttpClient:
@@ -35,11 +33,13 @@ class DebusineHttpClient:
 
         self._session: requests.Session | None = None
 
-    def get(self, path: str, expected_class: type[ClientModel]) -> ClientModel:
+    def get[ClientModel: BaseModel](
+        self, path: str, expected_class: type[ClientModel]
+    ) -> ClientModel:
         """Make an HTTP GET request to path, return object of expected_class."""
         return self._api_request("GET", self._api_url + path, expected_class)
 
-    def iter_paginated_get(
+    def iter_paginated_get[ClientModel: BaseModel](
         self, path: str, expected_class: type[ClientModel]
     ) -> Generator[ClientModel]:
         """
@@ -73,7 +73,7 @@ class DebusineHttpClient:
     ) -> None: ...
 
     @overload
-    def post(
+    def post[ClientModel: BaseModel](
         self,
         path: str,
         expected_class: type[ClientModel],
@@ -82,7 +82,7 @@ class DebusineHttpClient:
         expected_statuses: list[int] | None = None,
     ) -> ClientModel: ...
 
-    def post(
+    def post[ClientModel: BaseModel](
         self,
         path: str,
         expected_class: type[ClientModel] | None,
@@ -103,7 +103,7 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
-    def put(
+    def put[ClientModel: BaseModel](
         self,
         path: str,
         expected_class: type[ClientModel] | None,
@@ -135,7 +135,7 @@ class DebusineHttpClient:
     ) -> None: ...
 
     @overload
-    def patch(
+    def patch[ClientModel: BaseModel](
         self,
         path: str,
         expected_class: type[ClientModel],
@@ -144,7 +144,7 @@ class DebusineHttpClient:
         expected_statuses: list[int] | None = None,
     ) -> ClientModel: ...
 
-    def patch(
+    def patch[ClientModel: BaseModel](
         self,
         path: str,
         expected_class: type[ClientModel] | None,
@@ -165,7 +165,7 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
-    def delete(
+    def delete[ClientModel: BaseModel](
         self,
         path: str,
         *,
@@ -198,7 +198,7 @@ class DebusineHttpClient:
         return method_to_func[method]
 
     @staticmethod
-    def _handle_response_content(
+    def _handle_response_content[ClientModel: BaseModel](
         content: bytes,
         expected_class: type[ClientModel] | None,
         url: str,
@@ -232,7 +232,7 @@ class DebusineHttpClient:
     ) -> None: ...
 
     @overload
-    def _api_request(
+    def _api_request[ClientModel: BaseModel](
         self,
         method: str,
         url: str,
@@ -242,7 +242,7 @@ class DebusineHttpClient:
         expected_statuses: list[int] | None = None,
     ) -> ClientModel: ...
 
-    def _api_request(
+    def _api_request[ClientModel: BaseModel](
         self,
         method: str,
         url: str,

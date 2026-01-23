@@ -25,12 +25,10 @@ from typing import (
     Annotated,
     Any,
     BinaryIO,
-    Generic,
     IO,
     Literal,
     TYPE_CHECKING,
     TextIO,
-    TypeVar,
     TypedDict,
     Union,
     overload,
@@ -62,11 +60,8 @@ def calculate_hash(file_path: Path, hash_name: str) -> bytes:
     return hasher.digest()
 
 
-_Get = TypeVar("_Get", covariant=True)
-
-
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
-class classproperty(Generic[_Get]):
+class classproperty[Get]:
     """
     classproperty definition.
 
@@ -74,13 +69,13 @@ class classproperty(Generic[_Get]):
     that can be accessed directly from the class.
     """
 
-    def __init__(self, method: Callable[[Any], _Get]) -> None:
+    def __init__(self, method: Callable[[Any], Get]) -> None:
         """Define __init__."""
         self.fget = method
 
     def __get__(
         self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
-    ) -> _Get:
+    ) -> Get:
         """Define __get__."""
         return self.fget(cls)
 

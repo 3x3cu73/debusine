@@ -11,7 +11,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generic, TypeVar, cast
+from typing import Any, cast
 from unittest import mock
 
 from django.db import connection
@@ -27,16 +27,14 @@ from debusine.tasks.tests.helper_mixin import SampleBaseTask
 from debusine.test.django import TestCase
 from debusine.utils import extract_generic_type_arguments
 
-WD = TypeVar("WD", bound=BaseWorkflowData)
-DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
-W = TypeVar("W", bound=Workflow[Any, Any])
 
-
-class SampleWorkflow(Workflow[WD, DTD], SampleBaseTask[WD, DTD]):
+class SampleWorkflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
+    Workflow[WD, DTD], SampleBaseTask[WD, DTD]
+):
     """Common test implementation of Workflow methods."""
 
 
-class WorkflowTestBase(TestCase, Generic[W]):
+class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
     """Base class for workflow tests."""
 
     workflow_type: type[W]

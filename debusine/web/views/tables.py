@@ -10,7 +10,7 @@
 """debusine list view paginators."""
 
 from collections import defaultdict
-from typing import Any, TypeVar
+from typing import Any
 
 from django.db.models import Model, Q, QuerySet
 from django_cte import With
@@ -40,8 +40,6 @@ from debusine.web.views.table import (
     StringColumn,
     Table,
 )
-
-M = TypeVar("M", bound=Model)
 
 
 class GroupMembershipTable(Table[GroupMembership]):
@@ -185,7 +183,7 @@ class WorkRequestTable(Table[WorkRequest]):
 class FilterStatuses(FilterField):
     """Custom queryset filtering for workflow statuses."""
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
@@ -211,7 +209,7 @@ class FilterFailedWorkRequests(FilterToggle):
         """Pass an empty Q, since we ignore it for filtering."""
         super().__init__(label, q=Q())
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter the queryset."""

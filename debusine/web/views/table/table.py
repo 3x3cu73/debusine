@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 from functools import cached_property
-from typing import Any, ClassVar, Generic, TYPE_CHECKING, TypeVar, cast
+from typing import Any, ClassVar, TYPE_CHECKING, cast
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
@@ -32,11 +32,8 @@ if TYPE_CHECKING:
 
     _SupportsPagination  # fake usage for vulture
 
-M = TypeVar("M", bound=Model)
-Attr = TypeVar("Attr", bound=Attribute)
 
-
-class Table(Generic[M]):
+class Table[M: Model]:
     """Definition of a tabular presentation of a QuerySet."""
 
     #: Model class
@@ -70,7 +67,7 @@ class Table(Generic[M]):
     related_fields: Sequence[str] | None = None
 
     @classmethod
-    def _collect_declarative(
+    def _collect_declarative[Attr: Attribute](
         cls,
         attr_class: type[Attr],
         collected_name: str,

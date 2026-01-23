@@ -20,7 +20,7 @@ from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
-from typing import Generic, TypeVar, override
+from typing import override
 
 from debian.deb822 import Deb822, Packages, Sources
 from django.db import transaction
@@ -46,11 +46,9 @@ from debusine.tasks import DefaultDynamicData, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.utils import calculate_hash
 
-T = TypeVar("T", bound=Deb822)
-
 
 @dataclass
-class PlanAdd(Generic[T]):
+class PlanAdd[T: Deb822]:
     """A plan for adding a single item to a collection."""
 
     name: str
@@ -59,14 +57,14 @@ class PlanAdd(Generic[T]):
 
 
 @dataclass
-class PlanReplace(PlanAdd[T]):
+class PlanReplace[T: Deb822](PlanAdd[T]):
     """A plan for replacing a single item in a collection."""
 
     item: CollectionItem
 
 
 @dataclass
-class Plan(Generic[T]):
+class Plan[T: Deb822]:
     """A plan for updating items in a collection."""
 
     add: list[PlanAdd[T]] = field(default_factory=list)
