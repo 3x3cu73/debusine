@@ -14,7 +14,7 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Generic, TypeVar, cast, override
+from typing import Any, cast, override
 from urllib.parse import urljoin
 
 import requests
@@ -32,14 +32,9 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
-SBD = TypeVar("SBD", bound=SystemBootstrapData)
 
-
-class SystemBootstrap(
-    abc.ABC,
-    RunCommandTask[SBD, BaseDynamicTaskData],
-    DefaultDynamicData[SBD],
-    Generic[SBD],
+class SystemBootstrap[SBD: SystemBootstrapData](
+    abc.ABC, RunCommandTask[SBD, BaseDynamicTaskData], DefaultDynamicData[SBD]
 ):
     """Implement ontology SystemBootstrap."""
 

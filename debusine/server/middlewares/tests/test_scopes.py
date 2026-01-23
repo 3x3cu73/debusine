@@ -12,7 +12,7 @@
 import base64
 import datetime as dt
 from collections.abc import Awaitable, Callable
-from typing import Any, Generic, Protocol, TypeVar, cast
+from typing import Any, Protocol, cast
 from unittest import mock
 
 import django.http
@@ -53,17 +53,14 @@ class MiddlewareProtocol(Protocol):
         """Call the middleware."""
 
 
-_M = TypeVar("_M", bound=MiddlewareProtocol)
-
-
-class MiddlewareTestMixin(TestCase, Generic[_M]):
+class MiddlewareTestMixin[M: MiddlewareProtocol](TestCase):
     """Common functions to test middlewares."""
 
-    middleware_class: type[_M]
+    middleware_class: type[M]
 
     scenario = scenarios.DefaultScopeUser()
 
-    def get_middleware(self) -> _M:
+    def get_middleware(self) -> M:
         """Instantiate a test middleware."""
         return self.middleware_class(
             cast(

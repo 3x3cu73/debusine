@@ -10,7 +10,7 @@
 """Pagination support widgets."""
 
 from functools import cached_property
-from typing import Any, Generic, TYPE_CHECKING, TypeVar
+from typing import Any, TYPE_CHECKING
 
 from django.core import paginator as django_paginator
 from django.core.exceptions import ImproperlyConfigured
@@ -46,10 +46,7 @@ else:
     PageBase = _PageBase
 
 
-M = TypeVar("M", bound=Model)
-
-
-class TableHead(Widget, Generic[M]):
+class TableHead[M: Model](Widget):
     """Render a standard table header."""
 
     template_name = "web/_table_header.html"
@@ -66,7 +63,7 @@ class TableHead(Widget, Generic[M]):
             return template.render(context)
 
 
-class TableFoot(Widget, Generic[M]):
+class TableFoot[M: Model](Widget):
     """Render a standard table footer."""
 
     template_name = "web/_table_footer.html"
@@ -85,7 +82,7 @@ class TableFoot(Widget, Generic[M]):
             return template.render(context)
 
 
-class Paginator(Widget, PaginatorBase[M], Generic[M]):
+class Paginator[M: Model](Widget, PaginatorBase[M]):
     """Pagination handling via widgets."""
 
     def __init__(

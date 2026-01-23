@@ -13,7 +13,7 @@ import abc
 import datetime as dt
 import logging
 from collections.abc import Callable
-from typing import Any, Never, TypeVar, override
+from typing import Any, Never, override
 
 from django import template
 from django.conf import settings
@@ -341,13 +341,9 @@ def is_dict_like(value: Any) -> bool:
     return isinstance(value, dict)
 
 
-_KT = TypeVar("_KT")
-_VT = TypeVar("_VT")
-
-
 # https://code.djangoproject.com/ticket/12486
 @register.filter
-def lookup(d: dict[_KT, _VT], key: _KT) -> _VT:
+def lookup[KT, VT](d: dict[KT, VT], key: KT) -> VT:
     """Get a value from a dictionary."""
     return d[key]
 

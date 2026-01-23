@@ -18,16 +18,7 @@ import re
 from collections.abc import Iterable, Sequence
 from json import JSONDecodeError
 from pathlib import Path, PurePath
-from typing import (
-    Any,
-    ClassVar,
-    Generic,
-    Self,
-    TypeVar,
-    assert_never,
-    cast,
-    overload,
-)
+from typing import Any, ClassVar, Self, assert_never, cast, overload
 
 import pydantic
 
@@ -41,8 +32,6 @@ from debusine.artifacts.artifact_utils import files_in_meta_file_match_files
 from debusine.assets import KeyPurpose
 from debusine.client.models import FileRequest
 from debusine.utils import extract_generic_type_arguments
-
-AD = TypeVar("AD", bound=data_models.ArtifactData)
 
 
 class NewLocalFile(pydantic.BaseModel):
@@ -151,7 +140,7 @@ class NascentLocalArtifact(pydantic.BaseModel):
         self.remote_files[new_file.path_in_artifact] = new_file.file_request
 
 
-class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
+class LocalArtifact[AD: data_models.ArtifactData](pydantic.BaseModel, abc.ABC):
     """Represent an artifact locally."""
 
     model_config = pydantic.ConfigDict(validate_assignment=True, extra="forbid")

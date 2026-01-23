@@ -13,16 +13,7 @@ import datetime as dt
 import enum
 import re
 from collections.abc import Callable, Generator, Sequence
-from typing import (
-    Any,
-    Generic,
-    Self,
-    TYPE_CHECKING,
-    TypeAlias,
-    TypeVar,
-    Union,
-    cast,
-)
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, Union, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -73,8 +64,6 @@ if TYPE_CHECKING:
     from debusine.web.views.ui.workspaces import WorkspaceUI
 else:
     TypedModelMeta = object
-
-A = TypeVar("A")
 
 #: Workspace names reserved for use in toplevel URL path components
 RESERVED_WORKSPACE_NAMES = frozenset(
@@ -185,7 +174,7 @@ class WorkspaceRoles(permissions.Roles, WorkspaceRoleBase, enum.ReprEnum):
 WorkspaceRoles.setup()
 
 
-class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
+class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
     """Custom QuerySet for Workspace."""
 
     def with_expiration_time(self) -> "WorkspaceQuerySet[Any]":

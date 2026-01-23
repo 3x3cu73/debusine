@@ -16,7 +16,7 @@ import logging
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable
 from functools import partial
-from typing import Any, Literal, TypeVar, TypedDict, cast, override
+from typing import Any, Literal, TypedDict, cast, override
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
@@ -63,10 +63,6 @@ from debusine.tasks.server import TaskDatabaseInterface
 logger = logging.getLogger(__name__)
 
 
-WD = TypeVar("WD", bound=BaseWorkflowData)
-DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
-
-
 class WorkflowValidationError(Exception):
     """Raised if a workflow fails to validate its inputs."""
 
@@ -83,7 +79,9 @@ class WorkflowRunError(Exception):
         self.code = code
 
 
-class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
+class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
+    BaseServerTask[WD, DTD], metaclass=ABCMeta
+):
     """
     Base class for workflow orchestrators.
 

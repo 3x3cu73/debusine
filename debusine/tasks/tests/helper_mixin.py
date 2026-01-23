@@ -18,7 +18,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Generic, Protocol, TypeVar, cast, overload, override
+from typing import Any, Protocol, cast, overload, override
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -50,13 +50,8 @@ from debusine.test.base import TestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
-TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
-ExternalTaskClass = TypeVar(
-    "ExternalTaskClass", bound=BaseExternalTask[Any, Any]
-)
 
-
-class TaskTestProtocol(Protocol, Generic[TaskClass]):
+class TaskTestProtocol[TaskClass: BaseTask[Any, Any]](Protocol):
     """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
 
     SAMPLE_TASK_DATA: dict[str, Any]
@@ -203,7 +198,7 @@ class FakeTaskDatabase(FakeTaskDatabaseBase):
         raise NotImplementedError()
 
 
-class TaskHelperMixin(Generic[TaskClass]):
+class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
     """Helper mixin for Task tests."""
 
     task_class: type[TaskClass]
@@ -284,8 +279,8 @@ class TaskHelperMixin(Generic[TaskClass]):
         return data
 
 
-class ExternalTaskHelperMixin(
-    TaskHelperMixin[ExternalTaskClass], Generic[ExternalTaskClass]
+class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
+    TaskHelperMixin[ExternalTaskClass]
 ):
     """Helper mixin for testing Tasks that run on external workers."""
 
@@ -554,11 +549,9 @@ class ExternalTaskHelperMixin(
         )
 
 
-TD = TypeVar("TD", bound=BaseTaskData)
-DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
-
-
-class SampleBaseTask(BaseTask[TD, DTD]):
+class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    BaseTask[TD, DTD]
+):
     """Common test implementation of abstract task methods."""
 
     @override
@@ -575,17 +568,13 @@ class SampleBaseTask(BaseTask[TD, DTD]):
         return []
 
 
-class SampleBaseExternalTask(
+class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     SampleBaseTask[TD, DTD], BaseExternalTask[TD, DTD]
 ):
     """Common test implementation of BaseExternalTask methods."""
 
 
-TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
-DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
-
-
-class SampleBaseTaskWithExecutor(
-    SampleBaseTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]
-):
+class SampleBaseTaskWithExecutor[
+    TDE: BaseTaskDataWithExecutor, DTDE: BaseDynamicTaskDataWithExecutor
+](SampleBaseTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]):
     """Common test implementation of BaseExternalTask methods."""

@@ -11,7 +11,7 @@
 
 import enum
 import re
-from typing import Any, Generic, Self, TYPE_CHECKING, TypeAlias, TypeVar, cast
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, cast
 
 import pgtrigger
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -73,9 +73,6 @@ def validate_scope_name(value: str) -> None:
         )
 
 
-A = TypeVar("A")
-
-
 class ScopeRoleBase(permissions.RoleBase):
     """Scope role implementation."""
 
@@ -110,7 +107,7 @@ class ScopeRoles(permissions.Roles, ScopeRoleBase, enum.ReprEnum):
 ScopeRoles.setup()
 
 
-class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
+class ScopeQuerySet[A](QuerySet["Scope", A]):
     """Custom QuerySet for Scope."""
 
     def with_role(self, user: PermissionUser, role: ScopeRoles) -> Self:

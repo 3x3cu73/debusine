@@ -11,15 +11,13 @@
 
 import itertools
 from collections.abc import Iterable
-from typing import Generic, TypeVar, cast
+from typing import cast
 
 from debusine.db.models.permissions import RoleBase, Roles, WithImplies
 from debusine.test.django import TestCase
 
-R = TypeVar("R", bound=RoleBase, contravariant=True)
 
-
-class RolesTestCase(TestCase, Generic[R]):
+class RolesTestCase[R: RoleBase](TestCase):
     """Helper functions for testing roles enums."""
 
     roles_class: type[R]

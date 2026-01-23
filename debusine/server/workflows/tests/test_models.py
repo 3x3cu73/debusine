@@ -10,7 +10,7 @@
 """Unit tests for workflow models."""
 
 from abc import ABCMeta, abstractmethod
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
@@ -65,11 +65,8 @@ class SbuildWorkflowDataTests(TestCase):
             )
 
 
-WD = TypeVar("WD", bound=RegressionTrackingWorkflowData)
-
-
-class RegressionTrackingWorkflowDataTests(
-    TestCase, Generic[WD], metaclass=ABCMeta
+class RegressionTrackingWorkflowDataTests[WD: RegressionTrackingWorkflowData](
+    TestCase, metaclass=ABCMeta
 ):
     """Common tests for models that handle regression tracking."""
 

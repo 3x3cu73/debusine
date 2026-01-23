@@ -19,13 +19,11 @@ from enum import StrEnum
 from typing import (
     Annotated,
     Any,
-    Generic,
     Literal,
     Optional,
     Self,
     TYPE_CHECKING,
     TypeAlias,
-    TypeVar,
     Union,
     cast,
 )
@@ -76,8 +74,6 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
     AbstractUserMeta = AbstractUser.Meta
-
-A = TypeVar("A")
 
 
 class TokenManager(models.Manager["Token"]):
@@ -236,7 +232,7 @@ def system_user() -> "User":
     return User.objects.get(username=SYSTEM_USER_NAME)
 
 
-class UserQuerySet(QuerySet["User", A], Generic[A]):
+class UserQuerySet[A](QuerySet["User", A]):
     """Custom QuerySet for User."""
 
     @permission_filter(workers=Allow.ALWAYS)
@@ -254,7 +250,7 @@ class UserQuerySet(QuerySet["User", A], Generic[A]):
         return self.filter(pk=user.pk)
 
 
-class UserManager(DjangoUserManager["User"]):
+class UserManager[A](DjangoUserManager["User"]):
     """Manager for User model."""
 
     # We cannot use from_queryset or we hit this problem:
@@ -389,7 +385,7 @@ def validate_group_name(value: str) -> None:
         )
 
 
-class GroupQuerySet(QuerySet["Group", A], Generic[A]):
+class GroupQuerySet[A](QuerySet["Group", A]):
     """Custom QuerySet for Group."""
 
     @permission_filter()

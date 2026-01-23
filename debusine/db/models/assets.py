@@ -11,7 +11,7 @@
 
 import enum
 from collections.abc import Generator, Iterable
-from typing import Any, Generic, Self, TYPE_CHECKING, TypeAlias, TypeVar, cast
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, cast
 
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
@@ -44,9 +44,6 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 else:
     TypedModelMeta = object
-
-
-A = TypeVar("A")
 
 
 class AssetRoles(permissions.Roles, permissions.RoleBase, enum.ReprEnum):
@@ -146,7 +143,7 @@ class AssetUsageRoles(permissions.Roles, AssetUsageRoleBase, enum.ReprEnum):
 AssetUsageRoles.setup()
 
 
-class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
+class AssetQuerySet[A](models.QuerySet["Asset", A]):
     """Custom QuerySet for Asset."""
 
     def in_current_scope(self) -> "AssetQuerySet[A]":
@@ -196,7 +193,7 @@ class AssetManager(models.Manager["Asset"]):
                 raise ValueError(f"No slug defined for category '{category}'")
 
 
-class AssetUsageQuerySet(models.QuerySet["AssetUsage", A], Generic[A]):
+class AssetUsageQuerySet[A](models.QuerySet["AssetUsage", A]):
     """Custom QuerySet for AssetUsage."""
 
     def with_role(self, user: PermissionUser, role: AssetUsageRoles) -> Self:

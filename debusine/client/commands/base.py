@@ -23,7 +23,7 @@ from collections import defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, ClassVar, Generic, NoReturn, Optional, TextIO, TypeVar
+from typing import Any, ClassVar, NoReturn, Optional, TextIO
 
 import rich.console
 import rich.json
@@ -37,8 +37,6 @@ from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import FileResponse, StrictBaseModel
-
-Model = TypeVar("Model", bound=StrictBaseModel)
 
 
 def _get_help(obj: Any) -> str | None:
@@ -473,7 +471,7 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
             self.workspace_arg_set = True
 
 
-class ModelCommand(Command, abc.ABC, Generic[Model]):
+class ModelCommand[Model: StrictBaseModel](Command, abc.ABC):
     """Base for commands that list and show client models."""
 
     def _list_yaml(self, instances: Iterable[Model]) -> None:

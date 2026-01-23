@@ -12,7 +12,7 @@
 import datetime as dt
 from functools import partial
 from pathlib import Path
-from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
+from typing import Any, Optional, TYPE_CHECKING
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -43,8 +43,6 @@ if TYPE_CHECKING:
     from debusine.web.views.ui.artifacts import ArtifactUI, FileInArtifactUI
 else:
     TypedModelMeta = object
-
-A = TypeVar("A")
 
 ARTIFACT_CATEGORY_ICON_NAMES = {
     ArtifactCategory.AUTOPKGTEST: "folder",
@@ -81,7 +79,7 @@ ARTIFACT_CATEGORY_SHORT_NAMES = {
 }
 
 
-class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
+class ArtifactQuerySet[A](QuerySet["Artifact", A]):
     """Custom QuerySet for Artifact."""
 
     def in_current_scope(self) -> "ArtifactQuerySet[A]":
@@ -572,7 +570,7 @@ class FileUpload(models.Model):
         return f"{self.id}"
 
 
-class ArtifactRelationQuerySet(QuerySet["ArtifactRelation", A], Generic[A]):
+class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
     """Custom QuerySet for ArtifactRelation."""
 
     def in_current_scope(self) -> "ArtifactRelationQuerySet[A]":

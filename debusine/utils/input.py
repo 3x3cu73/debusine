@@ -13,11 +13,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Generic, TypeVar
 
 import yaml
-
-T = TypeVar("T")
 
 
 class InvalidData(ValueError):
@@ -33,7 +30,7 @@ class EditorInteractionError(RuntimeError):
     """
 
 
-class YamlEditor(Generic[T]):
+class YamlEditor[T]:
     """Let the user edit a data structure as YAML in a text editor."""
 
     def __init__(

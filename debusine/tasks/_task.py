@@ -41,13 +41,11 @@ from typing import (
     AnyStr,
     BinaryIO,
     ClassVar,
-    Generic,
     IO,
     Literal,
     Self,
     TYPE_CHECKING,
     TextIO,
-    TypeVar,
     Union,
     assert_never,
     overload,
@@ -142,11 +140,7 @@ class TaskConfigError(Exception):
             return str(self.args[0])
 
 
-TD = TypeVar("TD", bound=BaseTaskData)
-DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
-
-
-class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
+class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
     Base class for tasks.
 
@@ -703,7 +697,9 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         return event_reactions
 
 
-class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
+class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    BaseTask[TD, DTD], metaclass=ABCMeta
+):
     r"""
     A :py:class:`BaseTask` that runs on an external worker.
 
@@ -1075,12 +1071,10 @@ def get_environment(
     )
 
 
-TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
-DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
-
-
 # TODO: This should be an ABC.
-class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
+class BaseTaskWithExecutor[
+    TDE: BaseTaskDataWithExecutor, DTDE: BaseDynamicTaskDataWithExecutor
+](BaseExternalTask[TDE, DTDE]):
     r"""
     Base for tasks with executor capabilities.
 
@@ -1255,8 +1249,8 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             self.executor_instance.stop()
 
 
-class RunCommandTask(
-    BaseExternalTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta
+class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    BaseExternalTask[TD, DTD], metaclass=ABCMeta
 ):
     r"""
     A :py:class:`BaseTask` that can execute commands and upload artifacts.
@@ -1585,13 +1579,10 @@ class RunCommandTask(
             pass
 
 
-TDER = TypeVar("TDER", bound=BaseTaskDataWithExtraRepositories)
-DTDER = TypeVar("DTDER", bound=BaseDynamicTaskDataWithExtraRepositories)
-
-
-class ExtraRepositoryMixin(
-    BaseExternalTask[TDER, DTDER], Generic[TDER, DTDER], metaclass=ABCMeta
-):
+class ExtraRepositoryMixin[
+    TDER: BaseTaskDataWithExtraRepositories,
+    DTDER: BaseDynamicTaskDataWithExtraRepositories,
+](BaseExternalTask[TDER, DTDER], metaclass=ABCMeta):
     """Methods for configuring external APT repositories."""
 
     data: TDER
@@ -1711,7 +1702,9 @@ class ExtraRepositoryMixin(
             self.extra_repository_sources.append(path)
 
 
-class DefaultDynamicData(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
+class DefaultDynamicData[TD: BaseTaskData](
+    BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta
+):
     """Base class for tasks that do not add to dynamic task data."""
 
     @override

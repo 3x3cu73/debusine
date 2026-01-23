@@ -13,7 +13,7 @@ import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast, override
+from typing import Any, TYPE_CHECKING, cast, override
 
 import pydantic
 import yaml
@@ -90,11 +90,7 @@ else:
     ModelChoiceFieldBase = _ModelChoiceFieldBase
 
 
-_KT = TypeVar("_KT")
-_VT = TypeVar("_VT")
-
-
-class DictWithCallback(dict[_KT, _VT], Generic[_KT, _VT]):
+class DictWithCallback[KT, VT](dict[KT, VT]):
     r"""
     Dictionary that when setting a value it calls a method to process it.
 
@@ -111,13 +107,13 @@ class DictWithCallback(dict[_KT, _VT], Generic[_KT, _VT]):
     """
 
     def __init__(
-        self, callback: Callable[[_VT], None], *args: Any, **kwargs: Any
+        self, callback: Callable[[VT], None], *args: Any, **kwargs: Any
     ) -> None:
         """Create the object."""
         self._callback = callback
         super().__init__(*args, **kwargs)
 
-    def __setitem__(self, key: _KT, value: _VT) -> None:
+    def __setitem__(self, key: KT, value: VT) -> None:
         """Call self._callback(value) and set the value."""
         self._callback(value)
         super().__setitem__(key, value)

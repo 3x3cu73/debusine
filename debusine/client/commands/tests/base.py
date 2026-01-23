@@ -12,7 +12,7 @@
 import argparse
 import logging
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -20,8 +20,6 @@ from debusine.client.cli import Cli
 from debusine.client.commands.base import Command, DebusineCommand
 from debusine.client.debusine import Debusine
 from debusine.client.tests import base
-
-C = TypeVar("C", bound=Command)
 
 
 class BaseCliTests(base.BaseCliTests):
@@ -48,7 +46,7 @@ class BaseCliTests(base.BaseCliTests):
 
         return args
 
-    def command(self, command_class: type[C], **kwargs: Any) -> C:
+    def command[C: Command](self, command_class: type[C], **kwargs: Any) -> C:
         """Create an argumentless constructor function for a command class."""
         parser = Cli.build_argument_parser()
         namespace = self.build_parsed_namespace(**kwargs)

@@ -336,8 +336,6 @@ ignore = [
     "UP037",    # quoted-annotation
     "UP040",    # non-pep695-type-alias
     "UP045",    # non-pep604-annotation-optional - due to quoted annotations
-    "UP046",    # non-pep695-generic-class
-    "UP047",    # non-pep695-generic-function
 ]
 select = [
     "A",        # flake8-builtins

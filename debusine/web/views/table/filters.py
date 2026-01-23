@@ -12,7 +12,7 @@
 import abc
 from collections.abc import Collection
 from functools import cached_property
-from typing import Any, Generic, NamedTuple, TYPE_CHECKING, TypeVar
+from typing import Any, NamedTuple, TYPE_CHECKING
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, Q, QuerySet
@@ -29,9 +29,6 @@ from debusine.web.views.table.declarative import Attribute
 
 if TYPE_CHECKING:
     from debusine.web.views.table.table import Table
-
-
-M = TypeVar("M", bound=Model)
 
 
 class FilterWidget(Widget):
@@ -133,7 +130,7 @@ class MainEntryToggle(MainEntry):
     template_name = "web/_table_filter_toggle.html"
 
 
-class BoundFilter(Generic[M]):
+class BoundFilter[M: Model]:
     """A Filter bound to a table."""
 
     dom_id: str
@@ -297,7 +294,7 @@ class Filter(Attribute, abc.ABC):
         self.icon = icon
 
     @abc.abstractmethod
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter the queryset using the given filter value."""
@@ -333,7 +330,7 @@ class FilterText(Filter):
         """Return the field name used for matching in Q expressions."""
         return self._q_field or f"{self.name}__contains"
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
@@ -361,7 +358,7 @@ class FilterToggle(Filter):
         super().__init__(label, icon=icon)
         self.q = q
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
@@ -379,7 +376,7 @@ class SelectOption(NamedTuple):
     icon: str | None = None
 
 
-class BoundFilterSelectOne(BoundFilter[M]):
+class BoundFilterSelectOne[M: Model](BoundFilter[M]):
     """Filter specialization handling a set of selectable values."""
 
     def __init__(
@@ -436,7 +433,7 @@ class FilterSelectOne(Filter):
         super().__init__(label, icon=icon)
         self.options = options
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any  # noqa: ARG002, U100
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
@@ -446,7 +443,7 @@ class FilterSelectOne(Filter):
         )
 
 
-class BoundFilterField(BoundFilter[M]):
+class BoundFilterField[M: Model](BoundFilter[M]):
     """Filter specialization using a Django Form field."""
 
     @cached_property
@@ -524,14 +521,14 @@ class FilterField(Filter):
         """Return the field name used for matching in Q expressions."""
         return self._q_field or f"{self.name}__contains"
 
-    def filter_queryset(
+    def filter_queryset[M: Model](
         self, queryset: QuerySet[M, M], value: Any
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         return queryset.filter(**{self.q_field: value})
 
 
-class Filters(Widget, Generic[M]):
+class Filters[M: Model](Widget):
     """Filter definitions for a table."""
 
     template_name: str = "web/_table_filters.html"

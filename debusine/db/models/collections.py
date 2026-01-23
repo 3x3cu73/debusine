@@ -13,16 +13,7 @@ import datetime as dt
 import re
 from collections.abc import Generator
 from functools import cached_property
-from typing import (
-    Any,
-    ClassVar,
-    Generic,
-    Optional,
-    Self,
-    TYPE_CHECKING,
-    TypeAlias,
-    TypeVar,
-)
+from typing import Any, ClassVar, Optional, Self, TYPE_CHECKING, TypeAlias
 
 import jsonpath_rw
 from django.conf import settings
@@ -75,8 +66,6 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
-A = TypeVar("A")
-
 #: Regexp matching the structure of collection names
 collection_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
 
@@ -102,7 +91,7 @@ class _CollectionRetainsArtifacts(models.TextChoices):
     ALWAYS = "always", "Always"
 
 
-class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
+class CollectionQuerySet[A](QuerySet["Collection", A]):
     """Custom QuerySet for Collection."""
 
     def in_current_scope(self) -> Self:
