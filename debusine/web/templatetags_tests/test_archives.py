@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for archives templatetags."""
+
 from typing import override
 from unittest import mock
 

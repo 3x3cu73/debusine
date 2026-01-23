@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for DebDiff work request plugin."""
+
 import textwrap
 from typing import ClassVar
 from unittest import mock
@@ -816,8 +817,7 @@ class DebDiffViewWorkRequestPluginTests(TestCase):
         )
         self.assertTextContentEqual(
             source_artifacts,
-            "Compare source package hello_1.0-1 with "
-            "hello_1.0-1 using debdiff",
+            "Compare source package hello_1.0-1 with hello_1.0-1 using debdiff",
         )
 
         self.assertFalse(tree.xpath("//p[@id='description-binary_artifacts']"))

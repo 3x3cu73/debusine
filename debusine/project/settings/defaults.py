@@ -91,6 +91,7 @@ py:data:`STATIC_ROOT`
 More settings:
 
 """
+
 import datetime as dt
 import os
 import os.path

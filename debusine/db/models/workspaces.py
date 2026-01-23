@@ -731,13 +731,12 @@ class Workspace(models.Model):
             query = Workspace.objects.with_expiration_time().filter(pk=self.pk)
             # expiration_time is introduced by with_expiration_time but it's
             # currently hard to explain to the type system
-            (expiration_time,) = query.values_list(
-                "expiration_time", flat=True
-            )  # type: ignore[misc]
+            (expiration_time,) = query.values_list("expiration_time", flat=True)  # type: ignore[misc]
             setattr(self, "expiration_time", expiration_time)
 
         return cast(
-            dt.datetime, self.expiration_time  # type: ignore[attr-defined]
+            dt.datetime,
+            self.expiration_time,  # type: ignore[attr-defined]
         )
 
     def file_needs_upload(self, fileobj: File) -> bool:

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Template tag library to render artifacts."""
+
 from django import template
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe

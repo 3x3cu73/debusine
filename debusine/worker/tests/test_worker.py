@@ -418,8 +418,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             ),
         )
         log_message = (
-            'Could not register. Server HTTP status code: 0 '
-            'Body: Not available'
+            'Could not register. Server HTTP status code: 0 Body: Not available'
         )
         with (
             self.assertLogsContains(log_message),
@@ -526,7 +525,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         assert self.worker is not None
 
         async def process_message(
-            msg: aiohttp.WSMessage, client: Debusine  # noqa: ARG001, U100
+            msg: aiohttp.WSMessage,  # noqa: ARG001, U100
+            client: Debusine,  # noqa: ARG001, U100
         ) -> bool:
             assert self.worker is not None
             await self.worker.close()
@@ -1550,7 +1550,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             message_processed = await self.worker._process_message(
-                msg, client  # type: ignore[arg-type]
+                msg,  # type: ignore[arg-type]
+                client,
             )
 
         self.assertFalse(message_processed)

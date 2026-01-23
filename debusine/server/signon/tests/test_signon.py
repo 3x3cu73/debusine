@@ -10,7 +10,6 @@
 
 """Test of the backend for signon authentication using external providers."""
 
-
 import re
 from collections.abc import Collection
 from typing import Any
@@ -403,10 +402,7 @@ class SignonTests(SignonTestCase):
 
         self.assertEqual(
             log.output,
-            [
-                "INFO:debusine.server.signon:"
-                f"{user}: auto associated to {ident}"
-            ],
+            [f"INFO:debusine.server.signon:{user}: auto associated to {ident}"],
         )
 
     def test_bind_intention_succeeds_other_backend(self) -> None:

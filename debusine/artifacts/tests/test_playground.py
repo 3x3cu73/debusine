@@ -135,10 +135,7 @@ class ArtifactPlaygroundTest(TestCase):
             "Changes": "\n".join(
                 (
                     "",
-                    (
-                        f"  hello ({expected_version}) unstable; "
-                        f"urgency=medium"
-                    ),
+                    f"  hello ({expected_version}) unstable; urgency=medium",
                     "  .",
                     "    * Test upload.",
                 )

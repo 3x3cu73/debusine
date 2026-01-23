@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use debdiff in debusine."""
+
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
@@ -373,7 +374,6 @@ class DebDiff(
 
     @staticmethod
     def _find_file(path: Path) -> Path:
-
         file = utils.find_file_suffixes(path, [".changes"])
 
         if file is None:
@@ -387,7 +387,8 @@ class DebDiff(
 
     @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Set self._(original|new)_targets to the relevant files.
@@ -433,7 +434,10 @@ class DebDiff(
 
     @override
     def upload_artifacts(
-        self, exec_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        exec_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the DebDiffArtifact with the files and relationships."""
         assert self.dynamic_data
@@ -469,7 +473,9 @@ class DebDiff(
 
     @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self,
+        returncode: int | None,
+        execute_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Evaluate task output and return success.

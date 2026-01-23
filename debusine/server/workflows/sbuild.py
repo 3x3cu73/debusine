@@ -60,7 +60,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> SbuildWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the makesourcepackageupload task support on the worker."""
+
 from pathlib import Path
 from typing import Any
 from unittest import mock

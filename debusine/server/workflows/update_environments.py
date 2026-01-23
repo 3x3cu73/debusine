@@ -163,9 +163,9 @@ class UpdateEnvironmentsWorkflow(
         """Create a child work request."""
         assert self.work_request is not None
         task_data = copy.deepcopy(template)
-        task_data.setdefault("bootstrap_options", {})[
-            "architecture"
-        ] = architecture
+        task_data.setdefault("bootstrap_options", {})["architecture"] = (
+            architecture
+        )
         for repository in task_data.get("bootstrap_repositories", []):
             repository.setdefault("suite", codename)
 
@@ -191,7 +191,8 @@ class UpdateEnvironmentsWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """
         Compute dynamic data for this workflow.

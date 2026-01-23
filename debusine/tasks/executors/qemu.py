@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """The qemu executor backend."""
+
 import os
 import platform
 from pathlib import Path
@@ -108,7 +109,8 @@ class QemuExecutor(ExecutorInterface, backend_name=BackendType.QEMU):
 
     @classmethod
     def get_statistics(
-        cls, instance: InstanceInterface | None  # noqa: ARG003, U100
+        cls,
+        instance: InstanceInterface | None,  # noqa: ARG003, U100
     ) -> ExecutorStatistics:
         """Return statistics for this executor."""
         # TODO: The autopkgtest-virt-server interface makes this very

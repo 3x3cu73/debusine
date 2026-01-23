@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Mixin to validate a sbuild build."""
+
 from pathlib import Path
 
 from debian.deb822 import Deb822

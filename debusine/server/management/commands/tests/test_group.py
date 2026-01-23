@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command group."""
+
 from typing import ClassVar
 from unittest import mock
 

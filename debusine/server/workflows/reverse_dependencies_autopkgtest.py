@@ -247,9 +247,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
         # See:
         # https://www.postgresql.org/docs/current/functions-matching.html#FUNCTIONS-POSIX-REGEXP
         depends_pattern = (
-            fr"(?:^|\W)"
-            fr"(?:{'|'.join(re.escape(name) for name in binary_names)})"
-            fr"(?:\W|$)"
+            rf"(?:^|\W)"
+            rf"(?:{'|'.join(re.escape(name) for name in binary_names)})"
+            rf"(?:\W|$)"
         )
         depends_pattern_json = json.dumps(depends_pattern)
 
@@ -449,7 +449,8 @@ class ReverseDependenciesAutopkgtestWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> ReverseDependenciesAutopkgtestWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.

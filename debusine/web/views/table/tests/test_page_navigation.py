@@ -9,7 +9,6 @@
 
 """Tests for thepage navigation widget."""
 
-
 import lxml
 from django.template import Context
 

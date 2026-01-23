@@ -43,7 +43,6 @@ class CollectionCommandTests(BaseCliTests):
 
     @Command.preserve_registry()
     def _command(self) -> CollectionCommand:
-
         class ConcreteCollectionCommand(CollectionCommand):
             """Version of CollectionCommand that can be instantiated."""
 
@@ -176,7 +175,6 @@ class SingleCollectionCommandTests(BaseCliTests):
     def _command(
         self, category_or_fullname: str, name: str | None = None
     ) -> SingleCollectionCommand:
-
         class ConcreteCollectionCommand(SingleCollectionCommand):
             """Version of SingleCollectionCommand that can be instantiated."""
 

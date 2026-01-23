@@ -157,7 +157,8 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
 
     @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """Configure task variables."""
         # Nothing to do here; fetch_input does it all.

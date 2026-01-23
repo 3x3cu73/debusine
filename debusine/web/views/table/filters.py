@@ -434,7 +434,9 @@ class FilterSelectOne(Filter):
         self.options = options
 
     def filter_queryset[M: Model](
-        self, queryset: QuerySet[M, M], value: Any  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[M, M],  # noqa: ARG002, U100
+        value: Any,  # noqa: ARG002, U100
     ) -> QuerySet[M, M]:
         """Filter a queryset."""
         raise ImproperlyConfigured(

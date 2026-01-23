@@ -230,7 +230,7 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
 
         self.assertRegex(
             stderr,
-            fr"^Error: \[Errno 2\] No such file or directory: '{file_path}'\n",
+            rf"^Error: \[Errno 2\] No such file or directory: '{file_path}'\n",
         )
         self.assertEqual(exit_code, 3)
 
@@ -247,7 +247,7 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
 
         self.assertRegex(
             stderr,
-            fr"^Error: \[Errno 21\] Is a directory: '{temp_directory}'\n",
+            rf"^Error: \[Errno 21\] Is a directory: '{temp_directory}'\n",
         )
         self.assertEqual(exit_code, 3)
 

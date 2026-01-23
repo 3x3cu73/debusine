@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for SystemImageBuild class."""
+
 from typing import Any
 
 from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant

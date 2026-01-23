@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debdiff workflow."""
+
 from collections import defaultdict
 from collections.abc import Sequence
 from typing import NewType, override
@@ -67,7 +68,8 @@ class DebDiffWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> DebDiffWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
@@ -450,9 +452,9 @@ class DebDiffWorkflow(
                                 relation.target
                             )
                         )
-                        packages_by_name_arch[pkg_name][
-                            arch
-                        ] = relation.target.id
+                        packages_by_name_arch[pkg_name][arch] = (
+                            relation.target.id
+                        )
 
                 # https://github.com/nedbat/coveragepy/issues/1860 (fixed in
                 # coverage 7.6.2)

@@ -51,7 +51,6 @@ class WorkRequestModelCommandTests(BaseCliTests):
 
     @Command.preserve_registry()
     def _command(self) -> WorkRequestModelCommand:
-
         class ConcreteWorkRequestModelCommand(WorkRequestModelCommand):
             """Concrete version of WorkRequestModelCommand."""
 
@@ -594,7 +593,9 @@ class CliWorkRequestStatusTests(BaseCliTests):
         super().setUp()
 
     def artifact_get(
-        self, debusine: None, artifact_id: int  # noqa: ARG002, U100
+        self,
+        debusine: None,  # noqa: ARG002, U100
+        artifact_id: int,
     ) -> ArtifactResponse:
         """
         Return copy of self.artifact changing its id to artifact_id.
@@ -759,8 +760,8 @@ class CliProvideSignatureTests(BaseCliTests):
                     + "\n".join(
                         [
                             (
-                                fr"Artifact file downloaded: "
-                                fr".*/{re.escape(path.name)}"
+                                rf"Artifact file downloaded: "
+                                rf".*/{re.escape(path.name)}"
                             )
                             for path in (dsc, buildinfo, changes)
                         ]
@@ -1093,8 +1094,7 @@ class CliOnWorkRequestTests(BaseCliTests):
         )
         self.assertEqual(
             stderr,
-            'Error: write or read access '
-            f'denied for "{str(cannot_write)}"\n',
+            f'Error: write or read access denied for "{str(cannot_write)}"\n',
         )
 
     def test_debusine_on_work_request_last_completed_no_read_permission(
@@ -1119,8 +1119,7 @@ class CliOnWorkRequestTests(BaseCliTests):
         )
         self.assertEqual(
             stderr,
-            'Error: write or read access '
-            f'denied for "{str(cannot_write)}"\n',
+            f'Error: write or read access denied for "{str(cannot_write)}"\n',
         )
 
     def test_debusine_on_work_request_dir_last_completed_no_permission(

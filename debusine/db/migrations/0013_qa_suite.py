@@ -19,7 +19,6 @@ from debusine.db.migrations._utils import (
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0012_alter_collectionitem_created_by_workflow_and_more"),
     ]

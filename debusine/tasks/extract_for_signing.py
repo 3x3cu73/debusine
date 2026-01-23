@@ -232,7 +232,8 @@ class ExtractForSigning(
 
     @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """Configure task: create and start an executor instance."""
         self._prepare_executor_instance()

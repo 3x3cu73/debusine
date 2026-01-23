@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Ontology definition of SystemImageBuild."""
+
 import abc
 from typing import override
 
@@ -27,7 +28,8 @@ class SystemImageBuild(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data."""
         suite_name = self.data.bootstrap_repositories[0].suite

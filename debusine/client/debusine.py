@@ -14,6 +14,7 @@ Debusine: Interacts with debusine server.
 
 Debusine fetches information, submit work requests and other operations.
 """
+
 import asyncio
 import datetime as dt
 import functools

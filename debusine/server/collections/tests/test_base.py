@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the CollectionManagerInterface."""
+
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -144,8 +145,7 @@ class CollectionManagerInterfaceTests(TestCase):
         )
 
         msg = (
-            f'^Artifact category "{category}" '
-            f'not supported by the collection$'
+            f'^Artifact category "{category}" not supported by the collection$'
         )
         self.assertRaisesRegex(
             ItemAdditionError,

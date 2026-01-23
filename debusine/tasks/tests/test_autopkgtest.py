@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the Autopkgtest class."""
+
 import copy
 import datetime as dt
 import shlex

@@ -12,6 +12,7 @@ Local artifact's representation.
 
 See docs/design/ontology.html for the semantics of the Artifacts.
 """
+
 import abc
 import json
 import re

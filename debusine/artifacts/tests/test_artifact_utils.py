@@ -49,13 +49,13 @@ class ArtifactUtilsTests(TestCase):
             file_1.name: file_1,
         }
 
-        files_str = fr"'{dsc_file.name}', '{file_1.name}'"
-        files_listed_in_dsc = fr"'{file_2.name}'"
+        files_str = rf"'{dsc_file.name}', '{file_1.name}'"
+        files_listed_in_dsc = rf"'{file_2.name}'"
 
         expected_msg = (
-            fr"^Files in the package and listed in the \.dsc must match. "
-            fr"Files: \[{files_str}\] "
-            fr"Listed in \.dsc: \[{files_listed_in_dsc}\]$"
+            rf"^Files in the package and listed in the \.dsc must match. "
+            rf"Files: \[{files_str}\] "
+            rf"Listed in \.dsc: \[{files_listed_in_dsc}\]$"
         )
         with self.assertRaisesRegex(ValueError, expected_msg):
             artifact_utils.files_in_meta_file_match_files(
@@ -76,13 +76,13 @@ class ArtifactUtilsTests(TestCase):
             dsc_file.name: dsc_file,
         }
 
-        files_str = fr"'{dsc_file.name}'"
-        files_listed_in_dsc = fr"'{file_1.name}'"
+        files_str = rf"'{dsc_file.name}'"
+        files_listed_in_dsc = rf"'{file_1.name}'"
 
         expected_msg = (
-            fr"^Files in the package and listed in the \.changes must match. "
-            fr"Files: \[{files_str}\] "
-            fr"Listed in \.changes: \[{files_listed_in_dsc}\]$"
+            rf"^Files in the package and listed in the \.changes must match. "
+            rf"Files: \[{files_str}\] "
+            rf"Listed in \.changes: \[{files_listed_in_dsc}\]$"
         )
 
         with self.assertRaisesRegex(ValueError, expected_msg):

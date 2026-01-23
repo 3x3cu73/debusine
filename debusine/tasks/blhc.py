@@ -174,10 +174,7 @@ class Blhc(
             list_of_files = sorted(map(str, download_directory.iterdir()))
             self.append_to_log_file(
                 "configure_for_execution.log",
-                [
-                    f"No *.build files to be analyzed. "
-                    f"Files: {list_of_files}"
-                ],
+                [f"No *.build files to be analyzed. Files: {list_of_files}"],
             )
             return False
 
@@ -187,7 +184,10 @@ class Blhc(
 
     @override
     def upload_artifacts(
-        self, exec_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        exec_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the BlhcArtifact with the files and relationships."""
         assert self.dynamic_data
@@ -214,7 +214,9 @@ class Blhc(
 
     @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self,
+        returncode: int | None,
+        execute_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Evaluate task output and return success.

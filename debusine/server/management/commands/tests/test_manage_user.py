@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command manage_user."""
+
 from unittest import mock
 
 from django.contrib.auth import get_user_model

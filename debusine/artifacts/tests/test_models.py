@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for classes in models.py."""
+
 from typing import Any
 from unittest import TestCase
 

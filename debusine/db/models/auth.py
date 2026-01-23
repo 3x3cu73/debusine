@@ -479,8 +479,7 @@ class GroupRoleBase(permissions.RoleBase):
                     implied_by_group_roles |= gr.implied_by_group_roles
                 case _:
                     raise ImproperlyConfigured(
-                        "Group roles do not support"
-                        f" implications by {type(i)}"
+                        f"Group roles do not support implications by {type(i)}"
                     )
         self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
         self.implied_by_group_roles = frozenset(implied_by_group_roles)

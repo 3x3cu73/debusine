@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workflow_utils functions."""
+
 import re
 
 from debusine.artifacts.models import (

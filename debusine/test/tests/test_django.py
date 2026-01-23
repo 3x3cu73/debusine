@@ -1059,7 +1059,9 @@ class AssertRolePredicateTests(TestCase):
     def test_queryset_filter_undecorated(self) -> None:
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
-                self, user: PermissionUser, role: Workspace.Roles  # noqa: U100
+                self,
+                user: PermissionUser,
+                role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
 
@@ -1078,7 +1080,9 @@ class AssertRolePredicateTests(TestCase):
     def test_queryset_filter_wrong_result(self) -> None:
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
-                self, user: PermissionUser, role: Workspace.Roles  # noqa: U100
+                self,
+                user: PermissionUser,
+                role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
 
@@ -1096,7 +1100,9 @@ class AssertRolePredicateTests(TestCase):
     def test_queryset_filter_wrong_role(self) -> None:
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
-                self, user: PermissionUser, role: Workspace.Roles  # noqa: U100
+                self,
+                user: PermissionUser,
+                role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
 

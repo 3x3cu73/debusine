@@ -7,6 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """URLs related to group management."""
+
 from django.urls import path
 
 import debusine.web.views.auth as views

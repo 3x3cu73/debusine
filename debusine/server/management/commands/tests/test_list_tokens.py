@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_tokens."""
+
 import datetime as dt
 from typing import ClassVar
 

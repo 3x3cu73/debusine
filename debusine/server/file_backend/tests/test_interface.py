@@ -44,7 +44,8 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         raise NotImplementedError()
 
     def get_url(
-        self, content_type: str | None = None  # noqa: ARG002, U100
+        self,
+        content_type: str | None = None,  # noqa: ARG002, U100
     ) -> None:
         """Return URL of entry."""
         return None
@@ -214,9 +215,9 @@ class FileBackendInterfaceTests(TestCase):
         temp_file_path.write_bytes(new_contents)
 
         expected_message = (
-            fr"^add_file file size mismatch\. Path: "
-            fr"{temp_file_path} Size in disk: {len(new_contents)} "
-            fr"fileobj\.size: {len(original_contents)}$"
+            rf"^add_file file size mismatch\. Path: "
+            rf"{temp_file_path} Size in disk: {len(new_contents)} "
+            rf"fileobj\.size: {len(original_contents)}$"
         )
 
         with self.assertRaisesRegex(ValueError, expected_message):

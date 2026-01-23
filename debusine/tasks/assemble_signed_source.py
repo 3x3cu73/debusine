@@ -239,7 +239,8 @@ class AssembleSignedSource(
 
     @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """Configure task: ensure that the executor has dpkg-dev installed."""
         self._prepare_executor_instance()

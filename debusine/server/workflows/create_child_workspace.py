@@ -55,7 +55,8 @@ class CreateChildWorkspaceWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """
         Compute dynamic data for this workflow.

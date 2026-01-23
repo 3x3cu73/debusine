@@ -33,7 +33,8 @@ from debusine.tasks.models import (
 
 
 class RegressionTrackingWorkflow[
-    WD: RegressionTrackingWorkflowData, DTD: BaseDynamicTaskData
+    WD: RegressionTrackingWorkflowData,
+    DTD: BaseDynamicTaskData,
 ](Workflow[WD, DTD], metaclass=ABCMeta):
     """Common code for a workflow that handles regression tracking."""
 
@@ -211,7 +212,7 @@ class RegressionTrackingWorkflow[
                 return RegressionAnalysisStatus.STABLE
             case WR(status=S.COMPLETED, result=reference_result), WR(
                 status=S.COMPLETED, result=new_result
-            ) if (reference_result == new_result):
+            ) if reference_result == new_result:
                 return RegressionAnalysisStatus.STABLE
             case _:
                 return RegressionAnalysisStatus.ERROR

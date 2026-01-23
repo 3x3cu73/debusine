@@ -7,6 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """Debusine client controller."""
+
 import json
 import logging
 import os
@@ -119,8 +120,8 @@ class Client:
             Path(result_file.name).read_text().split(",")
         )
 
-        assert (
-            int(work_request_completed_id) == work_request_id
-        ), "Unexpected work request finished"
+        assert int(work_request_completed_id) == work_request_id, (
+            "Unexpected work request finished"
+        )
 
         return result == expected_result

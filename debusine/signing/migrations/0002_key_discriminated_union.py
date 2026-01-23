@@ -41,7 +41,6 @@ def revert_key(
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('signing', '0001_initial'),
     ]

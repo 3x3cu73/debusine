@@ -376,7 +376,8 @@ class AssembleSignedSourceTests(
             )
 
         def artifact_get(
-            artifact_id: int, workspace: str  # noqa: ARG001, U100
+            artifact_id: int,
+            workspace: str,  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             return create_artifact_response(
                 id=6, category=artifact_categories[artifact_id]
@@ -1039,8 +1040,7 @@ class AssembleSignedSourceTests(
                 (
                     source_template_path / "debian/source/format"
                 ): b"3.0 (native)\n",
-                source_template_path
-                / "debian/changelog": dedent(
+                source_template_path / "debian/changelog": dedent(
                     f"""\
                     hello-signed (1.0+1) unstable; urgency=low
 
@@ -1049,8 +1049,7 @@ class AssembleSignedSourceTests(
                      -- Example Maintainer <example@example.org>  {now}
                     """
                 ).encode(),
-                source_template_path
-                / "debian/control": dedent(
+                source_template_path / "debian/control": dedent(
                     """\
                     Source: hello-signed
                     Section: admin
@@ -1132,7 +1131,8 @@ class AssembleSignedSourceTests(
             )
 
         def artifact_get(
-            artifact_id: int, workspace: str  # noqa: ARG001, U100
+            artifact_id: int,
+            workspace: str,  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             return create_artifact_response(
                 id=6, category=artifact_categories[artifact_id]

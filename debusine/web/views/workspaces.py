@@ -57,7 +57,8 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     context_object_name = "workspace"
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -132,7 +133,8 @@ class WorkspaceUpdateView(
         self.enforce(context.workspace.can_configure)
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -152,7 +154,8 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
     context_object_name = "workspace"
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -283,7 +286,8 @@ class WorkspaceUpdateInheritanceView(
         self.enforce(context.workspace.can_configure)
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()

@@ -120,9 +120,9 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         with self.assertRaisesRegex(
             TaskConfigError,
-            fr"^suite_collection: unexpected collection category: "
-            fr"'{CollectionCategory.TEST}'\. "
-            fr"Expected: '{CollectionCategory.SUITE}'$",
+            rf"^suite_collection: unexpected collection category: "
+            rf"'{CollectionCategory.TEST}'\. "
+            rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
             task.compute_dynamic_data(task_db)
 

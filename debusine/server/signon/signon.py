@@ -9,6 +9,7 @@
 # contained in the LICENSE file.
 
 """Logic to authenticate a request using signon Providers."""
+
 import functools
 import logging
 from collections.abc import Iterable, Sequence

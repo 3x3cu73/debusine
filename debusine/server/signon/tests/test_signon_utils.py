@@ -9,7 +9,6 @@
 
 """Tests for signon provider backends."""
 
-
 from unittest import TestCase
 
 from debusine.server.signon.signon_utils import split_full_name

@@ -160,7 +160,8 @@ class LookupMultipleView(BaseAPIView):
         return Response(
             # https://github.com/typeddjango/djangorestframework-stubs/issues/260
             LookupResponseSerializer(
-                result, many=True  # type: ignore[arg-type]
+                result,  # type: ignore[arg-type]
+                many=True,
             ).data,
             status=status.HTTP_200_OK,
         )

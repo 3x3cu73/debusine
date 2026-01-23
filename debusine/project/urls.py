@@ -28,6 +28,7 @@ best-effort redirects from the old versions of URLs to the new ones. To prevent
 ambiguity, scope names are validated against a list of reserved keywords, which
 contains prefixes used for non-scoped URLs.
 """
+
 from typing import Any
 
 from django.conf import settings
@@ -99,7 +100,7 @@ def make_urlpatterns(scope: str) -> list[Any]:
         path("-/", include(service_urlpatterns)),
         path("", include("debusine.web.urls.homepage", namespace="homepage")),
         re_path(
-            fr"^{scope}/(?:workspace)/(?P<path>.+)",
+            rf"^{scope}/(?:workspace)/(?P<path>.+)",
             RedirectView.as_view(
                 url=f"/{scope}/%(path)s",
                 permanent=True,

@@ -508,7 +508,9 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         self.get_queryset().exclude(removed_at__isnull=True).filter(
             # https://github.com/typeddjango/django-stubs/issues/1548
             removed_at__lt=(
-                at - F("parent_collection__full_history_retention_period") - F("parent_collection__metadata_only_retention_period")  # type: ignore[operator] # noqa: E501
+                at  # type: ignore[operator]
+                - F("parent_collection__full_history_retention_period")
+                - F("parent_collection__metadata_only_retention_period")
             )
         ).delete()
 

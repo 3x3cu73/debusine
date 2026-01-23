@@ -30,7 +30,6 @@ affected_tasks = {
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0028_rename_arch_all_build_architecture"),
     ]

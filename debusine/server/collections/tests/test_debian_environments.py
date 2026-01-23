@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the DebianEnvironmentsManager."""
+
 import datetime as dt
 
 from django.utils import timezone

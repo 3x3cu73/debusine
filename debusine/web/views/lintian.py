@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for Lintian work request."""
+
 import json
 import uuid
 from collections.abc import Iterable

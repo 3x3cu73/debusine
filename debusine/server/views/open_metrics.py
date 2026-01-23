@@ -135,9 +135,7 @@ class OpenMetricsView(BaseAPIView):
         non_database_registry: Collector
         if self._is_multiprocess:
             non_database_registry = CollectorRegistry(auto_describe=True)
-            FixedMultiProcessCollector(
-                non_database_registry
-            )  # type: ignore[no-untyped-call]
+            FixedMultiProcessCollector(non_database_registry)  # type: ignore[no-untyped-call]
         else:
             # To accommodate people running `./manage.py runserver` by hand,
             # if multi-process collection isn't set up, just use the global
@@ -159,14 +157,10 @@ class OpenMetricsView(BaseAPIView):
                 data += prometheus.generate_latest(database_registry)
                 content_type = prometheus.CONTENT_TYPE_LATEST
             case RendererFormats.OPENMETRICS:
-                data = openmetrics.generate_latest(
-                    non_database_registry
-                )  # type: ignore[no-untyped-call]
+                data = openmetrics.generate_latest(non_database_registry)  # type: ignore[no-untyped-call]
                 data = data.removesuffix(b"# EOF\n")
                 assert not data or data.endswith(b"\n")
-                data += openmetrics.generate_latest(
-                    database_registry
-                )  # type: ignore[no-untyped-call]
+                data += openmetrics.generate_latest(database_registry)  # type: ignore[no-untyped-call]
                 content_type = openmetrics.CONTENT_TYPE_LATEST
             case _:  # pragma: no cover
                 raise AssertionError("An unexpected renderer was requested")

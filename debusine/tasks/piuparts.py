@@ -539,7 +539,10 @@ class Piuparts(
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload a PiupartsArtifact with the files, data, and relationships."""
         assert self.debusine is not None

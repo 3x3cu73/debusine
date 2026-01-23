@@ -77,7 +77,8 @@ class ExternalDebianSuiteFileBackendEntry(
             yield Path(temp_file.name)
 
     def get_url(
-        self, content_type: str | None = None  # noqa: ARG002, U100
+        self,
+        content_type: str | None = None,  # noqa: ARG002, U100
     ) -> str:
         """
         Return a URL pointing to the content.

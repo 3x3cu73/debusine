@@ -118,7 +118,8 @@ class Playground(playground.Playground, contextlib.ExitStack):
             )
 
     def _deepcopy_files(
-        self, memo: dict[int, Any]  # noqa: ARG002, U100
+        self,
+        memo: dict[int, Any],  # noqa: ARG002, U100
     ) -> None:
         """Preserve the storage of LocalFileBackend."""
         if not self.saved_store_path.exists():

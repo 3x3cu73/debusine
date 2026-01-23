@@ -281,7 +281,7 @@ class LookupDict(BaseTaskDataModel):
             matcher_name = matcher_names[0]
 
             data_key: str | None = None
-            match (words := split_words(matcher_name)):
+            match words := split_words(matcher_name):
                 case ["name"]:
                     kind = "exact"
                 case ["name", kind] if kind != "exact":

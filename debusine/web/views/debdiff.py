@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for DebDiff work request."""
+
 import re
 from collections import defaultdict
 from enum import StrEnum

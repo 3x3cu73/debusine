@@ -334,9 +334,8 @@ class DeleteExpiredArtifacts:
                 # TODO: Retest after upgrading to PostgreSQL 17, since its
                 # release notes suggest that the optimizer may do a better
                 # job here.
-                .exclude(
-                    id__in=set(keep.values_list("id", flat=True))
-                ).order_by("id")
+                .exclude(id__in=set(keep.values_list("id", flat=True)))
+                .order_by("id")
             ):
                 artifact_id = artifact_expired.id
                 number_of_artifacts_deleted += 1

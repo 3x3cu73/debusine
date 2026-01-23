@@ -448,7 +448,10 @@ class IsWorkRequestCreator(BasePermission):
     """Allow access if the requester created the work request."""
 
     def has_object_permission(
-        self, request: Request, view: APIView, obj: Any  # noqa: ARG002, U100
+        self,
+        request: Request,
+        view: APIView,  # noqa: ARG002, U100
+        obj: Any,
     ) -> bool:
         """Return True if the requester created the work request."""
         if isinstance(obj, WorkRequest) and request.auth.user != obj.created_by:

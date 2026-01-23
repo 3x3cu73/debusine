@@ -21,6 +21,7 @@ name of the class must be unique among all child classes.
 A child class must, at the very least, override the :py:meth:`BaseTask.execute`
 method.
 """
+
 import datetime as dt
 import inspect
 import logging
@@ -264,8 +265,8 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
-        self._debug_log_files_directory: None | (
-            tempfile.TemporaryDirectory[str]
+        self._debug_log_files_directory: (
+            None | (tempfile.TemporaryDirectory[str])
         ) = None
 
     def set_work_request(self, work_request: "WorkRequest") -> None:
@@ -801,7 +802,8 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         return True
 
     def configure_for_execution(
-        self, download_directory: Path  # noqa: ARG002, U100
+        self,
+        download_directory: Path,  # noqa: ARG002, U100
     ) -> bool:
         """
         Configure task: set variables needed for the self._cmdline().
@@ -823,13 +825,17 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """Do the main work of the task."""
 
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: ARG002, U100
+        self,
+        build_directory: Path,  # noqa: ARG002, U100
     ) -> list[str]:
         """Return list of errors after doing the main work of the task."""
         return []
 
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the artifacts for the task."""
         # Do nothing by default.
@@ -1071,7 +1077,8 @@ def get_environment(
 
 # TODO: This should be an ABC.
 class BaseTaskWithExecutor[
-    TDE: BaseTaskDataWithExecutor, DTDE: BaseDynamicTaskDataWithExecutor
+    TDE: BaseTaskDataWithExecutor,
+    DTDE: BaseDynamicTaskDataWithExecutor,
 ](BaseExternalTask[TDE, DTDE]):
     r"""
     Base for tasks with executor capabilities.
@@ -1707,7 +1714,8 @@ class DefaultDynamicData[TD: BaseTaskData](
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the QemuExecutor class."""
+
 from pathlib import Path
 from unittest import mock
 from unittest.mock import MagicMock

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use autopkgtest in debusine."""
+
 import logging
 import re
 import shlex
@@ -454,7 +455,10 @@ class Autopkgtest(
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload AutopkgtestArtifact with the files, data and relationships."""
         if not self.debusine:

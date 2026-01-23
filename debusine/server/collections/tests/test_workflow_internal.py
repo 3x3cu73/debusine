@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the WorkflowInternalManager."""
+
 from unittest import mock
 
 from django.db import IntegrityError

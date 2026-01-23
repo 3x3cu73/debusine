@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for QA work request."""
+
 from functools import cached_property
 from typing import Any, override
 

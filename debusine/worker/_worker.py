@@ -41,6 +41,7 @@ Objects documentation
 ---------------------
 
 """
+
 import asyncio
 import functools
 import logging
@@ -493,7 +494,8 @@ class Worker:
         return await inner()
 
     async def _send_dynamic_metadata(
-        self, msg_content: dict[Any, Any]  # noqa: ARG002, U100
+        self,
+        msg_content: dict[Any, Any],  # noqa: ARG002, U100
     ) -> None:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 

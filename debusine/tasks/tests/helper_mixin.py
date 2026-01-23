@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Common test-helper code involving Tasks."""
+
 import datetime as dt
 import hashlib
 import shlex
@@ -575,6 +576,7 @@ class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
 
 class SampleBaseTaskWithExecutor[
-    TDE: BaseTaskDataWithExecutor, DTDE: BaseDynamicTaskDataWithExecutor
+    TDE: BaseTaskDataWithExecutor,
+    DTDE: BaseDynamicTaskDataWithExecutor,
 ](SampleBaseTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]):
     """Common test implementation of BaseExternalTask methods."""

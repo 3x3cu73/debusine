@@ -12,6 +12,7 @@ Base Workflow infrastructure.
 See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
+
 import logging
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable

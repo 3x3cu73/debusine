@@ -563,7 +563,8 @@ class MembershipDeleteView(
         return self.object.ui(self.request).place_remove
 
     def form_valid(
-        self, form: ModelFormBase[GroupMembership]  # noqa: ARG002, U100
+        self,
+        form: ModelFormBase[GroupMembership],  # noqa: ARG002, U100
     ) -> HttpResponse:
         """Remove the group member."""
         success_url = self.get_success_url()

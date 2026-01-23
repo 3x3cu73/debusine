@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the debian pipeline workflow."""
+
 from typing import Any, ClassVar
 
 from debusine.artifacts.models import (

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the service status view."""
+
 from typing import Any
 
 from django.test import override_settings

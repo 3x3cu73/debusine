@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the debdiff task support on the worker."""
+
 import itertools
 import re
 from typing import Any

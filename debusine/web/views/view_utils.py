@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Useful support code for Debusine views."""
+
 import json
 from typing import Any
 

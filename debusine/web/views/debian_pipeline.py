@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for DebianPipeline work request."""
+
 from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes

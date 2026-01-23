@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the debusine Cli task configuration commands."""
+
 import os
 from functools import partial
 from pathlib import Path

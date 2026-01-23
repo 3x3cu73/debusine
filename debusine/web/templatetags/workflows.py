@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Template tag library for workflows."""
+
 from django import template
 from django.utils.html import format_html
 from django.utils.safestring import SafeString

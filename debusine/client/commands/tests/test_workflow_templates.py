@@ -46,7 +46,6 @@ class WorkflowTemplateCommandTests(BaseCliTests):
 
     @Command.preserve_registry()
     def _command(self, **kwargs: Any) -> WorkflowTemplateCommand:
-
         class ConcreteWorkflowTemplateCommand(WorkflowTemplateCommand):
             """Version of WorkflowTemplateCommand that can be instantiated."""
 

@@ -345,9 +345,9 @@ class DeleteExpiredArtifactsTests(TestCase):
             workflow.save()
             assert workflow.internal_collection is not None
             collections[status] = workflow.internal_collection
-            collections[status].retains_artifacts = (
-                Collection.RetainsArtifacts.WORKFLOW
-            )
+            collections[
+                status
+            ].retains_artifacts = Collection.RetainsArtifacts.WORKFLOW
             collections[status].save()
             artifacts[status], _ = self.playground.create_artifact(
                 expiration_delay=1

@@ -377,8 +377,8 @@ class PackageBuildLogTests(TestCase):
         file = self.create_temporary_file(suffix=".txt")
 
         expected_message = (
-            fr"""^Valid file suffixes: \['\.build'\]. """
-            fr"""Invalid filename: "{file.name}"$"""
+            rf"""^Valid file suffixes: \['\.build'\]. """
+            rf"""Invalid filename: "{file.name}"$"""
         )
 
         with self.assertRaisesRegex(ValueError, expected_message):
@@ -503,7 +503,7 @@ class UploadTests(TestCase):
             ),
         )
 
-        expected_message = fr"Expecting 1 \.changes file in \['{file.name}'\]"
+        expected_message = rf"Expecting 1 \.changes file in \['{file.name}'\]"
         with self.assertRaisesRegex(ValueError, expected_message):
             # Model validators appear as non-callable proxies while
             # type-checking, but can be called at run-time.
@@ -548,7 +548,8 @@ class UploadTests(TestCase):
         # Model validators appear as non-callable proxies while
         # type-checking, but can be called at run-time.
         self.assertEqual(
-            upload.files_contain_changes(), upload  # type: ignore[operator]
+            upload.files_contain_changes(),  # type: ignore[operator]
+            upload,
         )
 
     def test_files_contains_files_in_changes_call_implementation(self) -> None:
@@ -880,7 +881,7 @@ class SourcePackageTests(TestCase):
         """Raise ValueError: invalid .dsc file."""
         file = self.create_temporary_file(suffix=".dsc")
 
-        expected_message = fr"{file.name} is not a valid \.dsc file"
+        expected_message = rf"{file.name} is not a valid \.dsc file"
         with self.assertRaisesRegex(ValueError, expected_message):
             SourcePackage.create(name="hello", version="1.0", files=[file])
 
@@ -890,7 +891,7 @@ class SourcePackageTests(TestCase):
 
         files = {file.name: file}
 
-        expected_message = fr"Expecting 1 \.dsc file in \['{file.name}'\]"
+        expected_message = rf"Expecting 1 \.dsc file in \['{file.name}'\]"
         with self.assertRaisesRegex(ValueError, expected_message):
             SourcePackage.files_contain_one_dsc(
                 files,

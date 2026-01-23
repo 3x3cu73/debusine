@@ -629,8 +629,8 @@ class AutopkgtestDataTests(TestCase):
         for field in ("global", "factor", "short", "install", "test", "copy"):
             with self.subTest(field=field):
                 error_msg = (
-                    fr"timeout\.{field}\n"
-                    fr"  Input should be greater than or equal to 0"
+                    rf"timeout\.{field}\n"
+                    rf"  Input should be greater than or equal to 0"
                 )
                 with self.assertRaisesRegex(ValueError, error_msg):
                     task_models.AutopkgtestData(

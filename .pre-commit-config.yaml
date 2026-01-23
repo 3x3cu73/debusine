@@ -14,18 +14,15 @@ repos:
           - --unsafe
       - id: file-contents-sorter
         files: ^\.codespell-ignore
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.13
-    hooks:
-      - id: ruff-check
   - repo: https://github.com/isidentical/teyit
     rev: 0.4.3
     hooks:
       - id: teyit
-  - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: 25.12.0
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.13
     hooks:
-      - id: black
+      - id: ruff-format
+      - id: ruff-check
   - repo: https://github.com/djlint/djLint
     rev: v1.36.4
     hooks:

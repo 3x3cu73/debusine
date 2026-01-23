@@ -74,7 +74,9 @@ class classproperty[Get]:
         self.fget = method
 
     def __get__(
-        self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
+        self,
+        instance: Any | None,  # noqa: U100
+        cls: type[Any] | None = None,
     ) -> Get:
         """Define __get__."""
         return self.fget(cls)

@@ -400,8 +400,7 @@ class WithscopeTests(TestCase):
             TemplateSyntaxError, "withscope requires exactly one argument"
         ):
             self.render(
-                "{% load debusine %}"
-                "{% withscope %}{{scope}}{% endwithscope %}"
+                "{% load debusine %}{% withscope %}{{scope}}{% endwithscope %}"
             )
 
     def test_withscope_toomanyargs(self) -> None:
