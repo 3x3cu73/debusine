@@ -278,7 +278,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             "^base_tgz: unexpected artifact category: 'debian:source-package'. "
             r"Valid categories: \['debian:system-tarball'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db),
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_compute_dynamic_raise_config_task_error_wrong_binary_artifact(
         self,
