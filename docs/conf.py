@@ -257,6 +257,8 @@ linkcheck_anchors_ignore = [
     r"^!",
     # GitLab comments
     r"^note_[0-9]+$",
+    # Hetzner documentation
+    r"^tag/servers/create_server$",
 ]
 
 linkcheck_exclude_documents = [
