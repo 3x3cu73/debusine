@@ -194,6 +194,10 @@ class Token(models.Model):
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
 
+    def __str__(self) -> str:
+        """Return the hash of the Token."""
+        return self.hash
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the token. If it's a new token it generates a key."""
         if not self.hash:
@@ -212,10 +216,6 @@ class Token(models.Model):
         self.save()
 
         notifications.notify_worker_token_disabled(self)
-
-    def __str__(self) -> str:
-        """Return the hash of the Token."""
-        return self.hash
 
     @classmethod
     def _generate_key(cls) -> str:
@@ -340,14 +340,6 @@ class Identity(models.Model):
     no Django user is known for it.
     """
 
-    class Meta(TypedModelMeta):
-        constraints = [
-            UniqueConstraint(
-                fields=["issuer", "subject"],
-                name="%(app_label)s_%(class)s_unique_issuer_subject",
-            ),
-        ]
-
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         related_name="identities",
@@ -366,6 +358,14 @@ class Identity(models.Model):
         auto_now=True, help_text="last time this identity has been used"
     )
     claims = models.JSONField(default=dict)
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["issuer", "subject"],
+                name="%(app_label)s_%(class)s_unique_issuer_subject",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Return str for the object."""
@@ -560,14 +560,6 @@ class Group(models.Model):
         else:
             return f"{self.scope.name}/{self.name}"
 
-    @property
-    def name_without_scope(self) -> str:
-        """Get the qualified group name without the scope."""
-        if self.workspace is not None:
-            return f"{self.workspace.name}/{self.name}"
-        else:
-            return self.name
-
     @copy_signature_from(models.Model.save)
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Update audit log on group create/update."""
@@ -579,12 +571,6 @@ class Group(models.Model):
             self.add_audit_log(GroupAuditLogCreated.create(self))
         else:
             self.add_audit_log(GroupAuditLogUpdated.create_diff(old, self))
-
-    def ui(self, request: "HttpRequest") -> "GroupUI":
-        """Return a UI helper for this instance."""
-        from debusine.web.views.ui.auth import GroupUI
-
-        return GroupUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this group."""
@@ -602,6 +588,20 @@ class Group(models.Model):
                     "workspaces:groups:detail",
                     kwargs={"wname": self.workspace.name, "group": self.name},
                 )
+
+    @property
+    def name_without_scope(self) -> str:
+        """Get the qualified group name without the scope."""
+        if self.workspace is not None:
+            return f"{self.workspace.name}/{self.name}"
+        else:
+            return self.name
+
+    def ui(self, request: "HttpRequest") -> "GroupUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.auth import GroupUI
+
+        return GroupUI.get(request, self)
 
     def get_absolute_url_audit_log(self) -> str:
         """Return an absolute URL to this group's audit log."""
@@ -737,6 +737,14 @@ class GroupMembership(models.Model):
         max_length=16, choices=Roles.choices, default=Roles.MEMBER
     )
 
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["group", "user"],
+                name="%(app_label)s_%(class)s_unique_group_user",
+            ),
+        ]
+
     def __str__(self) -> str:
         """Return a string representation."""
         return f"{self.group}:{self.user}"
@@ -794,14 +802,6 @@ class GroupMembership(models.Model):
                         "user": self.user.username,
                     },
                 )
-
-    class Meta(TypedModelMeta):
-        constraints = [
-            UniqueConstraint(
-                fields=["group", "user"],
-                name="%(app_label)s_%(class)s_unique_group_user",
-            ),
-        ]
 
 
 class GroupAuditLogEntryTypes(StrEnum):

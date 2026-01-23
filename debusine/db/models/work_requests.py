@@ -385,6 +385,22 @@ class WorkflowTemplate(models.Model):
     workflow, with a Workflow orchestrator and mandatory parameters.
     """
 
+    name = models.CharField(max_length=255)
+    workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
+    task_name = models.CharField(
+        max_length=100, verbose_name='Name of the Workflow orchestrator class'
+    )
+    static_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
+    runtime_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
+    priority = models.IntegerField(
+        default=0,
+        help_text="Base priority for work requests created from this template",
+    )
+
     objects = WorkflowTemplateManager.from_queryset(WorkflowTemplateQuerySet)()
 
     class Meta(TypedModelMeta):
@@ -403,25 +419,19 @@ class WorkflowTemplate(models.Model):
             ),
         ]
 
-    name = models.CharField(max_length=255)
-    workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
-    task_name = models.CharField(
-        max_length=100, verbose_name='Name of the Workflow orchestrator class'
-    )
-    static_parameters = JSONField(
-        default=dict, blank=True, encoder=DjangoJSONEncoder
-    )
-    runtime_parameters = JSONField(
-        default=dict, blank=True, encoder=DjangoJSONEncoder
-    )
-    priority = models.IntegerField(
-        default=0,
-        help_text="Base priority for work requests created from this template",
-    )
-
     def __str__(self) -> str:
         """Return a string representation."""
         return self.name
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical display URL."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:workflow_templates:detail",
+                kwargs={"wname": self.workspace.name, "name": self.name},
+            )
 
     def clean(self) -> None:
         """
@@ -503,16 +513,6 @@ class WorkflowTemplate(models.Model):
         from debusine.web.views.ui.work_requests import WorkflowTemplateUI
 
         return WorkflowTemplateUI.get(request, self)
-
-    def get_absolute_url(self) -> str:
-        """Return the canonical display URL."""
-        from debusine.server.scopes import urlconf_scope
-
-        with urlconf_scope(self.workspace.scope.name):
-            return reverse(
-                "workspaces:workflow_templates:detail",
-                kwargs={"wname": self.workspace.name, "name": self.name},
-            )
 
 
 class WorkRequestQuerySet(
@@ -1302,7 +1302,6 @@ class WorkRequest(models.Model):
     or ``WorkRequest.Statuses.ABORTED``.
     """
 
-    objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
     Roles: TypeAlias = WorkRequestRoles
 
     Statuses: TypeAlias = _WorkRequestStatuses
@@ -1357,7 +1356,10 @@ class WorkRequest(models.Model):
     # candidate for refactoring.
     #
     # See also #656
-    workflow_runtime_status = models.CharField(
+    #
+    # TODO: ruff is correct that we shouldn't use null=True on a CharField,
+    # but fixing that retroactively is non-trivial.
+    workflow_runtime_status = models.CharField(  # noqa: DJ001
         max_length=11,
         choices=RuntimeStatuses.choices,
         editable=False,
@@ -1482,6 +1484,8 @@ class WorkRequest(models.Model):
         help_text="version of the code that computed the dynamic task data",
     )
 
+    objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
+
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
         constraints = [
@@ -1528,11 +1532,11 @@ class WorkRequest(models.Model):
         """Return the id of the WorkRequest."""
         return str(self.id)
 
-    def ui(self, request: "HttpRequest") -> "WorkRequestUI":
-        """Return a UI helper for this instance."""
-        from debusine.web.views.ui.work_requests import WorkRequestUI
-
-        return WorkRequestUI.get(request, self)
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the current instance."""
+        if self._state.adding:
+            self.process_event_reactions("on_creation")
+        super().save(*args, **kwargs)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this work request."""
@@ -1584,11 +1588,11 @@ class WorkRequest(models.Model):
                 kwargs={"wname": self.workspace.name, "pk": self.pk},
             )
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        """Save the current instance."""
-        if self._state.adding:
-            self.process_event_reactions("on_creation")
-        super().save(*args, **kwargs)
+    def ui(self, request: "HttpRequest") -> "WorkRequestUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.work_requests import WorkRequestUI
+
+        return WorkRequestUI.get(request, self)
 
     def has_role(self, user: PermissionUser, role: WorkRequestRoles) -> bool:
         """Check if the user has the given role on this Workspace."""
@@ -3481,6 +3485,15 @@ class NotificationChannel(models.Model):
     method = models.CharField(max_length=10, choices=Methods.choices)
     data = models.JSONField(default=dict, blank=True)
 
+    def __str__(self) -> str:
+        """Return name."""
+        return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Run validators and save the instance."""
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
     def clean(self) -> None:
         """
         Ensure that data is valid for the specific method.
@@ -3495,15 +3508,6 @@ class NotificationChannel(models.Model):
             )
 
         return super().clean()
-
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        """Run validators and save the instance."""
-        self.full_clean()
-        return super().save(*args, **kwargs)
-
-    def __str__(self) -> str:
-        """Return name."""
-        return self.name
 
 
 def compute_workflow_last_activity(workflow: WorkRequest) -> dt.datetime | None:

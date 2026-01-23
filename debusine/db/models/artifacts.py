@@ -278,6 +278,52 @@ class Artifact(models.Model):
             )
         ]
 
+    def __str__(self) -> str:
+        """Return basic information of Artifact."""
+        return (
+            f"Id: {self.id} "
+            f"Category: {self.category} "
+            f"Workspace: {self.workspace.id}"
+        )
+
+    @copy_signature_from(models.Model.save)
+    def save(self, **kwargs: Any) -> None:
+        """Wrap save with permission checks."""
+        from debusine.db.context import context
+
+        if self._state.adding:
+            # Create
+            if not self.workspace.can_create_artifacts(context.user):
+                raise PermissionDenied(
+                    f"{context.user} cannot create artifacts"
+                    f" in {self.workspace}"
+                )
+        else:
+            # Update
+            ...  # TODO: check for update permissions
+
+        return super().save(**kwargs)
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical URL to display the artifact."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:detail",
+                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+            )
+
+    def get_absolute_url_download(self) -> str:
+        """Return the canonical URL to download the artifact."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:artifacts:download",
+                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+            )
+
     def clean(self) -> None:
         """
         Ensure that data is valid for this artifact category.
@@ -316,24 +362,6 @@ class Artifact(models.Model):
         artifact_data = artifact_cls.create_data(self.data)
         assert isinstance(artifact_data, ArtifactData)
         return artifact_data
-
-    @copy_signature_from(models.Model.save)
-    def save(self, **kwargs: Any) -> None:
-        """Wrap save with permission checks."""
-        from debusine.db.context import context
-
-        if self._state.adding:
-            # Create
-            if not self.workspace.can_create_artifacts(context.user):
-                raise PermissionDenied(
-                    f"{context.user} cannot create artifacts"
-                    f" in {self.workspace}"
-                )
-        else:
-            # Update
-            ...  # TODO: check for update permissions
-
-        return super().save(**kwargs)
 
     def get_label(self, data: ArtifactData | None = None) -> str:
         """
@@ -382,34 +410,6 @@ class Artifact(models.Model):
 
         return ArtifactUI.get(request, self)
 
-    def get_absolute_url(self) -> str:
-        """Return the canonical URL to display the artifact."""
-        from debusine.server.scopes import urlconf_scope
-
-        with urlconf_scope(self.workspace.scope.name):
-            return reverse(
-                "workspaces:artifacts:detail",
-                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
-            )
-
-    def get_absolute_url_download(self) -> str:
-        """Return the canonical URL to download the artifact."""
-        from debusine.server.scopes import urlconf_scope
-
-        with urlconf_scope(self.workspace.scope.name):
-            return reverse(
-                "workspaces:artifacts:download",
-                kwargs={"wname": self.workspace.name, "artifact_id": self.id},
-            )
-
-    def __str__(self) -> str:
-        """Return basic information of Artifact."""
-        return (
-            f"Id: {self.id} "
-            f"Category: {self.category} "
-            f"Workspace: {self.workspace.id}"
-        )
-
 
 class FileInArtifact(models.Model):
     """File in artifact."""
@@ -423,7 +423,9 @@ class FileInArtifact(models.Model):
     # added.  (debusine.debian.net only had a single workspace at the time
     # of this migration, so that's not a problem there.)
     complete = models.BooleanField(default=False)
-    content_type = models.CharField(blank=True, null=True)
+    # TODO: ruff is correct that we shouldn't use null=True on a CharField,
+    # but fixing that retroactively is non-trivial.
+    content_type = models.CharField(blank=True, null=True)  # noqa: DJ001
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -439,12 +441,6 @@ class FileInArtifact(models.Model):
             f"Id: {self.id} Artifact: {self.artifact.id} "
             f"Path: {self.path} File: {self.file.id}"
         )
-
-    def ui(self, request: "HttpRequest") -> "FileInArtifactUI":
-        """Return a UI helper for this instance."""
-        from debusine.web.views.ui.artifacts import FileInArtifactUI
-
-        return FileInArtifactUI.get(request, self)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this file."""
@@ -488,6 +484,12 @@ class FileInArtifact(models.Model):
                 },
             )
 
+    def ui(self, request: "HttpRequest") -> "FileInArtifactUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.artifacts import FileInArtifactUI
+
+        return FileInArtifactUI.get(request, self)
+
 
 class FileUpload(models.Model):
     """File that is being/has been uploaded."""
@@ -501,6 +503,10 @@ class FileUpload(models.Model):
         unique=True,
     )
     last_activity_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        """Return basic information."""
+        return f"{self.id}"
 
     @classmethod
     def current_size(cls, artifact: Artifact, path_in_artifact: str) -> int:
@@ -567,10 +573,6 @@ class FileUpload(models.Model):
         """
         return Path(settings.DEBUSINE_UPLOAD_DIRECTORY) / self.path
 
-    def __str__(self) -> str:
-        """Return basic information."""
-        return f"{self.id}"
-
 
 class ArtifactRelationQuerySet(QuerySet["ArtifactRelation", A], Generic[A]):
     """Custom QuerySet for ArtifactRelation."""
@@ -610,8 +612,6 @@ class ArtifactRelation(models.Model):
         RELATES_TO = "relates-to", "Relates to"
         BUILT_USING = "built-using", "Built using"
 
-    objects = ArtifactRelationManager.from_queryset(ArtifactRelationQuerySet)()
-
     artifact = models.ForeignKey(
         Artifact, on_delete=models.PROTECT, related_name="relations"
     )
@@ -620,9 +620,7 @@ class ArtifactRelation(models.Model):
     )
     type = models.CharField(max_length=11, choices=Relations.choices)
 
-    def __str__(self) -> str:
-        """Return str for the object."""
-        return f"{self.artifact.id} {self.type} {self.target.id}"
+    objects = ArtifactRelationManager.from_queryset(ArtifactRelationQuerySet)()
 
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
@@ -632,6 +630,10 @@ class ArtifactRelation(models.Model):
                 name="%(app_label)s_%(class)s_unique_artifact_target_type",
             )
         ]
+
+    def __str__(self) -> str:
+        """Return str for the object."""
+        return f"{self.artifact.id} {self.type} {self.target.id}"
 
     @permission_check(
         "{user} cannot display artifact relation {resource}",

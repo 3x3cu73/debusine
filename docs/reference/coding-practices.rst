@@ -462,6 +462,8 @@ Follow the `Code Review Doctor model method order <https://codereview.doctor/fea
 
 The Code Review Doctor method order is compatible with order in the `Django documentation <https://docs.djangoproject.com/en/dev/internals/contributing/writing-code/coding-style/#model-style>`_ making the choice tuples and delete order explicit.
 
+This is enforced by `ruff <https://docs.astral.sh/ruff/>`__.
+
 Error handling
 **************
 
