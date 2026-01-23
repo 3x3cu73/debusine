@@ -328,7 +328,6 @@ ignore = [
     "RUF015",   # unnecessary-iterable-allocation-for-first-element
     "RUF018",   # assignment-in-assert
     "RUF022",   # unsorted-dunder-all
-    "RUF046",   # unnecessary-cast-to-int
     "RUF059",   # unused-unpacked-variable
     "RUF100",   # unused-noqa
     "UP007",    # non-pep604-annotation-union - due to quoted annotations
