@@ -325,7 +325,6 @@ ignore = [
     "RUF010",   # explicit-f-string-type-conversion
     "RUF012",   # mutable-class-default
     "RUF015",   # unnecessary-iterable-allocation-for-first-element
-    "RUF018",   # assignment-in-assert
     "RUF022",   # unsorted-dunder-all
     "RUF046",   # unnecessary-cast-to-int
     "RUF059",   # unused-unpacked-variable
