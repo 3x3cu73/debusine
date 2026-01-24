@@ -875,7 +875,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                     "Work request %s: %s", self.work_request_id, message
                 )
                 print(
-                    f"{dt.datetime.now(dt.timezone.utc).isoformat()} {message}",
+                    f"{dt.datetime.now(dt.UTC).isoformat()} {message}",
                     file=stages_log,
                 )
 

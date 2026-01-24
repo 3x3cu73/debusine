@@ -808,7 +808,7 @@ class ImageCacheUsageLogEntryTests(TestCase):
     def test_timestamp_validation_succeeds(self) -> None:
         """Test ImageCacheUsageLogEntry accepts aware timestamp."""
         task_models.ImageCacheUsageLogEntry(
-            filename="foo", timestamp=dt.datetime.now(dt.timezone.utc)
+            filename="foo", timestamp=dt.datetime.now(dt.UTC)
         )
 
     def test_timestamp_validation_fails(self) -> None:

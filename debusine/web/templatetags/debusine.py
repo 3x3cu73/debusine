@@ -114,7 +114,7 @@ class DebusineNode(Node, abc.ABC):
         return format_html(
             "<span data-role='debusine-template-error'"
             " class='bg-danger text-white'>{ts} UTC: {message}</span>",
-            ts=dt.datetime.now(dt.timezone.utc).isoformat(),
+            ts=dt.datetime.now(dt.UTC).isoformat(),
             message=user_message,
         )
 

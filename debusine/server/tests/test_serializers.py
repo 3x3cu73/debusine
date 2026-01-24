@@ -81,12 +81,8 @@ class WorkRequestSerializerTests(TestCase):
         )
 
         cls.work_request = cls.playground.create_worker_task(
-            started_at=dt.datetime(
-                2022, 2, 20, 15, 19, 1, 158424, dt.timezone.utc
-            ),
-            completed_at=dt.datetime(
-                2022, 2, 20, 16, 2, 3, 558425, dt.timezone.utc
-            ),
+            started_at=dt.datetime(2022, 2, 20, 15, 19, 1, 158424, dt.UTC),
+            completed_at=dt.datetime(2022, 2, 20, 16, 2, 3, 558425, dt.UTC),
             worker=worker,
             task_name='sbuild',
             task_data=SbuildData(

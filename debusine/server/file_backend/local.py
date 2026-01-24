@@ -198,7 +198,7 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
                         # timezone-naive, but we can reasonably assume that
                         # a debusine store is on a sufficiently Unix-like
                         # file system to be UTC.
-                        tz=dt.timezone.utc,
+                        tz=dt.UTC,
                     )
                 ):
                     continue

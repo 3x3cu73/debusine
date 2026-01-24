@@ -175,7 +175,7 @@ class ImageCache:
             ImageCacheUsageLogEntry(
                 filename=artifact.data["filename"],
                 backend=self.backend,
-                timestamp=now(dt.timezone.utc),
+                timestamp=now(dt.UTC),
             )
         )
 

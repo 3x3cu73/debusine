@@ -130,7 +130,7 @@ class AutopkgtestWorkflow(
             and (
                 self.qa_suite_changed is None
                 or dt.datetime.fromtimestamp(
-                    latest_result.data["timestamp"], tz=dt.timezone.utc
+                    latest_result.data["timestamp"], tz=dt.UTC
                 )
                 >= self.qa_suite_changed - dt.timedelta(days=30)
             )
