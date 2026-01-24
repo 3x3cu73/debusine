@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the work request views."""
+
 import copy
 import datetime as dt
 import json

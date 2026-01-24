@@ -254,9 +254,7 @@ class AuthorizationMiddlewareTests(
         """Lazy objects are evaluated before storing them in the context."""
         mw = self.get_middleware()
         request = RequestFactory().get("/")
-        request.user = SimpleLazyObject(
-            lambda: self.scenario.user
-        )  # type: ignore[assignment]
+        request.user = SimpleLazyObject(lambda: self.scenario.user)  # type: ignore[assignment]
         self.assertIs(mw(request), MOCK_RESPONSE)
         with mock.patch.object(User.objects, "get", side_effect=RuntimeError):
             self.assertEqual(context.user, self.scenario.user)

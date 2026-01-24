@@ -11,6 +11,7 @@
 
 from collections.abc import Callable
 from functools import partial
+from textwrap import dedent
 from typing import Any
 from unittest import mock
 
@@ -45,7 +46,6 @@ class WorkflowTemplateCommandTests(BaseCliTests):
 
     @Command.preserve_registry()
     def _command(self, **kwargs: Any) -> WorkflowTemplateCommand:
-
         class ConcreteWorkflowTemplateCommand(WorkflowTemplateCommand):
             """Version of WorkflowTemplateCommand that can be instantiated."""
 
@@ -268,15 +268,23 @@ class CreateTests(BaseCliTests):
         """cli.execute() deals with different invalid data."""
         workflow_templates = [
             {
-                "data": (
-                    "test:\n"
-                    "  name: a-name\n"
-                    "    first-name: some first name"
+                "data": dedent(
+                    """\
+                    test:
+                      name: a-name
+                        first-name: some first name
+                    """
                 ),
                 "comment": "yaml.safe_load raises ScannerError",
             },
             {
-                "data": ("input:\n  source_url: https://example.com\n )"),
+                "data": dedent(
+                    """\
+                    input:
+                      source_url: https://example.com
+                     )
+                    """
+                ),
                 "comment": "yaml.safe_load raises ParserError",
             },
         ]

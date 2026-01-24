@@ -267,9 +267,9 @@ class WorkerStatus:
         return dict(result)
 
     @staticmethod
-    def _count_external_workers_by_native_architecture() -> (
-        dict[str, WorkerSummary]
-    ):
+    def _count_external_workers_by_native_architecture() -> dict[
+        str, WorkerSummary
+    ]:
         """
         Return number of connected external workers by native architecture.
 

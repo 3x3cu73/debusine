@@ -130,10 +130,7 @@ urlpatterns_1_0: list[URLPattern | URLResolver] = [
         name="asset",
     ),
     path(
-        (
-            "asset/<str:asset_category>/<str:asset_slug>/"
-            "<str:permission_name>/"
-        ),
+        "asset/<str:asset_category>/<str:asset_slug>/<str:permission_name>/",
         AssetPermissionCheckView.as_view(),
         name="asset-permission-check",
     ),

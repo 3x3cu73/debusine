@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the TokenLastSeenAtMiddleware."""
+
 from collections.abc import Mapping
 from typing import Any, TYPE_CHECKING, cast
 

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """SimpleSystemImageBuild Task, extending the SystemImageBuild ontology."""
+
 import os
 import shlex
 import subprocess

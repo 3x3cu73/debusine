@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for MmDebstrap class."""
+
 import copy
 import shlex
 from pathlib import Path

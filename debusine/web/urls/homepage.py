@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine Homepage URL Configuration."""
+
 from django.urls import path
 
 from debusine.web.views import HomepageView

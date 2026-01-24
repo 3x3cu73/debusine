@@ -83,7 +83,9 @@ class ArtifactView(GenericAPIViewBase[Artifact], BaseAPIView):
             )
 
     def get(
-        self, request: Request, artifact_id: int  # noqa: ARG002, U100
+        self,
+        request: Request,
+        artifact_id: int,  # noqa: ARG002, U100
     ) -> Response:
         """Return information of artifact_id."""
         artifact = self.get_object()

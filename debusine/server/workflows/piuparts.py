@@ -316,7 +316,8 @@ class PiupartsWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> PiupartsWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.

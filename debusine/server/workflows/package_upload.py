@@ -145,7 +145,8 @@ class PackageUploadWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> PackageUploadWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
@@ -257,8 +258,7 @@ class PackageUploadWorkflow(
                 target_distribution=target_distribution,
                 since_version=since_version,
                 environment=(
-                    f"{self.data.vendor}/match:"
-                    f"codename={self.data.codename}"
+                    f"{self.data.vendor}/match:codename={self.data.codename}"
                 ),
                 build_architecture=self.data.arch_all_build_architecture,
             ),
@@ -308,8 +308,7 @@ class PackageUploadWorkflow(
                 task_data=ExternalDebsignData(unsigned=unsigned_artifact),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=(
-                        "Wait for signature on "
-                        f"upload for {signer_identifier}"
+                        f"Wait for signature on upload for {signer_identifier}"
                     ),
                     step=f"external-debsign-{signer_identifier}",
                     needs_input=True,

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the base Task classes."""
+
 import abc
 import datetime as dt
 import errno
@@ -748,9 +749,9 @@ class BaseTaskTests(TestCase):
     def test_ensure_collection_category_raise(self) -> None:
         with self.assertRaisesRegex(
             TaskConfigError,
-            fr"^source_collection: unexpected collection category: "
-            fr"'{CollectionCategory.TEST}'\. "
-            fr"Expected: '{CollectionCategory.SUITE}'$",
+            rf"^source_collection: unexpected collection category: "
+            rf"'{CollectionCategory.TEST}'\. "
+            rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
             BaseTask.ensure_collection_category(
                 configuration_key="source_collection",
@@ -1474,7 +1475,9 @@ class RunCommandTaskForTesting(
 
     @override
     def _wait_popen(
-        self, popen: subprocess.Popen[Any], timeout: float  # noqa: U100
+        self,
+        popen: subprocess.Popen[Any],
+        timeout: float,  # noqa: U100
     ) -> int:
         # Calls TaskMixins._wait_popen() with a short timeout
 

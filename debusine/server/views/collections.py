@@ -126,7 +126,10 @@ class TaskConfigurationCollectionView(BaseAPIView):
         return collection
 
     def get(
-        self, request: Request, workspace: str, name: str  # noqa: ARG002, U100
+        self,
+        request: Request,  # noqa: ARG002, U100
+        workspace: str,
+        name: str,
     ) -> Response:
         """Retrieve the contents of the collection."""
         collection = self._get_collection(workspace, name)

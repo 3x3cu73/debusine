@@ -236,9 +236,7 @@ class UserQuerySet[A](QuerySet["User", A]):
     """Custom QuerySet for User."""
 
     @permission_filter(workers=Allow.ALWAYS)
-    def can_display(
-        self, user: PermissionUser  # noqa: U100
-    ) -> "UserQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that can be displayed."""
         assert user is not None  # Enforced by decorator
         return self
@@ -257,9 +255,7 @@ class UserManager[A](DjangoUserManager["User"]):
     # https://stackoverflow.com/questions/68367703/adding-custom-queryset-to-usermodel-causes-makemigrations-exception  # noqa: E501
     # Therefore we need to proxy all permission filters here
 
-    def can_display(
-        self, user: PermissionUser  # noqa: U100
-    ) -> "UserQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that can be displayed."""
         return self.get_queryset().can_display(user)
 
@@ -483,8 +479,7 @@ class GroupRoleBase(permissions.RoleBase):
                     implied_by_group_roles |= gr.implied_by_group_roles
                 case _:
                     raise ImproperlyConfigured(
-                        "Group roles do not support"
-                        f" implications by {type(i)}"
+                        f"Group roles do not support implications by {type(i)}"
                     )
         self.implied_by_scope_roles = frozenset(implied_by_scope_roles)
         self.implied_by_group_roles = frozenset(implied_by_group_roles)

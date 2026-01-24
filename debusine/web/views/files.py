@@ -179,10 +179,13 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
             # f can be 1 (line of formatted code) or 0 (Pygments wrapping)
             if formatted:
                 self.linenumber_count += 1
-                yield 1, add_line_number(
-                    line_number=self.linenumber_count,
-                    suffix=self.suffix,
-                    line=SafeString(line),
+                yield (
+                    1,
+                    add_line_number(
+                        line_number=self.linenumber_count,
+                        suffix=self.suffix,
+                        line=SafeString(line),
+                    ),
                 )
             else:
                 yield 0, line

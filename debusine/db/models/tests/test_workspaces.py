@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
+
 import datetime as dt
 from typing import ClassVar
 from unittest import mock

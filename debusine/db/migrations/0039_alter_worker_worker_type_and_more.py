@@ -6,7 +6,6 @@ import debusine.tasks.models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0038_worker_tombstones_without_tokens'),
     ]

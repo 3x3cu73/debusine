@@ -1259,8 +1259,7 @@ class WorkRequestTests(TestCase):
         wr = self.playground.create_worker_task(workspace=other_workspace)
         self.assertEqual(
             wr.get_absolute_url(),
-            f"/{other_scope.name}/{other_workspace.name}"
-            f"/work-request/{wr.pk}/",
+            f"/{other_scope.name}/{other_workspace.name}/work-request/{wr.pk}/",
         )
 
     def test_get_absolute_url_retry(self) -> None:
@@ -2375,7 +2374,7 @@ class WorkRequestTests(TestCase):
 
         self.assertFalse(wr.verify_abort())
         with self.assertRaisesRegex(
-            PermissionDenied, fr"{self.scenario.user} cannot abort {wr}"
+            PermissionDenied, rf"{self.scenario.user} cannot abort {wr}"
         ):
             wr.abort()
 
@@ -3592,10 +3591,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(
             StatusChangeError,
-            fr"Cannot mark WorkRequest {self.work_request.pk} as running: the"
-            fr" assigned worker {re.escape(str(self.work_request.worker))}"
+            rf"Cannot mark WorkRequest {self.work_request.pk} as running: the"
+            rf" assigned worker {re.escape(str(self.work_request.worker))}"
             r" is running too many WorkRequests:"
-            fr" \[{re.escape(repr(other_work_request))}\]",
+            rf" \[{re.escape(repr(other_work_request))}\]",
         ):
             self.work_request.mark_running()
 

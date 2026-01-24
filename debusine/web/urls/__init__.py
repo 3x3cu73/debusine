@@ -7,6 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 """Django pages URL's for Debusine."""
+
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import RedirectView
 

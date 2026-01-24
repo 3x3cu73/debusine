@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for SystemBootstrap class."""
+
 import copy
 import hashlib
 import io

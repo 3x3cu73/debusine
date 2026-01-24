@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the make_signed_source workflow."""
+
 from collections.abc import Sequence
 from typing import ClassVar
 

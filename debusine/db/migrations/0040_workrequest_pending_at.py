@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0039_alter_worker_worker_type_and_more'),
     ]

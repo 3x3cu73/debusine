@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the Lintian class."""
+
 import datetime as dt
 import itertools
 import json

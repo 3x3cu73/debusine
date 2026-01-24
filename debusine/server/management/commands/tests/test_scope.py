@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command scope."""
+
 from typing import ClassVar
 from unittest import mock
 
@@ -587,8 +588,8 @@ class EditFileStoreScopeCommandTests(TestCase):
         """Editing a nonexistent file store in a scope fails."""
         with self.assertRaisesRegex(
             CommandError,
-            fr"Scope '{self.scope.name}' has no file store named "
-            fr"'does-not-exist'",
+            rf"Scope '{self.scope.name}' has no file store named "
+            rf"'does-not-exist'",
         ) as exc:
             call_command(
                 "scope", "edit_file_store", self.scope.name, "does-not-exist"
@@ -600,8 +601,8 @@ class EditFileStoreScopeCommandTests(TestCase):
         """Editing a file store that is not in the given scope fails."""
         with self.assertRaisesRegex(
             CommandError,
-            fr"Scope '{self.scope.name}' has no file store named "
-            fr"'{self.file_store.name}'",
+            rf"Scope '{self.scope.name}' has no file store named "
+            rf"'{self.file_store.name}'",
         ) as exc:
             call_command(
                 "scope",
@@ -663,8 +664,8 @@ class RemoveFileStoreScopeCommandTests(TestCase):
 
         with self.assertRaisesRegex(
             CommandError,
-            fr"Scope '{self.scope.name}' contains some files that are only in "
-            fr"file store '{self.file_store.name}'; drain it first",
+            rf"Scope '{self.scope.name}' contains some files that are only in "
+            rf"file store '{self.file_store.name}'; drain it first",
         ) as exc:
             call_command(
                 "scope",
@@ -693,8 +694,8 @@ class RemoveFileStoreScopeCommandTests(TestCase):
         """Removing a nonexistent file store from a scope fails."""
         with self.assertRaisesRegex(
             CommandError,
-            fr"Scope '{self.scope.name}' has no file store named "
-            fr"'does-not-exist'",
+            rf"Scope '{self.scope.name}' has no file store named "
+            rf"'does-not-exist'",
         ) as exc:
             call_command(
                 "scope", "remove_file_store", self.scope.name, "does-not-exist"
@@ -706,8 +707,8 @@ class RemoveFileStoreScopeCommandTests(TestCase):
         """Removing a file store that is not in the given scope fails."""
         with self.assertRaisesRegex(
             CommandError,
-            fr"Scope '{self.scope.name}' has no file store named "
-            fr"'{self.file_store.name}'",
+            rf"Scope '{self.scope.name}' has no file store named "
+            rf"'{self.file_store.name}'",
         ) as exc:
             call_command(
                 "scope",

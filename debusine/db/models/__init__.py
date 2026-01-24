@@ -9,7 +9,6 @@
 
 """Data models for the db application."""
 
-
 from debusine.db.models.artifacts import (
     Artifact,
     ArtifactRelation,

@@ -1234,7 +1234,6 @@ class _RuntimeStatuses(models.TextChoices):
 
 
 class _DynamicTaskDataExtraFields(BaseDynamicTaskData):
-
     model_config = BaseDynamicTaskData.model_config | pydantic.ConfigDict(
         extra="allow"
     )

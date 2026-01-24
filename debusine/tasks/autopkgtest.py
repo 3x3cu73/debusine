@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use autopkgtest in debusine."""
+
 import logging
 import re
 import shlex
@@ -202,7 +203,7 @@ class Autopkgtest(
 
     @override
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+        self, build_directory: Path
     ) -> list[str]:
         """Autopkgtest ARTIFACT_DIR/summary file does not exist."""
         summary_path = build_directory / self.SUMMARY_FILE
@@ -385,9 +386,7 @@ class Autopkgtest(
         return args
 
     @override
-    def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
-    ) -> bool:
+    def configure_for_execution(self, download_directory: Path) -> bool:
         """Gather information used later on (_cmdline(), upload_artifacts())."""
         # Not yet strictly guaranteed, because the source artifact might be
         # of the wrong type; see
@@ -418,7 +417,7 @@ class Autopkgtest(
 
     @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path
     ) -> bool:
         """
         Parse the summary file and return success.
@@ -456,7 +455,10 @@ class Autopkgtest(
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload AutopkgtestArtifact with the files, data and relationships."""
         if not self.debusine:

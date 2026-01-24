@@ -263,7 +263,8 @@ class EnrollViewTests(TestCase):
                 self.future: asyncio.Future[None] = asyncio.Future()
 
             async def receive(
-                self, channel_name: str  # noqa: ARG002, U100
+                self,
+                channel_name: str,  # noqa: ARG002, U100
             ) -> Never:
                 await self.future
                 raise AssertionError(

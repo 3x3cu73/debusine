@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the scopes models."""
+
 from typing import ClassVar
 
 from django.contrib.auth.models import AnonymousUser

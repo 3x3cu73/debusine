@@ -307,7 +307,6 @@ def set_workflowtemplate_runtime_parameters(
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0033_workflowtemplate_add_runtime_parameters"),
     ]

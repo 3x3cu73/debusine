@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
+
 from collections.abc import Callable, Generator
 from typing import Any, overload
 

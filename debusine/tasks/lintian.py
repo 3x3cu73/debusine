@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Task to use lintian in debusine."""
+
 import json
 import re
 from collections import defaultdict
@@ -294,8 +295,8 @@ class Lintian(
         severities = "".join(cls._SEVERITY_SHORT_TO_LONG)
 
         m = re.match(
-            fr"(?P<severity>[{severities}M]):\s(?P<package>\S+"
-            fr"(?: source)?):\s(?P<tag>\S+) ?(?P<note>[^[]*)?",
+            rf"(?P<severity>[{severities}M]):\s(?P<package>\S+"
+            rf"(?: source)?):\s(?P<tag>\S+) ?(?P<note>[^[]*)?",
             line,
         )
         # severity, package and tags are always there. Information might
@@ -303,7 +304,7 @@ class Lintian(
         # with [ (if it starts with [ it's a file, dealt below)
 
         if m is None:
-            m = re.match(fr"(?P<severity>[{severities}M]):\s(?P<tag>\S+)", line)
+            m = re.match(rf"(?P<severity>[{severities}M]):\s(?P<tag>\S+)", line)
             if m:
                 # Bullseye's lintian have a duplicated tag line after each
                 # real (full information). Ignore it.
@@ -547,7 +548,7 @@ class Lintian(
 
     @override
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+        self, build_directory: Path
     ) -> list[str]:
         """Return list of errors."""
         files_in_directory: set[Path] = set(build_directory.iterdir())
@@ -562,7 +563,10 @@ class Lintian(
 
     @override
     def upload_artifacts(
-        self, exec_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        exec_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the LintianArtifact with the files and relationships."""
         if not self.debusine:
@@ -642,7 +646,7 @@ class Lintian(
 
     @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path
     ) -> bool:
         """
         Evaluate task output and return success.

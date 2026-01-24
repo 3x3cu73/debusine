@@ -14,7 +14,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0032_rename_task_data_workflowtemplate_static_parameters'),
     ]

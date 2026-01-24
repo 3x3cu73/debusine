@@ -654,8 +654,7 @@ class BlhcWorkflowTests(
         )
         self.assertEqual(
             lookup_single(
-                f"sid@{CollectionCategory.QA_RESULTS}/"
-                f"latest:blhc_hello_amd64",
+                f"sid@{CollectionCategory.QA_RESULTS}/latest:blhc_hello_amd64",
                 child.workspace,
                 user=child.created_by,
                 expect_type=LookupChildType.ARTIFACT,
@@ -714,8 +713,7 @@ class BlhcWorkflowTests(
         )
         self.assertEqual(
             lookup_single(
-                f"sid@{CollectionCategory.QA_RESULTS}/"
-                f"latest:blhc_hello_amd64",
+                f"sid@{CollectionCategory.QA_RESULTS}/latest:blhc_hello_amd64",
                 child.workspace,
                 user=child.created_by,
                 expect_type=LookupChildType.ARTIFACT,

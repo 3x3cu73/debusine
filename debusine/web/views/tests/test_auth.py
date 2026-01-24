@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the auth views."""
+
 import datetime as dt
 from textwrap import dedent
 from typing import Any, ClassVar

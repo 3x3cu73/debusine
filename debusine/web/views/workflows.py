@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine workflows views."""
+
 from typing import cast
 
 from django.db.models import QuerySet

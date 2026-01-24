@@ -871,7 +871,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         work_request_debug_logs_id = 6
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             if artifact_id == signing_input_ids[0]:
                 shutil.copy(minimal_pecoff_path, destination)
@@ -1047,7 +1047,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         signing_output_id = 3
 
         def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+            artifact_id: int, destination: Path, **kwargs: Any
         ) -> ArtifactResponse:
             assert artifact_id == signing_input_id
             shutil.copy(changes_path, destination)

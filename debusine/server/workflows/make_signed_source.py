@@ -54,7 +54,8 @@ class MakeSignedSourceWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> MakeSignedSourceWorkflowDynamicData:
         """
         Compute dynamic data.

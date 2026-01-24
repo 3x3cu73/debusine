@@ -19,7 +19,6 @@ from debusine.db.migrations._utils import (
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0025_base_manager_name"),
     ]

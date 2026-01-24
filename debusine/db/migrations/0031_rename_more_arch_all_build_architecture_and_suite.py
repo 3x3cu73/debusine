@@ -30,7 +30,6 @@ affected_workflows = {
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0030_rename_more_build_architecture"),
     ]

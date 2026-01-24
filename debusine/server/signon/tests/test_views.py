@@ -9,7 +9,6 @@
 
 """Tests for signon views."""
 
-
 import contextlib
 import datetime as dt
 import html

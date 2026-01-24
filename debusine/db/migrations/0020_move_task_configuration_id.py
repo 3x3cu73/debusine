@@ -50,7 +50,6 @@ def move_to_dynamic_task_data(
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0019_workflowtemplate_db_workflowtemplate_update_suites'),
     ]

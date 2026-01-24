@@ -158,8 +158,7 @@ class CreateTests(BaseCliTests):
 
         self.assertEqual(
             stderr,
-            "Workflow template 'sample' is not a debian_pipeline "
-            "template.\n",
+            "Workflow template 'sample' is not a debian_pipeline template.\n",
         )
 
     def test_base_workflow_template_in_current_workspace(self) -> None:

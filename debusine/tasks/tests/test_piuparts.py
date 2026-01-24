@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the piuparts task support on the worker."""
+
 import datetime as dt
 import shlex
 import tarfile
@@ -454,8 +455,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         ).read_text()
         self.assertEqual(
             log_file_contents,
-            f"There must be at least one *.deb file. "
-            f"Current files: {files}\n",
+            f"There must be at least one *.deb file. Current files: {files}\n",
         )
 
     def test_configure_for_execution_prepare_executor_base_tgz(self) -> None:

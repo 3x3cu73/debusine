@@ -8,6 +8,7 @@
 #  contained in the LICENSE file.
 
 """Test server for the tests."""
+
 import datetime as dt
 from dataclasses import dataclass
 from typing import Any

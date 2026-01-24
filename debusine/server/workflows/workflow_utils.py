@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Utility functions for workflows."""
+
 import functools
 from collections.abc import Collection as AbcCollection
 from collections.abc import Sequence

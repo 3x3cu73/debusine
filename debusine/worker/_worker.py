@@ -41,6 +41,7 @@ Objects documentation
 ---------------------
 
 """
+
 import asyncio
 import functools
 import logging
@@ -50,6 +51,7 @@ import socket
 import time as tm
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from textwrap import dedent
 from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
@@ -492,7 +494,8 @@ class Worker:
         return await inner()
 
     async def _send_dynamic_metadata(
-        self, msg_content: dict[Any, Any]  # noqa: ARG002, U100
+        self,
+        msg_content: dict[Any, Any],  # noqa: ARG002, U100
     ) -> None:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
@@ -803,11 +806,15 @@ class Worker:
         stdout, stderr = await p.communicate()
         if p.returncode != 0:
             logging.warning(
-                "Hooks failed to execute in %r .\n"
-                "stdout:\n"
-                "%s\n"
-                "stderr:\n"
-                "%s",
+                dedent(
+                    """\
+                    Hooks failed to execute in %r .
+                    stdout:
+                    %s
+                    stderr:
+                    %s
+                    """
+                ).rstrip("\n"),
                 str(hook_dir),
                 stdout.decode("utf-8", errors="replace"),
                 stderr.decode("utf-8", errors="replace"),

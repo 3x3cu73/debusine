@@ -358,8 +358,8 @@ class ConfigHandlerTests(TestCase):
 
         self.assertRegex(
             "\n".join(logs.output),
-            fr"Cannot open token file: \[Errno 2\] "
-            fr"No such file or directory: '{token_file}.*\.new'",
+            rf"Cannot open token file: \[Errno 2\] "
+            rf"No such file or directory: '{token_file}.*\.new'",
         )
 
     def _mock_config_handle_property(

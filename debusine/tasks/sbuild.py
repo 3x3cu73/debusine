@@ -429,9 +429,7 @@ class Sbuild(
 
     @override
     def task_succeeded(
-        self,
-        returncode: int | None,  # noqa: U100
-        execute_directory: Path,  # noqa: U100
+        self, returncode: int | None, execute_directory: Path
     ) -> bool:
         """
         Check whether the task succeeded.
@@ -673,7 +671,8 @@ class Sbuild(
 
     @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Configure Task: set variables needed for the build() step.

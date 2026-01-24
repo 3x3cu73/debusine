@@ -402,7 +402,7 @@ class WorkflowTemplateViewSetTests(TestCase):
             )
             self.assertResponseProblem(
                 response,
-                ("playground cannot configure workspace" " debusine/System"),
+                "playground cannot configure workspace debusine/System",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 

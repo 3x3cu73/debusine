@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command workspace."""
+
 import datetime as dt
 import io
 from typing import ClassVar
@@ -556,7 +557,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         workspace = default_workspace()
         with self.assertRaisesRegex(
             CommandError,
-            fr"^Workspace {workspace.scope.name}/{workspace.name}"
+            rf"^Workspace {workspace.scope.name}/{workspace.name}"
             " cannot be deleted$",
         ) as exc:
             call_command(

@@ -311,7 +311,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         return Upload.create(changes_file=merged_changes_path)
 
     @override
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def run(self, execute_directory: Path) -> bool:
         """Do the main work of the task."""
         all_changes = [self._read_changes(path) for path in self._changes_paths]
         merged_changes_path = self.merge_changes(execute_directory, all_changes)
@@ -320,7 +320,10 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Create DebianUpload artifact and relationships."""
         if not self.debusine:

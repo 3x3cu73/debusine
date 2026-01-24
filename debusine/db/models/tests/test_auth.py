@@ -743,13 +743,16 @@ class GroupTests(TestCase):
                 # TODO: we can remove the type ignores once we find a way to
                 # generically type the role assignment models
                 self.assertEqual(
-                    assigned.resource, resource  # type: ignore[attr-defined]
+                    assigned.resource,  # type: ignore[attr-defined]
+                    resource,
                 )
                 self.assertEqual(
-                    assigned.group, self.group  # type: ignore[attr-defined]
+                    assigned.group,  # type: ignore[attr-defined]
+                    self.group,
                 )
                 self.assertEqual(
-                    assigned.role, role  # type: ignore[attr-defined]
+                    assigned.role,  # type: ignore[attr-defined]
+                    role,
                 )
 
     def test_assign_role_not_a_resource(self) -> None:

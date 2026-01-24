@@ -7,7 +7,6 @@ import debusine.tasks.models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0037_collection_fields_help_text'),
     ]

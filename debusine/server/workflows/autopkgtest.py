@@ -392,7 +392,8 @@ class AutopkgtestWorkflow(
 
     @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> AutopkgtestWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.

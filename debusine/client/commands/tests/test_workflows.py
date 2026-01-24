@@ -10,6 +10,7 @@
 """Tests for the debusine Cli Workflow commands."""
 
 from pathlib import Path
+from textwrap import dedent
 from typing import override
 from unittest import mock
 
@@ -166,15 +167,23 @@ class StartTests(BaseCliTests):
         """cli.execute() deals with different invalid task_data."""
         workflows = [
             {
-                "task_data": (
-                    "test:\n"
-                    "  name: a-name\n"
-                    "    first-name: some first name"
+                "task_data": dedent(
+                    """\
+                    test:
+                      name: a-name
+                        first-name: some first name
+                    """
                 ),
                 "comment": "yaml.safe_load raises ScannerError",
             },
             {
-                "task_data": "input:\n  source_url: https://example.com\n )",
+                "task_data": dedent(
+                    """\
+                    input:
+                      source_url: https://example.com
+                     )
+                    """
+                ),
                 "comment": "yaml.safe_load raises ParserError",
             },
         ]

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the debdiff workflow."""
+
 from collections.abc import Iterable
 from typing import Any, ClassVar
 from unittest.mock import call, patch

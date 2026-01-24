@@ -36,7 +36,7 @@ class BuildingBlockDirective(ObjectDescription[str]):
     block_description: str
 
     def handle_signature(
-        self, sig: str, signode: addnodes.desc_signature  # noqa: U100
+        self, sig: str, signode: addnodes.desc_signature
     ) -> str:
         """Parse a signature and return a value that identifies the object."""
         signode += addnodes.desc_name(text=sig)

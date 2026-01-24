@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for artifacts templatetags."""
+
 from debusine.db.models import Artifact
 from debusine.db.models.artifacts import (
     ARTIFACT_CATEGORY_ICON_NAMES,

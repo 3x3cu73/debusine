@@ -163,7 +163,8 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
     @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """Configure task variables."""
         # Nothing to do here; fetch_input does it all.
@@ -249,7 +250,10 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload artifacts for the task."""
         assert self.dynamic_data is not None

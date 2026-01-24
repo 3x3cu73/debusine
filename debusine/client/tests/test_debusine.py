@@ -1249,8 +1249,7 @@ class DebusineTests(TestCase):
         """
         artifact_id = 17
         url_system_tar_xz = (
-            f"https://debusine.example.com/"
-            f"artifact/{artifact_id}/system.tar.xz"
+            f"https://debusine.example.com/artifact/{artifact_id}/system.tar.xz"
         )
 
         # Set endpoint to download artifact's information

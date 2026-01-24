@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the view tests utilities."""
+
 import lxml
 import lxml.objectify
 from django.urls import reverse

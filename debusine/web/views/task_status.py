@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Compute task status (workers, queue, etc.)."""
+
 from typing import Any
 
 from django.views.generic import TemplateView

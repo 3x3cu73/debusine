@@ -165,7 +165,8 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         return self.object.ui(self.request).place
 
     def get_object(
-        self, queryset: QuerySet[Collection] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Collection] | None = None,  # noqa: ARG002, U100
     ) -> Collection:
         """Return the collection object to show."""
         return self.collection
@@ -224,7 +225,8 @@ class CollectionUpdateView(
         return self.object.ui(self.request).place_update
 
     def get_object(
-        self, queryset: QuerySet[Collection] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Collection] | None = None,  # noqa: ARG002, U100
     ) -> Collection:
         """Return the collection object to update."""
         self.enforce(self.collection.can_configure)
@@ -245,7 +247,8 @@ class CollectionDeleteView(
         return self.object.ui(self.request).place_delete
 
     def get_object(
-        self, queryset: QuerySet[Collection] | None = None  # noqa: ARG002, U100
+        self,
+        queryset: QuerySet[Collection] | None = None,  # noqa: ARG002, U100
     ) -> Collection:
         """Return the collection object to delete."""
         self.enforce(self.collection.can_delete)
@@ -261,7 +264,8 @@ class CollectionDeleteView(
 
     @override
     def form_valid(
-        self, form: ModelFormBase[Collection]  # noqa: U100
+        self,
+        form: ModelFormBase[Collection],  # noqa: U100
     ) -> HttpResponse:
         success_url = self.get_success_url()
         self.object.delete_collection()

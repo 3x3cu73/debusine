@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the base Workflow classes."""
+
 import abc
 from unittest import mock
 

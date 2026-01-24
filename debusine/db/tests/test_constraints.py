@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for DB constraints."""
+
 from typing import Any
 from unittest import mock
 

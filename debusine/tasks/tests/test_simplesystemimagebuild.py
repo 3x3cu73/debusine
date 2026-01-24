@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for SimpleSystemImageBuild class."""
+
 import shlex
 from copy import deepcopy
 from pathlib import Path

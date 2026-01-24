@@ -940,7 +940,8 @@ class ScopeWorkerAllocatorTests(TestCase):
             ]
 
             def fake_allocate(
-                worker_pool: WorkerPool, amount: int  # noqa: ARG001, U100
+                worker_pool: WorkerPool,  # noqa: ARG001, U100
+                amount: int,  # noqa: ARG001, U100
             ) -> int:
                 nonlocal available
                 available += allocs_given[0]

@@ -12,6 +12,7 @@ Server-side Debusine tasks.
 
 The tasks in this package run in a Celery worker.
 """
+
 from debusine.server.tasks.base import BaseServerTask  # isort: split
 
 # Sub-tasks need to be imported in order to be available to BaseTask

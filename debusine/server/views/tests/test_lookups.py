@@ -485,7 +485,8 @@ class LookupMultipleViewTests(TestCase):
     def test_deserialization_error(self) -> None:
         """The view returns an error if it cannot deserialize the lookup."""
         response = self.post_lookup(
-            "nonsense", LookupChildType.ARTIFACT  # type: ignore[arg-type]
+            "nonsense",  # type: ignore[arg-type]
+            LookupChildType.ARTIFACT,
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

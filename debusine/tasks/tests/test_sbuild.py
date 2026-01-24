@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the sbuild task support on the worker client."""
+
 import itertools
 import textwrap
 import types
@@ -394,7 +395,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         debusine_mock = self.mock_debusine()
 
         def artifact_get(
-            artifact_id: int, workspace: str  # noqa: ARG001, U100
+            artifact_id: int,
+            workspace: str,  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             """Fake for debusine client artifact_get."""
             if artifact_id == source_artifact.id:

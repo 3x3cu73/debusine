@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for model permissions."""
+
 import re
 from collections.abc import Collection, Generator
 from typing import Any, ClassVar, Protocol, Self

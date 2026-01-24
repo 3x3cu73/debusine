@@ -299,8 +299,7 @@ class Command(abc.ABC):
 
         if (data_type := type(data)) is not dict:
             cls._fail(
-                f"Error: data must be a dictionary. "
-                f"It is: {data_type.__name__}"
+                f"Error: data must be a dictionary. It is: {data_type.__name__}"
             )
 
         assert isinstance(data, dict)

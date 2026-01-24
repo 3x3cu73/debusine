@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for Autopkgtest work request."""
+
 import itertools
 import re
 from enum import Enum
@@ -189,9 +190,9 @@ class AutopkgtestTab(Tab):
             f"{request_data['build_architecture']}"
         )
         if request_data["vendor"] and request_data["codename"]:
-            request_data[
-                "task_description"
-            ] += f" in {request_data['vendor']}:{request_data['codename']}"
+            request_data["task_description"] += (
+                f" in {request_data['vendor']}:{request_data['codename']}"
+            )
 
         return request_data
 
@@ -269,17 +270,17 @@ class AutopkgtestLogParser:
         tooltip: str | None = None
 
     _PREFIX = r"\s*\d+s\s+autopkgtest\s+\[\d\d:\d\d:\d\d\]:"
-    _RE_STARTING = re.compile(fr"{_PREFIX}\s+starting date and time")
-    _RE_APT_SOURCE = re.compile(fr"{_PREFIX}\s+@{{20}}\s+apt-source.*")
-    _RE_TESTBED_SETUP = re.compile(fr"{_PREFIX}\s+@{{20}} test bed setup")
+    _RE_STARTING = re.compile(rf"{_PREFIX}\s+starting date and time")
+    _RE_APT_SOURCE = re.compile(rf"{_PREFIX}\s+@{{20}}\s+apt-source.*")
+    _RE_TESTBED_SETUP = re.compile(rf"{_PREFIX}\s+@{{20}} test bed setup")
     _RE_TEST_PREPARING_TESTBED = re.compile(
-        fr"{_PREFIX}\s+test\s+(.*):\s+preparing testbed"
+        rf"{_PREFIX}\s+test\s+(.*):\s+preparing testbed"
     )
-    _RE_TEST_STARTS = re.compile(fr"{_PREFIX}\s+test\s+(.*): ")
+    _RE_TEST_STARTS = re.compile(rf"{_PREFIX}\s+test\s+(.*): ")
     _RE_TEST_RUN = re.compile(
-        fr"{_PREFIX}\s+test\s+(.*): \[-----------------------"
+        rf"{_PREFIX}\s+test\s+(.*): \[-----------------------"
     )
-    _RE_SUMMARY = re.compile(fr"{_PREFIX}\s+@{{20}}\s+(summary)")
+    _RE_SUMMARY = re.compile(rf"{_PREFIX}\s+@{{20}}\s+(summary)")
     _RE_RESULT_LINE = re.compile(r"^\s*\d+s\s+\S+\s*(PASS|FAIL|SKIP)")
 
     def __init__(self, log: bytes) -> None:

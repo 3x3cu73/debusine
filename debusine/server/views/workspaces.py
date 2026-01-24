@@ -51,7 +51,9 @@ class WorkspaceInheritanceView(BaseAPIView):
         return res
 
     def get(
-        self, request: Request, workspace: str  # noqa: ARG002, U100
+        self,
+        request: Request,  # noqa: ARG002, U100
+        workspace: str,
     ) -> Response:
         """Retrieve the contents of the collection."""
         self.set_current_workspace(workspace)

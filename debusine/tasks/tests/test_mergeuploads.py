@@ -297,8 +297,8 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 all_changes[1][field] = "mismatch"
                 with self.assertRaisesRegex(
                     MergeUploadsError,
-                    fr"{field} fields do not match: "
-                    fr"\[{all_changes[0][field]!r}, 'mismatch'\]",
+                    rf"{field} fields do not match: "
+                    rf"\[{all_changes[0][field]!r}, 'mismatch'\]",
                 ):
                     self.task.merge_changes(execute_directory, all_changes)
 
@@ -396,12 +396,12 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 execute_directory = self.create_temporary_directory()
                 with self.assertRaisesRegex(
                     MergeUploadsError,
-                    fr"Entries in {field} for mismatch_1\.0_all.deb do not "
-                    fr"match: "
-                    fr"\{{'{checksum}': '0002', 'size': '24', "
-                    fr"'name': 'mismatch_1\.0_all.deb'\}} != "
-                    fr"\{{'{checksum}': '0003', 'size': '32', "
-                    fr"'name': 'mismatch_1\.0_all.deb'\}}",
+                    rf"Entries in {field} for mismatch_1\.0_all.deb do not "
+                    rf"match: "
+                    rf"\{{'{checksum}': '0002', 'size': '24', "
+                    rf"'name': 'mismatch_1\.0_all.deb'\}} != "
+                    rf"\{{'{checksum}': '0003', 'size': '32', "
+                    rf"'name': 'mismatch_1\.0_all.deb'\}}",
                 ):
                     self.task.merge_changes(
                         execute_directory,

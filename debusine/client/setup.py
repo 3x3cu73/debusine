@@ -296,7 +296,7 @@ class ServerConfigEditor(DataEntry):
         table.add_column(title, justify="left", no_wrap=True)
         table.add_column("", justify="left", no_wrap=True)
 
-        table.add_row(fr"\[server:[bold]{server.name}[bold]]", "")
+        table.add_row(rf"\[server:[bold]{server.name}[bold]]", "")
         table.add_row(f"scope = [bold]{server.scope}[bold]", "([bold]sc[/]ope)")
         table.add_row(
             f"api-url = [bold]{server.api_url}[bold]", "([bold]u[/]rl)"

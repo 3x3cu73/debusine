@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the SbuildWorkflow class."""
+
 from typing import Any
 
 from debusine.artifacts.models import (

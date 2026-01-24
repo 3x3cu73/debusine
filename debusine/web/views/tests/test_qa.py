@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for QA work request plugin."""
+
 from typing import ClassVar
 
 from debusine.db.models import WorkRequest

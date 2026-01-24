@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for Lintian work request plugin."""
+
 import copy
 import json
 import uuid
@@ -636,9 +637,9 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         self.work_request.configured_task_data = copy.deepcopy(
             self.work_request.task_data
         )
-        self.work_request.configured_task_data["input"][
-            "source_artifact"
-        ] = configured_source_id
+        self.work_request.configured_task_data["input"]["source_artifact"] = (
+            configured_source_id
+        )
         self.work_request.save()
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(

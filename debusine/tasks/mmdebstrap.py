@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """MMDebstrap task, extending the SystemBootstrap ontology."""
+
 import shlex
 from pathlib import Path
 from typing import Any, override

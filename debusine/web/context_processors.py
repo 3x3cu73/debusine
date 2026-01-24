@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine template context processors."""
+
 from typing import Any, TYPE_CHECKING
 
 from django.conf import settings

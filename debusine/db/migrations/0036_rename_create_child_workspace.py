@@ -101,7 +101,6 @@ def rename_create_child_workspace_reverse(
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0035_alter_workrequest_status"),
     ]

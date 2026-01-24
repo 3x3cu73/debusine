@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Views for the server application: base infrastructure."""
+
 import copy
 import logging
 from collections.abc import Callable

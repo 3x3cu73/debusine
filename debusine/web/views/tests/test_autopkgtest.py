@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for Autopkgtest work request plugin."""
+
 import textwrap
 from typing import ClassVar, override
 

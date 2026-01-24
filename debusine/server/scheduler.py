@@ -72,7 +72,9 @@ def _possible_to_schedule_for_worker(worker: Worker) -> bool:
 
 @receiver(post_save, sender=Worker, dispatch_uid="ScheduleForWorker")
 def _worker_changed(
-    sender: type[Worker], instance: Worker, **kwargs: Any  # noqa: ARG001, U100
+    sender: type[Worker],  # noqa: ARG001, U100
+    instance: Worker,
+    **kwargs: Any,
 ) -> None:
     if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
         schedule_for_worker(instance)

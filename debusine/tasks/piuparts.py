@@ -527,7 +527,7 @@ class Piuparts(
 
     @override
     def check_directory_for_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+        self, build_directory: Path
     ) -> list[str]:
         """Return list of errors."""
         if build_directory / self.CAPTURE_OUTPUT_FILENAME not in set(
@@ -539,7 +539,10 @@ class Piuparts(
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload a PiupartsArtifact with the files, data, and relationships."""
         assert self.debusine is not None
