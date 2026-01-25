@@ -1069,6 +1069,27 @@ class CollectionViewSetTests(TestCase):
         )
         self.assertSidUnchanged()
 
+    @override_permission(Workspace, "can_create_collections", AllowAll)
+    def test_post_invalid_name(self) -> None:
+        response = self.post(
+            data={
+                "category": CollectionCategory.SUITE,
+                "name": "sid/test",
+                "full_history_retention_period": None,
+                "metadata_only_retention_period": None,
+                "data": {},
+            }
+        )
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize collection",
+            validation_errors_pattern=(
+                "'sid/test' is not a valid collection name"
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertFalse(Collection.objects.filter(name="sid/test").exists())
+
     @override_permission(Collection, "can_configure", AllowAll)
     def test_patch_noop(self) -> None:
         response = self.patch(data={})

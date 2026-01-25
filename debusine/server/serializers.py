@@ -24,6 +24,7 @@ from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    CollectionCategory,
     DebusineTaskConfiguration,
 )
 from debusine.assets import AssetCategory, asset_data_model
@@ -45,6 +46,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.collections import validate_collection_name
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.exceptions import (
     DebusineAPIException,
@@ -992,7 +994,9 @@ class CollectionSerializer(
 
     validation_error_title = "Cannot deserialize collection"
 
-    category = serializers.CharField(required=False)
+    category = serializers.ChoiceField(
+        choices=list(CollectionCategory), required=False
+    )
     name = serializers.CharField(required=False)
     full_history_retention_period = DurationInDays(
         allow_null=True, required=False
@@ -1040,6 +1044,11 @@ class CollectionSerializer(
             }
             for x in instance.get_item_stats()
         ]
+
+    def validate_name(self, value: str) -> str:
+        """Ensure that name is valid."""
+        validate_collection_name(value)
+        return value
 
     class Meta:
         model = Collection

@@ -1,0 +1,1 @@
+Validate collection names and categories on the creation endpoint.
