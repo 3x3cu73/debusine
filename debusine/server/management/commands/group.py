@@ -147,7 +147,9 @@ class Command(DebusineBaseCommand):
     help = "Manage groups"
 
     def add_group_argument(
-        self, parser: argparse.ArgumentParser, help: str  # noqa: A002
+        self,
+        parser: argparse.ArgumentParser,
+        help: str,  # noqa: A002
     ) -> None:
         """Add a group identifier argument to an argument parser."""
         parser.add_argument(
