@@ -351,7 +351,7 @@ class CliCreateArtifactTests(BaseCliTests):
             scope=self.servers[self.default_server]["scope"],
             id=2,
             workspace=workspace,
-            files_to_upload=list(map(lambda p: p.name, files_to_upload)),
+            files_to_upload=[p.name for p in files_to_upload],
         )
 
         stderr, _, _ = self.create_artifact_via_cli(
