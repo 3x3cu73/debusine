@@ -492,8 +492,8 @@ class TableOrderingsTests(TestCase):
         orderings = self._orderings(
             default_order="username", order="username.desc"
         )
-        uasc, udesc = orderings.add("username", Ordering("username"))
-        easc, edesc = orderings.add("email", Ordering("username"))
+        orderings.add("username", Ordering("username"))
+        orderings.add("email", Ordering("username"))
         orderings.finalize()
         entries = orderings.what_menu_entries
 
@@ -509,7 +509,7 @@ class TableOrderingsTests(TestCase):
         orderings = self._orderings(
             default_order="username", order="email.desc"
         )
-        uasc, udesc = orderings.add("username", Ordering("username"))
+        orderings.add("username", Ordering("username"))
         easc, edesc = orderings.add("email", Ordering("username"))
         orderings.finalize()
         entries = orderings.how_menu_entries

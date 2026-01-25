@@ -325,7 +325,6 @@ ignore = [
     "RUF010",   # explicit-f-string-type-conversion
     "RUF012",   # mutable-class-default
     "RUF015",   # unnecessary-iterable-allocation-for-first-element
-    "RUF059",   # unused-unpacked-variable
     "RUF100",   # unused-noqa
     "UP007",    # non-pep604-annotation-union - due to quoted annotations
     "UP031",    # printf-string-formatting

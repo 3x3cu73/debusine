@@ -240,7 +240,7 @@ class SbuildWorkflowTests(
         o.validate_input()
 
         # environment_variant
-        tarball, _ = self.playground.create_artifact(
+        self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(
                 codename="bookworm", variant="buildd"

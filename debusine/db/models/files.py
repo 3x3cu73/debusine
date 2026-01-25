@@ -102,7 +102,7 @@ class File(models.Model):
     @classmethod
     def from_local_path(cls, local_path: Path) -> "File":
         """Return a File with the fields."""
-        file, created = cls.objects.get_or_create(
+        file, _ = cls.objects.get_or_create(
             hash_digest=cls.calculate_hash(local_path),
             size=os.stat(local_path).st_size,
         )

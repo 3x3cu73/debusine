@@ -156,17 +156,13 @@ class CreateScopeCommandTests(TestCase):
 
     def test_idempotent(self) -> None:
         """Test idempotence in creating twice."""
-        stdout, stderr, exit_code = call_command(
-            "scope", "create", "scope", "--with-owners-group"
-        )
+        call_command("scope", "create", "scope", "--with-owners-group")
         scope = Scope.objects.get(name="scope")
         admin_group = Group.objects.get(scope=scope, name="Owners")
         admin_group.users.set([self.playground.get_default_user()])
 
         # Recreate: the existing database objects are maintained
-        stdout, stderr, exit_code = call_command(
-            "scope", "create", "scope", "--with-owners-group"
-        )
+        call_command("scope", "create", "scope", "--with-owners-group")
         new_scope = Scope.objects.get(name="scope")
         self.assertEqual(new_scope.pk, scope.pk)
         new_group = Group.objects.get(scope=new_scope, name="Owners")
@@ -769,7 +765,7 @@ class ShowScopeCommandTests(TabularOutputTests, TestCase):
             self.file_stores[1].files.add(artifact.files.get())
 
         with self.assertPrintsTable() as output:
-            stdout, stderr, _ = call_command("scope", "show", self.scope.name)
+            call_command("scope", "show", self.scope.name)
 
         self.assertEqual(output.col(0), ["scope", "", ""])
         self.assertEqual(output.col(1), ["Label", "", ""])

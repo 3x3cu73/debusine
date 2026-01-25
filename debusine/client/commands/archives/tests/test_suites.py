@@ -95,7 +95,7 @@ class CreateTests(BaseCliTests):
             ),
             self.assertRaises(DebusineError) as raised,
         ):
-            stderr, _ = self.capture_output(
+            self.capture_output(
                 command.get_base_workflow_template, assert_system_exit_code=3
             )
 

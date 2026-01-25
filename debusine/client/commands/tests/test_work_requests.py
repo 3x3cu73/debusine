@@ -465,7 +465,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
             task_data = work_request["task_data"]
             with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
                 cli = self.create_cli(["work-request", "create", "task-name"])
-                stderr, stdout = self.capture_output(
+                stderr, _ = self.capture_output(
                     cli.execute, assert_system_exit_code=3
                 )
 
@@ -640,7 +640,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
         )
 
         cli = self.create_cli(["work-request", "show", str(work_request_id)])
-        stderr, stdout = self.capture_output(cli.execute)
+        _, stdout = self.capture_output(cli.execute)
 
         expected_artifacts = []
 
@@ -825,9 +825,7 @@ class CliProvideSignatureTests(BaseCliTests):
         )
         cli = self.create_cli(["work-request", "sign", "1"])
 
-        stderr, stdout = self.capture_output(
-            cli.execute, assert_system_exit_code=3
-        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
 
         self.assertEqual(
             stderr,
@@ -899,7 +897,7 @@ class CliProvideSignatureTests(BaseCliTests):
             ),
             mock.patch("subprocess.run"),
         ):
-            stderr, stdout = self.capture_output(
+            stderr, _ = self.capture_output(
                 cli.execute, assert_system_exit_code=3
             )
 
@@ -1088,10 +1086,7 @@ class CliOnWorkRequestTests(BaseCliTests):
             ]
         )
 
-        stderr, stdout = self.capture_output(
-            cli.execute,
-            assert_system_exit_code=3,
-        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
         self.assertEqual(
             stderr,
             f'Error: write or read access denied for "{str(cannot_write)}"\n',
@@ -1113,10 +1108,7 @@ class CliOnWorkRequestTests(BaseCliTests):
             ]
         )
 
-        stderr, stdout = self.capture_output(
-            cli.execute,
-            assert_system_exit_code=3,
-        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
         self.assertEqual(
             stderr,
             f'Error: write or read access denied for "{str(cannot_write)}"\n',
@@ -1138,10 +1130,7 @@ class CliOnWorkRequestTests(BaseCliTests):
             ]
         )
 
-        stderr, stdout = self.capture_output(
-            cli.execute,
-            assert_system_exit_code=3,
-        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
         self.assertEqual(
             stderr,
             f'Error: write access denied for directory "{str(directory)}"\n',

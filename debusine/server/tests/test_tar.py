@@ -28,7 +28,7 @@ class TarArtifactTests(TestCase):
         """Assert that TarArtifact return data in small chunks."""
         file_paths = ["README"]
 
-        artifact, files_contents = self.playground.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -45,7 +45,7 @@ class TarArtifactTests(TestCase):
         """Test creating a tar for an artifact, only files from a subdir."""
         file_paths = ["README", "doc/README", "doc/README2", "src/main.c"]
 
-        artifact, files_contents = self.playground.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -121,7 +121,7 @@ class TarArtifactTests(TestCase):
         """Creating a tar for an artifact excludes incomplete files."""
         file_paths = ["README", "README2", "doc/README3"]
 
-        artifact, files_contents = self.playground.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             file_paths, create_files=True
         )
         artifact.fileinartifact_set.filter(path="README").update(complete=False)
@@ -143,7 +143,7 @@ class TarArtifactTests(TestCase):
         """Cannot read a file: exc logged, StopIteration raised."""
         file_paths = ["README"]
 
-        artifact, files_contents = self.playground.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -167,7 +167,7 @@ class TarArtifactTests(TestCase):
 
     def test_resource_cleanup_on_error(self) -> None:
         file_paths = ["README"]
-        artifact, files_contents = self.playground.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             file_paths, create_files=True
         )
 

@@ -270,7 +270,7 @@ class Playground(ArtifactPlayground):
             scope = self.get_default_scope()
         if users is None:
             users = []
-        group, created = Group.objects.get_or_create(
+        group, _ = Group.objects.get_or_create(
             scope=scope, workspace=workspace, name=name, ephemeral=ephemeral
         )
         group.users.set(users)

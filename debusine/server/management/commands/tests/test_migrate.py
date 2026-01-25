@@ -32,6 +32,6 @@ class MigrateCommandTests(TestCase):
                 CommandError, r"^Database error: Boom$"
             ) as raised,
         ):
-            stdout, stderr, exit_code = call_command("migrate")
+            call_command("migrate")
 
         self.assertEqual(raised.exception.returncode, 3)

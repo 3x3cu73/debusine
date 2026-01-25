@@ -204,9 +204,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
 
     def test_list_no_users(self) -> None:
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
-                "group", "list", "debusine"
-            )
+            _, stderr, exit_code = call_command("group", "list", "debusine")
 
         self.assertEqual(output.col(0), ["debusine"])
         self.assertEqual(output.col(1), ["-"])
@@ -220,9 +218,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.playground.create_group("group", workspace=self.scenario.workspace)
         self.playground.add_user(self.group, self.scenario.user)
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
-                "group", "list", "debusine"
-            )
+            _, stderr, exit_code = call_command("group", "list", "debusine")
 
         self.assertEqual(output.col(0), ["debusine", "debusine"])
         self.assertEqual(output.col(1), ["-", "System"])
@@ -235,7 +231,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
     def test_list_workspace(self) -> None:
         self.playground.create_group("group", workspace=self.scenario.workspace)
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
+            _, stderr, exit_code = call_command(
                 "group", "list", "debusine/System"
             )
 
@@ -251,7 +247,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.playground.add_user(self.group, self.scenario.user)
         self.playground.create_group("group", workspace=self.scenario.workspace)
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
+            _, stderr, exit_code = call_command(
                 "group", "list", "debusine", "--no-workspace"
             )
 
@@ -530,7 +526,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
     def test_members_list_empty(self) -> None:
         """Test group members with no users."""
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
+            _, stderr, exit_code = call_command(
                 "group", "members", "debusine/group"
             )
 
@@ -545,7 +541,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         """Test group members."""
         self.playground.add_user(self.group, self.scenario.user)
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
+            _, stderr, exit_code = call_command(
                 "group", "members", "debusine/group"
             )
 

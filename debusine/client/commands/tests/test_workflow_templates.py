@@ -298,7 +298,7 @@ class CreateTests(BaseCliTests):
                 cli = self.create_cli(
                     self._command("task-name", "template-name")
                 )
-                stderr, stdout = self.capture_output(
+                stderr, _ = self.capture_output(
                     cli.execute, assert_system_exit_code=3
                 )
 

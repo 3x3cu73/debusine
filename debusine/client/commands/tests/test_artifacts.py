@@ -354,7 +354,7 @@ class CliCreateArtifactTests(BaseCliTests):
             files_to_upload=list(map(lambda p: p.name, files_to_upload)),
         )
 
-        stderr, stdout, _ = self.create_artifact_via_cli(
+        stderr, _, _ = self.create_artifact_via_cli(
             ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=workspace,
             create_artifact_return_value=create_artifact_return_value,
@@ -398,7 +398,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
     def test_create_artifact_invalid_data_file_type(self) -> None:
         """Cli try to create an artifact, data file does not contain a dict."""
-        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
+        stderr, _, _ = self.create_artifact_via_cli(
             ArtifactCategory.SOURCE_PACKAGE,
             data=b"some-text",
             assert_system_exit_code=3,
@@ -410,7 +410,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
     def test_create_artifact_invalid_yaml_in_data_file(self) -> None:
         """Cli try to create an artifact, data file contains invalid YAML."""
-        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
+        stderr, _, _ = self.create_artifact_via_cli(
             ArtifactCategory.SOURCE_PACKAGE,
             data=b'"',
             assert_system_exit_code=3,
@@ -422,7 +422,7 @@ class CliCreateArtifactTests(BaseCliTests):
     def test_create_artifact_cannot_read_data(self) -> None:
         """Cli try to create an artifact with a data file cannot be read."""
         data_file = "/tmp/debusine-test-file-does-not-exist"
-        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
+        stderr, _, _ = self.create_artifact_via_cli(
             ArtifactCategory.SOURCE_PACKAGE,
             data_file=Path(data_file),
             assert_system_exit_code=2,
@@ -480,11 +480,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
         create_artifact_side_effect = DebusineError(title=title_error)
 
-        (
-            stderr_actual,
-            stdout_actual,
-            mocked_create_artifact,
-        ) = self.create_artifact_via_cli(
+        stderr_actual, stdout_actual, _ = self.create_artifact_via_cli(
             ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=workspace_name,
             create_artifact_side_effect=create_artifact_side_effect,
@@ -514,7 +510,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
         paths_to_upload = [str(file_in_dir1), str(file_in_dir2)]
 
-        stderr, stdout, _ = self.create_artifact_via_cli(
+        stderr, _, _ = self.create_artifact_via_cli(
             ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace="some-workspace",
             files_to_upload=paths_to_upload,
@@ -530,9 +526,8 @@ class CliCreateArtifactTests(BaseCliTests):
 
     def test_create_artifact_invalid_category(self) -> None:
         """Cli try to create an artifact with a category that does not exist."""
-        stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
-            "missing:does-not-exist",
-            assert_system_exit_code=2,
+        self.create_artifact_via_cli(
+            "missing:does-not-exist", assert_system_exit_code=2
         )
 
 
@@ -698,7 +693,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         uploaded_files = set()
         for args, kwargs in mocked_upload_artifact.call_args_list:
             self.assertEqual(len(args), 2)
-            debusine, local_artifact = args
+            _, local_artifact = args
             self.assertEqual(kwargs["workspace"], expected_workspace)
             self.assertEqual(kwargs["expire_at"], expected_expire_at)
             self.assertIsInstance(local_artifact, LocalArtifact)
@@ -1037,7 +1032,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         """Debusine.upload_artifact fails: cannot connect to the server."""
         files = self.create_dsc()
 
-        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+        stderr, _, _ = self.import_debian_artifact(
             workspace="test",
             upload=str(files[0]),
             upload_artifact_side_effect=exceptions.ClientConnectionError,
@@ -1048,7 +1043,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
     def test_import_debian_artifact_multiple_dsc(self) -> None:
         """import-debian-artifact fails when given two .dscs."""
         files = self.create_upload(source=True, binary=False, extra_dsc=True)
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+        stderr, _, _ = self.import_debian_artifact(
             upload=files[0], assert_system_exit_code=3
         )
 
@@ -1076,7 +1071,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
                 """
             ).encode("utf-8")
         )
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+        stderr, _, _ = self.import_debian_artifact(
             upload=changes, assert_system_exit_code=3
         )
 
@@ -1100,7 +1095,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
     def test_import_debian_artifact_missing_file(self) -> None:
         """import-debian-artifact fails when a named file is missing."""
         file = "/tmp/nonexistent.dsc"
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+        self.import_debian_artifact(
             upload=file,
             exception_str=(
                 "[Errno 2] No such file or directory: '/tmp/nonexistent.dsc'"
@@ -1121,7 +1116,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         title_error = f'Workspace "{workspace_name}" cannot be found'
         files = self.create_dsc()
 
-        stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
+        self.import_debian_artifact(
             workspace="test",
             upload=str(files[0]),
             upload_artifact_side_effect=DebusineError(title=title_error),

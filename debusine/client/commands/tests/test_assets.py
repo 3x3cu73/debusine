@@ -238,9 +238,7 @@ class CliListAssetTests(BaseCliTests):
     def test_list_assets_unfiltered(self) -> None:
         cli = self.create_cli(["asset", "list"])
 
-        stderr, stdout = self.capture_output(
-            cli.execute, assert_system_exit_code=3
-        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
         self.assertEqual(
             stderr,
             (

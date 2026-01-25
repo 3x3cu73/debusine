@@ -1113,7 +1113,7 @@ class DebusineTests(TestCase):
     @responses.activate
     def test_download_artifact_tarball(self) -> None:
         """download_artifact() download the artifact as .tar.gz."""
-        compressed, file = self.create_tar()
+        compressed, _ = self.create_tar()
         downloaded_directory = self.create_temporary_directory()
 
         expected_artifact_response = self.add_get_download_artifact_response()

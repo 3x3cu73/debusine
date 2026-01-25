@@ -104,7 +104,7 @@ class EnrollView(View):
                 channel_layer.receive(channel_name)
             )
             while True:
-                done, pending = await asyncio.wait(
+                done, _ = await asyncio.wait(
                     [confirm_task], timeout=self.PING_INTERVAL
                 )
                 if not done:

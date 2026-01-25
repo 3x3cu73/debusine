@@ -189,7 +189,7 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
             r"invalid asset category or data: .* validation errors for "
             r"AWSProviderAccountData",
         ) as exc:
-            stdout, stderr, exit_code = call_command(
+            call_command(
                 "asset",
                 "create",
                 AssetCategory.CLOUD_PROVIDER_ACCOUNT,
@@ -244,7 +244,7 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
     def test_delete_asset(self) -> None:
         asset = self.playground.create_signing_key_asset()
 
-        stdout, stderr, exit_code = call_command(
+        stdout, _, exit_code = call_command(
             "asset",
             "delete",
             str(asset.id),

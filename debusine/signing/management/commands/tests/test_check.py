@@ -33,6 +33,6 @@ class CheckCommandTests(TestCase, DjangoTestCase):
                 CommandError, r"^Database error: Boom$"
             ) as raised,
         ):
-            stdout, stderr, exit_code = call_command("check")
+            call_command("check")
 
         self.assertEqual(raised.exception.returncode, 3)

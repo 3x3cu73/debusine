@@ -1259,7 +1259,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.patch_sbuild_debusine()
         self.patch_fetch_input(return_value=True)
 
-        temporary_directory, *_ = self.patch_temporary_directory(3)
+        self.patch_temporary_directory(3)
 
         patcher_configure = mock.patch.object(
             self.task, "configure_for_execution"

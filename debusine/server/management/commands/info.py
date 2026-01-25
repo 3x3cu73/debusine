@@ -26,7 +26,7 @@ class Command(DebusineBaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Show server configuration."""
-        cols, lines = shutil.get_terminal_size()
+        cols, _ = shutil.get_terminal_size()
         wrapper = textwrap.TextWrapper(width=cols)
 
         def wprint(text: str) -> None:
