@@ -230,7 +230,7 @@ class FileBackendInterface[FBC: FileBackendConfiguration](metaclass=ABCMeta):
                 f"fileobj.size: {fileobj.size}"
             )
 
-        file_in_store, created = FileInStore.objects.get_or_create(
+        _, created = FileInStore.objects.get_or_create(
             store=self.db_store, file=fileobj, data={}
         )
         entry = self.get_entry(fileobj)

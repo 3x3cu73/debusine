@@ -211,7 +211,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         # self.architectures
         self.architectures
 
-        vendor, codename = self.data.target_distribution.split(":", 1)
+        _vendor, _codename = self.data.target_distribution.split(":", 1)
 
         # Make sure we have environments for all architectures we need
         for arch in self.architectures:

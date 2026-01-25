@@ -33,7 +33,7 @@ class ListWorkersCommandTests(TabularOutputTests, TestCase):
             ),
             self.assertPrintsTable() as output,
         ):
-            stdout, stderr, _ = call_command("list_workers")
+            call_command("list_workers")
         self.assertEqual(output.col(0), [worker_1.name])
         self.assertEqual(output.col(2), [worker_1.registered_at.isoformat()])
         self.assertEqual(output.col(3), [worker_1.connected_at.isoformat()])

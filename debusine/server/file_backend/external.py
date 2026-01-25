@@ -167,7 +167,7 @@ class ExternalDebianSuiteFileBackend(
             File.current_hash_algorithm: hash_digest,
             'size': size,
         }
-        db_file, created = File.objects.get_or_create(**db_file_kwargs)
+        db_file, _ = File.objects.get_or_create(**db_file_kwargs)
         FileInStore.objects.get_or_create(
             store=self.db_store,
             file=db_file,

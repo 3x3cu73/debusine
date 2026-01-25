@@ -536,7 +536,7 @@ class ArtifactViewTests(TestCase):
     def test_create_artifact_do_not_reuse_invisible_files(self) -> None:
         """Files not in this workspace must be reuploaded."""
         other_workspace = self.playground.create_workspace(name="other")
-        other_artifact, other_files_contents = self.playground.create_artifact(
+        _, other_files_contents = self.playground.create_artifact(
             paths=["foo"], workspace=other_workspace, create_files=True
         )
         artifact_serialized = {
@@ -574,7 +574,7 @@ class ArtifactViewTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_reuse_visible_files(self) -> None:
         """Files in this workspace do not need to be reuploaded."""
-        artifact, files_contents = self.playground.create_artifact(
+        _, files_contents = self.playground.create_artifact(
             paths=["foo"], workspace=self.workspace, create_files=True
         )
         artifact_serialized = {

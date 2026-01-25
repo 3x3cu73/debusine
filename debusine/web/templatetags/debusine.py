@@ -225,7 +225,7 @@ def widget(parser: Parser, token: Token) -> WidgetNode:
     """Parser for the {% widget %} tag."""
     bits = token.split_contents()
     if len(bits) == 2:
-        tag, value = bits
+        _, value = bits
     else:
         raise TemplateSyntaxError("{% widget %} requires exactly one argument")
     return WidgetNode(parser.compile_filter(value))
@@ -283,7 +283,7 @@ def withscope(parser: Parser, token: Token) -> WithScopeNode:
     """Parser for the {% withscope %} tag."""
     bits = token.split_contents()
     if len(bits) == 2:
-        tag, value = bits
+        _, value = bits
     else:
         raise TemplateSyntaxError("withscope requires exactly one argument")
 

@@ -98,7 +98,7 @@ class CommandTests(BaseCliTests):
         self.assertNotIn(Abstract, Command.commands_by_group[None])
 
     def test_add_subparsers_group_not_found(self) -> None:
-        parser, subparsers = self.make_base_parser()
+        _, subparsers = self.make_base_parser()
         with self.assertRaisesRegex(
             KeyError, r"Command group 'does-not-exist' not found in "
         ):
@@ -115,7 +115,7 @@ class CommandTests(BaseCliTests):
             def run(self) -> None:
                 pass  # pragma: no cover
 
-        parser, subparsers = self.make_base_parser()
+        _, subparsers = self.make_base_parser()
         with self.assertRaisesRegex(AssertionError, r".+ lacks a docstring"):
             Command.add_subparser(
                 subparsers,
@@ -132,7 +132,7 @@ class CommandTests(BaseCliTests):
     def test_print_yaml(self) -> None:
         cmd = self.build_command()
         data = {"message": "x" * 100}
-        stderr, stdout = self.capture_output(cmd._print_yaml, args=[data])
+        _, stdout = self.capture_output(cmd._print_yaml, args=[data])
         self.assertEqual(stdout.count("\n"), 1)
 
     def test_print_yaml_stderr(self) -> None:
@@ -418,7 +418,7 @@ class DebusineCommandTests(BaseCliTests):
 
     def test_no_server_found_by_fqdn_and_scope(self) -> None:
         """Cli fails if no matching server is found by FQDN/scope."""
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(
                 self.build_debusine_command,
                 server="nonexistent.example.org/scope",
@@ -434,7 +434,7 @@ class DebusineCommandTests(BaseCliTests):
 
     def test_no_server_found_by_name(self) -> None:
         """Cli fails if no matching server is found by name."""
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(self.build_debusine_command, server="nonexistent"),
             assert_system_exit_code=3,
         )
@@ -473,7 +473,7 @@ class DebusineCommandTests(BaseCliTests):
             with cmd._api_call_or_fail():
                 raise NotFoundError("Not found")
 
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             raiseNotFound, assert_system_exit_code=3
         )
 
@@ -487,7 +487,7 @@ class DebusineCommandTests(BaseCliTests):
             with cmd._api_call_or_fail():
                 raise exceptions.UnexpectedResponseError("Not available")
 
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             raiseUnexpectedResponseError, assert_system_exit_code=3
         )
 
@@ -505,7 +505,7 @@ class DebusineCommandTests(BaseCliTests):
             with cmd._api_call_or_fail():
                 raise exceptions.ClientForbiddenError("Invalid token")
 
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             raiseClientForbiddenError, assert_system_exit_code=3
         )
 
@@ -523,7 +523,7 @@ class DebusineCommandTests(BaseCliTests):
             with cmd._api_call_or_fail():
                 raise exceptions.ClientConnectionError("Connection refused")
 
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             raiseClientConnectionError, assert_system_exit_code=3
         )
 
@@ -772,7 +772,7 @@ class InputDataCommandTests(BaseCliTests):
     def test_read_file_empty(self) -> None:
         path = self.create_temporary_file()
         command = self.build_command()
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(command.read_input_data, path.as_posix()),
             assert_system_exit_code=3,
         )

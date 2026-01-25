@@ -230,7 +230,7 @@ class SingleCollectionCommandTests(BaseCliTests):
             ("a@debian:suite", "b"),
         ):
             with self.subTest(category=category, name=name):
-                stderr, stdout = self.capture_output(
+                stderr, _ = self.capture_output(
                     partial(self._command, category, name),
                     assert_system_exit_code=2,
                 )
@@ -384,7 +384,7 @@ class CreateTests(BaseCliTests):
         self.assertCreates("--data=-")
 
     def test_invalid_period(self) -> None:
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(
                 self.create_command,
                 [
@@ -482,7 +482,7 @@ class ManageTests(BaseCliTests):
         self.assertManages("--data=-")
 
     def test_invalid_period(self) -> None:
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(
                 self.create_command,
                 [

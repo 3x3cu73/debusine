@@ -775,8 +775,8 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        source, binaries, binaries_collection = (
-            self.create_source_binary_artifacts(architectures=("amd64", "i386"))
+        source, _, binaries_collection = self.create_source_binary_artifacts(
+            architectures=("amd64", "i386")
         )
 
         # Force a predictable default ordering.

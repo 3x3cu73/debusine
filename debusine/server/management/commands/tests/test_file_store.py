@@ -203,7 +203,7 @@ class FileStoreCommandTests(TestCase):
             CommandError,
             r"^Cloud provider account asset 'nonexistent' not found",
         ) as exc:
-            stdout, stderr, exit_code = call_command(
+            call_command(
                 "file_store",
                 "create",
                 "--provider-account",

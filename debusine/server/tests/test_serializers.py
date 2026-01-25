@@ -623,7 +623,7 @@ class ArtifactSerializerResponseTransactionTests(TransactionTestCase):
             )
 
         with transaction.atomic():
-            artifact, files = self.playground.create_artifact(
+            artifact, _ = self.playground.create_artifact(
                 {"common-file": common_file_contents},
                 create_files=True,
                 skip_add_files_in_store=True,

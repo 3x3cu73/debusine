@@ -479,19 +479,19 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
 
     def test_edit_aborted(self) -> None:
         pool = self.playground.create_worker_pool()
-        stdout, stderr, exit_code = self.call_edit(pool.name, success=False)
+        _, stderr, exit_code = self.call_edit(pool.name, success=False)
         self.assertEqual(exit_code, 1)
         self.assertEqual(stderr, "Edit aborted.\n")
 
     def test_edit_noop(self) -> None:
         pool = self.playground.create_worker_pool()
-        stdout, stderr, exit_code = self.call_edit(pool.name)
+        _, stderr, exit_code = self.call_edit(pool.name)
         self.assertEqual(exit_code, 1)
         self.assertEqual(stderr, "No changes.\n")
 
     def test_edit_updates_only_changed_data(self) -> None:
         pool = self.playground.create_worker_pool()
-        stdout, stderr, exit_code = self.call_edit(
+        stdout, _, exit_code = self.call_edit(
             pool.name,
             output={
                 "architectures": ["m68k"],
@@ -509,7 +509,7 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
         provider_account = self.playground.create_cloud_provider_account_asset(
             name="different-provider"
         )
-        stdout, stderr, exit_code = self.call_edit(
+        stdout, _, exit_code = self.call_edit(
             pool.name,
             output={
                 "provider_account": "different-provider",

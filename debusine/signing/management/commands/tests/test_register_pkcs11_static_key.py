@@ -50,7 +50,7 @@ class RegisterPKCS11StaticKeyCommandTests(TestCase, DjangoTestCase):
             )
 
         with mock.patch("subprocess.run", side_effect=run) as mock_run:
-            stdout, stderr, exit_code = call_command(
+            call_command(
                 "register_pkcs11_static_key",
                 "uefi",
                 pkcs11_uri,

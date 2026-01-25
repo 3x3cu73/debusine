@@ -287,9 +287,7 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
         Also test that is not finding a file part of an artifact.
         """
-        artifact, _ = self.playground.create_artifact(
-            paths=["README"], create_files=True
-        )
+        self.playground.create_artifact(paths=["README"], create_files=True)
 
         orphan_file = self.create_temporary_file(
             directory=self.debusine_store_directory

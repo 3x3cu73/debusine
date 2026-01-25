@@ -192,7 +192,7 @@ class StartTests(BaseCliTests):
             task_data = workflow["task_data"]
             with self.subTest(task_data), self.patch_sys_stdin_read(task_data):
                 cli = self.create_cli(["workflow", "start", "workflow-name"])
-                stderr, stdout = self.capture_output(
+                stderr, _ = self.capture_output(
                     cli.execute, assert_system_exit_code=3
                 )
 

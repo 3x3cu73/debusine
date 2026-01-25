@@ -34,7 +34,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
     def test_list_work_requests_not_assigned(self) -> None:
         """Test a non-assigned work request output."""
         with self.assertPrintsTable() as output:
-            stdout, stderr, _ = call_command("list_work_requests")
+            call_command("list_work_requests")
         self.assertEqual(output.col(0), [str(self.work_request.id)])
         self.assertEqual(
             output.col(2), [self.work_request.created_at.isoformat()]
@@ -55,7 +55,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
         self.work_request.save()
 
         with self.assertPrintsTable() as output:
-            stdout, stderr, _ = call_command("list_work_requests")
+            call_command("list_work_requests")
 
         self.assertEqual(output.col(1), ["neptune"])
         self.assertEqual(

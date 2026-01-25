@@ -688,7 +688,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
     def test_sign_openpgp_not_detached_or_clear(self) -> None:
         """Key signing error: signing mode not detached or clear."""
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
@@ -738,7 +738,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
@@ -864,7 +864,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
@@ -898,7 +898,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
