@@ -3649,9 +3649,8 @@ class DeleteUnused:
         # CollectionItem.created_by_workflow/removed_by_workflow but the
         # CollectionItem.parent_collection is WorkRequest.internal_collection
         # the WorkRequest can be deleted.
-        to_delete = {
-            wr
-            for wr in self.queryset.exclude(
+        to_delete = set(
+            self.queryset.exclude(
                 Exists(
                     # See https://stackoverflow.com/questions/67775006/django-queryset-matching-null-value-with-null-outerref  # noqa: E501
                     # and https://code.djangoproject.com/ticket/31714
@@ -3674,7 +3673,7 @@ class DeleteUnused:
                     )
                 )
             )
-        }
+        )
 
         # Keep work requests whose parent is not in the queryset
         to_keep: set[WorkRequest]
