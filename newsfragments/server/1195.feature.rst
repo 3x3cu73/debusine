@@ -1,3 +1,0 @@
-Record when work requests are marked pending.
-
-Emit ``debusine_work_request_start_latency`` metric when marking a work request running.

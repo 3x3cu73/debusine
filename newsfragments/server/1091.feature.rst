@@ -1,1 +1,0 @@
-SSO restrict: allow multiple groups to be OR-ed together.

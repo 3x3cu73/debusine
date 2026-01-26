@@ -1,1 +1,0 @@
-Improve database error handling for ``debusine-admin check`` and ``debusine-admin migrate``.

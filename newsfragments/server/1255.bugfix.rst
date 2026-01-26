@@ -1,1 +1,0 @@
-Consider artifacts to be visible via indirect workspace inheritance as well as direct inheritance.

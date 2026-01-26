@@ -1,1 +1,0 @@
-Run :task:`Piuparts` with the standard ``/etc/piuparts/scripts`` scripts.
