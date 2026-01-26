@@ -1,1 +1,0 @@
-Link to deb archives from workspace detail view.

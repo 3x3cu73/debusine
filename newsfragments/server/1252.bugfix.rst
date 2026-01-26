@@ -1,1 +1,0 @@
-Fix ``/api/1.0/artifact/{workspace}/{artifact_id}/`` when the workspace has multiple child workspaces.

@@ -1,1 +1,0 @@
-Improve database error handling for ``debusine-signing check`` and ``debusine-signing migrate``.

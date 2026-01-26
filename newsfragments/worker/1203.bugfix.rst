@@ -1,1 +1,0 @@
-Worker Pool: Ignore tasks that completed before the current instance was created, in idle time calculations.

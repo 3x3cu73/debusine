@@ -6,6 +6,180 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.14.3:
+
+debusine 0.14.3 (2026-01-26)
+----------------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Improve database error handling for ``debusine-admin check`` and
+  ``debusine-admin migrate``. (:issue:`226`)
+- SSO restrict: allow multiple groups to be OR-ed together. (:issue:`1091`)
+- Record when work requests are marked pending.
+
+  Emit ``debusine_work_request_start_latency`` metric when marking a work
+  request running. (:issue:`1195`)
+- Introduce optional workspace scoping for groups.
+
+  Workspace-related groups can still be assigned roles on other workspaces and
+  their resources.
+
+  This removes the requirement of having unique group names across an entire
+  scope.
+
+  The owner group of a newly created child workspace is now scoped to that
+  workspace and simply called "Owners". (:issue:`1241`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Updated examples for serving static files also for repository pages.
+  (:issue:`1213`)
+- Enforce permissions on the file body upload endpoint. (Note that hashes were
+  already recorded in the artifact creation step, which included permission
+  checks.) (:issue:`1245`)
+- Fix ``/api/1.0/artifact/{workspace}/{artifact_id}/`` when the workspace has
+  multiple child workspaces. (:issue:`1252`)
+- Consider artifacts to be visible via indirect workspace inheritance as well
+  as direct inheritance. (:issue:`1255`)
+- Add ``debusine-admin`` support for workspace-specifc groups.
+
+  ``debusine-admin`` was lagging behind after the introduction of
+  workspace-specific group, and this brings it up to date:
+
+  * There is a new ``workspace`` column in ``debusine-admin group list``.
+  * ``debusine-admin group list`` can also filter by workspace name, or by
+  groups
+    without workspaces.
+  * For all other commands, groups can be specified either as
+    ``scopename/groupname``, for scope-level groups, or as
+    ``scopename/workspacename/groupname``, for workspace-level groups.
+  (:issue:`1284`)
+- Gracefully handle ``emit_metric`` HTTP failures.
+- Validate collection names and categories on the creation endpoint.
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Link to deb archives from workspace detail view. (:issue:`1219`)
+- Serve apt archives locally for development.
+
+  When ``DEBUG=True``, archives are served under ``/-/__archives__/`` so
+  that interlinking between the main web UI and the archive web UI works.
+
+  Also, starting a ``runserver`` on port ``8081`` makes it the serve the
+  equivalent of the ``deb.…`` subdomain, to have simpler URLs for setting up
+  apt
+  sources for testing.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Avoid separately flattening each item when rendering a workflow list.
+  (:issue:`656`)
+- DebDiffViewWorkRequestPlugin: shorten description. (:issue:`1177`)
+- Fix rendering issues with large text/log files in Firefox (over 10,000 lines)
+  and improve loading performance in all browsers. (:issue:`1248`)
+- :issue:`1260`, :issue:`1280`
+- Add UI for workspace-specifc groups.
+
+  The UI was lagging behind after the introduction of workspace-specific group.
+  Now the group management URL structure is duplicated under the workspace URL
+  namespace, to manage a workspace's groups. (:issue:`1284`)
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add ``debusine --version``. (:issue:`465`)
+- Improve human readable output for ``workflow create``, ``work-request
+  create``, ``work-request list``.
+
+  Note that the default output of those commands changed: for machine readable
+  output, use ``--yaml``. (:issue:`1225`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix webui URLs in debusine client output. (:issue:`1222`)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Drop support for Debian 8 (jessie) and Ubuntu 14.04 (trusty). (:issue:`985`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Run :task:`Piuparts` with the standard ``/etc/piuparts/scripts`` scripts.
+  (:issue:`1268`)
+- :task:`APTMirror`: Only look for the target suite in the task's workspace.
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add ``debusine-worker --version``. (:issue:`465`)
+- Cloud Workers: Pin debusine sources so that an older version wouldn't
+  accidentally be installed from ``stable`` (or similar), due to
+  network/repository issues. (:issue:`1286`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Worker Pool: Ignore tasks that completed before the current instance was
+  created, in idle time calculations. (:issue:`1203`)
+
+
+Signing
+~~~~~~~
+
+Features
+^^^^^^^^
+
+- Improve database error handling for ``debusine-signing check`` and
+  ``debusine-signing migrate``. (:issue:`226`)
+
+
+General
+~~~~~~~
+
+Features
+^^^^^^^^
+
+- Port to Pydantic v2. (:issue:`1261`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Add support for Python 3.14. (:issue:`1277`)
+
+
 .. _release-0.14.2:
 
 debusine 0.14.2 (2026-01-06)
