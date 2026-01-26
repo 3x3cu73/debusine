@@ -54,13 +54,13 @@ Bug Fixes
   workspace-specific group, and this brings it up to date:
 
   * There is a new ``workspace`` column in ``debusine-admin group list``.
-  * ``debusine-admin group list`` can also filter by workspace name, or by
-  groups
-    without workspaces.
+  * ``debusine-admin group list`` can also filter by workspace name, or
+    by groups without workspaces.
   * For all other commands, groups can be specified either as
     ``scopename/groupname``, for scope-level groups, or as
     ``scopename/workspacename/groupname``, for workspace-level groups.
-  (:issue:`1284`)
+    (:issue:`1284`)
+
 - Gracefully handle ``emit_metric`` HTTP failures.
 - Validate collection names and categories on the creation endpoint.
 
