@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebianLintianSummary,
     DebianSourcePackage,
+    DebianSystemImage,
     DebianSystemTarball,
     DebianUpload,
     WorkRequestResults,
@@ -173,9 +174,14 @@ class Lintian(
             self.ensure_artifact_categories(
                 configuration_key="environment",
                 category=environment.category,
-                expected=(ArtifactCategory.SYSTEM_TARBALL,),
+                expected=(
+                    ArtifactCategory.SYSTEM_TARBALL,
+                    ArtifactCategory.SYSTEM_IMAGE,
+                ),
             )
-            assert isinstance(environment.data, DebianSystemTarball)
+            assert isinstance(
+                environment.data, (DebianSystemTarball, DebianSystemImage)
+            )
 
             runtime_context = f"{what_str}:{environment.data.codename}"
             configuration_context = environment.data.codename
