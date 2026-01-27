@@ -12,7 +12,7 @@
 import re
 from collections import defaultdict
 from enum import StrEnum
-from typing import Any, TypedDict, cast
+from typing import Any, TypedDict
 
 from unidiff import PatchSet
 
@@ -57,13 +57,24 @@ class DebDiffSection(StrEnum):
     CONTROL_DIFFS_PACKAGES_NO_CHANGES = "control_diffs_packages_no_changes"
 
 
-class DebDiffBinaryResult(TypedDict):
+class DebDiffBinaryParseContext(TypedDict):
     """Defines the result structure of a parsed debdiff binary section."""
+
+    added_files: list[str]
+    removed_files: list[str]
+    control_diffs: list[str]
+    control_diffs_packages: dict[str, list[str]]
+    control_diffs_packages_no_changes: list[str]
+
+
+class DebDiffBinaryParsed(TypedDict):
+    """Defines the result structure as it's going to be used by the template."""
 
     added_files: str
     removed_files: str
     control_diffs: str
     control_diffs_packages: dict[str, str]
+    control_diffs_packages_items: list[tuple[str, str]]
     control_diffs_packages_no_changes: list[str]
 
 
@@ -181,7 +192,7 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
 
     @staticmethod
     def _append_to_result(
-        result: DebDiffBinaryResult,
+        result: DebDiffBinaryParseContext,
         section: DebDiffSection,
         package: str | None,
         line: str,
@@ -189,8 +200,8 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
         value = result[section.value]
 
         match value:
-            case str():
-                result[section.value] = value + line + "\n"
+            case list():
+                value.append(line)
             case dict():
                 subsection = value
 
@@ -198,18 +209,18 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
                 # each package to add
                 assert package is not None
 
-                subsection[package] += line + "\n"
+                subsection[package].append(line)
 
             case _ as unreachable:
                 raise NotImplementedError(f"{unreachable!r} not implemented")
 
     @classmethod
-    def _parse_debdiff_binary(cls, debdiff: str) -> DebDiffBinaryResult:
-        result: DebDiffBinaryResult = {
-            DebDiffSection.ADDED_FILES.value: "",
-            DebDiffSection.REMOVED_FILES.value: "",
-            DebDiffSection.CONTROL_DIFFS.value: "",
-            DebDiffSection.CONTROL_DIFFS_PACKAGES.value: defaultdict(str),
+    def _parse_debdiff_binary(cls, debdiff: str) -> DebDiffBinaryParsed:
+        result: DebDiffBinaryParseContext = {
+            DebDiffSection.ADDED_FILES.value: [],
+            DebDiffSection.REMOVED_FILES.value: [],
+            DebDiffSection.CONTROL_DIFFS.value: [],
+            DebDiffSection.CONTROL_DIFFS_PACKAGES.value: defaultdict(list),
             DebDiffSection.CONTROL_DIFFS_PACKAGES_NO_CHANGES.value: [],
         }
 
@@ -262,7 +273,7 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
         if not has_data:
             raise ValueError("Cannot parse any information from debdiff output")
 
-        return result
+        return cls._render_binary_parsed(result)
 
     def get_context_data(self) -> dict[str, Any]:
         """Return the context."""
@@ -335,14 +346,10 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
             # The original and new artifacts were binary artifacts
             debdiff_parser_error = None
             try:
-                debdiff_binary_parsed = cast(
-                    dict[str, Any], self._parse_debdiff_binary(debdiff_contents)
+                debdiff_binary_parsed = self._parse_debdiff_binary(
+                    debdiff_contents
                 )
-                # Avoid using .items notation in the template: if a package
-                # would be named "items" then it would not iterate
-                debdiff_binary_parsed["control_diffs_packages_items"] = (
-                    debdiff_binary_parsed["control_diffs_packages"].items()
-                )
+
             except ValueError as exc:
                 debdiff_binary_parsed = None
                 debdiff_parser_error = str(exc)
@@ -352,12 +359,34 @@ class DebDiffViewArtifactPlugin(ArtifactPlugin):
                 "debdiff_artifact_url": debdiff_absolute_path,
                 "debdiff_binary_parsed": debdiff_binary_parsed,
                 "debdiff_parser_error": debdiff_parser_error,
-                "debdiff_differences_reported": debdiff_binary_parsed
-                and any(
-                    debdiff_binary_parsed[section.value]
-                    for section in DebDiffSection
+                "debdiff_differences_reported": (
+                    debdiff_binary_parsed
+                    and any(
+                        debdiff_binary_parsed[section.value]
+                        for section in DebDiffSection
+                    )
                 ),
             }
+
+    @staticmethod
+    def _render_binary_parsed(
+        parsed: DebDiffBinaryParseContext,
+    ) -> DebDiffBinaryParsed:
+        """Convert lists to template-friendly strings."""
+        rendered_packages = {
+            pkg: "\n".join(lines)
+            for pkg, lines in parsed["control_diffs_packages"].items()
+        }
+        return {
+            "added_files": "\n".join(parsed["added_files"]),
+            "removed_files": "\n".join(parsed["removed_files"]),
+            "control_diffs": "\n".join(parsed["control_diffs"]),
+            "control_diffs_packages": rendered_packages,
+            "control_diffs_packages_items": list(rendered_packages.items()),
+            "control_diffs_packages_no_changes": list(
+                parsed["control_diffs_packages_no_changes"]
+            ),
+        }
 
 
 class DebDiffViewWorkRequestPlugin(WorkRequestPlugin):

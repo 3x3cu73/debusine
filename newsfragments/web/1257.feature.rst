@@ -1,0 +1,1 @@
+Improve DebDiff view load time by optimizing log parsing.
