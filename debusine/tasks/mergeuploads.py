@@ -21,6 +21,7 @@ from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
+    WorkRequestResults,
     get_architectures,
     get_source_package_name,
 )
@@ -311,19 +312,19 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         return Upload.create(changes_file=merged_changes_path)
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Do the main work of the task."""
         all_changes = [self._read_changes(path) for path in self._changes_paths]
         merged_changes_path = self.merge_changes(execute_directory, all_changes)
         self._upload_artifact = self.make_upload_artifact(merged_changes_path)
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def upload_artifacts(
         self,
         execute_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Create DebianUpload artifact and relationships."""
         if not self.debusine:

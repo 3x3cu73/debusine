@@ -23,6 +23,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
+    WorkRequestResults,
     get_binary_package_version,
     get_source_package_name,
     get_source_package_version,
@@ -437,7 +438,7 @@ class DebDiff(
         self,
         exec_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload the DebDiffArtifact with the files and relationships."""
         assert self.dynamic_data
@@ -472,17 +473,17 @@ class DebDiff(
                 )
 
     @override
-    def task_succeeded(
+    def task_result(
         self,
         returncode: int | None,
         execute_directory: Path,  # noqa: U100
-    ) -> bool:
+    ) -> WorkRequestResults:
         """
         Evaluate task output and return success.
 
         We don't actually check the output, but use the return code of
         debdiff.
-
-        :return: True for success, False failure.
         """
-        return returncode in [0, 1]
+        if returncode in [0, 1]:
+            return WorkRequestResults.SUCCESS
+        return WorkRequestResults.FAILURE

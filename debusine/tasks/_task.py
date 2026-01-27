@@ -65,6 +65,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     TaskTypes,
+    WorkRequestResults,
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RelationType
@@ -536,7 +537,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         except ValueError as exc:
             raise TaskConfigError(None, original_exception=exc)
 
-    def execute_logging_exceptions(self) -> bool:
+    def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
         try:
             return self.execute()
@@ -544,7 +545,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             self.logger.info("Exception in Task %s", self.name, exc_info=True)
             raise exc
 
-    def execute(self) -> bool:
+    def execute(self) -> WorkRequestResults:
         """
         Call the _execute() method, upload debug artifacts.
 
@@ -559,7 +560,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return result
 
     @abstractmethod
-    def _execute(self) -> bool:
+    def _execute(self) -> WorkRequestResults:
         """
         Execute the requested task.
 
@@ -571,8 +572,8 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         the parameters of the task let you anticipate that it has no chance of
         completing successfully.
 
-        :return: True to indicate success, False for a failure.
-        :rtype: bool.
+        :return: SUCCESS to indicate success, FAILURE for a failure, ERROR for
+            an internal error, SKIPPED if the task turned out to be a noop.
         :raises TaskConfigError: if the parameters of the work request are
             incompatible with the worker.
         """
@@ -821,7 +822,10 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         # Do nothing by default.
 
     @abstractmethod
-    def run(self, execute_directory: Path) -> bool:  # noqa: ARG002, U100
+    def run(
+        self,
+        execute_directory: Path,  # noqa: ARG002, U100
+    ) -> WorkRequestResults:
         """Do the main work of the task."""
 
     def check_directory_for_consistency_errors(
@@ -835,7 +839,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self,
         execute_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload the artifacts for the task."""
         # Do nothing by default.
@@ -845,7 +849,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         # Do nothing by default.
 
     @override
-    def _execute(self) -> bool:  # noqa: C901
+    def _execute(self) -> WorkRequestResults:  # noqa: C901
         """
         Fetch the required input, execute the command and upload artifacts.
 
@@ -860,8 +864,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         - Call ``self.check_directory_for_consistency_errors()``. If any
           errors are returned save them into consistency.log.
         - Call ``self.upload_artifacts(exec_dir, execution_success=succeeded)``.
-        - Return ``execution_succeeded`` (the Worker will set the result as
-          "Success" or "Failure")
+        - Return ``execution_result``  (the Worker will set the result)
         """
         with (
             self._temporary_directory() as execute_directory,
@@ -882,18 +885,18 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             try:
                 log_stage("Fetching input")
                 if not self.fetch_input(download_directory):
-                    return False
+                    return WorkRequestResults.FAILURE
             except Exception as exc:
                 self._log_exception(exc, stage="fetch_input")
-                return False
+                return WorkRequestResults.FAILURE
 
             try:
                 log_stage("Configuring for execution")
                 if not self.configure_for_execution(download_directory):
-                    return False
+                    return WorkRequestResults.FAILURE
             except Exception as exc:
                 self._log_exception(exc, stage="configure_for_execution")
-                return False
+                return WorkRequestResults.FAILURE
 
             try:
                 try:
@@ -902,10 +905,10 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
                     log_stage("Running")
 
-                    execution_succeeded = self.run(execute_directory)
+                    execution_result = self.run(execute_directory)
                 except Exception as exc:
                     self._log_exception(exc, stage="execution")
-                    return False
+                    return WorkRequestResults.FAILURE
 
                 try:
                     log_stage("Checking output")
@@ -915,30 +918,30 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                         self.append_to_log_file(
                             "consistency.log", sorted(errors)
                         )
-                        return False
+                        return WorkRequestResults.FAILURE
 
                     log_stage("Uploading artifacts")
                     self.upload_artifacts(
-                        execute_directory, execution_success=execution_succeeded
+                        execute_directory, execution_result=execution_result
                     )
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
-                    return False
+                    return WorkRequestResults.FAILURE
             finally:
                 try:
                     log_stage("Cleaning up")
                     self.cleanup()
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
-                    execution_succeeded = False
+                    execution_result = WorkRequestResults.FAILURE
 
-        if execution_succeeded:
+        if execution_result == WorkRequestResults.SUCCESS:
             # We mainly care about stages.log for failures.  It's rather
             # boring for successes.
             assert self._debug_log_files_directory is not None
             (Path(self._debug_log_files_directory.name) / "stages.log").unlink()
 
-        return execution_succeeded
+        return execution_result
 
     def _upload_work_request_debug_logs(self) -> None:
         """
@@ -1263,8 +1266,8 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     Concrete subclasses must implement:
 
     * ``_cmdline(self) -> list[str]``
-    * ``task_succeeded(self, returncode: Optional[int], execute_directory: Path)
-      -> bool`` (defaults to True)
+    * ``task_result(self, returncode: Optional[int], execute_directory: Path)
+      -> WorkRequestResults`` (defaults to SUCCESS)
 
     They must also implement ``configure_for_execution()``,
     ``fetch_input()``, ``check_directory_for_consistency_errors()``, and
@@ -1296,7 +1299,7 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     CMD_LOG_FILENAME = "cmd-output.log"
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """
         Run a single command via the executor.
 
@@ -1319,13 +1322,13 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         self.logger.info("%s exited with code %s", cmd[0], returncode)
 
-        return self.task_succeeded(returncode, execute_directory)
+        return self.task_result(returncode, execute_directory)
 
-    def task_succeeded(
+    def task_result(
         self,
         returncode: int | None,
         execute_directory: Path,  # noqa: ARG002, U100
-    ) -> bool:
+    ) -> WorkRequestResults:
         """
         Sub-tasks can evaluate if the task was a success or failure.
 
@@ -1333,9 +1336,11 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         :param returncode: return code of the command, or None if aborted
         :param execute_directory: directory with the output of the task
-        :return: True (if success) or False (if failure).
+        :return: WorkRequestResults.
         """
-        return returncode == 0
+        if returncode == 0:
+            return WorkRequestResults.SUCCESS
+        return WorkRequestResults.FAILURE
 
     @abstractmethod
     def _cmdline(self) -> list[str]:

@@ -11,7 +11,7 @@
 
 import re
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, override
 from unittest import mock
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
@@ -30,7 +30,8 @@ class SampleBaseServerTask1(
 ):
     """Sample class to test BaseServerTask class."""
 
-    def _execute(self) -> bool:
+    @override
+    def _execute(self) -> WorkRequest.Results:
         """Unused abstract method from BaseTask."""
         raise NotImplementedError()
 
@@ -48,7 +49,8 @@ class SampleBaseServerTask2(
 
     TASK_VERSION = 1
 
-    def _execute(self) -> bool:
+    @override
+    def _execute(self) -> WorkRequest.Results:
         """Unused abstract method from BaseTask."""
         raise NotImplementedError()
 
@@ -100,11 +102,11 @@ class BaseServerTaskTests(TestCase):
         work_request = self.playground.create_worker_task()
         self.task.set_work_request(work_request)
 
-        def fake_execute() -> bool:
+        def fake_execute() -> WorkRequest.Results:
             self.assertEqual(context.scope, work_request.workspace.scope)
             self.assertEqual(context.user, work_request.created_by)
             self.assertEqual(context.workspace, work_request.workspace)
-            return True
+            return WorkRequest.Results.SUCCESS
 
         with mock.patch.object(
             SampleBaseServerTask1, "_execute", side_effect=fake_execute

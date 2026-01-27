@@ -10,7 +10,7 @@
 """Unit tests for Celery integration."""
 
 import logging
-from typing import Any
+from typing import Any, override
 from unittest import mock
 
 from django.db import connections, transaction
@@ -41,8 +41,13 @@ class SampleTaskNotManagingTransactions(
 
     TASK_VERSION = 1
 
-    def _execute(self) -> bool:
-        return connections["default"].in_atomic_block
+    @override
+    def _execute(self) -> WorkRequest.Results:
+        return (
+            WorkRequest.Results.SUCCESS
+            if connections["default"].in_atomic_block
+            else WorkRequest.Results.FAILURE
+        )
 
 
 class SampleTaskManagingTransactions(
@@ -53,8 +58,13 @@ class SampleTaskManagingTransactions(
     TASK_VERSION = 1
     TASK_MANAGES_TRANSACTIONS = True
 
-    def _execute(self) -> bool:
-        return not connections["default"].in_atomic_block
+    @override
+    def _execute(self) -> WorkRequest.Results:
+        return (
+            WorkRequest.Results.SUCCESS
+            if not connections["default"].in_atomic_block
+            else WorkRequest.Results.FAILURE
+        )
 
 
 class RunServerTaskTests(TestCase):
@@ -118,7 +128,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -154,7 +164,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -177,7 +187,7 @@ class RunServerTaskTests(TestCase):
         """The Celery task logs but does not fail on an external task."""
         work_request = self.playground.create_worker_task(
             task_name="noop",
-            task_data={"result": True},
+            task_data={"result": WorkRequest.Results.SUCCESS},
             mark_pending=True,
             worker=self.worker,
         )
@@ -192,7 +202,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -225,7 +235,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -258,7 +268,7 @@ class RunServerTaskTests(TestCase):
             transaction.atomic(),
         ):
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.FAILURE)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNone(work_request.completed_at)
@@ -266,14 +276,14 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.result, WorkRequest.Results.NONE)
         self.assertIsNone(work_request.output_data)
 
-    def test_task_returns_false(self) -> None:
-        """If the task returns False, the Celery task records that."""
+    def test_task_returns_failure(self) -> None:
+        """If the task returns FAILURE, the Celery task records that."""
         work_request = self.create_assigned_work_request(
-            task_data=ServerNoopData(result=False),
+            task_data=ServerNoopData(result=WorkRequest.Results.FAILURE),
         )
         with transaction.atomic():
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.FAILURE)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -284,11 +294,11 @@ class RunServerTaskTests(TestCase):
     def test_task_returns_true(self) -> None:
         """If the task returns True, the Celery task records that."""
         work_request = self.create_assigned_work_request(
-            task_data=ServerNoopData(result=True),
+            task_data=ServerNoopData(result=WorkRequest.Results.SUCCESS),
         )
         with transaction.atomic():
             result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.SUCCESS)
         work_request.refresh_from_db()
         self.assertIsNotNone(work_request.started_at)
         self.assertIsNotNone(work_request.completed_at)
@@ -310,7 +320,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         )
         work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.SUCCESS)
 
     def test_task_managing_transactions(self) -> None:
         """An atomic block is not used for tasks that manage transactions."""
@@ -322,12 +332,13 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         )
         work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
-        self.assertTrue(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.SUCCESS)
 
     def test_locks_workflow_before_completion(self) -> None:
         workflow = self.playground.create_workflow()
         server_noop = workflow.create_child_server(
-            task_name="servernoop", task_data=ServerNoopData(result=True)
+            task_name="servernoop",
+            task_data=ServerNoopData(result=WorkRequest.Results.SUCCESS),
         )
         noop = workflow.create_child_worker(task_name="noop")
         self.playground.advance_work_request(server_noop, mark_pending=True)
@@ -345,7 +356,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         ):
             result = run_server_task.apply(args=(server_noop.id,))
 
-        self.assertTrue(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.SUCCESS)
 
     def test_locks_workflow_before_completion_error(self) -> None:
         workflow = self.playground.create_workflow()
@@ -368,7 +379,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         ):
             result = run_server_task.apply(args=(server_noop.id,))
 
-        self.assertFalse(result.get())
+        self.assertEqual(result.get(), WorkRequest.Results.ERROR)
 
 
 class UpdateWorkflowTransactionTests(TransactionTestCase):

@@ -39,6 +39,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     EmptyArtifactData,
     TaskTypes,
+    WorkRequestResults,
 )
 from debusine.client.debusine import Debusine
 from debusine.tasks import (
@@ -89,7 +90,8 @@ class SampleBaseTask1(
 ):
     """Sample class to test BaseExternalTask class."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -101,7 +103,8 @@ class SampleBaseTaskWithExecutor1(
 ):
     """Sample class to test BaseTaskWithExecutor class."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -121,7 +124,8 @@ class SampleBaseTask2(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -142,7 +146,8 @@ class SampleBaseTaskWithExecutorAndArchitecture(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -159,7 +164,8 @@ class SampleExtraRepositoryMixin(
 ):
     """Test ExtraRepositoryMixin."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -172,14 +178,12 @@ class SampleDefaultDynamicData(
 
     TASK_TYPE = TaskTypes.WORKER
 
-    def _execute(self) -> bool:
+    @override
+    def _execute(self) -> WorkRequestResults:
         raise NotImplementedError()
 
+    @override
     def _upload_work_request_debug_logs(self) -> None:
-        raise NotImplementedError()
-
-    def run(self, execute_directory: Path) -> bool:
-        """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
 
@@ -240,7 +244,7 @@ class BaseTaskTests(TestCase):
         class SampleServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SERVER
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -253,7 +257,7 @@ class BaseTaskTests(TestCase):
         class SampleInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.INTERNAL
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -267,7 +271,7 @@ class BaseTaskTests(TestCase):
         class SampleWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WORKFLOW
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -281,7 +285,7 @@ class BaseTaskTests(TestCase):
         class SampleSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SIGNING
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -295,7 +299,7 @@ class BaseTaskTests(TestCase):
         class SampleWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WAIT
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -450,13 +454,21 @@ class BaseTaskTests(TestCase):
             class Somesubclassname(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
             class SomeSubclassName(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
     @preserve_task_registry()
@@ -470,16 +482,22 @@ class BaseTaskTests(TestCase):
             ):
                 TASK_TYPE = TaskTypes.SERVER
 
-                def _execute(self) -> bool:
+                @override
+                def _execute(self) -> WorkRequestResults:
                     raise NotImplementedError()
 
+                @override
                 def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
             class SomeSubclassName(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
         msg = "'somesubclassname1' already registered as a Worker task"
@@ -488,7 +506,11 @@ class BaseTaskTests(TestCase):
             class SomeSubclassName1(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
             class Somesubclassname1(
@@ -496,7 +518,8 @@ class BaseTaskTests(TestCase):
             ):
                 TASK_TYPE = TaskTypes.SERVER
 
-                def _execute(self) -> bool:
+                @override
+                def _execute(self) -> WorkRequestResults:
                     raise NotImplementedError()
 
                 @override
@@ -641,7 +664,9 @@ class BaseTaskTests(TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def task_execute_and_assert(self, expected_value: bool) -> None:
+    def task_execute_and_assert(
+        self, expected_value: WorkRequestResults
+    ) -> None:
         """
         Call task.execute() and assert return value is expected_value.
 
@@ -658,13 +683,13 @@ class BaseTaskTests(TestCase):
         _execute_mocked.assert_called_with()
         upload_work_request_debug_logs.assert_called_with()
 
-    def test_execute_return_true(self) -> None:
-        """BaseTask.execute() returns True and calls method upload logs."""
-        self.task_execute_and_assert(True)
+    def test_execute_return_success(self) -> None:
+        """BaseTask.execute() returns SUCCESS and uploads logs."""
+        self.task_execute_and_assert(WorkRequestResults.SUCCESS)
 
-    def test_execute_return_false(self) -> None:
-        """BaseTask.execute() returns False and calls method upload logs."""
-        self.task_execute_and_assert(False)
+    def test_execute_return_failure(self) -> None:
+        """BaseTask.execute() returns FAILURE and uploads logs."""
+        self.task_execute_and_assert(WorkRequestResults.FAILURE)
 
     def test_abortion_flag(self) -> None:
         """BaseTask.abort() sets the aborted flag."""
@@ -800,7 +825,7 @@ class SampleBaseExternalTask1(
 ):
     """Sample class to test BaseExternalTask class."""
 
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -812,7 +837,7 @@ class SampleBaseExternalTask2(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -936,7 +961,8 @@ class BaseExternalTaskTests(TestCase):
     def test_upload_artifacts_default_returns(self) -> None:
         """Default implementation returns without raising an exception."""
         self.task.upload_artifacts(
-            self.create_temporary_directory(), execution_success=True
+            self.create_temporary_directory(),
+            execution_result=WorkRequestResults.SUCCESS,
         )
 
     def test_execute_fetch_input_logs(self) -> None:
@@ -947,7 +973,7 @@ class BaseExternalTaskTests(TestCase):
         with mock.patch.object(
             self.task, "fetch_input", autospec=True, side_effect=exc
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -974,7 +1000,7 @@ class BaseExternalTaskTests(TestCase):
                 side_effect=exc,
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1000,7 +1026,7 @@ class BaseExternalTaskTests(TestCase):
             ),
             mock.patch.object(self.task, "run", autospec=True, side_effect=exc),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1031,7 +1057,7 @@ class BaseExternalTaskTests(TestCase):
                 side_effect=exc,
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1063,7 +1089,7 @@ class BaseExternalTaskTests(TestCase):
                 return_value=[msg],
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1088,7 +1114,7 @@ class BaseExternalTaskTests(TestCase):
                 self.task, "upload_artifacts", autospec=True, side_effect=exc
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1118,7 +1144,7 @@ class BaseExternalTaskTests(TestCase):
                 self.task, "cleanup", autospec=True, side_effect=exc
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1144,12 +1170,17 @@ class BaseExternalTaskTests(TestCase):
             mock.patch.object(
                 self.task, "configure_for_execution", autospec=True
             ),
-            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task,
+                "run",
+                autospec=True,
+                return_value=WorkRequestResults.SUCCESS,
+            ),
             mock.patch.object(self.task, "upload_artifacts", autospec=True),
             mock.patch.object(self.task, "cleanup", autospec=True),
             self.assertLogs(self.task.logger) as log,
         ):
-            self.assertTrue(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.SUCCESS)
 
         self.assertEqual(
             log.output,
@@ -1183,13 +1214,16 @@ class BaseExternalTaskTests(TestCase):
                 self.task, "configure_for_execution", autospec=True
             ),
             mock.patch.object(
-                self.task, "run", autospec=True, return_value=False
+                self.task,
+                "run",
+                autospec=True,
+                return_value=WorkRequestResults.FAILURE,
             ),
             mock.patch.object(self.task, "upload_artifacts", autospec=True),
             mock.patch.object(self.task, "cleanup", autospec=True),
             self.assertLogs(self.task.logger) as log,
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         self.assertEqual(
             log.output,
@@ -1539,10 +1573,12 @@ class RunCommandTaskTests(
         """_cmd_env defaults to None."""
         self.assertIsNone(self.task._cmd_env())
 
-    def test_task_succeeded(self) -> None:
-        """task_succeeded() in the Mixin return True by default."""
+    def test_task_result(self) -> None:
+        """task_result() in the Mixin return SUCCESS by default."""
         directory = self.create_temporary_directory()
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
     def test_cmdline_raise_not_implemented(self) -> None:
         """Mixin raise NotImplementedError."""
@@ -1578,7 +1614,7 @@ class RunCommandTaskTests(
         self.patch_task("configure_for_execution")
         self.patch_task("_cmdline").side_effect = exc
 
-        self.assertFalse(self.task._execute())
+        self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (

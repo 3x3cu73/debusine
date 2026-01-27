@@ -31,7 +31,11 @@ from debusine.artifacts.local_artifact import (
     RepositoryIndex,
     SourcePackage,
 )
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    WorkRequestResults,
+)
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
@@ -768,7 +772,7 @@ class APTMirror(
                 self.collection_manager.remove_item(remove)
 
     @override
-    def _execute(self) -> bool:
+    def _execute(self) -> WorkRequestResults:
         """Execute the task."""
         with advisory_lock(
             (
@@ -800,7 +804,7 @@ class APTMirror(
                 self.update_sources(temp_path, self.plan_sources(temp_path))
                 self.update_binaries(temp_path, self.plan_binaries(temp_path))
                 self.update_indexes(self.plan_indexes(temp_path))
-            return True
+            return WorkRequestResults.SUCCESS
 
     @override
     def get_label(self) -> str:

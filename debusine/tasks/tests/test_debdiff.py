@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianUpload,
     EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import DebDiff, TaskConfigError
@@ -583,13 +584,25 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             ],
         )
 
-    def test_task_succeeded_empty_file_return_true(self) -> None:
-        """task_succeeded() for an empty file return True."""
+    def test_task_result_empty_file_success(self) -> None:
+        """task_result() for an empty file return SUCCESS."""
         directory = self.create_temporary_directory()
         (directory / DebDiff.CAPTURE_OUTPUT_FILENAME).write_text("")
 
         self.configure_task()
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
+
+    def test_task_result_failure_exit_code(self) -> None:
+        """task_result() for an exit code of 255 return FAILURE."""
+        directory = self.create_temporary_directory()
+        (directory / DebDiff.CAPTURE_OUTPUT_FILENAME).write_text("")
+
+        self.configure_task()
+        self.assertEqual(
+            self.task.task_result(255, directory), WorkRequestResults.FAILURE
+        )
 
     def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
@@ -631,7 +644,9 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         work_request_id = 147
         self.task.work_request_id = work_request_id
 
-        self.task.upload_artifacts(exec_dir, execution_success=True)
+        self.task.upload_artifacts(
+            exec_dir, execution_result=WorkRequestResults.SUCCESS
+        )
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
@@ -721,7 +736,9 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         debdiff_output = download_directory / self.task.CAPTURE_OUTPUT_FILENAME
         debdiff_output.write_text("1c1\n< Source: foo\n---\n> Source: bar\n")
 
-        self.task.upload_artifacts(download_directory, execution_success=True)
+        self.task.upload_artifacts(
+            download_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         debusine_mock.upload_artifact.assert_called_once_with(
             DebDiffArtifact.create(

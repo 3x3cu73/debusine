@@ -15,7 +15,7 @@ import logging
 import re
 from enum import ReprEnum
 from functools import partial
-from typing import Any, ClassVar, Literal, cast
+from typing import Any, ClassVar, Literal, cast, override
 from unittest import mock
 
 import pydantic
@@ -3227,7 +3227,8 @@ class WorkRequestTests(TestCase):
         ):
             TASK_VERSION = 1
 
-            def _execute(self) -> bool:
+            @override
+            def _execute(self) -> WorkRequest.Results:
                 raise NotImplementedError()
 
         wr = self.workflow.create_child_wait(
@@ -3264,7 +3265,8 @@ class WorkRequestTests(TestCase):
         ):
             TASK_VERSION = 1
 
-            def _execute(self) -> bool:
+            @override
+            def _execute(self) -> WorkRequest.Results:
                 raise NotImplementedError()
 
         wr = self.workflow.create_child_wait(

@@ -11,11 +11,13 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import override
 from unittest import mock
 
 from django.db import connections
 from django.test import TestCase, TransactionTestCase
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.tasks.tests.helper_mixin import SampleBaseTask
@@ -27,9 +29,17 @@ class SampleBaseSigningTask(
 ):
     """Sample class to test BaseSigningTask class."""
 
-    def run(self, execute_directory: Path) -> bool:  # noqa: ARG002, U100
+    @override
+    def run(
+        self,
+        execute_directory: Path,  # noqa: ARG002, U100
+    ) -> WorkRequestResults:
         """Succeed if this task is running in a transaction."""
-        return connections["default"].in_atomic_block
+        return (
+            WorkRequestResults.SUCCESS
+            if connections["default"].in_atomic_block
+            else WorkRequestResults.FAILURE
+        )
 
 
 class SampleBaseSigningTask2Data(BaseTaskData):
@@ -46,7 +56,8 @@ class SampleBaseSigningTask2(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:  # noqa: U100
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -88,4 +99,4 @@ class BaseSigningTaskTransactionTests(TransactionTestCase):
         with mock.patch.object(
             task, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)

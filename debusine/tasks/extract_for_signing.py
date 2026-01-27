@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianUpload,
+    WorkRequestResults,
     get_architectures,
     get_binary_package_name,
     get_binary_package_version,
@@ -362,7 +363,7 @@ class ExtractForSigning(
         )
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Do the main extraction work."""
         assert self.executor_instance is not None
         assert self._binary_paths is not None
@@ -378,17 +379,20 @@ class ExtractForSigning(
             for package, metadata in manifest["packages"].items()
         }
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
+        self,
+        execute_directory: Path,
+        *,
+        execution_result: WorkRequestResults,
     ) -> None:
         """Upload artifacts for the task."""
         assert self.work_request_id is not None
         assert self.debusine is not None
 
-        if execution_success:
+        if execution_result == WorkRequestResults.SUCCESS:
             assert self.dynamic_data is not None
             assert self._binary_artifacts is not None
             assert self._signing_input_artifacts is not None

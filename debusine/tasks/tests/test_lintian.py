@@ -28,6 +28,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianUpload,
     EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Lintian, TaskConfigError
@@ -498,18 +499,20 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 self.create_temporary_file(contents=line.encode("utf-8"))
             )
 
-    def test_task_succeeded_empty_file_return_true(self) -> None:
-        """task_succeeded() for an empty file return True."""
+    def test_task_result_empty_file_success(self) -> None:
+        """task_result() for an empty file return SUCCESS."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
 
         self.configure_task(
             override={"fail_on_severity": LintianFailOnSeverity.WARNING}
         )
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
-    def test_task_succeed_severity_less_than_fail_on_return_true(self) -> None:
-        """task_succeeded() severity < than fail_on_severity: return True."""
+    def test_task_result_severity_less_than_fail_on_success(self) -> None:
+        """task_result() severity < than fail_on_severity: return SUCCESS."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
             "W: cynthiune.app: vcs-obsolete"
@@ -524,12 +527,12 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             override={"fail_on_severity": LintianFailOnSeverity.ERROR}
         )
 
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
-    def test_task_succeeded_severity_equal_as_fail_on_return_false(
-        self,
-    ) -> None:
-        """task_succeeded() severity == fail_on_severity: return False."""
+    def test_task_result_severity_equal_as_fail_on_failure(self) -> None:
+        """task_result() severity == fail_on_severity: return FAILURE."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
             "W: cynthiune.app: vcs-obsolete"
@@ -544,10 +547,12 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         }
         self.task._architecture_to_packages["all"] = {"cynthiune.app"}
 
-        self.assertFalse(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_fail_on_none(self) -> None:
-        """task_succeeded() fail_on_severity == "none": return True."""
+    def test_task_result_fail_on_none(self) -> None:
+        """task_result() fail_on_severity == "none": return SUCCESS."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
             "E: cynthiune.app: vcs-obsolete\nW: hello: invalid-something\n"
@@ -565,7 +570,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.task._architecture_to_packages["amd64"] = {"hello"}
 
         # Succeeded (fail_on_severity: none)
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
     @staticmethod
     def get_analysis_no_tags() -> dict[str, Any]:
@@ -1312,7 +1319,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         work_request_id = 147
         self.task.work_request_id = work_request_id
 
-        self.task.upload_artifacts(exec_dir, execution_success=True)
+        self.task.upload_artifacts(
+            exec_dir, execution_result=WorkRequestResults.SUCCESS
+        )
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []

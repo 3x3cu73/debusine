@@ -18,6 +18,7 @@ from unittest.mock import call, patch
 import pydantic
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import SimpleSystemImageBuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -503,7 +504,9 @@ class SimpleSystemImageBuildTests(
             return 0
 
         with patch('subprocess.check_call', mock_tar):
-            self.task.upload_artifacts(directory, execution_success=True)
+            self.task.upload_artifacts(
+                directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         calls = []
 
@@ -568,7 +571,9 @@ class SimpleSystemImageBuildTests(
             return 0
 
         with patch('subprocess.check_call', mock_qemu_img):
-            self.task.upload_artifacts(directory, execution_success=True)
+            self.task.upload_artifacts(
+                directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         calls = []
 
@@ -647,7 +652,9 @@ class SimpleSystemImageBuildTests(
             return 0
 
         with patch('subprocess.check_call', mock_tar):
-            self.task.upload_artifacts(directory, execution_success=True)
+            self.task.upload_artifacts(
+                directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         calls = []
 
@@ -687,7 +694,9 @@ class SimpleSystemImageBuildTests(
     def test_upload_artifacts_do_nothing(self) -> None:
         """Test upload_artifacts() doing nothing: execution_success=False."""
         self.mock_debusine()
-        self.task.upload_artifacts(Path(), execution_success=False)
+        self.task.upload_artifacts(
+            Path(), execution_result=WorkRequestResults.FAILURE
+        )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

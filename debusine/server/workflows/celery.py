@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 # can't fix that here.
 @shared_task  # type: ignore[misc]
 @transaction.atomic
-def run_workflow_task(work_request_id: int) -> bool:
+def run_workflow_task(work_request_id: int) -> WorkRequest.Results:
     """Run a workflow callback or workflow in Celery."""
     try:
         work_request = (
@@ -59,7 +59,7 @@ def run_workflow_task(work_request_id: int) -> bool:
                 errors=[OutputDataError(message=message, code="wrong-status")]
             ),
         )
-        return False
+        return WorkRequest.Results.ERROR
 
     if (
         work_request.task_type == TaskTypes.WORKFLOW
@@ -83,9 +83,13 @@ def run_workflow_task(work_request_id: int) -> bool:
                 ]
             ),
         )
-        return False
+        return WorkRequest.Results.ERROR
 
     context.reset()
     work_request.set_current()
 
-    return orchestrate_workflow(work_request)
+    return (
+        WorkRequest.Results.SUCCESS
+        if orchestrate_workflow(work_request)
+        else WorkRequest.Results.ERROR
+    )

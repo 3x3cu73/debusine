@@ -32,6 +32,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
+    WorkRequestResults,
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.db.locks import LockError, LockType
@@ -2458,7 +2459,7 @@ class APTMirrorTests(TestCase):
             patch("subprocess.run", side_effect=fake_run),
         ):
             assert acquired
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         self.assertQuerySetEqual(
             collection.child_items.values_list("name", flat=True),

@@ -14,6 +14,7 @@ from unittest import mock
 
 from django.test import TestCase
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import TaskConfigError
 
@@ -21,9 +22,9 @@ from debusine.tasks import TaskConfigError
 class SigningNoopTests(TestCase):
     """Test the SigningNoop task."""
 
-    def test_execute_result_true(self) -> None:
-        """If result=True, the task returns True."""
-        noop = SigningNoop({"result": True})
+    def test_execute_result_success(self) -> None:
+        """If result=SUCCESS, the task returns SUCCESS."""
+        noop = SigningNoop({"result": WorkRequestResults.SUCCESS})
         noop._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )
@@ -31,11 +32,11 @@ class SigningNoopTests(TestCase):
         with mock.patch.object(
             noop, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertTrue(noop.execute())
+            self.assertEqual(noop.execute(), WorkRequestResults.SUCCESS)
 
-    def test_execute_result_false(self) -> None:
-        """If result=False, the task returns False."""
-        noop = SigningNoop({"result": False})
+    def test_execute_result_failure(self) -> None:
+        """If result=FAILURE, the task returns FAILURE."""
+        noop = SigningNoop({"result": WorkRequestResults.FAILURE})
         noop._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )
@@ -43,15 +44,15 @@ class SigningNoopTests(TestCase):
         with mock.patch.object(
             noop, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertFalse(noop.execute())
+            self.assertEqual(noop.execute(), WorkRequestResults.FAILURE)
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
         error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
-            SigningNoop({"result": "True", "input": {}})
+            SigningNoop({"input": {}})
 
     def test_label(self) -> None:
         """Test get_label."""
-        task = SigningNoop({"result": True})
+        task = SigningNoop({})
         self.assertEqual(task.get_label(), "noop")

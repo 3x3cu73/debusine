@@ -41,7 +41,7 @@ from django.db.models.sql.datastructures import BaseTable
 from django_pglocks import advisory_lock
 
 from debusine.artifacts import RepositoryIndex
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
@@ -929,7 +929,7 @@ class GenerateSuiteIndexes(
         )
 
     @override
-    def _execute(self) -> bool:
+    def _execute(self) -> WorkRequestResults:
         """Execute the task."""
         with advisory_lock(
             (
@@ -972,7 +972,7 @@ class GenerateSuiteIndexes(
                 self.generate_release(
                     temp_path=temp_path, newer_item=newer_item
                 )
-                return True
+                return WorkRequestResults.SUCCESS
 
     @override
     def get_label(self) -> str:

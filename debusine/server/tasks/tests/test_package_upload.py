@@ -14,7 +14,11 @@ import os
 from pathlib import Path
 from unittest import mock
 
-from debusine.artifacts.models import ArtifactCategory, DebianUpload
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianUpload,
+    WorkRequestResults,
+)
 from debusine.db.models import Artifact, File
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
@@ -150,7 +154,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.assertTrue(upload_paths[-1].name.endswith(".changes"))
 
     def test_execute_no_upload_paths(self) -> None:
-        """execute() returns False if fetch_upload returned no paths."""
+        """execute() returns FAILURE if fetch_upload returned no paths."""
         self.task.set_work_request(
             self.playground.create_worker_task(assign_contributor_role=True)
         )
@@ -161,7 +165,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             input_upload_id=artifact.id
         )
 
-        self.assertFalse(self.task.execute())
+        self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
 
     def test_execute_ftp(self) -> None:
         """execute() can make an upload using FTP."""
@@ -187,7 +191,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         with mock.patch.object(
             self.task, "fetch_upload", return_value=[deb_path, changes_path]
         ):
-            self.assertTrue(self.task.execute())
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         for path in (deb_path, changes_path):
             self.assertEqual(
@@ -218,7 +222,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         with mock.patch.object(
             self.task, "fetch_upload", return_value=[deb_path, changes_path]
         ):
-            self.assertTrue(self.task.execute())
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         for path in (deb_path, changes_path):
             self.assertEqual(
@@ -255,7 +259,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         with mock.patch.object(
             self.task, "fetch_upload", return_value=[deb_path, changes_path]
         ):
-            self.assertTrue(self.task.execute())
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         for path in (deb_path, changes_path):
             self.assertEqual(
@@ -336,7 +340,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             ),
             mock.patch.dict(os.environ, {"HOME": str(home_directory)}),
         ):
-            self.assertTrue(self.task.execute())
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         for path in (deb_path, changes_path):
             self.assertEqual(
@@ -380,7 +384,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             ),
             mock.patch.dict(os.environ, {"HOME": str(home_directory)}),
         ):
-            self.assertTrue(self.task.execute())
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         for path in (deb_path, changes_path):
             self.assertEqual(
@@ -462,7 +466,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         ]
         self.write_changes_file(changes_path, non_changes_paths)
 
-        self.assertTrue(self.task.execute())
+        self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         debug_logs_artifact = Artifact.objects.get(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,

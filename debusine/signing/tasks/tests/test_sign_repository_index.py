@@ -30,6 +30,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.assets.models import AssetCategory
 from debusine.client.models import (
@@ -495,7 +496,9 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         with mock.patch(
             "debusine.signing.tasks.sign_repository_index.sign"
         ) as mock_sign:
-            self.assertTrue(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.SUCCESS
+            )
 
         self.assertEqual(
             task._signed_path, execute_directory / "output" / "InRelease"
@@ -618,7 +621,7 @@ class SignRepositoryIndexIntegrationTests(
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         self.assertEqual(
             debusine_mock.asset_permission_check.call_count, len(keys)
@@ -768,7 +771,7 @@ class SignRepositoryIndexIntegrationTests(
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         self.assertEqual(
             debusine_mock.asset_permission_check.call_count, len(keys)
@@ -878,7 +881,7 @@ class SignRepositoryIndexIntegrationTests(
             "debusine.signing.tasks.sign_repository_index.sign",
             side_effect=Exception("Signing failed"),
         ):
-            self.assertFalse(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.FAILURE)
 
         # Only a debug logs artifact was uploaded, not any signing output
         debusine_mock.upload_artifact.assert_called_once_with(

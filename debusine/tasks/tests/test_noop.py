@@ -12,6 +12,7 @@
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import Noop, TaskConfigError
 
 
@@ -19,8 +20,8 @@ class NoopTests(TestCase):
     """Test the Noop class."""
 
     def test_execute_true(self) -> None:
-        """Assert execute() return True (result is True)."""
-        noop = Noop({"result": True})
+        """Assert execute() return SUCCESS (result is SUCCESS)."""
+        noop = Noop({"result": WorkRequestResults.SUCCESS})
         noop._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )
@@ -28,11 +29,11 @@ class NoopTests(TestCase):
         with mock.patch.object(
             noop, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertTrue(noop.execute())
+            self.assertEqual(noop.execute(), WorkRequestResults.SUCCESS)
 
     def test_execute_false(self) -> None:
-        """Assert execute() return False (result is False)."""
-        noop = Noop({"result": False})
+        """Assert execute() return FAILURE (result is FAILURE)."""
+        noop = Noop({"result": WorkRequestResults.FAILURE})
         noop._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )
@@ -40,10 +41,10 @@ class NoopTests(TestCase):
         with mock.patch.object(
             noop, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertFalse(noop.execute())
+            self.assertEqual(noop.execute(), WorkRequestResults.FAILURE)
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
         error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
-            Noop({"result": "True", "input": {}})
+            Noop({"input": {}})

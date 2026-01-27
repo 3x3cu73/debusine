@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
     EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import LookupResultType, LookupSingleResponse
@@ -625,9 +626,13 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
         execute_directory = self.create_temporary_directory()
-        self.assertTrue(self.task.run(execute_directory))
+        self.assertEqual(
+            self.task.run(execute_directory), WorkRequestResults.SUCCESS
+        )
         assert self.task._upload_artifact is not None
-        self.task.upload_artifacts(execute_directory, execution_success=True)
+        self.task.upload_artifacts(
+            execute_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         self.assertEqual(
             self.task._upload_artifact.data,
@@ -729,7 +734,9 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         self.task.work_request_id = work_request_id
 
         execute_directory = self.create_temporary_directory()
-        self.task.upload_artifacts(execute_directory, execution_success=True)
+        self.task.upload_artifacts(
+            execute_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         # Assert that the artifacts were uploaded and relations created
         debusine_mock.upload_artifact.assert_called_once_with(

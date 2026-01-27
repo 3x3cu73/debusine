@@ -16,7 +16,10 @@ See docs/reference/devel-blueprints/experiment-workspaces.rst
 import datetime as dt
 from typing import override
 
-from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
+from debusine.artifacts.models import (
+    SINGLETON_COLLECTION_CATEGORIES,
+    WorkRequestResults,
+)
 from debusine.db.context import context
 from debusine.db.models import Collection, Group, WorkflowTemplate, Workspace
 from debusine.server.tasks import BaseServerTask
@@ -43,7 +46,7 @@ class CreateChildWorkspace(
         return f"{self.data.prefix}-{self.data.suffix}"
 
     @override
-    def _execute(self) -> bool:
+    def _execute(self) -> WorkRequestResults:
         """Execute the task."""
         assert self.work_request is not None
         child_workspace_name = self.get_child_workspace_name()
@@ -118,7 +121,7 @@ class CreateChildWorkspace(
             workflow_template.workspace = workspace
             workflow_template.save()
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def get_label(self) -> str:

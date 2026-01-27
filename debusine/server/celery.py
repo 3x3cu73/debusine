@@ -44,7 +44,7 @@ class ServerTaskRunError(Exception):
         self.code = code
 
 
-def _run_server_task_or_error(work_request: WorkRequest) -> bool:
+def _run_server_task_or_error(work_request: WorkRequest) -> WorkRequest.Results:
     """Run a server task, raising :py:class:`ServerTaskRunError` on errors."""
     if work_request.task_type != TaskTypes.SERVER:
         raise ServerTaskRunError(
@@ -75,7 +75,7 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
         if task.aborted:
             logger.info("Task: %s has been aborted", task_name)
             # No need to update DB state
-            return False
+            return WorkRequest.Results.FAILURE
         else:
             # Lock the whole workflow and mark the work request as
             # completed.
@@ -83,11 +83,7 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
                 WorkRequest.objects.filter(
                     id=work_request.id
                 ).lock_workflows_for_update()
-                work_request.mark_completed(
-                    WorkRequest.Results.SUCCESS
-                    if result
-                    else WorkRequest.Results.FAILURE
-                )
+                work_request.mark_completed(result)
                 return result
 
 
@@ -97,7 +93,7 @@ def _run_server_task_or_error(work_request: WorkRequest) -> bool:
 # Unlike some other Celery tasks, this must _not_ be decorated with
 # @transaction.atomic, because it needs to do finer-grained transaction
 # control.
-def run_server_task(work_request_id: int) -> bool:
+def run_server_task(work_request_id: int) -> WorkRequest.Results:
     """
     Run a :py:class:`BaseServerTask` via Celery.
 
@@ -105,7 +101,7 @@ def run_server_task(work_request_id: int) -> bool:
     :raises WorkRequest.DoesNotExist: if ``work_request_id`` does not exist.
     :raises WorkRequestNotPending: if the given work request's status is not
       "pending".
-    :return: True if the server task succeeded; False if it failed or raised
+    :return: SUCCESS if the server task succeeded; ERROR if it failed or raised
       an exception.
     """
     try:
@@ -158,7 +154,7 @@ def run_server_task(work_request_id: int) -> bool:
                     errors=[OutputDataError(message=exc.message, code=exc.code)]
                 ),
             )
-            return False
+            return WorkRequest.Results.ERROR
 
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
