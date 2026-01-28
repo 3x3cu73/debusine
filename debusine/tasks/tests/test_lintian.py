@@ -940,7 +940,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             TaskConfigError,
             "^environment: unexpected artifact category: "
             "'debian:source-package'. Valid categories: "
-            r"\['debian:system-tarball'\]$",
+            r"\['debian:system-image', 'debian:system-tarball'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)
 
