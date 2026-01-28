@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """debusine signon URLs Configuration."""
+
 from django.urls import path
 
 from debusine.server.signon.views import (

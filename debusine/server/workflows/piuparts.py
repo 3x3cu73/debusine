@@ -9,7 +9,7 @@
 
 """Piuparts workflow."""
 
-from typing import Any
+from typing import Any, override
 
 from django.utils import timezone
 
@@ -21,10 +21,11 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
-from debusine.server.collections.lookup import lookup_multiple
+from debusine.server.collections.lookup import artifact_ids, lookup_multiple
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     PiupartsWorkflowData,
+    PiupartsWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.regression_tracking import (
@@ -33,7 +34,9 @@ from debusine.server.workflows.regression_tracking import (
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
-    BaseDynamicTaskData,
+    InputArtifact,
+    InputArtifactMultiple,
+    InputArtifactSingle,
     OutputData,
     PiupartsData,
     PiupartsDataInput,
@@ -43,7 +46,9 @@ from debusine.tasks.server import TaskDatabaseInterface
 
 
 class PiupartsWorkflow(
-    RegressionTrackingWorkflow[PiupartsWorkflowData, BaseDynamicTaskData]
+    RegressionTrackingWorkflow[
+        PiupartsWorkflowData, PiupartsWorkflowDynamicData
+    ]
 ):
     """
     Checks binary packages for all architectures of a target distribution.
@@ -56,6 +61,7 @@ class PiupartsWorkflow(
     # Workflow name (used by create-workflow-template)
     TASK_NAME = "piuparts"
 
+    @override
     def post_init(self) -> None:
         """Initialize."""
         if self.data.backend == BackendType.AUTO:
@@ -210,6 +216,7 @@ class PiupartsWorkflow(
             regression_analysis.add_dependency(wr)
             self.orchestrate_child(regression_analysis)
 
+    @override
     def populate(self) -> None:
         """Create a Piuparts task for each concrete architecture."""
         # piuparts will be run on the intersection of the provided
@@ -307,15 +314,19 @@ class PiupartsWorkflow(
         self.work_request.save()
         return True
 
+    @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
-    ) -> BaseDynamicTaskData:
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
+    ) -> PiupartsWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
         :subject: source package names of ``binary_artifacts`` separated
           by spaces
         :parameter_summary: "subject" in ``vendor``:``codename``
+        :source_artifact_id: id of the ``source_artifact``
+        :binary_artifacts_ids: ids of the ``binary_artifacts``
         """
         binaries = lookup_multiple(
             self.data.binary_artifacts,
@@ -335,8 +346,34 @@ class PiupartsWorkflow(
             )
         )
 
-        return BaseDynamicTaskData(
+        return PiupartsWorkflowDynamicData(
             subject=source_package_names,
             parameter_summary=f"{source_package_names} in "
             f"{self.data.vendor}:{self.data.codename}",
+            source_artifact_id=workflow_utils.source_package(self).id,
+            binary_artifacts_ids=artifact_ids(binaries),
         )
+
+    @override
+    def get_input_artifacts(self) -> list[InputArtifact]:
+        """Return the list of input artifacts."""
+        return [
+            InputArtifactSingle(
+                lookup=self.data.source_artifact,
+                label="source_artifact",
+                artifact_id=(
+                    self.dynamic_data.source_artifact_id
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+            InputArtifactMultiple(
+                lookup=self.data.binary_artifacts,
+                label="binary_artifacts",
+                artifact_ids=(
+                    self.dynamic_data.binary_artifacts_ids
+                    if self.dynamic_data is not None
+                    else None
+                ),
+            ),
+        ]

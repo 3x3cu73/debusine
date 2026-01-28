@@ -32,7 +32,7 @@ from debusine.web.views.base import BaseUIView, DetailViewBase
 class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
     """Confirm a waiting client."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/enroll-confirm.html"
     title = "Confirm 'debusine setup'"
     model = ClientEnroll
@@ -50,7 +50,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
         ctx = super().get_context_data(**kwargs)
         payload: EnrollPayload | None
         try:
-            payload = EnrollPayload.parse_obj(self.object.payload)
+            payload = EnrollPayload.model_validate(self.object.payload)
         except ValueError:
             payload = None
         ctx["payload"] = payload
@@ -78,7 +78,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
             raise PermissionDenied()
         self.object = self.get_object()
         try:
-            payload = EnrollPayload.parse_obj(self.object.payload)
+            payload = EnrollPayload.model_validate(self.object.payload)
         except ValueError:
             return HttpResponseServerError("Invalid payload in database")
         channel_layer = get_channel_layer()
@@ -103,7 +103,9 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
             token = None
 
         confirmation = EnrollConfirmPayload(outcome=outcome, token=token)
-        async_to_sync(channel_layer.send)(channel_name, confirmation.dict())
+        async_to_sync(channel_layer.send)(
+            channel_name, confirmation.model_dump()
+        )
 
         return redirect(
             reverse(

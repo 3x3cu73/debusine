@@ -11,13 +11,9 @@
 
 import random
 
+import pydantic
 from django.test import TestCase
 from nacl.public import PrivateKey
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 from debusine.signing.models import (
     AvailableKeyFileSystem,

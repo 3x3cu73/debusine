@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command create_notification_channel."""
+
 import io
 from typing import ClassVar
 

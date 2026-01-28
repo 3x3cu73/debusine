@@ -12,31 +12,19 @@
 import datetime as dt
 from collections.abc import Callable
 from copy import copy
-from typing import (
-    Any,
-    Generic,
-    NamedTuple,
-    Never,
-    TYPE_CHECKING,
-    TypeAlias,
-    TypeVar,
-)
+from typing import Any, NamedTuple, Never, TYPE_CHECKING, TypeAlias
 
+import pydantic
 from django.conf import settings
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    CollectionCategory,
     DebusineTaskConfiguration,
 )
 from debusine.assets import AssetCategory, asset_data_model
@@ -44,7 +32,6 @@ from debusine.client.models import (
     Link,
     LookupChildType,
     WorkspaceInheritanceChainElement,
-    model_to_json_serializable_dict,
 )
 from debusine.db.context import context
 from debusine.db.models import (
@@ -59,6 +46,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.collections import validate_collection_name
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.exceptions import (
     DebusineAPIException,
@@ -101,11 +89,8 @@ else:
 
     FieldBase = _FieldBase
 
-T = TypeVar("T")
-PydanticModel = TypeVar("PydanticModel", bound=pydantic.BaseModel)
 
-
-class DebusineSerializerMixin(SerializerMixinBase[T], Generic[T]):
+class DebusineSerializerMixin[T](SerializerMixinBase[T]):
     """Adjust a serializer with debusine-specific behaviour."""
 
     validation_error_title: str
@@ -152,10 +137,10 @@ class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
             self.fail("required")
 
 
-class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
+class LinksSerializerMixin[T](SerializerMixinBase[T]):
     """Add a links record to a serializer."""
 
-    def get_links(self, instance: T) -> dict[str, Link]:  # noqa: U100
+    def get_links(self, instance: T) -> dict[str, Link]:  # noqa: ARG002, U100
         """Return links for this object."""
         return {}
 
@@ -166,7 +151,7 @@ class LinksSerializerMixin(SerializerMixinBase[T], Generic[T]):
             if link.can_be_str():
                 links[name] = link.href
             else:
-                links[name] = link.dict(exclude_unset=True)
+                links[name] = link.model_dump(exclude_unset=True)
         res = super().to_representation(instance)
         res["links"] = links
         return res
@@ -245,7 +230,7 @@ class WorkRequestSerializer(
     def validate_event_reactions(self, value: Any) -> Any:
         """Validate event reactions."""
         try:
-            EventReactions.parse_obj(value)
+            EventReactions.model_validate(value)
         except pydantic.ValidationError as e:
             raise serializers.ValidationError(f"Invalid event_reactions: {e}")
         return value
@@ -366,8 +351,8 @@ class WorkRequestExternalDebsignSerializer(
             data["dynamic_task_data"] = (
                 None
                 if dynamic_task_data is None
-                else model_to_json_serializable_dict(
-                    dynamic_task_data, exclude_unset=True
+                else dynamic_task_data.model_dump(
+                    mode="json", exclude_unset=True
                 )
             )
         except Exception as exc:
@@ -431,7 +416,7 @@ class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
     def validate_output_data(self, value: Any) -> Any:
         """Validate output_data."""
         try:
-            OutputData.parse_obj(value)
+            OutputData.model_validate(value)
         except pydantic.ValidationError as e:
             raise serializers.ValidationError(f"Invalid output_data: {e}")
         return value
@@ -576,7 +561,7 @@ class ArtifactSerializerResponse(
 
         return files
 
-    def _download_tar_gz_url(self, obj: Artifact) -> str:  # noqa: U100
+    def _download_tar_gz_url(self, obj: Artifact) -> str:  # noqa: ARG002, U100
         """Based on self._base_download_url return URL to download .tar.gz."""
         return self._base_download_url + "?archive=tar.gz"
 
@@ -828,8 +813,8 @@ class CreateWorkflowRequestSerializer(
         ]
 
 
-class PydanticSerializerMixin(
-    SerializerMixinBase[PydanticModel], Generic[PydanticModel]
+class PydanticSerializerMixin[PydanticModel: pydantic.BaseModel](
+    SerializerMixinBase[PydanticModel]
 ):
     """Serialize pydantic models."""
 
@@ -837,7 +822,7 @@ class PydanticSerializerMixin(
 
     def to_representation(self, instance: PydanticModel) -> dict[str, Any]:
         """Delegate representation to pydantic."""
-        return instance.dict()
+        return instance.model_dump()
 
     def to_internal_value(self, data: Any) -> PydanticModel:
         """Delegate validation to pydantic."""
@@ -910,12 +895,11 @@ class WorkspaceChainItemField(
 
     def to_representation(self, value: Workspace) -> dict[str, Any]:
         """Trivially serialize workspaces with IDs."""
-        res = WorkspaceInheritanceChainElement(
+        return WorkspaceInheritanceChainElement(
             id=value.id,
             scope=value.scope.name,
             workspace=value.name,
-        )
-        return model_to_json_serializable_dict(res)
+        ).model_dump(mode="json")
 
     def _workspace_from_id(
         self, el: WorkspaceInheritanceChainElement
@@ -1010,7 +994,9 @@ class CollectionSerializer(
 
     validation_error_title = "Cannot deserialize collection"
 
-    category = serializers.CharField(required=False)
+    category = serializers.ChoiceField(
+        choices=list(CollectionCategory), required=False
+    )
     name = serializers.CharField(required=False)
     full_history_retention_period = DurationInDays(
         allow_null=True, required=False
@@ -1058,6 +1044,11 @@ class CollectionSerializer(
             }
             for x in instance.get_item_stats()
         ]
+
+    def validate_name(self, value: str) -> str:
+        """Ensure that name is valid."""
+        validate_collection_name(value)
+        return value
 
     class Meta:
         model = Collection

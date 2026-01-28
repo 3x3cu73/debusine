@@ -87,6 +87,36 @@ class CliTests(BaseCliTests):
             str(ConfigHandler.DEFAULT_CONFIG_FILE_PATH).replace(' ', ''), output
         )
 
+    def test_client_version(self) -> None:
+        stdout = io.StringIO()
+        cli = self.create_cli(["--version"], create_config=False)
+
+        with (
+            contextlib.redirect_stdout(stdout),
+            self.assertRaisesSystemExit(0),
+            mock.patch(
+                "debusine.client.cli.debusine_version", return_value="0.1.0"
+            ),
+        ):
+            cli.execute()
+
+        self.assertEqual("debusine 0.1.0\n", stdout.getvalue())
+
+    def test_client_version_uninstalled(self) -> None:
+        stdout = io.StringIO()
+        cli = self.create_cli(["--version"], create_config=False)
+
+        with (
+            contextlib.redirect_stdout(stdout),
+            self.assertRaisesSystemExit(0),
+            mock.patch(
+                "debusine.client.cli.debusine_version", return_value=None
+            ),
+        ):
+            cli.execute()
+
+        self.assertEqual("debusine uninstalled-version\n", stdout.getvalue())
+
     def test_exit_raise_system_exit_0(self) -> None:
         """Cli._exit raise SystemExit(0)."""
         with self.assertRaisesSystemExit(0):

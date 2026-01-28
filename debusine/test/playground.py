@@ -51,7 +51,7 @@ class Playground(playground.Playground, contextlib.ExitStack):
             mem_config = MemoryFileBackendConfiguration(
                 name=self.file_store.name
             )
-            self.file_store.configuration = mem_config.dict()
+            self.file_store.configuration = mem_config.model_dump()
             self.file_store.save()
         else:
             self.stores_path = Path(
@@ -64,7 +64,7 @@ class Playground(playground.Playground, contextlib.ExitStack):
                 base_directory=self.current_store_path.as_posix()
             )
             self.file_store.backend = FileStore.BackendChoices.LOCAL
-            self.file_store.configuration = local_config.dict()
+            self.file_store.configuration = local_config.model_dump()
             self.file_store.save()
         return self
 
@@ -117,7 +117,10 @@ class Playground(playground.Playground, contextlib.ExitStack):
                 self.initial_storages, memo
             )
 
-    def _deepcopy_files(self, memo: dict[int, Any]) -> None:  # noqa: U100
+    def _deepcopy_files(
+        self,
+        memo: dict[int, Any],  # noqa: ARG002, U100
+    ) -> None:
         """Preserve the storage of LocalFileBackend."""
         if not self.saved_store_path.exists():
             self.current_store_path.rename(self.saved_store_path)

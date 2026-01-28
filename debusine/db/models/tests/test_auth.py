@@ -38,9 +38,11 @@ from debusine.db.models import (
 from debusine.db.models.auth import (
     ClientEnroll,
     GroupAuditLog,
+    GroupAuditLogEntryTypes,
     GroupMembership,
     GroupRoleBase,
     GroupRoles,
+    group_audit_log_entry_adapter,
     system_user,
 )
 from debusine.db.models.tests.utils import RolesTestCase
@@ -307,13 +309,13 @@ class UserTests(TestCase):
             "can_manage",
             self.scenario.user,
             allowed=self.scenario.user,
-            denied=self.user,
+            denied=[self.system_user, self.user],
         )
         self.assertPermission(
             "can_manage",
             self.user,
             allowed=self.user,
-            denied=self.scenario.user,
+            denied=[self.system_user, self.scenario.user],
         )
 
     def test_ui(self) -> None:
@@ -392,7 +394,7 @@ class GroupRolesTests(RolesTestCase[GroupRoles]):
 class GroupManagerTests(TestCase):
     """Test for GroupManager class."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
     scope1: ClassVar[Scope]
     scope2: ClassVar[Scope]
     group1: ClassVar[Group]
@@ -430,9 +432,10 @@ class GroupManagerTests(TestCase):
         self.scenario.set_current()
         user = self.playground.get_default_user()
         group = Group.objects.create_ephemeral(
-            scope=self.scope1, name="test", owner=user
+            self.scenario.workspace, name="test", owner=user
         )
-        self.assertEqual(group.scope, self.scope1)
+        self.assertEqual(group.scope, self.scenario.scope)
+        self.assertEqual(group.workspace, self.scenario.workspace)
         self.assertEqual(group.name, "test")
         self.assertQuerySetEqual(group.users.all(), [user])
 
@@ -447,7 +450,7 @@ class GroupManagerTests(TestCase):
         self.assertEqual(audit_log.actor, self.scenario.user)
         changes_add = auth.GroupAuditLogCreated.create(group)
         changes_add.actor = self.scenario.user.username
-        self.assertEqual(audit_log.changes, changes_add.dict())
+        self.assertEqual(audit_log.changes, changes_add.model_dump())
         # Admin added audit log
         audit_log = audit_logs[1]
         self.assertEqual(audit_log.group, group)
@@ -457,7 +460,7 @@ class GroupManagerTests(TestCase):
             role=Group.Roles.ADMIN,
             actor=self.scenario.user.username,
         )
-        self.assertEqual(audit_log.changes, changes_memb.dict())
+        self.assertEqual(audit_log.changes, changes_memb.model_dump())
 
     def test_unused_ephemeral_unused(self) -> None:
         """Test unused_ephemeral."""
@@ -535,6 +538,7 @@ class GroupTests(TestCase):
     group: ClassVar[Group]
     other_scope: ClassVar[Scope]
     other_group: ClassVar[Group]
+    workspace_group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -544,6 +548,9 @@ class GroupTests(TestCase):
         cls.other_scope = cls.playground.get_or_create_scope(name="other")
         cls.other_group = cls.playground.create_group(
             "other", scope=cls.other_scope
+        )
+        cls.workspace_group = cls.playground.create_group(
+            "group", workspace=cls.scenario.workspace
         )
 
     def assertRole(
@@ -611,19 +618,40 @@ class GroupTests(TestCase):
             self.assertRole(self.group, self.scenario.user, None)
 
     def test_str(self) -> None:
-        """Test stringification."""
         self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
+
+    def test_str_workspaced(self) -> None:
+        self.group.workspace = self.playground.create_workspace(name="other")
+        self.assertEqual(
+            str(self.group), f"{self.scenario.scope.name}/other/group"
+        )
+
+    def test_name_without_scope(self) -> None:
+        self.assertEqual(self.group.name_without_scope, "group")
+
+    def test_name_without_scope_workspaced(self) -> None:
+        self.group.workspace = self.playground.create_workspace(name="other")
+        self.assertEqual(self.group.name_without_scope, "other/group")
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
-        self.assertEqual(
-            self.group.get_absolute_url(),
-            "/debusine/-/groups/group/",
-        )
-        self.assertEqual(
-            self.other_group.get_absolute_url(),
-            "/other/-/groups/other/",
-        )
+        for group, expected in (
+            (self.group, "/debusine/-/groups/group/"),
+            (self.other_group, "/other/-/groups/other/"),
+            (self.workspace_group, "/debusine/System/groups/group/"),
+        ):
+            with self.subTest(group=repr(group)):
+                self.assertEqual(group.get_absolute_url(), expected)
+
+    def test_get_absolute_url_audit_log(self) -> None:
+        """Test the get_absolute_url_audit_log method."""
+        for group, expected in (
+            (self.group, "/debusine/-/groups/group/audit-log/"),
+            (self.other_group, "/other/-/groups/other/audit-log/"),
+            (self.workspace_group, "/debusine/System/groups/group/audit-log/"),
+        ):
+            with self.subTest(group=repr(group)):
+                self.assertEqual(group.get_absolute_url_audit_log(), expected)
 
     def test_ui(self) -> None:
         from debusine.web.views.ui.auth import GroupUI
@@ -636,8 +664,8 @@ class GroupTests(TestCase):
         """Test default values."""
         self.assertFalse(self.group.ephemeral)
 
-    def test_unique(self) -> None:
-        """Test scoped uniqueness."""
+    @mock.patch("debusine.db.models.Group.add_audit_log")
+    def test_unique(self, _: mock.MagicMock) -> None:
         scope2 = self.playground.get_or_create_scope("scope2")
         group2 = self.playground.create_group(self.group.name, scope=scope2)
         self.assertNotEqual(self.group.pk, group2.pk)
@@ -645,10 +673,33 @@ class GroupTests(TestCase):
         with self.assertRaisesRegex(
             IntegrityError,
             # Only match constraint name to support non-english locales
-            # r"duplicate key value violates unique constraint"
-            r"db_group_unique_name_scope",
+            r"db_group_unique_name_scope_workspace",
         ):
             Group.objects.create(name=self.group.name, scope=self.group.scope)
+
+    @mock.patch("debusine.db.models.Group.add_audit_log")
+    def test_unique_with_workspace(self, _: mock.MagicMock) -> None:
+        other_scope = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(name="other")
+        group2 = self.playground.create_group(
+            self.group.name, workspace=workspace
+        )
+        self.assertNotEqual(self.group.pk, group2.pk)
+        group3 = self.playground.create_group(
+            self.group.name, scope=other_scope, workspace=workspace
+        )
+        self.assertNotEqual(group3.pk, group2.pk)
+
+        with self.assertRaisesRegex(
+            IntegrityError,
+            # Only match constraint name to support non-english locales
+            r"db_group_unique_name_scope_workspace",
+        ):
+            Group.objects.create(
+                name=self.group.name,
+                scope=self.group.scope,
+                workspace=self.group.workspace,
+            )
 
     def test_assign_user(self) -> None:
         """Test assigning users to groups."""
@@ -692,13 +743,16 @@ class GroupTests(TestCase):
                 # TODO: we can remove the type ignores once we find a way to
                 # generically type the role assignment models
                 self.assertEqual(
-                    assigned.resource, resource  # type: ignore[attr-defined]
+                    assigned.resource,  # type: ignore[attr-defined]
+                    resource,
                 )
                 self.assertEqual(
-                    assigned.group, self.group  # type: ignore[attr-defined]
+                    assigned.group,  # type: ignore[attr-defined]
+                    self.group,
                 )
                 self.assertEqual(
-                    assigned.role, role  # type: ignore[attr-defined]
+                    assigned.role,  # type: ignore[attr-defined]
+                    role,
                 )
 
     def test_assign_role_not_a_resource(self) -> None:
@@ -888,12 +942,12 @@ class GroupTests(TestCase):
         changes = auth.GroupAuditLogMemberAdded(
             user=self.scenario.user.username, role=Group.Roles.ADMIN
         )
-        entry = self.group.add_audit_log(changes.copy())
+        entry = self.group.add_audit_log(changes.model_copy())
         assert entry is not None
         changes.actor = self.scenario.user.username
         self.assertEqual(entry.group, self.group)
         self.assertEqual(entry.actor, self.scenario.user)
-        self.assertEqual(entry.changes, changes.dict())
+        self.assertEqual(entry.changes, changes.model_dump())
         self.assertIsInstance(
             entry.changes_model, auth.GroupAuditLogMemberAdded
         )
@@ -904,7 +958,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display",
             users=AnonymousUser(),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
         )
 
     def test_can_display_workers(self) -> None:
@@ -916,7 +970,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display",
             users=[None],
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -936,7 +990,12 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display",
             users=[self.scenario.user, admin, member, other],
-            allowed=[self.group, owner_group, self.other_group],
+            allowed=[
+                self.group,
+                owner_group,
+                self.other_group,
+                self.workspace_group,
+            ],
         )
 
     def test_can_display_audit_log_anonymous(self) -> None:
@@ -944,7 +1003,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display_audit_log",
             users=AnonymousUser(),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
         )
 
     def test_can_display_audit_log_workers(self) -> None:
@@ -956,7 +1015,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display_audit_log",
             users=[None],
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -978,7 +1037,12 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_display_audit_log",
             users=[self.scenario.user, admin, member, other],
-            allowed=[self.group, owner_group, self.other_group],
+            allowed=[
+                self.group,
+                owner_group,
+                self.other_group,
+                self.workspace_group,
+            ],
         )
 
     def test_can_manage_anonymous(self) -> None:
@@ -986,7 +1050,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=AnonymousUser(),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
         )
 
     def test_can_manage_workers(self) -> None:
@@ -998,7 +1062,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=[None],
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -1010,7 +1074,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=self.scenario.user,
-            allowed=[self.group, owner_group],
+            allowed=[self.group, owner_group, self.workspace_group],
             denied=[self.other_group],
         )
 
@@ -1020,7 +1084,7 @@ class GroupTests(TestCase):
         self.assertPermission(
             "can_manage",
             users=(None, AnonymousUser(), self.scenario.user),
-            denied=[self.group, self.other_group],
+            denied=[self.group, self.other_group, self.workspace_group],
             token=self.playground.create_worker_token(),
         )
 
@@ -1033,45 +1097,152 @@ class GroupTests(TestCase):
             "can_manage",
             users=self.scenario.user,
             allowed=self.group,
-            denied=self.other_group,
+            denied=[self.other_group, self.workspace_group],
         )
 
 
 class GroupMembershipTests(TestCase):
     """Test for py:class:`GroupMembership`."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
+
+    other_scope: ClassVar[Scope]
+
+    group: ClassVar[Group]
+    other_group: ClassVar[Group]
+    workspace_group: ClassVar[Group]
 
     membership: ClassVar[GroupMembership]
+    other_membership: ClassVar[GroupMembership]
+    workspace_membership: ClassVar[GroupMembership]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        group = cls.playground.create_group("group", users=[cls.scenario.user])
+        cls.other_scope = cls.playground.get_or_create_scope(name="other")
+
+        cls.group = cls.playground.create_group(
+            "group", users=[cls.scenario.user]
+        )
+        cls.other_group = cls.playground.create_group(
+            "group", scope=cls.other_scope, users=[cls.scenario.user]
+        )
+        cls.workspace_group = cls.playground.create_group(
+            "group", workspace=cls.scenario.workspace, users=[cls.scenario.user]
+        )
+
         cls.membership = GroupMembership.objects.get(
-            user=cls.scenario.user, group=group
+            user=cls.scenario.user, group=cls.group
+        )
+        cls.other_membership = GroupMembership.objects.get(
+            user=cls.scenario.user, group=cls.other_group
+        )
+        cls.workspace_membership = GroupMembership.objects.get(
+            user=cls.scenario.user, group=cls.workspace_group
         )
 
     def test_str(self) -> None:
-        """Test stringification."""
-        self.assertEqual(str(self.membership), "debusine/group:playground")
+        for membership, expected in (
+            (self.membership, "debusine/group:playground"),
+            (self.other_membership, "other/group:playground"),
+            (
+                self.workspace_membership,
+                "debusine/System/group:playground",
+            ),
+        ):
+            with self.subTest(group=repr(membership.group)):
+                self.assertEqual(str(membership), expected)
+
+    def test_get_absolute_url_update(self) -> None:
+        for membership, expected in (
+            (self.membership, "/debusine/-/groups/group/edit/playground/"),
+            (self.other_membership, "/other/-/groups/group/edit/playground/"),
+            (
+                self.workspace_membership,
+                "/debusine/System/groups/group/edit/playground/",
+            ),
+        ):
+            with self.subTest(group=repr(membership.group)):
+                self.assertEqual(membership.get_absolute_url_update(), expected)
+
+    def test_get_absolute_url_remove(self) -> None:
+        for membership, expected in (
+            (self.membership, "/debusine/-/groups/group/remove/playground/"),
+            (self.other_membership, "/other/-/groups/group/remove/playground/"),
+            (
+                self.workspace_membership,
+                "/debusine/System/groups/group/remove/playground/",
+            ),
+        ):
+            with self.subTest(group=repr(membership.group)):
+                self.assertEqual(membership.get_absolute_url_remove(), expected)
 
 
 class GroupAuditLogEntryTests(TestCase):
     """Test GroupAuditLogEntry models."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
+
+    def test_deserialize_created_pre_workspace(self) -> None:
+        obj = group_audit_log_entry_adapter.validate_python(
+            {
+                "type": GroupAuditLogEntryTypes.CREATED,
+                "name": "test",
+                "scope": "scope",
+                "ephemeral": False,
+            },
+        )
+        assert isinstance(obj, auth.GroupAuditLogCreated)
+        self.assertEqual(obj.type, GroupAuditLogEntryTypes.CREATED)
+        self.assertEqual(obj.name, "test")
+        self.assertEqual(obj.scope, "scope")
+        self.assertIsNone(obj.workspace)
+        self.assertFalse(obj.ephemeral, False)
+
+    def test_deserialize_updated_pre_workspace(self) -> None:
+        obj = group_audit_log_entry_adapter.validate_python(
+            {
+                "type": GroupAuditLogEntryTypes.UPDATED,
+                "name": ("test", "test1"),
+                "scope": None,
+                "ephemeral": (False, True),
+            },
+        )
+        assert isinstance(obj, auth.GroupAuditLogUpdated)
+        self.assertEqual(obj.type, GroupAuditLogEntryTypes.UPDATED)
+        self.assertEqual(obj.name, ("test", "test1"))
+        self.assertIsNone(obj.scope)
+        self.assertIsNone(obj.workspace)
+        self.assertEqual(obj.ephemeral, (False, True))
 
     def test_created_create(self) -> None:
-        """Test GroupAuditLogCreated.create."""
         group = Group(name="test", scope=self.scenario.scope, ephemeral=True)
         entry = auth.GroupAuditLogCreated.create(group)
         self.assertEqual(
             entry,
             auth.GroupAuditLogCreated(
                 name="test",
-                scope="debusine",
+                scope=self.scenario.scope.name,
+                workspace=None,
+                ephemeral=True,
+            ),
+        )
+
+    def test_created_create_workspace_scoped(self) -> None:
+        group = Group(
+            name="test",
+            scope=self.scenario.scope,
+            workspace=self.scenario.workspace,
+            ephemeral=True,
+        )
+        entry = auth.GroupAuditLogCreated.create(group)
+        self.assertEqual(
+            entry,
+            auth.GroupAuditLogCreated(
+                name="test",
+                scope=self.scenario.scope.name,
+                workspace=self.scenario.workspace.name,
                 ephemeral=True,
             ),
         )
@@ -1087,6 +1258,16 @@ class GroupAuditLogEntryTests(TestCase):
                 Group(name="test", scope=self.scenario.scope, ephemeral=False),
                 "actor created group test in scope debusine",
             ),
+            (
+                Group(
+                    name="test",
+                    scope=self.scenario.scope,
+                    workspace=self.scenario.workspace,
+                    ephemeral=False,
+                ),
+                f"actor created group {self.scenario.workspace.name}/test"
+                " in scope debusine",
+            ),
         ):
             with self.subTest(group=repr(group)):
                 entry = auth.GroupAuditLogCreated.create(group)
@@ -1097,7 +1278,6 @@ class GroupAuditLogEntryTests(TestCase):
                 )
 
     def test_updated_create_diff(self) -> None:
-        """Test GroupAuditLogUpdated.create_diff."""
         scope1 = self.playground.get_or_create_scope("scope1")
         group1 = Group(name="test", scope=self.scenario.scope, ephemeral=False)
         group2 = Group(name="test1", scope=scope1, ephemeral=True)
@@ -1106,8 +1286,27 @@ class GroupAuditLogEntryTests(TestCase):
             entry,
             auth.GroupAuditLogUpdated(
                 name=("test", "test1"),
-                scope=("debusine", "scope1"),
+                scope=(self.scenario.scope.name, "scope1"),
                 ephemeral=(False, True),
+            ),
+        )
+
+    def test_updated_create_diff_workspace(self) -> None:
+        group1 = Group(name="test", scope=self.scenario.scope, ephemeral=False)
+        group2 = Group(
+            name="test",
+            scope=self.scenario.scope,
+            workspace=self.scenario.workspace,
+            ephemeral=False,
+        )
+        entry = auth.GroupAuditLogUpdated.create_diff(group1, group2)
+        self.assertEqual(
+            entry,
+            auth.GroupAuditLogUpdated(
+                name=None,
+                scope=None,
+                workspace=(None, self.scenario.workspace.name),
+                ephemeral=None,
             ),
         )
 
@@ -1129,6 +1328,15 @@ class GroupAuditLogEntryTests(TestCase):
             (
                 Group(name="test", scope=self.scenario.scope, ephemeral=True),
                 "actor updated ephemeral: False→True",
+            ),
+            (
+                Group(
+                    name="test",
+                    scope=self.scenario.scope,
+                    workspace=self.scenario.workspace,
+                ),
+                "actor updated workspace:"
+                f" None→{self.scenario.workspace.name!r}",
             ),
             (
                 group,

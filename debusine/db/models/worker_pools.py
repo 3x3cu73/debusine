@@ -13,6 +13,7 @@ import logging
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+import pydantic
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import JSONField, QuerySet
@@ -29,11 +30,6 @@ from debusine.server.worker_pools import (
     provider_interface,
     worker_pool_specifications_model,
 )
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -82,20 +78,20 @@ class WorkerPool(models.Model):
         """Return the id and name of the WorkerPool."""
         return f"Id: {self.id} Name: {self.name}"
 
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to view this WorkerPool."""
+        return reverse("worker-pools:detail", kwargs={"name": self.name})
+
     def ui(self, request: "HttpRequest") -> "WorkerPoolUI":
         """Return a UI helper for this instance."""
         from debusine.web.views.ui.worker_pools import WorkerPoolUI
 
         return WorkerPoolUI.get(request, self)
 
-    def get_absolute_url(self) -> str:
-        """Return an absolute URL to view this WorkerPool."""
-        return reverse("worker-pools:detail", kwargs={"name": self.name})
-
     @property
     def limits_model(self) -> WorkerPoolLimits:
         """Return the pydantic model for limits."""
-        return WorkerPoolLimits.parse_obj(self.limits)
+        return WorkerPoolLimits.model_validate(self.limits)
 
     @property
     def specifications_model(self) -> WorkerPoolSpecifications:
@@ -237,17 +233,17 @@ class ScopeWorkerPool(models.Model):
     priority = models.IntegerField(default=0)
     limits = JSONField(default=dict, blank=True)
 
-    @property
-    def limits_model(self) -> ScopeWorkerPoolLimits:
-        """Return the pydantic model for limits."""
-        return ScopeWorkerPoolLimits.parse_obj(self.limits)
-
     def __str__(self) -> str:
         """Return the id and name of the ScopeWorkerPool."""
         return (
             f"Id: {self.id} WorkerPool: {self.worker_pool.name} "
             f"Scope: {self.scope.name}"
         )
+
+    @property
+    def limits_model(self) -> ScopeWorkerPoolLimits:
+        """Return the pydantic model for limits."""
+        return ScopeWorkerPoolLimits.model_validate(self.limits)
 
 
 class WorkerPoolTaskExecutionStatistics(models.Model):

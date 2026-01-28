@@ -10,7 +10,7 @@
 """Package publishing workflow."""
 
 import logging
-from typing import Any
+from typing import Any, override
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -157,8 +157,8 @@ class PackagePublishWorkflow(
 
         copies.append(
             CopyCollectionItemsCopies(
-                source_items=LookupMultiple.parse_obj(
-                    [f"{source_artifact.id}@artifacts"]
+                source_items=LookupMultiple(
+                    (f"{source_artifact.id}@artifacts",)
                 ),
                 # Identify the target collection by ID to avoid strange
                 # behaviour if the lookup result changes between now and
@@ -232,8 +232,8 @@ class PackagePublishWorkflow(
 
         copies.append(
             CopyCollectionItemsCopies(
-                source_items=LookupMultiple.parse_obj(
-                    [f"{binary_artifact.id}@artifacts"]
+                source_items=LookupMultiple(
+                    (f"{binary_artifact.id}@artifacts",)
                 ),
                 # Identify the target collection by ID to avoid strange
                 # behaviour if the lookup result changes between now and
@@ -254,7 +254,7 @@ class PackagePublishWorkflow(
         target_workspace: Workspace,
     ) -> None:
         """Add copy items for build logs."""
-        if self.data.binary_artifacts.__root__:
+        if self.data.binary_artifacts:
             try:
                 source_build_logs_collection = self.lookup_singleton_collection(
                     CollectionCategory.PACKAGE_BUILD_LOGS
@@ -275,7 +275,7 @@ class PackagePublishWorkflow(
             ):
                 copies.append(
                     CopyCollectionItemsCopies(
-                        source_items=LookupMultiple.parse_obj(
+                        source_items=LookupMultiple.model_validate(
                             {
                                 "collection": source_build_logs_collection.id,
                                 "lookup__same_work_request": (
@@ -295,7 +295,7 @@ class PackagePublishWorkflow(
         target_workspace: Workspace,
     ) -> None:
         """Add copy items for task history."""
-        if self.data.binary_artifacts.__root__:
+        if self.data.binary_artifacts:
             try:
                 source_task_history_collection = (
                     self.lookup_singleton_collection(
@@ -321,7 +321,7 @@ class PackagePublishWorkflow(
             ):
                 copies.append(
                     CopyCollectionItemsCopies(
-                        source_items=LookupMultiple.parse_obj(
+                        source_items=LookupMultiple.model_validate(
                             {
                                 "collection": source_task_history_collection.id,
                                 "lookup__same_workflow": (
@@ -335,6 +335,7 @@ class PackagePublishWorkflow(
                     )
                 )
 
+    @override
     def populate(self) -> None:
         """Create work requests."""
         assert self.dynamic_data is not None
@@ -406,12 +407,13 @@ class PackagePublishWorkflow(
         )
         WorkRequest.objects.create_workflow(
             template=template,
-            data=UpdateSuitesData(only_suites=[self.target_suite.name]).dict(
-                exclude_unset=True
-            ),
+            data=UpdateSuitesData(
+                only_suites=[self.target_suite.name]
+            ).model_dump(exclude_unset=True),
         ).mark_pending()
         return True
 
+    @override
     def build_dynamic_data(
         self,
         task_database: TaskDatabaseInterface,  # noqa: U100
@@ -468,6 +470,7 @@ class PackagePublishWorkflow(
             target_suite_id=target_suite_id,
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         artifacts: list[InputArtifact] = []

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command list_tokens."""
+
 import datetime as dt
 from typing import ClassVar
 
@@ -65,9 +66,7 @@ class ListTokensCommandTests(TabularOutputTests, TestCase):
         """list_tokens print the correct filtered owners."""
         self.playground.create_bare_token()
         with self.assertPrintsTable() as output:
-            stdout, stderr, _ = call_command(
-                'list_tokens', '--username', 'John'
-            )
+            call_command("list_tokens", "--username", "John")
         self.assertEqual(output.col(0), [self.token.hash])
 
     def test_list_tokens_sorted_by_created_at(self) -> None:

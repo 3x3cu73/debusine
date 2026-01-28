@@ -33,7 +33,7 @@ class PageNavigationWidget(Widget):
 class PageNavigation(PageNavigationWidget):
     """Render the page navigation bar."""
 
-    def render(self, context: BaseContext) -> str:  # noqa: U100
+    def render(self, context: BaseContext) -> str:  # noqa: ARG002, U100
         """Render the widget."""
         paginator = self.paginator
         page_obj = self.paginator.page_obj
@@ -83,7 +83,7 @@ class PageNavigation(PageNavigationWidget):
 class PageNavigationPreview(PageNavigationWidget):
     """Render the page navigation bar in preview mode."""
 
-    def render(self, context: BaseContext) -> str:  # noqa: U100
+    def render(self, context: BaseContext) -> str:  # noqa: ARG002, U100
         """Render the widget."""
         paginator = self.paginator
         if paginator.num_pages > 1:

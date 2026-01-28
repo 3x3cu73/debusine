@@ -12,9 +12,9 @@
 import contextlib
 import io
 import logging
-import os
 import signal
 from collections.abc import Callable, Generator
+from pathlib import Path
 from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock
@@ -86,7 +86,7 @@ class BaseCliTests(TestCase):
                 )
             config = self.create_config_file()
 
-            argv = ['--config', config] + argv
+            argv = ['--config', config.as_posix()] + argv
 
         return Cli(argv)
 
@@ -103,7 +103,7 @@ class BaseCliTests(TestCase):
         cli = self.create_cli(argv, create_config=create_config)
         return cli.get_command()
 
-    def create_config_file(self) -> str:
+    def create_config_file(self) -> Path:
         """Write a config file and returns the path."""
         config_directory = self.create_temp_config_directory(
             {
@@ -113,7 +113,7 @@ class BaseCliTests(TestCase):
             }
         )
 
-        return os.path.join(config_directory, 'config.ini')
+        return config_directory / 'config.ini'
 
     def capture_output(
         self,

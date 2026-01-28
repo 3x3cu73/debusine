@@ -8,11 +8,12 @@
 # contained in the LICENSE file.
 
 """SimpleSystemImageBuild Task, extending the SystemImageBuild ontology."""
+
 import os
 import shlex
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
@@ -26,6 +27,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
     _OUTPUT_SYSTEM_FILE = "system.img"
     _VAR_LIB_DPKG = "var_lib_dpkg"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -34,6 +36,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         """Initialize SimpleSystemImageBuild."""
         super().__init__(task_data, dynamic_task_data)
 
+    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -44,10 +47,12 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
 
         return metadata
 
+    @override
     def build_architecture(self) -> str:
         """Return architecture."""
         return self.data.bootstrap_options.architecture
 
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -61,6 +66,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
             "system:architectures", []
         )
 
+    @override
     def _cmdline(self) -> list[str]:
         """
         Return debefivm-create command line.
@@ -193,10 +199,12 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
 
         return cmd
 
+    @override
     def fetch_input(self, destination: Path) -> bool:  # noqa: U100
         """Do nothing: no artifacts need to be downloaded."""
         return True
 
+    @override
     def upload_artifacts(
         self, execute_dir: Path, *, execution_success: bool
     ) -> None:

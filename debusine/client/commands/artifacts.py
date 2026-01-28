@@ -18,6 +18,7 @@ from dateutil.parser import isoparse
 from requests.exceptions import RequestException
 
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.local_artifact import NewLocalFile
 from debusine.client.client_utils import (
     get_debian_package,
     prepare_changes_for_upload,
@@ -29,7 +30,7 @@ from debusine.client.commands.base import (
     OptionalInputDataCommand,
     WorkspaceCommand,
 )
-from debusine.client.models import RelationType, model_to_json_serializable_dict
+from debusine.client.models import RelationType
 
 
 class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
@@ -67,7 +68,6 @@ class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
         expire_at = self.args.expire_at
 
         artifact_cls = LocalArtifact.class_from_category(self.args.category)
-        local_artifact = artifact_cls(data=self.input_data or {})
 
         if self.args.upload_base_directory is not None:
             upload_base_dir = Path(self.args.upload_base_directory).absolute()
@@ -75,10 +75,16 @@ class Create(OptionalInputDataCommand, WorkspaceCommand, group="artifact"):
             upload_base_dir = None
 
         try:
-            for upload_path in self.args.upload:
-                local_artifact.add_local_file(
-                    Path(upload_path), artifact_base_dir=upload_base_dir
-                )
+            local_artifact = artifact_cls._create(
+                data=self.input_data or {},
+                files=[
+                    NewLocalFile(
+                        file=Path(upload_path),
+                        artifact_base_dir=upload_base_dir,
+                    )
+                    for upload_path in self.args.upload
+                ],
+            )
         except ValueError as exc:
             self._fail(f"Cannot create artifact: {exc}")
 
@@ -126,7 +132,7 @@ class Show(DebusineCommand, group="artifact"):
         """Run the command."""
         with self._api_call_or_fail():
             artifact = self.debusine.artifact_get(self.args.id)
-        self.print_yaml_output(model_to_json_serializable_dict(artifact))
+        self.print_yaml_output(artifact.model_dump(mode="json"))
 
 
 class LegacyShow(Show, name="show-artifact", deprecated="see `artifact show`"):
@@ -158,7 +164,7 @@ class ShowRelations(DebusineCommand, group="artifact", name="show-relations"):
             else:
                 models = self.debusine.relation_list(artifact_id=artifact_id)
 
-        relations = [model_to_json_serializable_dict(model) for model in models]
+        relations = [model.model_dump(mode="json") for model in models]
         self.print_yaml_output(relations)
 
 

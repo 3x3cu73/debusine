@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the SbuildWorkflow class."""
+
 from typing import Any
 
 from debusine.artifacts.models import (
@@ -239,7 +240,7 @@ class SbuildWorkflowTests(
         o.validate_input()
 
         # environment_variant
-        tarball, _ = self.playground.create_artifact(
+        self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(
                 codename="bookworm", variant="buildd"

@@ -14,6 +14,7 @@ Authentication middleware that authenticates using signon Providers.
 It adds a `request.signon` member that is a Signon object, providing an entry
 point for managing externally authenticated identities.
 """
+
 from collections.abc import Callable
 from typing import Protocol, cast, runtime_checkable
 

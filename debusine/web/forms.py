@@ -8,13 +8,16 @@
 # contained in the LICENSE file.
 
 """debusine Web forms."""
+
 import datetime as dt
 import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast, override
+from typing import Any, TYPE_CHECKING, cast, override
 
+import pydantic
+import yaml
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -40,14 +43,8 @@ from django.forms import (
 )
 from django.forms.fields import InvalidJSONInput, JSONString
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
-
-import yaml
-
 from debusine.artifacts import LocalArtifact
+from debusine.artifacts.local_artifact import NewLocalFile
 from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
@@ -94,11 +91,7 @@ else:
     ModelChoiceFieldBase = _ModelChoiceFieldBase
 
 
-_KT = TypeVar("_KT")
-_VT = TypeVar("_VT")
-
-
-class DictWithCallback(dict[_KT, _VT], Generic[_KT, _VT]):
+class DictWithCallback[KT, VT](dict[KT, VT]):
     r"""
     Dictionary that when setting a value it calls a method to process it.
 
@@ -115,13 +108,13 @@ class DictWithCallback(dict[_KT, _VT], Generic[_KT, _VT]):
     """
 
     def __init__(
-        self, callback: Callable[[_VT], None], *args: Any, **kwargs: Any
+        self, callback: Callable[[VT], None], *args: Any, **kwargs: Any
     ) -> None:
         """Create the object."""
         self._callback = callback
         super().__init__(*args, **kwargs)
 
-    def __setitem__(self, key: _KT, value: _VT) -> None:
+    def __setitem__(self, key: KT, value: VT) -> None:
         """Call self._callback(value) and set the value."""
         self._callback(value)
         super().__setitem__(key, value)
@@ -499,17 +492,20 @@ class ArtifactForm(BootstrapMixin, ModelFormBase[Artifact]):
 
             self._local_files[file.name] = file_path
 
-        # If adding any new fields in this LocalArtifact fields,
-        # make sure that the form has a field with the same name.
-        # If not, adjust the code handling the ValidationError.
-        sub_local_artifact_kwargs = {
-            "category": artifact_category,
-            "data": cleaned_data.get("data"),
-            "files": self._local_files,
-        }
-
         try:
-            SubLocalArtifact(**sub_local_artifact_kwargs)
+            # If adding any new fields in this LocalArtifact fields,
+            # make sure that the form has a field with the same name.
+            # If not, adjust the code handling the ValidationError.
+            SubLocalArtifact._create(
+                data=cleaned_data.get("data"),
+                files=[
+                    NewLocalFile(
+                        file=file_path,
+                        artifact_base_dir=Path(self._temporary_directory.name),
+                    )
+                    for file_path in self._local_files.values()
+                ],
+            )
         except pydantic.ValidationError as exc:
             for error in exc.errors():
                 field_name = error["loc"][0]
@@ -786,13 +782,13 @@ class TaskConfigurationInspectorForm(BootstrapMixin, Form):
         cast(ChoiceField, self.fields["subject"]).choices = subject_choices
 
         context_choices = [("", "(unspecified)")]
-        for context in (
+        for child_context in (
             children.order_by("data__context")
             .values_list("data__context", flat=True)
             .distinct()
         ):
-            if context is not None:
-                context_choices.append((context, context))
+            if child_context is not None:
+                context_choices.append((child_context, child_context))
         cast(ChoiceField, self.fields["context"]).choices = context_choices
 
 

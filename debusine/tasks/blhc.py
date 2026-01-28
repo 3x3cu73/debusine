@@ -10,7 +10,7 @@
 """Task to use blhc in debusine."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from debian.debian_support import Version
 
@@ -40,6 +40,7 @@ class Blhc(
 
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -51,6 +52,7 @@ class Blhc(
         # list of build logs to be checked
         self._blhc_target: Path | None = None
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> BlhcDynamicData:
@@ -83,7 +85,7 @@ class Blhc(
             input_artifact_id=input_artifact.id,
             # We don't need the dose-distcheck analysis, and it's
             # potentially complex.
-            input_artifact_data=input_artifact.data.copy(
+            input_artifact_data=input_artifact.data.model_copy(
                 update={"bd_uninstallable": None}
             ),
             subject=package_name,
@@ -91,6 +93,7 @@ class Blhc(
             f"({architectures})",
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -112,6 +115,7 @@ class Blhc(
             "0.07+20170817+gita232d32"
         )
 
+    @override
     def _cmdline(self) -> list[str]:
         """
         Build the blhc command line.
@@ -131,6 +135,7 @@ class Blhc(
 
         return cmd
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         assert self.dynamic_data
@@ -139,6 +144,7 @@ class Blhc(
 
         return True
 
+    @override
     def configure_for_execution(self, download_directory: Path) -> bool:
         """
         Find .build files in the input artifacts.
@@ -168,10 +174,7 @@ class Blhc(
             list_of_files = sorted(map(str, download_directory.iterdir()))
             self.append_to_log_file(
                 "configure_for_execution.log",
-                [
-                    f"No *.build files to be analyzed. "
-                    f"Files: {list_of_files}"
-                ],
+                [f"No *.build files to be analyzed. Files: {list_of_files}"],
             )
             return False
 
@@ -179,8 +182,12 @@ class Blhc(
 
         return True
 
+    @override
     def upload_artifacts(
-        self, exec_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        exec_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the BlhcArtifact with the files and relationships."""
         assert self.dynamic_data
@@ -205,8 +212,11 @@ class Blhc(
                 uploaded.id, source_artifact_id, RelationType.RELATES_TO
             )
 
+    @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self,
+        returncode: int | None,
+        execute_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Evaluate task output and return success.

@@ -462,6 +462,8 @@ Follow the `Code Review Doctor model method order <https://codereview.doctor/fea
 
 The Code Review Doctor method order is compatible with order in the `Django documentation <https://docs.djangoproject.com/en/dev/internals/contributing/writing-code/coding-style/#model-style>`_ making the choice tuples and delete order explicit.
 
+This is enforced by `ruff <https://docs.astral.sh/ruff/>`__.
+
 Error handling
 **************
 
@@ -624,13 +626,13 @@ is needed, you can omit the summary in the docstring::
         checks available architectures and "all" and use them.
         """
 
-flake8 tests for test code have been relaxed accordingly.
+``ruff`` tests for test code have been relaxed accordingly.
 
 For a short guideline for writing docstrings for tests, have a look at `How to
 write docstrings for tests <https://jml.io/test-docstrings/>`_.
 
 Unfortunately it is not possible to distinguish between test method names and
-other method names in flake8 configuration, so please make sure to have
+other method names in ``ruff`` configuration, so please make sure to have
 appropriate docstrings for all ``assert*`` and other helper methods.
 
 Naming data keys

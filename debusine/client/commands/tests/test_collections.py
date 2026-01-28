@@ -43,7 +43,6 @@ class CollectionCommandTests(BaseCliTests):
 
     @Command.preserve_registry()
     def _command(self) -> CollectionCommand:
-
         class ConcreteCollectionCommand(CollectionCommand):
             """Version of CollectionCommand that can be instantiated."""
 
@@ -176,7 +175,6 @@ class SingleCollectionCommandTests(BaseCliTests):
     def _command(
         self, category_or_fullname: str, name: str | None = None
     ) -> SingleCollectionCommand:
-
         class ConcreteCollectionCommand(SingleCollectionCommand):
             """Version of SingleCollectionCommand that can be instantiated."""
 
@@ -232,7 +230,7 @@ class SingleCollectionCommandTests(BaseCliTests):
             ("a@debian:suite", "b"),
         ):
             with self.subTest(category=category, name=name):
-                stderr, stdout = self.capture_output(
+                stderr, _ = self.capture_output(
                     partial(self._command, category, name),
                     assert_system_exit_code=2,
                 )
@@ -336,7 +334,7 @@ class CreateTests(BaseCliTests):
         )
         assert isinstance(command, DebusineCommand)
 
-        created = CollectionData(id=42, **self.sent.dict())
+        created = CollectionData(id=42, **self.sent.model_dump())
         with (
             mock.patch.object(
                 command.debusine, "collection_create", return_value=created
@@ -386,7 +384,7 @@ class CreateTests(BaseCliTests):
         self.assertCreates("--data=-")
 
     def test_invalid_period(self) -> None:
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(
                 self.create_command,
                 [
@@ -420,7 +418,7 @@ class ManageTests(BaseCliTests):
             metadata_only_retention_period=14,
             data={"test": 2},
         )
-        self.edited = self.sample.copy()
+        self.edited = self.sample.model_copy()
 
     def assertManages(self, *args: str) -> None:
         """Call collection_update with the given arguments match self.edited."""
@@ -484,7 +482,7 @@ class ManageTests(BaseCliTests):
         self.assertManages("--data=-")
 
     def test_invalid_period(self) -> None:
-        stderr, stdout = self.capture_output(
+        stderr, _ = self.capture_output(
             partial(
                 self.create_command,
                 [

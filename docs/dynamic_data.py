@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 """Extract data from docstrings and format it as RST."""
 
-
 import inspect
 import re
 

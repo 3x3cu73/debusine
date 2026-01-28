@@ -696,7 +696,7 @@ class ScopeWorkerAllocatorTests(TestCase):
                 side_effect=limited_to,
             ),
         ):
-            for a, l, e in zip(asked, limited_to, expected):
+            for a, e in zip(asked, expected):
                 with mock.patch.object(
                     pool, "launch_workers"
                 ) as launch_workers:
@@ -940,7 +940,8 @@ class ScopeWorkerAllocatorTests(TestCase):
             ]
 
             def fake_allocate(
-                worker_pool: WorkerPool, amount: int  # noqa: U100
+                worker_pool: WorkerPool,  # noqa: ARG001, U100
+                amount: int,  # noqa: ARG001, U100
             ) -> int:
                 nonlocal available
                 available += allocs_given[0]

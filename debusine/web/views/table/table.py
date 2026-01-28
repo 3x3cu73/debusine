@@ -9,8 +9,9 @@
 
 """Tabular presentation of QuerySets."""
 
+from collections.abc import Sequence
 from functools import cached_property
-from typing import Any, ClassVar, Generic, TYPE_CHECKING, TypeVar, cast
+from typing import Any, ClassVar, TYPE_CHECKING, cast
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
@@ -31,11 +32,8 @@ if TYPE_CHECKING:
 
     _SupportsPagination  # fake usage for vulture
 
-M = TypeVar("M", bound=Model)
-Attr = TypeVar("Attr", bound=Attribute)
 
-
-class Table(Generic[M]):
+class Table[M: Model]:
     """Definition of a tabular presentation of a QuerySet."""
 
     #: Model class
@@ -65,8 +63,11 @@ class Table(Generic[M]):
     #: The column selected for sorting
     current_column: BoundColumn[M]
 
+    #: Related fields to fetch in the same query, for performance
+    related_fields: Sequence[str] | None = None
+
     @classmethod
-    def _collect_declarative(
+    def _collect_declarative[Attr: Attribute](
         cls,
         attr_class: type[Attr],
         collected_name: str,
@@ -293,10 +294,11 @@ class Table(Generic[M]):
     def rows(self) -> QuerySet[M, M]:
         """Return the queryset sorted as the user requested."""
         queryset = self.filters.filter_queryset(self.queryset)
+        if self.related_fields:
+            queryset = queryset.select_related(*self.related_fields)
         if self.orderings.options:
-            return self.orderings.order_queryset(queryset)
-        else:
-            return queryset
+            queryset = self.orderings.order_queryset(queryset)
+        return queryset
 
     def make_link(self, **kwargs: Any) -> str:
         """

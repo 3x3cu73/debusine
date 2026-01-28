@@ -33,6 +33,7 @@ from debusine.client.models import (
     EnrollOutcome,
     EnrollPayload,
 )
+from debusine.utils.urls import URLPath
 
 
 class TokenFetchFailed(Exception):
@@ -56,22 +57,18 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
         hostname=platform.node(),
     )
 
-    api_url_parsed = urllib.parse.urlparse(server.api_url)
-
     # URL used to get the token
-    enroll_url_parsed = api_url_parsed._replace(
-        path=os.path.join(api_url_parsed.path, "enroll/")
-    )
+    api_url_parsed = urllib.parse.urlparse(server.api_url)
+    api_url_path = URLPath(api_url_parsed.path, is_file=False)
+    api_url_path += "enroll/"
+    enroll_url_parsed = api_url_parsed._replace(path=str(api_url_path))
     enroll_url = urllib.parse.urlunparse(enroll_url_parsed)
 
     # URL used for the user to confirm enrollment
-    confirm_url_parsed = api_url_parsed._replace(
-        path=os.path.normpath(
-            os.path.join(
-                api_url_parsed.path, f"../-/enroll/confirm/{payload.nonce}/"
-            )
-        )
-    )
+    confirm_url_path = URLPath(api_url_parsed.path, is_file=False)
+    confirm_url_path.pop()
+    confirm_url_path += f"/-/enroll/confirm/{payload.nonce}"
+    confirm_url_parsed = api_url_parsed._replace(path=str(confirm_url_path))
     confirm_url = urllib.parse.urlunparse(confirm_url_parsed)
 
     console.print(
@@ -86,7 +83,7 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
         f' "[bold]{payload.challenge}[/]"',
     )
 
-    payload_dict = payload.dict()
+    payload_dict = payload.model_dump()
     try:
         response = requests.post(enroll_url, json=payload_dict)
     except Exception as e:
@@ -110,7 +107,7 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
         raise TokenFetchFailed("Invalid JSON in response")
 
     try:
-        confirmation = EnrollConfirmPayload.parse_obj(result)
+        confirmation = EnrollConfirmPayload.model_validate(result)
     except ValueError:
         raise TokenFetchFailed("Invalid response payload")
 
@@ -299,7 +296,7 @@ class ServerConfigEditor(DataEntry):
         table.add_column(title, justify="left", no_wrap=True)
         table.add_column("", justify="left", no_wrap=True)
 
-        table.add_row(fr"\[server:[bold]{server.name}[bold]]", "")
+        table.add_row(rf"\[server:[bold]{server.name}[bold]]", "")
         table.add_row(f"scope = [bold]{server.scope}[bold]", "([bold]sc[/]ope)")
         table.add_row(
             f"api-url = [bold]{server.api_url}[bold]", "([bold]u[/]rl)"
@@ -325,18 +322,18 @@ class ServerConfigEditor(DataEntry):
             "(make) [bold]d[/]efault, [bold]s[/]ave, [bold]q[/]uit:"
         )
 
-    def do_default(self, arg: str) -> None:  # noqa: U100
+    def do_default(self, arg: str) -> None:  # noqa: ARG002, U100
         """Set as default server."""
         self.config.set_default()
 
-    def do_scope(self, arg: str) -> None:  # noqa: U100
+    def do_scope(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the scope."""
         server = self.config.server
         self.config.set_scope(
             self.input_line("Enter scope", initial=server.scope, required=True)
         )
 
-    def do_url(self, arg: str) -> None:  # noqa: U100
+    def do_url(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the API URL."""
         server = self.config.server
         self.config.set_api_url(
@@ -345,7 +342,7 @@ class ServerConfigEditor(DataEntry):
             )
         )
 
-    def do_token(self, arg: str) -> None:  # noqa: U100
+    def do_token(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the token."""
         server = self.config.server
         self.config.set_api_token(
@@ -355,7 +352,7 @@ class ServerConfigEditor(DataEntry):
             or None
         )
 
-    def do_workspace(self, arg: str) -> None:  # noqa: U100
+    def do_workspace(self, arg: str) -> None:  # noqa: ARG002, U100
         """Change the default workspace."""
         server = self.config.server
         self.config.set_default_workspace(
@@ -366,14 +363,14 @@ class ServerConfigEditor(DataEntry):
             )
         )
 
-    def do_quit(self, arg: str) -> bool:  # noqa: U100
+    def do_quit(self, arg: str) -> bool:
         """Quit editor."""
         self.console.print(
             ":hand_with_fingers_splayed: Configuration left unchanged"
         )
         return super().do_quit(arg)
 
-    def do_save(self, arg: str) -> bool:  # noqa: U100
+    def do_save(self, arg: str) -> bool:  # noqa: ARG002, U100
         """Save the new configuration."""
         if not self.config.server.api_token:
             while True:
@@ -442,7 +439,7 @@ class ServerSelector(DataEntry):
             f"{numbers}[bold]n[/]ew, [bold]q[/]uit:", highlight=False
         )
 
-    def do_new(self, arg: str) -> bool:  # noqa: U100
+    def do_new(self, arg: str) -> bool:  # noqa: ARG002, U100
         """Create a new entry."""
         entry = self.input_line("New server name or URL")
         if not entry:

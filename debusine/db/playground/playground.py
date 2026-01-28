@@ -60,11 +60,7 @@ from debusine.assets import (
     KeyPurpose,
     SigningKeyData,
 )
-from debusine.client.models import (
-    RuntimeParameter,
-    RuntimeParameters,
-    model_to_json_serializable_dict,
-)
+from debusine.client.models import RuntimeParameter, RuntimeParameters
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -92,6 +88,7 @@ from debusine.db.models import (
 from debusine.db.models.permissions import (
     PermissionUser,
     get_resource_scope,
+    get_resource_workspace,
     resolve_role,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -265,6 +262,7 @@ class Playground(ArtifactPlayground):
         name: str,
         users: list[User] | None = None,
         scope: Scope | None = None,
+        workspace: Workspace | None = None,
         ephemeral: bool = False,
     ) -> Group:
         """Create a group, setting membership to users."""
@@ -272,8 +270,8 @@ class Playground(ArtifactPlayground):
             scope = self.get_default_scope()
         if users is None:
             users = []
-        group, created = Group.objects.get_or_create(
-            scope=scope, name=name, ephemeral=ephemeral
+        group, _ = Group.objects.get_or_create(
+            scope=scope, workspace=workspace, name=name, ephemeral=ephemeral
         )
         group.users.set(users)
         return group
@@ -288,13 +286,19 @@ class Playground(ArtifactPlayground):
     ) -> Group:
         """Create a group with the given role on a resource."""
         if name is None:
-            name = f"{str(resource).replace('/', '-')}-{role}"
+            if isinstance(resource, Workspace):
+                name = role
+            else:
+                name = f"{str(resource).replace('/', '-')}-{role}"
         if users is None:
             users = []
-
         role = resolve_role(resource, role)
-        group_scope = get_resource_scope(resource)
-        group = self.create_group(name, users, scope=group_scope)
+        group = self.create_group(
+            name,
+            users,
+            workspace=get_resource_workspace(resource),
+            scope=get_resource_scope(resource),
+        )
         roles_model = getattr(resource.__class__, "objects").get_roles_model()
         roles_model.objects.filter(group=group).delete()
         group.assign_role(resource, role)
@@ -529,9 +533,7 @@ class Playground(ArtifactPlayground):
                 )
 
         if isinstance(task_data, BaseWorkflowData):
-            task_data = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            task_data = task_data.model_dump(mode="json", exclude_unset=True)
 
         with contextlib.ExitStack() as stack:
             stack.enter_context(context.local())
@@ -828,8 +830,8 @@ class Playground(ArtifactPlayground):
         if "created_by" not in kwargs:
             defaults["created_by"] = self.get_default_user()
         if isinstance(task_data, BaseTaskData):
-            defaults["task_data"] = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
+            defaults["task_data"] = task_data.model_dump(
+                mode="json", exclude_unset=True
             )
         else:
             defaults["task_data"] = task_data or {}
@@ -984,10 +986,10 @@ class Playground(ArtifactPlayground):
             enabled=enabled,
             architectures=architectures,
             tags=tags,
-            specifications=specifications.dict(),
+            specifications=specifications.model_dump(),
             instance_wide=instance_wide,
             ephemeral=ephemeral,
-            limits=limits.dict(),
+            limits=limits.model_dump(),
             registered_at=timezone.now(),
         )
         return pool
@@ -1094,7 +1096,7 @@ class Playground(ArtifactPlayground):
 
         match data:
             case ArtifactData():
-                raw_data = model_to_json_serializable_dict(data)
+                raw_data = data.model_dump(mode="json")
             case dict():
                 raw_data = data
             case None:
@@ -1497,7 +1499,7 @@ class Playground(ArtifactPlayground):
             paths={filename: contents},
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             workspace=workspace or self.get_default_workspace(),
-            data=data.dict(),
+            data=data.model_dump(),
             work_request=work_request,
             created_by=created_by,
             create_files=True,
@@ -1581,7 +1583,11 @@ class Playground(ArtifactPlayground):
         return Asset.objects.create(
             category=category,
             workspace=workspace,
-            data=data.dict() if isinstance(data, BaseAssetDataModel) else data,
+            data=(
+                data.model_dump()
+                if isinstance(data, BaseAssetDataModel)
+                else data
+            ),
             created_by=created_by,
             created_by_work_request=created_by_work_request,
         )
@@ -1715,7 +1721,7 @@ class Playground(ArtifactPlayground):
         vendor: str = "Debian",
         mirror: str = "https://deb.debian.org",
         components: list[str] | None = None,
-        pkglist: list[str] | None = None,
+        pkglist: dict[str, str] | None = None,
         with_init: bool = True,
         with_dev: bool = True,
         create_files: bool = False,
@@ -1760,7 +1766,7 @@ class Playground(ArtifactPlayground):
                 "filename": "test",
                 "vendor": vendor,
                 "mirror": mirror,
-                "pkglist": pkglist or [],
+                "pkglist": pkglist or {},
                 "codename": codename,
                 "components": components,
                 "architecture": architecture,

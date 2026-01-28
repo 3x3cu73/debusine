@@ -91,6 +91,7 @@ py:data:`STATIC_ROOT`
 More settings:
 
 """
+
 import datetime as dt
 import os
 import os.path
@@ -280,7 +281,6 @@ REST_FRAMEWORK = {
     "debusine_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "debusine.server.views.auth.DebusineTokenAuthentication",
-        "debusine.web.archives.auth.ArchiveAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
 }
@@ -481,9 +481,15 @@ os.environ.setdefault("PROMETHEUS_DISABLE_CREATED_SERIES", "1")
 # The fully qualified domain name for the Debusine deployment
 DEBUSINE_FQDN: str = socket.getfqdn()
 
+# URL scheme to use to construct Debusine URLs
+DEBUSINE_URL_SCHEME: str = "https"
+
 # The fully qualified domain name for Debian-format archives hosted by this
 # deployment
 DEBUSINE_DEBIAN_ARCHIVE_FQDN: str | list[str] = f"deb.{DEBUSINE_FQDN}"
+
+# URL scheme to use to construct debian archive URLs
+DEBUSINE_DEBIAN_ARCHIVE_URL_SCHEME: str = "https"
 
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS: dict[str, dict[str, Any]] = {

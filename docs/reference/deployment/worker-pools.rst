@@ -358,7 +358,7 @@ Hetzner Cloud Specification Fields
 ----------------------------------
 
 Many of the fields map closely to parameters to the Hetzner Cloud
-`server creation <https://docs.hetzner.cloud/reference/cloud#servers-create-a-server>`_
+`server creation <https://docs.hetzner.cloud/reference/cloud#tag/servers/create_server>`_
 API call:
 
 * ``server_type`` (string):

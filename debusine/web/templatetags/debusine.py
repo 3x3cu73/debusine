@@ -13,7 +13,7 @@ import abc
 import datetime as dt
 import logging
 from collections.abc import Callable
-from typing import Any, Never, TypeVar, override
+from typing import Any, Never, override
 
 from django import template
 from django.conf import settings
@@ -114,7 +114,7 @@ class DebusineNode(Node, abc.ABC):
         return format_html(
             "<span data-role='debusine-template-error'"
             " class='bg-danger text-white'>{ts} UTC: {message}</span>",
-            ts=dt.datetime.now(dt.timezone.utc).isoformat(),
+            ts=dt.datetime.now(dt.UTC).isoformat(),
             message=user_message,
         )
 
@@ -225,7 +225,7 @@ def widget(parser: Parser, token: Token) -> WidgetNode:
     """Parser for the {% widget %} tag."""
     bits = token.split_contents()
     if len(bits) == 2:
-        tag, value = bits
+        _, value = bits
     else:
         raise TemplateSyntaxError("{% widget %} requires exactly one argument")
     return WidgetNode(parser.compile_filter(value))
@@ -283,7 +283,7 @@ def withscope(parser: Parser, token: Token) -> WithScopeNode:
     """Parser for the {% withscope %} tag."""
     bits = token.split_contents()
     if len(bits) == 2:
-        tag, value = bits
+        _, value = bits
     else:
         raise TemplateSyntaxError("withscope requires exactly one argument")
 
@@ -341,13 +341,9 @@ def is_dict_like(value: Any) -> bool:
     return isinstance(value, dict)
 
 
-_KT = TypeVar("_KT")
-_VT = TypeVar("_VT")
-
-
 # https://code.djangoproject.com/ticket/12486
 @register.filter
-def lookup(d: dict[_KT, _VT], key: _KT) -> _VT:
+def lookup[KT, VT](d: dict[KT, VT], key: KT) -> VT:
     """Get a value from a dictionary."""
     return d[key]
 

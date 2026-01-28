@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the views."""
+
 from typing import Any
 from unittest import mock
 
@@ -203,8 +204,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         for i in range(5):
             workflow = self.playground.create_workflow(template)
             workflow.mark_running()
-        # with self.assertNumQueries(14): # if there are no workflows to display
-        with self.assertNumQueries(22):
+        with self.assertNumQueries(14):
             response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(
             len(response.context["workflows_current"].page_obj.object_list),

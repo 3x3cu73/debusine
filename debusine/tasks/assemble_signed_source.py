@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 from collections.abc import Generator
 from pathlib import Path, PurePath
-from typing import Any
+from typing import Any, override
 
 from debian.changelog import Changelog
 from debian.deb822 import Changes
@@ -63,6 +63,7 @@ class AssembleSignedSource(
 
     TASK_VERSION = 1
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -83,10 +84,12 @@ class AssembleSignedSource(
         self._source_package_artifact: SourcePackage | None = None
         self._upload_artifact: Upload | None = None
 
+    @override
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
         raise NotImplementedError()
 
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -95,6 +98,7 @@ class AssembleSignedSource(
         executor_available_key = f"executor:{self.backend}:available"
         return bool(worker_metadata.get(executor_available_key, False))
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> AssembleSignedSourceDynamicData:
@@ -133,6 +137,7 @@ class AssembleSignedSource(
             f"({package_architectures})",
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -173,6 +178,7 @@ class AssembleSignedSource(
                 if artifact.category == target_category:
                     yield relation.target
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         assert self.dynamic_data
@@ -231,8 +237,10 @@ class AssembleSignedSource(
 
         return True
 
+    @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """Configure task: ensure that the executor has dpkg-dev installed."""
         self._prepare_executor_instance()
@@ -444,6 +452,7 @@ class AssembleSignedSource(
         )
         self._upload_artifact = Upload.create(changes_file=local_changes_path)
 
+    @override
     def run(self, execute_directory: Path) -> bool:
         """Do the main assembly work."""
         assert self._template_deb_name is not None
@@ -479,8 +488,9 @@ class AssembleSignedSource(
 
         return True
 
+    @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self, execute_directory: Path, *, execution_success: bool
     ) -> None:
         """Upload artifacts for the task."""
         assert self.work_request_id is not None
@@ -513,6 +523,7 @@ class AssembleSignedSource(
                 RelationType.EXTENDS,
             )
 
+    @override
     def cleanup(self) -> None:
         """Clean up after running the task."""
         if self._local_execute_directory is not None:

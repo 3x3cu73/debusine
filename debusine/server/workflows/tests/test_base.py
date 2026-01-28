@@ -140,7 +140,8 @@ class OrchestrateWorkflowTests(TestCase):
             TASK_NAME = "example"
 
             def compute_dynamic_data(
-                self, task_database: TaskDatabaseInterface  # noqa: U100
+                self,
+                task_database: TaskDatabaseInterface,  # noqa: ARG002, U100
             ) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 
@@ -471,7 +472,8 @@ class OrchestrateWorkflowTests(TestCase):
             TASK_NAME = "example"
 
             def compute_dynamic_data(
-                self, task_database: TaskDatabaseInterface  # noqa: U100
+                self,
+                task_database: TaskDatabaseInterface,  # noqa: ARG002, U100
             ) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 

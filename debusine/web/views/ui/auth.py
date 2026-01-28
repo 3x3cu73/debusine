@@ -15,6 +15,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from debusine.db.context import context
 from debusine.db.models import Group, User
+from debusine.db.models.auth import GroupMembership
 from debusine.web.views.places import ResourcePlace
 from debusine.web.views.ui.base import UI
 
@@ -55,7 +56,44 @@ class GroupUI(UI[Group]):
         scope_ui = context.require_scope().ui(self.request)
         return ResourcePlace(
             title=f"Group {self.instance}",
-            breadcrumb=self.instance.name,
+            breadcrumb=self.instance.name_without_scope,
             url=self.instance.get_absolute_url(),
             parent=scope_ui.place_group_list,
+        )
+
+    @cached_property
+    def place_audit_log(self) -> ResourcePlace:
+        """Return a place to show this group's audit log."""
+        return ResourcePlace(
+            title=f"Audit log for {self.instance}",
+            breadcrumb="audit log",
+            url=self.instance.get_absolute_url_audit_log(),
+            parent=self.place,
+        )
+
+
+class GroupMembershipUI(UI[GroupMembership]):
+    """UI helpers for GroupMembership instances."""
+
+    @cached_property
+    def place_update(self) -> ResourcePlace:
+        """Return a place to update this group membership."""
+        group_ui = self.instance.group.ui(self.request)
+        return ResourcePlace(
+            title=f"Manage membership of {self.instance.user}"
+            f" in {self.instance.group}",
+            breadcrumb=str(self.instance),
+            url=self.instance.get_absolute_url_update(),
+            parent=group_ui.place,
+        )
+
+    @cached_property
+    def place_remove(self) -> ResourcePlace:
+        """Return a place to remove this group membership."""
+        group_ui = self.instance.group.ui(self.request)
+        return ResourcePlace(
+            title=f"Remove {self.instance.user} from {self.instance.group}",
+            breadcrumb=str(self.instance),
+            url=self.instance.get_absolute_url_remove(),
+            parent=group_ui.place,
         )

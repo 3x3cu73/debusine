@@ -20,17 +20,17 @@ from enum import Enum, auto
 from itertools import chain
 from typing import (
     Any,
-    Generic,
+    Final,
     Literal,
     Optional,
     Self,
     TYPE_CHECKING,
     TypeAlias,
-    TypeVar,
     assert_never,
     cast,
 )
 
+import pydantic
 from django.core.exceptions import (
     FieldError,
     ImproperlyConfigured,
@@ -57,6 +57,7 @@ from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone
 from django_cte import CTEQuerySet, With
+from prometheus_client import Histogram
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -69,9 +70,9 @@ from debusine.client.models import (
     LookupChildType,
     RuntimeParameter,
     RuntimeParameters,
-    model_to_json_serializable_dict,
 )
 from debusine.db.context import context
+from debusine.db.metrics import emit_metric
 from debusine.db.models import Collection, CollectionItem, Scope, permissions
 from debusine.db.models.permissions import (
     Allow,
@@ -119,10 +120,42 @@ else:
 
 logger = logging.getLogger(__name__)
 
-A = TypeVar("A")
-
 #: Limit on how many times a work request may be retried automatically.
 MAX_AUTOMATIC_RETRIES = 3
+
+# Lowest priority to be considered "normal" for metric labels: interactive
+# tasks started by users who are likely to be waiting for the results.
+MIN_PRIORITY_NORMAL: Final = 0
+# Lowest priority to be considered "background" for metric labels: tasks
+# where substantial delays are reasonable.
+MIN_PRIORITY_BACKGROUND: Final = -100
+# Everything below MIN_PRIORITY_BACKGROUND is considered "indefinite" for
+# metric labels: the submitter is assumed to be OK with waiting
+# indefinitely.
+
+start_latency = Histogram(
+    "debusine_work_request_start_latency",
+    "Histogram of time that work requests spent waiting to start.",
+    labelnames=("task_type", "task_name", "priority"),
+    # Work request queues can potentially be quite long, depending on how
+    # busy the system is.  Try to provide a reasonable range of buckets that
+    # distinguish between "was handled promptly", "took a while but not too
+    # bad", and "was backed up for ages".
+    buckets=(
+        1.0,
+        5.0,
+        15.0,
+        60.0,  # 1 minute
+        300.0,  # 5 minutes
+        900.0,  # 15 minutes
+        3600.0,  # 1 hour
+        10800.0,  # 3 hours
+        21600.0,  # 6 hours
+        43200.0,  # 12 hours
+        86400.0,  # 1 day
+        float("inf"),
+    ),
+)
 
 
 class CannotRetry(Exception):
@@ -289,7 +322,7 @@ class WellKnownWorkflowTemplate(enum.StrEnum):
     UPDATE_SUITES = "update-suites"
 
 
-class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
+class WorkflowTemplateQuerySet[A](QuerySet["WorkflowTemplate", A]):
     """Custom QuerySet for WorkflowTemplate."""
 
     def in_current_scope(self) -> "WorkflowTemplateQuerySet[A]":
@@ -348,6 +381,22 @@ class WorkflowTemplate(models.Model):
     workflow, with a Workflow orchestrator and mandatory parameters.
     """
 
+    name = models.CharField(max_length=255)
+    workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
+    task_name = models.CharField(
+        max_length=100, verbose_name='Name of the Workflow orchestrator class'
+    )
+    static_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
+    runtime_parameters = JSONField(
+        default=dict, blank=True, encoder=DjangoJSONEncoder
+    )
+    priority = models.IntegerField(
+        default=0,
+        help_text="Base priority for work requests created from this template",
+    )
+
     objects = WorkflowTemplateManager.from_queryset(WorkflowTemplateQuerySet)()
 
     class Meta(TypedModelMeta):
@@ -366,25 +415,19 @@ class WorkflowTemplate(models.Model):
             ),
         ]
 
-    name = models.CharField(max_length=255)
-    workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
-    task_name = models.CharField(
-        max_length=100, verbose_name='Name of the Workflow orchestrator class'
-    )
-    static_parameters = JSONField(
-        default=dict, blank=True, encoder=DjangoJSONEncoder
-    )
-    runtime_parameters = JSONField(
-        default=dict, blank=True, encoder=DjangoJSONEncoder
-    )
-    priority = models.IntegerField(
-        default=0,
-        help_text="Base priority for work requests created from this template",
-    )
-
     def __str__(self) -> str:
         """Return a string representation."""
         return self.name
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical display URL."""
+        from debusine.server.scopes import urlconf_scope
+
+        with urlconf_scope(self.workspace.scope.name):
+            return reverse(
+                "workspaces:workflow_templates:detail",
+                kwargs={"wname": self.workspace.name, "name": self.name},
+            )
 
     def clean(self) -> None:
         """
@@ -467,21 +510,10 @@ class WorkflowTemplate(models.Model):
 
         return WorkflowTemplateUI.get(request, self)
 
-    def get_absolute_url(self) -> str:
-        """Return the canonical display URL."""
-        from debusine.server.scopes import urlconf_scope
 
-        with urlconf_scope(self.workspace.scope.name):
-            return reverse(
-                "workspaces:workflow_templates:detail",
-                kwargs={"wname": self.workspace.name, "name": self.name},
-            )
-
-
-class WorkRequestQuerySet(
+class WorkRequestQuerySet[A](
     CTEQuerySet,  # type: ignore[misc]
     QuerySet["WorkRequest", A],
-    Generic[A],
 ):
     """Custom QuerySet for WorkRequest."""
 
@@ -862,19 +894,17 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a WorkRequest with type=WORKER."""
         if isinstance(task_data, BaseTaskData):
-            task_data = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            task_data = task_data.model_dump(mode="json", exclude_unset=True)
         else:
             task_data = task_data or {}
 
         kwargs: dict[str, Any] = {}
         if event_reactions is not None:
-            kwargs["event_reactions_json"] = event_reactions.dict(
+            kwargs["event_reactions_json"] = event_reactions.model_dump(
                 exclude_unset=True
             )
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
 
@@ -884,6 +914,11 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             task_name=task_name,
             task_data=task_data,
             created_by=created_by,
+            # We don't currently need to allow independent control of
+            # pending_at here, but if we're simulating a work request being
+            # started at a particular time then it also makes sense to treat
+            # it as if it had been made pending at that time.
+            pending_at=started_at,
             started_at=started_at,
             status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
@@ -913,15 +948,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a WorkRequest with type=SERVER."""
         if isinstance(task_data, BaseTaskData):
-            task_data = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            task_data = task_data.model_dump(mode="json", exclude_unset=True)
         else:
             task_data = task_data or {}
 
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
 
@@ -946,9 +979,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> dict[str, Any]:
         """Serialize an input task_data to be stored in a JSONField."""
         if isinstance(task_data, BaseTaskData):
-            return model_to_json_serializable_dict(
-                task_data, exclude_unset=True
-            )
+            return task_data.model_dump(mode="json", exclude_unset=True)
         else:
             return task_data or {}
 
@@ -998,7 +1029,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Create a WorkRequest with type=SIGNING."""
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
 
@@ -1031,7 +1062,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         """Create a WorkRequest with type=INTERNAL."""
         kwargs: dict[str, Any] = {}
         if workflow_data is not None:
-            kwargs["workflow_data_json"] = workflow_data.dict(
+            kwargs["workflow_data_json"] = workflow_data.model_dump(
                 exclude_unset=True
             )
         wr = self.create(
@@ -1070,7 +1101,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
-            workflow_data_json=workflow_data.dict(exclude_unset=True),
+            workflow_data_json=workflow_data.model_dump(exclude_unset=True),
             priority_base=priority_base,
         )
         wr.full_clean()
@@ -1135,7 +1166,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             workflow_template=template,
             workflow_data_json=WorkRequestWorkflowData(
                 workflow_template_name=template.name
-            ).dict(exclude_unset=True),
+            ).model_dump(exclude_unset=True),
             created_by=created_by,
             status=WorkRequest.Statuses.BLOCKED,
             task_type=TaskTypes.WORKFLOW,
@@ -1203,8 +1234,9 @@ class _RuntimeStatuses(models.TextChoices):
 
 
 class _DynamicTaskDataExtraFields(BaseDynamicTaskData):
-    class Config(BaseDynamicTaskData.Config):
-        extra = "allow"
+    model_config = BaseDynamicTaskData.model_config | pydantic.ConfigDict(
+        extra="allow"
+    )
 
 
 class WorkRequest(models.Model):
@@ -1228,34 +1260,42 @@ class WorkRequest(models.Model):
     =========================
 
     New WorkRequest database entries default to
+    ``WorkRequest.Statuses.BLOCKED``.
+
+    Once the WorkRequest is unblocked (which may happen almost immediately
+    if it has no dependencies), the status is changed to
     ``WorkRequest.Statuses.PENDING``.
 
-    Once the WorkRequest is assigned to a worker and is running starts running
+    Once the WorkRequest is assigned to a worker and is running,
     the status is changed to ``WorkRequest.Statuses.RUNNING``.
 
-    If the WorkRequest is aborted, the Scheduled.Task status is
+    If the WorkRequest is aborted, the status is
     ``WorkRequest.Statuses.ABORTED``.
 
-    If the task finish on the Worker the WorkRequest status will be
+    If the task finishes on the Worker, the WorkRequest status will be
     ``WorkRequest.Statuses.COMPLETED`` and a WorkRequest.Result is then set,
-    ``WorkRequest.Results.PASSED`` or ``WorkRequest.Results.FAILED``.
+    ``WorkRequest.Results.SUCCESS`` or ``WorkRequest.Results.FAILURE``.
 
     .. graphviz::
 
        digraph {
-          Statuses_PENDING -> Statuses_RUNNING -> Statuses_COMPLETED;
-          Statuses_PENDING -> Statuses_COMPLETED;
-          Statuses_PENDING -> Statuses_ABORTED;
-          Statuses_PENDING -> Statuses_RUNNING -> Statuses_ABORTED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_RUNNING
+            -> Statuses_COMPLETED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_COMPLETED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_ABORTED;
+          Statuses_BLOCKED -> Statuses_PENDING -> Statuses_RUNNING
+            -> Statuses_ABORTED;
        }
 
+    ``WorkRequest.pending_at`` is set when the WorkRequest moves from
+    ``WorkRequest.Statuses.BLOCKED`` to ``WorkRequest.Statuses.PENDING``.
     ``WorkRequest.started_at`` is set when the WorkRequest moves from
     ``WorkRequest.Statuses.PENDING`` to ``WorkRequest.Statuses.RUNNING``.
     ``WorkRequest.completed_at`` is set when the Task moves from
-    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``.
+    ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``
+    or ``WorkRequest.Statuses.ABORTED``.
     """
 
-    objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
     Roles: TypeAlias = WorkRequestRoles
 
     Statuses: TypeAlias = _WorkRequestStatuses
@@ -1265,6 +1305,7 @@ class WorkRequest(models.Model):
 
     workspace = models.ForeignKey("Workspace", on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+    pending_at = models.DateTimeField(blank=True, null=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
     # workflow_last_activity_at was introduced to support UI changes and
@@ -1309,7 +1350,10 @@ class WorkRequest(models.Model):
     # candidate for refactoring.
     #
     # See also #656
-    workflow_runtime_status = models.CharField(
+    #
+    # TODO: ruff is correct that we shouldn't use null=True on a CharField,
+    # but fixing that retroactively is non-trivial.
+    workflow_runtime_status = models.CharField(  # noqa: DJ001
         max_length=11,
         choices=RuntimeStatuses.choices,
         editable=False,
@@ -1434,6 +1478,8 @@ class WorkRequest(models.Model):
         help_text="version of the code that computed the dynamic task data",
     )
 
+    objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
+
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
         constraints = [
@@ -1480,11 +1526,11 @@ class WorkRequest(models.Model):
         """Return the id of the WorkRequest."""
         return str(self.id)
 
-    def ui(self, request: "HttpRequest") -> "WorkRequestUI":
-        """Return a UI helper for this instance."""
-        from debusine.web.views.ui.work_requests import WorkRequestUI
-
-        return WorkRequestUI.get(request, self)
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the current instance."""
+        if self._state.adding:
+            self.process_event_reactions("on_creation")
+        super().save(*args, **kwargs)
 
     def get_absolute_url(self) -> str:
         """Return an absolute URL to this work request."""
@@ -1536,11 +1582,11 @@ class WorkRequest(models.Model):
                 kwargs={"wname": self.workspace.name, "pk": self.pk},
             )
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        """Save the current instance."""
-        if self._state.adding:
-            self.process_event_reactions("on_creation")
-        super().save(*args, **kwargs)
+    def ui(self, request: "HttpRequest") -> "WorkRequestUI":
+        """Return a UI helper for this instance."""
+        from debusine.web.views.ui.work_requests import WorkRequestUI
+
+        return WorkRequestUI.get(request, self)
 
     def has_role(self, user: PermissionUser, role: WorkRequestRoles) -> bool:
         """Check if the user has the given role on this Workspace."""
@@ -1659,7 +1705,7 @@ class WorkRequest(models.Model):
     def output_data(self, value: OutputData | None) -> None:
         """Set output_data_json from a pydantic structure."""
         self.output_data_json = (
-            None if value is None else value.dict(exclude_unset=True)
+            None if value is None else value.model_dump(exclude_unset=True)
         )
 
     @property
@@ -1673,8 +1719,8 @@ class WorkRequest(models.Model):
     @workflow_data.setter
     def workflow_data(self, value: "WorkRequestWorkflowData") -> None:
         """Set workflow_data_json from a python structure."""
-        self.workflow_data_json = model_to_json_serializable_dict(
-            value, exclude_unset=True
+        self.workflow_data_json = value.model_dump(
+            mode="json", exclude_unset=True
         )
 
     @property
@@ -1685,7 +1731,7 @@ class WorkRequest(models.Model):
     @event_reactions.setter
     def event_reactions(self, value: EventReactions) -> None:
         """Set event_reactions_json from a pydantic structure."""
-        self.event_reactions_json = value.dict(exclude_unset=True)
+        self.event_reactions_json = value.model_dump(exclude_unset=True)
 
     def add_event_reaction(
         self,
@@ -1733,8 +1779,8 @@ class WorkRequest(models.Model):
     ) -> dict[str, Any]:
         """Annotate task_data with the current task_configuration value."""
         if task_data is not None:
-            task_data_json = model_to_json_serializable_dict(
-                task_data, exclude_unset=True
+            task_data_json = task_data.model_dump(
+                mode="json", exclude_unset=True
             )
         else:
             task_data_json = {}
@@ -1856,10 +1902,12 @@ class WorkRequest(models.Model):
             task_data=self._child_task_data(task_data),
             priority_base=self.priority_effective + relative_priority,
             workflow_data_json=(
-                workflow_data.dict(exclude_unset=True) if workflow_data else {}
+                workflow_data.model_dump(exclude_unset=True)
+                if workflow_data
+                else {}
             ),
             event_reactions_json=(
-                event_reactions.dict() if event_reactions else {}
+                event_reactions.model_dump() if event_reactions else {}
             ),
         )
 
@@ -2419,6 +2467,18 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.RUNNING
         self.save()
 
+        if self.pending_at is not None:
+            emit_metric(
+                metric_type="histogram",
+                name="debusine_work_request_start_latency",
+                labels={
+                    "task_type": str(self.task_type),
+                    "task_name": self.task_name,
+                    "priority": self.priority_for_metrics,
+                },
+                value=(self.started_at - self.pending_at).total_seconds(),
+            )
+
         self.schedule_workflow_update()
 
         logger.debug("Marked WorkRequest %s as running", self.pk)
@@ -2856,6 +2916,8 @@ class WorkRequest(models.Model):
                 f"Cannot mark WorkRequest {self.pk} as pending:"
                 f" current status is {self.status}"
             )
+
+        self.pending_at = timezone.now()
         self.status = self.Statuses.PENDING
 
         if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
@@ -3160,8 +3222,8 @@ class WorkRequest(models.Model):
                 config_collection = lookup_result.collection
 
         # Compute the configured task data
-        self.configured_task_data = model_to_json_serializable_dict(
-            task.data, exclude_unset=True
+        self.configured_task_data = task.data.model_dump(
+            mode="json", exclude_unset=True
         )
 
         # Compute dynamic task data once to extract subject and
@@ -3194,8 +3256,8 @@ class WorkRequest(models.Model):
         dynamic_task_data = configured_task.compute_dynamic_data(
             TaskDatabase(self)
         )
-        self.dynamic_task_data = model_to_json_serializable_dict(
-            dynamic_task_data, exclude_unset=True
+        self.dynamic_task_data = dynamic_task_data.model_dump(
+            mode="json", exclude_unset=True
         )
 
     def assign_worker(self, worker: "Worker") -> None:
@@ -3241,6 +3303,16 @@ class WorkRequest(models.Model):
     def priority_effective(self) -> int:
         """The effective priority of this work request."""
         return self.priority_base + self.priority_adjustment
+
+    @property
+    def priority_for_metrics(self) -> str:
+        """A low-cardinality label for the effective priority."""
+        if self.priority_effective >= MIN_PRIORITY_NORMAL:
+            return "normal"
+        elif self.priority_effective >= MIN_PRIORITY_BACKGROUND:
+            return "background"
+        else:
+            return "indefinite"
 
     @property
     def is_workflow(self) -> bool:
@@ -3407,6 +3479,15 @@ class NotificationChannel(models.Model):
     method = models.CharField(max_length=10, choices=Methods.choices)
     data = models.JSONField(default=dict, blank=True)
 
+    def __str__(self) -> str:
+        """Return name."""
+        return self.name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Run validators and save the instance."""
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
     def clean(self) -> None:
         """
         Ensure that data is valid for the specific method.
@@ -3422,28 +3503,19 @@ class NotificationChannel(models.Model):
 
         return super().clean()
 
-    def save(self, *args: Any, **kwargs: Any) -> None:
-        """Run validators and save the instance."""
-        self.full_clean()
-        return super().save(*args, **kwargs)
-
-    def __str__(self) -> str:
-        """Return name."""
-        return self.name
-
 
 def compute_workflow_last_activity(workflow: WorkRequest) -> dt.datetime | None:
     """
     Compute the last activity timestamp of a workflow.
 
-    This is the latest ``started_at``/``completed_at`` of its descendants.
+    This is the latest relevant timestamp of its descendants.
     """
     last_activity = (
         WorkRequest.objects.filter(id=workflow.id)
         .workflow_flattened(include_invisible=True)
         .aggregate(
             last_activity=Max(
-                Greatest("started_at", "completed_at"),
+                Greatest("pending_at", "started_at", "completed_at"),
                 output_field=DateTimeField(blank=True, null=True),
             )
         )["last_activity"]
@@ -3577,9 +3649,8 @@ class DeleteUnused:
         # CollectionItem.created_by_workflow/removed_by_workflow but the
         # CollectionItem.parent_collection is WorkRequest.internal_collection
         # the WorkRequest can be deleted.
-        to_delete = {
-            wr
-            for wr in self.queryset.exclude(
+        to_delete = set(
+            self.queryset.exclude(
                 Exists(
                     # See https://stackoverflow.com/questions/67775006/django-queryset-matching-null-value-with-null-outerref  # noqa: E501
                     # and https://code.djangoproject.com/ticket/31714
@@ -3602,7 +3673,7 @@ class DeleteUnused:
                     )
                 )
             )
-        }
+        )
 
         # Keep work requests whose parent is not in the queryset
         to_keep: set[WorkRequest]

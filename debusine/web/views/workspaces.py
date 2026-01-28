@@ -17,6 +17,7 @@ from typing import Any
 from django.contrib import messages
 from django.db.models import Count, QuerySet
 from django.http import HttpRequest, HttpResponse
+from django.urls import reverse
 
 from debusine.artifacts.models import (
     BareDataCategory,
@@ -37,6 +38,7 @@ from debusine.web.forms import (
     WorkspaceInheritanceForm,
     WorkspaceInheritanceFormSet,
 )
+from debusine.web.urls.url_utils import make_absolute_archives, urlconf_archives
 from debusine.web.views.base import (
     DetailViewBase,
     FormViewBase,
@@ -55,7 +57,8 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     context_object_name = "workspace"
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -65,6 +68,19 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     def get_place(self) -> Place:
         """Return the Place for this page."""
         return self.object.ui(self.request).place
+
+    def get_deb_archive_url(self) -> str:
+        """Return the Debian archive url for the current workspace."""
+        with urlconf_archives():
+            return make_absolute_archives(
+                reverse(
+                    "archive-root",
+                    kwargs={
+                        "scope": self.object.scope.name,
+                        "workspace": self.object.name,
+                    },
+                )
+            )
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
@@ -93,6 +109,10 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         )
         ctx["collection_stats"] = stats
         ctx["collection_count"] = sum(s["count"] for s in stats)
+        if Collection.objects.filter(
+            workspace=self.object, category=CollectionCategory.ARCHIVE
+        ).exists():
+            ctx["deb_archive_url"] = self.get_deb_archive_url()
 
         return ctx
 
@@ -113,7 +133,8 @@ class WorkspaceUpdateView(
         self.enforce(context.workspace.can_configure)
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -133,7 +154,8 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
     context_object_name = "workspace"
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -264,7 +286,8 @@ class WorkspaceUpdateInheritanceView(
         self.enforce(context.workspace.can_configure)
 
     def get_object(
-        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+        self,
+        queryset: QuerySet[Workspace] | None = None,  # noqa: ARG002, U100
     ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.init()
@@ -279,9 +302,7 @@ class WorkspaceUpdateInheritanceView(
             .place_update_inheritance
         )
 
-    def get_context_data(
-        self, *args: Any, **kwargs: Any
-    ) -> dict[str, Any]:  # noqa: U100
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context data for the view."""
         ctx = super().get_context_data(**kwargs)
         ctx["available"] = json.dumps(
@@ -300,7 +321,7 @@ class WorkspaceUpdateInheritanceView(
         return ctx
 
     def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+        self, request: HttpRequest, *args: Any, **kwargs: Any
     ) -> HttpResponse:
         """Handle POST requests."""
         self.object = self.get_object()

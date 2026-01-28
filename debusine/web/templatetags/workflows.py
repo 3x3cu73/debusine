@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Template tag library for workflows."""
+
 from django import template
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -18,8 +19,10 @@ from debusine.db.models import WorkRequest
 register = template.Library()
 
 
-@register.simple_tag
-def workflow_runtime_status_small(workflow: WorkRequest) -> str:
+@register.simple_tag(takes_context=True)
+def workflow_runtime_status_small(
+    context: template.Context, workflow: WorkRequest
+) -> str:
     """
     Render workflow runtime status component.
 
@@ -74,7 +77,9 @@ def workflow_runtime_status_small(workflow: WorkRequest) -> str:
         )
 
         if workflow_runtime_status == WorkRequest.RuntimeStatuses.NEEDS_INPUT:
-            work_request_needs_input = _first_workrequest_needs_input(workflow)
+            work_request_needs_input = _first_workrequest_needs_input(
+                context["workflows_flattened"][workflow.id]
+            )
             if work_request_needs_input is not None:
                 runtime_status_html = format_html(
                     '<a href="{url}">{runtime_status_html}</a>',
@@ -106,14 +111,12 @@ def workflow_runtime_status_small(workflow: WorkRequest) -> str:
     return html
 
 
-def _first_workrequest_needs_input(workflow: WorkRequest) -> WorkRequest | None:
-    assert workflow.task_type == TaskTypes.WORKFLOW
-
+def _first_workrequest_needs_input(
+    workflow_flattened: list[WorkRequest],
+) -> WorkRequest | None:
     for work_request in sorted(
-        WorkRequest.objects.filter(pk=workflow.pk).workflow_flattened(),
-        key=lambda workrequest: workrequest.created_at,
+        workflow_flattened, key=lambda workrequest: workrequest.created_at
     ):
-        assert isinstance(work_request, WorkRequest)
         if (
             work_request.task_type == TaskTypes.WAIT
             and work_request.status == WorkRequest.Statuses.RUNNING

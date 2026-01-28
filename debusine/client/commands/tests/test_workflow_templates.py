@@ -11,6 +11,7 @@
 
 from collections.abc import Callable
 from functools import partial
+from textwrap import dedent
 from typing import Any
 from unittest import mock
 
@@ -45,7 +46,6 @@ class WorkflowTemplateCommandTests(BaseCliTests):
 
     @Command.preserve_registry()
     def _command(self, **kwargs: Any) -> WorkflowTemplateCommand:
-
         class ConcreteWorkflowTemplateCommand(WorkflowTemplateCommand):
             """Version of WorkflowTemplateCommand that can be instantiated."""
 
@@ -142,7 +142,7 @@ class CreateTests(BaseCliTests):
             self._command(task_name, template_name, "--yaml", *args)
         )
         assert isinstance(command, DebusineCommand)
-        result = WorkflowTemplateData(id=42, **data.dict())
+        result = WorkflowTemplateData(id=42, **data.model_dump())
         result.links = {"self": "/api/wt/42", "webui_self": "/wt/42"}
         with mock.patch.object(
             command.debusine, "workflow_template_create", return_value=result
@@ -155,12 +155,12 @@ class CreateTests(BaseCliTests):
 
     def assertStdoutYaml(
         self,
-        workspace: str,  # noqa: U100
+        workspace: str,  # noqa: ARG002, U100
         stdout: str,
         result: WorkflowTemplateData,
     ) -> None:
         """Ensure the program stdout matches the given result."""
-        actual = WorkflowTemplateData.parse_obj(yaml.safe_load(stdout))
+        actual = WorkflowTemplateData.model_validate(yaml.safe_load(stdout))
         self.assertEqual(actual, result)
 
     def test_invalid_task_name(self) -> None:
@@ -268,15 +268,23 @@ class CreateTests(BaseCliTests):
         """cli.execute() deals with different invalid data."""
         workflow_templates = [
             {
-                "data": (
-                    "test:\n"
-                    "  name: a-name\n"
-                    "    first-name: some first name"
+                "data": dedent(
+                    """\
+                    test:
+                      name: a-name
+                        first-name: some first name
+                    """
                 ),
                 "comment": "yaml.safe_load raises ScannerError",
             },
             {
-                "data": ("input:\n  source_url: https://example.com\n )"),
+                "data": dedent(
+                    """\
+                    input:
+                      source_url: https://example.com
+                     )
+                    """
+                ),
                 "comment": "yaml.safe_load raises ParserError",
             },
         ]
@@ -290,7 +298,7 @@ class CreateTests(BaseCliTests):
                 cli = self.create_cli(
                     self._command("task-name", "template-name")
                 )
-                stderr, stdout = self.capture_output(
+                stderr, _ = self.capture_output(
                     cli.execute, assert_system_exit_code=3
                 )
 
@@ -402,7 +410,7 @@ class ManageTests(BaseCliTests):
             runtime_parameters={},
             priority=42,
         )
-        self.edited = self.sample.copy()
+        self.edited = self.sample.model_copy()
 
     def call(
         self, *args: str, assert_system_exit_code: int | None = None
@@ -526,7 +534,7 @@ class EditTests(BaseCliTests):
             runtime_parameters={},
             priority=42,
         )
-        self.edited = self.sample.copy()
+        self.edited = self.sample.model_copy()
 
     def edit(
         self,

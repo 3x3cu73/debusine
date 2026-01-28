@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the base Task classes."""
+
 import abc
 import datetime as dt
 import errno
@@ -25,17 +26,12 @@ import traceback
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
 
 import psutil
 from debian.debian_support import Version
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
@@ -327,7 +323,7 @@ class BaseTaskTests(TestCase):
             "foo": "bar",
         }
 
-        data = SampleBaseTask2Data.parse_obj(task_data)
+        data = SampleBaseTask2Data.model_validate(task_data)
 
         self.assertEqual(
             data,
@@ -344,7 +340,9 @@ class BaseTaskTests(TestCase):
         }
 
         with self.assertRaisesRegex(TaskConfigError, "notifications"):
-            SampleBaseTask2({**task_data.dict(), **task_data_notification})
+            SampleBaseTask2(
+                {**task_data.model_dump(), **task_data_notification}
+            )
 
     def test_configure_fails_with_bad_schema(self) -> None:
         """configure() raises TaskConfigError if schema is not respected."""
@@ -356,7 +354,7 @@ class BaseTaskTests(TestCase):
         """configure() doesn't raise TaskConfigError."""
         task_data = SampleBaseTask2Data(foo="bar", bar=3.14)
 
-        task2 = SampleBaseTask2(task_data.dict())
+        task2 = SampleBaseTask2(task_data.model_dump())
 
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)
@@ -501,6 +499,7 @@ class BaseTaskTests(TestCase):
                 def _execute(self) -> bool:
                     raise NotImplementedError()
 
+                @override
                 def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
@@ -750,9 +749,9 @@ class BaseTaskTests(TestCase):
     def test_ensure_collection_category_raise(self) -> None:
         with self.assertRaisesRegex(
             TaskConfigError,
-            fr"^source_collection: unexpected collection category: "
-            fr"'{CollectionCategory.TEST}'\. "
-            fr"Expected: '{CollectionCategory.SUITE}'$",
+            rf"^source_collection: unexpected collection category: "
+            rf"'{CollectionCategory.TEST}'\. "
+            rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
             BaseTask.ensure_collection_category(
                 configuration_key="source_collection",
@@ -895,9 +894,7 @@ class BaseExternalTaskTests(TestCase):
             category=ArtifactCategory.TEST,
             created_at=dt.datetime.now(),
             data={},
-            download_tar_gz_url=pydantic.parse_obj_as(
-                pydantic.AnyUrl, "https://example.com"
-            ),
+            download_tar_gz_url="https://example.com",
             files_to_upload=[],
         )
         assert isinstance(self.task.debusine, MagicMock)
@@ -1476,8 +1473,11 @@ class RunCommandTaskForTesting(
         assert self._popen
         self._popen.wait(timeout=5)
 
+    @override
     def _wait_popen(
-        self, popen: subprocess.Popen[Any], timeout: float  # noqa: U100
+        self,
+        popen: subprocess.Popen[Any],
+        timeout: float,  # noqa: U100
     ) -> int:
         # Calls TaskMixins._wait_popen() with a short timeout
 
@@ -1505,6 +1505,7 @@ class RunCommandTaskForTesting(
                 # If _wait_popen is called again: no killing again
                 self._wait_popen_sigkill = False
 
+    @override
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
         raise NotImplementedError()
@@ -2498,11 +2499,11 @@ class ExtraRepositoryMixinTests(TestCase):
         for repo in extra_repositories:
             if repo.get("url"):
                 parsed_extra_repositories.append(
-                    ExtraExternalRepository.parse_obj(repo)
+                    ExtraExternalRepository.model_validate(repo)
                 )
             else:
                 parsed_extra_repositories.append(
-                    ExtraDebusineRepository.parse_obj(repo)
+                    ExtraDebusineRepository.model_validate(repo)
                 )
         self.task.data.extra_repositories = parsed_extra_repositories
 
@@ -2513,39 +2514,38 @@ class ExtraRepositoryMixinTests(TestCase):
             )
         )
 
-    def test_supports_deb822_sources(self) -> None:
-        """Test supports_deb822_sources with 4 sample distributions."""
-        self.assertFalse(self.task.supports_deb822_sources("jessie"))
-        self.assertFalse(self.task.supports_deb822_sources("trusty"))
-        self.assertTrue(self.task.supports_deb822_sources("stretch"))
-        self.assertTrue(self.task.supports_deb822_sources("xenial"))
-
     def test_supports_inline_signed_by(self) -> None:
         """Test supports_inline_signed_by with 4 sample distributions."""
-        self.assertFalse(self.task.supports_deb822_sources("jessie"))
-        self.assertFalse(self.task.supports_deb822_sources("trusty"))
-        self.assertTrue(self.task.supports_deb822_sources("bookworm"))
-        self.assertTrue(self.task.supports_deb822_sources("jammy"))
+        self.assertFalse(self.task.supports_inline_signed_by("stretch"))
+        self.assertFalse(self.task.supports_inline_signed_by("xenial"))
+        self.assertTrue(self.task.supports_inline_signed_by("bookworm"))
+        self.assertTrue(self.task.supports_inline_signed_by("jammy"))
 
-    def test_write_extra_repository_config_jessie_no_keys(self) -> None:
-        """Test repositories without deb822 or keys."""
+    def test_write_extra_repository_config_no_keys(self) -> None:
+        """Test repositories with no keys."""
         self.configure_extra_repositories(
             {
                 "url": "http://example.net",
-                "suite": "bookworm",
+                "suite": "stretch",
                 "components": ["main"],
             },
         )
         self.set_dynamic_data()
 
-        self.task.write_extra_repository_config("jessie", self.directory)
+        self.task.write_extra_repository_config("stretch", self.directory)
 
         self.assertEqual(self.task.extra_repository_keys, [])
-        self.assertEqual(self.task.extra_repository_sources, [])
-        self.assertEqual(len(self.task.extra_repository_lists), 1)
+        self.assertEqual(len(self.task.extra_repository_sources), 1)
         self.assertEqual(
-            self.task.extra_repository_lists[0].read_text(),
-            "deb http://example.net bookworm main\n",
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net/
+                Suites: stretch
+                Components: main
+                """
+            ),
         )
 
     def test_write_extra_repository_config_two_keys(self) -> None:
@@ -2553,19 +2553,19 @@ class ExtraRepositoryMixinTests(TestCase):
         self.configure_extra_repositories(
             {
                 "url": "http://example.net/",
-                "suite": "a",
+                "suite": "stretch",
                 "components": ["a"],
                 "signing_key": "KEY A",
             },
             {
                 "url": "http://example.net/",
-                "suite": "b/",
+                "suite": "stretch/",
                 "signing_key": "KEY B",
             },
         )
         self.set_dynamic_data()
 
-        self.task.write_extra_repository_config("jessie", self.directory)
+        self.task.write_extra_repository_config("stretch", self.directory)
 
         self.assertEqual(len(self.task.extra_repository_keys), 2)
         expected_keys = ["KEY A\n", "KEY B\n"]
@@ -2574,17 +2574,29 @@ class ExtraRepositoryMixinTests(TestCase):
         ):
             self.assertEqual(key_file.read_text(), expected_key)
 
-        self.assertEqual(self.task.extra_repository_sources, [])
-        self.assertEqual(len(self.task.extra_repository_lists), 2)
+        self.assertEqual(len(self.task.extra_repository_sources), 2)
         self.assertEqual(
-            self.task.extra_repository_lists[0].read_text(),
-            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_0.asc]"
-            " http://example.net/ a a\n",
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net/
+                Suites: stretch
+                Components: a
+                Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
+                """
+            ),
         )
         self.assertEqual(
-            self.task.extra_repository_lists[1].read_text(),
-            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_1.asc]"
-            " http://example.net/ b/\n",
+            self.task.extra_repository_sources[1].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net/
+                Suites: stretch/
+                Signed-By: /etc/apt/keyrings/extra_apt_key_1.asc
+                """
+            ),
         )
 
     def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
@@ -2630,14 +2642,13 @@ class ExtraRepositoryMixinTests(TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: bullseye
                 Components: main non-free
                 Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
                 """
             ),
         )
-        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
         """Test repositories in deb822 format with keys inline."""
@@ -2667,7 +2678,7 @@ class ExtraRepositoryMixinTests(TestCase):
             textwrap.dedent(
                 """\
                 Types: deb
-                URIs: http://example.net
+                URIs: http://example.net/
                 Suites: bookworm
                 Components: main non-free
                 Signed-By:
@@ -2678,7 +2689,6 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
-        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_debusine_repository_default_components(self) -> None:
         self.configure_extra_repositories(
@@ -2726,7 +2736,6 @@ class ExtraRepositoryMixinTests(TestCase):
                 """
             ),
         )
-        self.assertEqual(self.task.extra_repository_lists, [])
 
     def test_write_extra_debusine_repository_missing_components(self) -> None:
         self.configure_extra_repositories(
@@ -2799,47 +2808,6 @@ class ExtraRepositoryMixinTests(TestCase):
                  -----END PGP PUBLIC KEY BLOCK-----
                 """
             ),
-        )
-        self.assertEqual(self.task.extra_repository_lists, [])
-
-    def test_iter_oneline_sources(self) -> None:
-        """Test iter_oneline_sources with a variety of sources."""
-        self.configure_extra_repositories(
-            {
-                "url": "http://example.net",
-                "suite": "flat/",
-            },
-            {
-                "url": "http://example.com",
-                "suite": "bookworm",
-                "components": ["main", "non-free"],
-            },
-            {
-                "url": "http://example.org",
-                "suite": "buster",
-                "components": ["main", "non-free"],
-                "signing_key": "\n".join(
-                    (
-                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                        "",
-                        "ABCDEFGHI",
-                        "-----END PGP PUBLIC KEY BLOCK-----",
-                    )
-                ),
-            },
-        )
-        self.set_dynamic_data()
-        sources = list(self.task.iter_oneline_sources())
-        self.assertEqual(
-            sources,
-            [
-                "deb http://example.net flat/",
-                "deb http://example.com bookworm main non-free",
-                (
-                    "deb [signed-by=/etc/apt/keyrings/extra_apt_key_2.asc] "
-                    "http://example.org buster main non-free"
-                ),
-            ],
         )
 
     def test_get_input_artifacts_ids(self) -> None:

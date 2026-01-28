@@ -9,7 +9,7 @@
 
 """URLs for package archives."""
 
-from django.urls import include, path
+from django.urls import URLPattern, URLResolver, include, path
 
 # Make sure the snapshot converter is registered.
 import debusine.web.archives.converters  # noqa: F401
@@ -22,6 +22,11 @@ from debusine.web.archives.views import (
     SuiteRootView,
     TopLevelFileView,
 )
+from debusine.web.views.views import ThemeSelectionView
+
+service_urlpatterns: list[URLPattern | URLResolver] = [
+    path("theme/", ThemeSelectionView.as_view(), name="theme-selection"),
+]
 
 archive_urlpatterns = [
     path("", ArchiveRootView.as_view(), name="archive-root"),
@@ -55,10 +60,16 @@ archive_urlpatterns = [
     path("<path:path>", TopLevelFileView.as_view(), name="top-level-file"),
 ]
 
-urlpatterns = [
+# When embedding the archives site under __archives__/, skip the service
+# urlpatterns as they are already present in the enclosing urlconf
+embedded_urlpatterns = [
     path(
         "<str:scope>/<str:workspace>/<snapshot:snapshot>/",
         include(archive_urlpatterns),
     ),
     path("<str:scope>/<str:workspace>/", include(archive_urlpatterns)),
 ]
+
+urlpatterns = [
+    path("-/", include(service_urlpatterns)),
+] + embedded_urlpatterns

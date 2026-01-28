@@ -9,7 +9,6 @@
     {% if paginator %}
         <div class="flex-grow-1" id="workflow-list-table-rows">
             {% for workflow in paginator.page_obj %}
-                {% ui workflow as w %}
                 <div class="p-2 border-bottom">
                     <div class="d-flex justify-content-between">
                         <div class="flex-grow-1">
@@ -21,14 +20,18 @@
                         </div>
                         <div>
                             {% spaceless %}
-                                {% include "web/_badge-count.html" with title="Work requests completed successfully" bg_class="success" count=w.workflow_work_requests_success only %}
-                                <!-- -->-<!-- -->
-                                {% include "web/_badge-count.html" with title="Work requests terminated with a failure" bg_class="danger" count=w.workflow_work_requests_failure only %}
+                                {% with work_request_result_count=work_request_result_counts|lookup:workflow.id %}
+                                    {% include "web/_badge-count.html" with title="Work requests completed successfully" bg_class="success" count=work_request_result_count.success only %}
+                                    <!-- -->-<!-- -->
+                                    {% include "web/_badge-count.html" with title="Work requests terminated with a failure" bg_class="danger" count=work_request_result_count.failure only %}
+                                {% endwith %}
                             {% endspaceless %}
                             {% spaceless %}
-                                {% include "web/_badge-count.html" with title="Pending work requests" bg_class="secondary" count=w.workflow_work_requests_pending only %}
-                                <!-- -->-<!-- -->
-                                {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=w.workflow_work_requests_blocked only %}
+                                {% with work_request_status_count=work_request_status_counts|lookup:workflow.id %}
+                                    {% include "web/_badge-count.html" with title="Pending work requests" bg_class="secondary" count=work_request_status_count.pending only %}
+                                    <!-- -->-<!-- -->
+                                    {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=work_request_status_count.blocked only %}
+                                {% endwith %}
                             {% endspaceless %}
                         </div>
                     </div>

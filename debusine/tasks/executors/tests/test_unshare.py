@@ -427,8 +427,7 @@ class UnshareInstanceTests(TestCase):
     def patch_unshare_command_args(self, command: str, args: list[str]) -> None:
         """Patch UnshareExecutor._unshare_command and _unshare_default_args."""
         unshare_command = mock.patch(
-            "debusine.tasks.executors.unshare."
-            "UnshareInstance.unshare_command",
+            "debusine.tasks.executors.unshare.UnshareInstance.unshare_command",
             new=command,
         )
         unshare_command.start()

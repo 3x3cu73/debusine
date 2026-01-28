@@ -243,7 +243,7 @@ class TaskHistoryManager(CollectionManagerInterface):
         """
         if key in {"same_work_request", "same_workflow"}:
             if isinstance(value, LookupSingle):
-                value = LookupMultiple.parse_obj([value])
+                value = LookupMultiple((value,))
             items = lookup_multiple(
                 value, workspace, user=user, workflow_root=workflow_root
             )

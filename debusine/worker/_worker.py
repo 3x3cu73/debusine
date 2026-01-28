@@ -41,6 +41,7 @@ Objects documentation
 ---------------------
 
 """
+
 import asyncio
 import functools
 import logging
@@ -50,18 +51,14 @@ import socket
 import time as tm
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from textwrap import dedent
 from threading import Lock
 from typing import Any, Literal, NoReturn, assert_never
 
 import aiohttp
-from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
-
-try:
-    from pydantic.v1 import ValidationError
-except ImportError:
-    from pydantic import ValidationError  # type: ignore
-
 import tenacity
+from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
+from pydantic import ValidationError
 
 from debusine.artifacts.models import RuntimeStatistics, TaskTypes
 from debusine.client.debusine import Debusine
@@ -442,11 +439,13 @@ class Worker:
          and it logs the reason.
         """
 
-        def connected(msg_content: dict[Any, Any]) -> None:  # noqa: U100
+        def connected(
+            msg_content: dict[Any, Any],  # noqa: ARG001, U100
+        ) -> None:
             logging.info("Connected to %s", self._config.api_url)
 
         async def work_request_available(
-            msg_content: dict[Any, Any],  # noqa: U100
+            msg_content: dict[Any, Any],  # noqa: ARG001, U100
         ) -> None:
             await self._request_and_execute_work_request()
 
@@ -476,7 +475,7 @@ class Worker:
             )
             if work_request.status == HTTPOk.status_code:
                 try:
-                    work_request_obj = WorkRequestResponse.parse_raw(
+                    work_request_obj = WorkRequestResponse.model_validate_json(
                         await work_request.text()
                     )
                 except ValidationError as exc:
@@ -495,7 +494,8 @@ class Worker:
         return await inner()
 
     async def _send_dynamic_metadata(
-        self, msg_content: dict[Any, Any]  # noqa: U100
+        self,
+        msg_content: dict[Any, Any],  # noqa: ARG002, U100
     ) -> None:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
@@ -806,11 +806,15 @@ class Worker:
         stdout, stderr = await p.communicate()
         if p.returncode != 0:
             logging.warning(
-                "Hooks failed to execute in %r .\n"
-                "stdout:\n"
-                "%s\n"
-                "stderr:\n"
-                "%s",
+                dedent(
+                    """\
+                    Hooks failed to execute in %r .
+                    stdout:
+                    %s
+                    stderr:
+                    %s
+                    """
+                ).rstrip("\n"),
                 str(hook_dir),
                 stdout.decode("utf-8", errors="replace"),
                 stderr.decode("utf-8", errors="replace"),

@@ -37,8 +37,7 @@ class Pull(WorkspaceCommand, group="task-config"):
             "collection",
             type=str,
             nargs="?",
-            help="collection name"
-            " (not needed to refresh an existing checkout)",
+            help="collection name (not needed to refresh an existing checkout)",
         )
         parser.add_argument(
             "--workdir",

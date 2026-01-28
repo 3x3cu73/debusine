@@ -32,7 +32,6 @@ affected_workflows = {
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0027_rename_worker_static_native_architecture"),
     ]

@@ -13,6 +13,7 @@ Tests for generic templates or included templates.
 The majority of template code is tested via test_views.py. Any other specific
 code for templates is tested in this file.
 """
+
 from django.core.handlers import exception
 from django.template.loader import get_template
 from django.urls import Resolver404

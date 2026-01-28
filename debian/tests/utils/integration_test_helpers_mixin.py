@@ -176,10 +176,10 @@ class IntegrationTestHelpersMixin(TestCase):
                 src_artifact = SourcePackage.create(
                     name=package_name, version=version, files=files
                 )
-                data = src_artifact.data.dict()
+                data = src_artifact.data.model_dump()
             elif artifact_type == ArtifactCategory.BINARY_PACKAGE:
                 bin_artifact = BinaryPackage.create(file=files[0])
-                data = bin_artifact.data.dict()
+                data = bin_artifact.data.model_dump()
             else:
                 raise NotImplementedError(
                     f"cannot generate artifact data for {artifact_type}"
@@ -337,10 +337,12 @@ class IntegrationTestHelpersMixin(TestCase):
         assert workflow_template_result.returncode == 0
 
         workflow_id = Client.execute_command(
-            "create-workflow",
+            "workflow",
+            "start",
+            "--yaml",
             f"mmdebstrap-environment-{'-'.join(suites)}",
             stdin=yaml.safe_dump({}),
-        )["workflow_id"]
+        )["id"]
 
         # The worker should get the new work request and start executing it
         assert Client.wait_for_work_request_completed(

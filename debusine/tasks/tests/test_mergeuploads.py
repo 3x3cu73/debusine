@@ -67,7 +67,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         self.task_db = FakeTaskDatabase(
             multiple_lookups={
                 # input.uploads
-                (LookupMultiple.parse_obj([421, 666]), None): [
+                (LookupMultiple((421, 666)), None): [
                     ArtifactInfo(
                         id=421,
                         category=ArtifactCategory.UPLOAD,
@@ -139,7 +139,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
+        binary_artifacts_lookup = LookupMultiple((421, 666))
         self.task_db.multiple_lookups[(binary_artifacts_lookup, None)][1] = (
             ArtifactInfo(
                 id=666,
@@ -165,7 +165,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
     def test_compute_dynamic_raise_task_error_wrong_category(self) -> None:
-        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
+        binary_artifacts_lookup = LookupMultiple((421, 666))
         self.task_db.multiple_lookups[(binary_artifacts_lookup, None)][0] = (
             ArtifactInfo(
                 id=421,
@@ -297,8 +297,8 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 all_changes[1][field] = "mismatch"
                 with self.assertRaisesRegex(
                     MergeUploadsError,
-                    fr"{field} fields do not match: "
-                    fr"\[{all_changes[0][field]!r}, 'mismatch'\]",
+                    rf"{field} fields do not match: "
+                    rf"\[{all_changes[0][field]!r}, 'mismatch'\]",
                 ):
                     self.task.merge_changes(execute_directory, all_changes)
 
@@ -396,12 +396,12 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 execute_directory = self.create_temporary_directory()
                 with self.assertRaisesRegex(
                     MergeUploadsError,
-                    fr"Entries in {field} for mismatch_1\.0_all.deb do not "
-                    fr"match: "
-                    fr"\{{'{checksum}': '0002', 'size': '24', "
-                    fr"'name': 'mismatch_1\.0_all.deb'\}} != "
-                    fr"\{{'{checksum}': '0003', 'size': '32', "
-                    fr"'name': 'mismatch_1\.0_all.deb'\}}",
+                    rf"Entries in {field} for mismatch_1\.0_all.deb do not "
+                    rf"match: "
+                    rf"\{{'{checksum}': '0002', 'size': '24', "
+                    rf"'name': 'mismatch_1\.0_all.deb'\}} != "
+                    rf"\{{'{checksum}': '0003', 'size': '32', "
+                    rf"'name': 'mismatch_1\.0_all.deb'\}}",
                 ):
                     self.task.merge_changes(
                         execute_directory,

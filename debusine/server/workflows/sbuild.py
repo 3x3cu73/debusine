@@ -10,6 +10,7 @@
 
 import re
 from functools import cached_property
+from typing import override
 
 from debian.debian_support import DpkgArchTable
 
@@ -51,13 +52,16 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
     TASK_NAME = "sbuild"
 
+    @override
     def post_init(self) -> None:
         """Initialize."""
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
+    @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> SbuildWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.
@@ -194,6 +198,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             )
         return Artifact.objects.get(id=env_id)
 
+    @override
     def validate_input(self) -> None:
         """Thorough validation of input data."""
         # Validate target_distribution
@@ -206,13 +211,14 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         # self.architectures
         self.architectures
 
-        vendor, codename = self.data.target_distribution.split(":", 1)
+        _vendor, _codename = self.data.target_distribution.split(":", 1)
 
         # Make sure we have environments for all architectures we need
         for arch in self.architectures:
             # Attempt to get the environment to validate its lookup
             self._get_environment(arch)
 
+    @override
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
         assert self.work_request is not None
@@ -244,7 +250,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
         build_architecture = self._get_build_architecture(architecture)
-        input_ = self.data.input.copy()
+        input_ = self.data.input.model_copy()
 
         input_.source_artifact = (
             workflow_utils.locate_debian_source_package_lookup(
@@ -396,6 +402,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                 },
             )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return workflow input artifacts (the source package)."""
         return [

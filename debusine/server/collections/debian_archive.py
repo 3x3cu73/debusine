@@ -97,9 +97,9 @@ class DebianArchiveManager(CollectionManagerInterface):
         *,
         user: User,
         workflow: WorkRequest | None = None,
-        variables: dict[str, Any] | None = None,  # noqa: U100
-        name: str | None = None,  # noqa: U100
-        replace: bool = False,  # noqa: U100
+        variables: dict[str, Any] | None = None,  # noqa: ARG002, U100
+        name: str | None = None,  # noqa: ARG002, U100
+        replace: bool = False,  # noqa: ARG002, U100
         created_at: dt.datetime | None = None,
         replaced_by: CollectionItem | None = None,
     ) -> CollectionItem:

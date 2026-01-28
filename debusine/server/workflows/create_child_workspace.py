@@ -9,6 +9,8 @@
 
 """Workflow that creates a child workspace from the one it's run on."""
 
+from typing import override
+
 from debusine.server.tasks.models import CreateChildWorkspaceData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -31,6 +33,7 @@ class CreateChildWorkspaceWorkflow(
 
     TASK_NAME = "create_child_workspace"
 
+    @override
     def populate(self) -> None:
         """Create the server task that creates the new workspace."""
         task_data = CreateChildWorkspaceData(
@@ -50,8 +53,10 @@ class CreateChildWorkspaceWorkflow(
             ),
         )
 
+    @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """
         Compute dynamic data for this workflow.

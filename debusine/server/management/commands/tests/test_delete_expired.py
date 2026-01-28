@@ -148,9 +148,7 @@ class DeleteExpiredCommandTests(TestCase):
         num_collections = Collection.objects.count()
         num_tokens = Token.objects.count()
 
-        stdout, stderr, retval = call_command(
-            "delete_expired", "--dry-run", verbosity=2
-        )
+        stdout, _, _ = call_command("delete_expired", "--dry-run", verbosity=2)
 
         self.assertEqual(
             stdout,
@@ -183,7 +181,7 @@ class DeleteExpiredCommandTests(TestCase):
 
     def test_delete_expired_dry_run(self) -> None:
         """Test --dry-run without verbose does not write to stdout."""
-        stdout, stderr, retval = call_command("delete_expired", "--dry-run")
+        stdout, _, _ = call_command("delete_expired", "--dry-run")
 
         # dry-run without verbose: no messages are written to stdout.
         self.assertEqual(stdout, "")
@@ -220,7 +218,7 @@ class DeleteExpiredCommandTests(TestCase):
             expire_at=timezone.now() - dt.timedelta(days=1)
         )
 
-        stdout, stderr, retval = call_command("delete_expired", verbosity=2)
+        stdout, _, _ = call_command("delete_expired", verbosity=2)
 
         self.assertEqual(
             stdout,
@@ -240,7 +238,7 @@ class DeleteExpiredCommandTests(TestCase):
     def test_delete_expired_verbose_nothing_deleted(self) -> None:
         """Test delete_expired verbose: print no artifact expired."""
         Artifact.objects.update(created_at=tomorrow())
-        stdout, stderr, retval = call_command("delete_expired", verbosity=2)
+        stdout, _, _ = call_command("delete_expired", verbosity=2)
 
         self.assertEqual(
             stdout,
@@ -345,9 +343,9 @@ class DeleteExpiredArtifactsTests(TestCase):
             workflow.save()
             assert workflow.internal_collection is not None
             collections[status] = workflow.internal_collection
-            collections[status].retains_artifacts = (
-                Collection.RetainsArtifacts.WORKFLOW
-            )
+            collections[
+                status
+            ].retains_artifacts = Collection.RetainsArtifacts.WORKFLOW
             collections[status].save()
             artifacts[status], _ = self.playground.create_artifact(
                 expiration_delay=1

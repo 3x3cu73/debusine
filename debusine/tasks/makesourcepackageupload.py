@@ -8,8 +8,9 @@
 # contained in the LICENSE file.
 
 """Unpack source package and run dpkg-genchanges on it."""
+
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 import debusine.utils
 from debusine.artifacts import Upload
@@ -41,6 +42,7 @@ class MakeSourcePackageUpload(
 
     TASK_VERSION = 1
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -52,6 +54,7 @@ class MakeSourcePackageUpload(
         self._changes_path: Path
         self._shell_script: Path
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> MakeSourcePackageUploadDynamicData:
@@ -85,6 +88,7 @@ class MakeSourcePackageUpload(
             parameter_summary=f"{package_name}_{version}",
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -94,6 +98,7 @@ class MakeSourcePackageUpload(
             self.dynamic_data.input_source_artifact_id,
         ]
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Populate work directory with user-specified source artifact."""
         if not self.debusine:
@@ -119,6 +124,7 @@ class MakeSourcePackageUpload(
 
         return True
 
+    @override
     def configure_for_execution(self, download_directory: Path) -> bool:
         r"""
         Find the .dsc file for dpkg-source and dpkg-genchanges.
@@ -182,6 +188,7 @@ ls -lh "$2"
 
         return True
 
+    @override
     def _cmdline(self) -> list[str]:
         """Build full makesourcepackageupload.sh command line."""
         return [
@@ -195,8 +202,12 @@ ls -lh "$2"
             self.data.target_distribution or "",
         ]
 
+    @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        execute_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Create DebianUpload artifact and relationships."""
         if not self.debusine:

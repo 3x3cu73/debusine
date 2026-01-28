@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Functions to get system information."""
+
 import subprocess
 from functools import cache
 from typing import Any

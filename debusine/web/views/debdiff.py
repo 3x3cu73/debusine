@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """View for DebDiff work request."""
+
 import re
 from collections import defaultdict
 from enum import StrEnum
@@ -15,8 +16,15 @@ from typing import Any, TypedDict, cast
 
 from unidiff import PatchSet
 
-from debusine.artifacts.models import ArtifactCategory, TaskTypes
-from debusine.db.models import ArtifactRelation, FileInArtifact
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianBinaryPackage,
+    DebianUpload,
+    TaskTypes,
+    get_source_package_name,
+    get_source_package_version,
+)
+from debusine.db.models import Artifact, ArtifactRelation, FileInArtifact
 from debusine.tasks import DebDiff
 from debusine.web.views.artifacts import ArtifactPlugin
 from debusine.web.views.files import FileWidget
@@ -371,11 +379,33 @@ class DebDiffViewWorkRequestPlugin(WorkRequestPlugin):
             data["source_artifact_original_id"] = source_artifacts[0]
             data["source_artifact_new_id"] = source_artifacts[1]
 
-        if (
+        elif (
             binary_artifacts := dynamic_data.input_binary_artifacts_ids
         ) is not None:
-            data["binary_artifacts_original_ids"] = binary_artifacts[0]
-            data["binary_artifacts_new_ids"] = binary_artifacts[1]
+            source_package_names: set[str] = set()
+
+            for binary_artifact in Artifact.objects.filter(
+                id__in=binary_artifacts[0]
+            ):
+                artifact_data = binary_artifact.create_data()
+
+                assert isinstance(
+                    artifact_data,
+                    (DebianBinaryPackage, DebianUpload),
+                )
+                src_pkg_name = get_source_package_name(artifact_data)
+                src_pkg_version = get_source_package_version(artifact_data)
+                source_package_names.add(f"{src_pkg_name}_{src_pkg_version}")
+
+            data["source_package_names"] = sorted(source_package_names)
+            data["binary_artifacts_new_count"] = len(binary_artifacts[1])
+            data["binary_artifacts_architecture"] = (
+                self.task.data.build_architecture
+            )
+        else:
+            # This branch is for WorkRequests where
+            # dynamic data is quite incomplete (old WorkRequests)
+            data["parameter_summary"] = dynamic_data.parameter_summary
 
         data["environment_id"] = dynamic_data.environment_id
         data["extra_arguments"] = self.task.data.extra_flags

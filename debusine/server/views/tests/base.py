@@ -12,16 +12,12 @@
 import logging
 from collections.abc import Callable
 from functools import partial
-from typing import Any, TypeVar, overload
+from typing import Any, overload
 from unittest import mock
 
 from django.test import Client
+from pydantic import BaseModel
 from rest_framework import status
-
-try:
-    from pydantic.v1 import BaseModel
-except ImportError:
-    from pydantic import BaseModel  # type: ignore
 
 from debusine.client import exceptions
 from debusine.client.debusine import Debusine
@@ -29,8 +25,6 @@ from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase as BaseTestCase
 from debusine.test.django import TestResponseType
-
-ClientModel = TypeVar("ClientModel", bound=BaseModel)
 
 
 class DjangoDebusineHttpClient(DebusineHttpClient):
@@ -69,7 +63,7 @@ class DjangoDebusineHttpClient(DebusineHttpClient):
     ) -> None: ...
 
     @overload
-    def _api_request(
+    def _api_request[ClientModel: BaseModel](
         self,
         method: str,
         url: str,
@@ -79,7 +73,7 @@ class DjangoDebusineHttpClient(DebusineHttpClient):
         expected_statuses: list[int] | None = None,
     ) -> ClientModel: ...
 
-    def _api_request(
+    def _api_request[ClientModel: BaseModel](
         self,
         method: str,
         url: str,

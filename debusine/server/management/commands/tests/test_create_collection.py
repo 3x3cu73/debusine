@@ -150,8 +150,8 @@ class CreateCollectionCommandTests(TestCase):
         """`create_collection` returns error: workspace not found."""
         with self.assertRaisesRegex(
             CommandError,
-            fr"^Workspace 'nonexistent' not found in scope "
-            fr"'{settings.DEBUSINE_DEFAULT_SCOPE}'$",
+            rf"^Workspace 'nonexistent' not found in scope "
+            rf"'{settings.DEBUSINE_DEFAULT_SCOPE}'$",
         ) as exc:
             call_command(
                 "create_collection",

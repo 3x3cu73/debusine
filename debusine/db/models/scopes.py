@@ -11,7 +11,7 @@
 
 import enum
 import re
-from typing import Any, Generic, Self, TYPE_CHECKING, TypeAlias, TypeVar, cast
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, cast
 
 import pgtrigger
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -73,9 +73,6 @@ def validate_scope_name(value: str) -> None:
         )
 
 
-A = TypeVar("A")
-
-
 class ScopeRoleBase(permissions.RoleBase):
     """Scope role implementation."""
 
@@ -110,7 +107,7 @@ class ScopeRoles(permissions.Roles, ScopeRoleBase, enum.ReprEnum):
 ScopeRoles.setup()
 
 
-class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
+class ScopeQuerySet[A](QuerySet["Scope", A]):
     """Custom QuerySet for Scope."""
 
     def with_role(self, user: PermissionUser, role: ScopeRoles) -> Self:
@@ -154,8 +151,6 @@ class Scope(models.Model):
 
     Roles: TypeAlias = ScopeRoles
 
-    objects = ScopeManager.from_queryset(ScopeQuerySet)()
-
     name = models.CharField(
         max_length=255,
         unique=True,
@@ -180,6 +175,8 @@ class Scope(models.Model):
         FileStore, related_name="scopes", through="db.FileStoreInScope"
     )
 
+    objects = ScopeManager.from_queryset(ScopeQuerySet)()
+
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
 
@@ -198,7 +195,7 @@ class Scope(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.ALWAYS,
     )
-    def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
+    def can_display(self, user: PermissionUser) -> bool:  # noqa: ARG002, U100
         """Check if the scope can be displayed."""
         return True
 
@@ -379,7 +376,10 @@ class FileStoreInScope(models.Model):
 
     #: If this field is set, then constrain `drain` to use the store with
     #: the given name in this scope.
-    drain_to = models.TextField(blank=True, null=True)
+    #
+    # TODO: ruff is correct that we shouldn't use null=True on a TextField,
+    # but fixing that retroactively is non-trivial.
+    drain_to = models.TextField(blank=True, null=True)  # noqa: DJ001
 
     #: If True, debusine will not add new files to this store.  Use this in
     #: combination with `drain` to prepare for removing the file store.

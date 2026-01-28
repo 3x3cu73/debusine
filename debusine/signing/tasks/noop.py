@@ -10,6 +10,7 @@
 """Signing-side no-operation task."""
 
 from pathlib import Path
+from typing import override
 
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SigningNoopData
@@ -26,10 +27,12 @@ class SigningNoop(
     TASK_NAME = "noop"
     TASK_VERSION = 1
 
+    @override
     def run(self, execute_directory: Path) -> bool:  # noqa: U100
         """Do nothing."""
         return self.data.result
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return "noop"

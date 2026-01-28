@@ -268,7 +268,7 @@ class ServerInfoTests(TestCase):
                 challenge=challenge,
                 hostname="hostname",
                 scope=server.scope,
-            ).dict(),
+            ).model_dump(),
         )
 
         output_lines = console.output.getvalue().splitlines()
@@ -297,7 +297,7 @@ class ServerInfoTests(TestCase):
             "https://debusine.debian.net/api/enroll/",
             json=EnrollConfirmPayload(
                 outcome=EnrollOutcome.CONFIRM, token=token
-            ).dict(),
+            ).model_dump(),
         )
 
         # Fetch the token
@@ -318,7 +318,9 @@ class ServerInfoTests(TestCase):
         responses.add(
             responses.POST,
             "https://debusine.debian.net/api/enroll/",
-            json=EnrollConfirmPayload(outcome=EnrollOutcome.CANCEL).dict(),
+            json=EnrollConfirmPayload(
+                outcome=EnrollOutcome.CANCEL
+            ).model_dump(),
         )
 
         # Fetch the token
@@ -1156,7 +1158,9 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token, user confirmed."""
         cfg = self._config()
 
-        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(
+            console: BufferConsole,  # noqa: ARG001, U100
+        ) -> bool:
             cfg.set_api_token("12345678")
             return True
 
@@ -1180,7 +1184,9 @@ class ServerConfigEditorTests(TestCase):
         """Test the save command with a token, user cancelled."""
         cfg = self._config()
 
-        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(
+            console: BufferConsole,  # noqa: ARG001, U100
+        ) -> bool:
             cfg.set_api_token(None)
             return True
 
@@ -1206,7 +1212,9 @@ class ServerConfigEditorTests(TestCase):
 
         call_count = 0
 
-        def _mock_fetch_token(console: BufferConsole) -> bool:  # noqa: U100
+        def _mock_fetch_token(
+            console: BufferConsole,  # noqa: ARG001, U100
+        ) -> bool:
             nonlocal call_count
             try:
                 match call_count:

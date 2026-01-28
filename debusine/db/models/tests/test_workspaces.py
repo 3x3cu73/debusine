@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
+
 import datetime as dt
 from typing import ClassVar
 from unittest import mock
@@ -1917,14 +1918,15 @@ class WorkspaceDeleteTests(TestCase):
             ],
             ordered=False,
         )
+        self.assertEqual(operation.artifact_relations.count(), 25)
         self.assertEqual(operation.artifacts.count(), 55)
-        self.assertEqual(operation.work_requests.count(), 74)
+        self.assertEqual(operation.assets.count(), 1)
+        self.assertEqual(operation.asset_usages.count(), 1)
         self.assertEqual(operation.collection_items.count(), 72)
         self.assertEqual(operation.collections.count(), 17)
         self.assertEqual(operation.file_in_artifacts.count(), 33)
-        self.assertEqual(operation.artifact_relations.count(), 25)
-        self.assertEqual(operation.asset_usages.count(), 1)
-        self.assertEqual(operation.assets.count(), 1)
+        self.assertEqual(operation.groups.count(), 1)
+        self.assertEqual(operation.work_requests.count(), 74)
         self.assertEqual(operation.workspace_roles.count(), 1)
 
     def test_delete(self) -> None:

@@ -29,7 +29,7 @@ class ListUsersCommandTests(TabularOutputTests, TestCase):
     def test_list_tokens_no_filtering(self) -> None:
         """list_users print the user's information."""
         with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command("list_users")
+            _, stderr, exit_code = call_command("list_users")
 
         self.assertEqual(output.col(0), [self.user.username])
         self.assertEqual(output.col(1), [self.user.email])

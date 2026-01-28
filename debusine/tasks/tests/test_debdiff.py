@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the debdiff task support on the worker."""
+
 import itertools
 import re
 from typing import Any
@@ -112,7 +113,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
     def test_configure_additional_properties_in_input(self) -> None:
         """Assert no additional properties in task_data input."""
-        error_msg = "extra fields not permitted"
+        error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 task_data={
@@ -142,7 +143,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -157,7 +158,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.UPLOAD,
@@ -197,7 +198,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -212,7 +213,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.UPLOAD,
@@ -262,14 +263,14 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=EmptyArtifactData(),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.BINARY_PACKAGE,
@@ -289,7 +290,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db),
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_compute_dynamic_data_raise_task_config_error_categories(
         self,
@@ -300,7 +301,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500]), None): [
+            (LookupMultiple((500,)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -314,7 +315,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([501]), None): [
+            (LookupMultiple((501,)), None): [
                 ArtifactInfo(
                     id=501,
                     category=ArtifactCategory.BINARY_PACKAGE,
@@ -333,7 +334,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r'^All binary artifacts must have the same category. '
             r'Found "debian:upload" and "debian:binary-package"$',
         ):
-            self.task.compute_dynamic_data(self.task_db),
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_compute_dynamic_data_raise_invalid_category(self) -> None:
         """Raise TaskConfigError: invalid categories binary artifacts."""
@@ -342,7 +343,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([500, 501]), None): [
+            (LookupMultiple((500, 501)), None): [
                 ArtifactInfo(
                     id=500,
                     category=ArtifactCategory.UPLOAD,
@@ -368,7 +369,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     ),
                 ),
             ],
-            (LookupMultiple.parse_obj([502, 503]), None): [
+            (LookupMultiple((502, 503)), None): [
                 ArtifactInfo(
                     id=502,
                     category=ArtifactCategory.UPLOAD,
@@ -402,14 +403,13 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r"than one artifact all must be of category debian:binary-package. "
             r"Found: debian:upload$",
         ):
-            self.task.compute_dynamic_data(self.task_db),
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_compute_dynamic_data_raise_binary_cannot_be_zero(self) -> None:
         self.configure_task(override={"input": {"binary_artifacts": [[], []]}})
         self.task_db.multiple_lookups = {
             # binary artifacts
-            (LookupMultiple.parse_obj([]), None): [],
-            (LookupMultiple.parse_obj([]), None): [],
+            (LookupMultiple(()), None): [],
         }
 
         with self.assertRaisesRegex(
@@ -419,7 +419,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 "cannot have zero artifacts (got 0 and 0)"
             ),
         ):
-            self.task.compute_dynamic_data(self.task_db),
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids_dynamic_dynamic_data_none(self) -> None:
         self.task.dynamic_data = None
@@ -438,14 +438,6 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             environment_id=1,
             input_source_artifacts_ids=None,
             input_binary_artifacts_ids=[[1, 2], [3, 4]],
-        )
-        self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
-
-    def test_get_input_artifacts_ids_source_binary_artifacts(self) -> None:
-        self.task.dynamic_data = DebDiffDynamicData(
-            environment_id=1,
-            input_source_artifacts_ids=[1, 2],
-            input_binary_artifacts_ids=[[3, 4]],
         )
         self.assertEqual(self.task.get_input_artifacts_ids(), [1, 2, 3, 4])
 

@@ -28,6 +28,7 @@ best-effort redirects from the old versions of URLs to the new ones. To prevent
 ambiguity, scope names are validated against a list of reserved keywords, which
 contains prefixes used for non-scoped URLs.
 """
+
 from typing import Any
 
 from django.conf import settings
@@ -38,11 +39,6 @@ from django.views.generic import RedirectView
 from debusine.web.views.auth import LoginView, LogoutView
 from debusine.web.views.task_status import TaskStatusView
 from debusine.web.views.views import ThemeSelectionView, ToastView
-
-# from django.conf import settings
-
-# if settings.DEBUG:
-#     import debug_toolbar
 
 service_urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
@@ -82,6 +78,15 @@ if (
         path("__debug__/", include(debug_toolbar.urls)),
     ]
 
+if settings.DEBUG:  # pragma: no cover
+    from debusine.web.archives.urls import (
+        embedded_urlpatterns as archive_urlpatterns,
+    )
+
+    service_urlpatterns += [
+        path("__archives__/", include(archive_urlpatterns)),
+    ]
+
 
 def make_urlpatterns(scope: str) -> list[Any]:
     """
@@ -95,7 +100,7 @@ def make_urlpatterns(scope: str) -> list[Any]:
         path("-/", include(service_urlpatterns)),
         path("", include("debusine.web.urls.homepage", namespace="homepage")),
         re_path(
-            fr"^{scope}/(?:workspace)/(?P<path>.+)",
+            rf"^{scope}/(?:workspace)/(?P<path>.+)",
             RedirectView.as_view(
                 url=f"/{scope}/%(path)s",
                 permanent=True,

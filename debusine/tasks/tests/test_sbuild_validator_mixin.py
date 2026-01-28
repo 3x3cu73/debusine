@@ -224,6 +224,6 @@ class SbuildValidatorMixinTests(TestCase):
             ),
             [
                 "Files in directory not referenced in "
-                f".changes or .dsc: [\'{str(file2)}\']"
+                f".changes or .dsc: ['{str(file2)}']"
             ],
         )

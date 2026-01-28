@@ -174,15 +174,19 @@ class IntegrationGenericTests(unittest.TestCase):
         Create work request, assert creation and wait for the work request
         to be completed. Assert expected_status and expected_result.
         """
-        create_work_request_output = Client.execute_command(
-            'create-work-request', self.TASK_NAME, stdin=task_data
+        original_start_latency_count = DebusineServer.get_metric(
+            metric_name="debusine_work_request_start_latency",
+            sample_name="debusine_work_request_start_latency_count",
+            task_type="Worker",
+            task_name=self.TASK_NAME,
+            priority="normal",
         )
 
-        # Work Request is registered
-        self.assertEqual(create_work_request_output['result'], 'success')
-        self.assertIn('registered', create_work_request_output['message'])
+        create_work_request_output = Client.execute_command(
+            "work-request", "create", "--yaml", self.TASK_NAME, stdin=task_data
+        )
 
-        work_request_id = create_work_request_output['work_request_id']
+        work_request_id = create_work_request_output["id"]
 
         # The client will check the status of the created request
         show_work_request_output = Client.execute_command(
@@ -207,6 +211,18 @@ class IntegrationGenericTests(unittest.TestCase):
 
         self.assertEqual(show_work_request_output["status"], expected_status)
         self.assertEqual(show_work_request_output["result"], expected_result)
+
+        # Metrics are recorded
+        new_start_latency_count = DebusineServer.get_metric(
+            metric_name="debusine_work_request_start_latency",
+            sample_name="debusine_work_request_start_latency_count",
+            task_type="Worker",
+            task_name=self.TASK_NAME,
+            priority="normal",
+        )
+        self.assertEqual(
+            new_start_latency_count, (original_start_latency_count or 0.0) + 1
+        )
 
     def test_web_login(self) -> None:
         """

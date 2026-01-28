@@ -8,13 +8,14 @@
 # contained in the LICENSE file.
 
 """Ontology definition of SystemBootstrap."""
+
 import abc
 import re
 import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Generic, TypeVar, cast
+from typing import Any, cast, override
 from urllib.parse import urljoin
 
 import requests
@@ -32,14 +33,9 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
-SBD = TypeVar("SBD", bound=SystemBootstrapData)
 
-
-class SystemBootstrap(
-    abc.ABC,
-    RunCommandTask[SBD, BaseDynamicTaskData],
-    DefaultDynamicData[SBD],
-    Generic[SBD],
+class SystemBootstrap[SBD: SystemBootstrapData](
+    abc.ABC, RunCommandTask[SBD, BaseDynamicTaskData], DefaultDynamicData[SBD]
 ):
     """Implement ontology SystemBootstrap."""
 
@@ -47,6 +43,7 @@ class SystemBootstrap(
 
     _OS_RELEASE_FILE = "os-release"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -78,7 +75,7 @@ class SystemBootstrap(
             SystemBootstrapRepositoryKeyring, repository.keyring
         )
         keyring, actual_sha256sum = get_url_contents_sha256sum(
-            repo_keyring.url, 100 * 1024 * 1024, allow_file=True
+            str(repo_keyring.url), 100 * 1024 * 1024, allow_file=True
         )
 
         if expected := repo_keyring.sha256sum:
@@ -208,8 +205,10 @@ class SystemBootstrap(
 
         return components
 
+    @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """
         Compute dynamic data.
@@ -239,6 +238,7 @@ class SystemBootstrap(
             configuration_context=architecture,
         )
 
+    @override
     def configure_for_execution(self, download_dir: Path) -> bool:
         """Create file.sources and add it into the log."""
         # Create file.sources (keyrings are downloaded, if needed)

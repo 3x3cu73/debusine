@@ -55,7 +55,9 @@ from debusine.test.test_utils import (
 
 
 def _mock_run(
-    args: list[str], run_as_root: bool = False, **kwargs: Any  # noqa: U100
+    args: list[str],
+    run_as_root: bool = False,  # noqa: ARG001, U100
+    **kwargs: Any,
 ) -> subprocess.CompletedProcess[AnyStr]:
     """Mock InstanceInterface.run using subprocess.run."""
     kwargs.setdefault("stdout", subprocess.PIPE)
@@ -124,7 +126,7 @@ class ExtractForSigningTests(
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (LookupMultiple.parse_obj([3, 4]), None): [
+                (LookupMultiple((3, 4)), None): [
                     ArtifactInfo(
                         id=3,
                         category=ArtifactCategory.BINARY_PACKAGE,
@@ -210,7 +212,7 @@ class ExtractForSigningTests(
         """compute_dynamic_data follows relations from upload artifacts."""
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([3, 4]), None): [
+            (LookupMultiple((3, 4)), None): [
                 ArtifactInfo(
                     id=3,
                     category=ArtifactCategory.UPLOAD,
@@ -298,7 +300,7 @@ class ExtractForSigningTests(
     ) -> None:
         self.task_db.multiple_lookups = {
             # input.binary_artifacts
-            (LookupMultiple.parse_obj([3, 4]), None): [
+            (LookupMultiple((3, 4)), None): [
                 ArtifactInfo(
                     id=3,
                     category=ArtifactCategory.BINARY_PACKAGES,
@@ -881,7 +883,7 @@ class ExtractForSigningTests(
             artifact_id: int,
             destination: Path,
             tarball: bool = False,
-            workspace: str | None = None,  # noqa: U100
+            workspace: str | None = None,  # noqa: ARG001, U100
         ) -> ArtifactResponse:
             assert not tarball
             for file_name in artifacts[artifact_id].files:

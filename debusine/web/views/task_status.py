@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Compute task status (workers, queue, etc.)."""
+
 from typing import Any
 
 from django.views.generic import TemplateView
@@ -20,7 +21,7 @@ from debusine.web.views.base import BaseUIView
 class TaskStatusView(BaseUIView, TemplateView):
     """View to display task status."""
 
-    base_template = "web/_base_unscoped.html"
+    base_template = "web/_base_debusine.html"
     template_name = "web/task_status.html"
     title = "Task queue"
 

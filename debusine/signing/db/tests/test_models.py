@@ -54,7 +54,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
             fingerprint=fingerprint,
             private_key=ProtectedKeyNaCl.encrypt(
                 storage_private_key.public_key, private_key
-            ).dict(),
+            ).model_dump(),
             public_key=public_key,
         )
         return key, private_key
@@ -142,9 +142,9 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         )
         self.assertEqual(key.purpose, Key.Purpose.UEFI)
         self.assertEqual(key.fingerprint, fingerprint)
-        assert isinstance(key.stored_private_key.__root__, ProtectedKeyNaCl)
+        assert isinstance(key.stored_private_key.root, ProtectedKeyNaCl)
         self.assertEqual(
-            key.stored_private_key.__root__.decrypt([storage_private_key]),
+            key.stored_private_key.root.decrypt([storage_private_key]),
             private_key,
         )
         self.assertEqual(key.public_key, public_key)
@@ -212,13 +212,9 @@ class KeyManagerTests(TestCase, DjangoTestCase):
                 mock_key_import.assert_called_once_with(public_key)
                 self.assertEqual(key.purpose, purpose)
                 self.assertEqual(key.fingerprint, fingerprint)
-                assert isinstance(
-                    key.stored_private_key.__root__, ProtectedKeyNaCl
-                )
+                assert isinstance(key.stored_private_key.root, ProtectedKeyNaCl)
                 self.assertEqual(
-                    key.stored_private_key.__root__.decrypt(
-                        [storage_private_key]
-                    ),
+                    key.stored_private_key.root.decrypt([storage_private_key]),
                     secret_key,
                 )
                 self.assertEqual(key.public_key, public_key)
@@ -692,7 +688,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
     def test_sign_openpgp_not_detached_or_clear(self) -> None:
         """Key signing error: signing mode not detached or clear."""
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
@@ -723,7 +719,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
             fingerprint=fingerprint,
             private_key=ProtectedKeyPKCS11Static.create(
                 pkcs11_uri="pkcs11:id=1"
-            ).dict(),
+            ).model_dump(),
             public_key=public_key,
         )
         temp_path = self.create_temporary_directory()
@@ -742,7 +738,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
@@ -840,7 +836,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
             fingerprint=fingerprint,
             private_key=ProtectedKeyPKCS11Static.create(
                 pkcs11_uri="pkcs11:id=1"
-            ).dict(),
+            ).model_dump(),
             public_key=public_key,
         )
         unsigned_path = self.create_temporary_directory()
@@ -868,7 +864,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )
@@ -902,7 +898,7 @@ class KeyManagerTests(TestCase, DjangoTestCase):
         # sequence of operations.  Integration tests will make sure that it
         # actually works.
         storage_private_key = PrivateKey.generate()
-        key, secret_key = self.create_nacl_key(
+        key, _ = self.create_nacl_key(
             storage_private_key=storage_private_key,
             purpose=Key.Purpose.OPENPGP_UPLOAD,
         )

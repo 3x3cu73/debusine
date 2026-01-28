@@ -13,9 +13,9 @@ endif
 check:
 	pre-commit run -a
 
-# Reformat the code and show changes made by black
-format black:
-	tox -e format
+# Reformat the code
+format:
+	pre-commit run -a ruff-format
 
 djlint:
 	tox -e djlint
@@ -35,4 +35,4 @@ css:
 		python3 -m pygments -S github-dark -f html \
 	) > debusine/web/static/web/css/debusine-code-highlight.css
 
-.PHONY: check format black djlint coverage css
+.PHONY: check format djlint coverage css

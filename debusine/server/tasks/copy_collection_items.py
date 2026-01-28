@@ -12,7 +12,7 @@
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from django.conf import settings
 
@@ -214,6 +214,7 @@ class CopyCollectionItems(
                     f"Unexpected lookup result type: {unreachable}"
                 )
 
+    @override
     def _execute(self) -> bool:
         """Execute the task."""
         assert self.work_request is not None
@@ -261,6 +262,7 @@ class CopyCollectionItems(
 
         return True
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         target_collections = ", ".join(

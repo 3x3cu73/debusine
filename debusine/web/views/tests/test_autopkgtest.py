@@ -8,16 +8,9 @@
 # contained in the LICENSE file.
 
 """Unit tests for Autopkgtest work request plugin."""
+
 import textwrap
 from typing import ClassVar, override
-
-from debusine.db.playground import scenarios
-from debusine.web.views.files import LogFileWidget
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic  # type: ignore
 
 from django.http import HttpResponseBase
 from django.template.loader import get_template
@@ -31,6 +24,7 @@ from debusine.artifacts.models import (
     DebianAutopkgtestSource,
 )
 from debusine.db.models import Artifact, WorkRequest, Workspace
+from debusine.db.playground import scenarios
 from debusine.tasks.models import (
     AutopkgtestData,
     AutopkgtestDynamicData,
@@ -45,6 +39,7 @@ from debusine.web.views.autopkgtest import (
     AutopkgtestTab,
     AutopkgtestViewWorkRequestPlugin,
 )
+from debusine.web.views.files import LogFileWidget
 from debusine.web.views.work_request import Tab
 
 
@@ -118,12 +113,12 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_lookup = environment_artifact.id
         task_data_input = AutopkgtestInput(
             source_artifact=source_artifact.id,
-            binary_artifacts=LookupMultiple.parse_obj(
+            binary_artifacts=LookupMultiple.model_validate(
                 [binary_artifact.id for binary_artifact in binary_artifacts]
             ),
         )
         if context_artifacts:
-            task_data_input.context_artifacts = LookupMultiple.parse_obj(
+            task_data_input.context_artifacts = LookupMultiple.model_validate(
                 [context_artifact.id for context_artifact in context_artifacts]
             )
 
@@ -192,7 +187,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 binary_artifact_1.id,
                 binary_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         result_artifact = self.create_autopkgtest_artifact(work_request)
         context_data = self.get_tab(work_request).get_context_data()
@@ -270,7 +265,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 context_artifact_1.id,
                 context_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         context_data = self.get_tab(work_request).get_context_data()
 
@@ -333,7 +328,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         environment_artifact.delete()
         context_data = self.get_tab(work_request).get_context_data()
@@ -357,7 +352,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         tab = self.get_tab(work_request)
         context_data = tab.get_context_data()
@@ -376,7 +371,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=self.environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         source_artifact_id = self.source_artifact.id
         self.source_artifact.files.clear()
@@ -403,7 +398,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=self.environment_artifact.id,
             input_source_artifact_id=self.source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
         context_data = self.get_tab(work_request).get_context_data()
         self.assertIsNone(context_data["request_data"]["source_name"])
@@ -431,7 +426,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 binary_artifact_1.id,
                 binary_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         binary_artifact_1_id = binary_artifact_1.id
         binary_artifact_1.files.clear()
@@ -473,7 +468,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             environment_id=self.environment_artifact.id,
             input_source_artifact_id=source_artifact.id,
             input_binary_artifacts_ids=[],
-        ).dict()
+        ).model_dump()
         work_request.save()
 
         context_data = self.get_tab(work_request).get_context_data()
@@ -560,7 +555,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
                 binary_artifact_1.id,
                 binary_artifact_2.id,
             ],
-        ).dict()
+        ).model_dump()
         work_request.save()
         self.create_autopkgtest_artifact(work_request)
 
@@ -583,9 +578,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         self.assert_contains_artifacts_information(
             response,
             "Binary artifacts",
-            LookupMultiple.parse_obj(
-                [binary_artifact_1.id, binary_artifact_2.id]
-            ),
+            LookupMultiple((binary_artifact_1.id, binary_artifact_2.id)),
             [binary_artifact_1.id, binary_artifact_2.id],
         )
 
@@ -648,8 +641,8 @@ class AutopkgtestLogParserTests(TestCase):
     def test_parse_log(self) -> None:
         Section = AutopkgtestLogParser.Section
         SubSection = AutopkgtestLogParser.SubSection
-        Section.update_forward_refs()
-        SubSection.update_forward_refs()
+        Section.model_rebuild()
+        SubSection.model_rebuild()
 
         sections, number_of_lines = AutopkgtestLogParser(
             self.scenario.autopkgtest_log
@@ -785,8 +778,8 @@ class AutopkgtestLogParserTests(TestCase):
     def test_parse_log_without_apt_source(self) -> None:
         Section = AutopkgtestLogParser.Section
         SubSection = AutopkgtestLogParser.SubSection
-        Section.update_forward_refs()
-        SubSection.update_forward_refs()
+        Section.model_rebuild()
+        SubSection.model_rebuild()
 
         log_contents = textwrap.dedent(
             """\
@@ -848,7 +841,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
 
         response = self.client.get(artifact.get_absolute_url())
 
-        self.assertResponseHTML(response)
+        tree = self.assertResponseHTML(response)
 
         assert isinstance(response, SimpleTemplateResponse)
         assert response.context_data is not None
@@ -934,16 +927,16 @@ class AutopkgtestArtifactPluginTests(TestCase):
             ],
         )
 
+        # Assert line number rendering is correct (has the ID and content)
+        line_number_1 = self.assertHasElement(tree, "//a[@id='L1']")
+        self.assertTextContentEqual(line_number_1, "1")
+
     def test_get_context_data_empty_log(self) -> None:
         data = DebianAutopkgtest(
             results={},
             cmdline="autopkgtest",
             source_package=DebianAutopkgtestSource(
-                name="hello",
-                version="1.0",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "https://example.com"
-                ),
+                name="hello", version="1.0", url="https://example.com"
             ),
             architecture="amd64",
             distribution="debian:trixie",
@@ -968,11 +961,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
             results={},
             cmdline="autopkgtest",
             source_package=DebianAutopkgtestSource(
-                name="hello",
-                version="1.0",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "https://example.com"
-                ),
+                name="hello", version="1.0", url="https://example.com"
             ),
             architecture="amd64",
             distribution="debian:trixie",
@@ -1002,11 +991,7 @@ class AutopkgtestArtifactPluginTests(TestCase):
             results={},
             cmdline="autopkgtest",
             source_package=DebianAutopkgtestSource(
-                name="hello",
-                version="1.0",
-                url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, "https://example.com"
-                ),
+                name="hello", version="1.0", url="https://example.com"
             ),
             architecture="amd64",
             distribution="debian:trixie",

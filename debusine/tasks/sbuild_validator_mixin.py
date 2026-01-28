@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Mixin to validate a sbuild build."""
+
 from pathlib import Path
 
 from debian.deb822 import Deb822
@@ -153,5 +154,4 @@ class SbuildValidatorMixin:
                         f"Size expected: {expected_size} actual: {actual_size}"
                     )
 
-                if file in files_in_directory:
-                    files_in_directory.remove(file)
+                files_in_directory.discard(file)

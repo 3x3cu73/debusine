@@ -1,2 +1,5 @@
 {% extends "web/_file_base.html" %}
-{% block file_contents %}<div class="d-flex flex-nowrap">{{ file_content }}</div>{% endblock %}
+{% block file_contents %}
+    <pre class="file-contents"
+         style="--file-lineno-width: {{ file_lineno_width }}em">{{ file_content }}</pre>
+{% endblock %}

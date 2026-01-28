@@ -68,14 +68,14 @@ class CliCreateAssetTests(BaseCliTests):
         else:
             mocked_asset_create.return_value = AssetResponse(
                 id=asset_id,
-                data=data,
+                data=data.model_dump(),
                 category=category,
                 workspace=workspace,
             )
 
         create_cli_options = [category, "--workspace", workspace]
 
-        yaml_data = yaml.safe_dump(data.dict())
+        yaml_data = yaml.safe_dump(data.model_dump())
         if use_stdin:
             self.enterContext(self.patch_sys_stdin_read(yaml_data))
             create_cli_options.extend(["--data", "-"])
@@ -166,9 +166,9 @@ class CliListAssetTests(BaseCliTests):
                     b"-----END PGP PUBLIC KEY BLOCK-----\n"
                 ).decode(),
                 description="A Description",
-            ),
+            ).model_dump(),
             work_request=12,
-        ).dict()
+        )
         cli = self.create_cli(["asset", "list", *args])
 
         if simulate_failure:
@@ -179,9 +179,7 @@ class CliListAssetTests(BaseCliTests):
             mocked_asset_list.side_effect = DebusineError(**error_details)
             exception = self.assertShowsError(cli.execute)
         else:
-            mocked_asset_list.return_value = AssetsResponse.parse_obj(
-                [asset_response]
-            )
+            mocked_asset_list.return_value = AssetsResponse([asset_response])
             stderr, stdout = self.capture_output(cli.execute)
 
         mocked_asset_list.assert_has_calls([expected_call])
@@ -191,7 +189,7 @@ class CliListAssetTests(BaseCliTests):
             self.assertDebusineError(exception, error_details)
         else:
             expected_data: list[dict[str, Any]] | dict[str, Any] = [
-                asset_response
+                asset_response.model_dump()
             ]
             expected = yaml.safe_dump(
                 expected_data, sort_keys=False, width=math.inf
@@ -240,9 +238,7 @@ class CliListAssetTests(BaseCliTests):
     def test_list_assets_unfiltered(self) -> None:
         cli = self.create_cli(["asset", "list"])
 
-        stderr, stdout = self.capture_output(
-            cli.execute, assert_system_exit_code=3
-        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
         self.assertEqual(
             stderr,
             (

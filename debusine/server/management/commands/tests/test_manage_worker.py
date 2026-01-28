@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the management command manage_worker."""
+
 import datetime as dt
 from typing import ClassVar
 

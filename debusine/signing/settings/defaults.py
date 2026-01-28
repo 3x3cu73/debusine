@@ -39,6 +39,7 @@ of those settings.
 More settings:
 
 """
+
 import os.path
 from collections.abc import Callable
 from os.path import dirname

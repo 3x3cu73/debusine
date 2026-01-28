@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling", "hatch-vcs"]
+requires = ["hatchling >= 1.26.0", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
@@ -15,7 +15,7 @@ description = "Debusine is a general purpose software factory tailored to the ne
 readme = "README.md"
 requires-python = ">= 3.13"
 license = "GPL-3.0-or-later"
-license-files = { paths = ["LICENSE"] }
+license-files = ["LICENSE"]
 authors = [
   { name = "The Debusine Developers", email = "raphael@freexian.com" },
 ]
@@ -24,6 +24,7 @@ classifiers = [
   "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Operating System :: POSIX :: Linux",
   "Topic :: Software Development",
   "Typing :: Typed",
@@ -32,7 +33,7 @@ dependencies = [
   "aiohttp >= 3.8.4",               # deb: python3-aiohttp (>= 3.8.4)
   "fasteners",                      # deb: python3-fasteners
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
-  "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
+  "pydantic >= 2.10.0",             # deb: python3-pydantic (>= 2.10.0)
   "email_validator",                # deb: python3-email-validator
   "pgpy",                           # deb: python3-pgpy
   "prometheus-client",              # deb: python3-prometheus-client
@@ -110,6 +111,7 @@ tests = [
   "daphne",                         # deb: python3-daphne
   "lxml >= 4.9.23",                 # deb: python3-lxml
   "paramiko",                       # deb: python3-paramiko
+  "pydantic-core",                  # deb: python3-pydantic-core
   "pyftpdlib",                      # deb: python3-pyftpdlib
   "pytest",                         # deb: python3-pytest
   "pytest-asyncio",                 # deb: python3-pytest-asyncio
@@ -124,7 +126,6 @@ tests = [
                                     # deb: git
 ]
 dev = [
-  "black >= 23.1",                  # deb: black (>= 23.1)
   "coverage >= 7.6.0",              # deb: python3-coverage (>= 7.6.0)
   "django_debug_toolbar >= 3.8.1",  # deb: python3-django-debug-toolbar (>= 1:3.8.1)
   "selenium >= 4.8.3",              # deb: python3-selenium (>= 4.8.3)
@@ -166,7 +167,6 @@ filterwarnings = [
     "ignore:SelectableGroups dict interface is deprecated:DeprecationWarning:kombu.utils.compat",
     # https://github.com/SecurityInnovation/PGPy/pull/443
     "ignore:'imghdr' is deprecated and slated for removal:DeprecationWarning:pgpy.constants",
-    "ignore:Failing to pass a value to the 'type_params' parameter of 'typing.ForwardRef._evaluate' is deprecated:DeprecationWarning:pydantic.v1.typing",
     "ignore:'crypt' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
     "ignore:'spwd' is deprecated and slated for removal:DeprecationWarning:pyftpdlib.authorizers",
     "ignore:The asynchat module is deprecated and will be removed:DeprecationWarning:pyftpdlib.handlers",
@@ -288,20 +288,127 @@ ignore_missing_imports = true
 django_settings_module = "debusine.project.settings"
 strict_settings = false
 
-[tool.black]
-line-length=80
-skip-string-normalization = true
+[tool.ruff]
+line-length = 80
+
+[tool.ruff.format]
+quote-style = "preserve"
+
+[tool.ruff.lint]
+exclude = [
+    ".git",
+    ".ropeproject",
+    ".tox",
+    "__pycache__",
+    "debusine/project/settings/local.py",
+    "debusine/signing/settings/local.py",
+    "docs/conf.py",
+]
+external = [
+    # flake8-absolute-import; ruff's equivalent uses the TID prefix instead
+    "ABS",
+    # https://github.com/astral-sh/ruff/issues/13046
+    "G200",
+    # flake8-rst-docstrings; currently no equivalent in ruff
+    "RST",
+    # flake8-unused-arguments; ruff's equivalent uses the ARG prefix instead
+    "U100",
+]
+ignore = [
+    "D106",     # undocumented-public-nested-class
+    "D203",     # incorrect-blank-line-before-class
+    "D212",     # multi-line-summary-first-line
+    "DJ008",    # django-model-without-dunder-str
+    "RUF001",   # ambiguous-unicode-character-string
+    "RUF002",   # ambiguous-unicode-character-docstring
+    "RUF005",   # collection-literal-concatenation
+    "RUF010",   # explicit-f-string-type-conversion
+    "RUF012",   # mutable-class-default
+    "RUF015",   # unnecessary-iterable-allocation-for-first-element
+    "RUF100",   # unused-noqa
+    "UP007",    # non-pep604-annotation-union - due to quoted annotations
+    "UP031",    # printf-string-formatting
+    "UP037",    # quoted-annotation
+    "UP040",    # non-pep695-type-alias
+    "UP045",    # non-pep604-annotation-optional - due to quoted annotations
+]
+select = [
+    "A",        # flake8-builtins
+    "ARG",      # flake8-unused-arguments
+    "ASYNC",    # flake8-async
+    "C4",       # flake8-comprehensions
+    "C90",      # mccabe
+    "COM818",   # flake8-commas: trailing-comma-on-bare-tuple
+    "D",        # pydocstyle
+    "DJ",       # flake8-django
+    "E",        # pycodestyle: Error
+    "F",        # pyflakes
+    "FURB",     # refurb
+    "G",        # flake8-logging-format
+    "I",        # isort
+    "ICN",      # flake8-import-conventions
+    "RUF",      # Ruff-specific rules
+    "T10",      # flake8-debugger
+    "TID",      # flake8-tidy-imports
+    "UP",       # pyupgrade
+    "W",        # pycodestyle: Warning
+]
+
+[tool.ruff.lint.flake8-import-conventions]
+banned-from = [
+    "datetime",
+    "time",
+]
+
+[tool.ruff.lint.flake8-import-conventions.extend-aliases]
+datetime = "dt"
+time = "tm"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-unused-arguments]
+ignore-variadic-names = true
+
+[tool.ruff.lint.isort]
+case-sensitive = true
+known-first-party = [
+    "debusine",
+    "utils",
+]
+order-by-type = false
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.per-file-ignores]
+"*/migrations/[0-9]*.py" = [
+    "ARG001",   # unused-function-argument
+    "D100",     # undocumented-public-module
+    "D101",     # undocumented-public-class
+    "D103",     # undocumented-public-function
+    "E501",     # line-too-long
+]
+"debusine/db/migrations/0001_squashed_*.py" = [
+    "ICN001",   # unconventional-import-alias
+]
+"*tests/test_*.py" = [
+    "D102",     # undocumented-public-method (unfortunately cannot be
+                # ignored only in test_* methods)
+    "D205",     # missing-blank-line-after-summary
+    "D400",     # missing-trailing-period
+    "D401",     # non-imperative-mood
+    "D415",     # missing-terminal-punctuation
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+ignore-decorators = [
+    "override",
+]
 
 [tool.codespell]
 skip = '.git,*.pdf,*.svg,*.min.js,.coverage,_build'
-
-[tool.isort]
-# Align isort with flake8
-profile = "black"
-line_length = 80
-order_by_type = false
-case_sensitive = true
-known_first_party = "debusine,utils"
 
 [tool.pylint.MAIN]
 max-line-length = 80

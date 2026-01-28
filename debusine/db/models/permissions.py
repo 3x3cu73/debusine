@@ -20,9 +20,7 @@ from typing import (
     Protocol,
     Self,
     TYPE_CHECKING,
-    TypeVar,
     Union,
-    assert_never,
     cast,
     runtime_checkable,
 )
@@ -39,11 +37,9 @@ if TYPE_CHECKING:
 
 type ImpliedByCollection = Collection[Any]
 
-R = TypeVar("R", bound="RoleBase", contravariant=True)
-
 
 @runtime_checkable
-class WithImplies(Protocol[R]):
+class WithImplies[R: RoleBase](Protocol):
     """Define an object with an implies operator."""
 
     def implies(self, other: R) -> bool:
@@ -75,8 +71,8 @@ class RoleBase(str):
     def __new__(
         cls,
         value: str,
-        label: str | None = None,  # noqa: U100
-        implied_by: ImpliedByCollection = (),  # noqa: U100
+        label: str | None = None,  # noqa: ARG004, U100
+        implied_by: ImpliedByCollection = (),  # noqa: ARG004, U100
     ) -> Self:
         """Construct the string from value, ignoring other args."""
         return super().__new__(cls, value)
@@ -145,12 +141,9 @@ class Roles:
 #: Type alias for the user variable used by permission predicates
 type PermissionUser = Union["User", AnonymousUser, None]
 
-M = TypeVar("M", bound=Model)
-QS = TypeVar("QS", bound=QuerySet[Any, Any])
-
 
 @runtime_checkable
-class PermissionCheckPredicate(Protocol[M]):
+class PermissionCheckPredicate[M: Model](Protocol):
     """Interface of a permission predicate on a resource."""
 
     __self__: M
@@ -206,7 +199,7 @@ class Allow(enum.StrEnum):
 type P[M] = Callable[[M, PermissionUser], bool]
 
 
-def permission_check(
+def permission_check[M: Model](
     msg: str,
     *,
     workers: Allow = Allow.NEVER,
@@ -232,17 +225,15 @@ def permission_check(
             if context.permission_checks_disabled:
                 return True
 
+            overrides = {
+                Allow.ALWAYS: True,
+                Allow.NEVER: False,
+                Allow.PASS: None,
+            }
             # TODO: see #523
             if context.worker_token and user is None:
-                match workers:
-                    case Allow.ALWAYS:
-                        return True
-                    case Allow.NEVER:
-                        return False
-                    case Allow.PASS:
-                        pass
-                    case _ as unreachable:
-                        assert_never(unreachable)
+                if (override := overrides[workers]) is not None:
+                    return override
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -250,15 +241,8 @@ def permission_check(
                     raise ContextConsistencyError("user was not set in context")
 
                 if not user.is_authenticated:
-                    match anonymous:
-                        case Allow.ALWAYS:
-                            return True
-                        case Allow.NEVER:
-                            return False
-                        case Allow.PASS:
-                            pass
-                        case _ as unreachable:
-                            assert_never(unreachable)
+                    if (override := overrides[anonymous]) is not None:
+                        return override
 
             return f(self, user)
 
@@ -273,7 +257,7 @@ def permission_check(
 type PF[QS] = Callable[[QS, PermissionUser], QS]
 
 
-def permission_filter(
+def permission_filter[QS: QuerySet[Any, Any]](
     *, workers: Allow = Allow.NEVER, anonymous: Allow = Allow.NEVER
 ) -> Callable[[PF[QS]], PF[QS]]:
     """
@@ -296,17 +280,15 @@ def permission_filter(
             if context.permission_checks_disabled:
                 return self
 
+            overrides = {
+                Allow.ALWAYS: self,
+                Allow.NEVER: self.none(),
+                Allow.PASS: None,
+            }
             # TODO: see #523
             if context.worker_token and user is None:
-                match workers:
-                    case Allow.ALWAYS:
-                        return self
-                    case Allow.NEVER:
-                        return self.none()
-                    case Allow.PASS:
-                        pass
-                    case _ as unreachable:
-                        assert_never(unreachable)
+                if (override := overrides[workers]) is not None:
+                    return override
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -314,15 +296,8 @@ def permission_filter(
                     raise ContextConsistencyError("user was not set in context")
 
                 if not user.is_authenticated:
-                    match anonymous:
-                        case Allow.ALWAYS:
-                            return self
-                        case Allow.NEVER:
-                            return self.none()
-                        case Allow.PASS:
-                            pass
-                        case _ as unreachable:
-                            assert_never(unreachable)
+                    if (override := overrides[anonymous]) is not None:
+                        return override
 
             return f(self, user)
 
@@ -384,7 +359,7 @@ def get_resource_scope(obj: Model) -> Optional["Scope"]:
             )
 
 
-def get_resource_workspace(obj: M) -> Optional["Workspace"]:
+def get_resource_workspace[M: Model](obj: M) -> Optional["Workspace"]:
     """
     Get the Workspace object for a resource.
 

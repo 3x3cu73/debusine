@@ -23,7 +23,7 @@ from collections import defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, ClassVar, Generic, NoReturn, Optional, TextIO, TypeVar
+from typing import Any, ClassVar, NoReturn, Optional, TextIO
 
 import rich.console
 import rich.json
@@ -36,13 +36,7 @@ from debusine.client.client_utils import copy_file
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
-from debusine.client.models import (
-    FileResponse,
-    StrictBaseModel,
-    model_to_json_serializable_dict,
-)
-
-Model = TypeVar("Model", bound=StrictBaseModel)
+from debusine.client.models import FileResponse, StrictBaseModel
 
 
 def _get_help(obj: Any) -> str | None:
@@ -303,10 +297,9 @@ class Command(abc.ABC):
                 summary="Fix the YAML data",
             )
 
-        if (data_type := type(data)) != dict:
+        if (data_type := type(data)) is not dict:
             cls._fail(
-                f"Error: data must be a dictionary. "
-                f"It is: {data_type.__name__}"
+                f"Error: data must be a dictionary. It is: {data_type.__name__}"
             )
 
         assert isinstance(data, dict)
@@ -477,16 +470,14 @@ class WorkspaceCommand(DebusineCommand, abc.ABC):
             self.workspace_arg_set = True
 
 
-class ModelCommand(Command, abc.ABC, Generic[Model]):
+class ModelCommand[Model: StrictBaseModel](Command, abc.ABC):
     """Base for commands that list and show client models."""
 
     def _list_yaml(self, instances: Iterable[Model]) -> None:
         """Print the list as YAML."""
         if self.yaml_in_input:
             print("---")  # avoid confusion between input and output
-        self._print_yaml(
-            [model_to_json_serializable_dict(i) for i in instances]
-        )
+        self._print_yaml([i.model_dump(mode="json") for i in instances])
 
     @abc.abstractmethod
     def _list_rich(self, instances: Iterable[Model]) -> None:
@@ -503,7 +494,7 @@ class ModelCommand(Command, abc.ABC, Generic[Model]):
         """Show an instance in machine parsable YAML."""
         if self.yaml_in_input:
             print("---")  # avoid confusion between input and output
-        self._print_yaml(model_to_json_serializable_dict(instance))
+        self._print_yaml(instance.model_dump(mode="json"))
 
     @abc.abstractmethod
     def _show_rich(self, instance: Model) -> None:

@@ -20,7 +20,6 @@ from aiohttp.test_utils import AioHTTPTestCase
 from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent
 from multidict import MultiMapping
 
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.test.test_utils import create_work_request_response
 
 
@@ -204,9 +203,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 workspace="TestWorkspace",
             )
 
-            return web.json_response(
-                model_to_json_serializable_dict(next_work_request)
-            )
+            return web.json_response(next_work_request.model_dump(mode="json"))
 
         async def get_next_for_worker(request: web.Request) -> web.Response:
             """Return next_work_request."""

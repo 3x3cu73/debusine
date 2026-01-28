@@ -8,11 +8,12 @@
 # contained in the LICENSE file.
 
 """Task to use debdiff in debusine."""
+
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
 from tempfile import mkdtemp
-from typing import Any
+from typing import Any, override
 
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
@@ -65,6 +66,7 @@ class DebDiff(
 
     CAPTURE_OUTPUT_FILENAME = "debdiff.txt"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -232,6 +234,7 @@ class DebDiff(
             ids=ids,
         )
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> DebDiffDynamicData:
@@ -286,6 +289,7 @@ class DebDiff(
             parameter_summary=parameter_summary,
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if self.dynamic_data is None:
@@ -296,6 +300,7 @@ class DebDiff(
 
         return list(chain(input_ids, *binary_ids))
 
+    @override
     def _cmdline(self) -> list[str]:
         """
         Build the debdiff command line.
@@ -333,6 +338,7 @@ class DebDiff(
 
         return artifact_directory
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         assert self.dynamic_data
@@ -368,7 +374,6 @@ class DebDiff(
 
     @staticmethod
     def _find_file(path: Path) -> Path:
-
         file = utils.find_file_suffixes(path, [".changes"])
 
         if file is None:
@@ -380,8 +385,10 @@ class DebDiff(
 
         return file
 
+    @override
     def configure_for_execution(
-        self, download_directory: Path  # noqa: U100
+        self,
+        download_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Set self._(original|new)_targets to the relevant files.
@@ -425,8 +432,12 @@ class DebDiff(
 
         return True
 
+    @override
     def upload_artifacts(
-        self, exec_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        exec_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the DebDiffArtifact with the files and relationships."""
         assert self.dynamic_data
@@ -460,8 +471,11 @@ class DebDiff(
                     uploaded.id, binary_artifact_id, RelationType.RELATES_TO
                 )
 
+    @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self,
+        returncode: int | None,
+        execute_directory: Path,  # noqa: U100
     ) -> bool:
         """
         Evaluate task output and return success.

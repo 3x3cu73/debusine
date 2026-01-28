@@ -11,6 +11,7 @@
 
 import base64
 from pathlib import Path
+from typing import override
 
 from debusine.assets import AssetCategory, SigningKeyData
 from debusine.signing.db.models import Key
@@ -28,6 +29,7 @@ class GenerateKey(
 
     _key: Key | None = None
 
+    @override
     def run(self, execute_directory: Path) -> bool:  # noqa: U100
         """Execute the task."""
         assert self.work_request_id is not None
@@ -43,8 +45,9 @@ class GenerateKey(
 
         return True
 
+    @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+        self, execute_directory: Path, *, execution_success: bool
     ) -> None:
         """Create a signing key asset."""
         assert self.debusine is not None
@@ -66,6 +69,7 @@ class GenerateKey(
             work_request=self.work_request_id,
         )
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"generate {self.data.purpose} key"

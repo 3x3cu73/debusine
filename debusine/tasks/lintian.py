@@ -8,11 +8,12 @@
 # contained in the LICENSE file.
 
 """Task to use lintian in debusine."""
+
 import json
 import re
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from debian import debfile
 from debusine import utils
@@ -59,6 +60,7 @@ class Lintian(
 
     CAPTURE_OUTPUT_FILENAME = "lintian.txt"
 
+    @override
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -87,6 +89,7 @@ class Lintian(
         ):
             self._severities_to_level[severity] = ranking
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> LintianDynamicData:
@@ -190,6 +193,7 @@ class Lintian(
             configuration_context=configuration_context,
         )
 
+    @override
     def get_input_artifacts_ids(self) -> list[int]:
         """Return the list of input artifact IDs used by this task."""
         if not self.dynamic_data:
@@ -291,8 +295,8 @@ class Lintian(
         severities = "".join(cls._SEVERITY_SHORT_TO_LONG)
 
         m = re.match(
-            fr"(?P<severity>[{severities}M]):\s(?P<package>\S+"
-            fr"(?: source)?):\s(?P<tag>\S+) ?(?P<note>[^[]*)?",
+            rf"(?P<severity>[{severities}M]):\s(?P<package>\S+"
+            rf"(?: source)?):\s(?P<tag>\S+) ?(?P<note>[^[]*)?",
             line,
         )
         # severity, package and tags are always there. Information might
@@ -300,7 +304,7 @@ class Lintian(
         # with [ (if it starts with [ it's a file, dealt below)
 
         if m is None:
-            m = re.match(fr"(?P<severity>[{severities}M]):\s(?P<tag>\S+)", line)
+            m = re.match(rf"(?P<severity>[{severities}M]):\s(?P<tag>\S+)", line)
             if m:
                 # Bullseye's lintian have a duplicated tag line after each
                 # real (full information). Ignore it.
@@ -400,22 +404,18 @@ class Lintian(
 
         return tags
 
+    @override
     def _cmdline(self) -> list[str]:
         """
         Build the lintian command line.
 
         Use configuration of self.data and self._lintian_targets.
         """
-        if self.data.target_distribution == "jessie":
-            display_level = "pedantic"
-        else:
-            display_level = "classification"
-
         cmd = [
             "lintian",
             "--no-cfg",
             "--display-level",
-            f">={display_level}",
+            ">=classification",
             "--display-experimental",
             "--info",
             "--show-overrides",
@@ -471,6 +471,7 @@ class Lintian(
 
         return package_name, architecture
 
+    @override
     def fetch_input(self, destination: Path) -> bool:
         """Download the required artifacts."""
         assert self.dynamic_data
@@ -485,6 +486,7 @@ class Lintian(
 
         return True
 
+    @override
     def configure_for_execution(self, download_directory: Path) -> bool:
         """
         Find a .dsc, .deb and .udeb files in download_directory.
@@ -544,8 +546,9 @@ class Lintian(
 
         return True
 
-    def execution_consistency_errors(
-        self, build_directory: Path  # noqa: U100
+    @override
+    def check_directory_for_consistency_errors(
+        self, build_directory: Path
     ) -> list[str]:
         """Return list of errors."""
         files_in_directory: set[Path] = set(build_directory.iterdir())
@@ -558,8 +561,12 @@ class Lintian(
 
         return []
 
+    @override
     def upload_artifacts(
-        self, exec_directory: Path, *, execution_success: bool  # noqa: U100
+        self,
+        exec_directory: Path,
+        *,
+        execution_success: bool,  # noqa: U100
     ) -> None:
         """Upload the LintianArtifact with the files and relationships."""
         if not self.debusine:
@@ -637,8 +644,9 @@ class Lintian(
 
         return architecture_to_analysis
 
+    @override
     def task_succeeded(
-        self, returncode: int | None, execute_directory: Path  # noqa: U100
+        self, returncode: int | None, execute_directory: Path
     ) -> bool:
         """
         Evaluate task output and return success.

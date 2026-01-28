@@ -25,7 +25,7 @@ class ConfirmTaskTests(TestCase):
     scenario = scenarios.DefaultScopeUser()
 
     def test_no_additional_properties(self) -> None:
-        error_msg = "extra fields not permitted"
+        error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             Confirm({"input": {}})
 

@@ -127,7 +127,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_configure_additional_properties_in_input(self) -> None:
         """Assert no additional properties in task_data input."""
-        error_msg = "extra fields not permitted"
+        error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             self.configure_task(
                 task_data={
@@ -166,7 +166,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             r"'debian:source-package'. "
             r"Valid categories: \['debian:package-build-log'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db),
+            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

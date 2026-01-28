@@ -13,6 +13,7 @@ import logging
 
 import requests
 import yaml
+from prometheus_client.parser import text_string_to_metric_families
 
 from utils import common
 from utils.common import Configuration, RunResult
@@ -104,3 +105,19 @@ class DebusineServer:
             return cls.verify_worker(token, connected=True, enabled=True)
 
         return Waiter.wait_for_success(30, token_is_connected)
+
+    @classmethod
+    def get_metric(
+        cls, *, metric_name: str, sample_name: str, **labels: str
+    ) -> float | None:
+        """Get the value of a metric from the server."""
+        response = requests.get(
+            f"{Configuration.get_base_url()}/api/1.0/open-metrics/"
+        )
+        response.raise_for_status()
+        for metric in text_string_to_metric_families(response.text):
+            if metric.name == metric_name:
+                for sample in metric.samples:
+                    if sample.name == sample_name and sample.labels == labels:
+                        return sample.value
+        return None

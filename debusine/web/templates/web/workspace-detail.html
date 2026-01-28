@@ -1,4 +1,4 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
 {% load debusine %}
 {% block content %}
     {% ui workspace as ws %}
@@ -34,6 +34,14 @@
                                 {% if not forloop.last %}<span>,&#x0020;</span>{% endif %}
                             {% endfor %}
                         {% endspaceless %}
+                    </td>
+                </tr>
+            {% endif %}
+            {% if deb_archive_url %}
+                <tr id="workspace-debian-archive">
+                    <th>Debian archive</th>
+                    <td>
+                        <a href="{{ deb_archive_url }}">{{ deb_archive_url }}</a>
                     </td>
                 </tr>
             {% endif %}

@@ -9,7 +9,7 @@
 
 """Tests the Place system."""
 
-from typing import Any, Generic, TypeVar, override
+from typing import Any, override
 
 import lxml
 
@@ -24,11 +24,8 @@ from debusine.web.views.places import (
 )
 from debusine.web.views.tests.utils import ViewTestMixin
 
-P = TypeVar("P", bound=Place)
-BP = TypeVar("BP", bound=BreadcrumbPlace)
 
-
-class PlaceTestBase(ViewTestMixin, TestCase, Generic[P]):
+class PlaceTestBase[P: Place](ViewTestMixin, TestCase):
     """Common assertions for testing Place objects."""
 
     DEFAULT_TITLE = "title"
@@ -148,7 +145,7 @@ class PlaceTestBase(ViewTestMixin, TestCase, Generic[P]):
         self.assertHasTooltip(a, self.DEFAULT_DESCRIPTION)
 
 
-class NoPageTitleMixin(PlaceTestBase[P]):
+class NoPageTitleMixin[P: Place](PlaceTestBase[P]):
     """Mixin to add tests for places that do not render page titles."""
 
     def test_is_page_title_visible(self) -> None:
@@ -160,7 +157,7 @@ class NoPageTitleMixin(PlaceTestBase[P]):
         self.assertEqual(place.as_page_title(), "")
 
 
-class PageTitleMixin(PlaceTestBase[P]):
+class PageTitleMixin[P: Place](PlaceTestBase[P]):
     """Mixin to add tests for places that render page titles."""
 
     def test_is_page_title_visible(self) -> None:
@@ -192,7 +189,7 @@ class PageTitleMixin(PlaceTestBase[P]):
         self.assertNoTooltip(h1)
 
 
-class BreadcrumbPlaceTestBase(PlaceTestBase[BP]):
+class BreadcrumbPlaceTestBase[BP: BreadcrumbPlace](PlaceTestBase[BP]):
     """Base class for BreadcrumbPlace tests."""
 
     DEFAULT_BREADCRUMB = "breadcrumb"

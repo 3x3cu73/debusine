@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the system_information."""
+
 import subprocess
 from unittest import mock
 from unittest.mock import MagicMock

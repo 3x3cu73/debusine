@@ -13,7 +13,6 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('db', '0031_rename_more_arch_all_build_architecture_and_suite'),
     ]

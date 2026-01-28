@@ -23,7 +23,7 @@ class SnapshotConverter:
     def to_python(self, value: str) -> dt.datetime:
         """Convert the matched string to a timestamp."""
         return dt.datetime.strptime(value, self._timestamp_format).replace(
-            tzinfo=dt.timezone.utc
+            tzinfo=dt.UTC
         )
 
     def to_url(self, value: dt.datetime) -> str:

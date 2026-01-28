@@ -12,6 +12,7 @@
 import logging
 import socket
 import subprocess
+from functools import cached_property
 from typing import Any
 
 import yaml
@@ -42,29 +43,27 @@ class RunResult:
         self.returncode = returncode
         self.cmd = cmd
 
-        self._parsed_stdout_contents: Any = None
-        self._parsed_stdout: bool = False
+    @cached_property
+    def parsed_stdout(self) -> Any:
+        """Return the command stdout parsed as YAML."""
+        # Parse it only once and only if trying to use __getitem__.
+        # Some cmd run by RunResult might not return valid Yaml
+        # (so the yaml should only be parsed if it's used)
+        try:
+            return yaml.safe_load(self.stdout)
+        except yaml.YAMLError as exc:
+            raise ValueError(
+                f'Error parsing\n'
+                f"{self.cmd=}\n"
+                f"{self.stdout=}\n"
+                f"{self.stderr=}\n"
+                f"{self.returncode=}\n"
+                f"{exc=}"
+            )
 
     def __getitem__(self, key: str) -> Any:
         """Return item from parsed stdout from the command."""
-        if not self._parsed_stdout:
-            # Parse it only once and only if trying to use __getitem__.
-            # Some cmd run by RunResult might not return valid Yaml
-            # (so the yaml should only be parsed if it's used)
-            try:
-                self._parsed_stdout_contents = yaml.safe_load(self.stdout)
-                self._parsed_stdout = True
-            except yaml.YAMLError as exc:
-                raise KeyError(
-                    f'KeyError: "{key}" cannot be found: error parsing\n'
-                    f"{self.cmd=}\n"
-                    f"{self.stdout=}\n"
-                    f"{self.stderr=}\n"
-                    f"{self.returncode=}\n"
-                    f"{exc=}"
-                )
-
-        if self._parsed_stdout is None:
+        if self.parsed_stdout is None:
             raise KeyError(
                 f'KeyError: "{key}" cannot be found: stdout is None\n'
                 f"{self.cmd=}\n"
@@ -72,17 +71,17 @@ class RunResult:
                 f"{self.stderr=}\n"
                 f"{self.returncode=}"
             )
-        elif key not in self._parsed_stdout_contents:
+        elif key not in self.parsed_stdout:
             raise KeyError(
                 f'KeyError: "{key}" does not exist.\n'
                 f"{self.cmd=}\n"
                 f"{self.stdout=}\n"
-                f"{self._parsed_stdout_contents=}\n"
+                f"{self.parsed_stdout=}\n"
                 f"{self.stderr=}\n"
                 f"{self.returncode=}"
             )
 
-        return self._parsed_stdout_contents[key]
+        return self.parsed_stdout[key]
 
 
 def run_as(user: str, cmd: list[str], *, stdin: str | None = None) -> RunResult:

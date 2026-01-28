@@ -15,7 +15,6 @@ from debusine.db.migrations._utils import make_data_field_renamer
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0026_rename_publish_target_to_suite"),
     ]

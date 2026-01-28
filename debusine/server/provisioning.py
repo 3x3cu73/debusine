@@ -282,9 +282,7 @@ class ScopeWorkerAllocator:
             ),
         )
 
-    def allocate_workers(
-        self, pool: WorkerPool, amount: int  # noqa: U100
-    ) -> int:
+    def allocate_workers(self, pool: WorkerPool, amount: int) -> int:
         """
         Allocate workers on pool for the given scope.
 
@@ -359,10 +357,7 @@ class ScopeWorkerAllocator:
             # than the number of pending tasks.
             workers[arch] = max(
                 1,
-                min(
-                    int(math.ceil(pending_seconds / TARGET_LATENCY_SECONDS)),
-                    tasks,
-                ),
+                min(math.ceil(pending_seconds / TARGET_LATENCY_SECONDS), tasks),
             )
         return workers
 

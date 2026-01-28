@@ -12,7 +12,7 @@
 from abc import ABCMeta
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeVar
+from typing import override
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import TaskTypes
@@ -31,15 +31,14 @@ from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.worker.system_information import native_architecture
 
-TD = TypeVar("TD", bound=BaseTaskData)
-DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
-
 
 class ServerTaskPermissionDenied(Exception):
     """Permission predicate checks failed on server tasks."""
 
 
-class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
+class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    BaseTask[TD, DTD], metaclass=ABCMeta
+):
     """Base class for tasks that run on server-side Celery workers."""
 
     TASK_TYPE = TaskTypes.SERVER
@@ -61,6 +60,7 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
 
         self.worker_native_architecture = native_architecture()
 
+    @override
     def execute(self) -> bool:
         """Execute task, setting up a suitable context."""
         assert self.work_request is not None
@@ -75,6 +75,7 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
         finally:
             context.reset()
 
+    @override
     def _upload_work_request_debug_logs(self) -> None:
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.

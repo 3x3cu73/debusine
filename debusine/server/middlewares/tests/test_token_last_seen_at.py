@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the TokenLastSeenAtMiddleware."""
+
 from collections.abc import Mapping
 from typing import Any, TYPE_CHECKING, cast
 
@@ -65,8 +66,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         async def mock_app(
             scope_downstream: ChannelScopeWithToken,
-            receive: ASGIReceiveCallable,  # noqa: U100
-            send: ASGISendCallable,  # noqa: U100
+            receive: ASGIReceiveCallable,  # noqa: ARG001, U100
+            send: ASGISendCallable,  # noqa: ARG001, U100
         ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             await token.arefresh_from_db()
@@ -102,8 +103,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         async def mock_app(
             scope_downstream: ChannelScopeWithToken,
-            receive: ASGIReceiveCallable,  # noqa: U100
-            send: ASGISendCallable,  # noqa: U100
+            receive: ASGIReceiveCallable,  # noqa: ARG001, U100
+            send: ASGISendCallable,  # noqa: ARG001, U100
         ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             await token.arefresh_from_db()
@@ -125,8 +126,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         async def mock_app(
             scope_downstream: ChannelScopeWithToken,
-            receive: ASGIReceiveCallable,  # noqa: U100
-            send: ASGISendCallable,  # noqa: U100
+            receive: ASGIReceiveCallable,  # noqa: ARG001, U100
+            send: ASGISendCallable,  # noqa: ARG001, U100
         ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             self.assertIsNone(scope_downstream["token"])
@@ -148,8 +149,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         async def mock_app(
             scope_downstream: ChannelScopeWithToken,
-            receive: ASGIReceiveCallable,  # noqa: U100
-            send: ASGISendCallable,  # noqa: U100
+            receive: ASGIReceiveCallable,  # noqa: ARG001, U100
+            send: ASGISendCallable,  # noqa: ARG001, U100
         ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             self.assertFalse(hasattr(scope_downstream, "token"))
@@ -174,8 +175,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         async def mock_app(
             scope_downstream: ChannelScopeWithToken,
-            receive: ASGIReceiveCallable,  # noqa: U100
-            send: ASGISendCallable,  # noqa: U100
+            receive: ASGIReceiveCallable,  # noqa: ARG001, U100
+            send: ASGISendCallable,  # noqa: ARG001, U100
         ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             self.assertEqual(scope_downstream["token"], token)

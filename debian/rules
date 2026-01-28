@@ -66,6 +66,8 @@ override_dh_python3:
 	rm -rf debian/debusine-client/usr/lib/python3*/dist-packages/debusine-*.dist-info
 	rm -rf debian/python3-debusine-server/usr/lib/python3*/dist-packages/debusine-*.dist-info
 	rm -rf debian/python3-debusine-signing/usr/lib/python3*/dist-packages/debusine-*.dist-info
+	# Prune empty dist-packages
+	find debian/debusine-client/usr/lib -depth -type d -empty -delete
 
 override_dh_installsystemd:
 	# Run this before the main service so that migrations are run first

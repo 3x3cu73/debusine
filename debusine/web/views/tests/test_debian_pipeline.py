@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for DebianPipeline work request plugin."""
+
 from typing import ClassVar, cast, override
 
 from debusine.db.models import WorkRequest

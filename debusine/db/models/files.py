@@ -68,8 +68,6 @@ class File(models.Model):
     modifying this class without changing the users of this class.
     """
 
-    objects = FileManager()
-
     current_hash_algorithm = "sha256"
 
     sha256 = models.BinaryField(
@@ -77,6 +75,8 @@ class File(models.Model):
         help_text=f"{current_hash_algorithm} of the file",
     )
     size = models.PositiveBigIntegerField(help_text="Size in bytes of the file")
+
+    objects = FileManager()
 
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
@@ -102,7 +102,7 @@ class File(models.Model):
     @classmethod
     def from_local_path(cls, local_path: Path) -> "File":
         """Return a File with the fields."""
-        file, created = cls.objects.get_or_create(
+        file, _ = cls.objects.get_or_create(
             hash_digest=cls.calculate_hash(local_path),
             size=os.stat(local_path).st_size,
         )
@@ -204,14 +204,14 @@ class FileStore(models.Model):
             )
         ]
 
+    def __str__(self) -> str:
+        """Return basic information of FileStore."""
+        return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
+
     @staticmethod
     def default() -> "FileStore":
         """Return the default FileStore."""
         return default_file_store()
-
-    def __str__(self) -> str:
-        """Return basic information of FileStore."""
-        return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
 
     def clean(self) -> None:
         """

@@ -14,6 +14,7 @@ See docs/reference/devel-blueprints/experiment-workspaces.rst
 """
 
 import datetime as dt
+from typing import override
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
@@ -41,6 +42,7 @@ class CreateChildWorkspace(
         """Build the name of the child workspace."""
         return f"{self.data.prefix}-{self.data.suffix}"
 
+    @override
     def _execute(self) -> bool:
         """Execute the task."""
         assert self.work_request is not None
@@ -66,23 +68,6 @@ class CreateChildWorkspace(
                     " does not exist"
                 )
 
-        # Lookup or create the owner group
-        if self.data.owner_group is None:
-            owner_group = Group.objects.create_ephemeral(
-                base_workspace.scope,
-                name=child_workspace_name,
-                owner=self.work_request.created_by,
-            )
-        else:
-            try:
-                owner_group = Group.objects.get(
-                    name=self.data.owner_group, scope=base_workspace.scope
-                )
-            except Group.DoesNotExist:
-                raise CannotCreate(
-                    f"owner group {self.data.owner_group} not found"
-                )
-
         # Create the new workspace
         with context.disable_permission_checks():
             workspace = Workspace.objects.create(
@@ -105,6 +90,23 @@ class CreateChildWorkspace(
         for category in SINGLETON_COLLECTION_CATEGORIES:
             Collection.objects.get_or_create_singleton(category, workspace)
 
+        # Lookup or create the owner group
+        if self.data.owner_group is None:
+            owner_group = Group.objects.create_ephemeral(
+                workspace,
+                name="Owners",
+                owner=self.work_request.created_by,
+            )
+        else:
+            try:
+                owner_group = Group.objects.get(
+                    name=self.data.owner_group, scope=base_workspace.scope
+                )
+            except Group.DoesNotExist:
+                raise CannotCreate(
+                    f"owner group {self.data.owner_group} not found"
+                )
+
         # Set the new group as OWNER of the new workspace
         owner_group.assign_role(workspace, Workspace.Roles.OWNER)
 
@@ -118,6 +120,7 @@ class CreateChildWorkspace(
 
         return True
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"create child workspace {self.get_child_workspace_name()!r}"

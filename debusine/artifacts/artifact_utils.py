@@ -60,7 +60,7 @@ def files_in_meta_file_match_files(
     if names_in_files != files_in_metafile:
         raise ValueError(
             f"Files in the package and listed in the {metafile_extension} "
-            f"must match."
+            f"must match. "
             f"Files: {sorted(files.keys())} "
             f"Listed in {metafile_extension}: {sorted(files_in_metafile)}"
         )

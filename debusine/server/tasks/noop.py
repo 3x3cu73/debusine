@@ -9,6 +9,8 @@
 
 """Server-side no-operation task."""
 
+from typing import override
+
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import ServerNoopData
 from debusine.tasks import DefaultDynamicData
@@ -23,12 +25,14 @@ class ServerNoop(
 
     TASK_VERSION = 1
 
+    @override
     def _execute(self) -> bool:
         """Act as specified by the client."""
         if self.data.exception:
             raise RuntimeError("Client requested an exception")
         return self.data.result
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return "noop"

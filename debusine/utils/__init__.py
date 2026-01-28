@@ -18,24 +18,26 @@ from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from enum import StrEnum
 from enum import property as enum_property
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from types import GenericAlias
 from typing import (
+    Annotated,
     Any,
     BinaryIO,
-    Generic,
     IO,
     Literal,
     TYPE_CHECKING,
     TextIO,
-    TypeVar,
     TypedDict,
     Union,
-    get_args,
-    get_origin,
     overload,
 )
 
+import pydantic
+
+# https://github.com/pydantic/pydantic/issues/12720
+from pydantic._internal._generics import get_args, get_origin
 from requests.structures import CaseInsensitiveDict
 
 from debian import deb822
@@ -58,11 +60,8 @@ def calculate_hash(file_path: Path, hash_name: str) -> bytes:
     return hasher.digest()
 
 
-_Get = TypeVar("_Get", covariant=True)
-
-
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
-class classproperty(Generic[_Get]):
+class classproperty[Get]:
     """
     classproperty definition.
 
@@ -70,13 +69,15 @@ class classproperty(Generic[_Get]):
     that can be accessed directly from the class.
     """
 
-    def __init__(self, method: Callable[[Any], _Get]) -> None:
+    def __init__(self, method: Callable[[Any], Get]) -> None:
         """Define __init__."""
         self.fget = method
 
     def __get__(
-        self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
-    ) -> _Get:
+        self,
+        instance: Any | None,  # noqa: U100
+        cls: type[Any] | None = None,
+    ) -> Get:
         """Define __get__."""
         return self.fget(cls)
 
@@ -269,7 +270,11 @@ def _get_specialization(cls: type, base: type) -> Any:
       means of multiple inheritance.
     """
     specializations: set[GenericAlias] = set()
-    for cls_base in getattr(cls, "__orig_bases__", []):
+    if hasattr(cls, "__pydantic_generic_metadata__"):
+        orig_bases = [get_origin(cls)[get_args(cls)]]
+    else:
+        orig_bases = getattr(cls, "__orig_bases__", [])
+    for cls_base in orig_bases:
         origin = get_origin(cls_base)
         if origin == base:
             specializations.add(cls_base)
@@ -280,7 +285,8 @@ def _get_specialization(cls: type, base: type) -> Any:
     if len(specializations) != 1:
         raise AssertionError(
             f"{cls.__qualname__} must specialize {base.__qualname__} with "
-            f"exactly one consistent list of type arguments"
+            f"exactly one consistent list of type arguments "
+            f"(got {specializations})"
         )
     [specialization] = specializations
     return specialization
@@ -296,7 +302,9 @@ def extract_generic_type_arguments(
     (i.e. one that has Generic[...] as a base class), and allows extracting
     the specializing type arguments so that they can be used as factories.
     """
-    return get_args(_get_specialization(cls, expected_origin))
+    args = get_args(_get_specialization(cls, expected_origin))
+    assert isinstance(args, tuple)
+    return args
 
 
 class DjangoChoicesEnum(StrEnum):
@@ -364,3 +372,23 @@ def atomic_writer(
         except Exception:
             os.unlink(temp.name)
             raise
+
+
+def debusine_version() -> str | None:
+    """Return Debusine's version, if available."""
+    try:
+        return version("debusine")
+    except PackageNotFoundError:
+        return None
+
+
+Base64BytesAsStr = Annotated[
+    pydantic.Base64Bytes,
+    pydantic.BeforeValidator(
+        lambda x: x.encode(), json_schema_input_type="str"
+    ),
+    pydantic.WrapSerializer(
+        lambda value, handler, info: handler(value, info).decode(),
+        return_type="str",
+    ),
+]

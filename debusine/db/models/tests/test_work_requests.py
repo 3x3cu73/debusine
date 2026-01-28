@@ -18,6 +18,8 @@ from functools import partial
 from typing import Any, ClassVar, Literal, cast
 from unittest import mock
 
+import pydantic
+import pydantic_core
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -29,11 +31,7 @@ from django.core.exceptions import (
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, override_settings
 from django.utils import timezone
-
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
+from django_prometheus.testutils import assert_metric_diff, save_registry
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -78,6 +76,7 @@ from debusine.db.models.work_requests import (
     WorkRequestRoleBase,
     WorkRequestRoles,
     compute_workflow_runtime_status,
+    start_latency,
 )
 from debusine.db.playground import scenarios
 from debusine.server.celery import update_workflows
@@ -481,7 +480,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            ValidationError, "extra fields not permitted"
+            ValidationError, "Extra inputs are not permitted"
         ):
             self.playground.create_workflow(template, task_data={"noise": 1})
 
@@ -575,6 +574,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -603,6 +603,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.parent, parent)
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -633,6 +634,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -664,6 +666,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.parent, parent)
         self.assertEqual(wr.workflow_root, parent)
         self.assertIsNotNone(wr.created_at)
+        self.assertIsNone(wr.pending_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
         self.assertEqual(wr.created_by, user)
@@ -1256,8 +1259,7 @@ class WorkRequestTests(TestCase):
         wr = self.playground.create_worker_task(workspace=other_workspace)
         self.assertEqual(
             wr.get_absolute_url(),
-            f"/{other_scope.name}/{other_workspace.name}"
-            f"/work-request/{wr.pk}/",
+            f"/{other_scope.name}/{other_workspace.name}/work-request/{wr.pk}/",
         )
 
     def test_get_absolute_url_retry(self) -> None:
@@ -1516,8 +1518,7 @@ class WorkRequestTests(TestCase):
         wr.task_data = make_task_data()
         wr.task_data["invalid-key"] = None
         with self.assertRaisesRegex(
-            ValidationError,
-            "extra fields not permitted",
+            ValidationError, "Extra inputs are not permitted"
         ):
             wr.full_clean()
 
@@ -1525,7 +1526,7 @@ class WorkRequestTests(TestCase):
         del wr.task_data["environment"]
         with self.assertRaisesRegex(
             ValidationError,
-            r'environment\\n\s+field required \(type=value_error\.missing\)',
+            r"environment\\n\s+Field required.*type=missing",
         ):
             wr.full_clean()
 
@@ -1538,8 +1539,7 @@ class WorkRequestTests(TestCase):
         assert wr.configured_task_data is not None
         wr.configured_task_data["spurious"] = True
         with self.assertRaisesRegex(
-            ValidationError,
-            "extra fields not permitted",
+            ValidationError, "Extra inputs are not permitted"
         ):
             wr.full_clean()
 
@@ -1828,6 +1828,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
         self.assertGreater(wr_new.created_at, wr_failed.created_at)
+        self.assertIsNotNone(wr_new.pending_at)
         self.assertIsNone(wr_new.started_at)
         self.assertIsNone(wr_new.completed_at)
         self.assertEqual(wr_new.created_by, wr_failed.created_by)
@@ -2373,7 +2374,7 @@ class WorkRequestTests(TestCase):
 
         self.assertFalse(wr.verify_abort())
         with self.assertRaisesRegex(
-            PermissionDenied, fr"{self.scenario.user} cannot abort {wr}"
+            PermissionDenied, rf"{self.scenario.user} cannot abort {wr}"
         ):
             wr.abort()
 
@@ -3065,6 +3066,23 @@ class WorkRequestTests(TestCase):
         )
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    def test_mark_pending_propagates_last_activity_at(self) -> None:
+        """Test mark_pending() propagates last_activity_at to workflow."""
+        with (
+            mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            wr = self.playground.create_worker_task(
+                assign_new_worker=True, parent=self.workflow, task_name="noop"
+            )
+
+            wr.mark_pending()
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(self.workflow.workflow_last_activity_at, wr.pending_at)
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
         with (
@@ -3438,6 +3456,24 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
 
+    def test_mark_pending(self) -> None:
+        work_request = self.playground.create_worker_task()
+        self.assertIsNone(work_request.pending_at)
+
+        work_request.mark_pending()
+
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+        assert work_request.pending_at is not None
+        self.assertLess(work_request.pending_at, timezone.now())
+
+        with self.assertRaisesRegex(
+            StatusChangeError,
+            f"Cannot mark WorkRequest {work_request.pk} as pending:"
+            f" current status is pending",
+        ):
+            work_request.mark_pending()
+
     def test_mark_running_from_aborted(self) -> None:
         """Test WorkRequest.mark_running() doesn't change (was aborted)."""
         self.work_request.assign_worker(self.worker)
@@ -3476,6 +3512,73 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.work_request.started_at, started_at)
 
+    def test_mark_running_emits_metric(self) -> None:
+        registry = save_registry()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        self.work_request.pending_at = timezone.now() - dt.timedelta(hours=1)
+        self.work_request.save()
+
+        self.work_request.assign_worker(self.worker)
+        self.work_request.mark_running()
+
+        self.work_request.refresh_from_db()
+        labels = {
+            "task_type": self.work_request.task_type,
+            "task_name": self.work_request.task_name,
+            "priority": self.work_request.priority_for_metrics,
+        }
+        assert_metric_diff(
+            registry,
+            0,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="3600.0",
+        )
+        assert_metric_diff(
+            registry,
+            1,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="10800.0",
+        )
+        assert_metric_diff(
+            registry,
+            1,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="+Inf",
+        )
+
+    def test_mark_running_no_pending_at_emits_no_metric(self) -> None:
+        """If ``pending_at`` is unset, ``mark_running`` emits no metric."""
+        start_latency.labels(
+            task_type=str(self.work_request.task_type),
+            task_name=self.work_request.task_name,
+            priority=self.work_request.priority_for_metrics,
+        )
+        registry = save_registry()
+
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        self.work_request.pending_at = None
+        self.work_request.save()
+
+        self.work_request.assign_worker(self.worker)
+        self.work_request.mark_running()
+
+        self.work_request.refresh_from_db()
+        labels = {
+            "task_type": self.work_request.task_type,
+            "task_name": self.work_request.task_name,
+            "priority": self.work_request.priority_for_metrics,
+        }
+        assert_metric_diff(
+            registry,
+            0,
+            "debusine_work_request_start_latency_bucket",
+            **labels,
+            le="+Inf",
+        )
+
     def test_mark_running_fails_worker_already_running(self) -> None:
         """WorkRequest.mark_running() return False: worker already running."""
         self.work_request.assign_worker(self.worker)
@@ -3488,10 +3591,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         with self.assertRaisesRegex(
             StatusChangeError,
-            fr"Cannot mark WorkRequest {self.work_request.pk} as running: the"
-            fr" assigned worker {re.escape(str(self.work_request.worker))}"
+            rf"Cannot mark WorkRequest {self.work_request.pk} as running: the"
+            rf" assigned worker {re.escape(str(self.work_request.worker))}"
             r" is running too many WorkRequests:"
-            fr" \[{re.escape(repr(other_work_request))}\]",
+            rf" \[{re.escape(repr(other_work_request))}\]",
         ):
             self.work_request.mark_running()
 
@@ -4035,6 +4138,22 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         self.assertEqual(self.work_request.priority_effective, 11)
 
+    def test_priority_for_metrics(self) -> None:
+        self.work_request.priority_adjustment = 1
+        for priority, label in (
+            (1, "normal"),
+            (0, "normal"),
+            (-1, "background"),
+            (-100, "background"),
+            (-101, "indefinite"),
+        ):
+            with self.subTest(priority=priority):
+                self.work_request.priority_base = (
+                    priority - self.work_request.priority_adjustment
+                )
+
+                self.assertEqual(self.work_request.priority_for_metrics, label)
+
     def test_invalid_pending(self) -> None:
         """Reject invalid pending state change."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
@@ -4425,8 +4544,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.playground.advance_work_request(wr, mark_pending=True)
         self.playground.create_collection("test", CollectionCategory.TEST)
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {"lookup": lookup, "collection_item_id": None}
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=None
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4444,8 +4563,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             "test", CollectionCategory.TEST
         )
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {"lookup": lookup, "collection_item_id": None}
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=None
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4475,8 +4594,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         wr = workflow.create_child_worker(task_name="noop")
         self.playground.advance_work_request(wr, mark_pending=True)
         self.playground.create_collection("test", CollectionCategory.TEST)
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {"lookup": "", "collection_item_id": None}
+        action = ActionSkipIfLookupResultChanged(
+            lookup="", collection_item_id=None
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4509,12 +4628,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             created_by_user=self.playground.get_default_user(),
         )
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {
-                "lookup": lookup,
-                "collection_item_id": item_1.id,
-                "promise_name": "expected",
-            }
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=item_1.id, promise_name="expected"
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4563,12 +4678,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
         item_1 = self.playground.create_bare_data_item(collection, "foo")
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
-        action = ActionSkipIfLookupResultChanged.parse_obj(
-            {
-                "lookup": lookup,
-                "collection_item_id": item_1.id,
-                "promise_name": "expected",
-            }
+        action = ActionSkipIfLookupResultChanged(
+            lookup=lookup, collection_item_id=item_1.id, promise_name="expected"
         )
         wr.event_reactions = EventReactions(on_assignment=[action])
         wr.save()
@@ -4662,19 +4773,17 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             work_request=wr,
         )
 
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {
-                    "category": ArtifactCategory.TEST,
-                    "data__deb_fields__Package__startswith": "actiontest",
-                },
-                "collection": "internal@collections",
-                "name_template": "{name}_{type}",
-                "variables": {
-                    "$name": "deb_fields.Package",
-                    "$type": "type",
-                },
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={
+                "category": ArtifactCategory.TEST,
+                "data__deb_fields__Package__startswith": "actiontest",
+            },
+            collection="internal@collections",
+            name_template="{name}_{type}",
+            variables={
+                "$name": "deb_fields.Package",
+                "$type": "type",
+            },
         )
         wr.event_reactions = EventReactions(
             on_success=[action],
@@ -4711,14 +4820,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             data={"architecture": "amd64"},
             work_request=wr,
         )
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {
-                    "category": ArtifactCategory.SYSTEM_TARBALL
-                },
-                "collection": "debian@debian:environments",
-                "variables": {"codename": "bookworm", "variant": "buildd"},
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": ArtifactCategory.SYSTEM_TARBALL},
+            collection="debian@debian:environments",
+            variables={"codename": "bookworm", "variant": "buildd"},
         )
         wr.event_reactions = EventReactions(on_success=[action])
 
@@ -4790,11 +4895,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     ) -> None:
         """A failure to filter artifacts is an error."""
         wr = self.playground.create_workflow(task_name="noop")
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {"xxx": "yyy"},
-                "collection": "internal@collections",
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"xxx": "yyy"},
+            collection="internal@collections",
         )
         wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
@@ -4810,13 +4913,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.playground.create_artifact(
             category=ArtifactCategory.TEST, work_request=wr
         )
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "artifact_filters": {"category": ArtifactCategory.TEST},
-                "collection": "internal@collections",
-                "name_template": "{name}",
-                "variables": {"$name": "zzz"},
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": ArtifactCategory.TEST},
+            collection="internal@collections",
+            name_template="{name}",
+            variables={"$name": "zzz"},
         )
         wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
@@ -4837,13 +4938,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=different_workspace,
         )
-        action = ActionUpdateCollectionWithArtifacts.parse_obj(
-            {
-                "collection": (
-                    "test_differentworkspace@debusine:workflow-internal"
-                ),
-                "artifact_filters": {"category": ArtifactCategory.TEST},
-            }
+        action = ActionUpdateCollectionWithArtifacts(
+            collection="test_differentworkspace@debusine:workflow-internal",
+            artifact_filters={"category": ArtifactCategory.TEST},
         )
         wr.event_reactions = EventReactions(on_success=[action])
         with self.assertLogsContains(
@@ -4868,13 +4965,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             workflow.internal_collection
         )
 
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": "internal@collections",
-                "category": BareDataCategory.TEST,
-                "name_template": "{package}_{version}",
-                "data": {"package": "hello", "version": "1.0-1"},
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="internal@collections",
+            category=BareDataCategory.TEST,
+            name_template="{package}_{version}",
+            data={"package": "hello", "version": "1.0-1"},
         )
         workflow.create_child_worker(
             "noop", event_reactions=EventReactions(on_creation=[action])
@@ -4891,13 +4986,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             workflow.internal_collection
         )
 
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": "internal@collections",
-                "category": BareDataCategory.TEST,
-                "name_template": "{package}_{version}",
-                "data": {"package": "hello", "version": "1.0-1"},
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="internal@collections",
+            category=BareDataCategory.TEST,
+            name_template="{package}_{version}",
+            data={"package": "hello", "version": "1.0-1"},
         )
         wr = workflow.create_child_worker(
             "noop", event_reactions=EventReactions(on_unblock=[action])
@@ -4946,12 +5039,10 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Without name_template, name=None is passed."""
         workflow = self.playground.create_workflow(task_name="noop")
 
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": "internal@collections",
-                "category": BareDataCategory.TEST,
-                "data": {"package": "hello", "version": "1.0-1"},
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="internal@collections",
+            category=BareDataCategory.TEST,
+            data={"package": "hello", "version": "1.0-1"},
         )
         # We don't currently have a collection that accepts creating bare
         # data items without a name, but that's OK because the log message
@@ -4978,13 +5069,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             category=CollectionCategory.WORKFLOW_INTERNAL,
             workspace=different_workspace,
         )
-        action = ActionUpdateCollectionWithData.parse_obj(
-            {
-                "collection": (
-                    "test_differentworkspace@debusine:workflow-internal"
-                ),
-                "category": BareDataCategory.TEST,
-            }
+        action = ActionUpdateCollectionWithData(
+            collection="test_differentworkspace@debusine:workflow-internal",
+            category=BareDataCategory.TEST,
         )
         with self.assertLogsContains(
             "'test_differentworkspace@debusine:workflow-internal' does not "
@@ -5030,7 +5117,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             wr_delay = wr_new.dependencies.latest("created_at")
             self.assertEqual(wr_delay.status, WorkRequest.Statuses.PENDING)
             self.assertEqual(
-                wr_delay.task_data["delay_until"], (now + delay).isoformat()
+                wr_delay.task_data["delay_until"],
+                pydantic_core.to_jsonable_python(now + delay),
             )
 
             # Pretend that the delay task has expired.
@@ -6230,7 +6318,8 @@ class ConfigureForWorkerTests(TestCase):
         self._add_config(entry)
         with self.assertRaisesRegex(
             TaskConfigError,
-            r"(?s)Configured task data is invalid.+extra fields not permitted",
+            r"(?s)Configured task data is invalid"
+            r".+Extra inputs are not permitted",
         ):
             self.work_request.configure_for_worker(self.worker)
 

@@ -20,7 +20,8 @@ import rich
 import yaml
 from django.conf import settings
 from django.core.management import CommandError
-from django.db.models import QuerySet
+from django.db.models import QuerySet, Value
+from django.db.models.functions import Coalesce
 from rich.table import Table
 
 from debusine.assets.models import AssetCategory
@@ -260,14 +261,22 @@ class Groups(Printer):
 
     columns = [
         Column("scope", "Scope"),
+        Column("workspace", "Workspace"),
         Column("group", "Group"),
         Column("users", "Users"),
     ]
 
     def rows(self, qs: QuerySet[Any]) -> Generator[list[Any]]:
         """Generate rows to display."""
-        for group in qs.order_by("name"):
-            yield [group.scope.name, group.name, group.users.count()]
+        for group in qs.order_by(
+            "scope", Coalesce("workspace__name", Value("")), "name"
+        ):
+            yield [
+                group.scope.name,
+                group.workspace.name if group.workspace else None,
+                group.name,
+                group.users.count(),
+            ]
 
 
 def sort_keys(d: dict[str, Any]) -> dict[str, Any]:

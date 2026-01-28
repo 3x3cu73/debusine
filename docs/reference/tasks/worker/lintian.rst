@@ -73,10 +73,9 @@ The task computes dynamic metadata as:
   "error", "warning", "info", "pedantic", "experimental", "overridden".
   "none" is a special value indicating that we should never fail.
 
-The lintian runs will always use the options ``--display-level
-">=classification"`` (``>=pedantic`` in jessie) ``--no-cfg
---display-experimental --info --show-overrides`` to collect the full set of
-data that lintian can provide.
+The lintian runs will always use the options ``--no-cfg --display-level
+">=classification" --display-experimental --info --show-overrides`` to
+collect the full set of data that lintian can provide.
 
 .. note::
 

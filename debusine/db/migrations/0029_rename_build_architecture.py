@@ -14,7 +14,6 @@ from django.db import migrations
 from debusine.artifacts.models import TaskTypes
 from debusine.db.migrations._utils import (
     make_work_request_task_data_field_renamer,
-    make_workflow_template_task_data_field_renamer,
 )
 
 affected_tasks = {
@@ -31,7 +30,6 @@ affected_tasks = {
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0028_rename_arch_all_build_architecture"),
     ]

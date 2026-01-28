@@ -70,7 +70,7 @@ class EnrollView(View):
 
         # Validate input with pydantic
         try:
-            payload = EnrollPayload.parse_obj(payload_unparsed)
+            payload = EnrollPayload.model_validate(payload_unparsed)
         except ValueError:
             return self.error_response(
                 "payload data is invalid", status.HTTP_400_BAD_REQUEST
@@ -81,7 +81,7 @@ class EnrollView(View):
         # Store the request in the database
         try:
             self.object = await ClientEnroll.objects.acreate(
-                nonce=payload.nonce, payload=payload.dict()
+                nonce=payload.nonce, payload=payload.model_dump()
             )
         except django.db.DatabaseError:
             return self.error_response(
@@ -104,7 +104,7 @@ class EnrollView(View):
                 channel_layer.receive(channel_name)
             )
             while True:
-                done, pending = await asyncio.wait(
+                done, _ = await asyncio.wait(
                     [confirm_task], timeout=self.PING_INTERVAL
                 )
                 if not done:

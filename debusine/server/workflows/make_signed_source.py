@@ -10,6 +10,7 @@
 """Make signed source workflow."""
 
 from functools import cached_property
+from typing import override
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.assets import KeyPurpose
@@ -51,8 +52,10 @@ class MakeSignedSourceWorkflow(
 
     TASK_NAME = "make_signed_source"
 
+    @override
     def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> MakeSignedSourceWorkflowDynamicData:
         """
         Compute dynamic data.
@@ -98,6 +101,7 @@ class MakeSignedSourceWorkflow(
             signing_template_artifacts_ids=artifact_ids(signing_templates),
         )
 
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         return [
@@ -136,6 +140,7 @@ class MakeSignedSourceWorkflow(
             .intersection(self.data.architectures)
         )
 
+    @override
     def populate(self) -> None:
         """Create work requests and sub-workflows."""
         workflow_root = self.work_request.workflow_root
@@ -264,7 +269,7 @@ class MakeSignedSourceWorkflow(
                 artifact_filters={"category": ArtifactCategory.SIGNING_INPUT},
             ),
         )
-        lookup = LookupMultiple.parse_obj(
+        lookup = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "child_type": LookupChildType.ARTIFACT,
@@ -320,7 +325,7 @@ class MakeSignedSourceWorkflow(
                 artifact_filters={"category": ArtifactCategory.SIGNING_OUTPUT},
             ),
         )
-        lookup = LookupMultiple.parse_obj(
+        lookup = LookupMultiple.model_validate(
             {
                 "collection": "internal@collections",
                 "child_type": LookupChildType.ARTIFACT,

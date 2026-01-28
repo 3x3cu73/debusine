@@ -51,7 +51,6 @@ def remove_components(
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("db", "0003_add_workspace_role_viewer"),
     ]

@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the client_utils.py methods."""
+
 import hashlib
 import logging
 from textwrap import dedent

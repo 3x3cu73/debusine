@@ -9,7 +9,7 @@
 
 """Tests for the database playground scenarios."""
 
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from django.contrib.auth.hashers import check_password
 
@@ -20,10 +20,8 @@ from debusine.db.playground.playground import Playground
 from debusine.test.django import TestCase
 from debusine.utils import extract_generic_type_arguments
 
-S = TypeVar("S", bound=scenarios.Scenario)
 
-
-class ScenarioTestBase(TestCase, Generic[S]):
+class ScenarioTestBase[S: scenarios.Scenario](TestCase):
     """Base class for scenario tests."""
 
     scenario_cls: type[S]
@@ -60,10 +58,9 @@ class ScenarioTestBase(TestCase, Generic[S]):
         )
 
 
-DSU = TypeVar("DSU", bound=scenarios.DefaultScopeUser)
-
-
-class DefaultScopeUserTestBase(ScenarioTestBase[DSU]):
+class DefaultScopeUserTestBase[DSU: scenarios.DefaultScopeUser](
+    ScenarioTestBase[DSU]
+):
     """Test DefaultScopeUser-derived scenario."""
 
     def test_members(self) -> None:
@@ -136,10 +133,9 @@ class DefaultScopeUserAPITest(
         self.assertEqual(self.scenario.user_token.user, self.scenario.user)
 
 
-DC = TypeVar("DC", bound=scenarios.DefaultContext)
-
-
-class DefaultContextTestBase(DefaultScopeUserTestBase[DC]):
+class DefaultContextTestBase[DC: scenarios.DefaultContext](
+    DefaultScopeUserTestBase[DC]
+):
     """Test DefaultContext-derived scenario."""
 
     def test_members(self) -> None:

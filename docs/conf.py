@@ -257,6 +257,8 @@ linkcheck_anchors_ignore = [
     r"^!",
     # GitLab comments
     r"^note_[0-9]+$",
+    # Hetzner documentation
+    r"^tag/servers/create_server$",
 ]
 
 linkcheck_exclude_documents = [
@@ -269,6 +271,11 @@ linkcheck_request_headers = {
     "https://repost.aws/": {"User-Agent": "Mozilla/5.0"},
     "https://docs.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
     "https://www.hetzner.com/": {"User-Agent": "Mozilla/5.0"},
+    # Report accurate User-Agent to salsa.debian.org, instead of the one
+    # defined by Sphinx (sphinx/util/requests.py)
+    "https://salsa.debian.org/": {
+        "User-Agent": "Debusine-Linkcheck (+https://debusine.debian.net/; sphinx-linkcheck)"
+    },
 }
 
 # -- Options for extlinks extension ------------------------------------------

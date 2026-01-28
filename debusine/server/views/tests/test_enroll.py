@@ -11,7 +11,6 @@
 
 import asyncio
 import contextlib
-import json
 from collections.abc import AsyncIterator, Generator
 from typing import Any, ClassVar, Never, Union
 from unittest import mock
@@ -76,7 +75,7 @@ class EnrollViewTests(TestCase):
         # content
         assert isinstance(response.streaming_content, AsyncIterator)
         chunks = [x async for x in response.streaming_content]
-        return EnrollConfirmPayload.parse_obj(json.loads(b"".join(chunks)))
+        return EnrollConfirmPayload.model_validate_json(b"".join(chunks))
 
     def _post(
         self,
@@ -86,7 +85,9 @@ class EnrollViewTests(TestCase):
         match payload:
             case EnrollPayload():
                 return self.client.post(
-                    self.url, data=payload.dict(), content_type=content_type
+                    self.url,
+                    data=payload.model_dump(),
+                    content_type=content_type,
                 )
             case dict():
                 return self.client.post(
@@ -118,7 +119,7 @@ class EnrollViewTests(TestCase):
         client = AsyncClient()
         res = await client.post(
             self.url,
-            data=payload.dict(),
+            data=payload.model_dump(),
             content_type="application/json",
         )
         assert isinstance(res, StreamingHttpResponse)
@@ -144,7 +145,7 @@ class EnrollViewTests(TestCase):
         with self.assertValidationSuccessful():
             client.post(
                 self.url,
-                data=self.payload.dict(),
+                data=self.payload.model_dump(),
                 content_type="application/json",
             )
 
@@ -198,7 +199,7 @@ class EnrollViewTests(TestCase):
         # Payload is in database while the post is waiting for confirmation
         ce = await ClientEnroll.objects.aget(nonce=self.payload.nonce)
         self.assertEqual(ce.nonce, self.payload.nonce)
-        self.assertEqual(ce.payload, self.payload.dict())
+        self.assertEqual(ce.payload, self.payload.model_dump())
 
         # Send confirmation
         channel_layer = get_channel_layer()
@@ -207,7 +208,7 @@ class EnrollViewTests(TestCase):
             outcome=EnrollOutcome.CONFIRM, token="a" * 32
         )
         await channel_layer.send(
-            f"enroll.{self.payload.nonce}", confirmation.dict()
+            f"enroll.{self.payload.nonce}", confirmation.model_dump()
         )
 
         # The payload is in the database while the response is streaming (that
@@ -247,7 +248,7 @@ class EnrollViewTests(TestCase):
             outcome=EnrollOutcome.CONFIRM, token="a" * 32
         )
         await channel_layer.send(
-            f"enroll.{self.payload.nonce}", confirmation.dict()
+            f"enroll.{self.payload.nonce}", confirmation.model_dump()
         )
         payload = await self.assertResponsePayload(response)
         self.assertEqual(payload.token, "a" * 32)
@@ -261,7 +262,10 @@ class EnrollViewTests(TestCase):
             def __init__(self) -> None:
                 self.future: asyncio.Future[None] = asyncio.Future()
 
-            async def receive(self, channel_name: str) -> Never:  # noqa: U100
+            async def receive(
+                self,
+                channel_name: str,  # noqa: ARG002, U100
+            ) -> Never:
                 await self.future
                 raise AssertionError(
                     "the future should have raised CancelledError"
@@ -314,7 +318,7 @@ class EnrollViewTests(TestCase):
             )
 
             await channel_layer.send(
-                f"enroll.{self.payload.nonce}", confirmation.dict()
+                f"enroll.{self.payload.nonce}", confirmation.model_dump()
             )
 
             payload = await self.assertResponsePayload(response)

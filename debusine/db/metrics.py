@@ -10,6 +10,7 @@
 """Utilities for emitting metrics."""
 
 from collections.abc import Iterable
+from logging import getLogger
 from typing import Literal, Protocol, assert_never
 
 from celery import current_task
@@ -17,6 +18,8 @@ from prometheus_client import Counter, Gauge, Histogram, Metric, Summary
 from prometheus_client.registry import REGISTRY
 
 from debusine.project.celery import get_celery_token
+
+logger = getLogger(__name__)
 
 
 class Collector(Protocol):
@@ -73,9 +76,14 @@ def emit_metric(
     Otherwise, do so directly.
     """
     if current_task and (celery_token := get_celery_token()) is not None:
-        celery_token.client.emit_metric(
-            metric_type=metric_type, name=name, labels=labels, value=value
-        )
+        try:
+            celery_token.client.emit_metric(
+                metric_type=metric_type, name=name, labels=labels, value=value
+            )
+        except Exception as e:
+            logger.warning(  # noqa: G200
+                "Failed to report metric back to the server: %s", e
+            )
     else:
         metric = REGISTRY._names_to_collectors.get(name)
         if metric is None:

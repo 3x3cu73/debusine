@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Cloud Worker Pools."""
+
 from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool
 from debusine.server.worker_pools.base import (
     WorkerPoolInterface,
