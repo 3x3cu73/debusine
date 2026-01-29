@@ -16,13 +16,16 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+from collections import defaultdict
 from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import override
+from urllib.parse import ParseResult, urlparse, urlunparse
 
-from debian.deb822 import Deb822, Packages, Sources
+import requests
+from debian.deb822 import Deb822, Packages, Release, Sources
 from django.db import transaction
 from django_pglocks import advisory_lock
 
@@ -36,6 +39,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     WorkRequestResults,
 )
+from debusine.client.client_utils import download_file
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
@@ -49,6 +53,22 @@ from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import DefaultDynamicData, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.utils import calculate_hash
+from debusine.utils.urls import URLPath
+
+
+@dataclass(frozen=True, kw_only=True)
+class IndexFile:
+    """Details of an index file found in a ``Release`` file."""
+
+    component: str
+    architecture: str | None = None
+    size: int
+    sha256: str
+    must_exist: bool
+
+
+class IndexFiles(dict[str, IndexFile]):
+    """Alternatives for a single index file, indexed by compression suffix."""
 
 
 @dataclass
@@ -167,51 +187,68 @@ class APTMirror(
         ]
         path.write_text("\n".join(apt_config) + "\n")
 
-    def fetch_indexes(self, temp_path: Path) -> None:
-        """Fetch indexes for this suite."""
+    def get_apt_lists_path(self, temp_path: Path) -> Path:
+        """Get the path where APT stores downloaded index files."""
+        # We have to import this late, as otherwise mypy_django_plugin tries
+        # to import it during early initialization and fails (since we can't
+        # install it from PyPI and so it isn't present in mypy's virtual
+        # environment).
+        import apt_pkg
+
+        with self.apt_config(temp_path):
+            return Path(apt_pkg.config.find_dir("Dir::State::lists"))
+
+    @functools.cache
+    def get_apt_base_uri(self, temp_path: Path) -> str:
+        """Get APT's version of the base repository download URI."""
+        # We have to import this late, as otherwise mypy_django_plugin tries
+        # to import it during early initialization and fails (since we can't
+        # install it from PyPI and so it isn't present in mypy's virtual
+        # environment).
+        import apt_pkg
+
+        with self.apt_config(temp_path):
+            source_list = apt_pkg.SourceList()
+            source_list.read_main_list()
+            assert len(source_list.list) == 1
+            assert isinstance(source_list.list[0].uri, str)
+            return source_list.list[0].uri
+
+    @property
+    def suite_prefix(self) -> str:
+        """Return the URL prefix for the suite."""
+        if self.data.suite.endswith("/"):
+            return self.data.suite
+        else:
+            return f"dists/{self.data.suite}/"
+
+    def get_apt_release_file_name(
+        self, temp_path: Path, release_name: str
+    ) -> str:
+        """Get the file name where APT stores a given ``Release`` file."""
+        # We have to import this late, as otherwise mypy_django_plugin tries
+        # to import it during early initialization and fails (since we can't
+        # install it from PyPI and so it isn't present in mypy's virtual
+        # environment).
+        import apt_pkg
+
+        name = apt_pkg.uri_to_filename(
+            self.get_apt_base_uri(temp_path) + self.suite_prefix + release_name
+        )
+        assert isinstance(name, str)
+        return name
+
+    def fetch_meta_indexes(self, temp_path: Path) -> None:
+        """Fetch meta-indexes (``Release`` files) for this suite."""
         (temp_path / "etc/apt/apt.conf.d").mkdir(parents=True)
         (temp_path / "etc/apt/preferences.d").mkdir(parents=True)
         (temp_path / "etc/apt/sources.list.d").mkdir(parents=True)
         (temp_path / "var/lib/apt/lists/partial").mkdir(parents=True)
 
         apt_config: list[tuple[str, str | None]] = [
-            ("APT::Architecture", self.data.architectures[0]),
-            ("APT::Architectures", ",".join(self.data.architectures)),
             ("Dir", str(temp_path)),
             ("Acquire::IndexTargets", None),
         ]
-
-        # Configure APT to avoid recompressing/uncompressing index files.
-        # This involves quite a lot of work
-        # (https://bugs.debian.org/1108032).
-        compress_exts = (".xz", ".gz", "")
-        for index_type, identifier, meta_prefix in (
-            ("deb", "Packages", "$(COMPONENT)/binary-$(ARCHITECTURE)/"),
-            ("deb-src", "Sources", "$(COMPONENT)/source/"),
-        ):
-            for i, compress_ext in enumerate(compress_exts):
-                filename = f"{identifier}{compress_ext}"
-                prefix = f"Acquire::IndexTargets::{index_type}::{filename}"
-                apt_config += [
-                    (f"{prefix}::MetaKey", f"{meta_prefix}{filename}"),
-                    (f"{prefix}::flatMetaKey", filename),
-                    (f"{prefix}::ShortDescription", filename),
-                    (
-                        f"{prefix}::Description",
-                        f"$(RELEASE)/{meta_prefix}{filename}",
-                    ),
-                    (f"{prefix}::flatDescription", f"$(RELEASE) {filename}"),
-                    (f"{prefix}::Identifier", identifier),
-                    (f"{prefix}::Optional", "0"),
-                ]
-                if i > 0:
-                    apt_config.append(
-                        (
-                            f"{prefix}::Fallback-Of",
-                            f"{identifier}{compress_exts[i - 1]}",
-                        )
-                    )
-
         apt_config_path = temp_path / "etc/apt/apt.conf"
         self.write_apt_config(apt_config_path, apt_config)
 
@@ -231,47 +268,224 @@ class APTMirror(
             str(Deb822(source))
         )
 
+        # Since we clear Acquire::IndexTargets, this just fetches and
+        # verifies the Release files.
+        logger.info(
+            "Fetching meta-indexes for %s %s", self.data.url, self.data.suite
+        )
         _run_and_log_errors(
             ["apt-get", "update"], env=self.make_apt_environment(temp_path)
         )
 
-    def get_indextargets(
-        self, temp_path: Path, identifier: str | None = None
-    ) -> Generator[Deb822]:
-        """Yield relevant index targets according to APT."""
-        args = ["apt-get", "indextargets"]
-        if identifier is not None:
-            args.append(f"Identifier: {identifier}")
-        for paragraph in Deb822.iter_paragraphs(
-            _run_and_log_errors(
-                args, env=self.make_apt_environment(temp_path)
-            ).stdout
-        ):
-            meta_key = PurePath(paragraph["MetaKey"])
-            filename = Path(paragraph["Filename"])
-            if filename.name != meta_key.name and not filename.name.endswith(
-                f"_{meta_key.name}"
-            ):
-                # Ignore superfluous targets generated by Fallback-Of.
+    def get_release_path(self, temp_path: Path) -> Path:
+        """Get the preferred path to the fetched ``Release`` file."""
+        for release_name in ("InRelease", "Release"):
+            lists_path = self.get_apt_lists_path(temp_path)
+            release_path = lists_path / self.get_apt_release_file_name(
+                temp_path, release_name
+            )
+            if release_path.exists():
+                return release_path
+        raise InconsistentMirrorError(
+            "Cannot mirror a repository without a Release/InRelease file"
+        )
+
+    def get_index_files(
+        self, temp_path: Path, only_type: str | None = None
+    ) -> dict[str, IndexFiles]:
+        """Find all relevant index files mentioned by the ``Release`` file."""
+        with self.get_release_path(temp_path).open(mode="rb") as release_file:
+            release = Release(release_file)
+
+        # An index file may be stored in multiple compression formats; from
+        # our point of view, fetching any single one of them will do.
+        # Uncompressed indexes may have checksums in the Release file
+        # without actually existing on the server.
+        # https://wiki.debian.org/DebianRepository/Format#Compression_of_indices
+        # https://wiki.debian.org/DebianRepository/Format#MD5Sum.2C_SHA1.2C_SHA256
+        index_files: dict[str, IndexFiles] = defaultdict(IndexFiles)
+        for entry in release["SHA256"]:
+            entry_path = PurePath(entry["name"])
+            index_type = entry_path.stem
+            if only_type not in {None, index_type}:
                 continue
-            yield paragraph
+
+            if entry_path.stem in {"Packages", "Sources"}:
+                if len(entry_path.parts) > 1:
+                    component = entry_path.parts[0]
+                else:
+                    component = "main"
+            else:
+                continue
+
+            architecture: str | None = None
+            if (
+                entry_path.stem == "Packages"
+                and len(entry_path.parts) > 1
+                and entry_path.parts[-2].startswith("binary-")
+            ):
+                architecture = entry_path.parts[-2].removeprefix("binary-")
+
+            base_rel_path = str(entry_path.parent / entry_path.stem)
+            index_files[base_rel_path][entry_path.suffix or ""] = IndexFile(
+                component=component,
+                architecture=architecture,
+                size=int(entry["size"]),
+                sha256=entry["sha256"],
+                must_exist=bool(entry_path.suffix),
+            )
+        return index_files
+
+    @functools.cached_property
+    def base_url_parsed(self) -> ParseResult:
+        """A parsed version of the archive's base URL."""
+        return urlparse(str(self.data.url))
+
+    def fetch_archive_file(
+        self,
+        root: Path,
+        trailing_path: str,
+        *,
+        expected_size: int,
+        expected_sha256: str,
+        must_exist: bool = True,
+    ) -> bool:
+        """
+        Fetch a URL from the archive given the trailing part of its path.
+
+        :param root: the root of the directory structure where files should
+          be fetched.
+        :param trailing_path: the trailing part of the URL path, appended to
+          each of the archive's base URL and the ``root`` parameter.
+        :param expected_size: the expected size of the fetched file.
+        :param expected_sha256: the expected SHA256 hex digest of the
+          fetched file.
+        :param must_exist: if True (default), fail if fetching the URL
+          returns HTTP 404; otherwise, raise an exception in such cases.
+        :raises requests.HTTPError: if fetching the URL failed.
+        :raises InconsistentMirrorError: if the contents of the URL do not
+          have the expected size and SHA256 digest.
+        :return: True if the URL was successfully fetched; False if fetching
+          the URL failed but the error was ignored due to
+          ``must_exist=False``.
+        """
+        url = urlunparse(
+            self.base_url_parsed._replace(
+                path=str(
+                    URLPath(self.base_url_parsed.path, is_file=False)
+                    + trailing_path
+                )
+            )
+        )
+        target_path = root / trailing_path
+        if not target_path.resolve().is_relative_to(root):
+            raise InconsistentMirrorError(f"{trailing_path!r} escapes {root}")
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            stats = download_file(url, target_path, hashes=("sha256",))
+        except requests.HTTPError as e:
+            if (
+                isinstance(e.response, requests.Response)
+                and e.response.status_code == requests.codes.not_found
+                and not must_exist
+            ):
+                logger.info("%s not found; skipping", url)
+                return False
+            logger.exception("Failed to download %s", url)
+            raise
+        else:
+            assert isinstance(stats["size"], int)
+            if stats["size"] != expected_size:
+                target_path.unlink()
+                raise InconsistentMirrorError(
+                    f"Expected {trailing_path!r} to have size "
+                    f"{expected_size} bytes; got {stats['size']} bytes"
+                )
+            assert isinstance(stats["sha256"], str)
+            if stats["sha256"] != expected_sha256:
+                target_path.unlink()
+                raise InconsistentMirrorError(
+                    f"Expected {trailing_path!r} to have SHA256 "
+                    f"{expected_sha256!r}; got {stats['sha256']!r}"
+                )
+            return True
+
+    def fetch_indexes(self, temp_path: Path) -> None:
+        """Fetch indexes for this suite."""
+        (indexes_path := temp_path / "indexes").mkdir()
+        compress_exts = (".xz", ".gz", "")
+        architectures = set(self.data.architectures) | {"all"}
+        for rel_path, index_files in sorted(
+            self.get_index_files(temp_path).items()
+        ):
+            for compress_ext in compress_exts:
+                if (index_file := index_files.get(compress_ext)) is None:
+                    continue
+                if (
+                    self.data.components is not None
+                    and index_file.component not in self.data.components
+                ):
+                    logger.info(
+                        "Skipping %s (component not in %s)",
+                        rel_path + compress_ext,
+                        self.data.components,
+                    )
+                    break
+                if (
+                    index_file.architecture is not None
+                    and index_file.architecture not in architectures
+                ):
+                    logger.info(
+                        "Skipping %s (architecture not in %s)",
+                        rel_path + compress_ext,
+                        sorted(architectures),
+                    )
+                    break
+
+                if self.fetch_archive_file(
+                    indexes_path,
+                    self.suite_prefix + rel_path + compress_ext,
+                    expected_size=index_file.size,
+                    expected_sha256=index_file.sha256,
+                    must_exist=index_file.must_exist,
+                ):
+                    break
+            else:
+                raise InconsistentMirrorError(
+                    f"No alternatives found for {rel_path!r}"
+                )
+
+    def get_fetched_index_files(
+        self, temp_path: Path, only_type: str | None = None
+    ) -> dict[str, tuple[Path, IndexFile]]:
+        """Find index files that were successfully fetched."""
+        indexes_path = temp_path / "indexes"
+        indexes: dict[str, tuple[Path, IndexFile]] = {}
+        for base_rel_path, index_files in self.get_index_files(
+            temp_path, only_type=only_type
+        ).items():
+            for suffix, index_file in index_files.items():
+                rel_path = base_rel_path + suffix
+                index_path = indexes_path / (self.suite_prefix + rel_path)
+                if index_path.exists():
+                    indexes[rel_path] = (index_path, index_file)
+        return indexes
 
     def plan_sources(self, temp_path: Path) -> Plan[Sources]:
         """Plan the update of all source packages in the collection."""
         # Source packages from the remote collection
         indexes: dict[str, tuple[Sources, str]] = {}
-        for paragraph in self.get_indextargets(temp_path, "Sources"):
-            component = paragraph.get("Component", "main")
-            for source in Sources.iter_paragraphs(
-                paragraph["Filename"], use_apt_pkg=True
-            ):
+        for index_path, index_file in self.get_fetched_index_files(
+            temp_path, only_type="Sources"
+        ).values():
+            for source in Sources.iter_paragraphs(index_path, use_apt_pkg=True):
                 name = "{Package}_{Version}".format(**source)
                 if name in indexes:
                     raise InconsistentMirrorError(
                         f"{name} found in multiple components: "
-                        f"{indexes[name][1]} and {component}"
+                        f"{indexes[name][1]} and {index_file.component}"
                     )
-                indexes.setdefault(name, (source, component))
+                indexes.setdefault(name, (source, index_file.component))
 
         # Source packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
@@ -336,11 +550,9 @@ class APTMirror(
         """Download a source package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None
-        package = source["Package"]
-        version = source["Version"]
 
         with ExitStack() as stack:
-            (temp_download := temp_path / "download" / name).mkdir(parents=True)
+            (temp_download := temp_path / "download").mkdir(parents=True)
             stack.callback(shutil.rmtree, temp_download)
 
             if (
@@ -359,21 +571,21 @@ class APTMirror(
             else:
                 # We don't have this package anywhere usable, so we need to
                 # download it again.
-                _run_and_log_errors(
-                    [
-                        "apt-get",
-                        "--download-only",
-                        "--only-source",
-                        "source",
-                        f"{package}={version}",
-                    ],
-                    cwd=temp_download,
-                    env=self.make_apt_environment(temp_path),
-                )
+                # https://wiki.debian.org/DebianRepository/Format#A.22Sources.22_Indices
+                # says this is mandatory, but "apt-ftparchive sources" omits
+                # it if it's "./".
+                directory = PurePath(source.get("Directory", "."))
+                for checksum in source["Checksums-Sha256"]:
+                    self.fetch_archive_file(
+                        temp_download,
+                        (directory / checksum["name"]).as_posix(),
+                        expected_size=int(checksum["size"]),
+                        expected_sha256=checksum["sha256"],
+                    )
                 source_package = SourcePackage.create(
-                    name=package,
-                    version=version,
-                    files=list(temp_download.iterdir()),
+                    name=source["Package"],
+                    version=source["Version"],
+                    files=list((temp_download / directory).iterdir()),
                 )
                 source_artifact = Artifact.objects.create_from_local_artifact(
                     source_package,
@@ -433,12 +645,9 @@ class APTMirror(
         """Download a binary package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None
-        package = binary["Package"]
-        version = binary["Version"]
-        architecture = binary["Architecture"]
 
         with ExitStack() as stack:
-            (temp_download := temp_path / "download" / name).mkdir(parents=True)
+            (temp_download := temp_path / "download").mkdir(parents=True)
             stack.callback(shutil.rmtree, temp_download)
 
             if (
@@ -457,26 +666,15 @@ class APTMirror(
             else:
                 # We don't have this package anywhere usable, so we need to
                 # download it again.
-                _run_and_log_errors(
-                    [
-                        "apt-get",
-                        "download",
-                        f"{package}:{architecture}={version}",
-                    ],
-                    cwd=temp_download,
-                    env=self.make_apt_environment(temp_path),
+                self.fetch_archive_file(
+                    temp_download,
+                    binary["Filename"],
+                    expected_size=int(binary["Size"]),
+                    expected_sha256=binary["SHA256"],
                 )
-                # The download should have resulted in exactly one file.
-                [file] = temp_download.iterdir()
-                # Rename this to the basename of the file on the mirror, if
-                # necessary.  This may differ from what "apt-get download"
-                # gives us in the case where the binary has an epoch.
-                expected_file = (
-                    temp_download / PurePath(binary["Filename"]).name
+                binary_package = BinaryPackage.create(
+                    file=temp_download / binary["Filename"]
                 )
-                if file != expected_file:
-                    file.rename(expected_file)
-                binary_package = BinaryPackage.create(file=expected_file)
                 binary_artifact = Artifact.objects.create_from_local_artifact(
                     binary_package,
                     self.workspace,
@@ -518,17 +716,18 @@ class APTMirror(
         """Plan the update of all binary packages in the collection."""
         # Binary packages from the remote collection
         indexes: dict[str, tuple[Packages, str]] = {}
-        for paragraph in self.get_indextargets(temp_path, "Packages"):
-            component = paragraph.get("Component", "main")
+        for index_path, index_file in self.get_fetched_index_files(
+            temp_path, only_type="Packages"
+        ).values():
             for binary in Packages.iter_paragraphs(
-                paragraph["Filename"], use_apt_pkg=True
+                index_path, use_apt_pkg=True
             ):
                 name = "{Package}_{Version}_{Architecture}".format(**binary)
                 if name in indexes:
-                    if indexes[name][1] != component:
+                    if indexes[name][1] != index_file.component:
                         raise InconsistentMirrorError(
                             f"{name} found in multiple components: "
-                            f"{indexes[name][1]} and {component}"
+                            f"{indexes[name][1]} and {index_file.component}"
                         )
                     elif indexes[name][0] != binary:
                         raise InconsistentMirrorError(
@@ -538,7 +737,7 @@ class APTMirror(
                             + "\n\n"
                             + binary.dump()
                         )
-                indexes[name] = (binary, component)
+                indexes[name] = (binary, index_file.component)
 
         # Binary packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
@@ -625,6 +824,10 @@ class APTMirror(
     @contextmanager
     def apt_config(self, temp_path: Path) -> Generator[None]:
         """Temporarily use a different APT configuration."""
+        # We have to import this late, as otherwise mypy_django_plugin tries
+        # to import it during early initialization and fails (since we can't
+        # install it from PyPI and so it isn't present in mypy's virtual
+        # environment).
         import apt_pkg
 
         try:
@@ -640,12 +843,6 @@ class APTMirror(
 
     def plan_indexes(self, temp_path: Path) -> Plan[Deb822]:
         """Plan the update of all indexes in the collection."""
-        # We have to import this late, as otherwise mypy_django_plugin tries
-        # to import it during early initialization and fails (since we can't
-        # install it from PyPI and so it isn't present in mypy's virtual
-        # environment).
-        import apt_pkg
-
         # We don't mirror indexes for suites in the flat repository format,
         # because we don't currently have a reasonable way to serve them:
         # debusine.web.archives assumes a pooled layout, and we can't freely
@@ -654,31 +851,33 @@ class APTMirror(
         if self.data.suite.endswith("/"):
             return Plan[Deb822]()
 
-        indexes: dict[str, tuple[Deb822, str]] = {}
-        for paragraph in self.get_indextargets(temp_path):
-            component = paragraph.get("Component", "main")
-            if paragraph["Identifier"] in {"Packages", "Sources"}:
-                name = f"index:{paragraph['MetaKey']}"
-                indexes.setdefault(name, (paragraph, component))
-
-        with self.apt_config(temp_path):
-            lists_path = Path(apt_pkg.config.find_dir("Dir::State::lists"))
-            source_list = apt_pkg.SourceList()
-            source_list.read_main_list()
-            assert len(source_list.list) == 1
-            base_uri = source_list.list[0].uri
+        indexes: dict[str, Deb822] = {}
+        for rel_path, (index_path, index_file) in self.get_fetched_index_files(
+            temp_path
+        ).items():
+            indexes.setdefault(
+                f"index:{rel_path}",
+                Deb822(
+                    {
+                        "MetaKey": rel_path,
+                        "Component": index_file.component,
+                        "Filename": str(index_path),
+                    }
+                ),
+            )
 
         for release_name in ("Release", "Release.gpg", "InRelease"):
-            release_path = lists_path / (
-                apt_pkg.uri_to_filename(base_uri)
-                + f"dists_{self.data.suite}_{release_name}"
+            lists_path = self.get_apt_lists_path(temp_path)
+            release_path = lists_path / self.get_apt_release_file_name(
+                temp_path, release_name
             )
             if release_path.exists():
-                indexes[f"index:{release_name}"] = (
-                    Deb822(
-                        {"MetaKey": release_name, "Filename": str(release_path)}
-                    ),
-                    "",
+                indexes[f"index:{release_name}"] = Deb822(
+                    {
+                        "MetaKey": release_name,
+                        "Component": "",
+                        "Filename": str(release_path),
+                    }
                 )
 
         # Repository index files from the local collection
@@ -704,8 +903,9 @@ class APTMirror(
 
         plan = Plan[Deb822]()
 
-        for name, (paragraph, component) in sorted(indexes.items()):
+        for name, paragraph in sorted(indexes.items()):
             rel_path = paragraph["MetaKey"]
+            component = paragraph["Component"]
             index_path = Path(paragraph["Filename"])
             index_checksums = {
                 PurePath(rel_path).name: (
@@ -800,6 +1000,7 @@ class APTMirror(
                 prefix="debusine-aptmirror-"
             ) as temp_dir:
                 temp_path = Path(temp_dir)
+                self.fetch_meta_indexes(temp_path)
                 self.fetch_indexes(temp_path)
                 self.update_sources(temp_path, self.plan_sources(temp_path))
                 self.update_binaries(temp_path, self.plan_binaries(temp_path))

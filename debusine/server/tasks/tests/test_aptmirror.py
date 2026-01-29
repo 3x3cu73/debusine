@@ -16,14 +16,15 @@ import lzma
 import os
 import re
 import shutil
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import Iterable
 from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess
 from textwrap import dedent
 from typing import Any, IO
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
+import requests
+import responses
 from debian.deb822 import Deb822, Dsc, Packages, Release, Sources
 from django_pglocks import advisory_lock
 
@@ -38,16 +39,22 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.collections.debian_suite import make_pool_filename
+from debusine.server.collections.debian_suite import (
+    make_pool_filename,
+    make_source_prefix,
+)
 from debusine.server.tasks import APTMirror
 from debusine.server.tasks.aptmirror import (
     InconsistentMirrorError,
+    IndexFile,
     Plan,
     PlanAdd,
     PlanReplace,
 )
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
+from debusine.test.test_utils import data_generator
+from debusine.utils import calculate_hash
 
 
 class APTMirrorTests(TestCase):
@@ -140,6 +147,7 @@ class APTMirrorTests(TestCase):
         name: str,
         version: str,
         *,
+        component: str = "main",
         section: str = "devel",
     ) -> Sources:
         """Write a sample source package, returning its index entry."""
@@ -168,6 +176,9 @@ class APTMirrorTests(TestCase):
                 "Package": name,
                 "Version": version,
                 "Section": section,
+                "Directory": (
+                    f"pool/{component}/{make_source_prefix(name)}/{name}"
+                ),
                 "Checksums-Sha256": dedent(
                     f"""\
                     {dsc_hash} {dsc_size} {name}_{version}.dsc
@@ -211,18 +222,24 @@ class APTMirrorTests(TestCase):
                 "Filename": make_pool_filename(
                     srcpkg_name or name, component, deb_path.name
                 ),
+                "Size": str(len(deb_contents)),
                 "SHA256": hashlib.sha256(deb_contents).hexdigest(),
             }
         )
 
     def write_sample_sources_file(
-        self, temp_path: Path, sources_file: IO[str], source_names: list[str]
+        self,
+        temp_path: Path,
+        sources_file: IO[str],
+        source_names: list[str],
+        *,
+        component: str = "main",
     ) -> None:
         """Write a sample ``Sources`` file."""
         sources_file.write(
             "".join(
                 self.write_sample_source_package(
-                    temp_path, source_name, "1.0"
+                    temp_path, source_name, "1.0", component=component
                 ).dump()
                 + "\n"
                 for source_name in source_names
@@ -247,107 +264,25 @@ class APTMirrorTests(TestCase):
             )
         )
 
-    @contextmanager
-    def patch_run_indextargets(
-        self, targets: list[dict[str, str]]
-    ) -> Generator[MagicMock]:
-        """Temporarily patch the output of `apt-get indextargets`."""
-
-        def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
-            return CompletedProcess(
-                args=args,
-                returncode=0,
-                stdout=(
-                    "".join(
-                        "".join(
-                            f"{key}: {value}\n" for key, value in target.items()
-                        )
-                        + "\n"
-                        for target in targets
+    def write_sample_release_file(
+        self,
+        indexes_path: Path,
+        release_file: IO[str],
+        index_paths: Iterable[Path],
+    ) -> None:
+        """Write a sample ``Release`` file."""
+        release_file.write(
+            Release(
+                {
+                    "SHA256": "".join(
+                        f"{calculate_hash(path, 'sha256').hex()}"
+                        f" {path.stat().st_size}"
+                        f" {path.relative_to(indexes_path)}\n"
+                        for path in index_paths
                     )
-                ),
-                stderr="",
-            )
-
-        with patch("subprocess.run", side_effect=fake_run) as mock_run:
-            yield mock_run
-
-    def assert_ran_indextargets(
-        self,
-        mock_run: MagicMock,
-        temp_path: Path,
-        identifier: str | None = None,
-    ) -> None:
-        """Assert that the test ran `apt-get indextargets`."""
-        expected_args = ["apt-get", "indextargets"]
-        if identifier is not None:
-            expected_args.append(f"Identifier: {identifier}")
-        expected_env = os.environ.copy()
-        expected_env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
-        mock_run.assert_called_with(
-            expected_args,
-            cwd=None,
-            env=expected_env,
-            text=True,
-            check=True,
-            capture_output=True,
-        )
-
-    @contextmanager
-    def patch_download(
-        self, last_arg_to_files: dict[str, dict[str, bytes]]
-    ) -> Generator[MagicMock]:
-        """Temporarily patch the effects of an `apt-get` download command."""
-
-        def fake_run(
-            args: list[str], *, cwd: Path, **kwargs: Any
-        ) -> CompletedProcess[str]:
-            for name, contents in last_arg_to_files[args[-1]].items():
-                (cwd / name).write_bytes(contents)
-            return CompletedProcess(args=args, returncode=0)
-
-        with patch("subprocess.run", side_effect=fake_run) as mock_run:
-            yield mock_run
-
-    def assert_downloaded_source(
-        self, mock_run: MagicMock, temp_path: Path, name: str, version: str
-    ) -> None:
-        """Assert that the test ran `apt-get --download-only source`."""
-        expected_env = os.environ.copy()
-        expected_env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
-        mock_run.assert_called_once_with(
-            [
-                "apt-get",
-                "--download-only",
-                "--only-source",
-                "source",
-                f"{name}={version}",
-            ],
-            cwd=temp_path / "download" / f"{name}_{version}",
-            env=expected_env,
-            text=True,
-            check=True,
-            capture_output=True,
-        )
-
-    def assert_downloaded_binary(
-        self,
-        mock_run: MagicMock,
-        temp_path: Path,
-        name: str,
-        version: str,
-        architecture: str,
-    ) -> None:
-        """Assert that the test ran `apt-get download`."""
-        expected_env = os.environ.copy()
-        expected_env["APT_CONFIG"] = str(temp_path / "etc/apt/apt.conf")
-        mock_run.assert_called_once_with(
-            ["apt-get", "download", f"{name}:{architecture}={version}"],
-            cwd=temp_path / "download" / f"{name}_{version}_{architecture}",
-            env=expected_env,
-            text=True,
-            check=True,
-            capture_output=True,
+                }
+            ).dump()
+            + "\n"
         )
 
     def assert_artifact_files_match(
@@ -472,14 +407,14 @@ class APTMirrorTests(TestCase):
         task = self.create_apt_mirror_task("bookworm")
         self.assertIsNone(task.parent_archive)
 
-    def test_fetch_indexes(self) -> None:
-        """`fetch_indexes` sets up apt and calls "apt-get update"."""
+    def test_fetch_meta_indexes(self) -> None:
+        """`fetch_meta_indexes` sets up apt and calls "apt-get update"."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
         with patch("subprocess.run") as mock_run:
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
         self.assertTrue((temp_path / "etc/apt/apt.conf.d").is_dir())
         self.assertTrue((temp_path / "etc/apt/preferences.d").is_dir())
@@ -489,57 +424,9 @@ class APTMirrorTests(TestCase):
             (apt_config := temp_path / "etc/apt/apt.conf").read_text(),
             dedent(
                 f"""\
-                APT::Architecture "amd64";
-                APT::Architectures "amd64";
                 Dir "{temp_path}";
                 #clear Acquire::IndexTargets;
-                Acquire::IndexTargets::deb::Packages.xz::MetaKey "$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.xz";
-                Acquire::IndexTargets::deb::Packages.xz::flatMetaKey "Packages.xz";
-                Acquire::IndexTargets::deb::Packages.xz::ShortDescription "Packages.xz";
-                Acquire::IndexTargets::deb::Packages.xz::Description "$(RELEASE)/$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.xz";
-                Acquire::IndexTargets::deb::Packages.xz::flatDescription "$(RELEASE) Packages.xz";
-                Acquire::IndexTargets::deb::Packages.xz::Identifier "Packages";
-                Acquire::IndexTargets::deb::Packages.xz::Optional "0";
-                Acquire::IndexTargets::deb::Packages.gz::MetaKey "$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.gz";
-                Acquire::IndexTargets::deb::Packages.gz::flatMetaKey "Packages.gz";
-                Acquire::IndexTargets::deb::Packages.gz::ShortDescription "Packages.gz";
-                Acquire::IndexTargets::deb::Packages.gz::Description "$(RELEASE)/$(COMPONENT)/binary-$(ARCHITECTURE)/Packages.gz";
-                Acquire::IndexTargets::deb::Packages.gz::flatDescription "$(RELEASE) Packages.gz";
-                Acquire::IndexTargets::deb::Packages.gz::Identifier "Packages";
-                Acquire::IndexTargets::deb::Packages.gz::Optional "0";
-                Acquire::IndexTargets::deb::Packages.gz::Fallback-Of "Packages.xz";
-                Acquire::IndexTargets::deb::Packages::MetaKey "$(COMPONENT)/binary-$(ARCHITECTURE)/Packages";
-                Acquire::IndexTargets::deb::Packages::flatMetaKey "Packages";
-                Acquire::IndexTargets::deb::Packages::ShortDescription "Packages";
-                Acquire::IndexTargets::deb::Packages::Description "$(RELEASE)/$(COMPONENT)/binary-$(ARCHITECTURE)/Packages";
-                Acquire::IndexTargets::deb::Packages::flatDescription "$(RELEASE) Packages";
-                Acquire::IndexTargets::deb::Packages::Identifier "Packages";
-                Acquire::IndexTargets::deb::Packages::Optional "0";
-                Acquire::IndexTargets::deb::Packages::Fallback-Of "Packages.gz";
-                Acquire::IndexTargets::deb-src::Sources.xz::MetaKey "$(COMPONENT)/source/Sources.xz";
-                Acquire::IndexTargets::deb-src::Sources.xz::flatMetaKey "Sources.xz";
-                Acquire::IndexTargets::deb-src::Sources.xz::ShortDescription "Sources.xz";
-                Acquire::IndexTargets::deb-src::Sources.xz::Description "$(RELEASE)/$(COMPONENT)/source/Sources.xz";
-                Acquire::IndexTargets::deb-src::Sources.xz::flatDescription "$(RELEASE) Sources.xz";
-                Acquire::IndexTargets::deb-src::Sources.xz::Identifier "Sources";
-                Acquire::IndexTargets::deb-src::Sources.xz::Optional "0";
-                Acquire::IndexTargets::deb-src::Sources.gz::MetaKey "$(COMPONENT)/source/Sources.gz";
-                Acquire::IndexTargets::deb-src::Sources.gz::flatMetaKey "Sources.gz";
-                Acquire::IndexTargets::deb-src::Sources.gz::ShortDescription "Sources.gz";
-                Acquire::IndexTargets::deb-src::Sources.gz::Description "$(RELEASE)/$(COMPONENT)/source/Sources.gz";
-                Acquire::IndexTargets::deb-src::Sources.gz::flatDescription "$(RELEASE) Sources.gz";
-                Acquire::IndexTargets::deb-src::Sources.gz::Identifier "Sources";
-                Acquire::IndexTargets::deb-src::Sources.gz::Optional "0";
-                Acquire::IndexTargets::deb-src::Sources.gz::Fallback-Of "Sources.xz";
-                Acquire::IndexTargets::deb-src::Sources::MetaKey "$(COMPONENT)/source/Sources";
-                Acquire::IndexTargets::deb-src::Sources::flatMetaKey "Sources";
-                Acquire::IndexTargets::deb-src::Sources::ShortDescription "Sources";
-                Acquire::IndexTargets::deb-src::Sources::Description "$(RELEASE)/$(COMPONENT)/source/Sources";
-                Acquire::IndexTargets::deb-src::Sources::flatDescription "$(RELEASE) Sources";
-                Acquire::IndexTargets::deb-src::Sources::Identifier "Sources";
-                Acquire::IndexTargets::deb-src::Sources::Optional "0";
-                Acquire::IndexTargets::deb-src::Sources::Fallback-Of "Sources.gz";
-                """  # noqa: E501
+                """
             ),
         )
         self.assertEqual(
@@ -563,9 +450,13 @@ class APTMirrorTests(TestCase):
             check=True,
             capture_output=True,
         )
+        self.assertEqual(
+            task.get_apt_release_file_name(temp_path, "Release"),
+            "deb.debian.org_debian_dists_bookworm_Release",
+        )
 
-    def test_fetch_indexes_flat(self) -> None:
-        """`fetch_indexes` handles flat repositories."""
+    def test_fetch_meta_indexes_flat(self) -> None:
+        """`fetch_meta_indexes` handles flat repositories."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
@@ -573,7 +464,7 @@ class APTMirrorTests(TestCase):
         )
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
         self.assertEqual(
             (temp_path / "etc/apt/sources.list.d/mirror.sources").read_text(),
@@ -585,9 +476,13 @@ class APTMirrorTests(TestCase):
                 """
             ),
         )
+        self.assertEqual(
+            task.get_apt_release_file_name(temp_path, "Release"),
+            "deb.example.org_._Release",
+        )
 
-    def test_fetch_indexes_with_signing_key(self) -> None:
-        """`fetch_indexes` handles a signing key."""
+    def test_fetch_meta_indexes_with_signing_key(self) -> None:
+        """`fetch_meta_indexes` handles a signing key."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
@@ -601,7 +496,7 @@ class APTMirrorTests(TestCase):
         )
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
         self.assertEqual(
             (temp_path / "etc/apt/sources.list.d/mirror.sources").read_text(),
@@ -620,8 +515,8 @@ class APTMirrorTests(TestCase):
             ),
         )
 
-    def test_fetch_indexes_logs_errors(self) -> None:
-        """`fetch_indexes` logs stderr on failure."""
+    def test_fetch_meta_indexes_logs_errors(self) -> None:
+        """`fetch_meta_indexes` logs stderr on failure."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
@@ -640,6 +535,537 @@ class APTMirrorTests(TestCase):
             ),
             self.assertRaises(CalledProcessError),
         ):
+            task.fetch_meta_indexes(temp_path)
+
+    def test_get_release_path_prefers_InRelease(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://deb.example.org/"
+        )
+        inrelease_path = temp_path / "deb.example.org_dists_bookworm_InRelease"
+        inrelease_path.touch()
+        (temp_path / "deb.example.org_dists_bookworm_Release").touch()
+
+        with (
+            patch.object(task, "get_apt_lists_path", return_value=temp_path),
+            patch.object(
+                task, "get_apt_base_uri", return_value="http://deb.example.org/"
+            ),
+        ):
+            self.assertEqual(task.get_release_path(temp_path), inrelease_path)
+
+    def test_get_release_path_falls_back_to_Release(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://deb.example.org/"
+        )
+        release_path = temp_path / "deb.example.org_dists_bookworm_Release"
+        release_path.touch()
+
+        with (
+            patch.object(task, "get_apt_lists_path", return_value=temp_path),
+            patch.object(
+                task, "get_apt_base_uri", return_value="http://deb.example.org/"
+            ),
+        ):
+            self.assertEqual(task.get_release_path(temp_path), release_path)
+
+    def test_get_release_path_flat(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://deb.example.org/", suite="./"
+        )
+        inrelease_path = temp_path / "deb.example.org_._InRelease"
+        inrelease_path.touch()
+
+        with (
+            patch.object(task, "get_apt_lists_path", return_value=temp_path),
+            patch.object(
+                task, "get_apt_base_uri", return_value="http://deb.example.org/"
+            ),
+        ):
+            self.assertEqual(task.get_release_path(temp_path), inrelease_path)
+
+    def test_get_release_path_nonexistent(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://deb.example.org/"
+        )
+
+        with (
+            patch.object(task, "get_apt_lists_path", return_value=temp_path),
+            patch.object(
+                task, "get_apt_base_uri", return_value="http://deb.example.org/"
+            ),
+            self.assertRaisesRegex(
+                InconsistentMirrorError,
+                "Cannot mirror a repository without a Release/InRelease file",
+            ),
+        ):
+            task.get_release_path(temp_path)
+
+    def test_fetch_archive_file(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+        data = next(data_generator(16))
+
+        with responses.RequestsMock() as rsps:
+            rsps.add(responses.GET, f"{task.data.url}/file", body=data)
+
+            self.assertTrue(
+                task.fetch_archive_file(
+                    temp_path,
+                    "file",
+                    expected_size=len(data),
+                    expected_sha256=hashlib.sha256(data).hexdigest(),
+                )
+            )
+
+        self.assertEqual(data, (temp_path / "file").read_bytes())
+
+    @responses.activate
+    def test_fetch_archive_file_escapes_root(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+
+        with self.assertRaisesRegex(
+            InconsistentMirrorError,
+            re.escape(f"'../file' escapes {temp_path}"),
+        ):
+            task.fetch_archive_file(
+                temp_path, "../file", expected_size=0, expected_sha256=""
+            )
+
+    def test_fetch_archive_file_not_found_allowed(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+
+        with responses.RequestsMock() as rsps:
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/file",
+                status=requests.codes.not_found,
+            )
+
+            self.assertFalse(
+                task.fetch_archive_file(
+                    temp_path,
+                    "file",
+                    expected_size=0,
+                    expected_sha256="",
+                    must_exist=False,
+                )
+            )
+
+    def test_fetch_archive_file_not_found_error(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+
+        with (
+            responses.RequestsMock() as rsps,
+            self.assertLogsContains(
+                f"Failed to download {task.data.url}/file",
+                logger="debusine.server.tasks.aptmirror",
+                level=logging.ERROR,
+            ),
+            self.assertRaises(requests.HTTPError),
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/file",
+                status=requests.codes.not_found,
+            )
+
+            task.fetch_archive_file(
+                temp_path,
+                "file",
+                expected_size=0,
+                expected_sha256="",
+                must_exist=True,
+            )
+
+    def test_fetch_archive_file_wrong_size(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+        data = next(data_generator(16))
+
+        with (
+            responses.RequestsMock() as rsps,
+            self.assertRaisesRegex(
+                InconsistentMirrorError,
+                "Expected 'file' to have size 32 bytes; got 16 bytes",
+            ),
+        ):
+            rsps.add(responses.GET, f"{task.data.url}/file", body=data)
+
+            task.fetch_archive_file(
+                temp_path,
+                "file",
+                expected_size=32,
+                expected_sha256=hashlib.sha256(data).hexdigest(),
+            )
+
+        self.assertFalse((temp_path / "file").exists())
+
+    def test_fetch_archive_file_wrong_sha256(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+        data = next(data_generator(16))
+        sha256 = hashlib.sha256(data).hexdigest()
+
+        with (
+            responses.RequestsMock() as rsps,
+            self.assertRaisesRegex(
+                InconsistentMirrorError,
+                f"Expected 'file' to have SHA256 'wrong-sha256';"
+                f" got '{sha256}'",
+            ),
+        ):
+            rsps.add(responses.GET, f"{task.data.url}/file", body=data)
+
+            task.fetch_archive_file(
+                temp_path,
+                "file",
+                expected_size=16,
+                expected_sha256="wrong-sha256",
+            )
+
+        self.assertFalse((temp_path / "file").exists())
+
+    def test_fetch_indexes(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm", components=["contrib"])
+
+        origin_path = temp_path / "origin"
+        origin_sources_path = origin_path / "contrib/source/Sources"
+        origin_sources_path.parent.mkdir(parents=True)
+        with open(origin_sources_path, "w") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+        origin_sources_gz_path = origin_sources_path.with_suffix(".gz")
+        with gzip.open(origin_sources_gz_path, "wt") as sources_gz:
+            sources_gz.write(origin_sources_path.read_text())
+        origin_sources_xz_path = origin_sources_path.with_suffix(".xz")
+        with lzma.open(
+            origin_sources_xz_path, "wt", format=lzma.FORMAT_XZ
+        ) as sources_xz:
+            sources_xz.write(origin_sources_path.read_text())
+        origin_packages_path = origin_path / "contrib/binary-amd64/Packages"
+        origin_packages_path.parent.mkdir(parents=True)
+        with open(origin_packages_path, "w") as packages:
+            self.write_sample_packages_file(
+                temp_path, packages, ["hello"], architecture="amd64"
+            )
+        origin_packages_gz_path = origin_packages_path.with_suffix(".gz")
+        with gzip.open(origin_packages_gz_path, "wt") as packages_gz:
+            packages_gz.write(origin_packages_path.read_text())
+        origin_packages_xz_path = origin_packages_path.with_suffix(".xz")
+        with lzma.open(
+            origin_packages_xz_path, "wt", format=lzma.FORMAT_XZ
+        ) as packages_xz:
+            packages_xz.write(origin_packages_path.read_text())
+        (unused_path := origin_path / "Unused").touch()
+
+        release_path = temp_path / "Release"
+        with open(release_path, "w") as release:
+            self.write_sample_release_file(
+                origin_path,
+                release,
+                (
+                    origin_sources_path,
+                    origin_sources_gz_path,
+                    origin_sources_xz_path,
+                    origin_packages_path,
+                    origin_packages_gz_path,
+                    origin_packages_xz_path,
+                    unused_path,
+                ),
+            )
+
+        with (
+            responses.RequestsMock() as rsps,
+            patch.object(task, "get_release_path", return_value=release_path),
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/contrib/source/Sources.xz",
+                body=origin_sources_xz_path.read_bytes(),
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/contrib/binary-amd64/"
+                f"Packages.xz",
+                body=origin_packages_xz_path.read_bytes(),
+            )
+
+            task.fetch_indexes(temp_path)
+
+            indexes_path = temp_path / "indexes"
+            self.assertEqual(
+                task.get_fetched_index_files(temp_path),
+                {
+                    "contrib/source/Sources.xz": (
+                        (
+                            indexes_path
+                            / "dists/bookworm/contrib/source/Sources.xz"
+                        ),
+                        IndexFile(
+                            component="contrib",
+                            size=len(origin_sources_xz_path.read_bytes()),
+                            sha256=calculate_hash(
+                                origin_sources_xz_path, "sha256"
+                            ).hex(),
+                            must_exist=True,
+                        ),
+                    ),
+                    "contrib/binary-amd64/Packages.xz": (
+                        (
+                            indexes_path
+                            / "dists/bookworm/contrib/binary-amd64/Packages.xz"
+                        ),
+                        IndexFile(
+                            component="contrib",
+                            architecture="amd64",
+                            size=len(origin_packages_xz_path.read_bytes()),
+                            sha256=calculate_hash(
+                                origin_packages_xz_path, "sha256"
+                            ).hex(),
+                            must_exist=True,
+                        ),
+                    ),
+                },
+            )
+
+    def test_fetch_indexes_flat(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task(
+            "bookworm", url="https://deb.example.org/", suite="./"
+        )
+
+        (origin_path := temp_path / "origin").mkdir()
+        origin_sources_path = origin_path / "Sources"
+        with open(origin_sources_path, "w") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+        origin_packages_path = origin_path / "Packages"
+        with open(origin_packages_path, "w") as packages:
+            self.write_sample_packages_file(
+                temp_path, packages, ["hello"], architecture="amd64"
+            )
+
+        release_path = temp_path / "Release"
+        with open(release_path, "w") as release:
+            self.write_sample_release_file(
+                origin_path,
+                release,
+                (origin_sources_path, origin_packages_path),
+            )
+
+        with (
+            responses.RequestsMock() as rsps,
+            patch.object(task, "get_release_path", return_value=release_path),
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}Sources",
+                body=origin_sources_path.read_bytes(),
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}Packages",
+                body=origin_packages_path.read_bytes(),
+            )
+
+            task.fetch_indexes(temp_path)
+
+            indexes_path = temp_path / "indexes"
+            self.assertEqual(
+                task.get_fetched_index_files(temp_path),
+                {
+                    "Sources": (
+                        indexes_path / "Sources",
+                        IndexFile(
+                            component="main",
+                            size=len(origin_sources_path.read_bytes()),
+                            sha256=calculate_hash(
+                                origin_sources_path, "sha256"
+                            ).hex(),
+                            must_exist=False,
+                        ),
+                    ),
+                    "Packages": (
+                        indexes_path / "Packages",
+                        IndexFile(
+                            component="main",
+                            size=len(origin_packages_path.read_bytes()),
+                            sha256=calculate_hash(
+                                origin_packages_path, "sha256"
+                            ).hex(),
+                            must_exist=False,
+                        ),
+                    ),
+                },
+            )
+
+    def test_fetch_indexes_honours_components(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm", components=["contrib"])
+
+        origin_path = temp_path / "origin"
+        origin_packages_paths: dict[str, Path] = {}
+        for component in ("main", "contrib"):
+            packages_path = origin_path / f"{component}/binary-amd64/Packages"
+            packages_path.parent.mkdir(parents=True)
+            with open(packages_path, "w") as packages:
+                self.write_sample_packages_file(
+                    temp_path, packages, ["hello"], architecture="amd64"
+                )
+            origin_packages_paths[component] = packages_path
+
+        release_path = temp_path / "Release"
+        with open(release_path, "w") as release:
+            self.write_sample_release_file(
+                origin_path, release, origin_packages_paths.values()
+            )
+
+        with (
+            responses.RequestsMock() as rsps,
+            patch.object(task, "get_release_path", return_value=release_path),
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/contrib/binary-amd64/Packages",
+                body=origin_packages_paths["contrib"].read_bytes(),
+            )
+
+            with self.assertLogsContains(
+                "Skipping main/binary-amd64/Packages"
+                " (component not in ['contrib'])",
+                logger="debusine.server.tasks.aptmirror",
+                level=logging.INFO,
+            ):
+                task.fetch_indexes(temp_path)
+
+            indexes_path = temp_path / "indexes"
+            self.assertEqual(
+                task.get_fetched_index_files(temp_path),
+                {
+                    "contrib/binary-amd64/Packages": (
+                        (
+                            indexes_path
+                            / "dists/bookworm/contrib/binary-amd64/Packages"
+                        ),
+                        IndexFile(
+                            component="contrib",
+                            architecture="amd64",
+                            size=len(
+                                origin_packages_paths["contrib"].read_bytes()
+                            ),
+                            sha256=calculate_hash(
+                                origin_packages_paths["contrib"], "sha256"
+                            ).hex(),
+                            must_exist=False,
+                        ),
+                    ),
+                },
+            )
+
+    def test_fetch_indexes_honours_architectures(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm", architectures=["s390x"])
+
+        origin_path = temp_path / "origin"
+        origin_packages_paths: dict[str, Path] = {}
+        for architecture in ("amd64", "s390x"):
+            packages_path = origin_path / f"main/binary-{architecture}/Packages"
+            packages_path.parent.mkdir(parents=True)
+            with open(packages_path, "w") as packages:
+                self.write_sample_packages_file(
+                    temp_path, packages, ["hello"], architecture=architecture
+                )
+            origin_packages_paths[architecture] = packages_path
+
+        release_path = temp_path / "Release"
+        with open(release_path, "w") as release:
+            self.write_sample_release_file(
+                origin_path, release, origin_packages_paths.values()
+            )
+
+        with (
+            responses.RequestsMock() as rsps,
+            patch.object(task, "get_release_path", return_value=release_path),
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/main/binary-s390x/Packages",
+                body=origin_packages_paths["s390x"].read_bytes(),
+            )
+
+            with self.assertLogsContains(
+                "Skipping main/binary-amd64/Packages"
+                " (architecture not in ['all', 's390x'])",
+                logger="debusine.server.tasks.aptmirror",
+                level=logging.INFO,
+            ):
+                task.fetch_indexes(temp_path)
+
+            indexes_path = temp_path / "indexes"
+            self.assertEqual(
+                task.get_fetched_index_files(temp_path),
+                {
+                    "main/binary-s390x/Packages": (
+                        (
+                            indexes_path
+                            / "dists/bookworm/main/binary-s390x/Packages"
+                        ),
+                        IndexFile(
+                            component="main",
+                            architecture="s390x",
+                            size=len(
+                                origin_packages_paths["s390x"].read_bytes()
+                            ),
+                            sha256=calculate_hash(
+                                origin_packages_paths["s390x"], "sha256"
+                            ).hex(),
+                            must_exist=False,
+                        ),
+                    ),
+                },
+            )
+
+    def test_fetch_indexes_no_alternatives_found(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm")
+
+        origin_path = temp_path / "origin"
+        origin_sources_path = origin_path / "main/source/Sources"
+        origin_sources_path.parent.mkdir(parents=True)
+        with open(origin_sources_path, "w") as sources:
+            self.write_sample_sources_file(temp_path, sources, ["hello"])
+
+        release_path = temp_path / "Release"
+        with open(release_path, "w") as release:
+            self.write_sample_release_file(
+                origin_path, release, (origin_sources_path,)
+            )
+
+        with (
+            responses.RequestsMock() as rsps,
+            patch.object(task, "get_release_path", return_value=release_path),
+            self.assertRaisesRegex(
+                InconsistentMirrorError,
+                "No alternatives found for 'main/source/Sources'",
+            ),
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/main/source/Sources",
+                status=requests.codes.not_found,
+            )
+
             task.fetch_indexes(temp_path)
 
     def test_plan_sources_add(self) -> None:
@@ -648,8 +1074,10 @@ class APTMirrorTests(TestCase):
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
-        sources_path = temp_path / "Sources"
-        with open(sources_path, "w") as sources:
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources"
+        sources_path.parent.mkdir(parents=True)
+        with sources_path.open(mode="w") as sources:
             sources.writelines(
                 self.write_sample_source_package(
                     temp_path, name, version
@@ -657,20 +1085,15 @@ class APTMirrorTests(TestCase):
                 + "\n"
                 for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
             )
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (sources_path,)
+            )
 
-        targets = [
-            {
-                "MetaKey": "Sources",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            }
-        ]
-
-        with self.patch_run_indextargets(targets) as mock_run:
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_sources(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Sources")
         self.assertEqual(len(plan.add), 2)
         self.assertEqual(plan.add[0].name, "pkg1_1.0")
         self.assertEqual(plan.add[0].contents["Package"], "pkg1")
@@ -706,8 +1129,10 @@ class APTMirrorTests(TestCase):
             for source_package_artifact in source_package_artifacts
         ]
 
-        sources_path = temp_path / "Sources"
-        with open(sources_path, "w") as sources:
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources"
+        sources_path.parent.mkdir(parents=True)
+        with sources_path.open(mode="w") as sources:
             sources.write(
                 self.write_sample_source_package(
                     temp_path, "pkg1", "1.0"
@@ -744,20 +1169,15 @@ class APTMirrorTests(TestCase):
                 ).dump()
                 + "\n"
             )
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (sources_path,)
+            )
 
-        targets = [
-            {
-                "MetaKey": "Sources",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            }
-        ]
-
-        with self.patch_run_indextargets(targets) as mock_run:
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_sources(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Sources")
         self.assertEqual(plan.add, [])
         self.assertEqual(len(plan.replace), 1)
         self.assertEqual(plan.replace[0].name, "pkg1_1.0")
@@ -791,21 +1211,19 @@ class APTMirrorTests(TestCase):
             for source_package_artifact in source_package_artifacts
         ]
 
-        (sources_path := temp_path / "Sources").touch()
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources"
+        sources_path.parent.mkdir(parents=True)
+        sources_path.touch()
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (sources_path,)
+            )
 
-        targets = [
-            {
-                "MetaKey": "Sources",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            }
-        ]
-
-        with self.patch_run_indextargets(targets) as mock_run:
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_sources(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Sources")
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, items)
@@ -814,32 +1232,32 @@ class APTMirrorTests(TestCase):
         """`plan_sources` fails with the same source in multiple components."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        task = self.create_apt_mirror_task(
+            "bookworm", components=["main", "contrib"]
+        )
 
-        targets = [
-            {
-                "MetaKey": "main/source/Sources",
-                "Filename": str(temp_path / "main_Sources"),
-                "Component": "main",
-                "Identifier": "Sources",
-            },
-            {
-                "MetaKey": "contrib/source/Sources",
-                "Filename": str(temp_path / "contrib_Sources"),
-                "Component": "contrib",
-                "Identifier": "Sources",
-            },
-        ]
-        for target in targets:
-            with open(target["Filename"], "w") as sources:
+        indexes_path = temp_path / "indexes"
+        sources_paths: list[Path] = []
+        for component in ("main", "contrib"):
+            sources_path = (
+                indexes_path / f"dists/bookworm/{component}/source/Sources"
+            )
+            sources_path.parent.mkdir(parents=True)
+            with sources_path.open(mode="w") as sources:
                 sources.write(
                     self.write_sample_source_package(
-                        temp_path, "pkg1", "1.0"
+                        temp_path, "pkg1", "1.0", component=component
                     ).dump()
                     + "\n"
                 )
+            sources_paths.append(sources_path)
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, sources_paths
+            )
 
-        with self.patch_run_indextargets(targets):
+        with patch.object(task, "get_release_path", return_value=release_path):
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 r"pkg1_1\.0 found in multiple components: main and contrib",
@@ -860,17 +1278,16 @@ class APTMirrorTests(TestCase):
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        dsc_contents = (temp_path / "hello_1.0.dsc").read_bytes()
-        tar_contents = (temp_path / "hello_1.0.tar.xz").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "hello=1.0": {
-                    "hello_1.0.dsc": dsc_contents,
-                    "hello_1.0.tar.xz": tar_contents,
-                }
-            }
-        ) as mock_run:
+
+        with responses.RequestsMock() as rsps:
+            for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+
             task.add_source(
                 temp_path,
                 name="hello_1.0",
@@ -878,7 +1295,6 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        self.assert_downloaded_source(mock_run, temp_path, "hello", "1.0")
         source_item = collection.manager.lookup("source-version:hello_1.0")
         assert source_item is not None
         assert source_item.artifact is not None
@@ -890,9 +1306,14 @@ class APTMirrorTests(TestCase):
                 "name": "hello",
                 "version": "1.0",
                 "type": "dpkg",
-                "dsc_fields": deb822dict_to_dict(Dsc(dsc_contents)),
+                "dsc_fields": deb822dict_to_dict(
+                    Dsc((temp_path / "hello_1.0.dsc").read_bytes())
+                ),
             },
-            {"hello_1.0.dsc": dsc_contents, "hello_1.0.tar.xz": tar_contents},
+            {
+                name: (temp_path / name).read_bytes()
+                for name in ("hello_1.0.dsc", "hello_1.0.tar.xz")
+            },
         )
         item = collection.child_items.get()
         self.assertEqual(item.created_by_user, work_request.created_by)
@@ -936,33 +1357,29 @@ class APTMirrorTests(TestCase):
         work_request.set_current()
 
         # A source package that is already in the archive is not downloaded.
-        with self.patch_download({}) as mock_run:
+        with responses.RequestsMock():
             task.add_source(
                 temp_path,
                 name="hello_1.0",
                 source=sources_entries[0],
                 component="main",
             )
-        mock_run.assert_not_called()
 
         # A source package that is not already in the archive is downloaded.
-        dsc_contents = (temp_path / "hello_1.1.dsc").read_bytes()
-        tar_contents = (temp_path / "hello_1.1.tar.xz").read_bytes()
-        with self.patch_download(
-            {
-                "hello=1.1": {
-                    "hello_1.1.dsc": dsc_contents,
-                    "hello_1.1.tar.xz": tar_contents,
-                }
-            }
-        ) as mock_run:
+        with responses.RequestsMock() as rsps:
+            for name in ("hello_1.1.dsc", "hello_1.1.tar.xz"):
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+
             task.add_source(
                 temp_path,
                 name="hello_1.1",
                 source=sources_entries[1],
                 component="main",
             )
-        self.assert_downloaded_source(mock_run, temp_path, "hello", "1.1")
 
         trixie_item_1 = trixie.manager.lookup("source-version:hello_1.0")
         assert trixie_item_1 is not None
@@ -1000,17 +1417,16 @@ class APTMirrorTests(TestCase):
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        dsc_contents = (temp_path / "hello_1.0.dsc").read_bytes()
-        tar_contents = (temp_path / "hello_1.0.tar.xz").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "hello=1.0": {
-                    "hello_1.0.dsc": dsc_contents,
-                    "hello_1.0.tar.xz": tar_contents,
-                }
-            }
-        ) as mock_run:
+
+        with responses.RequestsMock() as rsps:
+            for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+
             task.add_source(
                 temp_path,
                 name="hello_1.0",
@@ -1018,7 +1434,6 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        self.assert_downloaded_source(mock_run, temp_path, "hello", "1.0")
         source_item = collection.manager.lookup("source-version:hello_1.0")
         assert source_item is not None
         assert source_item.artifact is not None
@@ -1030,9 +1445,14 @@ class APTMirrorTests(TestCase):
                 "name": "hello",
                 "version": "1.0",
                 "type": "dpkg",
-                "dsc_fields": deb822dict_to_dict(Dsc(dsc_contents)),
+                "dsc_fields": deb822dict_to_dict(
+                    Dsc((temp_path / "hello_1.0.dsc").read_bytes())
+                ),
             },
-            {"hello_1.0.dsc": dsc_contents, "hello_1.0.tar.xz": tar_contents},
+            {
+                name: (temp_path / name).read_bytes()
+                for name in ("hello_1.0.dsc", "hello_1.0.tar.xz")
+            },
         )
         self.assertEqual(source_item.created_by_user, work_request.created_by)
         self.assertEqual(source_item.data["component"], "main")
@@ -1070,17 +1490,9 @@ class APTMirrorTests(TestCase):
         to_add_entry = self.write_sample_source_package(
             temp_path, "to-add", "1.0"
         )
-        to_add_dsc_contents = (temp_path / "to-add_1.0.dsc").read_bytes()
-        to_add_tar_contents = (temp_path / "to-add_1.0.tar.xz").read_bytes()
         to_replace_entry = self.write_sample_source_package(
             temp_path, "to-replace", "1.0"
         )
-        to_replace_dsc_contents = (
-            temp_path / "to-replace_1.0.dsc"
-        ).read_bytes()
-        to_replace_tar_contents = (
-            temp_path / "to-replace_1.0.tar.xz"
-        ).read_bytes()
         plan = Plan[Sources](
             add=[
                 PlanAdd[Sources](
@@ -1097,20 +1509,23 @@ class APTMirrorTests(TestCase):
             ],
             remove=[items[1]],
         )
-
         work_request.set_current()
-        with self.patch_download(
-            {
-                "to-add=1.0": {
-                    "to-add_1.0.dsc": to_add_dsc_contents,
-                    "to-add_1.0.tar.xz": to_add_tar_contents,
-                },
-                "to-replace=1.0": {
-                    "to-replace_1.0.dsc": to_replace_dsc_contents,
-                    "to-replace_1.0.tar.xz": to_replace_tar_contents,
-                },
-            }
-        ):
+
+        with responses.RequestsMock() as rsps:
+            for name in (
+                "to-add_1.0.dsc",
+                "to-add_1.0.tar.xz",
+                "to-replace_1.0.dsc",
+                "to-replace_1.0.tar.xz",
+            ):
+                src_name = name.split("_", 1)[0]
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/{make_source_prefix(src_name)}"
+                    f"/{src_name}/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+
             task.update_sources(temp_path, plan)
 
         active_items = {
@@ -1123,16 +1538,16 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_files_match(
             active_items["to-add_1.0"].artifact,
             {
-                "to-add_1.0.dsc": to_add_dsc_contents,
-                "to-add_1.0.tar.xz": to_add_tar_contents,
+                name: (temp_path / name).read_bytes()
+                for name in ("to-add_1.0.dsc", "to-add_1.0.tar.xz")
             },
         )
         assert active_items["to-replace_1.0"].artifact is not None
         self.assert_artifact_files_match(
             active_items["to-replace_1.0"].artifact,
             {
-                "to-replace_1.0.dsc": to_replace_dsc_contents,
-                "to-replace_1.0.tar.xz": to_replace_tar_contents,
+                name: (temp_path / name).read_bytes()
+                for name in ("to-replace_1.0.dsc", "to-replace_1.0.tar.xz")
             },
         )
 
@@ -1142,8 +1557,12 @@ class APTMirrorTests(TestCase):
         self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
 
-        packages_path = temp_path / "Packages"
-        with open(packages_path, "w") as packages:
+        indexes_path = temp_path / "indexes"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages"
+        )
+        packages_path.parent.mkdir(parents=True)
+        with packages_path.open(mode="w") as packages:
             packages.writelines(
                 self.write_sample_binary_package(
                     temp_path, name, version, "amd64"
@@ -1151,20 +1570,15 @@ class APTMirrorTests(TestCase):
                 + "\n"
                 for name, version in (("pkg1", "1.0"), ("pkg2", "2.0"))
             )
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (packages_path,)
+            )
 
-        targets = [
-            {
-                "MetaKey": "Packages",
-                "Filename": str(packages_path),
-                "Component": "main",
-                "Identifier": "Packages",
-            }
-        ]
-
-        with self.patch_run_indextargets(targets) as mock_run:
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(len(plan.add), 2)
         self.assertEqual(plan.add[0].name, "pkg1_1.0_amd64")
         self.assertEqual(plan.add[0].contents["Package"], "pkg1")
@@ -1184,33 +1598,35 @@ class APTMirrorTests(TestCase):
         """
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
-        targets = [
-            {
-                "MetaKey": "main/binary-amd64/Packages",
-                "Filename": str(temp_path / "main_amd64_Packages"),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-            {
-                "MetaKey": "main/binary-s390x/Packages",
-                "Filename": str(temp_path / "main_s390x_Packages"),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-        ]
-        package_entry = self.write_sample_binary_package(
-            temp_path, "pkg1", "1.0", "all"
+        task = self.create_apt_mirror_task(
+            "bookworm", architectures=["amd64", "s390x"]
         )
-        for target in targets:
-            with open(target["Filename"], "w") as packages:
-                packages.write(package_entry.dump() + "\n")
 
-        with self.patch_run_indextargets(targets) as mock_run:
+        indexes_path = temp_path / "indexes"
+        packages_paths: list[Path] = []
+        for architecture in ("amd64", "s390x"):
+            packages_path = (
+                indexes_path
+                / f"dists/bookworm/main/binary-{architecture}/Packages"
+            )
+            packages_path.parent.mkdir(parents=True)
+            with packages_path.open(mode="w") as packages:
+                packages.write(
+                    self.write_sample_binary_package(
+                        temp_path, "pkg1", "1.0", "all"
+                    ).dump()
+                    + "\n"
+                )
+            packages_paths.append(packages_path)
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, packages_paths
+            )
+
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(len(plan.add), 1)
         self.assertEqual(plan.add[0].name, "pkg1_1.0_all")
         self.assertEqual(plan.add[0].contents["Package"], "pkg1")
@@ -1250,8 +1666,12 @@ class APTMirrorTests(TestCase):
             for binary_package_artifact in binary_package_artifacts
         ]
 
-        packages_path = temp_path / "Packages"
-        with open(packages_path, "w") as packages:
+        indexes_path = temp_path / "indexes"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages"
+        )
+        packages_path.parent.mkdir(parents=True)
+        with packages_path.open(mode="w") as packages:
             packages.write(
                 self.write_sample_binary_package(
                     temp_path, "pkg1", "1.0", "amd64"
@@ -1277,20 +1697,15 @@ class APTMirrorTests(TestCase):
                 ).dump()
                 + "\n"
             )
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (packages_path,)
+            )
 
-        targets = [
-            {
-                "MetaKey": "Packages",
-                "Filename": str(packages_path),
-                "Component": "main",
-                "Identifier": "Packages",
-            }
-        ]
-
-        with self.patch_run_indextargets(targets) as mock_run:
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(plan.add, [])
         self.assertEqual(len(plan.replace), 1)
         self.assertEqual(plan.replace[0].name, "pkg1_1.0_amd64")
@@ -1331,21 +1746,21 @@ class APTMirrorTests(TestCase):
             for binary_package_artifact in binary_package_artifacts
         ]
 
-        (packages_path := temp_path / "Packages").touch()
+        indexes_path = temp_path / "indexes"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages"
+        )
+        packages_path.parent.mkdir(parents=True)
+        packages_path.touch()
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (packages_path,)
+            )
 
-        targets = [
-            {
-                "MetaKey": "Packages",
-                "Filename": str(packages_path),
-                "Component": "main",
-                "Identifier": "Packages",
-            }
-        ]
-
-        with self.patch_run_indextargets(targets) as mock_run:
+        with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assert_ran_indextargets(mock_run, temp_path, "Packages")
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, items)
@@ -1354,40 +1769,41 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` fails with conflicting binaries."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
-        targets = [
-            {
-                "MetaKey": "main/binary-amd64/Packages",
-                "Filename": str(temp_path / "main_amd64_Packages"),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-            {
-                "MetaKey": "main/binary-s390x/Packages",
-                "Filename": str(temp_path / "main_s390x_Packages"),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-        ]
-        amd64_entry = self.write_sample_binary_package(
-            temp_path, "pkg1", "1.0", "all"
+        task = self.create_apt_mirror_task(
+            "bookworm", architectures=["amd64", "s390x"]
         )
-        s390x_entry = self.write_sample_binary_package(
-            temp_path, "pkg1", "1.0", "all", srcpkg_version="1:1.0"
-        )
-        with open(targets[0]["Filename"], "w") as packages:
-            packages.write(amd64_entry.dump() + "\n")
-        with open(targets[1]["Filename"], "w") as packages:
-            packages.write(s390x_entry.dump() + "\n")
 
-        with self.patch_run_indextargets(targets):
+        indexes_path = temp_path / "indexes"
+        packages_entries: dict[str, Packages] = {}
+        packages_paths: list[Path] = []
+        for architecture, srcpkg_version in (
+            ("amd64", "1.0"),
+            ("s390x", "1:1.0"),
+        ):
+            packages_entries[architecture] = self.write_sample_binary_package(
+                temp_path, "pkg1", "1.0", "all", srcpkg_version=srcpkg_version
+            )
+            packages_path = (
+                indexes_path
+                / f"dists/bookworm/main/binary-{architecture}/Packages"
+            )
+            packages_path.parent.mkdir(parents=True)
+            with packages_path.open(mode="w") as packages:
+                packages.write(packages_entries[architecture].dump() + "\n")
+            packages_paths.append(packages_path)
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, packages_paths
+            )
+
+        with patch.object(task, "get_release_path", return_value=release_path):
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 r"pkg1_1\.0_all mismatch.  Conflicting Packages entries:\n\n"
-                + re.escape(amd64_entry.dump())
+                + re.escape(packages_entries["amd64"].dump())
                 + r"\n\n"
-                + re.escape(s390x_entry.dump()),
+                + re.escape(packages_entries["s390x"].dump()),
                 task.plan_binaries,
                 temp_path,
             )
@@ -1396,32 +1812,33 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` fails with the same binary in multiple components."""
         temp_path = self.create_temporary_directory()
         self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        task = self.create_apt_mirror_task(
+            "bookworm", components=["main", "contrib"]
+        )
 
-        targets = [
-            {
-                "MetaKey": "main/binary-amd64/Packages",
-                "Filename": str(temp_path / "main_Packages"),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-            {
-                "MetaKey": "contrib/binary-amd64/Packages",
-                "Filename": str(temp_path / "contrib_Packages"),
-                "Component": "contrib",
-                "Identifier": "Packages",
-            },
-        ]
-        for target in targets:
-            with open(target["Filename"], "w") as packages:
+        indexes_path = temp_path / "indexes"
+        packages_paths: list[Path] = []
+        for component in ("main", "contrib"):
+            packages_path = (
+                indexes_path
+                / f"dists/bookworm/{component}/binary-amd64/Packages"
+            )
+            packages_path.parent.mkdir(parents=True)
+            with packages_path.open(mode="w") as packages:
                 packages.write(
                     self.write_sample_binary_package(
                         temp_path, "pkg1", "1.0", "amd64"
                     ).dump()
                     + "\n"
                 )
+            packages_paths.append(packages_path)
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, packages_paths
+            )
 
-        with self.patch_run_indextargets(targets):
+        with patch.object(task, "get_release_path", return_value=release_path):
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 r"pkg1_1\.0_amd64 found in multiple components: "
@@ -1449,15 +1866,18 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "libhello1:amd64=1.0-1": {
-                    "libhello1_1.0-1_amd64.deb": deb_contents
-                }
-            }
-        ) as mock_run:
+
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-1_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                body=deb_contents,
+            )
+
             task.add_binary(
                 temp_path,
                 name="libhello1_1.0-1_amd64",
@@ -1465,9 +1885,6 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        self.assert_downloaded_binary(
-            mock_run, temp_path, "libhello1", "1.0-1", "amd64"
-        )
         binary_item = collection.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
         )
@@ -1498,8 +1915,8 @@ class APTMirrorTests(TestCase):
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
 
-    def test_add_binary_renames(self) -> None:
-        """`add_binary` renames downloaded binary packages if necessary."""
+    def test_add_binary_with_epoch(self) -> None:
+        """`add_binary` handles downloaded binary packages with epochs."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         work_request = self.playground.create_worker_task(
@@ -1516,15 +1933,18 @@ class APTMirrorTests(TestCase):
             srcpkg_name="hello",
             section="libs",
         )
-        deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "libhello1:amd64=1:1.0-1": {
-                    "libhello1_1%3a1.0-1_amd64.deb": deb_contents
-                }
-            }
-        ) as mock_run:
+
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-1_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                body=deb_contents,
+            )
+
             task.add_binary(
                 temp_path,
                 name="libhello1_1:1.0-1_amd64",
@@ -1532,9 +1952,6 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        self.assert_downloaded_binary(
-            mock_run, temp_path, "libhello1", "1:1.0-1", "amd64"
-        )
         binary_item = collection.manager.lookup(
             "binary-version:libhello1_1:1.0-1_amd64"
         )
@@ -1597,15 +2014,18 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "libhello1:amd64=1.0-1": {
-                    "libhello1_1.0-1_amd64.deb": deb_contents
-                }
-            }
-        ):
+
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-1_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                body=deb_contents,
+            )
+
             task.add_binary(
                 temp_path,
                 name="libhello1_1.0-1_amd64",
@@ -1652,15 +2072,18 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "libhello1:amd64=1.0-1": {
-                    "libhello1_1.0-1_amd64.deb": deb_contents
-                }
-            }
-        ):
+
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-1_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                body=deb_contents,
+            )
+
             task.add_binary(
                 temp_path,
                 name="libhello1_1.0-1_amd64",
@@ -1727,33 +2150,31 @@ class APTMirrorTests(TestCase):
         work_request.set_current()
 
         # A binary package that is already in the archive is not downloaded.
-        with self.patch_download({}) as mock_run:
+        with responses.RequestsMock():
             task.add_binary(
                 temp_path,
                 name="libhello1_1.0-1_amd64",
                 binary=packages_entries[0],
                 component="main",
             )
-        mock_run.assert_not_called()
 
         # A binary package that is not already in the archive is downloaded.
-        deb_contents = (temp_path / "libhello1_1.0-2_amd64.deb").read_bytes()
-        with self.patch_download(
-            {
-                "libhello1:amd64=1.0-2": {
-                    "libhello1_1.0-2_amd64.deb": deb_contents
-                }
-            }
-        ) as mock_run:
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-2_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-2_amd64.deb",
+                body=deb_contents,
+            )
+
             task.add_binary(
                 temp_path,
                 name="libhello1_1.0-2_amd64",
                 binary=packages_entries[1],
                 component="main",
             )
-        self.assert_downloaded_binary(
-            mock_run, temp_path, "libhello1", "1.0-2", "amd64"
-        )
 
         trixie_item_1 = trixie.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
@@ -1808,15 +2229,18 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        deb_contents = (temp_path / "libhello1_1.0-1_amd64.deb").read_bytes()
         work_request.set_current()
-        with self.patch_download(
-            {
-                "libhello1:amd64=1.0-1": {
-                    "libhello1_1.0-1_amd64.deb": deb_contents
-                }
-            }
-        ) as mock_run:
+
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-1_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                body=deb_contents,
+            )
+
             task.add_binary(
                 temp_path,
                 name="libhello1_1.0-1_amd64",
@@ -1824,9 +2248,6 @@ class APTMirrorTests(TestCase):
                 component="main",
             )
 
-        self.assert_downloaded_binary(
-            mock_run, temp_path, "libhello1", "1.0-1", "amd64"
-        )
         binary_item = collection.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
         )
@@ -1918,18 +2339,18 @@ class APTMirrorTests(TestCase):
             ],
             remove=[items[1]],
         )
-
         work_request.set_current()
-        with self.patch_download(
-            {
-                "to-add:amd64=1.0": {
-                    "to-add_1.0_amd64.deb": to_add_deb_contents,
-                },
-                "to-replace:amd64=1.0": {
-                    "to-replace_1.0_amd64.deb": to_replace_deb_contents,
-                },
-            }
-        ):
+
+        with responses.RequestsMock() as rsps:
+            for name in ("to-add_1.0_amd64.deb", "to-replace_1.0_amd64.deb"):
+                src_name = name.split("_", 1)[0]
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/{make_source_prefix(src_name)}"
+                    f"/{src_name}/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+
             task.update_binaries(temp_path, plan)
 
         active_items = {
@@ -1958,58 +2379,32 @@ class APTMirrorTests(TestCase):
         task = self.create_apt_mirror_task("bookworm")
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
-        lists_path = temp_path / "var/lib/apt/lists"
-        prefix = "deb.debian.org_debian_dists_bookworm"
-        sources_path = lists_path / f"{prefix}_main_source_Sources.xz"
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources.xz"
+        sources_path.parent.mkdir(parents=True)
         with lzma.open(sources_path, "wt", format=lzma.FORMAT_XZ) as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
-        packages_path = lists_path / f"{prefix}_main_binary-amd64_Packages.xz"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages.xz"
+        )
+        packages_path.parent.mkdir(parents=True)
         with lzma.open(packages_path, "wt", format=lzma.FORMAT_XZ) as packages:
             self.write_sample_packages_file(temp_path, packages, ["hello"])
-        release_path = lists_path / f"{prefix}_Release"
+        lists_path = temp_path / "var/lib/apt/lists"
+        release_path = (
+            lists_path / "deb.debian.org_debian_dists_bookworm_Release"
+        )
         with open(release_path, "w") as release:
-            release.write(Release({"Suite": "example"}).dump() + "\n")
-        contents_path = lists_path / f"{prefix}_main_Contents-amd64"
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm",
+                release,
+                (sources_path, packages_path),
+            )
 
-        targets = [
-            {
-                "MetaKey": "main/source/Sources.xz",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            },
-            {
-                "MetaKey": "main/source/Sources",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            },
-            {
-                "MetaKey": "main/binary-amd64/Packages.xz",
-                "Filename": str(packages_path),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-            {
-                "MetaKey": "main/binary-amd64/Packages",
-                "Filename": str(packages_path),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-            {
-                "MetaKey": "main/Contents-amd64",
-                "Filename": str(contents_path),
-                "Component": "main",
-                "Identifier": "Contents-deb",
-            },
-        ]
+        plan = task.plan_indexes(temp_path)
 
-        with self.patch_run_indextargets(targets) as mock_run:
-            plan = task.plan_indexes(temp_path)
-
-        self.assert_ran_indextargets(mock_run, temp_path)
         self.assertEqual(len(plan.add), 3)
         self.assertEqual(plan.add[0].name, "Release")
         self.assertEqual(plan.add[0].contents["Filename"], str(release_path))
@@ -2032,19 +2427,21 @@ class APTMirrorTests(TestCase):
         )
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
-        lists_path = temp_path / "var/lib/apt/lists"
-        prefix = "example.org_flat_."
-        sources_path = lists_path / f"{prefix}_Sources.gz"
+        (indexes_path := temp_path / "indexes").mkdir()
+        sources_path = indexes_path / "Sources.gz"
         with gzip.open(sources_path, "wt") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
-        packages_path = lists_path / f"{prefix}_Packages.gz"
+        packages_path = indexes_path / "Packages.gz"
         with gzip.open(packages_path, "wt") as packages:
             self.write_sample_packages_file(temp_path, packages, ["hello"])
-        release_path = lists_path / f"{prefix}_Release"
+        lists_path = temp_path / "var/lib/apt/lists"
+        release_path = lists_path / "example.org_flat_._Release"
         with open(release_path, "w") as release:
-            release.write(Release({"Suite": "example"}).dump() + "\n")
+            self.write_sample_release_file(
+                indexes_path, release, (sources_path, packages_path)
+            )
 
         plan = task.plan_indexes(temp_path)
 
@@ -2061,19 +2458,29 @@ class APTMirrorTests(TestCase):
         task.set_work_request(work_request)
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
-        lists_path = temp_path / "var/lib/apt/lists"
-        prefix = "deb.debian.org_debian_dists_bookworm"
-        sources_path = lists_path / f"{prefix}_main_source_Sources"
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources"
+        sources_path.parent.mkdir(parents=True)
         with open(sources_path, "w") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
-        packages_path = lists_path / f"{prefix}_main_binary-amd64_Packages"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages"
+        )
+        packages_path.parent.mkdir(parents=True)
         with open(packages_path, "w") as packages:
             self.write_sample_packages_file(temp_path, packages, ["hello"])
-        release_path = lists_path / f"{prefix}_Release"
+        lists_path = temp_path / "var/lib/apt/lists"
+        release_path = (
+            lists_path / "deb.debian.org_debian_dists_bookworm_Release"
+        )
         with open(release_path, "w") as release:
-            release.write(Release({"Suite": "example"}).dump() + "\n")
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm",
+                release,
+                (sources_path, packages_path),
+            )
 
         repository_index_artifacts = {
             path: self.playground.create_repository_index(
@@ -2097,25 +2504,8 @@ class APTMirrorTests(TestCase):
             ) in repository_index_artifacts.items()
         }
 
-        targets = [
-            {
-                "MetaKey": "main/source/Sources",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            },
-            {
-                "MetaKey": "main/binary-amd64/Packages",
-                "Filename": str(packages_path),
-                "Component": "main",
-                "Identifier": "Packages",
-            },
-        ]
+        plan = task.plan_indexes(temp_path)
 
-        with self.patch_run_indextargets(targets) as mock_run:
-            plan = task.plan_indexes(temp_path)
-
-        self.assert_ran_indextargets(mock_run, temp_path)
         self.assertEqual(plan.add, [])
         self.assertEqual(len(plan.replace), 2)
         self.assertEqual(plan.replace[0].name, "Release")
@@ -2144,19 +2534,27 @@ class APTMirrorTests(TestCase):
         task.set_work_request(work_request)
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
-        lists_path = temp_path / "var/lib/apt/lists"
-        prefix = "deb.debian.org_debian_dists_bookworm"
-        sources_path = lists_path / f"{prefix}_main_source_Sources"
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources"
+        sources_path.parent.mkdir(parents=True)
         with open(sources_path, "w") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
-        packages_path = lists_path / f"{prefix}_main_binary-amd64_Packages"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages"
+        )
+        packages_path.parent.mkdir(parents=True)
         with open(packages_path, "w") as packages:
             self.write_sample_packages_file(temp_path, packages, ["hello"])
-        release_path = lists_path / f"{prefix}_Release"
+        lists_path = temp_path / "var/lib/apt/lists"
+        release_path = (
+            lists_path / "deb.debian.org_debian_dists_bookworm_Release"
+        )
         with open(release_path, "w") as release:
-            release.write(Release({"Suite": "example"}).dump() + "\n")
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (sources_path,)
+            )
 
         repository_index_artifacts = {
             path: self.playground.create_repository_index(
@@ -2180,19 +2578,8 @@ class APTMirrorTests(TestCase):
             ) in repository_index_artifacts.items()
         }
 
-        targets = [
-            {
-                "MetaKey": "main/source/Sources",
-                "Filename": str(sources_path),
-                "Component": "main",
-                "Identifier": "Sources",
-            }
-        ]
+        plan = task.plan_indexes(temp_path)
 
-        with self.patch_run_indextargets(targets) as mock_run:
-            plan = task.plan_indexes(temp_path)
-
-        self.assert_ran_indextargets(mock_run, temp_path)
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [items["main/binary-amd64/Packages"]])
@@ -2247,7 +2634,7 @@ class APTMirrorTests(TestCase):
         task.set_work_request(work_request)
 
         with patch("subprocess.run"):
-            task.fetch_indexes(temp_path)
+            task.fetch_meta_indexes(temp_path)
 
         lists_path = temp_path / "var/lib/apt/lists"
         prefix = "deb.debian.org_debian_dists_bookworm"
@@ -2257,7 +2644,10 @@ class APTMirrorTests(TestCase):
         contrib_sources_path = lists_path / f"{prefix}_contrib_source_Sources"
         with open(contrib_sources_path, "w") as contrib_sources:
             self.write_sample_sources_file(
-                temp_path, contrib_sources, ["contrib-hello"]
+                temp_path,
+                contrib_sources,
+                ["contrib-hello"],
+                component="contrib",
             )
         release_path = lists_path / f"{prefix}_Release"
         with open(release_path, "w") as release:
@@ -2351,11 +2741,23 @@ class APTMirrorTests(TestCase):
         that the task can add to its collection.
         """
         temp_path = self.create_temporary_directory()
-        with open(temp_path / "Sources", "w") as sources:
+        origin_path = temp_path / "origin"
+        origin_sources_path = origin_path / "main/source/Sources"
+        origin_sources_path.parent.mkdir(parents=True)
+        with open(origin_sources_path, "w") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
-        with open(temp_path / "Packages", "w") as packages:
+        origin_packages_path = origin_path / "main/binary-amd64/Packages"
+        origin_packages_path.parent.mkdir(parents=True)
+        with open(origin_packages_path, "w") as packages:
             self.write_sample_packages_file(
                 temp_path, packages, ["hello"], architecture="amd64"
+            )
+        origin_release_path = origin_path / "Release"
+        with open(origin_release_path, "w") as release:
+            self.write_sample_release_file(
+                origin_path,
+                release,
+                (origin_sources_path, origin_packages_path),
             )
 
         collection = self.create_suite_collection("bookworm")
@@ -2370,73 +2772,18 @@ class APTMirrorTests(TestCase):
         task.set_work_request(work_request)
 
         def fake_run(
-            args: list[str],
-            cwd: str | os.PathLike[str] | None,
-            env: dict[str, str],
-            **kwargs: Any,
+            args: list[str], env: dict[str, str], **kwargs: Any
         ) -> CompletedProcess[str]:
             apt_lists_path = (
                 Path(env["APT_CONFIG"]).parent.parent.parent
                 / "var/lib/apt/lists"
             )
             prefix = "deb.debian.org_debian_dists_bookworm"
-            sources_path = apt_lists_path / f"{prefix}_main_source_Sources"
-            packages_path = (
-                apt_lists_path / f"{prefix}_main_binary-amd64_Packages"
-            )
+            release_path = apt_lists_path / f"{prefix}_Release"
             stdout = ""
             match args:
                 case ["apt-get", "update"]:
-                    shutil.copy(temp_path / "Sources", sources_path)
-                    shutil.copy(temp_path / "Packages", packages_path)
-                    (apt_lists_path / f"{prefix}_Release").write_text(
-                        "Suite: bookworm\n"
-                    )
-                case ["apt-get", "indextargets", "Identifier: Sources"]:
-                    stdout = dedent(
-                        f"""\
-                        MetaKey: main/source/Sources
-                        Filename: {sources_path}
-                        Component: main
-                        Identifier: Sources
-
-                        """
-                    )
-                case ["apt-get", "indextargets", "Identifier: Packages"]:
-                    stdout = dedent(
-                        f"""\
-                        MetaKey: main/binary-amd64/Packages
-                        Filename: {packages_path}
-                        Component: main
-                        Identifier: Packages
-
-                        """
-                    )
-                case ["apt-get", "indextargets"]:
-                    stdout = dedent(
-                        f"""\
-                        MetaKey: main/source/Sources
-                        Filename: {sources_path}
-                        Component: main
-                        Identifier: Sources
-
-                        MetaKey: main/binary-amd64/Packages
-                        Filename: {packages_path}
-                        Component: main
-                        Identifier: Packages
-
-                        """
-                    )
-                case ["apt-get", *_, "source", "hello=1.0"]:
-                    assert cwd is not None
-                    for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
-                        shutil.copy(temp_path / name, Path(cwd) / name)
-                case ["apt-get", "download", "hello:amd64=1.0"]:
-                    assert cwd is not None
-                    shutil.copy(
-                        temp_path / "hello_1.0_amd64.deb",
-                        Path(cwd) / "hello_1.0_amd64.deb",
-                    )
+                    shutil.copy(origin_release_path, release_path)
                 case _ as unreachable:
                     raise AssertionError(
                         f"Unexpected subprocess arguments: {unreachable}"
@@ -2448,6 +2795,7 @@ class APTMirrorTests(TestCase):
         # Pretend that a lock for another collection is held, to make sure
         # that such a lock doesn't interfere.
         with (
+            responses.RequestsMock() as rsps,
             self.separate_connection(
                 non_conflicting_alias := "non-conflicting-lock"
             ),
@@ -2458,6 +2806,27 @@ class APTMirrorTests(TestCase):
             ) as acquired,
             patch("subprocess.run", side_effect=fake_run),
         ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/main/source/Sources",
+                body=origin_sources_path.read_bytes(),
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/main/binary-amd64/Packages",
+                body=origin_packages_path.read_bytes(),
+            )
+            for hello_name in (
+                "hello_1.0.dsc",
+                "hello_1.0.tar.xz",
+                "hello_1.0_amd64.deb",
+            ):
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/h/hello/{hello_name}",
+                    body=(temp_path / hello_name).read_bytes(),
+                )
+
             assert acquired
             self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
