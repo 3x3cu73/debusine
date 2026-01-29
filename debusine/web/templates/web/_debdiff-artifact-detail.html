@@ -24,7 +24,8 @@
         Files in <em>original</em> artifacts but not in <em>new</em> artifacts
     </h4>
     {% if debdiff_binary_parsed.removed_files %}
-        <pre>{{ debdiff_binary_parsed.removed_files }}</pre>
+        <pre class="border overflow overflow-auto p-1 m-0"
+             style="max-height: 300px">{{ debdiff_binary_parsed.removed_files }}</pre>
     {% else %}
         <p>
             All files from the <em>original</em> artifacts are present in the <em>new</em> artifacts.
@@ -34,7 +35,8 @@
         Files in <em>new</em> artifacts but not in <em>original</em> artifacts
     </h4>
     {% if debdiff_binary_parsed.added_files %}
-        <pre>{{ debdiff_binary_parsed.added_files }}</pre>
+        <pre class="border overflow overflow-auto p-1 m-0"
+             style="max-height: 300px">{{ debdiff_binary_parsed.added_files }}</pre>
     {% else %}
         <p>
             All files from the <em>new</em> artifacts were present in the <em>original</em> artifacts.
