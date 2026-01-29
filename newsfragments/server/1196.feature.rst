@@ -1,1 +1,0 @@
-Emit ``debusine_workflow_orchestrator_duration`` metric indicating how long workflow orchestrators took to run.
