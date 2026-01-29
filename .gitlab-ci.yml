@@ -52,6 +52,11 @@ documentation-linting:
   stage: upstream-tests
   script:
     - *before-test
+    # Speculatively update towncrier.  This requires complete history.
+    - apt-get -y install python3-hatch-vcs python3-hatchling towncrier
+    - $DROP_PRIVS git fetch --unshallow
+    - $DROP_PRIVS git fetch --tags https://salsa.debian.org/freexian-team/debusine
+    - $DROP_PRIVS towncrier build --version "$(hatchling version)" --yes
     # Generate documentation
     - $DROP_PRIVS make -C docs html O="-w _build/warnings.txt"
     - rm -rf docs/_build/doctrees  # Save space in generated artifact
