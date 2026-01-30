@@ -146,12 +146,17 @@ details[open]::details-content {
 }
 
 .log-section-title {
+    display: contents;
+}
+
+.log-section-label {
     display: inline-block;
     font-family: monospace;
     font-weight: bold;
     color: rgb(102, 255, 102);
     user-select: none;
 }
+
 /* Arrow to expand/collapse a section */
 .log-section-title::before {
     content: "▸";
