@@ -15,6 +15,7 @@ from unittest import mock
 
 from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages.storage.base import Message
 from django.db.models import Model
 from django.template import TemplateSyntaxError, engines
 from django.template.backends.django import Template as DjangoTemplate
@@ -931,7 +932,7 @@ class MessageToastTests(TestCase):
             (12345, "light"),
         ):
             with self.subTest(level=level):
-                msg = messages.storage.base.Message(level, "test")
+                msg = Message(level, "test")
                 self.assertEqual(message_toast_color_class(msg), expected_class)
 
     def test_header_icon(self) -> None:
@@ -944,5 +945,5 @@ class MessageToastTests(TestCase):
             (12345, "bi bi-info-circle"),
         ):
             with self.subTest(level=level):
-                msg = messages.storage.base.Message(level, "test")
+                msg = Message(level, "test")
                 self.assertEqual(message_toast_header_icon(msg), expected_icon)

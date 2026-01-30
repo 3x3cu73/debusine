@@ -691,16 +691,16 @@ class WorkRequestQuerySet[A](
         """
         return (
             self.annotate(
-                effective_expiration_delay=Coalesce(
+                _effective_expiration_delay=Coalesce(
                     "expiration_delay",
                     "workspace__default_expiration_delay",
                 )
             )
-            .exclude(effective_expiration_delay=dt.timedelta(0))
+            .exclude(_effective_expiration_delay=dt.timedelta(0))
             .filter(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__lte=(
-                    at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
+                    at - F("_effective_expiration_delay")  # type: ignore[operator] # noqa: E501
                 )
             )
         )

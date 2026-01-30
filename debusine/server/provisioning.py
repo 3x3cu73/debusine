@@ -465,7 +465,7 @@ def scrub_workers() -> None:
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task()  # type: ignore[misc]
+@shared_task()  # type: ignore[untyped-decorator]
 @transaction.atomic
 def provision() -> None:
     """Provision or terminate workers from pools to handle pending tasks."""
@@ -492,7 +492,7 @@ def provision() -> None:
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task()  # type: ignore[misc]
+@shared_task()  # type: ignore[untyped-decorator]
 @transaction.atomic
 def scrub() -> None:
     """

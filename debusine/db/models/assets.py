@@ -163,6 +163,7 @@ class AssetQuerySet[A](models.QuerySet["Asset", A]):
         self, user: PermissionUser
     ) -> "AssetQuerySet[A]":
         """Filter to Assets that can be managed by user."""
+        assert user is not None and user.is_authenticated
         return self.filter(
             roles__group__users=user, roles__role=AssetRoles.OWNER
         )

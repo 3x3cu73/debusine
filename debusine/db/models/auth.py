@@ -244,7 +244,7 @@ class UserQuerySet[A](QuerySet["User", A]):
     @permission_filter()
     def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that the given user can manage."""
-        assert user is not None  # Enforced by decorator
+        assert user is not None and user.pk is not None  # Enforced by decorator
         return self.filter(pk=user.pk)
 
 

@@ -24,7 +24,7 @@ from collections import defaultdict
 from collections.abc import Generator, Mapping
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any, ClassVar, TYPE_CHECKING, cast
+from typing import Any, ClassVar, Optional, TYPE_CHECKING, cast
 from unittest import mock
 from unittest.util import safe_repr
 
@@ -41,6 +41,10 @@ from debusine.artifacts.playground import ArtifactPlayground
 
 if TYPE_CHECKING:
     from unittest._log import _LoggingWatcher
+
+    from _typeshed import ReadableBuffer
+
+    ReadableBuffer  # fake usage for vulture
 
 
 class TestCase(unittest.TestCase):
@@ -183,7 +187,7 @@ class TestCase(unittest.TestCase):
         *,
         prefix: str | None = None,
         suffix: str | None = None,
-        contents: bytes | None = None,
+        contents: Optional["ReadableBuffer"] = None,
         directory: Path | str | None = None,
     ) -> Path:
         """

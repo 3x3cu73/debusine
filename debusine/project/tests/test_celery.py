@@ -32,7 +32,7 @@ _lock = Lock()
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task  # type: ignore[misc]
+@shared_task  # type: ignore[untyped-decorator]
 def _locked_noop() -> None:
     """Sample Celery task to do nothing, once a lock is available."""
     with _lock:
@@ -41,7 +41,7 @@ def _locked_noop() -> None:
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task  # type: ignore[misc]
+@shared_task  # type: ignore[untyped-decorator]
 def _locked_reverse_string(argument: str, **kwargs: Any) -> str:
     """Sample Celery task to reverse a string, once a lock is available."""
     with _lock:

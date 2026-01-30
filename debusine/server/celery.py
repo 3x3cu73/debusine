@@ -89,7 +89,7 @@ def _run_server_task_or_error(work_request: WorkRequest) -> WorkRequest.Results:
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task  # type: ignore[misc]
+@shared_task  # type: ignore[untyped-decorator]
 # Unlike some other Celery tasks, this must _not_ be decorated with
 # @transaction.atomic, because it needs to do finer-grained transaction
 # control.
@@ -159,7 +159,7 @@ def run_server_task(work_request_id: int) -> WorkRequest.Results:
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task  # type: ignore[misc]
+@shared_task  # type: ignore[untyped-decorator]
 # We may encounter serialization failures, but if so it's probably OK to
 # just let the next run of this task catch up.
 @pgtransaction.atomic(isolation_level=pgtransaction.REPEATABLE_READ)

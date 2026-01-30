@@ -388,8 +388,10 @@ class WorkerManagerTests(TestCase):
         worker.save()
 
         idle_time = (
-            Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time
+            Worker.objects.with_idle_time()
+            .values_list("idle_time", flat=True)
+            .get(pk=worker.pk)
+        )
         self.assertGreaterEqual(idle_time, 86400)
         self.assertLessEqual(idle_time, 86400 + 3600)
 
@@ -403,8 +405,10 @@ class WorkerManagerTests(TestCase):
         worker.save()
 
         idle_time = (
-            Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time
+            Worker.objects.with_idle_time()
+            .values_list("idle_time", flat=True)
+            .get(pk=worker.pk)
+        )
         self.assertGreaterEqual(idle_time, 86400)
         self.assertLessEqual(idle_time, 86400 + 3600)
 
@@ -421,8 +425,10 @@ class WorkerManagerTests(TestCase):
         self.assertTrue(worker.is_busy())
 
         idle_time = (
-            Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time
+            Worker.objects.with_idle_time()
+            .values_list("idle_time", flat=True)
+            .get(pk=worker.pk)
+        )
         self.assertGreaterEqual(idle_time, 0)
 
     def test_with_idle_time_completed_task(self) -> None:
@@ -443,8 +449,10 @@ class WorkerManagerTests(TestCase):
             work_request.save()
 
         idle_time = (
-            Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time
+            Worker.objects.with_idle_time()
+            .values_list("idle_time", flat=True)
+            .get(pk=worker.pk)
+        )
         self.assertGreaterEqual(idle_time, 6 * 3600)
         self.assertLessEqual(idle_time, 7 * 3600)
 
@@ -466,8 +474,10 @@ class WorkerManagerTests(TestCase):
             work_request.save()
 
         idle_time = (
-            Worker.objects.with_idle_time().get(pk=worker.pk)
-        ).idle_time
+            Worker.objects.with_idle_time()
+            .values_list("idle_time", flat=True)
+            .get(pk=worker.pk)
+        )
         self.assertLessEqual(idle_time, 60)
 
     def test_mark_all_disconnected(self) -> None:

@@ -89,7 +89,9 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
 
     def get_entry(self, fileobj: File) -> FakeFileBackendEntry:
         """Return the entry in this backend corresponding to this file."""
-        return FakeFileBackendEntry(backend=self, identifier=fileobj.sha256)
+        return FakeFileBackendEntry(
+            backend=self, identifier=bytes(fileobj.sha256)
+        )
 
     def list_entries(
         self,

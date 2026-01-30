@@ -515,7 +515,7 @@ def schedule() -> list[WorkRequest]:
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task()  # type: ignore[misc]
+@shared_task()  # type: ignore[untyped-decorator]
 def schedule_task() -> None:
     """Run the scheduler as a celery task."""
     schedule()

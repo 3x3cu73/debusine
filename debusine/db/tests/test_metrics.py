@@ -174,7 +174,7 @@ class EmitMetricDirectlyTests(TestCase):
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task  # type: ignore[misc]
+@shared_task  # type: ignore[untyped-decorator]
 def _emit_metric(
     metric_type: Literal["counter", "gauge", "summary", "histogram"],
     name: str,

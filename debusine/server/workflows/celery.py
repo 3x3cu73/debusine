@@ -50,7 +50,7 @@ workflow_orchestrator_duration = Histogram(
 
 # mypy complains that celery.shared_task is untyped, which is true, but we
 # can't fix that here.
-@shared_task  # type: ignore[misc]
+@shared_task  # type: ignore[untyped-decorator]
 @transaction.atomic
 def run_workflow_task(work_request_id: int) -> WorkRequest.Results:
     """Run a workflow callback or workflow in Celery."""

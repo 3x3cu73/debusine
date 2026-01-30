@@ -165,13 +165,9 @@ class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
         default_factory=dict
     )
     variants: str | None | list[str | None] = pydantic.Field(
-        # TODO: Why is mypy confused about what type default_factory should be?
-        default_factory=list  # type: ignore[arg-type]
+        default_factory=list
     )
-    backends: str | list[str] = pydantic.Field(
-        # TODO: Why is mypy confused about what type default_factory should be?
-        default_factory=list  # type: ignore[arg-type]
-    )
+    backends: str | list[str] = pydantic.Field(default_factory=list)
     architectures: Annotated[
         list[str],
         pydantic.Field(min_length=1),
