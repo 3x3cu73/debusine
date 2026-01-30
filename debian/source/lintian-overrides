@@ -1,5 +1,3 @@
-debusine: built-using-field-on-arch-all-package
-
 # This normally shouldn't be needed when the package works with all
 # currently-supported Python versions, but pypy lags behind slightly and
 # causes problems without this.  See https://bugs.debian.org/1074254.  This
