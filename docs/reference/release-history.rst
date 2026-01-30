@@ -6,6 +6,74 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.14.4:
+
+debusine 0.14.4 (2026-01-30)
+----------------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Emit ``debusine_workflow_orchestrator_duration`` metric indicating how long
+  workflow orchestrators took to run. (:issue:`1196`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Stop the test SFTP server more reliably. (:issue:`1296`)
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Improve DebDiff view load time by optimizing log parsing. (:issue:`1257`)
+- Debdiff artifact view: make added and removed file list scrollable.
+
+
+Workflows
+~~~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- :workflow:`debdiff`: fix incorrect binary package pairing by comparing
+  architecture-independent binaries together and including them in
+  architecture-dependent comparisons. (:issue:`1175`)
+
+
+Tasks
+~~~~~
+
+Features
+^^^^^^^^
+
+- :task:`Autopkgtest`: Return a SKIPPED result if all tests were skipped.
+  (:issue:`1282`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :task:`Lintian`: Allow execution on ``incus-vm``.
+
+
+Worker
+~~~~~~
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- Bump the bundled ``lxc.generator`` and ``incus-agent-setup`` code from
+  ``distrobuilder``.
+
+
 .. _release-0.14.3:
 
 debusine 0.14.3 (2026-01-26)

@@ -1,1 +1,0 @@
-Debdiff artifact view: make added and removed file list scrollable.

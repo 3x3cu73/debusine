@@ -1,1 +1,0 @@
-DebDiff workflow: fix incorrect binary package pairing by comparing architecture-independent binaries together and including them in architecture-dependent comparisons.
