@@ -37,6 +37,17 @@ Features
 - Debdiff artifact view: make added and removed file list scrollable.
 
 
+Workflows
+~~~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- :workflow:`debdiff`: fix incorrect binary package pairing by comparing
+  architecture-independent binaries together and including them in
+  architecture-dependent comparisons. (:issue:`1175`)
+
+
 Tasks
 ~~~~~
 
@@ -50,10 +61,7 @@ Features
 Bug Fixes
 ^^^^^^^^^
 
-- DebDiff workflow: fix incorrect binary package pairing by comparing
-  architecture-independent binaries together and including them in
-  architecture-dependent comparisons. (:issue:`1175`)
-- :task:`Lintian` Allow execution on ``incus-vm``.
+- :task:`Lintian`: Allow execution on ``incus-vm``.
 
 
 Worker
