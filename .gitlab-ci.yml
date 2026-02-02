@@ -20,7 +20,7 @@ variables:
   SALSA_CI_DISABLE_CROSSBUILD_ARM64: 1
   SALSA_CI_DISABLE_APTLY: 0
   SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
-  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:trixie
+  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:forky
   XDG_CACHE_HOME: "$CI_PROJECT_DIR/.cache"
 
 ## Traditional upstream tests on top of salsa-ci
@@ -203,6 +203,9 @@ lintian:
     - if: $CI_COMMIT_BRANCH !~ /^debian\/.*-backports$/
       variables:
         SALSA_CI_LINTIAN_SUPPRESS_TAGS: "backports-upload-has-incorrect-version-number,distribution-and-changes-mismatch"
+    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+      variables:
+        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "built-using-field-on-arch-all-package"
 
 autopkgtest:
   extends: .test-autopkgtest
