@@ -258,6 +258,7 @@ class LookupDict(BaseTaskDataModel):
         if not isinstance(data, dict):
             raise ValueError(f"Expected dict, got {type(data)!r}")
         data = data.copy()
+        assert isinstance(data, dict)
 
         data_matchers: dict[str, CollectionItemMatcher] = dict(
             data.get("data_matchers", ())

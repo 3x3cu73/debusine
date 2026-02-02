@@ -191,10 +191,7 @@ modules = [
     "integration-tests-task-simplesystemimagebuild",
     "integration-tests-workflow-debian-pipeline",
 ]
-exclude = [
-    '^debusine/project/settings/local\.py$',
-    '^debusine/signing/settings/local\.py$',
-]
+exclude_gitignore = true
 plugins = [
     "mypy_django_plugin.main",
     "mypy_drf_plugin.main",

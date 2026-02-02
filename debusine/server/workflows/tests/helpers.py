@@ -11,7 +11,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, cast
+from typing import Any
 from unittest import mock
 
 from django.db import connection
@@ -51,7 +51,7 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
         """Create and return a suitable Workflow for this work request."""
         task = work_request.get_task()
         assert isinstance(task, cls.workflow_type)
-        return cast(W, task)
+        return task
 
     @contextmanager
     def schedule_and_run(self) -> Generator[list[WorkRequest]]:

@@ -846,7 +846,7 @@ class WorkspaceChoiceFieldTests(TestCase):
 
         # Blank choice and public workspace
         self.assertEqual(
-            list(workspace_choice_field.choices),
+            list(workspace_choice_field.choices),  # type: ignore[arg-type]
             [
                 ("", workspace_choice_field.empty_label),
                 (workspace.id, workspace.name),
@@ -862,7 +862,7 @@ class WorkspaceChoiceFieldTests(TestCase):
         workspace_choice_field = WorkspaceChoiceField(user=self.user)
 
         self.assertEqual(
-            list(workspace_choice_field.choices),
+            list(workspace_choice_field.choices),  # type: ignore[arg-type]
             [
                 ("", workspace_choice_field.empty_label),
                 (workspace.pk, workspace.name),

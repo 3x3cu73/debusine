@@ -12,9 +12,14 @@
 import re
 import subprocess
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, TYPE_CHECKING
 
 from debusine.signing.signing_utils import SensitiveTemporaryDirectory
+
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer
+
+    ReadableBuffer  # fake usage for vulture
 
 
 def openssl_generate(
@@ -55,7 +60,7 @@ def openssl_generate(
 
 
 def x509_fingerprint(
-    certificate: bytes, log_file: BinaryIO | None = None
+    certificate: "ReadableBuffer", log_file: BinaryIO | None = None
 ) -> str:
     """Get the SHA-256 fingerprint of an X.509 certificate."""
     return (

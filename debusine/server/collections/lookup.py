@@ -37,7 +37,7 @@ from debusine.tasks.models import (
 )
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class LookupResult:
     """
     The result of a collection item lookup.

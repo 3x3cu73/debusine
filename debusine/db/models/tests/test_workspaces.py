@@ -1636,16 +1636,24 @@ class WorkspaceTests(TestCase):
 
     def test_with_expiration_time_no_expiry(self) -> None:
         """Test with_expiration_time with no expiry."""
-        ws = Workspace.objects.with_expiration_time().get(name="System")
-        self.assertIsNone(ws.expiration_time)
+        expiration_time = (
+            Workspace.objects.with_expiration_time()
+            .values_list("expiration_time", flat=True)
+            .get(name="System")
+        )
+        self.assertIsNone(expiration_time)
 
     def test_with_expiration_time_created_at(self) -> None:
         """Test with_expiration_time with only created_at."""
         self.a.expiration_delay = dt.timedelta(days=3)
         self.a.save()
-        ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        expiration_time = (
+            Workspace.objects.with_expiration_time()
+            .values_list("expiration_time", flat=True)
+            .get(pk=self.a.pk)
+        )
         self.assertEqual(
-            ws.expiration_time, self.a.created_at + self.a.expiration_delay
+            expiration_time, self.a.created_at + self.a.expiration_delay
         )
 
     def test_with_expiration_time_work_request_completed(self) -> None:
@@ -1657,9 +1665,13 @@ class WorkspaceTests(TestCase):
         )
         wr.completed_at = self.a.created_at + dt.timedelta(days=42)
         wr.save()
-        ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        expiration_time = (
+            Workspace.objects.with_expiration_time()
+            .values_list("expiration_time", flat=True)
+            .get(pk=self.a.pk)
+        )
         self.assertEqual(
-            ws.expiration_time,
+            expiration_time,
             self.a.created_at + self.a.expiration_delay + dt.timedelta(days=42),
         )
 
@@ -1686,7 +1698,7 @@ class WorkspaceTests(TestCase):
         expiration_time = self.a.created_at + self.a.expiration_delay
         a = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
         self.assertEqual(
-            a.expiration_time,
+            a.expiration_time,  # type: ignore[attr-defined]
             expiration_time,
         )
         self.assertEqual(a.expire_at, expiration_time)

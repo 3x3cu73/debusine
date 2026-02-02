@@ -73,7 +73,7 @@ app = make_app()
 #   https://github.com/celery/django-celery-results/issues/286
 # mypy complains that before_task_publish.connect is untyped, which is true,
 # but we can't fix that here.
-@before_task_publish.connect  # type: ignore[misc]
+@before_task_publish.connect  # type: ignore[untyped-decorator]
 def store_pending_state(
     *, sender: str, headers: dict[str, Any], **kwargs: Any
 ) -> None:
@@ -126,7 +126,7 @@ def get_celery_token() -> CeleryToken | None:
 
 # mypy complains that worker_init.connect is untyped, which is true, but we
 # can't fix that here.
-@worker_init.connect  # type: ignore[misc]
+@worker_init.connect  # type: ignore[untyped-decorator]
 def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     """Set up and connect a :py:class:`Worker` when Celery starts."""
     from debusine.db.models import Worker
@@ -164,7 +164,7 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
 
 # mypy complains that worker_shutdown.connect is untyped, which is true, but
 # we can't fix that here.
-@worker_shutdown.connect  # type: ignore[misc]
+@worker_shutdown.connect  # type: ignore[untyped-decorator]
 def disconnect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     """Disconnect the appropriate :py:class:`Worker` when Celery exits."""
     from debusine.db.models import Worker

@@ -12,7 +12,7 @@
 import copy
 import datetime as dt
 import hashlib
-from typing import Any, Optional, TYPE_CHECKING, cast, overload
+from typing import Any, Optional, TYPE_CHECKING, TypedDict, cast, overload
 
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
@@ -40,11 +40,18 @@ from debusine.tasks.models import WorkerType
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
+    from django_stubs_ext import WithAnnotations
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.web.views.ui.workers import WorkerUI
 else:
     TypedModelMeta = object
+
+
+class IdleTimeDict(TypedDict):
+    """Additional fields returned by WorkerQuerySet.with_idle_time."""
+
+    idle_time: float
 
 
 class WorkerQuerySet[A](QuerySet["Worker", A]):
@@ -104,7 +111,9 @@ class WorkerQuerySet[A](QuerySet["Worker", A]):
 
         return workers
 
-    def with_idle_time(self) -> "WorkerQuerySet[Any]":
+    def with_idle_time(
+        self,
+    ) -> "WorkerQuerySet[WithAnnotations[Worker, IdleTimeDict]]":
         """
         Annotate workers with `idle_time`.
 

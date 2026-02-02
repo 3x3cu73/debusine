@@ -39,7 +39,7 @@ repos:
             |debusine/web/static/web/css/debusine-code-highlight.css
           )
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.15.0
+    rev: v1.19.1
     hooks:
       - id: mypy
         args: []
@@ -100,7 +100,7 @@ repos:
           - boto3-stubs[boto3,ec2,s3]
           # Deliberately pinned to an old version for compatibility with
           # Django 4.2.
-          - django-stubs[compatible-mypy]<5.2.0
+          - django-stubs[compatible-mypy]<6.0
           - djangorestframework-stubs
           - pydantic[email]
           - types-channels
