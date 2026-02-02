@@ -147,6 +147,7 @@ details[open]::details-content {
 
 .log-section-title {
     display: contents;
+    user-select: none;
 }
 
 .log-section-label {
