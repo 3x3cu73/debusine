@@ -14,7 +14,9 @@
                     <span class="me-2 file-contents-lineno"
                           style="display:inline-block;
                                  vertical-align:top"></span>
-                    <span class="log-section-title">{{ section.title }}</span>
+                    <span class="log-section-title">
+                        <span class="log-section-label">{{ section.title }}</span>
+                    </span>
                 </summary>
                 <pre class="file-contents"
                      style="--file-lineno-width: {{ file_lineno_width }}em">{{ section.content }}</pre>
