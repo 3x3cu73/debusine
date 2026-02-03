@@ -539,14 +539,7 @@ class APTMirror(
 
         return plan
 
-    def add_source(
-        self,
-        temp_path: Path,
-        *,
-        name: str,
-        source: Sources,
-        component: str,
-    ) -> None:
+    def add_source(self, temp_path: Path, plan: PlanAdd[Sources]) -> None:
         """Download a source package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None
@@ -559,7 +552,7 @@ class APTMirror(
                 self.parent_archive is not None
                 and (
                     source_from_archive := self.parent_archive.manager.lookup(
-                        f"source-version:{name}"
+                        f"source-version:{plan.name}"
                     )
                 )
                 is not None
@@ -574,8 +567,8 @@ class APTMirror(
                 # https://wiki.debian.org/DebianRepository/Format#A.22Sources.22_Indices
                 # says this is mandatory, but "apt-ftparchive sources" omits
                 # it if it's "./".
-                directory = PurePath(source.get("Directory", "."))
-                for checksum in source["Checksums-Sha256"]:
+                directory = PurePath(plan.contents.get("Directory", "."))
+                for checksum in plan.contents["Checksums-Sha256"]:
                     self.fetch_archive_file(
                         temp_download,
                         (directory / checksum["name"]).as_posix(),
@@ -583,8 +576,8 @@ class APTMirror(
                         expected_sha256=checksum["sha256"],
                     )
                 source_package = SourcePackage.create(
-                    name=source["Package"],
-                    version=source["Version"],
+                    name=plan.contents["Package"],
+                    version=plan.contents["Version"],
                     files=list((temp_download / directory).iterdir()),
                 )
                 source_artifact = Artifact.objects.create_from_local_artifact(
@@ -598,8 +591,8 @@ class APTMirror(
                     source_artifact,
                     user=self.work_request.created_by,
                     variables={
-                        "component": component,
-                        "section": source["Section"],
+                        "component": plan.component,
+                        "section": plan.contents["Section"],
                     },
                 )
 
@@ -613,22 +606,12 @@ class APTMirror(
         """
         for add in plan.add:
             with transaction.atomic():
-                self.add_source(
-                    temp_path,
-                    name=add.name,
-                    source=add.contents,
-                    component=add.component,
-                )
+                self.add_source(temp_path, add)
 
         for replace in plan.replace:
             with transaction.atomic():
                 self.collection_manager.remove_item(replace.item)
-                self.add_source(
-                    temp_path,
-                    name=replace.name,
-                    source=replace.contents,
-                    component=replace.component,
-                )
+                self.add_source(temp_path, replace)
 
         with transaction.atomic():
             for remove in plan.remove:
@@ -712,14 +695,7 @@ class APTMirror(
 
         return plan
 
-    def add_binary(
-        self,
-        temp_path: Path,
-        *,
-        name: str,
-        binary: Packages,
-        component: str,
-    ) -> None:
+    def add_binary(self, temp_path: Path, plan: PlanAdd[Packages]) -> None:
         """Download a binary package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None
@@ -732,7 +708,7 @@ class APTMirror(
                 self.parent_archive is not None
                 and (
                     binary_from_archive := self.parent_archive.manager.lookup(
-                        f"binary-version:{name}"
+                        f"binary-version:{plan.name}"
                     )
                 )
                 is not None
@@ -746,12 +722,12 @@ class APTMirror(
                 # download it again.
                 self.fetch_archive_file(
                     temp_download,
-                    binary["Filename"],
-                    expected_size=int(binary["Size"]),
-                    expected_sha256=binary["SHA256"],
+                    plan.contents["Filename"],
+                    expected_size=int(plan.contents["Size"]),
+                    expected_sha256=plan.contents["SHA256"],
                 )
                 binary_package = BinaryPackage.create(
-                    file=temp_download / binary["Filename"]
+                    file=temp_download / plan.contents["Filename"]
                 )
                 binary_artifact = Artifact.objects.create_from_local_artifact(
                     binary_package,
@@ -784,9 +760,9 @@ class APTMirror(
                     binary_artifact,
                     user=self.work_request.created_by,
                     variables={
-                        "component": component,
-                        "section": binary["Section"],
-                        "priority": binary["Priority"],
+                        "component": plan.component,
+                        "section": plan.contents["Section"],
+                        "priority": plan.contents["Priority"],
                     },
                 )
 
@@ -800,22 +776,12 @@ class APTMirror(
         """
         for add in plan.add:
             with transaction.atomic():
-                self.add_binary(
-                    temp_path,
-                    name=add.name,
-                    binary=add.contents,
-                    component=add.component,
-                )
+                self.add_binary(temp_path, add)
 
         for replace in plan.replace:
             with transaction.atomic():
                 self.collection_manager.remove_item(replace.item)
-                self.add_binary(
-                    temp_path,
-                    name=replace.name,
-                    binary=replace.contents,
-                    component=replace.component,
-                )
+                self.add_binary(temp_path, replace)
 
         with transaction.atomic():
             for remove in plan.remove:

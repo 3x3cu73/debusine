@@ -1294,9 +1294,9 @@ class APTMirrorTests(TestCase):
 
             task.add_source(
                 temp_path,
-                name="hello_1.0",
-                source=sources_entry,
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.0", contents=sources_entry, component="main"
+                ),
             )
 
         source_item = collection.manager.lookup("source-version:hello_1.0")
@@ -1364,9 +1364,11 @@ class APTMirrorTests(TestCase):
         with responses.RequestsMock():
             task.add_source(
                 temp_path,
-                name="hello_1.0",
-                source=sources_entries[0],
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.0",
+                    contents=sources_entries[0],
+                    component="main",
+                ),
             )
 
         # A source package that is not already in the archive is downloaded.
@@ -1380,9 +1382,11 @@ class APTMirrorTests(TestCase):
 
             task.add_source(
                 temp_path,
-                name="hello_1.1",
-                source=sources_entries[1],
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.1",
+                    contents=sources_entries[1],
+                    component="main",
+                ),
             )
 
         trixie_item_1 = trixie.manager.lookup("source-version:hello_1.0")
@@ -1433,9 +1437,9 @@ class APTMirrorTests(TestCase):
 
             task.add_source(
                 temp_path,
-                name="hello_1.0",
-                source=sources_entry,
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.0", contents=sources_entry, component="main"
+                ),
             )
 
         source_item = collection.manager.lookup("source-version:hello_1.0")
@@ -1890,9 +1894,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -1957,9 +1963,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1:1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1:1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2038,9 +2046,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2096,9 +2106,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2163,9 +2175,11 @@ class APTMirrorTests(TestCase):
         with responses.RequestsMock():
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entries[0],
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entries[0],
+                    component="main",
+                ),
             )
 
         # A binary package that is not already in the archive is downloaded.
@@ -2181,9 +2195,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-2_amd64",
-                binary=packages_entries[1],
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-2_amd64",
+                    contents=packages_entries[1],
+                    component="main",
+                ),
             )
 
         trixie_item_1 = trixie.manager.lookup(
@@ -2253,9 +2269,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
