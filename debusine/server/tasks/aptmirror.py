@@ -71,6 +71,14 @@ class IndexFiles(dict[str, IndexFile]):
     """Alternatives for a single index file, indexed by compression suffix."""
 
 
+@dataclass(frozen=True, kw_only=True, slots=True)
+class IndexedPackage[T: Deb822]:
+    """Details of a source or binary package found in an index."""
+
+    contents: T
+    component: str
+
+
 @dataclass
 class PlanAdd[T: Deb822]:
     """A plan for adding a single item to a collection."""
@@ -474,7 +482,7 @@ class APTMirror(
     def plan_sources(self, temp_path: Path) -> Plan[Sources]:
         """Plan the update of all source packages in the collection."""
         # Source packages from the remote collection
-        indexes: dict[str, tuple[Sources, str]] = {}
+        indexes: dict[str, IndexedPackage[Sources]] = {}
         for index_path, index_file in self.get_fetched_index_files(
             temp_path, only_type="Sources"
         ).values():
@@ -483,9 +491,11 @@ class APTMirror(
                 if name in indexes:
                     raise InconsistentMirrorError(
                         f"{name} found in multiple components: "
-                        f"{indexes[name][1]} and {index_file.component}"
+                        f"{indexes[name].component} and {index_file.component}"
                     )
-                indexes[name] = (source, index_file.component)
+                indexes[name] = IndexedPackage[Sources](
+                    contents=source, component=index_file.component
+                )
 
         # Source packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
@@ -510,10 +520,10 @@ class APTMirror(
 
         plan = Plan[Sources]()
 
-        for name, (source, component) in sorted(indexes.items()):
+        for name, indexed in sorted(indexes.items()):
             index_checksums = {
                 checksum["name"]: checksum["sha256"]
-                for checksum in source["Checksums-Sha256"]
+                for checksum in indexed.contents["Checksums-Sha256"]
             }
             if name in items:
                 item, item_checksums = items[name]
@@ -521,15 +531,17 @@ class APTMirror(
                     plan.replace.append(
                         PlanReplace[Sources](
                             name=name,
-                            contents=source,
-                            component=component,
+                            contents=indexed.contents,
+                            component=indexed.component,
                             item=item,
                         )
                     )
             else:
                 plan.add.append(
                     PlanAdd[Sources](
-                        name=name, contents=source, component=component
+                        name=name,
+                        contents=indexed.contents,
+                        component=indexed.component,
                     )
                 )
 
@@ -620,7 +632,7 @@ class APTMirror(
     def plan_binaries(self, temp_path: Path) -> Plan[Packages]:
         """Plan the update of all binary packages in the collection."""
         # Binary packages from the remote collection
-        indexes: dict[str, tuple[Packages, str]] = {}
+        indexes: dict[str, IndexedPackage[Packages]] = {}
         for index_path, index_file in self.get_fetched_index_files(
             temp_path, only_type="Packages"
         ).values():
@@ -629,20 +641,23 @@ class APTMirror(
             ):
                 name = "{Package}_{Version}_{Architecture}".format(**binary)
                 if name in indexes:
-                    if indexes[name][1] != index_file.component:
+                    if indexes[name].component != index_file.component:
                         raise InconsistentMirrorError(
                             f"{name} found in multiple components: "
-                            f"{indexes[name][1]} and {index_file.component}"
+                            f"{indexes[name].component} and "
+                            f"{index_file.component}"
                         )
-                    elif indexes[name][0] != binary:
+                    elif indexes[name].contents != binary:
                         raise InconsistentMirrorError(
                             f"{name} mismatch.  Conflicting Packages "
                             f"entries:\n\n"
-                            + indexes[name][0].dump()
+                            + indexes[name].contents.dump()
                             + "\n\n"
                             + binary.dump()
                         )
-                indexes[name] = (binary, index_file.component)
+                indexes[name] = IndexedPackage[Packages](
+                    contents=binary, component=index_file.component
+                )
 
         # Binary packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
@@ -667,9 +682,11 @@ class APTMirror(
 
         plan = Plan[Packages]()
 
-        for name, (binary, component) in sorted(indexes.items()):
+        for name, indexed in sorted(indexes.items()):
             index_checksums = {
-                PurePath(binary["Filename"]).name: binary["SHA256"]
+                PurePath(indexed.contents["Filename"]).name: indexed.contents[
+                    "SHA256"
+                ]
             }
             if name in items:
                 item, item_checksums = items[name]
@@ -677,15 +694,17 @@ class APTMirror(
                     plan.replace.append(
                         PlanReplace[Packages](
                             name=name,
-                            contents=binary,
-                            component=component,
+                            contents=indexed.contents,
+                            component=indexed.component,
                             item=item,
                         )
                     )
             else:
                 plan.add.append(
                     PlanAdd[Packages](
-                        name=name, contents=binary, component=component
+                        name=name,
+                        contents=indexed.contents,
+                        component=indexed.component,
                     )
                 )
 
