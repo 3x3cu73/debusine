@@ -19,6 +19,8 @@
                 </div>
             {% endfor %}
         </div>
-        <div class="col-md-10">{% widget log_widget %}</div>
+        {% if log_widget %}
+            <div class="col-md-10">{% widget log_widget %}</div>
+        {% endif %}
     {% endif %}
 </div>
