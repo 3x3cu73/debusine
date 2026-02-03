@@ -634,84 +634,6 @@ class APTMirror(
             for remove in plan.remove:
                 self.collection_manager.remove_item(remove)
 
-    def add_binary(
-        self,
-        temp_path: Path,
-        *,
-        name: str,
-        binary: Packages,
-        component: str,
-    ) -> None:
-        """Download a binary package and add it to the collection."""
-        assert self.work_request is not None
-        assert self.workspace is not None
-
-        with ExitStack() as stack:
-            (temp_download := temp_path / "download").mkdir(parents=True)
-            stack.callback(shutil.rmtree, temp_download)
-
-            if (
-                self.parent_archive is not None
-                and (
-                    binary_from_archive := self.parent_archive.manager.lookup(
-                        f"binary-version:{name}"
-                    )
-                )
-                is not None
-            ):
-                # The parent archive already has this package, so we don't
-                # need to download it again.
-                assert binary_from_archive.artifact is not None
-                binary_artifact = binary_from_archive.artifact
-            else:
-                # We don't have this package anywhere usable, so we need to
-                # download it again.
-                self.fetch_archive_file(
-                    temp_download,
-                    binary["Filename"],
-                    expected_size=int(binary["Size"]),
-                    expected_sha256=binary["SHA256"],
-                )
-                binary_package = BinaryPackage.create(
-                    file=temp_download / binary["Filename"]
-                )
-                binary_artifact = Artifact.objects.create_from_local_artifact(
-                    binary_package,
-                    self.workspace,
-                    created_by_work_request=self.work_request,
-                )
-                srcpkg_name = binary_package.data.srcpkg_name
-                srcpkg_version = binary_package.data.srcpkg_version
-                source_item = self.collection_manager.lookup(
-                    f"source-version:{srcpkg_name}_{srcpkg_version}"
-                )
-                # Add a built-using relationship to the corresponding source
-                # if we can be confident of it.  Suites with
-                # may_reuse_versions=True may have source packages replaced,
-                # and in that case we can't be sure that the source package
-                # version in the binary package's metadata is enough to
-                # match it.
-                if source_item is not None and not self.collection.data.get(
-                    "may_reuse_versions", False
-                ):
-                    assert source_item.artifact is not None
-                    ArtifactRelation.objects.create(
-                        artifact=binary_artifact,
-                        target=source_item.artifact,
-                        type=ArtifactRelation.Relations.BUILT_USING,
-                    )
-
-            with self.collection_manager.allow_rewinding_versions():
-                self.collection_manager.add_artifact(
-                    binary_artifact,
-                    user=self.work_request.created_by,
-                    variables={
-                        "component": component,
-                        "section": binary["Section"],
-                        "priority": binary["Priority"],
-                    },
-                )
-
     def plan_binaries(self, temp_path: Path) -> Plan[Packages]:
         """Plan the update of all binary packages in the collection."""
         # Binary packages from the remote collection
@@ -789,6 +711,84 @@ class APTMirror(
             plan.remove.append(item)
 
         return plan
+
+    def add_binary(
+        self,
+        temp_path: Path,
+        *,
+        name: str,
+        binary: Packages,
+        component: str,
+    ) -> None:
+        """Download a binary package and add it to the collection."""
+        assert self.work_request is not None
+        assert self.workspace is not None
+
+        with ExitStack() as stack:
+            (temp_download := temp_path / "download").mkdir(parents=True)
+            stack.callback(shutil.rmtree, temp_download)
+
+            if (
+                self.parent_archive is not None
+                and (
+                    binary_from_archive := self.parent_archive.manager.lookup(
+                        f"binary-version:{name}"
+                    )
+                )
+                is not None
+            ):
+                # The parent archive already has this package, so we don't
+                # need to download it again.
+                assert binary_from_archive.artifact is not None
+                binary_artifact = binary_from_archive.artifact
+            else:
+                # We don't have this package anywhere usable, so we need to
+                # download it again.
+                self.fetch_archive_file(
+                    temp_download,
+                    binary["Filename"],
+                    expected_size=int(binary["Size"]),
+                    expected_sha256=binary["SHA256"],
+                )
+                binary_package = BinaryPackage.create(
+                    file=temp_download / binary["Filename"]
+                )
+                binary_artifact = Artifact.objects.create_from_local_artifact(
+                    binary_package,
+                    self.workspace,
+                    created_by_work_request=self.work_request,
+                )
+                srcpkg_name = binary_package.data.srcpkg_name
+                srcpkg_version = binary_package.data.srcpkg_version
+                source_item = self.collection_manager.lookup(
+                    f"source-version:{srcpkg_name}_{srcpkg_version}"
+                )
+                # Add a built-using relationship to the corresponding source
+                # if we can be confident of it.  Suites with
+                # may_reuse_versions=True may have source packages replaced,
+                # and in that case we can't be sure that the source package
+                # version in the binary package's metadata is enough to
+                # match it.
+                if source_item is not None and not self.collection.data.get(
+                    "may_reuse_versions", False
+                ):
+                    assert source_item.artifact is not None
+                    ArtifactRelation.objects.create(
+                        artifact=binary_artifact,
+                        target=source_item.artifact,
+                        type=ArtifactRelation.Relations.BUILT_USING,
+                    )
+
+            with self.collection_manager.allow_rewinding_versions():
+                self.collection_manager.add_artifact(
+                    binary_artifact,
+                    user=self.work_request.created_by,
+                    variables={
+                        "component": component,
+                        "section": binary["Section"],
+                        "priority": binary["Priority"],
+                    },
+                )
 
     def update_binaries(self, temp_path: Path, plan: Plan[Packages]) -> None:
         """
