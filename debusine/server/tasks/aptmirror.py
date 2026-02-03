@@ -485,7 +485,7 @@ class APTMirror(
                         f"{name} found in multiple components: "
                         f"{indexes[name][1]} and {index_file.component}"
                     )
-                indexes.setdefault(name, (source, index_file.component))
+                indexes[name] = (source, index_file.component)
 
         # Source packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
