@@ -10,6 +10,7 @@
 """Models used by debusine server-side tasks."""
 
 import datetime as dt
+import re
 from typing import Annotated, Any, Self
 
 import pydantic
@@ -31,6 +32,17 @@ class ServerNoopData(BaseTaskData):
     result: WorkRequestResults = WorkRequestResults.FAILURE
 
 
+class APTMirrorFilter(BaseTaskData):
+    """A filter for APT repository mirroring."""
+
+    binary_name: re.Pattern[str] | None = None
+    priority: str | None = None
+    section: str | None = None
+    source_name: re.Pattern[str] | None = None
+
+    ignore_unauthorized: bool = False
+
+
 class APTMirrorData(BaseTaskData):
     """In-memory task data for the APTMirror task."""
 
@@ -42,6 +54,7 @@ class APTMirrorData(BaseTaskData):
     # ought to be.  See https://bugs.debian.org/848194#49.
     architectures: list[str]
     signing_key: str | None = None
+    filters: list[APTMirrorFilter] | None = None
 
     @pydantic.model_validator(mode="after")
     def check_suite_components_consistency(self) -> Self:
