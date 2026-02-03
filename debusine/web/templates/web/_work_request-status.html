@@ -5,7 +5,11 @@
 {% elif status == "completed" %}
     <span class="badge text-bg-primary">Completed</span>
 {% elif status == "aborted" %}
-    <span class="badge text-bg-dark">Aborted</span>
+    {% if aborted_by %}
+        <span class="badge text-bg-dark" title="Aborted by {{ aborted_by }}">Aborted</span>
+    {% else %}
+        <span class="badge text-bg-dark">Aborted</span>
+    {% endif %}
 {% elif status == "blocked" %}
     <span class="badge text-bg-dark">Blocked</span>
 {% endif %}
