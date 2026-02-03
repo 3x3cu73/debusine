@@ -21,6 +21,7 @@ from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Autopkgtest
+from debusine.web.views import view_utils
 from debusine.web.views.artifacts import ArtifactPlugin
 from debusine.web.views.files import LogFileWidget
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
@@ -430,7 +431,16 @@ class AutopkgtestArtifactPlugin(ArtifactPlugin):
                 "autopkgtest_artifact_error": "Artifact does not contain log",
             }
 
-        autopkgtest_contents = self.read_file(log_file_in_artifact)
+        try:
+            autopkgtest_contents = view_utils.read_file(
+                log_file_in_artifact, max_file_size=50 * 1024 * 1024
+            )
+        except view_utils.FileInArtifactError as exc:
+            return {
+                **specialized_tab,
+                "autopkgtest_artifact_error": exc.to_html(),
+            }
+
         sections, total_lines = AutopkgtestLogParser(
             autopkgtest_contents
         ).parse()
@@ -468,6 +478,7 @@ class AutopkgtestArtifactPlugin(ArtifactPlugin):
         log_widget = LogFileWidget(
             log_file_in_artifact,
             sections=file_sections,
+            file_contents=autopkgtest_contents,
         )
 
         return {

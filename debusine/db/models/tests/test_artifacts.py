@@ -534,6 +534,7 @@ class FileInArtifactTests(TestCase):
         workspace: Workspace | None = None,
         artifact: Artifact | None = None,
         path: str | None = None,
+        complete: bool = False,
     ) -> FileInArtifact:
         """Return FileInArtifact to be used in tests."""
         if fileobj is None:
@@ -546,7 +547,10 @@ class FileInArtifactTests(TestCase):
             path = "/usr/bin/test"
 
         return FileInArtifact.objects.create(
-            artifact=artifact, file=fileobj, path=path
+            artifact=artifact,
+            file=fileobj,
+            path=path,
+            complete=complete,
         )
 
     def test_artifact_path_unique_constraint(self) -> None:

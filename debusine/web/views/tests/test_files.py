@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the artifact views."""
+"""Tests for the file widgets."""
 
 import json
 import os.path
@@ -663,6 +663,34 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                 "file_max_size": MAX_FILE_SIZE,
             },
         )
+
+    def test_read_file_from_fileinartifact(self) -> None:
+        file = self.binary
+        widget = FileWidget.create(file)
+
+        self.assertEqual(widget.read_file(), self.contents["file.bin"])
+
+        # File contents is cached
+        self.assertEqual(widget.file_contents, self.contents["file.bin"])
+
+    def test_read_file_from_contents(self) -> None:
+        file = self.binary
+        widget = FileWidget.create(file, file_contents=b"already-read-contents")
+
+        # File contents is used instead of reading self.binary
+        self.assertEqual(widget.read_file(), b"already-read-contents")
+
+    def test_initial_contents_discarded(self) -> None:
+        file = self.binary
+        big_contents = b"x" * (MAX_FILE_SIZE + 1)
+
+        widget = FileWidget.create(file, file_contents=big_contents)
+
+        # Contents is too big: discarded
+        self.assertIsNone(widget.file_contents)
+
+        # Contents was discarded: read_file() tries to read and succeeds
+        self.assertEqual(widget.read_file(), self.contents["file.bin"])
 
 
 class LogFileWidgetTests(ViewTestMixin, TestCase):
