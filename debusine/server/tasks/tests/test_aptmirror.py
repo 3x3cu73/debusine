@@ -1098,13 +1098,10 @@ class APTMirrorTests(TestCase):
         with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_sources(temp_path)
 
-        self.assertEqual(len(plan.add), 2)
-        self.assertEqual(plan.add[0].name, "pkg1_1.0")
-        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.add[0].component, "main")
-        self.assertEqual(plan.add[1].name, "pkg2_2.0")
-        self.assertEqual(plan.add[1].contents["Package"], "pkg2")
-        self.assertEqual(plan.add[1].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Package"], a.component) for a in plan.add],
+            [("pkg1_1.0", "pkg1", "main"), ("pkg2_2.0", "pkg2", "main")],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -1183,11 +1180,13 @@ class APTMirrorTests(TestCase):
             plan = task.plan_sources(temp_path)
 
         self.assertEqual(plan.add, [])
-        self.assertEqual(len(plan.replace), 1)
-        self.assertEqual(plan.replace[0].name, "pkg1_1.0")
-        self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.replace[0].component, "main")
-        self.assertEqual(plan.replace[0].item, items[0])
+        self.assertEqual(
+            [
+                (r.name, r.contents["Package"], r.component, r.item)
+                for r in plan.replace
+            ],
+            [("pkg1_1.0", "pkg1", "main", items[0])],
+        )
         self.assertEqual(plan.remove, [])
 
     def test_plan_sources_remove(self) -> None:
@@ -1587,13 +1586,13 @@ class APTMirrorTests(TestCase):
         with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assertEqual(len(plan.add), 2)
-        self.assertEqual(plan.add[0].name, "pkg1_1.0_amd64")
-        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.add[0].component, "main")
-        self.assertEqual(plan.add[1].name, "pkg2_2.0_amd64")
-        self.assertEqual(plan.add[1].contents["Package"], "pkg2")
-        self.assertEqual(plan.add[1].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Package"], a.component) for a in plan.add],
+            [
+                ("pkg1_1.0_amd64", "pkg1", "main"),
+                ("pkg2_2.0_amd64", "pkg2", "main"),
+            ],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -1641,10 +1640,10 @@ class APTMirrorTests(TestCase):
         with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assertEqual(len(plan.add), 1)
-        self.assertEqual(plan.add[0].name, "pkg1_1.0_all")
-        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.add[0].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Package"], a.component) for a in plan.add],
+            [("pkg1_1.0_all", "pkg1", "main")],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -1721,11 +1720,13 @@ class APTMirrorTests(TestCase):
             plan = task.plan_binaries(temp_path)
 
         self.assertEqual(plan.add, [])
-        self.assertEqual(len(plan.replace), 1)
-        self.assertEqual(plan.replace[0].name, "pkg1_1.0_amd64")
-        self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.replace[0].component, "main")
-        self.assertEqual(plan.replace[0].item, items[0])
+        self.assertEqual(
+            [
+                (r.name, r.contents["Package"], r.component, r.item)
+                for r in plan.replace
+            ],
+            [("pkg1_1.0_amd64", "pkg1", "main", items[0])],
+        )
         self.assertEqual(plan.remove, [])
 
     def test_plan_binaries_remove(self) -> None:
@@ -2433,16 +2434,14 @@ class APTMirrorTests(TestCase):
 
         plan = task.plan_indexes(temp_path)
 
-        self.assertEqual(len(plan.add), 3)
-        self.assertEqual(plan.add[0].name, "Release")
-        self.assertEqual(plan.add[0].contents["Filename"], str(release_path))
-        self.assertEqual(plan.add[0].component, "")
-        self.assertEqual(plan.add[1].name, "main/binary-amd64/Packages.xz")
-        self.assertEqual(plan.add[1].contents["Filename"], str(packages_path))
-        self.assertEqual(plan.add[1].component, "main")
-        self.assertEqual(plan.add[2].name, "main/source/Sources.xz")
-        self.assertEqual(plan.add[2].contents["Filename"], str(sources_path))
-        self.assertEqual(plan.add[2].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Filename"], a.component) for a in plan.add],
+            [
+                ("Release", str(release_path), ""),
+                ("main/binary-amd64/Packages.xz", str(packages_path), "main"),
+                ("main/source/Sources.xz", str(sources_path), "main"),
+            ],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -2535,21 +2534,20 @@ class APTMirrorTests(TestCase):
         plan = task.plan_indexes(temp_path)
 
         self.assertEqual(plan.add, [])
-        self.assertEqual(len(plan.replace), 2)
-        self.assertEqual(plan.replace[0].name, "Release")
         self.assertEqual(
-            plan.replace[0].contents["Filename"], str(release_path)
-        )
-        self.assertEqual(plan.replace[0].component, "")
-        self.assertEqual(plan.replace[0].item, items["Release"])
-        self.assertEqual(plan.replace[1].name, "main/binary-amd64/Packages")
-        self.assertEqual(
-            plan.replace[1].contents["Filename"], str(packages_path)
-        )
-        self.assertEqual(plan.replace[1].component, "main")
-        self.assertEqual(
-            plan.replace[1].item,
-            items["main/binary-amd64/Packages"],
+            [
+                (r.name, r.contents["Filename"], r.component, r.item)
+                for r in plan.replace
+            ],
+            [
+                ("Release", str(release_path), "", items["Release"]),
+                (
+                    "main/binary-amd64/Packages",
+                    str(packages_path),
+                    "main",
+                    items["main/binary-amd64/Packages"],
+                ),
+            ],
         )
         self.assertEqual(plan.remove, [])
 
