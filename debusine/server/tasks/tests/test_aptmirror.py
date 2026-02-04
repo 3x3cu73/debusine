@@ -742,6 +742,7 @@ class APTMirrorTests(TestCase):
         task = self.create_apt_mirror_task("bookworm", components=["contrib"])
 
         origin_path = temp_path / "origin"
+
         origin_sources_path = origin_path / "contrib/source/Sources"
         origin_sources_path.parent.mkdir(parents=True)
         with open(origin_sources_path, "w") as sources:
@@ -754,6 +755,7 @@ class APTMirrorTests(TestCase):
             origin_sources_xz_path, "wt", format=lzma.FORMAT_XZ
         ) as sources_xz:
             sources_xz.write(origin_sources_path.read_text())
+
         origin_packages_path = origin_path / "contrib/binary-amd64/Packages"
         origin_packages_path.parent.mkdir(parents=True)
         with open(origin_packages_path, "w") as packages:
@@ -768,6 +770,25 @@ class APTMirrorTests(TestCase):
             origin_packages_xz_path, "wt", format=lzma.FORMAT_XZ
         ) as packages_xz:
             packages_xz.write(origin_packages_path.read_text())
+
+        origin_contents_amd64_path = origin_path / "contrib/Contents-amd64"
+        origin_contents_amd64_path.write_text("Contents-amd64\n")
+        origin_contents_udeb_amd64_path = (
+            origin_path / "contrib/Contents-udeb-amd64"
+        )
+        origin_contents_udeb_amd64_path.write_text("Contents-udeb-amd64\n")
+
+        origin_translation_en_path = origin_path / "contrib/i18n/Translation-en"
+        origin_translation_en_path.parent.mkdir(parents=True)
+        origin_translation_en_path.write_text("Translation-en\n")
+        origin_translation_en_gz_path = origin_translation_en_path.with_suffix(
+            ".gz"
+        )
+        with gzip.open(
+            origin_translation_en_gz_path, "wt"
+        ) as translation_en_gz:
+            translation_en_gz.write(origin_translation_en_path.read_text())
+
         (unused_path := origin_path / "Unused").touch()
 
         release_path = temp_path / "Release"
@@ -782,6 +803,10 @@ class APTMirrorTests(TestCase):
                     origin_packages_path,
                     origin_packages_gz_path,
                     origin_packages_xz_path,
+                    origin_contents_amd64_path,
+                    origin_contents_udeb_amd64_path,
+                    origin_translation_en_path,
+                    origin_translation_en_gz_path,
                     unused_path,
                 ),
             )
@@ -801,6 +826,21 @@ class APTMirrorTests(TestCase):
                 f"Packages.xz",
                 body=origin_packages_xz_path.read_bytes(),
             )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/contrib/Contents-amd64",
+                body=origin_contents_amd64_path.read_bytes(),
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/contrib/Contents-udeb-amd64",
+                body=origin_contents_udeb_amd64_path.read_bytes(),
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/contrib/i18n/Translation-en.gz",
+                body=origin_translation_en_gz_path.read_bytes(),
+            )
 
             task.fetch_indexes(temp_path)
 
@@ -808,35 +848,48 @@ class APTMirrorTests(TestCase):
             self.assertEqual(
                 task.get_fetched_index_files(temp_path),
                 {
-                    "contrib/source/Sources.xz": (
-                        (
-                            indexes_path
-                            / "dists/bookworm/contrib/source/Sources.xz"
-                        ),
+                    rel_path: (
+                        (indexes_path / "dists/bookworm" / rel_path),
                         IndexFile(
                             component="contrib",
-                            size=len(origin_sources_xz_path.read_bytes()),
-                            sha256=calculate_hash(
-                                origin_sources_xz_path, "sha256"
-                            ).hex(),
-                            must_exist=True,
+                            architecture=architecture,
+                            size=len(origin.read_bytes()),
+                            sha256=calculate_hash(origin, "sha256").hex(),
+                            must_exist=must_exist,
                         ),
-                    ),
-                    "contrib/binary-amd64/Packages.xz": (
+                    )
+                    for rel_path, architecture, origin, must_exist in (
                         (
-                            indexes_path
-                            / "dists/bookworm/contrib/binary-amd64/Packages.xz"
+                            "contrib/source/Sources.xz",
+                            None,
+                            origin_sources_xz_path,
+                            True,
                         ),
-                        IndexFile(
-                            component="contrib",
-                            architecture="amd64",
-                            size=len(origin_packages_xz_path.read_bytes()),
-                            sha256=calculate_hash(
-                                origin_packages_xz_path, "sha256"
-                            ).hex(),
-                            must_exist=True,
+                        (
+                            "contrib/binary-amd64/Packages.xz",
+                            "amd64",
+                            origin_packages_xz_path,
+                            True,
                         ),
-                    ),
+                        (
+                            "contrib/Contents-amd64",
+                            "amd64",
+                            origin_contents_amd64_path,
+                            False,
+                        ),
+                        (
+                            "contrib/Contents-udeb-amd64",
+                            "amd64",
+                            origin_contents_udeb_amd64_path,
+                            False,
+                        ),
+                        (
+                            "contrib/i18n/Translation-en.gz",
+                            None,
+                            origin_translation_en_gz_path,
+                            True,
+                        ),
+                    )
                 },
             )
 
@@ -886,28 +939,19 @@ class APTMirrorTests(TestCase):
             self.assertEqual(
                 task.get_fetched_index_files(temp_path),
                 {
-                    "Sources": (
-                        indexes_path / "Sources",
+                    rel_path: (
+                        indexes_path / rel_path,
                         IndexFile(
                             component="main",
-                            size=len(origin_sources_path.read_bytes()),
-                            sha256=calculate_hash(
-                                origin_sources_path, "sha256"
-                            ).hex(),
+                            size=len(origin.read_bytes()),
+                            sha256=calculate_hash(origin, "sha256").hex(),
                             must_exist=False,
                         ),
-                    ),
-                    "Packages": (
-                        indexes_path / "Packages",
-                        IndexFile(
-                            component="main",
-                            size=len(origin_packages_path.read_bytes()),
-                            sha256=calculate_hash(
-                                origin_packages_path, "sha256"
-                            ).hex(),
-                            must_exist=False,
-                        ),
-                    ),
+                    )
+                    for rel_path, origin in (
+                        ("Sources", origin_sources_path),
+                        ("Packages", origin_packages_path),
+                    )
                 },
             )
 
@@ -982,6 +1026,7 @@ class APTMirrorTests(TestCase):
 
         origin_path = temp_path / "origin"
         origin_packages_paths: dict[str, Path] = {}
+        origin_contents_paths: dict[str, Path] = {}
         for architecture in ("amd64", "s390x"):
             packages_path = origin_path / f"main/binary-{architecture}/Packages"
             packages_path.parent.mkdir(parents=True)
@@ -991,10 +1036,17 @@ class APTMirrorTests(TestCase):
                 )
             origin_packages_paths[architecture] = packages_path
 
+            contents_path = origin_path / f"main/Contents-{architecture}"
+            contents_path.write_text(f"Contents-{architecture}\n")
+            origin_contents_paths[architecture] = contents_path
+
         release_path = temp_path / "Release"
         with open(release_path, "w") as release:
             self.write_sample_release_file(
-                origin_path, release, origin_packages_paths.values()
+                origin_path,
+                release,
+                tuple(origin_packages_paths.values())
+                + tuple(origin_contents_paths.values()),
             )
 
         with (
@@ -1005,6 +1057,11 @@ class APTMirrorTests(TestCase):
                 responses.GET,
                 f"{task.data.url}/dists/bookworm/main/binary-s390x/Packages",
                 body=origin_packages_paths["s390x"].read_bytes(),
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/dists/bookworm/main/Contents-s390x",
+                body=origin_contents_paths["s390x"].read_bytes(),
             )
 
             with self.assertLogsContains(
@@ -1019,23 +1076,23 @@ class APTMirrorTests(TestCase):
             self.assertEqual(
                 task.get_fetched_index_files(temp_path),
                 {
-                    "main/binary-s390x/Packages": (
-                        (
-                            indexes_path
-                            / "dists/bookworm/main/binary-s390x/Packages"
-                        ),
+                    rel_path: (
+                        indexes_path / "dists/bookworm" / rel_path,
                         IndexFile(
                             component="main",
                             architecture="s390x",
-                            size=len(
-                                origin_packages_paths["s390x"].read_bytes()
-                            ),
-                            sha256=calculate_hash(
-                                origin_packages_paths["s390x"], "sha256"
-                            ).hex(),
+                            size=len(origin.read_bytes()),
+                            sha256=calculate_hash(origin, "sha256").hex(),
                             must_exist=False,
                         ),
-                    ),
+                    )
+                    for rel_path, origin in (
+                        (
+                            "main/binary-s390x/Packages",
+                            origin_packages_paths["s390x"],
+                        ),
+                        ("main/Contents-s390x", origin_contents_paths["s390x"]),
+                    )
                 },
             )
 
