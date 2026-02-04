@@ -502,3 +502,9 @@ showcontent = true
 directory = "misc"
 name = "Miscellaneous"
 showcontent = false
+
+# Configuration for tools not used by Debusine's CI but occasionally used by Debusine's developers
+
+[tool.black]
+line-length=80
+skip-string-normalization = true
