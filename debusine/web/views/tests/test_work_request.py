@@ -947,13 +947,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         ].getchildren()
         self.assertElementHasClass(copy_button, "debusine-clipboard-copy")
         self.assertEqual(
-            copy_button.get("data-copy-target"), "#provide-signature-command"
+            copy_button.get("data-copy-target"), "#work-request-sign-command"
         )
         self.assertHTMLContentsEquivalent(
             prompt,
-            f'<span>Run <code id="provide-signature-command">debusine --server '
+            f'<span>Run <code id="work-request-sign-command">debusine --server '
             f'{settings.DEBUSINE_FQDN}/{work_request.workspace.scope.name} '
-            f'provide-signature {work_request.id}</code> '
+            f'work-request sign {work_request.id}</code> '
             f'to sign this request.</span>',
         )
         self.assertHTMLContentsEquivalent(
