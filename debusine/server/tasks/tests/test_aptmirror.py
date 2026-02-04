@@ -199,18 +199,22 @@ class APTMirrorTests(TestCase):
         srcpkg_version: str | None = None,
         component: str = "main",
         section: str = "devel",
+        existing_deb_path: Path | None = None,
     ) -> Packages:
         """Write a sample binary package, returning its index entry."""
-        deb_path = temp_path / f"{name}_{version}_{architecture}.deb"
-        self.write_deb_file(
-            deb_path,
-            source_name=srcpkg_name or name,
-            source_version=srcpkg_version or version,
-        )
-        if m := re.match(r"^\d+:(.*)", version):
-            deb_path = deb_path.rename(
-                temp_path / f"{name}_{m.group(1)}_{architecture}.deb"
+        if existing_deb_path is None:
+            deb_path = temp_path / f"{name}_{version}_{architecture}.deb"
+            self.write_deb_file(
+                deb_path,
+                source_name=srcpkg_name or name,
+                source_version=srcpkg_version or version,
             )
+            if m := re.match(r"^\d+:(.*)", version):
+                deb_path = deb_path.rename(
+                    temp_path / f"{name}_{m.group(1)}_{architecture}.deb"
+                )
+        else:
+            deb_path = existing_deb_path
         deb_contents = deb_path.read_bytes()
         return Packages(
             {
@@ -1604,6 +1608,8 @@ class APTMirrorTests(TestCase):
 
         indexes_path = temp_path / "indexes"
         packages_paths: list[Path] = []
+        shared_deb_path = temp_path / "pkg1_1.0_all.deb"
+        self.write_deb_file(shared_deb_path)
         for architecture in ("amd64", "s390x"):
             packages_path = (
                 indexes_path
@@ -1613,7 +1619,11 @@ class APTMirrorTests(TestCase):
             with packages_path.open(mode="w") as packages:
                 packages.write(
                     self.write_sample_binary_package(
-                        temp_path, "pkg1", "1.0", "all"
+                        temp_path,
+                        "pkg1",
+                        "1.0",
+                        "all",
+                        existing_deb_path=shared_deb_path,
                     ).dump()
                     + "\n"
                 )
