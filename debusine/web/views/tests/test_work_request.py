@@ -736,10 +736,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
-    def test_workflow_root_aborted_by_does_not_add_n_plus_one_queries(
-        self,
-    ) -> None:
-        """Rendering aborted workflow children with aborted_by does not add N+1 queries."""
+    def test_workflow_root_aborted_by_query_count(self) -> None:
+        """
+        Rendering aborted workflow children with aborted_by does not add
+        N+1 queries.
+        """
         template = WorkflowTemplate.objects.create(
             name="test",
             workspace=self.scenario.workspace,
@@ -774,7 +775,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             wr.save()
             aborted_children.append(wr)
 
-        # The important thing is that this does not make a query per aborted child.
+        # The important thing is that this does not make a query per
+        # aborted child.
         # Django >= 5.2 makes an extra two queries to put a savepoint around
         # constraint checks.
         with self.assertNumQueries(28 if django.VERSION >= (5, 2) else 26):

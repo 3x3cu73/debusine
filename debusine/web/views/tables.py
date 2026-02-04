@@ -179,7 +179,7 @@ class WorkRequestTable(Table[WorkRequest]):
     default_order = "-created_at"
     related_fields = (
         "workspace__scope",
-        "aborted_by",    
+        "aborted_by",
     )
 
 
