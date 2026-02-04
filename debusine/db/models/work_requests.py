@@ -861,6 +861,11 @@ class WorkRequestQuerySet[A](
             cte.join(work_request_queryset, id=cte.col.rec_child)
             .with_cte(cte)
             .annotate(ancestor_id=cte.col.rec_ancestor)
+            .select_related(
+                "workspace",
+                "workspace__scope",
+                "aborted_by",
+            )
         )
         if not include_workflows:
             flattened = flattened.exclude(task_type=TaskTypes.WORKFLOW)

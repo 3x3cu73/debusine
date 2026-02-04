@@ -736,6 +736,58 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
+    def test_workflow_root_aborted_by_does_not_add_n_plus_one_queries(
+        self,
+    ) -> None:
+        """Rendering aborted workflow children with aborted_by does not add N+1 queries."""
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=self.scenario.workspace,
+            task_name="noop",
+            static_parameters={},
+        )
+        root = self.playground.create_workflow(template, task_data={})
+
+        child_template = WorkflowTemplate.objects.create(
+            name="child",
+            workspace=self.scenario.workspace,
+            task_name="noop",
+            static_parameters={},
+        )
+        child = self.playground.create_workflow(
+            child_template, task_data={}, parent=root
+        )
+
+        user = self.playground.get_default_user()
+
+        aborted_children: list[WorkRequest] = []
+        for i in range(5):
+            wr = self.playground.create_worker_task(
+                parent=child,
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Aborted {i + 1}",
+                    step=f"aborted{i + 1}",
+                ),
+            )
+            wr.status = WorkRequest.Statuses.ABORTED
+            wr.aborted_by = user
+            wr.save()
+            aborted_children.append(wr)
+
+        # The important thing is that this does not make a query per aborted child.
+        # Django >= 5.2 makes an extra two queries to put a savepoint around
+        # constraint checks.
+        with self.assertNumQueries(28 if django.VERSION >= (5, 2) else 26):
+            response = self.client.get(root.get_absolute_url())
+
+        self.assertResponseHTML(response)
+
+        # Sanity check: ensure aborted_by information is actually rendered
+        self.assertContains(
+            response,
+            f'title="Aborted by {user}"',
+        )
+
     def test_workflow_child(self) -> None:
         """A workflow child shows information on its root/parent/descendants."""
         template = WorkflowTemplate.objects.create(

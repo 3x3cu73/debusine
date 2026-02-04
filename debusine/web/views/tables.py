@@ -177,7 +177,10 @@ class WorkRequestTable(Table[WorkRequest]):
 
     template_name = "web/_work_request-list.html"
     default_order = "-created_at"
-    related_fields = ("workspace__scope",)
+    related_fields = (
+        "workspace__scope",
+        "aborted_by",    
+    )
 
 
 class FilterStatuses(FilterField):
