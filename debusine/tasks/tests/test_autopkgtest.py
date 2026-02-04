@@ -19,6 +19,7 @@ from unittest.mock import MagicMock, call, create_autospec, patch
 
 import pydantic
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -495,6 +496,23 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"timeout": "something"})
 
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"autopkgtest": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:autopkgtest:version:1",
+                wtags.CAP_PREFIX + "autopkgtest",
+            ],
+        )
+
+    def test_get_provided_worker_tags_autopkgtest_not_available(self) -> None:
+        self.mock_is_command_available({"autopkgtest": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "worker:autopkgtest:version:1"],
+        )
+
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"autopkgtest": True})
@@ -584,6 +602,15 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 "Architecture": "amd64",
                 "Files": [{"name": f"{name}_1.0_amd64.deb"}],
             },
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:autopkgtest:version:1",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

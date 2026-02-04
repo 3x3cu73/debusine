@@ -21,6 +21,7 @@ from django.test import TestCase as DjangoTestCase
 from django.test import TransactionTestCase, override_settings
 from nacl.public import PrivateKey
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     LocalArtifact,
     RepositoryIndex,
@@ -53,6 +54,39 @@ from debusine.test.test_utils import create_remote_artifact
 
 class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`SignRepositoryIndex` task."""
+
+    def test_get_provided_worker_tags(self) -> None:
+        task = SignRepositoryIndex(
+            task_data={
+                "suite_collection": f"sid@{CollectionCategory.SUITE}",
+                "unsigned": 2,
+                "mode": "clear",
+                "signed_name": "InRelease",
+            }
+        )
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:signrepositoryindex:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        task = SignRepositoryIndex(
+            task_data={
+                "suite_collection": f"sid@{CollectionCategory.SUITE}",
+                "unsigned": 2,
+                "mode": "clear",
+                "signed_name": "InRelease",
+            }
+        )
+        self.assertCountEqual(
+            task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_SIGNING,
+                wtags.TASK_PREFIX + "signing:signrepositoryindex:version:1",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase(

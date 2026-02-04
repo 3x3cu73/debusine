@@ -1,3 +1,5 @@
+.. _development-blueprints-tag-based_scheduling:
+
 ====================
 Tag-based scheduling
 ====================
@@ -85,12 +87,8 @@ Its current implementations ensure that:
 Potential tag-based solution:
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Have worker-provided tags corresponding to significant system capabilities (for
-example: :ref:`type of worker <blueprint-tbs-ontology-worker-system>`,
-:ref:`catalog of executable tasks <blueprint-tbs-ontology-worker-task>`,
-:ref:`relevant installed packages <blueprint-tbs-ontology-worker-capability>`,
-:ref:`available executor backends <blueprint-tbs-ontology-worker-executor>`,
-:ref:`supported build architectures <blueprint-tbs-ontology-worker-build-architecture>`).
+Have worker-provided tags corresponding to significant system capabilities (see
+:ref:`blueprint-tbs-ontology-worker`).
 
 Tasks can then analyze their requirements when building dynamic task data, and
 build a list of matching task-required tags.
@@ -457,77 +455,19 @@ Draft tag ontologies
 This chapter collects the draft tag ontologies that have been mentioned in the
 blueprint when covering each different use case.
 
+.. _blueprint-tbs-ontology-worker:
+
 Worker-provided tag ontologies
 ------------------------------
 
-.. _blueprint-tbs-ontology-worker-system:
+This section lists draft ontologies not yet moved to implementation. For
+implemented tags, see:
 
-``worker:system``
-~~~~~~~~~~~~~~~~~
-
-Describe the worker capabilities.
-
-* ``worker:system:worker_type:{worker_type}``: type of worker, encoding the type of
-  tasks that this worker can execute. This is provided by the database field
-  Worker.worker_type and cannot be overridden.
-
-It could be that this ontology could be merged into
-:ref:`blueprint-tbs-ontology-worker-capability`.
-
-.. _blueprint-tbs-ontology-worker-task:
-
-``worker:worker``, ``worker:server``, ``worker:signing``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Describe the tasks that the workers can execute:
-
-* ``worker:{task_type}:{task_name}:version:{version}``: the worker can execute the task with the
-  given type, name and version. This is provided by dynamic worker metadata and
-  cannot be overridden.
-
-.. _blueprint-tbs-ontology-worker-capability:
-
-``worker:capability``
-~~~~~~~~~~~~~~~~~~~~~
-
-Describe relevant capabilities available in the worker.
-
-* ``worker:capability:{name}``: the worker has the named capability.
-
-``name`` could be the name of an installed package, the name of a suite of
-packages providing a significant feature, or the name of an available hardware
-feature.
-
-Examples of relevant packages: ``autopkgtest``, ``mmdebstrap``, ``sbuild``,
-``qemu``, ``dev-kvm``, ``gpu``, and so on.
-
-.. _blueprint-tbs-ontology-worker-executor:
-
-``worker:executor``
-~~~~~~~~~~~~~~~~~~~
-
-Describe the executor backends available in the worker.
-
-* ``worker:executor:{name}``: the given executor is available for use in the
-  worker.
-
-``name`` can take values from the ``debusine.tasks.models.BackendType`` enum
-except for auto.
-
-Example executor names: ``unshare``, ``incus-lxc``, ``incus-vm`` and ``qemu``.
-
-.. _blueprint-tbs-ontology-worker-build-architecture:
-
-``worker:build-arch``
-~~~~~~~~~~~~~~~~~~~~~
-
-Describe the build architectures supported in the worker.
-
-* ``worker:build-arch:{name}``: the worker supports the given build
-  architecture.
-
-``name`` is an architecture name as used in Debian, like ``amd64``, ``arm64``,
-``ppc64el``, and so on.
+* :ref:`scheduler-tags-worker-cap`
+* :ref:`scheduler-tags-worker-type`
+* :ref:`scheduler-tags-worker-task`
+* :ref:`scheduler-tags-worker-executor`
+* :ref:`scheduler-tags-worker-build-arch`
 
 .. _blueprint-tbs-ontology-worker-class:
 

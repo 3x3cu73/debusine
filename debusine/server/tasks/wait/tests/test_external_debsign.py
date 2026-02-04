@@ -9,6 +9,7 @@
 
 """Unit tests for the ExternalDebsign task."""
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import ArtifactCategory, DebianUpload
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.workflows.models import WorkRequestWorkflowData
@@ -19,6 +20,17 @@ from debusine.test.django import TestCase
 
 class ExternalDebsignTaskTests(TestCase):
     """Test the ExternalDebsign task."""
+
+    def test_compute_system_required_tags(self) -> None:
+        task = self.playground.create_wait_task(
+            task_name="externaldebsign",
+            task_data={"unsigned": 1},
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        ).get_task()
+        self.assertCountEqual(
+            task.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

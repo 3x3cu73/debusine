@@ -432,6 +432,38 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return metadata
 
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        """
+        Return the set of worker tags provided by this task class.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        return {
+            wtags.TASK_PREFIX
+            + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
+        }
+
+    @classmethod
+    def get_provided_worker_tags_all_tasks(cls) -> set[str]:
+        """
+        Return the set of worker tags provided by all available tasks.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        tags: set[str] = set()
+
+        for registry in cls._sub_tasks.values():
+            for task_class in registry.values():
+                tags |= task_class.get_provided_worker_tags()
+
+        return tags
+
     def build_architecture(self) -> str | None:
         """
         Return the architecture to run this task on.
@@ -499,12 +531,47 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return True
 
+    def compute_system_required_tags(self) -> set[str]:
+        """Compute the system set of task-required tags."""
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        required_tags: set[str] = set()
+
+        # The worker must have code that can handle this task version.
+        task_version_tag = (
+            wtags.TASK_PREFIX + f"{self.TASK_TYPE.lower()}:{self.name}:"
+            f"version:{self.TASK_VERSION}"
+        )
+
+        # The worker must be of a type that can run this task.
+        match self.TASK_TYPE:
+            case TaskTypes.WORKER:
+                required_tags.add(
+                    wtags.WORKER_TYPE_PREFIX + WorkerType.EXTERNAL
+                )
+                required_tags.add(task_version_tag)
+            case TaskTypes.SERVER:
+                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.CELERY)
+                required_tags.add(task_version_tag)
+            case TaskTypes.SIGNING:
+                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.SIGNING)
+                required_tags.add(task_version_tag)
+            case _:
+                # Other tasks should never be dispatched to workers, but
+                # make sure of that by requiring a tag that will never
+                # exist.
+                required_tags.add(wtags.WORKER_TYPE_NOT_ASSIGNABLE)
+
+        return required_tags
+
     def apply_task_configuration(
         self,
         work_request: "WorkRequest",
         config_collection: "CollectionModel | None",
     ) -> None:
         """Apply task configuration to this task and work request."""
+        import debusine.server.tags as tags
         from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
@@ -533,6 +600,12 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
                 early_dynamic_task_data.subject,
                 early_dynamic_task_data.configuration_context,
             )
+
+        # Build the set of task-required tags
+        tagset = tags.make_task_required_tagset()
+        tagset.add("system", self.compute_system_required_tags())
+        tagset.finalize()
+        work_request.scheduler_tags_required = sorted(tagset.tags)
 
     @abstractmethod
     def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:

@@ -186,7 +186,8 @@ class TagsetTests(TestCase):
 
     def test_plain(self) -> None:
         t = Tagset()
-        t.add("test", {"foo"})
+        t.add("test", None)
+        t.add("test", ["foo"])
         t.add("test", {"bar", "baz"})
         t.finalize()
         self.assertEqual(t.tags, {"foo", "bar", "baz"})
@@ -214,6 +215,16 @@ class TagsetTests(TestCase):
         t.finalize()
         self.assertEqual(t.tags, {"dm", "debian", "foo"})
         self.assertEqual(t.log, ["system derivation rules adds tags debian"])
+
+    def test_derivation_exists_but_does_not_match(self) -> None:
+        derivation = DerivationRules(provenance="system")
+        derivation.add_rule("dm or dd", {"debian"})
+        t = Tagset()
+        t.derivation_rules.append(derivation)
+        t.add("system", {"foo"})
+        t.finalize()
+        self.assertEqual(t.tags, {"foo"})
+        self.assertEqual(t.log, [])
 
     def test_derivation_restrictions(self) -> None:
         restrictions = ProvenanceRestrictions("test")

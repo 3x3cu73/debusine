@@ -166,7 +166,7 @@ class Tagset:
         #: Log of interventions applied to merge operations
         self.log: list[str] = []
 
-    def add(self, provenance: str, tags: set[str]) -> None:
+    def add(self, provenance: str, tags: Collection[str] | None) -> None:
         """
         Add tags from a given provenance to the tag set.
 
@@ -176,7 +176,7 @@ class Tagset:
         Multiple matching allowlists all count, so the tag is only added if its
         provenance is in all relevant allowlists.
         """
-        filtered_tags = tags
+        filtered_tags: set[str] = set(tags) if tags else set()
         for restriction in self.restrictions:
             t = restriction.filter_set(provenance, filtered_tags)
             if t != filtered_tags:
@@ -198,3 +198,18 @@ class Tagset:
                     f" {", ".join(sorted(new_tags))}"
                 )
             self.add(rules.provenance, new_tags)
+
+
+def make_task_required_tagset() -> Tagset:
+    """Create a new Tagset configured for task-required tags."""
+    # Use empty restrictions, since adding required task is not a security
+    # sensitive operation, but removing them is
+    return Tagset()
+
+
+def make_worker_provided_tagset() -> Tagset:
+    """Create a new Tagset configured for worker-provided tags."""
+    tagset = Tagset()
+    # TODO: configure restrictions
+    # TODO: configure inferences
+    return tagset

@@ -16,6 +16,7 @@ from unittest.mock import call, patch
 
 from debian.debian_support import Version
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -138,6 +139,23 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                     }
                 }
             )
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:blhc:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:blhc:version:1",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

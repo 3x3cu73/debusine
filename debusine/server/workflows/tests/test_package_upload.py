@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 from unittest.mock import call, patch
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -813,6 +814,27 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
+
+    def test_compute_system_required_tags(self) -> None:
+        source_artifact = (
+            self.playground.create_minimal_source_package_artifact()
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="package_upload",
+            task_data=PackageUploadWorkflowData(
+                source_artifact=source_artifact.id,
+                target="sftp://example.org",
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data_source_artifact(self) -> None:
         source_artifact = (

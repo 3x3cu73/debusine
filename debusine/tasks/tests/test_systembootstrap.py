@@ -23,6 +23,7 @@ import requests
 import responses
 from debian.deb822 import Deb822
 
+import debusine.worker.tags as wtags
 from debusine.client.exceptions import ContentValidationError
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
@@ -140,6 +141,23 @@ class SystemBootstrapTests(
 
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(task_data)
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:systembootstrapimpl:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:systembootstrapimpl:version:1",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(

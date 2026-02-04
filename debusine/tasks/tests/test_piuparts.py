@@ -22,6 +22,7 @@ from unittest.mock import MagicMock, call
 
 from debian.debian_support import Version
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -147,6 +148,23 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         """Missing required field "build_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["build_architecture"])
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:piuparts:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:piuparts:version:1",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

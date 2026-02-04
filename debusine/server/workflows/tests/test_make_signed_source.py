@@ -12,6 +12,7 @@
 from collections.abc import Sequence
 from typing import ClassVar
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebusineSigningInput,
@@ -154,6 +155,39 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
         self.assertTrue(orchestrate_workflow(root))
 
         return root
+
+    def test_compute_system_required_tags(self) -> None:
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="linux-base"
+        ).upload
+        signing_artifact = self.create_signing_template_artifact("amd64")
+
+        wr = self.playground.create_workflow(
+            task_name="make_signed_source",
+            task_data=MakeSignedSourceWorkflowData(
+                binary_artifacts=LookupMultiple(
+                    (binary_artifact.id, upload_artifact.id)
+                ),
+                vendor="debian",
+                codename="trixie",
+                signing_template_artifacts=LookupMultiple(
+                    (signing_artifact.id,)
+                ),
+                architectures=["amd64"],
+                purpose=KeyPurpose("uefi"),
+                key="ABC123",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         binary_artifact = (

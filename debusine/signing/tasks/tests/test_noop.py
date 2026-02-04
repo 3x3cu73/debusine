@@ -14,6 +14,7 @@ from unittest import mock
 
 from django.test import TestCase
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import TaskConfigError
@@ -21,6 +22,15 @@ from debusine.tasks import TaskConfigError
 
 class SigningNoopTests(TestCase):
     """Test the SigningNoop task."""
+
+    def test_get_provided_worker_tags(self) -> None:
+        task = SigningNoop({"result": WorkRequestResults.SUCCESS})
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:noop:version:1",
+            ],
+        )
 
     def test_execute_result_success(self) -> None:
         """If result=SUCCESS, the task returns SUCCESS."""

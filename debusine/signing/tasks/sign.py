@@ -17,6 +17,7 @@ from typing import Any, assert_never, override
 
 from django.conf import settings
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
 from debusine.artifacts.models import SigningResult, WorkRequestResults
@@ -57,6 +58,14 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         )
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("sbsign"):
+            tags.add(wtags.CAP_PREFIX + "sbsign")
+        return tags
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

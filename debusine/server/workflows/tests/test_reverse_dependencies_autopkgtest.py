@@ -12,6 +12,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, ClassVar
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -1110,6 +1111,34 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         self.get_workflow(new).populate()
         new_children = list(WorkRequest.objects.filter(parent=new))
         self.assertEqual(len(new_children), 1)
+
+    def test_compute_system_required_tags(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        wr = self.playground.create_workflow(
+            task_name="reverse_dependencies_autopkgtest",
+            task_data=ReverseDependenciesAutopkgtestWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple((binary_artifact.id,)),
+                context_artifacts=LookupMultiple((context_artifact.id,)),
+                vendor="debian",
+                codename="trixie",
+                qa_suite="sid@debian:suite",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         source_artifact = self.playground.create_source_artifact(

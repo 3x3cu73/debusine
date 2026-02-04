@@ -23,6 +23,7 @@ from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from nacl.public import PrivateKey
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     LocalArtifact,
     SigningInputArtifact,
@@ -153,6 +154,37 @@ class SignTestMixin:
 class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
 
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"sbsign": True})
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:sign:version:1",
+                wtags.CAP_PREFIX + "sbsign",
+            ],
+        )
+
+    def test_get_provided_worker_tags_sbsign_not_available(self) -> None:
+        self.mock_is_command_available({"sbsign": False})
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:sign:version:1"],
+        )
+
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"sbsign": True})
@@ -252,6 +284,22 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                     "signing:sign:version": task.TASK_VERSION,
                 }
             )
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertCountEqual(
+            task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_SIGNING,
+                wtags.TASK_PREFIX + "signing:sign:version:1",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

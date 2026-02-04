@@ -14,6 +14,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -893,6 +894,13 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 configuration_context="bookworm",
             ),
         )
+        self.assertCountEqual(
+            wr.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+            ],
+        )
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.event_reactions_json, {})
 
@@ -1044,6 +1052,13 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
             ),
+        )
+        self.assertCountEqual(
+            wr.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+            ],
         )
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.event_reactions_json, {})

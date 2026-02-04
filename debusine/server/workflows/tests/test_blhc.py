@@ -16,6 +16,7 @@ from typing import Any, ClassVar, NewType
 from django.test import override_settings
 from django.utils import timezone
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -925,6 +926,26 @@ class BlhcWorkflowTests(
             self.assert_callback_statuses(
                 new_blhc_workflow, expected_callback_statuses
             )
+
+    @preserve_task_registry()
+    def test_compute_system_required_tags(self) -> None:
+        package_build_log_1 = self.playground.create_build_log_artifact(
+            source="hello"
+        )
+        package_build_log_2 = self.playground.create_build_log_artifact(
+            source="hello-traditional"
+        )
+
+        workflow = self.create_blhc_workflow(
+            package_build_logs=[
+                f"{package_build_log_1.id}@artifacts",
+                f"{package_build_log_2.id}@artifacts",
+            ]
+        )
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     @preserve_task_registry()
     def test_compute_dynamic_data(self) -> None:

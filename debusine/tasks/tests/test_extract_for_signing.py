@@ -18,6 +18,7 @@ from pathlib import Path, PurePath
 from typing import Any, AnyStr
 from unittest import mock
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import LocalArtifact, SigningInputArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -194,6 +195,23 @@ class ExtractForSigningTests(
                     "extractforsigning:version": self.task.TASK_VERSION,
                 }
             )
+        )
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:extractforsigning:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:extractforsigning:version:1",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

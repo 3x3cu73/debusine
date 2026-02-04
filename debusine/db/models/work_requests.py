@@ -32,6 +32,7 @@ from typing import (
 )
 
 import pydantic
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import (
     FieldError,
     ImproperlyConfigured,
@@ -1485,6 +1486,18 @@ class WorkRequest(models.Model):
     version = models.IntegerField(
         default=0,
         help_text="version of the code that computed the dynamic task data",
+    )
+    scheduler_tags_provided = ArrayField(
+        models.CharField(max_length=255),
+        default=list,
+        blank=True,
+        help_text="final set of task-provided tags used for scheduling",
+    )
+    scheduler_tags_required = ArrayField(
+        models.CharField(max_length=255),
+        default=list,
+        blank=True,
+        help_text="final set of task-required tags used for scheduling",
     )
 
     objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()

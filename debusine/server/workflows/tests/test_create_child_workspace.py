@@ -11,6 +11,7 @@
 
 from typing import Any
 
+import debusine.worker.tags as wtags
 from debusine.db.models import TaskDatabase, WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateChildWorkspaceWorkflow
@@ -35,6 +36,13 @@ class CreateChildWorkspaceWorkflowTests(TestCase):
         workflow = wr.get_task()
         assert isinstance(workflow, CreateChildWorkspaceWorkflow)
         return workflow
+
+    def test_compute_system_required_tags(self) -> None:
+        workflow = self.create_workflow({"suffix": "test"})
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         workflow = self.create_workflow({"suffix": "test"})
