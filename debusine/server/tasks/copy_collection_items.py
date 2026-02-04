@@ -17,7 +17,7 @@ from typing import Any, override
 from django.conf import settings
 
 from debusine.artifacts.models import BareDataCategory
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -123,17 +123,17 @@ class CopyCollectionItems(
     ) -> None:
         """Copy a single item into a target collection."""
         match source_item.result_type:
-            case CollectionItem.Types.BARE:
+            case LookupResultType.BARE:
                 assert source_item.collection_item is not None
                 source_workspace = (
                     source_item.collection_item.parent_collection.workspace
                 )
                 reference_data = {}
-            case CollectionItem.Types.ARTIFACT:
+            case LookupResultType.ARTIFACT:
                 assert source_item.artifact is not None
                 source_workspace = source_item.artifact.workspace
                 reference_data = source_item.artifact.data
-            case CollectionItem.Types.COLLECTION:  # pragma: no cover
+            case LookupResultType.COLLECTION:  # pragma: no cover
                 raise CannotCopy("Cannot copy entire collections")
             case _ as unreachable:
                 raise AssertionError(
@@ -171,7 +171,7 @@ class CopyCollectionItems(
             item_variables = expanded_variables
 
         match source_item.result_type:
-            case CollectionItem.Types.BARE:
+            case LookupResultType.BARE:
                 assert source_item.collection_item is not None
                 self.append_to_log_file(
                     "copy-collection-items.log",
@@ -192,7 +192,7 @@ class CopyCollectionItems(
                     name=item_name,
                     replace=replace,
                 )
-            case CollectionItem.Types.ARTIFACT:
+            case LookupResultType.ARTIFACT:
                 assert source_item.artifact is not None
                 self.append_to_log_file(
                     "copy-collection-items.log",

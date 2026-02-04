@@ -18,7 +18,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import CollectionItem, default_workspace
 from debusine.server.collections import (
     DebianPackageBuildLogsManager,
@@ -535,7 +535,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ),
             [
                 LookupResult(
-                    result_type=CollectionItem.Types.ARTIFACT,
+                    result_type=LookupResultType.ARTIFACT,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=items[0],
                     artifact=build_logs[0],
@@ -612,7 +612,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ),
             [
                 LookupResult(
-                    result_type=CollectionItem.Types.ARTIFACT,
+                    result_type=LookupResultType.ARTIFACT,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
                     artifact=build_log,

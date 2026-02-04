@@ -31,6 +31,7 @@ from debusine.assets import AssetCategory, asset_data_model
 from debusine.client.models import (
     Link,
     LookupChildType,
+    LookupResultType,
     WorkspaceInheritanceChainElement,
 )
 from debusine.db.context import context
@@ -727,7 +728,7 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
 
     media_type = "application/json"
 
-    result_type = serializers.ChoiceField(choices=list(CollectionItem.Types))
+    result_type = serializers.ChoiceField(choices=list(LookupResultType))
     collection_item: "serializers.PrimaryKeyRelatedField[CollectionItem]" = (
         serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
     )
