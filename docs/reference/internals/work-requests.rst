@@ -89,7 +89,8 @@ Work Requests have the following important properties:
     workflow callbacks inside a single workflow.  It acts like a
     machine equivalent for ``display_name``, to allow the orchestrator
     to encode the plan about what it is supposed to do at this point
-    in the workflow.
+    in the workflow.  This must be unique across all children of a given
+    workflow.
 
   * ``group`` (optional): name of the :ref:`group <workflow-group>`
     within this workflow containing this work request.

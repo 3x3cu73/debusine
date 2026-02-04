@@ -20,7 +20,6 @@ from functools import partial
 from typing import Any, Literal, TypedDict, cast, override
 
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import Q
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -380,6 +379,10 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         Create a child WORKER work request if one does not already exist.
 
+        This assumes that ``workflow_data.step`` is unique among work
+        request children with this task type and name, and that it is stable
+        even if the workflow is orchestrated multiple times.
+
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
         :param workflow_data: the workflow data for the child work request.
@@ -407,30 +410,22 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         *,
         task_name: str,
         task_data: BaseTaskData | None = None,
-        task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
     ) -> WorkRequest:
         """
-        Create a child work request if one does not already exist.
+        Create a child SERVER work request if one does not already exist.
+
+        This assumes that ``workflow_data.step`` is unique among work
+        request children with this task type and name, and that it is stable
+        even if the workflow is orchestrated multiple times.
 
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
-        :param task_data_filter: if given, use these conditions to test
-          whether an existing work request has matching task data; by
-          default, look for work requests that exactly match the given
-          ``task_data``.
         :param workflow_data: the workflow data for the child work request.
         :return: new or existing :py:class:`WorkRequest`.
         """
-        if task_data_filter is None:
-            task_data_filter = Q(
-                task_data=(task_data or BaseTaskData()).model_dump(
-                    mode="json", exclude_unset=True
-                )
-            )
         try:
             return self.work_request.children.get(
-                task_data_filter,
                 task_name=task_name,
                 workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.SERVER,
@@ -450,7 +445,11 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         relative_priority: int = 0,
     ) -> WorkRequest:
         """
-        Create a child work request if one does not already exist.
+        Create a child INTERNAL work request if one does not already exist.
+
+        This assumes that ``workflow_data.step`` is unique among work
+        request children with this task type and name, and that it is stable
+        even if the workflow is orchestrated multiple times.
 
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
@@ -478,17 +477,18 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         *,
         task_name: str,
         task_data: BaseTaskData | None = None,
-        task_data_filter: Q | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
     ) -> WorkRequest:
         """
-        Create a child work request if one does not already exist.
+        Create a child WORKFLOW work request if one does not already exist.
+
+        This assumes that ``workflow_data.step`` is unique among work
+        request children with this task type and name, and that it is stable
+        even if the workflow is orchestrated multiple times.
 
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
-        :param task_data_filter: if given, use these conditions to test
-          whether an existing work request has matching task data.
         :param workflow_data: the workflow data for the child work request.
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
@@ -497,7 +497,6 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_data_filter or Q(),
                 task_name=task_name,
                 workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WORKFLOW,
@@ -518,7 +517,11 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         workflow_data: WorkRequestWorkflowData,
     ) -> WorkRequest:
         """
-        Create a child work request if one does not already exist.
+        Create a child SIGNING work request if one does not already exist.
+
+        This assumes that ``workflow_data.step`` is unique among work
+        request children with this task type and name, and that it is stable
+        even if the workflow is orchestrated multiple times.
 
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
@@ -549,7 +552,11 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         workflow_data: WorkRequestWorkflowData,
     ) -> WorkRequest:
         """
-        Create a child work request if one does not already exist.
+        Create a child WAIT work request if one does not already exist.
+
+        This assumes that ``workflow_data.step`` is unique among work
+        request children with this task type and name, and that it is stable
+        even if the workflow is orchestrated multiple times.
 
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.

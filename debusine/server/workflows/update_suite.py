@@ -14,7 +14,6 @@ from functools import cached_property
 from typing import override
 
 from django.db import connection
-from django.db.models import Q
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
@@ -96,9 +95,6 @@ class UpdateSuiteWorkflow(
                     f"Generate indexes for {self.suite_collection.name}"
                 ),
                 step=f"generate-suite-indexes-{self.suite_collection.name}",
-            ),
-            task_data_filter=Q(
-                task_data__suite_collection=self.data.suite_collection
             ),
         )
         generated_release_name = (

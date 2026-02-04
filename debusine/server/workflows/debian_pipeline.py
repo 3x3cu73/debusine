@@ -13,7 +13,6 @@ from functools import partial
 from typing import assert_never, override
 
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import Q
 
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
@@ -529,10 +528,7 @@ class DebianPipelineWorkflow(
                 display_name="QA", step="qa"
             )
         wr = self.work_request_ensure_child_workflow(
-            task_name="qa",
-            task_data=data,
-            task_data_filter=Q(task_data__update_qa_results=update_qa_results),
-            workflow_data=workflow_data,
+            task_name="qa", task_data=data, workflow_data=workflow_data
         )
         # The qa workflow's children will have dependencies on the work
         # requests creating binary_artifacts, but the qa workflow itself

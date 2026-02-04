@@ -775,6 +775,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
+        self.playground.create_collection(
+            "test", CollectionCategory.TASK_CONFIGURATION
+        )
         source, _, binaries_collection = self.create_source_binary_artifacts(
             architectures=("amd64", "i386")
         )
@@ -786,6 +789,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         ):
             wr = self.orchestrate(
                 data={
+                    "task_configuration": (
+                        f"test@{CollectionCategory.TASK_CONFIGURATION}"
+                    ),
                     "source_artifact": source.id,
                     "binary_artifacts": {
                         "collection": binaries_collection.id,
