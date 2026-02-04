@@ -3298,11 +3298,6 @@ class WorkRequest(models.Model):
     ) -> None:
         """Apply task configuration, filling configured_task_data."""
         # Import here to prevent circular import
-        from debusine.db.models.task_database import TaskDatabase
-        from debusine.server.collections.debusine_task_configuration import (
-            apply_configuration,
-        )
-
         self.configured_task_data = None
         self.dynamic_task_data = None
 
@@ -3329,25 +3324,7 @@ class WorkRequest(models.Model):
                 config_collection = lookup_result.collection
 
         # Compute the configured task data
-        self.configured_task_data = task.data.model_dump(
-            mode="json", exclude_unset=True
-        )
-
-        # Compute dynamic task data once to extract subject and
-        # configuration_context
-        # TODO: these values can be computed in a separate methods if the rest
-        # of compute_dynamic_data becomes too expensive to run twice
-        early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
-
-        if config_collection is not None:
-            apply_configuration(
-                self.configured_task_data,
-                config_collection,
-                task.TASK_TYPE,
-                task.name,
-                early_dynamic_task_data.subject,
-                early_dynamic_task_data.configuration_context,
-            )
+        task.apply_task_configuration(self, config_collection)
 
     def configure_for_worker(self, worker: "Worker") -> None:
         """Populate configured and dynamic task_data for this worker."""
