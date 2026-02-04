@@ -274,6 +274,22 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             "No artifacts produced.",
         )
 
+    def test_workflow_orchestrating_message_is_shown(self) -> None:
+        work_request = self.playground.create_workflow(mark_running=True)
+
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertTextContentEqual(
+            self.assertHasElement(
+                tree,
+                "//div[@id='workflow-orchestrating-message']",
+            ),
+            "Workflow is being orchestrated\n"
+            "This workflow is still being populated. Large workflows may "
+            "take a significant amount of time.",
+        )
+
     def test_get_configured_work_request(self) -> None:
         """View detail return work request information."""
         # Simulate a configuration step
