@@ -1,0 +1,1 @@
+:task:`APTMirror`: Make the ``architectures`` parameter optional, and automatically discover the available architectures if it is unset.

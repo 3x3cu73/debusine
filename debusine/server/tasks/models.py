@@ -38,9 +38,7 @@ class APTMirrorData(BaseTaskData):
     url: pydantic.AnyUrl
     suite: str
     components: list[str] | None = None
-    # TODO: This should ideally be optional, but discovery is harder than it
-    # ought to be.  See https://bugs.debian.org/848194#49.
-    architectures: list[str]
+    architectures: list[str] | None = None
     signing_key: str | None = None
 
     @pydantic.model_validator(mode="after")

@@ -414,7 +414,9 @@ class APTMirror(
         """Fetch indexes for this suite."""
         (indexes_path := temp_path / "indexes").mkdir()
         compress_exts = (".xz", ".gz", "")
-        architectures = set(self.data.architectures) | {"all"}
+        architectures: set[str] | None = None
+        if self.data.architectures is not None:
+            architectures = set(self.data.architectures) | {"all"}
         for rel_path, index_files in sorted(
             self.get_index_files(temp_path).items()
         ):
@@ -432,7 +434,8 @@ class APTMirror(
                     )
                     break
                 if (
-                    index_file.architecture is not None
+                    architectures is not None
+                    and index_file.architecture is not None
                     and index_file.architecture not in architectures
                 ):
                     logger.info(
