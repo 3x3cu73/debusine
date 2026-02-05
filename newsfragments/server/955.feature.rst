@@ -1,1 +1,3 @@
 :task:`APTMirror`: Fetch most files directly rather than calling out to ``apt``.
+
+:task:`APTMirror`: Fetch ``Contents`` and ``Translation`` indexes.

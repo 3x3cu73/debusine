@@ -306,11 +306,16 @@ class APTMirror(
         index_files: dict[str, IndexFiles] = defaultdict(IndexFiles)
         for entry in release["SHA256"]:
             entry_path = PurePath(entry["name"])
-            index_type = entry_path.stem
+            index_type = entry_path.stem.split("-", 1)[0]
             if only_type not in {None, index_type}:
                 continue
 
-            if entry_path.stem in {"Packages", "Sources"}:
+            if index_type in {
+                "Contents",
+                "Packages",
+                "Sources",
+                "Translation",
+            }:
                 if len(entry_path.parts) > 1:
                     component = entry_path.parts[0]
                 else:
@@ -320,11 +325,13 @@ class APTMirror(
 
             architecture: str | None = None
             if (
-                entry_path.stem == "Packages"
+                index_type == "Packages"
                 and len(entry_path.parts) > 1
                 and entry_path.parts[-2].startswith("binary-")
             ):
                 architecture = entry_path.parts[-2].removeprefix("binary-")
+            elif entry_path.stem.startswith("Contents-"):
+                architecture = entry_path.stem.rsplit("-", 1)[1]
 
             base_rel_path = str(entry_path.parent / entry_path.stem)
             index_files[base_rel_path][entry_path.suffix or ""] = IndexFile(
