@@ -82,7 +82,7 @@ class APTMirrorTests(TestCase):
             "collection": collection_name,
             "url": url,
             "suite": suite,
-            "architectures": architectures or ["amd64"],
+            "architectures": architectures,
         }
         if not suite.endswith("/") and components is None:
             components = ["main"]
