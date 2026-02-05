@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 # will get scheduled as empty worker-provided tag sets will not match task
 # requirements
 # TODO: enable after workers are up to date, and remove this prop
-USE_TAG_BASED_SCHEDULING: bool = True
+USE_TAG_BASED_SCHEDULING: bool = False
 
 
 class AssignToWorkerError(Exception):
@@ -272,7 +272,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         if USE_TAG_BASED_SCHEDULING and not (
             set(work_request.scheduler_tags_required) <= provided_worker_tags
         ):
-            continue
+            continue  # pragma: no cover
         assigned_work_request = _assign_work_request_to_worker_or_error(
             work_request, worker
         )

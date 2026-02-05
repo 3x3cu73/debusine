@@ -989,7 +989,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         not USE_TAG_BASED_SCHEDULING,
         "tag based scheduling is temporarily disabled",
     )
-    def test_task_required_tags_enforced(self) -> None:
+    def test_task_required_tags_enforced(self) -> None:  # pragma: no cover
         work_request = self.create_sample_sbuild_work_request()
         for required, provided, accepted in (
             ([], [], True),
