@@ -388,7 +388,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             )
 
         debdiff_work_requests = work_request.children.all()
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         # Check work request to compare the source packages
@@ -584,7 +584,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             workflow_data_json__step="debdiff-binaries-all"
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         self.assertEqual(
@@ -626,7 +626,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             workflow_data_json__step="debdiff-binaries-amd64"
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         self.assertEqual(
@@ -750,7 +750,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             {f"debdiff-binaries-{arch}" for arch in expected_archs},
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         for arch in expected_archs:
@@ -823,7 +823,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             {f"debdiff-binaries-{arch}" for arch in expected_archs},
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         # Correct task_data per architecture
