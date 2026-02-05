@@ -184,6 +184,27 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :py:class:`WorkRequest` structure as calling it once.
         """
 
+    def get_callback(self, step: str) -> Callable[[], bool]:
+        """
+        Get the callback implementation for a given workflow step name.
+
+        By default, subclasses may provide ``callback_{step.replace('-',
+        '_')}`` methods to implement workflow callbacks with the
+        corresponding ``step`` set in their workflow data.  Alternatively,
+        they may override this method to provide a more complex mapping from
+        work request to callback implementation.
+        """
+        callback_method = getattr(
+            self, f"callback_{step.replace('-', '_')}", None
+        )
+        if callback_method is None:
+            raise NotImplementedError(
+                f"Unhandled workflow callback step: {step}"
+            )
+        assert callable(callback_method)
+        # https://github.com/python/mypy/issues/20748
+        return callback_method  # type: ignore[no-any-return]
+
     def callback(self, work_request: "WorkRequest") -> bool:
         """
         Perform an orchestration step.
@@ -201,7 +222,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
 
         Subclasses may provide ``callback_{step.replace('-', '_')}`` methods
         to implement workflow callbacks with the corresponding ``step`` set
-        in their workflow data.
+        in their workflow data, or override ``get_callback``.
 
         :return: True if the callback succeeded, otherwise False.
         """
@@ -210,14 +231,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
             raise NotImplementedError(
                 "Workflow callback called without setting `step`"
             )
-        callback_method = getattr(
-            self, f"callback_{step.replace('-', '_')}", None
-        )
-        if callback_method is None:
-            raise NotImplementedError(
-                f"Unhandled workflow callback step: {step}"
-            )
-        succeeded = callback_method()
+        succeeded = self.get_callback(step)()
         assert isinstance(succeeded, bool)
         return succeeded
 
@@ -393,9 +407,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_name=task_name,
-                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WORKER,
+                task_name=task_name,
+                workflow_data_json__step=workflow_data.step,
             )
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_worker(
@@ -426,9 +440,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_name=task_name,
-                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.SERVER,
+                task_name=task_name,
+                workflow_data_json__step=workflow_data.step,
             )
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_server(
@@ -461,9 +475,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_name=task_name,
-                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.INTERNAL,
+                task_name=task_name,
+                workflow_data_json__step=workflow_data.step,
             )
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_internal(
@@ -497,9 +511,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_name=task_name,
-                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WORKFLOW,
+                task_name=task_name,
+                workflow_data_json__step=workflow_data.step,
             )
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_workflow(
@@ -533,9 +547,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_name=task_name,
-                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.SIGNING,
+                task_name=task_name,
+                workflow_data_json__step=workflow_data.step,
             )
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_signing(
@@ -565,9 +579,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         try:
             return self.work_request.children.get(
-                task_name=task_name,
-                workflow_data_json=workflow_data.model_dump(exclude_unset=True),
                 task_type=TaskTypes.WAIT,
+                task_name=task_name,
+                workflow_data_json__step=workflow_data.step,
             )
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_wait(

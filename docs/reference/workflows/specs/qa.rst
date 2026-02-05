@@ -239,7 +239,8 @@ The ``workflow_data`` field for those workflow callbacks have:
 
 * ``visible`` set to False so that they do not show up in the workflow
   hierarchy (new feature to implement)
-* ``step`` set to ``regression-analysis``
+* ``step`` set to unique values starting with ``regression-analysis``
+  (typically ``regression-analysis-{architecture}``)
 
 As part of the callback, the analysis is performed and the result
 of the analysis is stored in the ``output_data`` field of the workflow.

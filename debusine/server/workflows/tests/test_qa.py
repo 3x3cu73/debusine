@@ -1484,7 +1484,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             regression_analysis.status, WorkRequest.Statuses.BLOCKED
         )
         regression_analysis_callbacks = [
-            wr.children.get(workflow_data_json__step="regression-analysis")
+            wr.children.get(
+                workflow_data_json__step="regression-analysis-amd64"
+            )
             for wr in (
                 autopkgtest,
                 sub_autopkgtest,

@@ -10,6 +10,7 @@
 """Autopkgtest workflow."""
 
 import datetime as dt
+from collections.abc import Callable
 from functools import cached_property
 from typing import Any, TypeAlias, override
 
@@ -250,7 +251,7 @@ class AutopkgtestWorkflow(
                 task_name="workflow",
                 workflow_data=WorkRequestWorkflowData(
                     allow_dependency_failures=True,
-                    step="regression-analysis",
+                    step=f"regression-analysis-{architecture}",
                     display_name=f"Regression analysis for {architecture}",
                     visible=False,
                 ),
@@ -389,6 +390,14 @@ class AutopkgtestWorkflow(
         self.work_request.output_data = output_data
         self.work_request.save()
         return True
+
+    @override
+    def get_callback(self, step: str) -> Callable[[], bool]:
+        if not step.startswith("regression-analysis"):
+            raise NotImplementedError(
+                f"Unhandled workflow callback step: {step}"
+            )
+        return self.callback_regression_analysis
 
     @override
     def build_dynamic_data(

@@ -9,6 +9,7 @@
 
 """lintian workflow."""
 
+from collections.abc import Callable
 from typing import Any, override
 
 from debian.debian_support import Version
@@ -299,7 +300,7 @@ class LintianWorkflow(
                 task_name="workflow",
                 workflow_data=WorkRequestWorkflowData(
                     allow_dependency_failures=True,
-                    step="regression-analysis",
+                    step=f"regression-analysis-{architecture}",
                     display_name=f"Regression analysis for {architecture}",
                     visible=False,
                 ),
@@ -493,3 +494,11 @@ class LintianWorkflow(
         self.work_request.output_data = output_data
         self.work_request.save()
         return True
+
+    @override
+    def get_callback(self, step: str) -> Callable[[], bool]:
+        if not step.startswith("regression-analysis"):
+            raise NotImplementedError(
+                f"Unhandled workflow callback step: {step}"
+            )
+        return self.callback_regression_analysis

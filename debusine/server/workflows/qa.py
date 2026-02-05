@@ -630,7 +630,7 @@ class QAWorkflow(
         for callback in WorkRequest.objects.filter(
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
-            workflow_data_json__step="regression-analysis",
+            workflow_data_json__step__startswith="regression-analysis",
             parent__in=self._find_regression_analysis_sources(),
         ):
             # Each individual regression analysis callback is a descendant
