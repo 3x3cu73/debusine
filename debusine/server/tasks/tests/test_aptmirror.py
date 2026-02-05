@@ -51,6 +51,7 @@ from debusine.server.tasks.aptmirror import (
     PlanAdd,
     PlanReplace,
 )
+from debusine.server.tasks.models import APTMirrorFilter
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
 from debusine.test.test_utils import data_generator
@@ -76,9 +77,10 @@ class APTMirrorTests(TestCase):
         architectures: list[str] | None = None,
         components: list[str] | None = None,
         signing_key: str | None = None,
+        filters: list[APTMirrorFilter] | None = None,
     ) -> APTMirror:
         """Create an instance of the :py:class:`APTMirror` task."""
-        task_data = {
+        task_data: dict[str, Any] = {
             "collection": collection_name,
             "url": url,
             "suite": suite,
@@ -90,6 +92,8 @@ class APTMirrorTests(TestCase):
             task_data["components"] = components
         if signing_key is not None:
             task_data["signing_key"] = signing_key
+        if filters is not None:
+            task_data["filters"] = filters
         task = APTMirror(task_data)
         # Configured by the Celery worker
         task.workspace = self.playground.get_default_workspace()
@@ -199,6 +203,7 @@ class APTMirrorTests(TestCase):
         srcpkg_version: str | None = None,
         component: str = "main",
         section: str = "devel",
+        priority: str = "optional",
         existing_deb_path: Path | None = None,
     ) -> Packages:
         """Write a sample binary package, returning its index entry."""
@@ -216,13 +221,13 @@ class APTMirrorTests(TestCase):
         else:
             deb_path = existing_deb_path
         deb_contents = deb_path.read_bytes()
-        return Packages(
+        binary = Packages(
             {
                 "Package": name,
                 "Version": version,
                 "Architecture": architecture,
                 "Section": section,
-                "Priority": "optional",
+                "Priority": priority,
                 "Filename": make_pool_filename(
                     srcpkg_name or name, component, deb_path.name
                 ),
@@ -230,6 +235,12 @@ class APTMirrorTests(TestCase):
                 "SHA256": hashlib.sha256(deb_contents).hexdigest(),
             }
         )
+        if srcpkg_name is not None and srcpkg_name != name:
+            if srcpkg_version is not None and srcpkg_version != version:
+                binary["Source"] = f"{srcpkg_name} ({srcpkg_version})"
+            else:
+                binary["Source"] = srcpkg_name
+        return binary
 
     def write_sample_sources_file(
         self,
@@ -644,7 +655,14 @@ class APTMirrorTests(TestCase):
         temp_path = self.create_temporary_directory()
         task = self.create_apt_mirror_task("bookworm")
 
-        with responses.RequestsMock() as rsps:
+        with (
+            responses.RequestsMock() as rsps,
+            self.assertLogsContains(
+                f"{task.data.url}/file not found; skipping",
+                logger="debusine.server.tasks.aptmirror",
+                level=logging.INFO,
+            ),
+        ):
             rsps.add(
                 responses.GET,
                 f"{task.data.url}/file",
@@ -687,6 +705,57 @@ class APTMirrorTests(TestCase):
                 expected_sha256="",
                 must_exist=True,
             )
+
+    def test_fetch_archive_file_unauthorized_allowed(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+
+        for status in (requests.codes.unauthorized, requests.codes.forbidden):
+            with (
+                self.subTest(status=status),
+                responses.RequestsMock() as rsps,
+                self.assertLogsContains(
+                    f"{task.data.url}/file not authorized; skipping",
+                    logger="debusine.server.tasks.aptmirror",
+                    level=logging.INFO,
+                ),
+            ):
+                rsps.add(responses.GET, f"{task.data.url}/file", status=status)
+
+                self.assertFalse(
+                    task.fetch_archive_file(
+                        temp_path,
+                        "file",
+                        expected_size=0,
+                        expected_sha256="",
+                        ignore_unauthorized=True,
+                    )
+                )
+
+    def test_fetch_archive_file_unauthorized_error(self) -> None:
+        temp_path = self.create_temporary_directory()
+        task = self.create_apt_mirror_task("bookworm")
+
+        for status in (requests.codes.unauthorized, requests.codes.forbidden):
+            with (
+                self.subTest(status=status),
+                responses.RequestsMock() as rsps,
+                self.assertLogsContains(
+                    f"Failed to download {task.data.url}/file",
+                    logger="debusine.server.tasks.aptmirror",
+                    level=logging.ERROR,
+                ),
+                self.assertRaises(requests.HTTPError),
+            ):
+                rsps.add(responses.GET, f"{task.data.url}/file", status=status)
+
+                task.fetch_archive_file(
+                    temp_path,
+                    "file",
+                    expected_size=0,
+                    expected_sha256="",
+                    ignore_unauthorized=False,
+                )
 
     def test_fetch_archive_file_wrong_size(self) -> None:
         temp_path = self.create_temporary_directory()
@@ -1155,13 +1224,10 @@ class APTMirrorTests(TestCase):
         with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_sources(temp_path)
 
-        self.assertEqual(len(plan.add), 2)
-        self.assertEqual(plan.add[0].name, "pkg1_1.0")
-        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.add[0].component, "main")
-        self.assertEqual(plan.add[1].name, "pkg2_2.0")
-        self.assertEqual(plan.add[1].contents["Package"], "pkg2")
-        self.assertEqual(plan.add[1].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Package"], a.component) for a in plan.add],
+            [("pkg1_1.0", "pkg1", "main"), ("pkg2_2.0", "pkg2", "main")],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -1240,11 +1306,13 @@ class APTMirrorTests(TestCase):
             plan = task.plan_sources(temp_path)
 
         self.assertEqual(plan.add, [])
-        self.assertEqual(len(plan.replace), 1)
-        self.assertEqual(plan.replace[0].name, "pkg1_1.0")
-        self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.replace[0].component, "main")
-        self.assertEqual(plan.replace[0].item, items[0])
+        self.assertEqual(
+            [
+                (r.name, r.contents["Package"], r.component, r.item)
+                for r in plan.replace
+            ],
+            [("pkg1_1.0", "pkg1", "main", items[0])],
+        )
         self.assertEqual(plan.remove, [])
 
     def test_plan_sources_remove(self) -> None:
@@ -1326,6 +1394,53 @@ class APTMirrorTests(TestCase):
                 temp_path,
             )
 
+    def test_plan_sources_filters(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task(
+            "bookworm",
+            filters=[
+                APTMirrorFilter(section="libs", source_name=r".*2"),
+                APTMirrorFilter(section="misc"),
+                APTMirrorFilter(section="php", ignore_unauthorized=True),
+                APTMirrorFilter(binary_name=r"^python.*$"),
+            ],
+        )
+
+        indexes_path = temp_path / "indexes"
+        sources_path = indexes_path / "dists/bookworm/main/source/Sources"
+        sources_path.parent.mkdir(parents=True)
+        with sources_path.open(mode="w") as sources:
+            sources.writelines(
+                self.write_sample_source_package(
+                    temp_path, name, "1.0", section=section
+                ).dump()
+                + "\n"
+                for name, section in (
+                    ("pkg1", "devel"),
+                    ("pkg2", "libs"),
+                    ("pkg3", "libs"),
+                    ("pkg4", "misc"),
+                    ("pkg5", "misc"),
+                    ("pkg6", "php"),
+                )
+            )
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (sources_path,)
+            )
+
+        with patch.object(task, "get_release_path", return_value=release_path):
+            plan = task.plan_sources(temp_path)
+
+        self.assertEqual(
+            [(a.contents["Package"], a.ignore_unauthorized) for a in plan.add],
+            [("pkg2", False), ("pkg4", False), ("pkg5", False), ("pkg6", True)],
+        )
+        self.assertEqual(plan.replace, [])
+        self.assertEqual(plan.remove, [])
+
     def test_add_source(self) -> None:
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
@@ -1351,9 +1466,9 @@ class APTMirrorTests(TestCase):
 
             task.add_source(
                 temp_path,
-                name="hello_1.0",
-                source=sources_entry,
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.0", contents=sources_entry, component="main"
+                ),
             )
 
         source_item = collection.manager.lookup("source-version:hello_1.0")
@@ -1421,9 +1536,11 @@ class APTMirrorTests(TestCase):
         with responses.RequestsMock():
             task.add_source(
                 temp_path,
-                name="hello_1.0",
-                source=sources_entries[0],
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.0",
+                    contents=sources_entries[0],
+                    component="main",
+                ),
             )
 
         # A source package that is not already in the archive is downloaded.
@@ -1437,9 +1554,11 @@ class APTMirrorTests(TestCase):
 
             task.add_source(
                 temp_path,
-                name="hello_1.1",
-                source=sources_entries[1],
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.1",
+                    contents=sources_entries[1],
+                    component="main",
+                ),
             )
 
         trixie_item_1 = trixie.manager.lookup("source-version:hello_1.0")
@@ -1490,9 +1609,9 @@ class APTMirrorTests(TestCase):
 
             task.add_source(
                 temp_path,
-                name="hello_1.0",
-                source=sources_entry,
-                component="main",
+                PlanAdd[Sources](
+                    name="hello_1.0", contents=sources_entry, component="main"
+                ),
             )
 
         source_item = collection.manager.lookup("source-version:hello_1.0")
@@ -1518,6 +1637,53 @@ class APTMirrorTests(TestCase):
         self.assertEqual(source_item.created_by_user, work_request.created_by)
         self.assertEqual(source_item.data["component"], "main")
         self.assertEqual(source_item.data["section"], "devel")
+
+    def test_add_source_ignore_unauthorized(self) -> None:
+        temp_path = self.create_temporary_directory()
+        collection = self.create_suite_collection("bookworm")
+        work_request = self.playground.create_worker_task(
+            assign_contributor_role=True
+        )
+        task = self.create_apt_mirror_task("bookworm")
+        task.set_work_request(work_request)
+
+        hello_entry = self.write_sample_source_package(
+            temp_path, "hello", "1.0"
+        )
+        skip_entry = self.write_sample_source_package(temp_path, "skip", "1.0")
+        work_request.set_current()
+
+        with responses.RequestsMock() as rsps:
+            for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/s/skip/skip_1.0.dsc",
+                status=requests.codes.unauthorized,
+            )
+
+            for name, contents in (
+                ("hello_1.0", hello_entry),
+                ("skip_1.0", skip_entry),
+            ):
+                task.add_source(
+                    temp_path,
+                    PlanAdd[Sources](
+                        name=name,
+                        contents=contents,
+                        component="main",
+                        ignore_unauthorized=True,
+                    ),
+                )
+
+        self.assertIsNotNone(
+            collection.manager.lookup("source-version:hello_1.0")
+        )
+        self.assertIsNone(collection.manager.lookup("source-version:skip_1.0"))
 
     def test_update_sources(self) -> None:
         """`update_sources` executes a plan to update sources."""
@@ -1640,13 +1806,13 @@ class APTMirrorTests(TestCase):
         with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assertEqual(len(plan.add), 2)
-        self.assertEqual(plan.add[0].name, "pkg1_1.0_amd64")
-        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.add[0].component, "main")
-        self.assertEqual(plan.add[1].name, "pkg2_2.0_amd64")
-        self.assertEqual(plan.add[1].contents["Package"], "pkg2")
-        self.assertEqual(plan.add[1].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Package"], a.component) for a in plan.add],
+            [
+                ("pkg1_1.0_amd64", "pkg1", "main"),
+                ("pkg2_2.0_amd64", "pkg2", "main"),
+            ],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -1694,10 +1860,10 @@ class APTMirrorTests(TestCase):
         with patch.object(task, "get_release_path", return_value=release_path):
             plan = task.plan_binaries(temp_path)
 
-        self.assertEqual(len(plan.add), 1)
-        self.assertEqual(plan.add[0].name, "pkg1_1.0_all")
-        self.assertEqual(plan.add[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.add[0].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Package"], a.component) for a in plan.add],
+            [("pkg1_1.0_all", "pkg1", "main")],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -1774,11 +1940,13 @@ class APTMirrorTests(TestCase):
             plan = task.plan_binaries(temp_path)
 
         self.assertEqual(plan.add, [])
-        self.assertEqual(len(plan.replace), 1)
-        self.assertEqual(plan.replace[0].name, "pkg1_1.0_amd64")
-        self.assertEqual(plan.replace[0].contents["Package"], "pkg1")
-        self.assertEqual(plan.replace[0].component, "main")
-        self.assertEqual(plan.replace[0].item, items[0])
+        self.assertEqual(
+            [
+                (r.name, r.contents["Package"], r.component, r.item)
+                for r in plan.replace
+            ],
+            [("pkg1_1.0_amd64", "pkg1", "main", items[0])],
+        )
         self.assertEqual(plan.remove, [])
 
     def test_plan_binaries_remove(self) -> None:
@@ -1914,6 +2082,72 @@ class APTMirrorTests(TestCase):
                 temp_path,
             )
 
+    def test_plan_binaries_filters(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task(
+            "bookworm",
+            filters=[
+                APTMirrorFilter(priority="required"),
+                APTMirrorFilter(section="text"),
+                APTMirrorFilter(section="php", ignore_unauthorized=True),
+                APTMirrorFilter(source_name=r"foo", binary_name=r"^libfoo.*"),
+                APTMirrorFilter(binary_name=r"^python.*$"),
+            ],
+        )
+
+        indexes_path = temp_path / "indexes"
+        packages_path = (
+            indexes_path / "dists/bookworm/main/binary-amd64/Packages"
+        )
+        packages_path.parent.mkdir(parents=True)
+        with packages_path.open(mode="w") as packages:
+            packages.writelines(
+                self.write_sample_binary_package(
+                    temp_path,
+                    name,
+                    "1.0",
+                    "amd64",
+                    srcpkg_name=srcpkg_name,
+                    srcpkg_version=srcpkg_version,
+                    section=section,
+                    priority=priority,
+                ).dump()
+                + "\n"
+                for name, srcpkg_name, srcpkg_version, section, priority in (
+                    ("base-files", "base-files", "1.0", "admin", "required"),
+                    ("groff-base", "groff", "1.0", "text", "standard"),
+                    ("libfoo1", "foo", "1:1.0", "libs", "optional"),
+                    ("libfoo-dev", "foo", "1:1.0", "libdevel", "optional"),
+                    ("foo-doc", "foo", "1:1.0", "doc", "optional"),
+                    ("php-foo", "php-foo", "1.0", "php", "optional"),
+                    ("python3-foo", "python-foo", "1.0", "python", "optional"),
+                    ("unwanted", "unwanted", "1.0", "misc", "optional"),
+                )
+            )
+        release_path = temp_path / "Release"
+        with release_path.open(mode="w") as release:
+            self.write_sample_release_file(
+                indexes_path / "dists/bookworm", release, (packages_path,)
+            )
+
+        with patch.object(task, "get_release_path", return_value=release_path):
+            plan = task.plan_binaries(temp_path)
+
+        self.assertEqual(
+            [(a.contents["Package"], a.ignore_unauthorized) for a in plan.add],
+            [
+                ("base-files", False),
+                ("groff-base", False),
+                ("libfoo-dev", False),
+                ("libfoo1", False),
+                ("php-foo", True),
+                ("python3-foo", False),
+            ],
+        )
+        self.assertEqual(plan.replace, [])
+        self.assertEqual(plan.remove, [])
+
     def test_add_binary(self) -> None:
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
@@ -1947,9 +2181,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2014,9 +2250,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1:1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1:1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2095,9 +2333,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2153,9 +2393,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2220,9 +2462,11 @@ class APTMirrorTests(TestCase):
         with responses.RequestsMock():
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entries[0],
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entries[0],
+                    component="main",
+                ),
             )
 
         # A binary package that is not already in the archive is downloaded.
@@ -2238,9 +2482,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-2_amd64",
-                binary=packages_entries[1],
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-2_amd64",
+                    contents=packages_entries[1],
+                    component="main",
+                ),
             )
 
         trixie_item_1 = trixie.manager.lookup(
@@ -2310,9 +2556,11 @@ class APTMirrorTests(TestCase):
 
             task.add_binary(
                 temp_path,
-                name="libhello1_1.0-1_amd64",
-                binary=packages_entry,
-                component="main",
+                PlanAdd[Packages](
+                    name="libhello1_1.0-1_amd64",
+                    contents=packages_entry,
+                    component="main",
+                ),
             )
 
         binary_item = collection.manager.lookup(
@@ -2343,6 +2591,58 @@ class APTMirrorTests(TestCase):
         self.assertEqual(binary_item.data["component"], "main")
         self.assertEqual(binary_item.data["section"], "libs")
         self.assertEqual(binary_item.data["priority"], "optional")
+
+    def test_add_binary_ignore_unauthorized(self) -> None:
+        """`add_binary` downloads and adds a binary package."""
+        temp_path = self.create_temporary_directory()
+        collection = self.create_suite_collection("bookworm")
+        work_request = self.playground.create_worker_task(
+            assign_contributor_role=True
+        )
+        task = self.create_apt_mirror_task("bookworm")
+        task.set_work_request(work_request)
+
+        hello_entry = self.write_sample_binary_package(
+            temp_path, "hello", "1.0-1", "amd64"
+        )
+        skip_entry = self.write_sample_binary_package(
+            temp_path, "skip", "1.0-1", "amd64"
+        )
+        work_request.set_current()
+
+        with responses.RequestsMock() as rsps:
+            deb_contents = (temp_path / "hello_1.0-1_amd64.deb").read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/hello_1.0-1_amd64.deb",
+                body=deb_contents,
+            )
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/s/skip/skip_1.0-1_amd64.deb",
+                status=requests.codes.unauthorized,
+            )
+
+            for name, contents in (
+                ("hello_1.0-1_amd64", hello_entry),
+                ("skip_1.0-1_amd64", skip_entry),
+            ):
+                task.add_binary(
+                    temp_path,
+                    PlanAdd[Packages](
+                        name=name,
+                        contents=contents,
+                        component="main",
+                        ignore_unauthorized=True,
+                    ),
+                )
+
+        self.assertIsNotNone(
+            collection.manager.lookup("binary-version:hello_1.0-1_amd64")
+        )
+        self.assertIsNone(
+            collection.manager.lookup("binary-version:skip_1.0-1_amd64")
+        )
 
     def test_update_binaries(self) -> None:
         """`update_binaries` executes a plan to update binaries."""
@@ -2472,16 +2772,14 @@ class APTMirrorTests(TestCase):
 
         plan = task.plan_indexes(temp_path)
 
-        self.assertEqual(len(plan.add), 3)
-        self.assertEqual(plan.add[0].name, "Release")
-        self.assertEqual(plan.add[0].contents["Filename"], str(release_path))
-        self.assertEqual(plan.add[0].component, "")
-        self.assertEqual(plan.add[1].name, "main/binary-amd64/Packages.xz")
-        self.assertEqual(plan.add[1].contents["Filename"], str(packages_path))
-        self.assertEqual(plan.add[1].component, "main")
-        self.assertEqual(plan.add[2].name, "main/source/Sources.xz")
-        self.assertEqual(plan.add[2].contents["Filename"], str(sources_path))
-        self.assertEqual(plan.add[2].component, "main")
+        self.assertEqual(
+            [(a.name, a.contents["Filename"], a.component) for a in plan.add],
+            [
+                ("Release", str(release_path), ""),
+                ("main/binary-amd64/Packages.xz", str(packages_path), "main"),
+                ("main/source/Sources.xz", str(sources_path), "main"),
+            ],
+        )
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
@@ -2574,21 +2872,20 @@ class APTMirrorTests(TestCase):
         plan = task.plan_indexes(temp_path)
 
         self.assertEqual(plan.add, [])
-        self.assertEqual(len(plan.replace), 2)
-        self.assertEqual(plan.replace[0].name, "Release")
         self.assertEqual(
-            plan.replace[0].contents["Filename"], str(release_path)
-        )
-        self.assertEqual(plan.replace[0].component, "")
-        self.assertEqual(plan.replace[0].item, items["Release"])
-        self.assertEqual(plan.replace[1].name, "main/binary-amd64/Packages")
-        self.assertEqual(
-            plan.replace[1].contents["Filename"], str(packages_path)
-        )
-        self.assertEqual(plan.replace[1].component, "main")
-        self.assertEqual(
-            plan.replace[1].item,
-            items["main/binary-amd64/Packages"],
+            [
+                (r.name, r.contents["Filename"], r.component, r.item)
+                for r in plan.replace
+            ],
+            [
+                ("Release", str(release_path), "", items["Release"]),
+                (
+                    "main/binary-amd64/Packages",
+                    str(packages_path),
+                    "main",
+                    items["main/binary-amd64/Packages"],
+                ),
+            ],
         )
         self.assertEqual(plan.remove, [])
 

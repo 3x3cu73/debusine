@@ -24,6 +24,27 @@ The ``task_data`` for this task may contain the following keys:
   list of architectures
 * ``signing_key`` (optional): ASCII-armored public key used to authenticate
   this suite
+* ``filters`` (optional): a list of filters for which source and binary
+  packages to mirror; each filter is a dictionary of conditions.  The
+  filters are combined with "or" (so a package matched by any filter is
+  selected), while the conditions in each filter are combined with "and" (so
+  a filter only matches a package if all its conditions match).  If the
+  ``filters`` parameter is omitted, all packages are mirrored.  The
+  available conditions are as follows:
+
+  * ``binary_name`` (regex): matches binary packages whose name matches this
+    Python regular expression
+  * ``priority`` (string): matches source or binary packages with this
+    priority
+  * ``section`` (string): matches source or binary packages with this
+    section
+  * ``source_name`` (regex): matches source packages whose name matches this
+    Python regular expression, or any of their binary packages
+
+  * ``ignore_unauthorized`` (boolean): no effect on which packages are
+    matched, but if true, the task will ignore failures indicating
+    insufficient authorization (HTTP 401 or 403) when downloading packages
+    matched by this filter
 
 The suite must have at least a ``Release`` file to make it possible to
 handle multiple architectures in a reasonable way, and if ``signing_key`` is

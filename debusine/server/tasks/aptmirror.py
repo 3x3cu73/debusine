@@ -20,6 +20,7 @@ from collections import defaultdict
 from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
+from enum import Enum, auto
 from pathlib import Path, PurePath
 from typing import override
 from urllib.parse import ParseResult, urlparse, urlunparse
@@ -71,23 +72,56 @@ class IndexFiles(dict[str, IndexFile]):
     """Alternatives for a single index file, indexed by compression suffix."""
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True, slots=True)
+class IndexedPackage[T: Deb822]:
+    """Details of a source or binary package found in an index."""
+
+    contents: T
+    component: str
+    ignore_unauthorized: bool
+
+
+class FilterMatchResult(Enum):
+    """Results of matching a package against a list of filters."""
+
+    #: No filter matched this package.
+    NO_MATCH = auto()
+
+    #: A filter matched this package.
+    MATCH = auto()
+
+    #: A filter matched this package.  When downloading it, the task should
+    #: ignore failures indicating insufficient authorization (HTTP 401 or
+    #: 403).
+    MATCH_IGNORE_UNAUTHORIZED = auto()
+
+    @property
+    def matched(self) -> bool:
+        """Return whether a filter matched this package."""
+        return self in {
+            FilterMatchResult.MATCH,
+            FilterMatchResult.MATCH_IGNORE_UNAUTHORIZED,
+        }
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
 class PlanAdd[T: Deb822]:
     """A plan for adding a single item to a collection."""
 
     name: str
     contents: T
     component: str
+    ignore_unauthorized: bool = False
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True, slots=True)
 class PlanReplace[T: Deb822](PlanAdd[T]):
     """A plan for replacing a single item in a collection."""
 
     item: CollectionItem
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True, slots=True)
 class Plan[T: Deb822]:
     """A plan for updating items in a collection."""
 
@@ -356,6 +390,7 @@ class APTMirror(
         expected_size: int,
         expected_sha256: str,
         must_exist: bool = True,
+        ignore_unauthorized: bool = False,
     ) -> bool:
         """
         Fetch a URL from the archive given the trailing part of its path.
@@ -369,12 +404,15 @@ class APTMirror(
           fetched file.
         :param must_exist: if True (default), fail if fetching the URL
           returns HTTP 404; otherwise, raise an exception in such cases.
+        :param ignore_unauthorized: if True, return False if fetching the
+          URL returns HTTP 401 or 403; otherwise, raise an exception in such
+          cases.
         :raises requests.HTTPError: if fetching the URL failed.
         :raises InconsistentMirrorError: if the contents of the URL do not
           have the expected size and SHA256 digest.
         :return: True if the URL was successfully fetched; False if fetching
           the URL failed but the error was ignored due to
-          ``must_exist=False``.
+          ``must_exist=False`` or ``ignore_unauthorized=True``.
         """
         url = urlunparse(
             self.base_url_parsed._replace(
@@ -397,6 +435,14 @@ class APTMirror(
                 and not must_exist
             ):
                 logger.info("%s not found; skipping", url)
+                return False
+            elif (
+                isinstance(e.response, requests.Response)
+                and e.response.status_code
+                in {requests.codes.unauthorized, requests.codes.forbidden}
+                and ignore_unauthorized
+            ):
+                logger.info("%s not authorized; skipping", url)
                 return False
             logger.exception("Failed to download %s", url)
             raise
@@ -481,10 +527,46 @@ class APTMirror(
                     indexes[rel_path] = (index_path, index_file)
         return indexes
 
+    def match_filters(
+        self,
+        *,
+        source_name: str,
+        binary_name: str | None = None,
+        priority: str | None = None,
+        section: str | None = None,
+    ) -> FilterMatchResult:
+        """Check whether a package matches any of the configured filters."""
+        if self.data.filters is None:
+            return FilterMatchResult.MATCH
+
+        result = FilterMatchResult.NO_MATCH
+        for filt in self.data.filters:
+            if (
+                (
+                    filt.binary_name is None
+                    or (
+                        binary_name is not None
+                        and filt.binary_name.match(binary_name)
+                    )
+                )
+                and (filt.priority is None or filt.priority == priority)
+                and (filt.section is None or filt.section == section)
+                and (
+                    filt.source_name is None
+                    or filt.source_name.match(source_name)
+                )
+            ):
+                if filt.ignore_unauthorized:
+                    result = FilterMatchResult.MATCH_IGNORE_UNAUTHORIZED
+                    break
+                else:
+                    result = FilterMatchResult.MATCH
+        return result
+
     def plan_sources(self, temp_path: Path) -> Plan[Sources]:
         """Plan the update of all source packages in the collection."""
         # Source packages from the remote collection
-        indexes: dict[str, tuple[Sources, str]] = {}
+        indexes: dict[str, IndexedPackage[Sources]] = {}
         for index_path, index_file in self.get_fetched_index_files(
             temp_path, only_type="Sources"
         ).values():
@@ -493,9 +575,23 @@ class APTMirror(
                 if name in indexes:
                     raise InconsistentMirrorError(
                         f"{name} found in multiple components: "
-                        f"{indexes[name][1]} and {index_file.component}"
+                        f"{indexes[name].component} and {index_file.component}"
                     )
-                indexes.setdefault(name, (source, index_file.component))
+
+                match_result = self.match_filters(
+                    source_name=source["Package"],
+                    priority=source.get("Priority"),
+                    section=source.get("Section"),
+                )
+                if match_result.matched:
+                    indexes[name] = IndexedPackage[Sources](
+                        contents=source,
+                        component=index_file.component,
+                        ignore_unauthorized=(
+                            match_result
+                            == FilterMatchResult.MATCH_IGNORE_UNAUTHORIZED
+                        ),
+                    )
 
         # Source packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
@@ -520,10 +616,10 @@ class APTMirror(
 
         plan = Plan[Sources]()
 
-        for name, (source, component) in sorted(indexes.items()):
+        for name, indexed in sorted(indexes.items()):
             index_checksums = {
                 checksum["name"]: checksum["sha256"]
-                for checksum in source["Checksums-Sha256"]
+                for checksum in indexed.contents["Checksums-Sha256"]
             }
             if name in items:
                 item, item_checksums = items[name]
@@ -531,15 +627,19 @@ class APTMirror(
                     plan.replace.append(
                         PlanReplace[Sources](
                             name=name,
-                            contents=source,
-                            component=component,
+                            contents=indexed.contents,
+                            component=indexed.component,
                             item=item,
+                            ignore_unauthorized=indexed.ignore_unauthorized,
                         )
                     )
             else:
                 plan.add.append(
                     PlanAdd[Sources](
-                        name=name, contents=source, component=component
+                        name=name,
+                        contents=indexed.contents,
+                        component=indexed.component,
+                        ignore_unauthorized=indexed.ignore_unauthorized,
                     )
                 )
 
@@ -549,14 +649,7 @@ class APTMirror(
 
         return plan
 
-    def add_source(
-        self,
-        temp_path: Path,
-        *,
-        name: str,
-        source: Sources,
-        component: str,
-    ) -> None:
+    def add_source(self, temp_path: Path, plan: PlanAdd[Sources]) -> None:
         """Download a source package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None
@@ -569,7 +662,7 @@ class APTMirror(
                 self.parent_archive is not None
                 and (
                     source_from_archive := self.parent_archive.manager.lookup(
-                        f"source-version:{name}"
+                        f"source-version:{plan.name}"
                     )
                 )
                 is not None
@@ -584,17 +677,20 @@ class APTMirror(
                 # https://wiki.debian.org/DebianRepository/Format#A.22Sources.22_Indices
                 # says this is mandatory, but "apt-ftparchive sources" omits
                 # it if it's "./".
-                directory = PurePath(source.get("Directory", "."))
-                for checksum in source["Checksums-Sha256"]:
-                    self.fetch_archive_file(
+                directory = PurePath(plan.contents.get("Directory", "."))
+                for checksum in plan.contents["Checksums-Sha256"]:
+                    if not self.fetch_archive_file(
                         temp_download,
                         (directory / checksum["name"]).as_posix(),
                         expected_size=int(checksum["size"]),
                         expected_sha256=checksum["sha256"],
-                    )
+                        ignore_unauthorized=plan.ignore_unauthorized,
+                    ):
+                        # Unauthorized, but ignored by filters.
+                        return
                 source_package = SourcePackage.create(
-                    name=source["Package"],
-                    version=source["Version"],
+                    name=plan.contents["Package"],
+                    version=plan.contents["Version"],
                     files=list((temp_download / directory).iterdir()),
                 )
                 source_artifact = Artifact.objects.create_from_local_artifact(
@@ -608,8 +704,8 @@ class APTMirror(
                     source_artifact,
                     user=self.work_request.created_by,
                     variables={
-                        "component": component,
-                        "section": source["Section"],
+                        "component": plan.component,
+                        "section": plan.contents["Section"],
                     },
                 )
 
@@ -623,35 +719,120 @@ class APTMirror(
         """
         for add in plan.add:
             with transaction.atomic():
-                self.add_source(
-                    temp_path,
-                    name=add.name,
-                    source=add.contents,
-                    component=add.component,
-                )
+                self.add_source(temp_path, add)
 
         for replace in plan.replace:
             with transaction.atomic():
                 self.collection_manager.remove_item(replace.item)
-                self.add_source(
-                    temp_path,
-                    name=replace.name,
-                    source=replace.contents,
-                    component=replace.component,
-                )
+                self.add_source(temp_path, replace)
 
         with transaction.atomic():
             for remove in plan.remove:
                 self.collection_manager.remove_item(remove)
 
-    def add_binary(
-        self,
-        temp_path: Path,
-        *,
-        name: str,
-        binary: Packages,
-        component: str,
-    ) -> None:
+    def plan_binaries(self, temp_path: Path) -> Plan[Packages]:
+        """Plan the update of all binary packages in the collection."""
+        # Binary packages from the remote collection
+        indexes: dict[str, IndexedPackage[Packages]] = {}
+        for index_path, index_file in self.get_fetched_index_files(
+            temp_path, only_type="Packages"
+        ).values():
+            for binary in Packages.iter_paragraphs(
+                index_path, use_apt_pkg=True
+            ):
+                name = "{Package}_{Version}_{Architecture}".format(**binary)
+                if name in indexes:
+                    if indexes[name].component != index_file.component:
+                        raise InconsistentMirrorError(
+                            f"{name} found in multiple components: "
+                            f"{indexes[name].component} and "
+                            f"{index_file.component}"
+                        )
+                    elif indexes[name].contents != binary:
+                        raise InconsistentMirrorError(
+                            f"{name} mismatch.  Conflicting Packages "
+                            f"entries:\n\n"
+                            + indexes[name].contents.dump()
+                            + "\n\n"
+                            + binary.dump()
+                        )
+
+                match_result = self.match_filters(
+                    source_name=binary.get("Source", binary["Package"]).split()[
+                        0
+                    ],
+                    binary_name=binary["Package"],
+                    priority=binary.get("Priority"),
+                    section=binary.get("Section"),
+                )
+                if match_result.matched:
+                    indexes[name] = IndexedPackage[Packages](
+                        contents=binary,
+                        component=index_file.component,
+                        ignore_unauthorized=(
+                            match_result
+                            == FilterMatchResult.MATCH_IGNORE_UNAUTHORIZED
+                        ),
+                    )
+
+        # Binary packages from the local collection
+        items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
+        for item in (
+            self.collection.child_items.active()
+            .filter(
+                child_type=CollectionItem.Types.ARTIFACT,
+                category=ArtifactCategory.BINARY_PACKAGE,
+            )
+            .only("name", "data", "artifact")
+            .prefetch_related("artifact__fileinartifact_set__file")
+        ):
+            artifact = item.artifact
+            assert artifact is not None
+            items[item.name] = (
+                item,
+                {
+                    file_in_artifact.path: file_in_artifact.file.sha256.hex()
+                    for file_in_artifact in artifact.fileinartifact_set.all()
+                },
+            )
+
+        plan = Plan[Packages]()
+
+        for name, indexed in sorted(indexes.items()):
+            index_checksums = {
+                PurePath(indexed.contents["Filename"]).name: indexed.contents[
+                    "SHA256"
+                ]
+            }
+            if name in items:
+                item, item_checksums = items[name]
+                if index_checksums != item_checksums:
+                    plan.replace.append(
+                        PlanReplace[Packages](
+                            name=name,
+                            contents=indexed.contents,
+                            component=indexed.component,
+                            item=item,
+                            ignore_unauthorized=indexed.ignore_unauthorized,
+                        )
+                    )
+            else:
+                plan.add.append(
+                    PlanAdd[Packages](
+                        name=name,
+                        contents=indexed.contents,
+                        component=indexed.component,
+                        ignore_unauthorized=indexed.ignore_unauthorized,
+                    )
+                )
+
+        for name in sorted(items.keys() - indexes.keys()):
+            item, _ = items[name]
+            plan.remove.append(item)
+
+        return plan
+
+    def add_binary(self, temp_path: Path, plan: PlanAdd[Packages]) -> None:
         """Download a binary package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None
@@ -664,7 +845,7 @@ class APTMirror(
                 self.parent_archive is not None
                 and (
                     binary_from_archive := self.parent_archive.manager.lookup(
-                        f"binary-version:{name}"
+                        f"binary-version:{plan.name}"
                     )
                 )
                 is not None
@@ -676,14 +857,17 @@ class APTMirror(
             else:
                 # We don't have this package anywhere usable, so we need to
                 # download it again.
-                self.fetch_archive_file(
+                if not self.fetch_archive_file(
                     temp_download,
-                    binary["Filename"],
-                    expected_size=int(binary["Size"]),
-                    expected_sha256=binary["SHA256"],
-                )
+                    plan.contents["Filename"],
+                    expected_size=int(plan.contents["Size"]),
+                    expected_sha256=plan.contents["SHA256"],
+                    ignore_unauthorized=plan.ignore_unauthorized,
+                ):
+                    # Unauthorized, but ignored by filters.
+                    return
                 binary_package = BinaryPackage.create(
-                    file=temp_download / binary["Filename"]
+                    file=temp_download / plan.contents["Filename"]
                 )
                 binary_artifact = Artifact.objects.create_from_local_artifact(
                     binary_package,
@@ -716,89 +900,11 @@ class APTMirror(
                     binary_artifact,
                     user=self.work_request.created_by,
                     variables={
-                        "component": component,
-                        "section": binary["Section"],
-                        "priority": binary["Priority"],
+                        "component": plan.component,
+                        "section": plan.contents["Section"],
+                        "priority": plan.contents["Priority"],
                     },
                 )
-
-    def plan_binaries(self, temp_path: Path) -> Plan[Packages]:
-        """Plan the update of all binary packages in the collection."""
-        # Binary packages from the remote collection
-        indexes: dict[str, tuple[Packages, str]] = {}
-        for index_path, index_file in self.get_fetched_index_files(
-            temp_path, only_type="Packages"
-        ).values():
-            for binary in Packages.iter_paragraphs(
-                index_path, use_apt_pkg=True
-            ):
-                name = "{Package}_{Version}_{Architecture}".format(**binary)
-                if name in indexes:
-                    if indexes[name][1] != index_file.component:
-                        raise InconsistentMirrorError(
-                            f"{name} found in multiple components: "
-                            f"{indexes[name][1]} and {index_file.component}"
-                        )
-                    elif indexes[name][0] != binary:
-                        raise InconsistentMirrorError(
-                            f"{name} mismatch.  Conflicting Packages "
-                            f"entries:\n\n"
-                            + indexes[name][0].dump()
-                            + "\n\n"
-                            + binary.dump()
-                        )
-                indexes[name] = (binary, index_file.component)
-
-        # Binary packages from the local collection
-        items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
-        for item in (
-            self.collection.child_items.active()
-            .filter(
-                child_type=CollectionItem.Types.ARTIFACT,
-                category=ArtifactCategory.BINARY_PACKAGE,
-            )
-            .only("name", "data", "artifact")
-            .prefetch_related("artifact__fileinartifact_set__file")
-        ):
-            artifact = item.artifact
-            assert artifact is not None
-            items[item.name] = (
-                item,
-                {
-                    file_in_artifact.path: file_in_artifact.file.sha256.hex()
-                    for file_in_artifact in artifact.fileinartifact_set.all()
-                },
-            )
-
-        plan = Plan[Packages]()
-
-        for name, (binary, component) in sorted(indexes.items()):
-            index_checksums = {
-                PurePath(binary["Filename"]).name: binary["SHA256"]
-            }
-            if name in items:
-                item, item_checksums = items[name]
-                if index_checksums != item_checksums:
-                    plan.replace.append(
-                        PlanReplace[Packages](
-                            name=name,
-                            contents=binary,
-                            component=component,
-                            item=item,
-                        )
-                    )
-            else:
-                plan.add.append(
-                    PlanAdd[Packages](
-                        name=name, contents=binary, component=component
-                    )
-                )
-
-        for name in sorted(items.keys() - indexes.keys()):
-            item, _ = items[name]
-            plan.remove.append(item)
-
-        return plan
 
     def update_binaries(self, temp_path: Path, plan: Plan[Packages]) -> None:
         """
@@ -810,22 +916,12 @@ class APTMirror(
         """
         for add in plan.add:
             with transaction.atomic():
-                self.add_binary(
-                    temp_path,
-                    name=add.name,
-                    binary=add.contents,
-                    component=add.component,
-                )
+                self.add_binary(temp_path, add)
 
         for replace in plan.replace:
             with transaction.atomic():
                 self.collection_manager.remove_item(replace.item)
-                self.add_binary(
-                    temp_path,
-                    name=replace.name,
-                    binary=replace.contents,
-                    component=replace.component,
-                )
+                self.add_binary(temp_path, replace)
 
         with transaction.atomic():
             for remove in plan.remove:
