@@ -24,7 +24,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     TaskTypes,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -312,8 +312,7 @@ class BlhcWorkflowTests(
         self.assertFalse(
             self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
-                    result_type=CollectionItem.Types.ARTIFACT,
-                    artifact=build_log,
+                    result_type=LookupResultType.ARTIFACT, artifact=build_log
                 ),
                 "amd64",
             )
@@ -346,8 +345,7 @@ class BlhcWorkflowTests(
         self.assertFalse(
             self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
-                    result_type=CollectionItem.Types.ARTIFACT,
-                    artifact=build_log,
+                    result_type=LookupResultType.ARTIFACT, artifact=build_log
                 ),
                 "amd64",
             )
@@ -380,7 +378,7 @@ class BlhcWorkflowTests(
         with self.assertRaisesRegex(ValueError, r"^Unexpected result"):
             self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
-                    result_type=CollectionItem.Types.ARTIFACT,
+                    result_type=LookupResultType.ARTIFACT,
                     artifact=self.playground.create_artifact()[0],
                 ),
                 "amd64",
@@ -413,8 +411,7 @@ class BlhcWorkflowTests(
         self.assertTrue(
             self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
-                    result_type=CollectionItem.Types.ARTIFACT,
-                    artifact=build_log,
+                    result_type=LookupResultType.ARTIFACT, artifact=build_log
                 ),
                 "amd64",
             )
@@ -461,7 +458,7 @@ class BlhcWorkflowTests(
         self.assertTrue(
             self.get_workflow(wr)._has_current_reference_qa_result(
                 LookupResult(
-                    result_type=CollectionItem.Types.BARE,
+                    result_type=LookupResultType.BARE,
                     collection_item=build_log_promise,
                 ),
                 "amd64",

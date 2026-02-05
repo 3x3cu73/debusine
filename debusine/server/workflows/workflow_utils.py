@@ -32,13 +32,8 @@ from debusine.artifacts.models import (
     get_architectures,
     get_source_package_name,
 )
-from debusine.client.models import LookupChildType
-from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
-    CollectionItem,
-    TaskDatabase,
-)
+from debusine.client.models import LookupChildType, LookupResultType
+from debusine.db.models import Artifact, ArtifactRelation, TaskDatabase
 from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
@@ -99,12 +94,12 @@ def lookup_result_artifact_category(result: LookupResult) -> str:
     The result may be either an artifact or a promise.
     """
     if (
-        result.result_type == CollectionItem.Types.ARTIFACT
+        result.result_type == LookupResultType.ARTIFACT
         and result.artifact is not None
     ):
         return result.artifact.category
     elif (
-        result.result_type == CollectionItem.Types.BARE
+        result.result_type == LookupResultType.BARE
         and result.collection_item is not None
         and result.collection_item.category == BareDataCategory.PROMISE
     ):
@@ -394,7 +389,7 @@ def get_source_package_names(
     for result in results:
         # lookup_multiple expect_type: only artifacts or promises
         match result.result_type:
-            case CollectionItem.Types.ARTIFACT:
+            case LookupResultType.ARTIFACT:
                 assert result.artifact is not None
                 category = result.artifact.category
 
@@ -419,7 +414,7 @@ def get_source_package_names(
             case _:
                 # Makes coverage happy
                 # It's a promise.
-                assert result.result_type == CollectionItem.Types.BARE
+                assert result.result_type == LookupResultType.BARE
                 assert result.collection_item is not None
 
                 BaseTask.ensure_artifact_categories(
