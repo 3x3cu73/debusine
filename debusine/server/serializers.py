@@ -177,6 +177,12 @@ class WorkRequestSerializer(
     event_reactions = serializers.JSONField(
         source='event_reactions_json', required=False
     )
+    scheduler_tags_provided = serializers.ListField(
+        child=serializers.CharField(), read_only=True
+    )
+    scheduler_tags_required = serializers.ListField(
+        child=serializers.CharField(), read_only=True
+    )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """
@@ -262,6 +268,8 @@ class WorkRequestSerializer(
             'artifacts',
             'scope',
             'workspace',
+            'scheduler_tags_provided',
+            'scheduler_tags_required',
         ]
 
 
