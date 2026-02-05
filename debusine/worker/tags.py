@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 """Catalog of known worker tags and worker tag prefixes."""
 
+from debusine.utils.tag_utils import ProvenanceRestrictions
+
 #: Tags provided in dynamic worker metadata when a worker registers as active
 PROVENANCE_WORKER = "worker"
 #: Tags provided in static worker metadata by the Debusine admins
@@ -33,3 +35,12 @@ EXECUTOR_PREFIX = "worker:executor:"
 
 #: Prefix for worker task availability tags
 TASK_PREFIX = "worker:task:"
+
+#: Restrictions applied when adding provided tags
+restrictions_when_provided = ProvenanceRestrictions("worker-provided")
+# There are no restrictions required for the set of tags currently in use
+
+#: Restrictions applied when adding required tags
+# Use empty restrictions, since adding required tags is not a security
+# sensitive operation, but removing them is
+restrictions_when_required = ProvenanceRestrictions("worker-required")
