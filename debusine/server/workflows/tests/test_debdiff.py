@@ -388,7 +388,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             )
 
         debdiff_work_requests = work_request.children.all()
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         # Check work request to compare the source packages
@@ -584,7 +584,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             workflow_data_json__step="debdiff-binaries-all"
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         self.assertEqual(
@@ -626,7 +626,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             workflow_data_json__step="debdiff-binaries-amd64"
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         self.assertEqual(
@@ -750,7 +750,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             {f"debdiff-binaries-{arch}" for arch in expected_archs},
         )
 
-        bookworm = Collection.objects.get(name="bookworm")
+        bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
         for arch in expected_archs:
@@ -797,6 +797,72 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
         self.assertEqual(
             originals, [f"{debian_collection_lookup}/name:hello_1.0.0_all"]
+        )
+
+    @preserve_task_registry()
+    def test_populate_origin_architecture_from_any_to_all(self) -> None:
+        """Binary debdiff tasks created if binaries change from any to all."""
+        work_request = self.create_debdiff_workflow(
+            add_origin_binary_artifacts_archs=["amd64", "arm64"],
+            add_new_binary_artifacts_archs=["all"],
+        )
+
+        debdiff_work_requests = work_request.children.all()
+
+        binary_wrs = debdiff_work_requests.filter(
+            workflow_data_json__step__startswith="debdiff-binaries"
+        )
+
+        expected_archs = {"amd64", "arm64"}
+
+        steps = binary_wrs.values_list("workflow_data_json__step", flat=True)
+
+        # Correct archs
+        self.assertCountEqual(
+            steps,
+            {f"debdiff-binaries-{arch}" for arch in expected_archs},
+        )
+
+        bookworm = self.debian_collection
+        bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
+
+        # Correct task_data per architecture
+        amd64_work_request = debdiff_work_requests.get(
+            workflow_data_json__step="debdiff-binaries-amd64"
+        )
+
+        self.assertEqual(
+            amd64_work_request.task_data,
+            {
+                "environment": "debian/match:codename=bookworm",
+                "build_architecture": "amd64",
+                "extra_flags": [],
+                "input": {
+                    "binary_artifacts": [
+                        [f"{bookworm_lookup}/name:hello_1.0.0_amd64"],
+                        [self.new_binary_artifact_lookup("all")],
+                    ]
+                },
+            },
+        )
+
+        arm64_work_request = debdiff_work_requests.get(
+            workflow_data_json__step="debdiff-binaries-arm64"
+        )
+
+        self.assertEqual(
+            arm64_work_request.task_data,
+            {
+                "environment": "debian/match:codename=bookworm",
+                "build_architecture": "arm64",
+                "extra_flags": [],
+                "input": {
+                    "binary_artifacts": [
+                        [f"{bookworm_lookup}/name:hello_1.0.0_arm64"],
+                        [self.new_binary_artifact_lookup("all")],
+                    ]
+                },
+            },
         )
 
     @preserve_task_registry()

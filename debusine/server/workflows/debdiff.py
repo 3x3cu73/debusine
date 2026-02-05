@@ -219,14 +219,26 @@ class DebDiffWorkflow(
                 new_source_data.name, original_source_version
             )
         )
+        archs_old: set[Architecture] = set()
+        for archs_lookup in original_binaries_arch_lookup.values():
+            archs_old.update(archs_lookup.keys())
+
+        concrete_archs_old = archs_old - {Architecture("all")}
+
         new_binaries_arch_lookup = self._get_new_packages_by_name_arch()
 
-        archs = self._get_architectures(new_binaries_arch_lookup)
-        concrete_archs = {a for a in archs if a != Architecture("all")}
+        archs_new = self._get_architectures(new_binaries_arch_lookup)
+        concrete_archs_new = archs_new - {Architecture("all")}
 
-        if concrete_archs:
-            archs_to_compare = concrete_archs
+        if concrete_archs_new:
+            # New binaries provide concrete archs: compare per concrete arch
+            archs_to_compare = concrete_archs_new
+        elif concrete_archs_old and Architecture("all") not in archs_old:
+            # Transition any → all: new provides only "all" (because no
+            # concrete_archs_new), old provides only concretes
+            archs_to_compare = concrete_archs_old
         else:
+            # At least one side provides "all" (and no concrete archs on new)
             archs_to_compare = {Architecture("all")}
 
         for arch in sorted(archs_to_compare):
@@ -276,9 +288,10 @@ class DebDiffWorkflow(
         if original_relevants and new_relevants:
             build_arch = (
                 self.data.arch_all_build_architecture
-                if architecture == "all"
+                if architecture == Architecture("all")
                 else architecture
             )
+
             self._populate_binary_artifact_debdiff(
                 originals=LookupMultiple.model_validate(
                     sorted(original_relevants)
