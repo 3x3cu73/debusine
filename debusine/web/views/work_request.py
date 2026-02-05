@@ -451,6 +451,12 @@ class WorkRequestDetailView(
         ) is not None:
             ctx["show_task_data_configured"] = True
             ctx["task_data_configured"] = format_yaml(configured_task_data)
+            ctx["scheduler_tags"] = format_yaml(
+                {
+                    "provided": sorted(self.object.scheduler_tags_provided),
+                    "required": sorted(self.object.scheduler_tags_required),
+                }
+            )
         else:
             ctx["show_task_data_configured"] = False
 
