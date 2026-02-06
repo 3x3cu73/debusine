@@ -784,34 +784,6 @@ class BaseTaskTests(TestCase):
                 expected=CollectionCategory.SUITE,
             )
 
-    def test_instantiate_with_new_data(self) -> None:
-        task = self.task2.instantiate_with_new_data({"foo": "baz"})
-        self.assertEqual(self.task2.data.foo, "bar")
-        self.assertEqual(task.data.foo, "baz")
-
-        self.assertIsNone(task.work_request_id)
-        self.assertIsNone(task.workspace_name)
-        self.assertIsNone(task.worker_native_architecture)
-
-    def test_instantiate_with_new_data_copy_attrs(self) -> None:
-        """instantiate_with_new_data copies extra attributes."""
-        self.task2.work_request_id = 42
-        self.task2.workspace_name = "test_workspace"
-        self.task2.worker_native_architecture = "arm64"
-
-        task = self.task2.instantiate_with_new_data({"foo": "bar"})
-
-        self.assertEqual(task.work_request_id, 42)
-        self.assertEqual(task.workspace_name, "test_workspace")
-        self.assertEqual(task.worker_native_architecture, "arm64")
-
-    def test_instantiate_with_new_data_ignores_old_data(self) -> None:
-        """instantiate_with_new_data ignores existing task data."""
-        self.task2.data.bar = 1
-        task = self.task2.instantiate_with_new_data({"foo": "bar"})
-        self.assertEqual(task.data.foo, "bar")
-        self.assertIsNone(task.data.bar)
-
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase()
 

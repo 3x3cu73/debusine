@@ -44,7 +44,6 @@ from typing import (
     ClassVar,
     IO,
     Literal,
-    Self,
     TYPE_CHECKING,
     TextIO,
     Union,
@@ -280,18 +279,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     def post_init(self) -> None:
         """Specific post-init code."""
         pass
-
-    def instantiate_with_new_data(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> Self:
-        """Create a new task like this one, with different data."""
-        new_task = self.__class__(task_data, dynamic_task_data)
-        new_task.work_request_id = self.work_request_id
-        new_task.workspace_name = self.workspace_name
-        new_task.worker_native_architecture = self.worker_native_architecture
-        return new_task
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
