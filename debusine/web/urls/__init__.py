@@ -21,7 +21,7 @@ service_urlpatterns: list[URLPattern | URLResolver] = [
 # Scoped URLs
 urlpatterns = [
     path("-/", include(service_urlpatterns)),
-    # TODO Preserved for compatibility redirects only
+    # TODO: Preserved for compatibility redirects only
     path(
         "accounts/oidc_callback/<name>/",
         RedirectView.as_view(
