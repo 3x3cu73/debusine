@@ -64,7 +64,7 @@ class PiupartsWorkflow(
 
     @override
     def post_init(self) -> None:
-        """Initialize."""
+        super().post_init()
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 

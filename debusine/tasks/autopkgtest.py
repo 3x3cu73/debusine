@@ -64,13 +64,8 @@ class Autopkgtest(
     SUMMARY_FILE = "artifact-dir/summary"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         self._source_package_name: str | None = None
         self._source_package_version: str | None = None

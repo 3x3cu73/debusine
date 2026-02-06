@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
 from tempfile import mkdtemp
-from typing import Any, override
+from typing import override
 
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
@@ -68,13 +68,8 @@ class DebDiff(
     CAPTURE_OUTPUT_FILENAME = "debdiff.txt"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         # list of directories that fetch_input() downloaded the artifacts
         self._original_dirs: list[Path] = []

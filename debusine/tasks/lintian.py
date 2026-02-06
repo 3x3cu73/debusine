@@ -63,13 +63,8 @@ class Lintian(
     CAPTURE_OUTPUT_FILENAME = "lintian.txt"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         # In the lintian cmd: the target that is tested (local file, .dsc
         # or .changes)

@@ -10,7 +10,7 @@
 """Unpack source package and run dpkg-genchanges on it."""
 
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 import debusine.utils
 from debusine.artifacts import Upload
@@ -44,13 +44,8 @@ class MakeSourcePackageUpload(
     TASK_VERSION = 1
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize (constructor)."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
         self._dsc_path: Path
         self._changes_path: Path
         self._shell_script: Path

@@ -93,23 +93,6 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
     work_request: WorkRequest
     workspace: Workspace
 
-    @override
-    def __init__(
-        self,
-        *,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize Workflow."""
-        super().__init__(
-            task_data=task_data, dynamic_task_data=dynamic_task_data
-        )
-        self.post_init()
-
-    def post_init(self) -> None:
-        """Specific post-init code."""
-        pass
-
     @classmethod
     def from_name(cls, name: str) -> type['Workflow[Any, Any]']:
         """Instantiate a workflow by name."""

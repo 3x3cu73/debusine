@@ -66,13 +66,9 @@ class Sbuild(
     TASK_VERSION = 1
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize the sbuild task."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
+
         self.chroots: list[str] | None = None
         self.builder = "sbuild"
 

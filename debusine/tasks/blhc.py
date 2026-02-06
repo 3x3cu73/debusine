@@ -10,7 +10,7 @@
 """Task to use blhc in debusine."""
 
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 from debian.debian_support import Version
 
@@ -42,13 +42,8 @@ class Blhc(
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         # list of build logs to be checked
         self._blhc_target: Path | None = None

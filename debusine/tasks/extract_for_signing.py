@@ -54,13 +54,8 @@ class ExtractForSigning(
     TASK_VERSION = 1
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize the task."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         # Set by fetch_input.
         self._template_deb_name: str | None = None

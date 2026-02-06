@@ -58,7 +58,7 @@ class PackageUploadWorkflow(
 
     @override
     def post_init(self) -> None:
-        """Initialize."""
+        super().post_init()
         self._artifacts_pending_upload: list[tuple[LookupSingle, bool]] = []
 
     @cached_property

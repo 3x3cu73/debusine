@@ -11,7 +11,7 @@
 
 import shutil
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 from debusine.artifacts import RepositoryIndex
 from debusine.artifacts.models import (
@@ -39,14 +39,8 @@ class SignRepositoryIndex(
     TASK_VERSION = 1
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
-
+    def post_init(self) -> None:
+        super().post_init()
         self._file_path: str | None = None
         self._keys: list[Key] = []
         self._permission_check: AssetPermissionCheckResponse | None = None

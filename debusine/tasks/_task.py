@@ -270,10 +270,16 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
+        self.post_init()
+
     def set_work_request(self, work_request: "WorkRequest") -> None:
         """Set this task's work_request_id and workspace_name."""
         self.work_request_id = work_request.id
         self.workspace_name = work_request.workspace.name
+
+    def post_init(self) -> None:
+        """Specific post-init code."""
+        pass
 
     def instantiate_with_new_data(
         self,
@@ -728,13 +734,8 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     TASK_TYPE = TaskTypes.WORKER
 
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize the task."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         self.debusine: Debusine | None = None
 
@@ -1604,9 +1605,8 @@ class ExtraRepositoryMixin[
     # GPG keys (for apt < 2.3.10):
     extra_repository_keys: list[Path]
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Initialize class variables."""
-        super().__init__(*args, **kwargs)
+    def post_init(self) -> None:
+        super().post_init()
         self.extra_repository_sources = []
         self.extra_repository_lists = []
         self.extra_repository_keys = []

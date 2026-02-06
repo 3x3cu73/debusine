@@ -23,7 +23,7 @@ from collections.abc import Collection
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, override
+from typing import override
 
 from debian.debian_support import Version
 
@@ -65,13 +65,9 @@ class Piuparts(
     CAPTURE_OUTPUT_FILENAME = "piuparts.txt"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize (constructor)."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
+
         # *.deb paths and versions. Set by self.configure_for_execution()
         self._deb_files: list[Path] = []
         self._deb_versions: dict[str, str] | None = None
