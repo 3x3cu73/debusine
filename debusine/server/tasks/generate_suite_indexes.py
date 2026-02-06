@@ -295,13 +295,9 @@ class GenerateSuiteIndexes(
 
     TASK_VERSION = 1
 
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize the task."""
-        super().__init__(task_data, dynamic_task_data)
+    @override
+    def post_init(self) -> None:
+        super().post_init()
         self.index_info: dict[PurePath, IndexInfo] = {}
         self.indexes: dict[PurePath, Artifact] = {}
 

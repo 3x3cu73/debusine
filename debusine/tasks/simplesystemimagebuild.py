@@ -29,15 +29,6 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
     _VAR_LIB_DPKG = "var_lib_dpkg"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize SimpleSystemImageBuild."""
-        super().__init__(task_data, dynamic_task_data)
-
-    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""

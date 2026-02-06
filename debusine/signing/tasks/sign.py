@@ -39,14 +39,8 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
     TASK_VERSION = 1
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
-
+    def post_init(self) -> None:
+        super().post_init()
         self._files: dict[int, FilesResponseType] | None = None
         self._key: Key | None = None
         self._permission_checks: dict[int, AssetPermissionCheckResponse] = {}

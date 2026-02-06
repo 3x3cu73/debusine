@@ -15,7 +15,7 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, cast, override
+from typing import cast, override
 from urllib.parse import urljoin
 
 import requests
@@ -44,13 +44,9 @@ class SystemBootstrap[SBD: SystemBootstrapData](
     _OS_RELEASE_FILE = "os-release"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize SystemBootstrap."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
+
         # keyrings that will be uploaded into the chroot
         self._upload_keyrings: list[Path] = []
 
