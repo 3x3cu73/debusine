@@ -507,7 +507,7 @@ class WorkRequestListView(
             task_data__build_architecture__isnull=True
         )
 
-        # TODO when WorkRequests have tags: have a build_architecture
+        # TODO: When WorkRequests have tags: have a build_architecture
         # tag and filter in the database. This will allow:
         # -simplify logic filtering (instead of using
         # task_data__build_architecture and for the ones without this

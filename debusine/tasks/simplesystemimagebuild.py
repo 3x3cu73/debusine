@@ -281,8 +281,8 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
                 # the devices in /dev are always created
                 "with_dev": True,
                 "with_init": True,
-                # TODO / XXX: is "mirror" meant to be the first repository?
-                # or "mirrors" and list all of them?
+                # TODO: Is "mirror" meant to be the first repository?
+                # Or "mirrors" and list all of them?
                 # Or we could duplicate all the bootstrap_repositories...
                 "mirror": main_bootstrap_repository.mirror,
                 "image_format": self.data.disk_image.format,
