@@ -1,0 +1,1 @@
+Simplify ``Workflow.ensure_child_*``, avoiding creation of duplicate work requests in some situations.

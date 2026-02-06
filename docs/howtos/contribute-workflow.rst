@@ -97,7 +97,11 @@ which child work requests it needs to create, and calls
 :py:meth:`self.work_request_ensure_child_workflow <debusine.server.workflows.base.Workflow.work_request_ensure_child_workflow>`
 :py:meth:`self.work_request_ensure_child_signing <debusine.server.workflows.base.Workflow.work_request_ensure_child_signing>`
 :py:meth:`self.work_request_ensure_child_wait <debusine.server.workflows.base.Workflow.work_request_ensure_child_wait>`
-) to create them.  It may also call :py:meth:`self.provides_artifact
+) to create them.  Make sure that each child work request of a given
+workflow has a unique ``workflow_data.step``, as this is used to check
+whether the work request has already been created.
+
+The ``populate`` method may also call :py:meth:`self.provides_artifact
 <debusine.server.workflows.base.Workflow.provides_artifact>` and/or
 :py:meth:`self.requires_artifact
 <debusine.server.workflows.base.Workflow.requires_artifact>` to indicate

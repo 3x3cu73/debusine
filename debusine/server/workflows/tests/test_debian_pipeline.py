@@ -1108,7 +1108,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             normal_autopkgtest.children.get(
                 task_type=TaskTypes.INTERNAL,
                 task_name="workflow",
-                workflow_data_json__step="regression-analysis",
+                workflow_data_json__step="regression-analysis-amd64",
             )
         )
         extra_autopkgtest = extra_qa.children.get(
