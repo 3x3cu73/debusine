@@ -146,7 +146,8 @@ class CopyCollectionItemsTests(TestCase):
                 **lookup,
             }
         )
-        task = CopyCollectionItems(
+        copy_collection_items = self.playground.create_server_task(
+            task_name="copycollectionitems",
             task_data=CopyCollectionItemsData(
                 copies=[
                     CopyCollectionItemsCopies(
@@ -154,8 +155,9 @@ class CopyCollectionItemsTests(TestCase):
                         target_collection=self.target_build_logs.id,
                     )
                 ]
-            ).model_dump(mode="json", exclude_unset=True)
+            ),
         )
+        task = copy_collection_items.get_task()
         self.addCleanup(cleanup_task, task)
         results = lookup_multiple(
             source_items,
@@ -163,6 +165,7 @@ class CopyCollectionItemsTests(TestCase):
             user=self.user,
             expect_type=LookupChildType.ANY,
         )
+        assert isinstance(task, CopyCollectionItems)
         return task, results
 
     def test_copy_item_bare(self) -> None:
@@ -775,8 +778,9 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_get_label(self) -> None:
         """Test get_label."""
-        task = CopyCollectionItems(
-            {
+        copy_collection_items = self.playground.create_server_task(
+            task_name="copycollectionitems",
+            task_data={
                 "copies": [
                     {
                         "source_items": {"collection": 1},
@@ -787,8 +791,9 @@ class CopyCollectionItemsTests(TestCase):
                         "target_collection": "trixie@debian:suite",
                     },
                 ]
-            }
+            },
         )
+        task = copy_collection_items.get_task()
 
         self.assertEqual(
             task.get_label(),

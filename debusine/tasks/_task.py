@@ -44,6 +44,7 @@ from typing import (
     ClassVar,
     IO,
     Literal,
+    Optional,
     TYPE_CHECKING,
     TextIO,
     Union,
@@ -231,6 +232,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         self,
         task_data: dict[str, Any],
         dynamic_task_data: dict[str, Any] | None = None,
+        work_request: Optional["WorkRequest"] = None,
     ) -> None:
         """Initialize the task."""
         #: A :py:class:`logging.Logger` instance that can be used in child
@@ -268,6 +270,14 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         self._debug_log_files_directory: (
             None | (tempfile.TemporaryDirectory[str])
         ) = None
+
+        # If we're being run from form validation, the work request might
+        # not have an ID.  This is a bit strange, so we only allow it for
+        # worker tasks where it's known to be needed.
+        if work_request is not None and (
+            self.TASK_TYPE != TaskTypes.WORKER or work_request.id is not None
+        ):
+            self.set_work_request(work_request)
 
         self.post_init()
 

@@ -79,7 +79,6 @@ class UpdateEnvironmentsWorkflow(
         These are represented as a set of :py:class:`ExistingChild` objects
         for each matching child work request.
         """
-        assert self.work_request is not None
         existing = set()
         for child in self.work_request.children.filter(
             task_type=TaskTypes.WORKER,
@@ -161,7 +160,6 @@ class UpdateEnvironmentsWorkflow(
         architecture: str,
     ) -> None:
         """Create a child work request."""
-        assert self.work_request is not None
         task_data = copy.deepcopy(template)
         task_data.setdefault("bootstrap_options", {})["architecture"] = (
             architecture
@@ -212,7 +210,6 @@ class UpdateEnvironmentsWorkflow(
     @override
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""
-        assert self.work_request is not None
         existing_mmdebstrap = self._find_children("mmdebstrap")
         existing_simplesystemimagebuild = self._find_children(
             "simplesystemimagebuild"

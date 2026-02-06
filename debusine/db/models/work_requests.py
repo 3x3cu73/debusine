@@ -2256,9 +2256,7 @@ class WorkRequest(models.Model):
                 | TaskTypes.WAIT
             ):
                 try:
-                    task_cls = BaseTask.class_from_name(
-                        self.task_type, self.task_name
-                    )
+                    BaseTask.class_from_name(self.task_type, self.task_name)
                 except (KeyError, ValueError) as e:
                     raise ValidationError(
                         {
@@ -2268,7 +2266,7 @@ class WorkRequest(models.Model):
                     ) from e
 
                 try:
-                    task_cls(task_data=self.task_data)
+                    self.get_task()
                 except TaskConfigError as e:
                     raise ValidationError(
                         {
@@ -2339,9 +2337,10 @@ class WorkRequest(models.Model):
 
         # Instantiate the orchestrator
         orchestrator = workflow_cls(
-            task_data=self.task_data, dynamic_task_data=self.dynamic_task_data
+            task_data=self.task_data,
+            dynamic_task_data=self.dynamic_task_data,
+            work_request=self,
         )
-        orchestrator.set_work_request(self)
 
         # Thorough input validation
         orchestrator.validate_input()
@@ -2372,16 +2371,16 @@ class WorkRequest(models.Model):
                 task = task_cls(
                     task_data=self.used_task_data,
                     dynamic_task_data=self.dynamic_task_data,
+                    work_request=self,
                 )
-                task.set_work_request(self)
 
             case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
                 task = workflow_cls(
                     task_data=self.used_task_data,
                     dynamic_task_data=self.dynamic_task_data,
+                    work_request=self,
                 )
-                task.set_work_request(self)
 
             case (TaskTypes.INTERNAL, "workflow"):
                 if (workflow := self.parent) is None:

@@ -23,13 +23,14 @@ from debusine.db.models import Artifact, File
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerThread
+from debusine.server.tasks.tests.helpers import ServerTaskHelperMixin
 from debusine.server.tasks.tests.sftp_server import FakeSFTPServerThread
 from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TaskHelperMixin
+from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
-class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
+class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
     """Tests for :py:class:`PackageUpload`."""
 
     SAMPLE_TASK_DATA = {

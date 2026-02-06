@@ -173,8 +173,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         build_architecture = self._get_build_architecture(architecture)
 
         # set in BaseServerTask.__init__() along with work_request
-        assert self.workspace is not None
-        assert self.work_request is not None
         try:
             env_id = get_environment(
                 TaskDatabase(self.work_request),
@@ -221,7 +219,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
     @override
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
-        assert self.work_request is not None
         children = self.work_request.children.all()
         existing_arches: set[str] = set()
         for child in children:
@@ -248,7 +245,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
     def _populate_single(self, architecture: str, *, environment: str) -> None:
         """Create a single sbuild WorkRequest."""
-        assert self.work_request is not None
         build_architecture = self._get_build_architecture(architecture)
         input_ = self.data.input.model_copy()
 

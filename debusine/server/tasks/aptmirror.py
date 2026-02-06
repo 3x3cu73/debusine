@@ -651,9 +651,6 @@ class APTMirror(
 
     def add_source(self, temp_path: Path, plan: PlanAdd[Sources]) -> None:
         """Download a source package and add it to the collection."""
-        assert self.work_request is not None
-        assert self.workspace is not None
-
         with ExitStack() as stack:
             (temp_download := temp_path / "download").mkdir(parents=True)
             stack.callback(shutil.rmtree, temp_download)
@@ -834,9 +831,6 @@ class APTMirror(
 
     def add_binary(self, temp_path: Path, plan: PlanAdd[Packages]) -> None:
         """Download a binary package and add it to the collection."""
-        assert self.work_request is not None
-        assert self.workspace is not None
-
         with ExitStack() as stack:
             (temp_download := temp_path / "download").mkdir(parents=True)
             stack.callback(shutil.rmtree, temp_download)
@@ -1044,8 +1038,6 @@ class APTMirror(
 
     def add_index(self, *, name: str, paragraph: Deb822) -> None:
         """Add an index to the collection."""
-        assert self.work_request is not None
-        assert self.workspace is not None
         index = RepositoryIndex.create(
             file=Path(paragraph["Filename"]), path=name
         )

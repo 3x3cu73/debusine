@@ -395,8 +395,6 @@ class ReverseDependenciesAutopkgtestWorkflow(
         self, source: _SourcePackage, binaries: Iterable[_BinaryPackage]
     ) -> None:
         """Create an autopkgtest sub-workflow for a single source package."""
-        assert self.work_request is not None
-
         context_lookup = LookupMultiple.model_validate(
             _lookup_multiple_to_list(self.data.binary_artifacts)
             + _lookup_multiple_to_list(self.data.context_artifacts)

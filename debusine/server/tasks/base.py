@@ -47,9 +47,8 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     # automatically run within a single transaction.
     TASK_MANAGES_TRANSACTIONS = False
 
-    # Set by the Celery worker via :py:meth:`set_work_request`.
-    work_request: WorkRequest | None = None
-    workspace: Workspace | None = None
+    work_request: WorkRequest
+    workspace: Workspace
 
     def set_work_request(self, work_request: WorkRequest) -> None:
         """Set this task's work request and workspace information."""
@@ -63,9 +62,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     @override
     def execute(self) -> WorkRequest.Results:
         """Execute task, setting up a suitable context."""
-        assert self.work_request is not None
-        assert self.workspace is not None
-
         context.reset()
         context.set_scope(self.workspace.scope)
         context.set_user(self.work_request.created_by)
@@ -93,7 +89,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             files=Path(self._debug_log_files_directory.name).glob("*")
         )
 
-        assert self.workspace is not None
         artifact = Artifact.objects.create_from_local_artifact(
             work_request_debug_logs,
             self.workspace,
@@ -112,8 +107,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
         """Enforce a permission predicate."""
-        assert self.work_request is not None
-
         if predicate(self.work_request.created_by):
             return
 

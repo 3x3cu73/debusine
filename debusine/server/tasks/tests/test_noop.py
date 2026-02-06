@@ -9,11 +9,10 @@
 
 """Unit tests for the server-side no-operation task."""
 
-from unittest import TestCase
+from django.core.exceptions import ValidationError
 
 from debusine.artifacts.models import WorkRequestResults
-from debusine.server.tasks import ServerNoop
-from debusine.tasks import TaskConfigError
+from debusine.test.django import TestCase
 
 
 class ServerNoopTests(TestCase):
@@ -21,17 +20,25 @@ class ServerNoopTests(TestCase):
 
     def test_execute_result_true(self) -> None:
         """If result=SUCCESS, the task returns SUCCESS."""
-        noop = ServerNoop({"result": WorkRequestResults.SUCCESS})
+        noop = self.playground.create_server_task(
+            task_name="servernoop",
+            task_data={"result": WorkRequestResults.SUCCESS},
+        ).get_task()
         self.assertEqual(noop._execute(), WorkRequestResults.SUCCESS)
 
     def test_execute_result_false(self) -> None:
         """If result=FAILURE, the task returns FAILURE."""
-        noop = ServerNoop({"result": WorkRequestResults.FAILURE})
+        noop = self.playground.create_server_task(
+            task_name="servernoop",
+            task_data={"result": WorkRequestResults.FAILURE},
+        ).get_task()
         self.assertEqual(noop._execute(), WorkRequestResults.FAILURE)
 
     def test_execute_exception(self) -> None:
         """If exception=True, the task raises an exception."""
-        noop = ServerNoop({"exception": True})
+        noop = self.playground.create_server_task(
+            task_name="servernoop", task_data={"exception": True}
+        ).get_task()
         self.assertRaisesRegex(
             RuntimeError, "Client requested an exception", noop._execute
         )
@@ -39,10 +46,15 @@ class ServerNoopTests(TestCase):
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
         error_msg = "Extra inputs are not permitted"
-        with self.assertRaisesRegex(TaskConfigError, error_msg):
-            ServerNoop({"input": {}})
+        with self.assertRaisesRegex(ValidationError, error_msg):
+            self.playground.create_server_task(
+                task_name="servernoop", task_data={"input": {}}
+            )
 
     def test_label(self) -> None:
         """Test get_label."""
-        task = ServerNoop({"result": WorkRequestResults.SUCCESS})
+        task = self.playground.create_server_task(
+            task_name="servernoop",
+            task_data={"result": WorkRequestResults.SUCCESS},
+        ).get_task()
         self.assertEqual(task.get_label(), "noop")

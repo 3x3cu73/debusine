@@ -217,9 +217,6 @@ class CopyCollectionItems(
     @override
     def _execute(self) -> WorkRequest.Results:
         """Execute the task."""
-        assert self.work_request is not None
-        assert self.workspace is not None
-
         target_collection_lookups = {
             copies.target_collection for copies in self.data.copies
         }

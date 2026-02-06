@@ -72,9 +72,6 @@ class AutopkgtestWorkflow(
     @cached_property
     def architectures(self) -> set[str]:
         """Concrete architectures to run tests on."""
-        assert self.work_request is not None
-        assert self.workspace is not None
-
         try:
             architectures = workflow_utils.get_lookup_architectures(
                 self, self.data.binary_artifacts
@@ -139,8 +136,6 @@ class AutopkgtestWorkflow(
 
     def _populate_single(self, architecture: str) -> None:
         """Create an autopkgtest work request for a single architecture."""
-        assert self.work_request is not None
-
         if (
             self.data.update_qa_results
             and self._has_current_reference_qa_result(architecture)
@@ -270,8 +265,6 @@ class AutopkgtestWorkflow(
     @override
     def populate(self) -> None:
         """Create autopkgtest work requests for all architectures."""
-        assert self.work_request is not None
-
         children = self.work_request.children.filter(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )

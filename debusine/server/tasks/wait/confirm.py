@@ -49,8 +49,6 @@ class Confirm(
         """
         from debusine.db.models import WorkRequest
 
-        assert self.work_request is not None
-
         output_data = OutputData(
             confirmation=Confirmation(confirmed=confirm, comment=comment)
         )

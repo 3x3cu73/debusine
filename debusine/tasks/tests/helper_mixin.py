@@ -214,8 +214,17 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         # the type argument used to specialize this generic class.
         [cls.task_class] = extract_generic_type_arguments(cls, TaskHelperMixin)
 
+    def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
+        """
+        Create a task with the given task data.
+
+        This should not be used directly by tests, but may be overridden by
+        variants of this mixin.
+        """
+        return self.task_class(task_data)
+
     def configure_task(
-        self: TaskTestProtocol[TaskClass],
+        self,
         task_data: dict[str, Any] | None = None,
         override: dict[str, Any] | None = None,
         remove: list[str] | None = None,
@@ -233,7 +242,9 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         :param remove: list of keys to remove.
         """
         if task_data is None:  # pragma: no cover
-            task_data = self.SAMPLE_TASK_DATA.copy()
+            task_data = cast(
+                TaskTestProtocol[TaskClass], self
+            ).SAMPLE_TASK_DATA.copy()
         if override:
             for key, value in override.items():
                 task_data[key] = value
@@ -241,7 +252,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
             for key in remove:
                 task_data.pop(key, None)
 
-        self.task = self.task_class(task_data)
+        self.task = self._create_task(task_data)
 
     def set_dynamic_data(self) -> None:
         """
