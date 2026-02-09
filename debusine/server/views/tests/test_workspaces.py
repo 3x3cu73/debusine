@@ -54,7 +54,6 @@ class WorkspaceInheritanceViewTests(TestCase):
                 headers = {"token": self.scenario.user_token.key}
             case False:
                 headers = {}
-                pass
             case _ as unreachable:
                 assert_never(unreachable)
 
@@ -87,7 +86,6 @@ class WorkspaceInheritanceViewTests(TestCase):
                 headers = {"token": self.scenario.user_token.key}
             case False:
                 headers = {}
-                pass
             case _ as unreachable:
                 assert_never(unreachable)
 

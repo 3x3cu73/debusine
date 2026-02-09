@@ -20,5 +20,3 @@ class SignonAuthBackend(ModelBackend):
     There is no specific functionality, and it is currently used to mark users
     authenticated via external signon providers.
     """
-
-    pass

@@ -96,7 +96,6 @@ class RoleBase(str):
 
     def _setup(self) -> None:
         """Set up the role after the enum is fully built."""
-        pass
 
     @classmethod
     def from_iterable(cls, roles: Iterable[str]) -> frozenset[Self]:

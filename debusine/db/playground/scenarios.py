@@ -101,7 +101,6 @@ class Scenario:
 
     def set_current(self) -> None:
         """Set the current user and workspace from the scenario."""
-        pass
 
 
 class DefaultScopeUser(Scenario):

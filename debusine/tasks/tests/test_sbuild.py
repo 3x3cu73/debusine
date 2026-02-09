@@ -946,7 +946,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
           returned.
         """
         temporary_directories = []
-        for _ in range(0, directories):
+        for _ in range(directories):
             temporary_directories.append(self.create_temporary_directory())
 
         class MockedPathContextManager:
@@ -963,7 +963,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 exc_tb: types.TracebackType | None,
             ) -> None:
                 exc_type, exc_val, exc_tb  # fake usage for vulture
-                pass
 
         patcher = mock.patch.object(
             self.task, "_temporary_directory", autospec=True

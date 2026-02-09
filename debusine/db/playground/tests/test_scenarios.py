@@ -170,8 +170,6 @@ class DefaultContextTestBase[DC: scenarios.DefaultContext](
 class DefaultContextTest(DefaultContextTestBase[scenarios.DefaultContext]):
     """Test DefaultContext scenario."""
 
-    pass
-
 
 class DefaultContextAPITest(
     DefaultContextTestBase[scenarios.DefaultContextAPI]

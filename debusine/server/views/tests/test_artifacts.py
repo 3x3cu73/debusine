@@ -1171,11 +1171,10 @@ class UploadFileViewTests(TestCase):
             data = data[range_start : range_end + 1]
             file_size = len(data)
             parameters.update(
-                **{
-                    "HTTP_CONTENT_LENGTH": range_end + 1 - range_start,
-                    "HTTP_CONTENT_RANGE": f"bytes {range_start}-{range_end}"
-                    f"/{file_size}",
-                }
+                HTTP_CONTENT_LENGTH=range_end + 1 - range_start,
+                HTTP_CONTENT_RANGE=(
+                    f"bytes {range_start}-{range_end}/{file_size}"
+                ),
             )
 
         if token is not None:
