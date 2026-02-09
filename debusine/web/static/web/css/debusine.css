@@ -74,31 +74,31 @@ footer button {
     color: var(--bs-link-color);
 }
 
-pre.file-contents {
+pre.formatted-content {
     --file-lineno-width: 4em;
 }
 
-.file-contents-lineno a {
+.formatted-content-lineno a {
     display: block;
     width: 100%;
     text-decoration: none;
     color: inherit;
     min-width: var(--file-lineno-width);
 }
-.file-contents-lineno a:hover {
+.formatted-content-lineno a:hover {
     background-color: #ffc;
     color: #000;
 }
 
-pre.file-contents {
+pre.formatted-content {
     margin-bottom: 0;
 }
 
-.file-contents pre {
+.formatted-content pre {
     margin-bottom: 0;
 }
 
-pre.file-contents a {
+pre.formatted-content a {
     display: inline-block;
     width: var(--file-lineno-width);
     text-align: right;
@@ -111,12 +111,12 @@ pre.file-contents a {
     vertical-align: top;
 }
 
-pre.file-contents a:hover {
+pre.formatted-content a:hover {
     background-color: #ffc;
     color: #000;
 }
 
-pre.file-contents i {
+pre.formatted-content i {
     padding-left: 0.5em;
     display: inline-block;
     font-style: normal;
@@ -128,19 +128,19 @@ pre.file-contents i {
     overflow-wrap: anywhere;
 }
 
-pre.file-contents a:target, pre.file-contents a:target + i, summary.align-items-start:target {
+pre.formatted-content a:target, pre.formatted-content a:target + i, summary.align-items-start:target {
     background-color: #777;
 }
 
-pre.file-contents a:focus-visible, summary.align-items-start:target {
+pre.formatted-content a:focus-visible, summary.align-items-start:target {
     outline: none;
 }
 
 /* Makes the calculation of width:calc(100% - var(--file-lineno-width))
  * not need to account for paddings/margins (box-sizing: border-box).
  */
-div.file-contents > a,
-div.file-contents > div {
+div.formatted-content > a,
+div.formatted-content > div {
     box-sizing: border-box;
 }
 

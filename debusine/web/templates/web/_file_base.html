@@ -1,5 +1,5 @@
 {% load debusine %}
-<div {% if file_contents_div_id %}id="{{ file_contents_div_id }}"{% endif %}
+<div {% if formatted_content_div_id %}id="{{ formatted_content_div_id }}"{% endif %}
      class="card">
     <div class="card-header d-flex">
         <div class="me-auto">{{ file_in_artifact.path }}</div>
@@ -16,7 +16,7 @@
     </div>
     {% if file_in_artifact.complete %}
         <div class="card-body text-white bg-dark rounded-bottom ps-0 pt-1 pb-0">
-            {% block file_contents %}{% endblock %}
+            {% block formatted_content %}{% endblock %}
         </div>
     {% endif %}
 </div>

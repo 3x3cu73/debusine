@@ -512,7 +512,7 @@ class FormatYamlTests(TestCase):
         tree = self.assertHTMLValid(format_yaml(42))
 
         div = self.assertHasElement(tree, "body/div")
-        self.assertEqual(div.get("class"), "file-contents")
+        self.assertEqual(div.get("class"), "formatted-content")
         formatted = div.xpath("string(pre)")
         self.assertEqual(formatted, "42\n...\n")
 
