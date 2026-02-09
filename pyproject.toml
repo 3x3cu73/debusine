@@ -191,7 +191,13 @@ modules = [
     "integration-tests-task-simplesystemimagebuild",
     "integration-tests-workflow-debian-pipeline",
 ]
-exclude_gitignore = true
+# `exclude_gitignore = true` would be better, but it currently mishandles
+# .gitignore files in parent directories outside the repository:
+# https://github.com/python/mypy/pull/20775
+exclude = [
+    '^debusine/project/settings/local\.py$',
+    '^debusine/signing/settings/local\.py$',
+]
 plugins = [
     "mypy_django_plugin.main",
     "mypy_drf_plugin.main",
