@@ -9,6 +9,9 @@
 
 """Tests for view_utils."""
 
+import json
+
+import yaml
 from django.template.defaultfilters import filesizeformat
 
 from debusine.db.models import FileInArtifact, FileStore
@@ -89,3 +92,46 @@ class ReadFileTests(TestCase):
             error.exception.to_html(),
             'File "/usr/bin/test" has not completed uploading.',
         )
+
+
+class TestViewUtils(TestCase):
+    """Tests for view_utils functions."""
+
+    CONTENTS_XPATH = 'string(//div[@class="file-contents"]/pre)'
+
+    def test_format_yaml_round_trip(self) -> None:
+        for value in (
+            {"package": "hello", "version": "1.0.0"},
+            "hello",
+            4242,
+            42.42,
+            True,
+            False,
+            None,
+            [1, "a", 42.42],
+        ):
+            with self.subTest(value=value, type=type(value).__name__):
+                html = view_utils.format_yaml(value)
+
+                tree = self.assertHTMLValid(html)
+                output = tree.xpath(self.CONTENTS_XPATH)
+
+                self.assertEqual(yaml.safe_load(output), value)
+
+    def test_format_json(self) -> None:
+        value = {"package": "hello"}
+
+        html = view_utils.format_json(value)
+        tree = self.assertHTMLValid(html)
+
+        output = tree.xpath(self.CONTENTS_XPATH)
+        self.assertEqual(json.loads(output), value)
+
+    def test_syntax_highlight(self) -> None:
+        value = "some text"
+
+        html = view_utils.syntax_highlight("text", value)
+        tree = self.assertHTMLValid(html)
+
+        output = self.get_node_text_normalized(tree)
+        self.assertEqual(output, value)

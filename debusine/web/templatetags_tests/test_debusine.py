@@ -510,19 +510,21 @@ class FormatYamlTests(TestCase):
 
     def test_format(self) -> None:
         tree = self.assertHTMLValid(format_yaml(42))
+
         div = self.assertHasElement(tree, "body/div")
-        self.assertTextContentEqual(div, "42\n...")
         self.assertEqual(div.get("class"), "file-contents")
+        formatted = div.xpath("string(pre)")
+        self.assertEqual(formatted, "42\n...\n")
 
     def test_format_sorted(self) -> None:
         tree = self.assertHTMLValid(format_yaml({"b": 2, "a": 1}))
-        div = self.assertHasElement(tree, "body/div")
-        self.assertTextContentEqual(div, "a: 1 b: 2")
+        formatted = tree.xpath("string(body/div/pre)")
+        self.assertEqual(formatted, "a: 1\nb: 2\n")
 
     def test_format_unsorted(self) -> None:
         tree = self.assertHTMLValid(format_yaml({"b": 2, "a": 1}, "unsorted"))
-        div = self.assertHasElement(tree, "body/div")
-        self.assertTextContentEqual(div, "b: 2 a: 1")
+        formatted = tree.xpath("string(body/div/pre)")
+        self.assertEqual(formatted, "b: 2\na: 1\n")
 
 
 class IconTests(TestCase):

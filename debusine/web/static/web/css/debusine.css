@@ -94,6 +94,10 @@ pre.file-contents {
     margin-bottom: 0;
 }
 
+.file-contents pre {
+    margin-bottom: 0;
+}
+
 pre.file-contents a {
     display: inline-block;
     width: var(--file-lineno-width);

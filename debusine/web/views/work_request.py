@@ -13,7 +13,8 @@ import abc
 import datetime as dt
 import functools
 import itertools
-from typing import Any, cast, override
+from dataclasses import dataclass
+from typing import Any, TYPE_CHECKING, cast, override
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -29,7 +30,6 @@ from rest_framework import status
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
-from debusine.db.models.artifacts import ArtifactQuerySet
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -38,9 +38,14 @@ from debusine.db.models.work_requests import (
     WorkRequestQuerySet,
 )
 from debusine.server.tasks.wait import Confirm
+from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.models import OutputData
+from debusine.tasks.models import (
+    LookupMultiple,
+    LookupSingle,
+    OutputData,
+)
 from debusine.web.forms import (
     WorkRequestConfirmForm,
     WorkRequestForm,
@@ -59,9 +64,21 @@ from debusine.web.views.base import (
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.places import Place
-from debusine.web.views.table import TableMixin
+from debusine.web.views.table import Paginator, TableMixin
 from debusine.web.views.tables import ArtifactTable, WorkRequestTable
-from debusine.web.views.view_utils import format_json, format_yaml
+from debusine.web.views.view_utils import (
+    format_json,
+    format_yaml,
+    syntax_highlight,
+)
+
+if TYPE_CHECKING:
+    from debusine.db.models.artifacts import (
+        ArtifactQuerySet,
+        ArtifactWithComplete,
+    )
+
+    ArtifactWithComplete  # fake usage for vulture
 
 
 class Tab(Widget):
@@ -109,6 +126,15 @@ class WorkRequestObjectMixin(WorkspaceView):
             super().get_queryset(),  # type: ignore[misc]
         )
         return qs.in_current_workspace().can_display(context.user)
+
+
+@dataclass(frozen=True)
+class InputArtifactsRow:
+    """Represents a InputArtifact row for the template."""
+
+    input_label: str
+    lookup_display: LookupSingle | LookupMultiple
+    artifacts: list[Artifact]
 
 
 class WorkRequestDetailView(
@@ -231,6 +257,117 @@ class WorkRequestDetailView(
             self.plugin.add_tabs(tabs)
         return tabs
 
+    @staticmethod
+    def _get_workflow_input_artifacts(
+        task: Workflow[Any, Any],
+    ) -> tuple[list[InputArtifactsRow], list["ArtifactWithComplete"]]:
+        """
+        Build context data describing the input artifacts of a workflow.
+
+        Return tuple:
+        * list of InputArtifactsRows (containing information for rendering)
+        * list of all referenced Artifact objects
+        """
+        input_artifacts = task.get_input_artifacts()
+
+        # Artifact ids for each InputArtifact
+        input_artifacts_artifact_ids: list[list[int]] = []
+
+        all_artifact_ids: set[int] = set()
+
+        # Collect all the artifact_ids
+        for input_artifact in input_artifacts:
+            artifact_ids = input_artifact.resolved_ids()
+            input_artifacts_artifact_ids.append(artifact_ids)
+            all_artifact_ids.update(artifact_ids)
+
+        # Query all the artifacts
+        artifacts_qs = (
+            Artifact.objects.filter(pk__in=all_artifact_ids)
+            .order_by("pk")
+            .annotate_complete()
+        )
+
+        all_artifacts = list(artifacts_qs)
+        artifacts_by_id: dict[int, Artifact] = {a.id: a for a in all_artifacts}
+
+        input_artifact_rows: list[InputArtifactsRow] = []
+
+        for input_artifact, artifact_ids in zip(
+            input_artifacts, input_artifacts_artifact_ids, strict=True
+        ):
+            artifacts_for_row = [
+                artifacts_by_id[artifact_id]
+                for artifact_id in sorted(set(artifact_ids))
+                if artifact_id in artifacts_by_id
+            ]
+
+            match input_artifact.lookup:
+                case str() | int():
+                    lookup_display = syntax_highlight(
+                        "text", str(input_artifact.lookup)
+                    )
+                case _:
+                    lookup_display = format_yaml(input_artifact.lookup.export())
+
+            input_artifact_rows.append(
+                InputArtifactsRow(
+                    input_label=input_artifact.label,
+                    lookup_display=lookup_display,
+                    artifacts=artifacts_for_row,
+                )
+            )
+
+        return input_artifact_rows, all_artifacts
+
+    def _get_task_input_artifacts(
+        self, task: BaseTask[Any, Any] | None
+    ) -> tuple[Paginator[Artifact], list["ArtifactWithComplete"]]:
+        """
+        Build context data describing the input artifacts of a task.
+
+        Return a tuple containing:
+        * paginator over the task input artifacts (empty if the task is None).
+        * list of all referenced Artifact objects
+        """
+        input_artifacts: "ArtifactQuerySet[ArtifactWithComplete]" = (
+            Artifact.objects.none().annotate_complete()
+        )
+        all_artifacts: list["ArtifactWithComplete"] = []
+
+        if task is not None and (
+            input_artifact_ids := task.get_input_artifacts_ids()
+        ):
+            input_artifacts = (
+                Artifact.objects.filter(pk__in=input_artifact_ids)
+                .order_by("pk")
+                .annotate_complete()
+            )
+            all_artifacts.extend(input_artifacts)
+
+        input_artifacts_table = ArtifactTable(
+            self.request,
+            input_artifacts,
+            prefix="input_artifacts",
+            fragment="work_request",
+        )
+        input_artifacts_table_paginator = input_artifacts_table.get_paginator(
+            per_page=20
+        )
+
+        return input_artifacts_table_paginator, all_artifacts
+
+    @staticmethod
+    def _get_workflow_parents(work_request: WorkRequest) -> list[WorkRequest]:
+        workflow_parents = []
+
+        parent = work_request.parent
+        while parent is not None:
+            workflow_parents.append(parent)
+            parent = parent.parent
+
+        return list(reversed(workflow_parents))
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view's tab."""
         ctx = super().get_context_data(**kwargs)
@@ -256,6 +393,9 @@ class WorkRequestDetailView(
 
         try:
             task = self.object.get_task()
+
+            if self.object.is_workflow:
+                assert isinstance(task, Workflow)
         except (TaskConfigError, InternalTaskError):
             task = None
 
@@ -265,22 +405,14 @@ class WorkRequestDetailView(
             ctx["confirm_label"] = task.data.confirm_label
             ctx["deny_label"] = task.data.deny_label
 
-        input_artifacts: ArtifactQuerySet[Any] = Artifact.objects.none()
-        if task and (input_artifact_ids := task.get_input_artifacts_ids()):
-            input_artifacts = Artifact.objects.filter(
-                pk__in=input_artifact_ids
-            ).annotate_complete()
-
-        input_artifacts_table = ArtifactTable(
-            self.request,
-            input_artifacts,
-            prefix="input_artifacts",
-            fragment="work_request",
-        )
-        input_artifacts_table_paginator = input_artifacts_table.get_paginator(
-            per_page=20
-        )
-        ctx["input_artifacts_table"] = input_artifacts_table_paginator
+        if isinstance(task, Workflow):
+            ctx["input_artifacts_list"], input_artifacts = (
+                self._get_workflow_input_artifacts(task)
+            )
+        else:
+            ctx["input_artifacts_table"], input_artifacts = (
+                self._get_task_input_artifacts(task)
+            )
 
         built_artifacts_table = ArtifactTable(
             self.request,
@@ -297,7 +429,7 @@ class WorkRequestDetailView(
 
         # Generate UI shortcuts for artifacts
         for artifact in itertools.chain(
-            input_artifacts_table_paginator.page_obj.object_list,
+            input_artifacts,
             built_artifacts_table_paginator.page_obj.object_list,
         ):
             self.add_object_ui_shortcuts(
@@ -344,13 +476,7 @@ class WorkRequestDetailView(
             prefix="reverse_dependencies",
         ).get_paginator(per_page=10)
 
-        workflow_parents = []
-        parent = self.object.parent
-        while parent is not None:
-            workflow_parents.append(parent)
-            parent = parent.parent
-
-        ctx["workflow_parents"] = reversed(workflow_parents)
+        ctx["workflow_parents"] = self._get_workflow_parents(self.object)
 
         # Let the plugin override parts of the context, if needed
         if self.plugin:

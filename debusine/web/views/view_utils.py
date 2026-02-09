@@ -38,30 +38,25 @@ class UIDumper(yaml.SafeDumper):
         return super().represent_scalar(tag, value, style=style)
 
 
-def format_yaml(data: Any, sort_keys: bool = True) -> str:
+def syntax_highlight(lexer_name: str, data: str) -> SafeString:
+    """Return syntax-highlighted HTML for data using Pygments lexer."""
+    formatter = pygments.formatters.HtmlFormatter(
+        cssclass="file-contents", linenos=False
+    )
+    lexer = pygments.lexers.get_lexer_by_name(lexer_name)
+    return SafeString(pygments.highlight(data, lexer, formatter))
+
+
+def format_yaml(data: Any, sort_keys: bool = True) -> SafeString:
     """Format YAML data as syntax highlighted HTML."""
-    lexer = pygments.lexers.get_lexer_by_name("yaml")
-    formatter = pygments.formatters.HtmlFormatter(
-        cssclass="file-contents",
-        linenos=False,
-    )
-    formatted = pygments.highlight(
-        yaml.dump(data, Dumper=UIDumper, sort_keys=sort_keys), lexer, formatter
-    )
-    return SafeString(formatted)
+    dump = yaml.dump(data, Dumper=UIDumper, sort_keys=sort_keys)
+    return syntax_highlight("yaml", dump)
 
 
-def format_json(data: Any) -> str:
+def format_json(data: Any) -> SafeString:
     """Format JSON data as syntax highlighted HTML."""
-    lexer = pygments.lexers.get_lexer_by_name("json")
-    formatter = pygments.formatters.HtmlFormatter(
-        cssclass="file-contents",
-        linenos=False,
-    )
-    formatted = pygments.highlight(
-        json.dumps(data, cls=DjangoJSONEncoder, indent=2), lexer, formatter
-    )
-    return SafeString(formatted)
+    dump = json.dumps(data, cls=DjangoJSONEncoder, indent=2)
+    return syntax_highlight("json", dump)
 
 
 @dataclass(slots=True)
