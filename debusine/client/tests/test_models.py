@@ -164,7 +164,7 @@ class ArtifactCreateRequestTests(TestCase):
             }
         )
         self.data: dict[str, Any] = {}
-        self.expire_at = dt.datetime.now() + dt.timedelta(days=1)
+        self.expire_at = dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1)
 
         self.artifact = ArtifactCreateRequest(
             category=self.category,

@@ -338,6 +338,7 @@ select = [
     "COM818",   # flake8-commas: trailing-comma-on-bare-tuple
     "D",        # pydocstyle
     "DJ",       # flake8-django
+    "DTZ",      # flake8-datetimez
     "E",        # pycodestyle: Error
     "F",        # pyflakes
     "FURB",     # refurb

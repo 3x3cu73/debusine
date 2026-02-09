@@ -141,8 +141,11 @@ class WorkRequestModelCommandTests(BaseCliTests):
         command = self._command()
         for value, expected in (
             (None, None),
-            (dt.datetime(2026, 1, 1), "2026-01-01 00:00:00"),
-            (dt.datetime(2026, 1, 1, microsecond=42), "2026-01-01 00:00:00"),
+            (dt.datetime(2026, 1, 1, tzinfo=dt.UTC), "2026-01-01 00:00:00"),
+            (
+                dt.datetime(2026, 1, 1, microsecond=42, tzinfo=dt.UTC),
+                "2026-01-01 00:00:00",
+            ),
         ):
             with self.subTest(value=repr(value)):
                 self.assertEqual(command._format_timestamp(value), expected)
@@ -610,7 +613,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
 
     def test_show_work_request_success(self) -> None:
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
-        created_at = dt.datetime.now()
+        created_at = dt.datetime.now(tz=dt.UTC)
         work_request_id = 10
         artifact_ids = [1, 2]
 

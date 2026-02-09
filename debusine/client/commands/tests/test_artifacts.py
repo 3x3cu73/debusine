@@ -327,7 +327,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
     def test_create_artifact_expire_at(self) -> None:
         """Test create an artifact uploading files by absolute path."""
-        expire_at = dt.datetime.now() + dt.timedelta(days=1)
+        expire_at = dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1)
         self.assert_create_artifact_success(
             self.create_files_to_upload(), expire_at=expire_at
         )
@@ -867,7 +867,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def test_import_debian_artifact_expire_at(self) -> None:
         """Test import a .dsc from a local path, with expiry."""
-        expire_at = dt.datetime.now() + dt.timedelta(days=1)
+        expire_at = dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1)
         files = self.create_dsc()
         self.assert_import_dsc(files[0], files, expire_at=expire_at)
 
