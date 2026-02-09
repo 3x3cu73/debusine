@@ -815,7 +815,8 @@ class ImageCacheUsageLogEntryTests(TestCase):
         """Test ImageCacheUsageLogEntry rejects naive timestamp."""
         with self.assertRaisesRegex(ValueError, "timestamp is TZ-naive"):
             task_models.ImageCacheUsageLogEntry(
-                filename="foo", timestamp=dt.datetime.now()
+                filename="foo",
+                timestamp=dt.datetime.now(),  # noqa: DTZ005
             )
 
 

@@ -4110,8 +4110,12 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_duration(self) -> None:
         """duration() returns the correct duration."""
-        self.work_request.started_at = dt.datetime(2022, 3, 7, 10, 51)
-        self.work_request.completed_at = dt.datetime(2022, 3, 9, 12, 53)
+        self.work_request.started_at = dt.datetime(
+            2022, 3, 7, 10, 51, tzinfo=dt.UTC
+        )
+        self.work_request.completed_at = dt.datetime(
+            2022, 3, 9, 12, 53, tzinfo=dt.UTC
+        )
         duration = self.work_request.completed_at - self.work_request.started_at
 
         self.assertEqual(
@@ -4121,7 +4125,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_duration_is_none_completed_at_is_none(self) -> None:
         """duration() returns None because completed_at is None."""
-        self.work_request.started_at = dt.datetime(2022, 3, 7, 10, 51)
+        self.work_request.started_at = dt.datetime(
+            2022, 3, 7, 10, 51, tzinfo=dt.UTC
+        )
         self.work_request.completed_at = None
 
         self.assertIsNone(self.work_request.duration)
@@ -4129,7 +4135,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_duration_is_none_started_at_is_none(self) -> None:
         """duration() returns None because started_at is None."""
         self.work_request.started_at = None
-        self.work_request.completed_at = dt.datetime(2022, 3, 7, 10, 51)
+        self.work_request.completed_at = dt.datetime(
+            2022, 3, 7, 10, 51, tzinfo=dt.UTC
+        )
 
         self.assertIsNone(self.work_request.duration)
 

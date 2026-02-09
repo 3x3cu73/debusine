@@ -30,10 +30,12 @@ class Waiter:
         :param func: function that gets executed
         :return: True if it succeeded, False if it timed out
         """
-        start_at = dt.datetime.now()
+        start_at = dt.datetime.now(tz=dt.UTC)
 
         while func() != expected:
-            if dt.datetime.now() - start_at > dt.timedelta(seconds=timeout):
+            if dt.datetime.now(tz=dt.UTC) - start_at > dt.timedelta(
+                seconds=timeout
+            ):
                 return False
 
             tm.sleep(0.2)

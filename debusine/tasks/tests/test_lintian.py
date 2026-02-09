@@ -1513,7 +1513,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                     id=artifact_id,
                     workspace=workspace,
                     category="Test",
-                    created_at=dt.datetime.now(),
+                    created_at=dt.datetime.now(tz=dt.UTC),
                     data={},
                     download_tar_gz_url="https://example.com/not-used",
                     files=FilesResponseType({filename: file_model}),

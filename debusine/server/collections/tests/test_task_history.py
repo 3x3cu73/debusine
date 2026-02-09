@@ -65,7 +65,7 @@ class TaskHistoryManagerTests(TestCase):
         collection: Collection | None = None,
     ) -> CollectionItem:
         """Create and return a historical task run in a collection."""
-        created_at = dt.datetime(2020, 1, 1) + dt.timedelta(
+        created_at = dt.datetime(2020, 1, 1, tzinfo=dt.UTC) + dt.timedelta(
             seconds=work_request_id
         )
         return CollectionItem.objects.create_from_bare_data(

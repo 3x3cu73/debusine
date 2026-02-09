@@ -889,7 +889,7 @@ class BaseExternalTaskTests(TestCase):
             workspace=self.task.workspace_name,
             id=5,
             category=ArtifactCategory.TEST,
-            created_at=dt.datetime.now(),
+            created_at=dt.datetime.now(tz=dt.UTC),
             data={},
             download_tar_gz_url="https://example.com",
             files_to_upload=[],

@@ -423,7 +423,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 id=artifact_id,
                 workspace="System",
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                created_at=dt.datetime.now(),
+                created_at=dt.datetime.now(tz=dt.UTC),
                 data=data.model_dump(),
                 download_tar_gz_url=(
                     f"http://localhost/artifact/{artifact_id}?archive=tar.gz"
