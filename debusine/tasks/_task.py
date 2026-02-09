@@ -1078,11 +1078,10 @@ def get_environment(
     )
 
 
-# TODO: This should be an ABC.
 class BaseTaskWithExecutor[
     TDE: BaseTaskDataWithExecutor,
     DTDE: BaseDynamicTaskDataWithExecutor,
-](BaseExternalTask[TDE, DTDE]):
+](BaseExternalTask[TDE, DTDE], metaclass=ABCMeta):
     r"""
     Base for tasks with executor capabilities.
 
