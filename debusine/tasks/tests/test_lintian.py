@@ -1174,8 +1174,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             binary_pkg_file.name: (binary_pkg_name, "amd64"),
         }
 
-        extract_file_name_mocked.side_effect = (
-            lambda file: filename_to_package_name_arch.get(file.name)
+        extract_file_name_mocked.side_effect = lambda file: (
+            filename_to_package_name_arch.get(file.name)
         )
         self.addCleanup(extract_package_name_arch_patcher.stop)
 

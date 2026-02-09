@@ -245,7 +245,7 @@ class DebDiff(
         source_summary = self._summarize_source_artifacts(task_database)
         binary_summary = self._summarize_binary_artifacts(task_database)
 
-        relevant_summary = source_summary if source_summary else binary_summary
+        relevant_summary = source_summary or binary_summary
         assert relevant_summary is not None
 
         original_version = relevant_summary.original_version
