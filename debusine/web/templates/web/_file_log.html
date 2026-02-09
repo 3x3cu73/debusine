@@ -22,7 +22,8 @@
                      style="--file-lineno-width: {{ file_lineno_width }}em">{{ section.content }}</pre>
             </details>
         {% else %}
-            <pre class="file-contents">{{ section.content }} style="--file-lineno-width: {{ file_lineno_width }}em;"</pre>
+            <pre class="file-contents"
+                 style="--file-lineno-width: {{ file_lineno_width }}em">{{ section.content }}</pre>
         {% endif %}
     {% endfor %}
     <script>

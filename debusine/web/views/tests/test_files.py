@@ -903,7 +903,54 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
             )
         )
 
-        self.assertIn("first line", rendered)
+        log_contents = (
+            self.contents["log"].decode().replace("\r", "^M").split("\n")
+        )
+
+        tree = self.assertHTMLValid(rendered)
+
+        file_contents = self.assertHasElement(
+            tree, '//div[@id="file-contents"]'
+        )
+
+        card_body = self.assertHasElement(
+            file_contents, './/div[contains(@class, "card-body")]'
+        )
+
+        # Assert two untitled sections (lines that are not collapsible)
+        first_untitled_section = self.assertHasElement(
+            card_body, './pre[@class="file-contents"][1]'
+        )
+        self.assertEqual(len(first_untitled_section.xpath("./i")), 1)
+        self.assertEqual(
+            first_untitled_section.xpath("./i")[0].text, log_contents[0]
+        )
+
+        second_untitled_section = self.assertHasElement(
+            card_body, './pre[@class="file-contents"][2]'
+        )
+        self.assertEqual(len(second_untitled_section.xpath("./i")), 1)
+        self.assertEqual(
+            second_untitled_section.xpath("./i")[0].text, log_contents[3]
+        )
+
+        # Assert lines in the section "A title"
+        details = self.assertHasElement(card_body, "./details")
+        summary = self.assertHasElement(details, "./summary")
+        label = self.assertHasElement(
+            summary, './/span[@class="log-section-label"]'
+        )
+        self.assertTextContentEqual(label, "A title")
+
+        section_pre = self.assertHasElement(
+            details, './pre[@class="file-contents"]'
+        )
+
+        section_lines = section_pre.xpath("./i")
+        self.assertEqual(len(section_lines), 2)
+
+        self.assertEqual(section_lines[0].text, log_contents[1])
+        self.assertEqual(section_lines[1].text, log_contents[2])
 
     def test_incomplete(self) -> None:
         self.file.complete = False
