@@ -14,7 +14,7 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.test import TestCase
 
 
-class ArtifactPlaygroundTest(TestCase):
+class ArtifactPlaygroundTests(TestCase):
     """Test artifact playground behaviour."""
 
     def test_source_package_defaults(self) -> None:

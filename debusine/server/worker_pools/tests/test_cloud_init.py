@@ -30,7 +30,7 @@ from debusine.server.worker_pools.models import (
 from debusine.test.django import TestCase
 
 
-class CloudInitConfigTest(SimpleTestCase):
+class CloudInitConfigTests(SimpleTestCase):
     """Tests for CloudInitConfig."""
 
     def test_full_instantiation(self) -> None:
