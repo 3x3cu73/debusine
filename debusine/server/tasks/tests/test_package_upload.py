@@ -19,7 +19,7 @@ from debusine.artifacts.models import (
     DebianUpload,
     WorkRequestResults,
 )
-from debusine.db.models import Artifact, File
+from debusine.db.models import Artifact, File, Workspace
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerThread
@@ -107,7 +107,6 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
 
     def test_fetch_upload_wrong_category(self) -> None:
         """fetch_upload checks the category of the input.upload artifact."""
-        self.task.set_work_request(self.playground.create_worker_task())
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
@@ -131,7 +130,6 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
     def test_fetch_upload_gathers_upload_paths(self) -> None:
         """fetch_upload gathers information from the input.upload artifact."""
         debian_upload_artifact = self.create_source_upload()
-        self.task.set_work_request(self.playground.create_worker_task())
         self.task.dynamic_data = PackageUploadDynamicData(
             input_upload_id=debian_upload_artifact.id
         )
@@ -156,8 +154,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
 
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns FAILURE if fetch_upload returned no paths."""
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
@@ -180,8 +180,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -211,8 +213,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}"}
         )
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -248,8 +252,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
                 "delayed_days": 3,
             }
         )
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -276,7 +282,6 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
 
     def test_execute_ftp_retries_timeouts(self) -> None:
         """execute() retries FTP upload timeouts."""
-        self.task.set_work_request(self.playground.create_worker_task())
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])
@@ -326,8 +331,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"sftp://user@{host}:{port}{queue_directory}"}
         )
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -370,8 +377,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
                 "delayed_days": 3,
             }
         )
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -400,7 +409,6 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": "sftp://upload.example.org/queue/"}
         )
-        self.task.set_work_request(self.playground.create_worker_task())
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])
@@ -444,8 +452,10 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
-        self.task.set_work_request(
-            self.playground.create_worker_task(assign_contributor_role=True)
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.task.work_request.created_by],
         )
         assert self.task.workspace is not None
         debian_upload_artifact = self.create_source_upload()
