@@ -46,6 +46,7 @@ class DebianPipelineViewWorkRequestPlugin(WorkRequestPlugin):
         qa_task = QAWorkflow(
             task_data=qa_workflow.used_task_data,
             dynamic_task_data=qa_workflow.dynamic_task_data,
+            work_request=self.work_request,
         )
 
         tab = QATab(qa_workflow, qa_task)

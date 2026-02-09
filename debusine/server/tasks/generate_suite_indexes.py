@@ -368,9 +368,6 @@ class GenerateSuiteIndexes(
         content_type: str | None = None,
         newer_item: CollectionItem | None,
     ) -> Artifact:
-        assert self.work_request is not None
-        assert self.workspace is not None
-
         artifact = Artifact.objects.create_from_local_artifact(
             RepositoryIndex.create(
                 file=path,
@@ -893,8 +890,6 @@ class GenerateSuiteIndexes(
 
     def supersede_older_items(self) -> None:
         """Remove old items superseded by this task."""
-        assert self.work_request is not None
-
         previous_generation = (
             self._find_indexes()
             .filter(

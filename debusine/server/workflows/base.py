@@ -90,9 +90,6 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
 
     TASK_TYPE = TaskTypes.WORKFLOW
 
-    work_request: WorkRequest
-    workspace: Workspace
-
     @classmethod
     def from_name(cls, name: str) -> type['Workflow[Any, Any]']:
         """Instantiate a workflow by name."""

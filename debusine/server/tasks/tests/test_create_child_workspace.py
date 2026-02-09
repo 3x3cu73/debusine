@@ -59,8 +59,8 @@ class CreateChildWorkspaceTests(TestCase):
             task_name="create_child_workspace",
             task_data=data,
         )
-        task = CreateChildWorkspace(work_request.task_data)
-        task.set_work_request(work_request)
+        task = work_request.get_task()
+        assert isinstance(task, CreateChildWorkspace)
         return task
 
     def test_get_label(self) -> None:

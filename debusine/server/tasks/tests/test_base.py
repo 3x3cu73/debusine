@@ -22,7 +22,10 @@ from debusine.server.tasks.base import ServerTaskPermissionDenied
 from debusine.server.tasks.tests.helpers import SampleBaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.test.django import TestCase
-from debusine.worker.system_information import native_architecture
+from debusine.worker.system_information import (
+    native_architecture,
+    system_metadata,
+)
 
 
 class SampleBaseServerTask1(
@@ -66,9 +69,17 @@ class BaseServerTaskTests(TestCase):
     def setUpTestData(cls) -> None:
         """Create the shared attributes."""
         super().setUpTestData()
-        cls.task = SampleBaseServerTask1({})
-        cls.task2 = SampleBaseServerTask2({"foo": "bar"})
-        cls.worker_metadata = {"system:worker_type": WorkerType.CELERY}
+        task = cls.playground.create_server_task(
+            "samplebaseservertask1", {}
+        ).get_task()
+        assert isinstance(task, SampleBaseServerTask1)
+        cls.task = task
+        task2 = cls.playground.create_server_task(
+            "samplebaseservertask2", {"foo": "bar"}
+        ).get_task()
+        assert isinstance(task2, SampleBaseServerTask2)
+        cls.task2 = task2
+        cls.worker_metadata = system_metadata(WorkerType.CELERY)
 
     def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""

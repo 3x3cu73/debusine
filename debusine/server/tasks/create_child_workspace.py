@@ -48,7 +48,6 @@ class CreateChildWorkspace(
     @override
     def _execute(self) -> WorkRequestResults:
         """Execute the task."""
-        assert self.work_request is not None
         child_workspace_name = self.get_child_workspace_name()
         base_workspace = self.work_request.workspace
 

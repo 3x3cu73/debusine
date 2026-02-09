@@ -51,7 +51,7 @@ from debusine.server.tasks.aptmirror import (
     PlanAdd,
     PlanReplace,
 )
-from debusine.server.tasks.models import APTMirrorFilter
+from debusine.server.tasks.models import APTMirrorData, APTMirrorFilter
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
 from debusine.test.test_utils import data_generator
@@ -94,9 +94,11 @@ class APTMirrorTests(TestCase):
             task_data["signing_key"] = signing_key
         if filters is not None:
             task_data["filters"] = filters
-        task = APTMirror(task_data)
-        # Configured by the Celery worker
-        task.workspace = self.playground.get_default_workspace()
+        apt_mirror = self.playground.create_server_task(
+            task_name="aptmirror", task_data=APTMirrorData(**task_data)
+        )
+        task = apt_mirror.get_task()
+        assert isinstance(task, APTMirror)
         return task
 
     def create_source_package_artifact(
