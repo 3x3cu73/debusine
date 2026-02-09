@@ -104,7 +104,6 @@ class ImageCache:
 
         This only needs to be done once, after the image is first downloaded.
         """
-        pass
 
     def image_in_cache(self, artifact: ArtifactResponse) -> bool:
         """Return whether or not artifact is available in the local cache."""

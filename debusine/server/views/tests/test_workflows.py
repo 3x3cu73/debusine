@@ -147,7 +147,6 @@ class WorkflowTemplateViewSetTests(TestCase):
                 return {"token": self.scenario.user_token.key}
             case False:
                 return {}
-                pass
             case _ as unreachable:
                 assert_never(unreachable)
 

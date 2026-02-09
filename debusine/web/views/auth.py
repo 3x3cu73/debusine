@@ -61,8 +61,6 @@ from debusine.web.views.tables import (
 class AuthenticationBootstrapForm(BootstrapMixin, AuthenticationForm):
     """Django's AuthenticationForm using BootstrapMixin from Debusine."""
 
-    pass
-
 
 class LoginView(BaseUIView, auth_views.LoginView):
     """Class for the login view."""

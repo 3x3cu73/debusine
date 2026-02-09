@@ -534,7 +534,6 @@ class InputDataCommand(Command, abc.ABC):
                 # Empty stdin defaults to {}
                 if not data or data.isspace():
                     return {}
-                pass  # Extra statement to attempt to fix coverage reporting
             case _:
                 try:
                     with open(file) as fd:

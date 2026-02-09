@@ -12,5 +12,3 @@
 
 class InstanceLaunchException(Exception):
     """Raised when we fail to launch an instance."""
-
-    pass

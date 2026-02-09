@@ -183,7 +183,6 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 headers = {"token": self.scenario.user_token.key}
             case False:
                 headers = {}
-                pass
             case _ as unreachable:
                 assert_never(unreachable)
 
@@ -217,7 +216,6 @@ class TaskConfigurationCollectionViewTests(TestCase):
                 headers = {"token": self.scenario.user_token.key}
             case False:
                 headers = {}
-                pass
             case _ as unreachable:
                 assert_never(unreachable)
 
@@ -718,7 +716,6 @@ class CollectionViewSetTests(TestCase):
                 return {"token": self.scenario.user_token.key}
             case False:
                 return {}
-                pass
             case _ as unreachable:
                 assert_never(unreachable)
 

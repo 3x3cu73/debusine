@@ -459,11 +459,7 @@ class Sign(DebusineCommand, group="work-request"):
                 path = tmp / name
                 assert path.resolve().is_relative_to(tmp)
                 assert "/" not in name
-                if (
-                    name.endswith(".changes")
-                    or name.endswith(".dsc")
-                    or name.endswith(".buildinfo")
-                ):
+                if name.endswith((".changes", ".dsc", ".buildinfo")):
                     if local_file:
                         self._fetch_local_file(
                             local_file.parent / name, path, file_response

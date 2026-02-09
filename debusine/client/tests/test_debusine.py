@@ -2012,7 +2012,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         expected_in_file = ""
         expected_log_executing_calls = []
 
-        for number in range(0, on_completed_work_requests):
+        for number in range(on_completed_work_requests):
             expected_in_file += (
                 f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_ID + number} "
                 f"{server.DebusineAioHTTPTestCase.WORK_REQUEST_RESULT}\n"

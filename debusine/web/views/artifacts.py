@@ -147,7 +147,7 @@ class ArtifactDetailView(ArtifactView, DetailViewBase[Artifact]):
             # Add specific specialized plugin information
             ctx.update(
                 **plugin_view(self.artifact).get_context_data(),
-                **{"specialized_view": True},
+                specialized_view=True,
             )
 
         for file_in_artifact in self.file_list:

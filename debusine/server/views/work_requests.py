@@ -560,9 +560,7 @@ class WorkRequestExternalDebsignView(
                 detail="Signed upload does not change the .changes file"
             )
         if not all(
-            path.endswith(".changes")
-            or path.endswith(".dsc")
-            or path.endswith(".buildinfo")
+            path.endswith((".changes", ".dsc", ".buildinfo"))
             for path in changed_paths
         ):
             raise ValidationError(

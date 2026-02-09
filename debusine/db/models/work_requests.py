@@ -2306,9 +2306,6 @@ class WorkRequest(models.Model):
                             " invalid task name for internal task"
                         }
                     )
-                # Without this pass, python coverage is currently unable to
-                # detect that code does flow through here
-                pass
             case _:
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
@@ -2318,9 +2315,6 @@ class WorkRequest(models.Model):
             case TaskTypes.WAIT:
                 if self.workflow_data.needs_input is None:
                     raise ValidationError("WAIT tasks must specify needs_input")
-                # Without this pass, python coverage is currently unable to
-                # detect that code does flow through here
-                pass
 
     def _validate_workflow(self) -> None:
         """Perform validation of workflow data."""

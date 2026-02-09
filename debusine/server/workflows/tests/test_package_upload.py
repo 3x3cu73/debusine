@@ -168,7 +168,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         wr = self.playground.create_workflow(
             template,
-            task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
+            task_data={"target": "sftp://upload.example.org/queue", **data},
         )
         self.assertTrue(orchestrate_workflow(wr))
 
@@ -855,7 +855,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 promise_work_request_id=signing.id,
                 promise_workflow_id=parent.id,
                 promise_category=ArtifactCategory.SOURCE_PACKAGE,
-                **{"source_package_name": "hello"},
+                **{"source_package_name": "hello"},  # noqa: PIE804
             ),
         )
 

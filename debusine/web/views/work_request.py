@@ -589,7 +589,6 @@ class WorkRequestPlugin(abc.ABC):
 
     def add_tabs(self, tabs: list[Tab]) -> None:
         """Add extra tabs to the tab list."""
-        pass
 
     def get_description_data(self) -> dict[str, Any]:
         """Return data for the description or {} if dynamic_data is None."""

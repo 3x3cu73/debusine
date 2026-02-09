@@ -288,7 +288,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
     def post_init(self) -> None:
         """Specific post-init code."""
-        pass
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -1514,7 +1513,6 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                 self.logger.debug(
                     "Task PID %s not finished after SIGTERM", p.pid
                 )
-                pass
 
             # debusine sends a SIGKILL if:
             # - SIGTERM was sent to cmd AND cmd was running 5 seconds later:
