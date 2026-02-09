@@ -155,7 +155,7 @@ class BaseExtraRepository(BaseTaskDataModel, ABC):
         cls, value: list[str] | None
     ) -> list[str] | None:
         """Rewrite an empty components list to None."""
-        return value if value else None
+        return value or None
 
 
 class ExtraDebusineRepository(BaseExtraRepository):

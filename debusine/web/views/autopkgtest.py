@@ -11,7 +11,7 @@
 
 import itertools
 import re
-from enum import Enum
+from enum import StrEnum
 from typing import Any, Optional, assert_never, override
 
 import pydantic
@@ -247,7 +247,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
 class AutopkgtestLogParser:
     """Parse Autopkgtest logs."""
 
-    class Result(str, Enum):
+    class Result(StrEnum):
         PASS = "PASS"
         FAIL = "FAIL"
         SKIP = "SKIP"

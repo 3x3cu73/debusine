@@ -252,7 +252,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                 else self.new_source_artifact.id
             ),
             "binary_artifacts": binary_artifacts,
-            "original": original if original else str(self.debian_collection),
+            "original": original or str(self.debian_collection),
             "vendor": "debian",
             "codename": "bookworm",
         }
