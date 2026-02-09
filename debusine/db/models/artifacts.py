@@ -43,7 +43,10 @@ if TYPE_CHECKING:
     from debusine.db.models.work_requests import WorkRequest
     from debusine.web.views.ui.artifacts import ArtifactUI, FileInArtifactUI
 
+    ArtifactWithComplete = WithAnnotations["Artifact", "CompleteDict"]
+
     WithAnnotations  # fake usage for vulture
+
 else:
     TypedModelMeta = object
 
@@ -127,7 +130,7 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
 
     def annotate_complete(
         self,
-    ) -> "ArtifactQuerySet[WithAnnotations[Artifact, CompleteDict]]":
+    ) -> "ArtifactQuerySet[ArtifactWithComplete]":
         """Annotate artifacts with whether all their files are complete."""
         return self.annotate(
             complete=~Exists(
