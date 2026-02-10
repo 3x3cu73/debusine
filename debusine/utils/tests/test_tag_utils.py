@@ -9,10 +9,14 @@
 
 """Unit tests for scheduler tags backend functions."""
 
+import ast
 import re
 from unittest import TestCase
 
 from debusine.utils.tag_utils import (
+    DerivationRuleParser,
+    DerivationRuleToken,
+    DerivationRuleTokenType,
     DerivationRules,
     ProvenanceRestrictions,
 )
@@ -93,68 +97,229 @@ class ProvenanceRestrictionsTests(TestCase):
                 self.assertEqual(r.filter_set(provenance, tags), expected)
 
 
+class DerivationRuleParserTests(TestCase):
+    """Tests for :py:class:`DerivationRuleParser`."""
+
+    def test_token(self) -> None:
+        parser = DerivationRuleParser("foo and bar")
+        self.assertEqual(
+            parser.token(0),
+            DerivationRuleToken(DerivationRuleTokenType.TAG, "foo"),
+        )
+        self.assertEqual(
+            parser.token(1),
+            DerivationRuleToken(DerivationRuleTokenType.AND, None),
+        )
+        self.assertEqual(
+            parser.token(2),
+            DerivationRuleToken(DerivationRuleTokenType.TAG, "bar"),
+        )
+        self.assertEqual(
+            parser.token(3),
+            DerivationRuleToken(DerivationRuleTokenType.END, None),
+        )
+        self.assertEqual(
+            parser.token(15),
+            DerivationRuleToken(DerivationRuleTokenType.END, None),
+        )
+
+    def test_error(self) -> None:
+        parser = DerivationRuleParser("foo and bar")
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape("syntax error: found 'tag', expected 'eof'"),
+        ):
+            parser.error(0, DerivationRuleTokenType.END)
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape("syntax error: found 'and', expected one of 'and', 'or'"),
+        ):
+            parser.error(
+                1, DerivationRuleTokenType.AND, DerivationRuleTokenType.OR
+            )
+
+    def test_expect(self) -> None:
+        parser = DerivationRuleParser("foo and bar")
+        parser.expect(0, DerivationRuleTokenType.TAG)
+        with self.assertRaisesRegex(
+            ValueError,
+            re.escape("syntax error: found 'tag', expected 'and'"),
+        ):
+            parser.expect(0, DerivationRuleTokenType.AND)
+
+    def test_tokens(self) -> None:
+        def toks(*args: str | tuple[str, str]) -> list[DerivationRuleToken]:
+            res: list[DerivationRuleToken] = []
+            for arg in args:
+                if isinstance(arg, str):
+                    res.append(
+                        DerivationRuleToken(DerivationRuleTokenType(arg), None)
+                    )
+                else:
+                    res.append(
+                        DerivationRuleToken(
+                            DerivationRuleTokenType(arg[0]), arg[1]
+                        )
+                    )
+            return res
+
+        for value, tokens in (
+            ("", toks()),
+            ("   ", toks()),
+            ("and", toks("and")),
+            ("or", toks("or")),
+            ("foo", toks(("tag", "foo"))),
+            (
+                "_foo foo_ fo-o f_oo fo2 1f00",
+                toks(
+                    ("tag", "_foo"),
+                    ("tag", "foo_"),
+                    ("tag", "fo-o"),
+                    ("tag", "f_oo"),
+                    ("tag", "fo2"),
+                    ("tag", "1f00"),
+                ),
+            ),
+            (
+                "()and tag)tag:foo   ",
+                toks("(", ")", "and", ("tag", "tag"), ")", ("tag", "tag:foo")),
+            ),
+        ):
+            with self.subTest(value=value):
+                parser = DerivationRuleParser(value)
+                self.assertEqual(parser.tokens, tokens)
+
+    def test_tokens_invalid_string(self) -> None:
+        for value, pos in (
+            ("/", 1),
+            (" /", 2),
+            ("tag@tag", 4),
+            ("[tag]", 1),
+            ("tåg", 2),
+        ):
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(
+                    ValueError, f"Invalid character at position {pos}"
+                ),
+            ):
+                DerivationRuleParser(value)
+
+    def test_as_expr(self) -> None:
+        for value, parsed in (
+            ("tag", "'tag' in tags"),
+            ("not tag", "not 'tag' in tags"),
+            ("(tag)", "'tag' in tags"),
+            ("   (  tag  )   ", "'tag' in tags"),
+            ("tag1 and tag2", "'tag1' in tags and 'tag2' in tags"),
+            (
+                "tag1 and tag2 and tag3",
+                "('tag1' in tags and 'tag2' in tags) and 'tag3' in tags",
+            ),
+            ("tag1 or tag2", "'tag1' in tags or 'tag2' in tags"),
+            (
+                "tag1 or tag2 or tag3",
+                "'tag1' in tags or ('tag2' in tags or 'tag3' in tags)",
+            ),
+            (
+                "tag1 and tag2 or tag3",
+                "'tag1' in tags and 'tag2' in tags or 'tag3' in tags",
+            ),
+            (
+                "tag and (tag1 or tag2)",
+                "'tag' in tags and ('tag1' in tags or 'tag2' in tags)",
+            ),
+            (
+                "(tag1 and not tag2) or tag3",
+                "'tag1' in tags and (not 'tag2' in tags) or 'tag3' in tags",
+            ),
+            (
+                "tag1 or tag2 and tag3",
+                "'tag1' in tags or ('tag2' in tags and 'tag3' in tags)",
+            ),
+            ("not tag1 and tag2", "not 'tag1' in tags and 'tag2' in tags"),
+            (
+                "not not not (((tag1))) or tag3",
+                "not not not 'tag1' in tags or 'tag3' in tags",
+            ),
+            (
+                "tag1 and not tag2 and tag3",
+                "('tag1' in tags and (not 'tag2' in tags)) and 'tag3' in tags",
+            ),
+            (
+                "tag1 and (tag2 or tag3)",
+                "'tag1' in tags and ('tag2' in tags or 'tag3' in tags)",
+            ),
+            ("fooandbar", "'fooandbar' in tags"),
+            ("fooorbar", "'fooorbar' in tags"),
+        ):
+            with self.subTest(value=value):
+                parser = DerivationRuleParser(value)
+                expr = parser.as_expr()
+                self.assertEqual(ast.unparse(expr), parsed)
+
+    def test_as_expr_invalid_syntax(self) -> None:
+        for expr, message in (
+            (
+                "foo(",
+                "syntax error: found '(',"
+                " expected one of 'and', 'or', ')', 'eof'",
+            ),
+            (
+                "foo bar",
+                "syntax error: found 'tag',"
+                " expected one of 'and', 'or', ')', 'eof'",
+            ),
+            (
+                "foo and",
+                "syntax error: found 'eof', expected one of 'tag', 'not', '('",
+            ),
+            (
+                "or bar",
+                "syntax error: found 'or', expected one of 'tag', 'not', '('",
+            ),
+            (
+                "()",
+                "syntax error: found ')', expected one of 'tag', 'not', '('",
+            ),
+            (
+                "(or)",
+                "syntax error: found 'or', expected one of 'tag', 'not', '('",
+            ),
+            (
+                "(and)",
+                "syntax error: found 'and', expected one of 'tag', 'not', '('",
+            ),
+            (
+                "foo.__globals__",
+                "Invalid character at position 4",
+            ),
+            (
+                "foo + bar",
+                "Invalid character at position 5",
+            ),
+            ("' or \"", "Invalid character at position 1"),
+        ):
+            with (
+                self.subTest(expr=expr),
+                self.assertRaisesRegex(ValueError, re.escape(message)),
+            ):
+                parser = DerivationRuleParser(expr)
+                parser.as_expr()
+
+    def test_as_function(self) -> None:
+        parser = DerivationRuleParser("foo")
+        f = parser.as_function("test")
+        self.assertTrue(f({"foo", "bar"}))
+        self.assertFalse(f({"bar"}))
+
+
 class DerivationRulesTests(TestCase):
     """Tests for :py:class:`DerivationRules`."""
 
     def test_provenance(self) -> None:
         r = DerivationRules(provenance="foo")
         self.assertEqual(r.provenance, "foo")
-
-    def test_compile_rule(self) -> None:
-        rule_tags = {"added"}
-        for expr, expected in (
-            ("foo", "'foo' in tags"),
-            ("(foo)", "('foo' in tags)"),
-            ("   (  foo  )   ", "('foo' in tags)"),
-            ("foo or bar", "'foo' in tags or 'bar' in tags"),
-            (
-                "foo and (foo or bar)",
-                "'foo' in tags and ('foo' in tags or 'bar' in tags)",
-            ),
-            ("fooandbar", "'fooandbar' in tags"),
-            ("fooorbar", "'fooorbar' in tags"),
-        ):
-            with self.subTest(expr=expr):
-                r = DerivationRules(provenance="test")
-                r.add_rule(expr, rule_tags)
-                self.assertEqual(len(r.rules), 1)
-                rule = r.rules[0]
-                self.assertEqual(rule[0].__doc__, "lambda tags: " + expected)
-                self.assertEqual(rule[1], rule_tags)
-
-    def test_compile_rule_errors(self) -> None:
-        r = DerivationRules(provenance="test")
-        for expr, exc_class, message in (
-            ("foo(", SyntaxError, "'(' was never closed"),
-            ("foo bar", SyntaxError, "invalid syntax"),
-            ("foo and", SyntaxError, "invalid syntax"),
-            ("or bar", SyntaxError, "invalid syntax"),
-            ("()", ValueError, "derivation rule '()' has no tag matches"),
-            ("(or)", ValueError, "derivation rule '(or)' has no tag matches"),
-            ("(and)", ValueError, "derivation rule '(and)' has no tag matches"),
-            (
-                "foo.__globals__",
-                ValueError,
-                "derivation rule 'foo.__globals__'"
-                " has invalid tag name 'foo.__globals__'",
-            ),
-            (
-                "foo + bar",
-                ValueError,
-                "derivation rule 'foo + bar' has invalid tag name '+'",
-            ),
-            (
-                "' or \"",
-                ValueError,
-                f"""derivation rule {"' or \""!r}"""
-                f""" has invalid tag name {"'"!r}""",
-            ),
-        ):
-            with (
-                self.subTest(expr=expr),
-                self.assertRaisesRegex(exc_class, re.escape(message)),
-            ):
-                r.add_rule(expr, set())
 
     def test_compute(self) -> None:
         r = DerivationRules(provenance="test")
