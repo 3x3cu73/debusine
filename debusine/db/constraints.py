@@ -86,7 +86,7 @@ class JsonDataUniqueConstraint(BaseConstraint):
                 columns.append(f"({field})")
             else:
                 columns.append(
-                    model._meta.get_field(field).column  # type: ignore
+                    model._meta.get_field(field).column  # type: ignore[arg-type,union-attr]
                 )
 
         condition = self._get_condition_sql(model, schema_editor)

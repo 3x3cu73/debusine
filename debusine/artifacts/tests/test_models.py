@@ -602,7 +602,7 @@ class DebusinePromiseTests(TestCase):
             extra_field="extra_value",  # type: ignore[call-arg]
         )
 
-        self.assertEqual(data.extra_field, "extra_value")  # type: ignore
+        self.assertEqual(data.extra_field, "extra_value")  # type: ignore[attr-defined]
 
     def test_forbidden_promise_prefix_in_extra_field(self) -> None:
         r"""Test that extra fields with 'promise\\_' are not allowed."""

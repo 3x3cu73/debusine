@@ -781,8 +781,8 @@ class RuntimeParametersTests(TestCase):
         ):
             TASK_NAME = "example"
 
-        # [type-abstract]: https://github.com/python/mypy/issues/4717
-        cls.workflow = RTExampleWorkflow  # type: ignore
+        # https://github.com/python/mypy/issues/4717
+        cls.workflow = RTExampleWorkflow  # type: ignore[type-abstract]
 
     def test_validate_any(self) -> None:
         self.workflow.validate_runtime_parameters(RuntimeParameter.ANY)

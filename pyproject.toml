@@ -345,6 +345,7 @@ select = [
     "G",        # flake8-logging-format
     "I",        # isort
     "ICN",      # flake8-import-conventions
+    "PGH",      # pygrep-hooks
     "PIE",      # flake8-pie
     "RUF",      # Ruff-specific rules
     "T10",      # flake8-debugger
