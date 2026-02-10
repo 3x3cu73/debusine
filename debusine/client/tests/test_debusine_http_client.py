@@ -28,7 +28,7 @@ from debusine.test import TestCase
 try:  # pragma: no cover
     from responses.registries import OrderedRegistry
 except ImportError:
-    OrderedRegistry = None  # type: ignore
+    OrderedRegistry = None  # type: ignore[assignment,misc]
 
 
 class SampleResponse(StrictBaseModel):

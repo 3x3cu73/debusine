@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 from shutil import rmtree
 
-from fasteners import InterProcessLock  # type: ignore
+from fasteners import InterProcessLock  # type: ignore[import-untyped]
 
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse

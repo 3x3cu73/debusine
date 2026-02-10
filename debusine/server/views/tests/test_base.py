@@ -372,9 +372,9 @@ class TestSupersededEndpoint(BaseDjangoTestCase):
                 request = self.factory.options("/some-api")
             case _:  # pragma: no cover
                 raise NotImplementedError()
-        request._debusine_token = None  # type: ignore
+        request._debusine_token = None  # type: ignore[attr-defined]
         response = SupersededAPIView.as_view()(request, **kwargs)
-        response.json = lambda: json.loads(response.content)  # type: ignore
+        response.json = lambda: json.loads(response.content)  # type: ignore[attr-defined]
         return response
 
     def test_unconfigured(self) -> None:

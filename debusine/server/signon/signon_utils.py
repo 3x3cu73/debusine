@@ -17,7 +17,7 @@ def split_full_name(name: str) -> tuple[str, str]:
 
     This is better than nothing, but not a lot better than that.
     """
-    # See http://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/  # noqa
+    # See http://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/  # noqa: E501
     fn = name.split()
     if len(fn) == 1:
         return fn[0], ""
