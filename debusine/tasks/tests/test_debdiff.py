@@ -140,6 +140,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:debdiff:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

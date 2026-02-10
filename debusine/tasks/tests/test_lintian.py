@@ -759,6 +759,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:lintian:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

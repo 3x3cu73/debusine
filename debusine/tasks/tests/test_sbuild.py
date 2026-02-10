@@ -146,6 +146,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

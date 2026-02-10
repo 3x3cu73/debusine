@@ -182,6 +182,7 @@ class AssembleSignedSourceTests(
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:assemblesignedsource:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

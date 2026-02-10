@@ -1285,6 +1285,15 @@ class BaseTaskWithExecutor[
             backend = self.DEFAULT_BACKEND
         return backend
 
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.EXECUTOR_PREFIX + self.backend)
+        return tags
+
     def get_package_version(self, package_name: str) -> Version:
         """
         Get the installed version of a package in the executor.

@@ -6242,6 +6242,7 @@ class ConfigureForWorkerTests(TestCase):
             [
                 wtags.TASK_PREFIX + "worker:sbuild:version:1",
                 wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 
@@ -6300,6 +6301,7 @@ class ConfigureForWorkerTests(TestCase):
             [
                 wtags.TASK_PREFIX + "worker:sbuild:version:1",
                 wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 
@@ -6370,6 +6372,7 @@ class ConfigureForWorkerTests(TestCase):
             [
                 wtags.TASK_PREFIX + "worker:sbuild:version:1",
                 wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

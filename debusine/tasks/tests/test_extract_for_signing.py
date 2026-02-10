@@ -211,6 +211,7 @@ class ExtractForSigningTests(
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:extractforsigning:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

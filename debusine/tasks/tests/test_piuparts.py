@@ -163,6 +163,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:piuparts:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

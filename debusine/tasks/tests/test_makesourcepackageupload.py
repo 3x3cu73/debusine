@@ -104,6 +104,7 @@ class MakeSourcePackageUploadTests(
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:makesourcepackageupload:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 

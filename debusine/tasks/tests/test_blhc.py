@@ -154,6 +154,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:blhc:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
             ],
         )
 
