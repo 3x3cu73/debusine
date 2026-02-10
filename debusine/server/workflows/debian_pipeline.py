@@ -12,8 +12,6 @@
 from functools import partial
 from typing import assert_never, override
 
-from django.contrib.auth.models import AnonymousUser
-
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
 from debusine.assets import KeyPurpose
@@ -580,7 +578,7 @@ class DebianPipelineWorkflow(
                 lookup_single(
                     signing_artifact,
                     self.workspace,
-                    user=self.work_request.created_by or AnonymousUser(),
+                    user=self.work_request.created_by,
                     workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
                 )

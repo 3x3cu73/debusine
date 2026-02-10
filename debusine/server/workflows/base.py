@@ -284,7 +284,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
             lookup_single(
                 f"internal@collections/name:{name}",
                 work_request.workspace,
-                user=work_request.created_by or AnonymousUser(),
+                user=work_request.created_by,
                 workflow_root=work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
@@ -339,7 +339,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
 
         lookup_kwargs: LookupKwargs = {
             "workspace": work_request.workspace,
-            "user": work_request.created_by or AnonymousUser(),
+            "user": work_request.created_by,
             "workflow_root": work_request.workflow_root,
             "expect_type": LookupChildType.ARTIFACT_OR_PROMISE,
         }
