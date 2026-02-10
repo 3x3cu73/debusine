@@ -26,7 +26,6 @@ from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections.lookup import (
     LookupResult,
     artifact_ids,
-    lookup_multiple,
     reconstruct_lookup,
 )
 from debusine.server.workflows import workflow_utils
@@ -61,11 +60,8 @@ class BlhcWorkflow(
     TASK_NAME = "blhc"
 
     def _lookup_package_build_logs(self) -> Sequence[LookupResult]:
-        return lookup_multiple(
+        return self.work_request.lookup_multiple(
             self.data.package_build_logs,
-            workflow_root=self.work_request.workflow_root,
-            workspace=self.workspace,
-            user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
@@ -116,11 +112,8 @@ class BlhcWorkflow(
         if self.data.source_artifact is not None:
             source_artifact_id = workflow_utils.source_package(self).id
 
-        package_build_logs_results = lookup_multiple(
+        package_build_logs_results = self.work_request.lookup_multiple(
             self.data.package_build_logs,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 

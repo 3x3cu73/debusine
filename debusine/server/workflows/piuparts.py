@@ -22,7 +22,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
-from debusine.server.collections.lookup import artifact_ids, lookup_multiple
+from debusine.server.collections.lookup import artifact_ids
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     PiupartsWorkflowData,
@@ -337,11 +337,8 @@ class PiupartsWorkflow(
         :source_artifact_id: id of the ``source_artifact``
         :binary_artifacts_ids: ids of the ``binary_artifacts``
         """
-        binaries = lookup_multiple(
+        binaries = self.work_request.lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.workflow_root,
-            workspace=self.workspace,
-            user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
         source_package_names = " ".join(

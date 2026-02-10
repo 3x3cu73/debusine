@@ -24,7 +24,6 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -254,12 +253,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             )
         )
 
-        source_artifact = lookup_single(
-            input_.source_artifact,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.ARTIFACT,
+        source_artifact = self.work_request.lookup_single(
+            input_.source_artifact, expect_type=LookupChildType.ARTIFACT
         ).artifact
         assert source_artifact.category == ArtifactCategory.SOURCE_PACKAGE
         debian_source_package = DebianSourcePackage(**source_artifact.data)

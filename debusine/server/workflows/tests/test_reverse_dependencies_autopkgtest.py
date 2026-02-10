@@ -23,7 +23,6 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import (
     ReverseDependenciesAutopkgtestWorkflow,
     WorkflowValidationError,
@@ -346,12 +345,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         """Assert that reverse-dependencies of a workflow are correct."""
         expected = []
         for source_lookup, binary_lookups in lookups.items():
-            source = lookup_single(
+            source = workflow.work_request.lookup_single(
                 source_lookup,
-                workflow.workspace,
-                user=workflow.work_request.created_by,
                 default_category=CollectionCategory.SUITE,
-                workflow_root=workflow.work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact
             source_data = source.create_data()
@@ -363,12 +359,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             )
             expected_binaries = []
             for binary_lookup in binary_lookups:
-                binary = lookup_single(
+                binary = workflow.work_request.lookup_single(
                     binary_lookup,
-                    workflow.workspace,
-                    user=workflow.work_request.created_by,
                     default_category=CollectionCategory.SUITE,
-                    workflow_root=workflow.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact
                 binary_data = binary.create_data()

@@ -27,11 +27,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.collections.lookup import (
-    LookupResult,
-    lookup_multiple,
-    lookup_single,
-)
+from debusine.server.collections.lookup import LookupResult
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CopyCollectionItemsData
 from debusine.tasks import DefaultDynamicData
@@ -221,23 +217,15 @@ class CopyCollectionItems(
             copies.target_collection for copies in self.data.copies
         }
         target_collections = {
-            lookup: lookup_single(
-                lookup=lookup,
-                workspace=self.work_request.workspace,
-                user=self.work_request.created_by,
-                workflow_root=self.work_request.workflow_root,
-                expect_type=LookupChildType.COLLECTION,
+            lookup: self.work_request.lookup_single(
+                lookup=lookup, expect_type=LookupChildType.COLLECTION
             ).collection
             for lookup in target_collection_lookups
         }
 
         for copies in self.data.copies:
-            source_items = lookup_multiple(
-                copies.source_items,
-                self.workspace,
-                user=self.work_request.created_by,
-                workflow_root=self.work_request.workflow_root,
-                expect_type=LookupChildType.ANY,
+            source_items = self.work_request.lookup_multiple(
+                copies.source_items, expect_type=LookupChildType.ANY
             )
             for source_item in source_items:
                 try:

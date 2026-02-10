@@ -14,7 +14,7 @@ import enum
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from enum import Enum, auto
 from itertools import chain
@@ -28,6 +28,7 @@ from typing import (
     TypeAlias,
     assert_never,
     cast,
+    overload,
 )
 
 import pydantic
@@ -97,6 +98,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     EventReaction,
     EventReactions,
+    LookupMultiple,
+    LookupSingle,
     NotificationDataEmail,
     OutputData,
 )
@@ -107,6 +110,12 @@ if TYPE_CHECKING:
 
     from debusine.db.models.auth import User
     from debusine.db.models.workers import Worker
+    from debusine.server.collections.lookup import (
+        LookupResult,
+        LookupResultArtifact,
+        LookupResultBare,
+        LookupResultCollection,
+    )
     from debusine.server.workflows.models import (
         WorkRequestManualUnblockAction,
         WorkRequestWorkflowData,
@@ -1967,6 +1976,134 @@ class WorkRequest(models.Model):
 
         return child
 
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.BARE],
+    ) -> "LookupResultBare": ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.ARTIFACT],
+    ) -> "LookupResultArtifact": ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.COLLECTION],
+    ) -> "LookupResultCollection": ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> "LookupResult": ...
+
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> "LookupResult":
+        """
+        Look up a collection item for this work request using a single lookup.
+
+        See :ref:`lookup-single`.
+
+        :raises KeyError: if the lookup does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way, or does
+          not resolve to the expected collection item type.
+        """
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_single
+
+        return lookup_single(
+            lookup,
+            workspace=workspace or self.workspace,
+            user=self.created_by,
+            default_category=default_category,
+            workflow_root=self.workflow_root,
+            expect_type=expect_type,
+        )
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.ARTIFACT],
+    ) -> Sequence["LookupResultArtifact"]: ...
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.COLLECTION],
+    ) -> Sequence["LookupResultCollection"]: ...
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> Sequence["LookupResult"]: ...
+
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> Sequence["LookupResult"]:
+        """
+        Look up collection items for this work request using a multiple lookup.
+
+        See :ref:`lookup-multiple`.
+
+        :raises KeyError: if any of the lookups does not resolve to an item.
+        :raises LookupError: if any of the lookups is invalid in some way,
+          or does not resolve to the expected collection item type.
+        """
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_multiple
+
+        return lookup_multiple(
+            lookup,
+            workspace=workspace or self.workspace,
+            user=self.created_by,
+            default_category=default_category,
+            workflow_root=self.workflow_root,
+            expect_type=expect_type,
+        )
+
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
         # Import here to prevent an import loop
@@ -2614,20 +2751,12 @@ class WorkRequest(models.Model):
         self, actions: list[EventReaction]
     ) -> None:
         """Skip this work request if the result of a lookup has changed."""
-        # Import here to prevent circular imports.
-        from debusine.server.collections.lookup import lookup_single
-
         workflow_root = self.workflow_root
         should_skip = False
         for skip in actions:
             assert isinstance(skip, ActionSkipIfLookupResultChanged)
             try:
-                result = lookup_single(
-                    skip.lookup,
-                    self.workspace,
-                    user=self.created_by,
-                    workflow_root=self.workflow_root,
-                )
+                result = self.lookup_single(skip.lookup)
             except KeyError:
                 result = None
             except LookupError as e:
@@ -2692,17 +2821,12 @@ class WorkRequest(models.Model):
             ItemAdditionError,
             ItemRemovalError,
         )
-        from debusine.server.collections.lookup import lookup_single
 
         for update in actions:
             assert isinstance(update, ActionUpdateCollectionWithArtifacts)
             try:
-                collection = lookup_single(
-                    update.collection,
-                    self.workspace,
-                    user=self.created_by,
-                    workflow_root=self.workflow_root,
-                    expect_type=LookupChildType.COLLECTION,
+                collection = self.lookup_single(
+                    update.collection, expect_type=LookupChildType.COLLECTION
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -2771,17 +2895,12 @@ class WorkRequest(models.Model):
             ItemAdditionError,
             ItemRemovalError,
         )
-        from debusine.server.collections.lookup import lookup_single
 
         for update in actions:
             assert isinstance(update, ActionUpdateCollectionWithData)
             try:
-                collection = lookup_single(
-                    update.collection,
-                    self.workspace,
-                    user=self.created_by,
-                    workflow_root=self.workflow_root,
-                    expect_type=LookupChildType.COLLECTION,
+                collection = self.lookup_single(
+                    update.collection, expect_type=LookupChildType.COLLECTION
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -3184,13 +3303,11 @@ class WorkRequest(models.Model):
         self, worker: Optional["Worker"] = None
     ) -> None:
         """Apply task configuration, filling configured_task_data."""
+        # Import here to prevent circular import
         from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
         )
-
-        # Import here to prevent circular import
-        from debusine.server.collections.lookup import lookup_single
 
         self.configured_task_data = None
         self.dynamic_task_data = None
@@ -3203,12 +3320,9 @@ class WorkRequest(models.Model):
         if (task_configuration := task.data.task_configuration) is not None:
             # Look up the debusine:task-configuration collection
             try:
-                lookup_result = lookup_single(
+                lookup_result = self.lookup_single(
                     lookup=task_configuration,
-                    workspace=self.workspace,
-                    user=self.created_by,
                     default_category=CollectionCategory.TASK_CONFIGURATION,
-                    workflow_root=self.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
                 )
             except KeyError:

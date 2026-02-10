@@ -31,7 +31,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.collections.lookup import LookupResult, lookup_multiple
+from debusine.server.collections.lookup import LookupResult
 from debusine.server.tasks import CopyCollectionItems
 from debusine.server.tasks.copy_collection_items import CannotCopy
 from debusine.server.tasks.models import (
@@ -159,13 +159,12 @@ class CopyCollectionItemsTests(TestCase):
         )
         task = copy_collection_items.get_task()
         self.addCleanup(cleanup_task, task)
-        results = lookup_multiple(
+        assert isinstance(task, CopyCollectionItems)
+        results = task.work_request.lookup_multiple(
             source_items,
-            self.source_workspace,
-            user=self.user,
+            workspace=self.source_workspace,
             expect_type=LookupChildType.ANY,
         )
-        assert isinstance(task, CopyCollectionItems)
         return task, results
 
     def test_copy_item_bare(self) -> None:

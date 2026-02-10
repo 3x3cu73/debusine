@@ -17,9 +17,7 @@ import logging
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable
 from functools import partial
-from typing import Any, Literal, TypedDict, cast, override
-
-from django.contrib.auth.models import AnonymousUser
+from typing import Any, Literal, cast, override
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -32,7 +30,6 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     TaskDatabase,
-    User,
     WorkRequest,
     Workspace,
 )
@@ -40,7 +37,6 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     StatusChangeError,
 )
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -281,11 +277,8 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         assert work_request.parent is not None
 
         try:
-            lookup_single(
+            work_request.lookup_single(
                 f"internal@collections/name:{name}",
-                work_request.workspace,
-                user=work_request.created_by,
-                workflow_root=work_request.workflow_root,
                 expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
             )
         except KeyError:
@@ -328,26 +321,16 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :param lookup: resolve the lookup and iterate over the results
           (for PROMISES only)
         """
-
-        class LookupKwargs(TypedDict):
-            """Dictionary containing keyword arguments for lookup functions."""
-
-            workspace: Workspace
-            user: User | AnonymousUser
-            workflow_root: WorkRequest | None
-            expect_type: LookupChildType
-
-        lookup_kwargs: LookupKwargs = {
-            "workspace": work_request.workspace,
-            "user": work_request.created_by,
-            "workflow_root": work_request.workflow_root,
-            "expect_type": LookupChildType.ARTIFACT_OR_PROMISE,
-        }
-
         if isinstance(lookup, LookupMultiple):
-            results = lookup_multiple(lookup, **lookup_kwargs)
+            results = work_request.lookup_multiple(
+                lookup, expect_type=LookupChildType.ARTIFACT_OR_PROMISE
+            )
         else:
-            results = [lookup_single(lookup, **lookup_kwargs)]
+            results = [
+                work_request.lookup_single(
+                    lookup, expect_type=LookupChildType.ARTIFACT_OR_PROMISE
+                )
+            ]
 
         for result in results:
             collection_item = result.collection_item
@@ -577,11 +560,9 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         workspace: Workspace | None = None,
     ) -> Collection:
         """Look up a singleton collection related to this workflow."""
-        return lookup_single(
+        return self.work_request.lookup_single(
             f"_@{category}",
             workspace=workspace or self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 

@@ -34,12 +34,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Artifact, ArtifactRelation, TaskDatabase
-from debusine.server.collections.lookup import (
-    LookupResult,
-    lookup_multiple,
-    lookup_single,
-    reconstruct_lookup,
-)
+from debusine.server.collections.lookup import LookupResult, reconstruct_lookup
 from debusine.tasks import BaseTask, TaskConfigError, get_environment
 from debusine.tasks.models import (
     BackendType,
@@ -65,11 +60,8 @@ def source_package(
     If the source artifact is a :artifact:`debian:upload`, returns its
     :artifact:`debian:source-package`.
     """
-    artifact = lookup_single(
+    artifact = workflow.work_request.lookup_single(
         attrgetter(configuration_key)(workflow.data),
-        workflow.workspace,
-        user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.workflow_root,
         expect_type=LookupChildType.ARTIFACT,
     ).artifact
     return locate_debian_source_package(configuration_key, artifact)
@@ -168,12 +160,8 @@ def filter_artifact_lookup_by_arch(
     architectures: set[str],
 ) -> LookupMultiple:
     """Filter an artifact lookup by architecture."""
-    results = lookup_multiple(
-        lookup,
-        workflow.workspace,
-        user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.workflow_root,
-        expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+    results = workflow.work_request.lookup_multiple(
+        lookup, expect_type=LookupChildType.ARTIFACT_OR_PROMISE
     )
     relevant: list[str] = []
     for result in results:
@@ -213,12 +201,8 @@ def get_lookup_architectures(
     The architectures are extracted from each lookup result using
     :py:func:`lookup_result_architectures`.
     """
-    results = lookup_multiple(
-        lookup,
-        workflow.workspace,
-        user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.workflow_root,
-        expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+    results = workflow.work_request.lookup_multiple(
+        lookup, expect_type=LookupChildType.ARTIFACT_OR_PROMISE
     )
 
     architectures: set[str] = set()
@@ -299,12 +283,8 @@ def locate_debian_source_package_lookup(
     return it.  If it returns a :artifact:`debian:upload`, find the related
     :artifact:`debian:source-package` and return a lookup to it.
     """
-    artifact = lookup_single(
-        lookup,
-        workflow.workspace,
-        user=workflow.work_request.created_by,
-        workflow_root=workflow.work_request.workflow_root,
-        expect_type=LookupChildType.ARTIFACT,
+    artifact = workflow.work_request.lookup_single(
+        lookup, expect_type=LookupChildType.ARTIFACT
     ).artifact
     if artifact.category == ArtifactCategory.UPLOAD:
         source_package = locate_debian_source_package(
@@ -439,12 +419,10 @@ def get_available_architectures(
     """Get architectures available for use with this vendor/codename."""
     architectures = set()
 
-    for result in lookup_multiple(
+    for result in workflow.work_request.lookup_multiple(
         LookupMultiple.model_validate(
             {"collection": vendor, "data__codename": codename}
         ),
-        workflow.workspace,
-        user=workflow.work_request.created_by,
         default_category=CollectionCategory.ENVIRONMENTS,
         expect_type=LookupChildType.ARTIFACT,
     ):
