@@ -26,7 +26,7 @@ from debusine.test.test_utils import (
 )
 
 
-class UtilsTest(TestCase):
+class UtilsTests(TestCase):
     """Tests for functions in the utils module."""
 
     def test_data_generator(self) -> None:
@@ -102,7 +102,7 @@ class UtilsTest(TestCase):
         )
 
 
-class UtilsDatabaseTest(DjangoTestCase):
+class UtilsDatabaseTests(DjangoTestCase):
     """Tests for functions in the utils module that need a database."""
 
     def test_print_sql_and_stack(self) -> None:

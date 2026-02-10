@@ -938,7 +938,7 @@ class WorkflowFilterFormTests(TestCase):
         self.assertIn("with_failed_work_requests", self.form.fields)
 
 
-class DaysFieldTest(TestCase):
+class DaysFieldTests(TestCase):
     """Tests for DaysField."""
 
     def test_prepare_value(self) -> None:

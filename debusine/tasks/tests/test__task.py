@@ -2478,7 +2478,7 @@ class BaseTaskWithExecutorTests(TestCase):
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class DefaultDynamicDataTest(TestCase):
+class DefaultDynamicDataTests(TestCase):
     """Test DefaultDynamicData."""
 
     def test_dynamic_data(self) -> None:

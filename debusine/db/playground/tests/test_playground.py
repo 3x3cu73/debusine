@@ -70,7 +70,7 @@ from debusine.test import TestCase
 from debusine.test.playground import Playground
 
 
-class PlaygroundTest(django.test.TestCase, TestCase):
+class PlaygroundTests(django.test.TestCase, TestCase):
     """Test playground functions."""
 
     def assert_artifact_relations(

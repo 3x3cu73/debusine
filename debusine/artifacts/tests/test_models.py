@@ -174,7 +174,7 @@ class DebusineTaskConfigurationTests(TestCase):
                 self.assertEqual(f(*args), expected)
 
 
-class EmptyArtifactDataTest(TestCase):
+class EmptyArtifactDataTests(TestCase):
     """Test the EmptyArtifactData model."""
 
     def test_get_label(self) -> None:
@@ -184,7 +184,7 @@ class EmptyArtifactDataTest(TestCase):
         self.assertIsNone(label)
 
 
-class DebianPackageBuildLogTest(TestCase):
+class DebianPackageBuildLogTests(TestCase):
     """Test the DebianPackageBuildLog model."""
 
     def test_get_label(self) -> None:
@@ -428,7 +428,7 @@ class DebianUploadTests(TestCase):
         )
 
 
-class DebianBinaryPackageTest(TestCase):
+class DebianBinaryPackageTests(TestCase):
     """Test the DebianBinaryPackage model."""
 
     def test_get_label(self) -> None:
@@ -446,7 +446,7 @@ class DebianBinaryPackageTest(TestCase):
         self.assertEqual(data.get_label(), "test-bin_1.0-1+b1_amd64")
 
 
-class DebianBinaryPackagesTest(TestCase):
+class DebianBinaryPackagesTests(TestCase):
     """Test the DebianBinaryPackages model."""
 
     def test_get_label(self) -> None:
@@ -461,7 +461,7 @@ class DebianBinaryPackagesTest(TestCase):
         self.assertEqual(data.get_label(), "test_1.0-1")
 
 
-class DebianSystemTarballTest(TestCase):
+class DebianSystemTarballTests(TestCase):
     """Test the DebianSystemTarball model."""
 
     def test_get_label(self) -> None:
@@ -481,7 +481,7 @@ class DebianSystemTarballTest(TestCase):
         self.assertEqual(data.get_label(), "bookworm.tar.gz")
 
 
-class DebianSystemImageTest(TestCase):
+class DebianSystemImageTests(TestCase):
     """Test the DebianSystemImage model."""
 
     def test_get_label(self) -> None:
@@ -505,7 +505,7 @@ class DebianSystemImageTest(TestCase):
         self.assertEqual(data.get_label(), "bookworm.qcow2")
 
 
-class DebianLintianTest(TestCase):
+class DebianLintianTests(TestCase):
     """Test the DebianLintian model."""
 
     def test_get_label(self) -> None:
@@ -536,7 +536,7 @@ class DebianLintianTest(TestCase):
         )
 
 
-class DebianAutopkgtestTest(TestCase):
+class DebianAutopkgtestTests(TestCase):
     """Test the DebianAutopkgtest model."""
 
     def test_get_label(self) -> None:
@@ -555,7 +555,7 @@ class DebianAutopkgtestTest(TestCase):
         self.assertEqual(data.get_label(), "hello")
 
 
-class DebianPiupartsTest(TestCase):
+class DebianPiupartsTests(TestCase):
     """Test the DebianPiuparts model."""
 
     def test_get_label(self) -> None:
@@ -568,7 +568,7 @@ class DebianPiupartsTest(TestCase):
         self.assertEqual(data.get_label(), "piuparts: hello, hello-doc")
 
 
-class DebusineSigningInputTest(TestCase):
+class DebusineSigningInputTests(TestCase):
     """Test the DebusineSigningInput model."""
 
     def test_get_label(self) -> None:
@@ -648,7 +648,7 @@ class SigningResultTests(TestCase):
             data_models.SigningResult(file="file")
 
 
-class DebusineSigningOutputTest(TestCase):
+class DebusineSigningOutputTests(TestCase):
     """Test the DebusineSigningOutput model."""
 
     def test_get_label(self) -> None:
@@ -676,7 +676,7 @@ class DebianBlhcTests(TestCase):
         self.assertEqual(data.get_label(), "blhc analysis for hello_1.0_amd64")
 
 
-class DebDiffTest(TestCase):
+class DebDiffTests(TestCase):
     """Test the DebDiff model."""
 
     def test_get_label(self) -> None:
