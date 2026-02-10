@@ -47,7 +47,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         self.assertCountEqual(
             task.get_provided_worker_tags(),
             [
-                wtags.TASK_PREFIX + "signing:generatekey:version:None",
+                wtags.TASK_PREFIX + "signing:generatekey:version:1",
             ],
         )
 

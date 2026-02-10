@@ -171,6 +171,7 @@ class SchedulerTestCase(PlaygroundTestCase):
                 "system:architectures": ["amd64"],
                 "sbuild:version": Sbuild.TASK_VERSION,
                 "sbuild:available": True,
+                "signing:generatekey:version": 1,
                 "executor:unshare:available": True,
             }
         )
@@ -895,7 +896,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         signing_worker.static_metadata = {
             "provided_tags": [
                 wtags.WORKER_TYPE_SIGNING,
-                wtags.TASK_PREFIX + "signing:generatekey:version:None",
+                wtags.TASK_PREFIX + "signing:generatekey:version:1",
             ]
         }
         signing_worker.save()
