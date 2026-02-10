@@ -83,6 +83,7 @@ repos:
           - pydantic-core
           - pyftpdlib
           - PyNaCl
+          - pyparsing
           - pytest
           - pytest-django
           - python-dateutil

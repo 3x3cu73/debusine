@@ -9,14 +9,16 @@
 
 """Unit tests for scheduler tags backend functions."""
 
-import ast
-import re
 from unittest import TestCase
 
+import pyparsing
+
 from debusine.utils.tag_utils import (
+    DerivationExprAnd,
+    DerivationExprNot,
+    DerivationExprOr,
+    DerivationExprTag,
     DerivationRuleParser,
-    DerivationRuleToken,
-    DerivationRuleTokenType,
     DerivationRules,
     ProvenanceRestrictions,
 )
@@ -100,218 +102,129 @@ class ProvenanceRestrictionsTests(TestCase):
 class DerivationRuleParserTests(TestCase):
     """Tests for :py:class:`DerivationRuleParser`."""
 
-    def test_token(self) -> None:
-        parser = DerivationRuleParser("foo and bar")
-        self.assertEqual(
-            parser.token(0),
-            DerivationRuleToken(DerivationRuleTokenType.TAG, "foo"),
-        )
-        self.assertEqual(
-            parser.token(1),
-            DerivationRuleToken(DerivationRuleTokenType.AND, None),
-        )
-        self.assertEqual(
-            parser.token(2),
-            DerivationRuleToken(DerivationRuleTokenType.TAG, "bar"),
-        )
-        self.assertEqual(
-            parser.token(3),
-            DerivationRuleToken(DerivationRuleTokenType.END, None),
-        )
-        self.assertEqual(
-            parser.token(15),
-            DerivationRuleToken(DerivationRuleTokenType.END, None),
-        )
-
-    def test_error(self) -> None:
-        parser = DerivationRuleParser("foo and bar")
-        with self.assertRaisesRegex(
-            ValueError,
-            re.escape("syntax error: found 'tag', expected 'eof'"),
-        ):
-            parser.error(0, DerivationRuleTokenType.END)
-        with self.assertRaisesRegex(
-            ValueError,
-            re.escape("syntax error: found 'and', expected one of 'and', 'or'"),
-        ):
-            parser.error(
-                1, DerivationRuleTokenType.AND, DerivationRuleTokenType.OR
-            )
-
-    def test_expect(self) -> None:
-        parser = DerivationRuleParser("foo and bar")
-        parser.expect(0, DerivationRuleTokenType.TAG)
-        with self.assertRaisesRegex(
-            ValueError,
-            re.escape("syntax error: found 'tag', expected 'and'"),
-        ):
-            parser.expect(0, DerivationRuleTokenType.AND)
-
-    def test_tokens(self) -> None:
-        def toks(*args: str | tuple[str, str]) -> list[DerivationRuleToken]:
-            res: list[DerivationRuleToken] = []
-            for arg in args:
-                if isinstance(arg, str):
-                    res.append(
-                        DerivationRuleToken(DerivationRuleTokenType(arg), None)
-                    )
-                else:
-                    res.append(
-                        DerivationRuleToken(
-                            DerivationRuleTokenType(arg[0]), arg[1]
-                        )
-                    )
-            return res
-
-        for value, tokens in (
-            ("", toks()),
-            ("   ", toks()),
-            ("and", toks("and")),
-            ("or", toks("or")),
-            ("foo", toks(("tag", "foo"))),
-            (
-                "_foo foo_ fo-o f_oo fo2 1f00",
-                toks(
-                    ("tag", "_foo"),
-                    ("tag", "foo_"),
-                    ("tag", "fo-o"),
-                    ("tag", "f_oo"),
-                    ("tag", "fo2"),
-                    ("tag", "1f00"),
-                ),
-            ),
-            (
-                "()and tag)tag:foo   ",
-                toks("(", ")", "and", ("tag", "tag"), ")", ("tag", "tag:foo")),
-            ),
-        ):
-            with self.subTest(value=value):
-                parser = DerivationRuleParser(value)
-                self.assertEqual(parser.tokens, tokens)
-
     def test_tokens_invalid_string(self) -> None:
         for value, pos in (
-            ("/", 1),
-            (" /", 2),
-            ("tag@tag", 4),
-            ("[tag]", 1),
-            ("tåg", 2),
+            ("/", 0),
+            (" /", 1),
+            ("tag@tag", 3),
+            ("[tag]", 0),
+            ("tåg", 1),
         ):
             with (
                 self.subTest(value=value),
                 self.assertRaisesRegex(
-                    ValueError, f"Invalid character at position {pos}"
+                    pyparsing.ParseException,
+                    rf"Expected .*, found '.*'  \(at char {pos}\)",
                 ),
             ):
-                DerivationRuleParser(value)
+                DerivationRuleParser(value).parse()
 
-    def test_as_expr(self) -> None:
+    def test_parse(self) -> None:
+        AND = DerivationExprAnd
+        NOT = DerivationExprNot
+        OR = DerivationExprOr
+        TAG = DerivationExprTag
+
         for value, parsed in (
-            ("tag", "'tag' in tags"),
-            ("not tag", "not 'tag' in tags"),
-            ("(tag)", "'tag' in tags"),
-            ("   (  tag  )   ", "'tag' in tags"),
-            ("tag1 and tag2", "'tag1' in tags and 'tag2' in tags"),
+            ("tag", TAG("tag")),
+            ("not tag", NOT(TAG("tag"))),
+            ("(tag)", TAG("tag")),
+            ("   (  tag  )   ", TAG("tag")),
+            ("tag1 and tag2", AND([TAG("tag1"), TAG("tag2")])),
             (
                 "tag1 and tag2 and tag3",
-                "('tag1' in tags and 'tag2' in tags) and 'tag3' in tags",
+                AND([TAG("tag1"), TAG("tag2"), TAG("tag3")]),
             ),
-            ("tag1 or tag2", "'tag1' in tags or 'tag2' in tags"),
+            ("tag1 or tag2", OR([TAG("tag1"), TAG("tag2")])),
             (
                 "tag1 or tag2 or tag3",
-                "'tag1' in tags or ('tag2' in tags or 'tag3' in tags)",
+                OR([TAG("tag1"), TAG("tag2"), TAG("tag3")]),
             ),
             (
                 "tag1 and tag2 or tag3",
-                "'tag1' in tags and 'tag2' in tags or 'tag3' in tags",
+                OR([AND([TAG("tag1"), TAG("tag2")]), TAG("tag3")]),
             ),
             (
                 "tag and (tag1 or tag2)",
-                "'tag' in tags and ('tag1' in tags or 'tag2' in tags)",
+                AND([TAG("tag"), OR([TAG("tag1"), TAG("tag2")])]),
             ),
             (
                 "(tag1 and not tag2) or tag3",
-                "'tag1' in tags and (not 'tag2' in tags) or 'tag3' in tags",
+                OR([AND([TAG("tag1"), NOT(TAG("tag2"))]), TAG("tag3")]),
             ),
             (
                 "tag1 or tag2 and tag3",
-                "'tag1' in tags or ('tag2' in tags and 'tag3' in tags)",
+                OR([TAG("tag1"), AND([TAG("tag2"), TAG("tag3")])]),
             ),
-            ("not tag1 and tag2", "not 'tag1' in tags and 'tag2' in tags"),
+            ("not tag1 and tag2", AND([NOT(TAG("tag1")), TAG("tag2")])),
             (
                 "not not not (((tag1))) or tag3",
-                "not not not 'tag1' in tags or 'tag3' in tags",
+                OR([NOT(NOT(NOT(TAG("tag1")))), TAG("tag3")]),
             ),
             (
                 "tag1 and not tag2 and tag3",
-                "('tag1' in tags and (not 'tag2' in tags)) and 'tag3' in tags",
+                AND([TAG("tag1"), NOT(TAG("tag2")), TAG("tag3")]),
             ),
             (
                 "tag1 and (tag2 or tag3)",
-                "'tag1' in tags and ('tag2' in tags or 'tag3' in tags)",
+                AND([TAG("tag1"), OR([TAG("tag2"), TAG("tag3")])]),
             ),
-            ("fooandbar", "'fooandbar' in tags"),
-            ("fooorbar", "'fooorbar' in tags"),
+            ("fooandbar", TAG("fooandbar")),
+            ("fooorbar", TAG("fooorbar")),
+            (
+                "_foo and foo_ and fo-o and f_oo and fo2 and 1f00 and tag:foo",
+                AND(
+                    [
+                        TAG("_foo"),
+                        TAG("foo_"),
+                        TAG("fo-o"),
+                        TAG("f_oo"),
+                        TAG("fo2"),
+                        TAG("1f00"),
+                        TAG("tag:foo"),
+                    ]
+                ),
+            ),
         ):
             with self.subTest(value=value):
                 parser = DerivationRuleParser(value)
-                expr = parser.as_expr()
-                self.assertEqual(ast.unparse(expr), parsed)
+                expr = parser.parse()
+                self.assertEqual(expr, parsed)
 
-    def test_as_expr_invalid_syntax(self) -> None:
+    def test_parse_invalid_syntax(self) -> None:
         for expr, message in (
-            (
-                "foo(",
-                "syntax error: found '(',"
-                " expected one of 'and', 'or', ')', 'eof'",
-            ),
-            (
-                "foo bar",
-                "syntax error: found 'tag',"
-                " expected one of 'and', 'or', ')', 'eof'",
-            ),
-            (
-                "foo and",
-                "syntax error: found 'eof', expected one of 'tag', 'not', '('",
-            ),
-            (
-                "or bar",
-                "syntax error: found 'or', expected one of 'tag', 'not', '('",
-            ),
-            (
-                "()",
-                "syntax error: found ')', expected one of 'tag', 'not', '('",
-            ),
-            (
-                "(or)",
-                "syntax error: found 'or', expected one of 'tag', 'not', '('",
-            ),
-            (
-                "(and)",
-                "syntax error: found 'and', expected one of 'tag', 'not', '('",
-            ),
-            (
-                "foo.__globals__",
-                "Invalid character at position 4",
-            ),
-            (
-                "foo + bar",
-                "Invalid character at position 5",
-            ),
-            ("' or \"", "Invalid character at position 1"),
+            ("foo(", r"Expected end of text, found '\('"),
+            ("foo bar", "Expected end of text, found 'bar'"),
+            ("foo and", "Expected end of text, found 'and'"),
+            ("or bar", r"Expected 'or' (term|operations), found 'or'"),
+            ("()", r"Expected 'or' (term|operations), found '\)'"),
+            ("(or)", "Expected 'or' (term|operations), found 'or'"),
+            ("(and)", "Expected 'or' (term|operations), found 'and'"),
+            ("foo.__globals__", r"Expected end of text, found '\.'"),
+            ("foo + bar", r"Expected end of text, found '\+'"),
+            ("' or \"", "Expected 'or' (term|operations), found \"'\""),
         ):
             with (
                 self.subTest(expr=expr),
-                self.assertRaisesRegex(ValueError, re.escape(message)),
+                self.assertRaisesRegex(pyparsing.ParseException, message),
             ):
                 parser = DerivationRuleParser(expr)
-                parser.as_expr()
+                parser.parse()
 
-    def test_as_function(self) -> None:
-        parser = DerivationRuleParser("foo")
-        f = parser.as_function("test")
-        self.assertTrue(f({"foo", "bar"}))
-        self.assertFalse(f({"bar"}))
+    def test_parse_and_eval(self) -> None:
+        for value, tags, result in (
+            ("foo", {"foo", "bar"}, True),
+            ("foo", {"bar"}, False),
+            ("foo and bar", {"foo", "bar"}, True),
+            ("foo and bar", {"foo"}, False),
+            ("foo or bar", {"foo", "bar"}, True),
+            ("foo or bar", {"foo"}, True),
+            ("not foo", {"bar"}, True),
+            ("not foo", {"foo"}, False),
+        ):
+            parser = DerivationRuleParser(value)
+            expr = parser.parse()
+            self.assertEqual(expr.eval(tags), result)
 
 
 class DerivationRulesTests(TestCase):
