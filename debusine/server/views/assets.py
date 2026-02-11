@@ -99,6 +99,11 @@ class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
         assert isinstance(obj, Asset)
         return obj
 
+    def perform_create(self, serializer: BaseSerializer[Asset]) -> None:
+        """Create an asset, and make it usable from its workspace."""
+        asset = serializer.save()
+        AssetUsage.objects.get_or_create(asset=asset, workspace=asset.workspace)
+
 
 class AssetPermissionCheckView(BaseAPIView):
     """Check if a work request is allowed to use an asset."""
