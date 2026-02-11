@@ -46,6 +46,10 @@ The ``task_data`` for this task may contain the following keys:
     insufficient authorization (HTTP 401 or 403) when downloading packages
     matched by this filter
 
+* ``authentication`` (optional): the identifier of a
+  :asset:`debian:apt-authentication` asset to use to authenticate to the
+  external repository
+
 The suite must have at least a ``Release`` file to make it possible to
 handle multiple architectures in a reasonable way, and if ``signing_key`` is
 specified then it must also have either an ``InRelease`` or a
