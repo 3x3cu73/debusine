@@ -121,6 +121,8 @@ class DerivationRuleParserTests(TestCase):
             ("tag", "'tag' in tags"),
             ("not tag", "not 'tag' in tags"),
             ("(tag)", "'tag' in tags"),
+            # See https://github.com/pyparsing/pyparsing/issues/204
+            ("(((((((((tag)))))))))", "'tag' in tags"),
             ("   (  tag  )   ", "'tag' in tags"),
             ("tag1 and tag2", "'tag1' in tags and 'tag2' in tags"),
             (

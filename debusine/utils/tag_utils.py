@@ -15,6 +15,10 @@ from typing import TypeAlias, cast
 
 import pyparsing
 
+# See https://github.com/pyparsing/pyparsing/issues/204
+pyparsing.ParserElement.enable_packrat()
+
+
 ProvenanceAllowList: TypeAlias = set[str]
 RuleMatcher: TypeAlias = Callable[[set[str]], bool]
 
