@@ -8,15 +8,15 @@
 # contained in the LICENSE file.
 """Scheduler tag infrastructure."""
 
-from abc import ABCMeta, abstractmethod
-from collections.abc import Collection
-from dataclasses import dataclass
+import ast
+from collections.abc import Callable, Collection
 from functools import cached_property
-from typing import Self, TypeAlias, override
+from typing import TypeAlias, cast
 
 import pyparsing
 
 ProvenanceAllowList: TypeAlias = set[str]
+RuleMatcher: TypeAlias = Callable[[set[str]], bool]
 
 
 class ProvenanceRestrictions:
@@ -73,77 +73,6 @@ class ProvenanceRestrictions:
         return result
 
 
-class DerivationExpr(metaclass=ABCMeta):
-    """A tag derivation rule expression."""
-
-    @abstractmethod
-    def eval(self, tags: set[str]) -> bool:
-        """Evaluate this expression for a given set of tags."""
-
-
-@dataclass
-class DerivationExprTag(DerivationExpr):
-    """An expression checking whether a given tag is present."""
-
-    tag: str
-
-    @classmethod
-    def _parse(cls, tokens: pyparsing.ParseResults) -> Self:
-        [tag] = tokens
-        assert isinstance(tag, str)
-        return cls(tag)
-
-    @override
-    def eval(self, tags: set[str]) -> bool:
-        return self.tag in tags
-
-
-@dataclass
-class DerivationExprNot(DerivationExpr):
-    """An expression that negates its argument."""
-
-    arg: DerivationExpr
-
-    @classmethod
-    def _parse(cls, tokens: pyparsing.ParseResults) -> Self:
-        [[_, arg]] = tokens
-        assert isinstance(arg, DerivationExpr)
-        return cls(arg)
-
-    @override
-    def eval(self, tags: set[str]) -> bool:
-        return not self.arg.eval(tags)
-
-
-@dataclass
-class DerivationExprBinOp(DerivationExpr):
-    """An expression that combines its arguments with a binary operator."""
-
-    args: list[DerivationExpr]
-
-    @classmethod
-    def _parse(cls, tokens: pyparsing.ParseResults) -> Self:
-        assert len(tokens) == 1
-        args = tokens[0][::2]
-        return cls(args)
-
-
-class DerivationExprAnd(DerivationExprBinOp):
-    """An expression that returns the conjunction of its arguments."""
-
-    @override
-    def eval(self, tags: set[str]) -> bool:
-        return all(arg.eval(tags) for arg in self.args)
-
-
-class DerivationExprOr(DerivationExprBinOp):
-    """An expression that returns the disjunction of its arguments."""
-
-    @override
-    def eval(self, tags: set[str]) -> bool:
-        return any(arg.eval(tags) for arg in self.args)
-
-
 class DerivationRuleParser:
     """
     Parse a derivation rule into an expression that can be evaluated.
@@ -164,6 +93,41 @@ class DerivationRuleParser:
         """Initialize a parser for the given rule."""
         self.rule = rule
 
+    @staticmethod
+    def _ast_tag(tokens: pyparsing.ParseResults) -> ast.expr:
+        """Generate a ``tag in tags`` ast node."""
+        [tag] = tokens
+        return ast.Compare(
+            left=ast.Constant(tag, lineno=0, col_offset=0),
+            ops=[ast.In()],
+            comparators=[
+                ast.Name("tags", ctx=ast.Load(), lineno=0, col_offset=0)
+            ],
+            lineno=0,
+            col_offset=0,
+        )
+
+    @staticmethod
+    def _ast_not(tokens: pyparsing.ParseResults) -> ast.expr:
+        """Generate a ``not expr`` ast node."""
+        [[_, arg]] = tokens
+        assert isinstance(arg, ast.expr)
+        return ast.UnaryOp(ast.Not(), arg, lineno=0, col_offset=0)
+
+    @staticmethod
+    def _ast_and(tokens: pyparsing.ParseResults) -> ast.expr:
+        """Generate a ``tag in tags op expr`` ast node."""
+        assert len(tokens) == 1
+        args = tokens[0][::2]
+        return ast.BoolOp(ast.And(), values=args, lineno=0, col_offset=0)
+
+    @staticmethod
+    def _ast_or(tokens: pyparsing.ParseResults) -> ast.expr:
+        """Generate a ``tag in tags op expr`` ast node."""
+        assert len(tokens) == 1
+        args = tokens[0][::2]
+        return ast.BoolOp(ast.Or(), values=args, lineno=0, col_offset=0)
+
     @cached_property
     def _parser(self) -> pyparsing.ParserElement:
         NOT = pyparsing.Keyword("not")
@@ -173,19 +137,45 @@ class DerivationRuleParser:
             pyparsing.alphas + pyparsing.nums + ":_-"
         )
         return pyparsing.infix_notation(
-            tag.set_parse_action(DerivationExprTag._parse),
+            tag.set_parse_action(self._ast_tag),
             [
-                (NOT, 1, pyparsing.OpAssoc.RIGHT, DerivationExprNot._parse),
-                (AND, 2, pyparsing.OpAssoc.LEFT, DerivationExprAnd._parse),
-                (OR, 2, pyparsing.OpAssoc.LEFT, DerivationExprOr._parse),
+                (NOT, 1, pyparsing.OpAssoc.RIGHT, self._ast_not),
+                (AND, 2, pyparsing.OpAssoc.LEFT, self._ast_and),
+                (OR, 2, pyparsing.OpAssoc.LEFT, self._ast_or),
             ],
         )
 
-    def parse(self) -> DerivationExpr:
-        """Parse the rule into an expression."""
+    def as_expr(self) -> ast.expr:
+        """Parse the rule into an ast expression."""
         [expr] = self._parser.parse_string(self.rule, parse_all=True)
-        assert isinstance(expr, DerivationExpr)
+        assert isinstance(expr, ast.expr)
         return expr
+
+    def as_function(self, provenance: str) -> Callable[[set[str]], bool]:
+        """
+        Return the parsed rule as a callable that evaluates tag sets.
+
+        :param provenance: provenance to use for error messages
+        """
+        expr = self.as_expr()
+        lambda_expr = ast.Lambda(
+            ast.arguments(
+                posonlyargs=[ast.arg(arg="tags", lineno=0, col_offset=0)]
+            ),
+            body=expr,
+            lineno=0,
+            col_offset=0,
+        )
+
+        rule_func = eval(
+            compile(
+                ast.Expression(body=lambda_expr),
+                f"{provenance} derivation rule",
+                mode="eval",
+            )
+        )
+        rule_func.__doc__ = self.rule
+        return cast(Callable[[set[str]], bool], rule_func)
 
 
 class DerivationRules:
@@ -208,7 +198,7 @@ class DerivationRules:
         :param provenance: provenance for these derivation rules
         """
         self.provenance = provenance
-        self.rules: list[tuple[DerivationExpr, set[str]]] = []
+        self.rules: list[tuple[RuleMatcher, set[str]]] = []
 
     def add_rule(self, rule: str, tags: set[str]) -> None:
         """
@@ -219,13 +209,13 @@ class DerivationRules:
         :param tags: tags to add if the rule matches
         """
         parser = DerivationRuleParser(rule)
-        expr = parser.parse()
-        self.rules.append((expr, tags))
+        rule_func = parser.as_function(self.provenance)
+        self.rules.append((rule_func, tags))
 
     def compute(self, tags: set[str]) -> set[str]:
         """Compute new tags derived from the given tag set."""
         result: set[str] = set()
-        for expr, new_tags in self.rules:
-            if expr.eval(tags):
+        for rule_func, new_tags in self.rules:
+            if rule_func(tags):
                 result.update(new_tags)
         return result

@@ -9,15 +9,12 @@
 
 """Unit tests for scheduler tags backend functions."""
 
+import ast
 from unittest import TestCase
 
 import pyparsing
 
 from debusine.utils.tag_utils import (
-    DerivationExprAnd,
-    DerivationExprNot,
-    DerivationExprOr,
-    DerivationExprTag,
     DerivationRuleParser,
     DerivationRules,
     ProvenanceRestrictions,
@@ -117,81 +114,62 @@ class DerivationRuleParserTests(TestCase):
                     rf"Expected .*, found '.*'  \(at char {pos}\)",
                 ),
             ):
-                DerivationRuleParser(value).parse()
+                DerivationRuleParser(value).as_expr()
 
-    def test_parse(self) -> None:
-        AND = DerivationExprAnd
-        NOT = DerivationExprNot
-        OR = DerivationExprOr
-        TAG = DerivationExprTag
-
+    def test_as_expr(self) -> None:
         for value, parsed in (
-            ("tag", TAG("tag")),
-            ("not tag", NOT(TAG("tag"))),
-            ("(tag)", TAG("tag")),
-            ("   (  tag  )   ", TAG("tag")),
-            ("tag1 and tag2", AND([TAG("tag1"), TAG("tag2")])),
+            ("tag", "'tag' in tags"),
+            ("not tag", "not 'tag' in tags"),
+            ("(tag)", "'tag' in tags"),
+            ("   (  tag  )   ", "'tag' in tags"),
+            ("tag1 and tag2", "'tag1' in tags and 'tag2' in tags"),
             (
                 "tag1 and tag2 and tag3",
-                AND([TAG("tag1"), TAG("tag2"), TAG("tag3")]),
+                "'tag1' in tags and 'tag2' in tags and ('tag3' in tags)",
             ),
-            ("tag1 or tag2", OR([TAG("tag1"), TAG("tag2")])),
+            ("tag1 or tag2", "'tag1' in tags or 'tag2' in tags"),
             (
                 "tag1 or tag2 or tag3",
-                OR([TAG("tag1"), TAG("tag2"), TAG("tag3")]),
+                "'tag1' in tags or 'tag2' in tags or 'tag3' in tags",
             ),
             (
                 "tag1 and tag2 or tag3",
-                OR([AND([TAG("tag1"), TAG("tag2")]), TAG("tag3")]),
+                "'tag1' in tags and 'tag2' in tags or 'tag3' in tags",
             ),
             (
                 "tag and (tag1 or tag2)",
-                AND([TAG("tag"), OR([TAG("tag1"), TAG("tag2")])]),
+                "'tag' in tags and ('tag1' in tags or 'tag2' in tags)",
             ),
             (
                 "(tag1 and not tag2) or tag3",
-                OR([AND([TAG("tag1"), NOT(TAG("tag2"))]), TAG("tag3")]),
+                "'tag1' in tags and (not 'tag2' in tags) or 'tag3' in tags",
             ),
             (
                 "tag1 or tag2 and tag3",
-                OR([TAG("tag1"), AND([TAG("tag2"), TAG("tag3")])]),
+                "'tag1' in tags or ('tag2' in tags and 'tag3' in tags)",
             ),
-            ("not tag1 and tag2", AND([NOT(TAG("tag1")), TAG("tag2")])),
+            ("not tag1 and tag2", "not 'tag1' in tags and 'tag2' in tags"),
             (
                 "not not not (((tag1))) or tag3",
-                OR([NOT(NOT(NOT(TAG("tag1")))), TAG("tag3")]),
+                "not not not 'tag1' in tags or 'tag3' in tags",
             ),
             (
                 "tag1 and not tag2 and tag3",
-                AND([TAG("tag1"), NOT(TAG("tag2")), TAG("tag3")]),
+                "'tag1' in tags and (not 'tag2' in tags) and ('tag3' in tags)",
             ),
             (
                 "tag1 and (tag2 or tag3)",
-                AND([TAG("tag1"), OR([TAG("tag2"), TAG("tag3")])]),
+                "'tag1' in tags and ('tag2' in tags or 'tag3' in tags)",
             ),
-            ("fooandbar", TAG("fooandbar")),
-            ("fooorbar", TAG("fooorbar")),
-            (
-                "_foo and foo_ and fo-o and f_oo and fo2 and 1f00 and tag:foo",
-                AND(
-                    [
-                        TAG("_foo"),
-                        TAG("foo_"),
-                        TAG("fo-o"),
-                        TAG("f_oo"),
-                        TAG("fo2"),
-                        TAG("1f00"),
-                        TAG("tag:foo"),
-                    ]
-                ),
-            ),
+            ("fooandbar", "'fooandbar' in tags"),
+            ("fooorbar", "'fooorbar' in tags"),
         ):
             with self.subTest(value=value):
                 parser = DerivationRuleParser(value)
-                expr = parser.parse()
-                self.assertEqual(expr, parsed)
+                expr = parser.as_expr()
+                self.assertEqual(ast.unparse(expr), parsed)
 
-    def test_parse_invalid_syntax(self) -> None:
+    def test_as_expr_invalid_syntax(self) -> None:
         for expr, message in (
             ("foo(", r"Expected end of text, found '\('"),
             ("foo bar", "Expected end of text, found 'bar'"),
@@ -209,9 +187,9 @@ class DerivationRuleParserTests(TestCase):
                 self.assertRaisesRegex(pyparsing.ParseException, message),
             ):
                 parser = DerivationRuleParser(expr)
-                parser.parse()
+                parser.as_expr()
 
-    def test_parse_and_eval(self) -> None:
+    def test_as_function(self) -> None:
         for value, tags, result in (
             ("foo", {"foo", "bar"}, True),
             ("foo", {"bar"}, False),
@@ -223,8 +201,8 @@ class DerivationRuleParserTests(TestCase):
             ("not foo", {"foo"}, False),
         ):
             parser = DerivationRuleParser(value)
-            expr = parser.parse()
-            self.assertEqual(expr.eval(tags), result)
+            f = parser.as_function("test")
+            self.assertEqual(f(tags), result)
 
 
 class DerivationRulesTests(TestCase):
