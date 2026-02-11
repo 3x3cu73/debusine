@@ -266,15 +266,15 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_copy_item_artifact(self) -> None:
         """Copy an artifact item."""
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace
         )
         self.playground.create_group_role(
             self.target_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
+            users=[sbuild_work_request.created_by],
         )
-        artifact_item = self.create_build_log(work_request=work_request)
+        artifact_item = self.create_build_log(work_request=sbuild_work_request)
         artifact = artifact_item.artifact
         assert artifact is not None
         build_log_file = artifact.files.get()
@@ -286,11 +286,11 @@ class CopyCollectionItemsTests(TestCase):
             build_log_file
         ).get()
 
-        work_request.set_current()
+        task.work_request.set_current()
         task.copy_item(source_items[0], self.target_build_logs, user=self.user)
 
         copied_collection_item = self.target_build_logs.child_items.get(
-            name=f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+            name=f"debian_bookworm_amd64_hello_1.0-1_{sbuild_work_request.id}",
             child_type=CollectionItem.Types.ARTIFACT,
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             collection__isnull=True,
@@ -328,10 +328,10 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_copy_item_artifact_needs_unembargo(self) -> None:
         """Copying an artifact from private to public needs unembargo=True."""
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace
         )
-        self.create_build_log(work_request=work_request)
+        self.create_build_log(work_request=sbuild_work_request)
         task, source_items = self.prepare_copy_item_test(
             {"child_type": LookupChildType.ARTIFACT}
         )
@@ -350,15 +350,15 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_copy_item_artifact_with_unembargo(self) -> None:
         """Copying an artifact from private to public can unembargo it."""
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace, assign_contributor_role=True
         )
         self.playground.create_group_role(
             self.target_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
+            users=[sbuild_work_request.created_by],
         )
-        artifact_item = self.create_build_log(work_request=work_request)
+        artifact_item = self.create_build_log(work_request=sbuild_work_request)
         artifact = artifact_item.artifact
         assert artifact is not None
         task, source_items = self.prepare_copy_item_test(
@@ -368,7 +368,7 @@ class CopyCollectionItemsTests(TestCase):
         self.source_workspace.public = False
         self.source_workspace.save()
 
-        work_request.set_current()
+        task.work_request.set_current()
         task.copy_item(
             source_items[0],
             self.target_build_logs,
@@ -377,7 +377,7 @@ class CopyCollectionItemsTests(TestCase):
         )
 
         copied_collection_item = self.target_build_logs.child_items.get(
-            name=f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+            name=f"debian_bookworm_amd64_hello_1.0-1_{sbuild_work_request.id}",
             child_type=CollectionItem.Types.ARTIFACT,
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             collection__isnull=True,
@@ -395,13 +395,13 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_copy_item_artifact_variables(self) -> None:
         """Pass additional variables while copying an artifact."""
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace
         )
         self.playground.create_group_role(
             self.target_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
+            users=[sbuild_work_request.created_by],
         )
         self.create_build_log(extra_data={"nested": {"foo": "bar"}})
         task, source_items = self.prepare_copy_item_test(
@@ -414,7 +414,7 @@ class CopyCollectionItemsTests(TestCase):
             workspace=self.target_workspace,
         )
 
-        work_request.set_current()
+        task.work_request.set_current()
         task.copy_item(
             source_items[0],
             target_collection,
@@ -454,13 +454,13 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_copy_item_artifact_incomplete_file(self) -> None:
         """We cannot copy artifacts with incomplete files."""
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace
         )
         self.playground.create_group_role(
             self.target_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
+            users=[sbuild_work_request.created_by],
         )
         artifact_item = self.create_build_log(skip_add_files_in_store=True)
         task, source_items = self.prepare_copy_item_test(
@@ -468,7 +468,7 @@ class CopyCollectionItemsTests(TestCase):
         )
         self.assertEqual(len(source_items), 1)
 
-        work_request.set_current()
+        task.work_request.set_current()
         with self.assertRaisesRegex(
             CannotCopy,
             f"Cannot copy incomplete 'hello_1.0-1_amd64.buildlog' from "
@@ -480,13 +480,13 @@ class CopyCollectionItemsTests(TestCase):
 
     def test_copy_item_artifact_not_in_any_file_store(self) -> None:
         """We cannot copy artifacts that are not in any file store."""
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace
         )
         self.playground.create_group_role(
             self.target_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
+            users=[sbuild_work_request.created_by],
         )
         artifact_item = self.create_build_log()
         task, source_items = self.prepare_copy_item_test(
@@ -495,7 +495,7 @@ class CopyCollectionItemsTests(TestCase):
         self.assertEqual(len(source_items), 1)
         self.source_scope.file_stores.get().files.clear()
 
-        work_request.set_current()
+        task.work_request.set_current()
         with self.assertRaisesRegex(
             CannotCopy,
             f"Cannot copy 'hello_1.0-1_amd64.buildlog' from artifact ID "
@@ -518,17 +518,18 @@ class CopyCollectionItemsTests(TestCase):
             configuration={"base_directory": settings.DEBUSINE_STORE_DIRECTORY},
         )
         self.source_scope.file_stores.set([file_store])
-        work_request = self.playground.create_worker_task(
+        sbuild_work_request = self.playground.create_worker_task(
             workspace=self.source_workspace
         )
         self.playground.create_group_role(
             self.target_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
+            users=[sbuild_work_request.created_by],
         )
         build_log_contents = b"a build log\n"
         artifact_item = self.create_build_log(
-            work_request=work_request, build_log_contents=build_log_contents
+            work_request=sbuild_work_request,
+            build_log_contents=build_log_contents,
         )
         artifact = artifact_item.artifact
         assert artifact is not None
@@ -541,11 +542,11 @@ class CopyCollectionItemsTests(TestCase):
             build_log_file
         ).get()
 
-        work_request.set_current()
+        task.work_request.set_current()
         task.copy_item(source_items[0], self.target_build_logs, user=self.user)
 
         copied_collection_item = self.target_build_logs.child_items.get(
-            name=f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+            name=f"debian_bookworm_amd64_hello_1.0-1_{sbuild_work_request.id}",
             child_type=CollectionItem.Types.ARTIFACT,
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             collection__isnull=True,

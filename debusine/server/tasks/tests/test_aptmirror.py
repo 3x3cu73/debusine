@@ -1237,9 +1237,7 @@ class APTMirrorTests(TestCase):
         """`plan_sources` plans to replace sources in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         source_package_artifacts = [
             self.create_source_package_artifact(
@@ -1252,7 +1250,7 @@ class APTMirrorTests(TestCase):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1321,9 +1319,7 @@ class APTMirrorTests(TestCase):
         """`plan_sources` plans to remove sources from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         source_package_artifacts = [
             self.create_source_package_artifact(
@@ -1336,7 +1332,7 @@ class APTMirrorTests(TestCase):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1447,16 +1443,17 @@ class APTMirrorTests(TestCase):
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
@@ -1479,7 +1476,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             source_item.artifact,
             ArtifactCategory.SOURCE_PACKAGE,
-            work_request.workspace,
+            task.workspace,
             {
                 "name": "hello",
                 "version": "1.0",
@@ -1494,7 +1491,7 @@ class APTMirrorTests(TestCase):
             },
         )
         item = collection.child_items.get()
-        self.assertEqual(item.created_by_user, work_request.created_by)
+        self.assertEqual(item.created_by_user, task.work_request.created_by)
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "devel")
 
@@ -1509,11 +1506,12 @@ class APTMirrorTests(TestCase):
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
         archive.manager.add_collection(trixie, user=user)
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("trixie")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         bookworm_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -1532,7 +1530,7 @@ class APTMirrorTests(TestCase):
             for version in ("1.0", "1.1")
         ]
 
-        work_request.set_current()
+        task.work_request.set_current()
 
         # A source package that is already in the archive is not downloaded.
         with responses.RequestsMock():
@@ -1566,13 +1564,17 @@ class APTMirrorTests(TestCase):
         trixie_item_1 = trixie.manager.lookup("source-version:hello_1.0")
         assert trixie_item_1 is not None
         self.assertEqual(trixie_item_1.artifact, bookworm_artifact)
-        self.assertEqual(trixie_item_1.created_by_user, work_request.created_by)
+        self.assertEqual(
+            trixie_item_1.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(trixie_item_1.data["component"], "main")
         self.assertEqual(trixie_item_1.data["section"], "devel")
         trixie_item_2 = trixie.manager.lookup("source-version:hello_1.1")
         assert trixie_item_2 is not None
         self.assertNotEqual(trixie_item_2.artifact, bookworm_artifact)
-        self.assertEqual(trixie_item_2.created_by_user, work_request.created_by)
+        self.assertEqual(
+            trixie_item_2.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(trixie_item_2.data["component"], "main")
         self.assertEqual(trixie_item_2.data["section"], "devel")
 
@@ -1590,16 +1592,17 @@ class APTMirrorTests(TestCase):
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
@@ -1622,7 +1625,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             source_item.artifact,
             ArtifactCategory.SOURCE_PACKAGE,
-            work_request.workspace,
+            task.workspace,
             {
                 "name": "hello",
                 "version": "1.0",
@@ -1636,24 +1639,27 @@ class APTMirrorTests(TestCase):
                 for name in ("hello_1.0.dsc", "hello_1.0.tar.xz")
             },
         )
-        self.assertEqual(source_item.created_by_user, work_request.created_by)
+        self.assertEqual(
+            source_item.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(source_item.data["component"], "main")
         self.assertEqual(source_item.data["section"], "devel")
 
     def test_add_source_ignore_unauthorized(self) -> None:
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         hello_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
         skip_entry = self.write_sample_source_package(temp_path, "skip", "1.0")
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
@@ -1693,11 +1699,12 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         source_package_artifacts = [
             self.create_source_package_artifact(
@@ -1710,7 +1717,7 @@ class APTMirrorTests(TestCase):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1738,7 +1745,7 @@ class APTMirrorTests(TestCase):
             ],
             remove=[items[1]],
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in (
@@ -1873,9 +1880,7 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` plans to replace binaries in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         binary_package_artifacts = [
             self.create_binary_package_artifact(
@@ -1891,7 +1896,7 @@ class APTMirrorTests(TestCase):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -1955,9 +1960,7 @@ class APTMirrorTests(TestCase):
         """`plan_binaries` plans to remove binaries from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         binary_package_artifacts = [
             self.create_binary_package_artifact(
@@ -1973,7 +1976,7 @@ class APTMirrorTests(TestCase):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2154,11 +2157,12 @@ class APTMirrorTests(TestCase):
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         packages_entry = self.write_sample_binary_package(
             temp_path,
@@ -2169,7 +2173,7 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2198,7 +2202,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            work_request.workspace,
+            task.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2215,7 +2219,7 @@ class APTMirrorTests(TestCase):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         item = collection.child_items.get()
-        self.assertEqual(item.created_by_user, work_request.created_by)
+        self.assertEqual(item.created_by_user, task.work_request.created_by)
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
@@ -2224,11 +2228,12 @@ class APTMirrorTests(TestCase):
         """`add_binary` handles downloaded binary packages with epochs."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         packages_entry = self.write_sample_binary_package(
             temp_path,
@@ -2238,7 +2243,7 @@ class APTMirrorTests(TestCase):
             srcpkg_name="hello",
             section="libs",
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2267,7 +2272,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            work_request.workspace,
+            task.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2284,7 +2289,7 @@ class APTMirrorTests(TestCase):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         item = collection.child_items.get()
-        self.assertEqual(item.created_by_user, work_request.created_by)
+        self.assertEqual(item.created_by_user, task.work_request.created_by)
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
@@ -2293,11 +2298,12 @@ class APTMirrorTests(TestCase):
         """`add_binary` adds a relation to a matching source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         source_package_artifacts = [
             self.create_source_package_artifact(
@@ -2308,7 +2314,7 @@ class APTMirrorTests(TestCase):
         for source_package_artifact in source_package_artifacts:
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
 
@@ -2321,7 +2327,7 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2357,18 +2363,19 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         source_package_artifact = self.create_source_package_artifact(
             name="hello", version="1:1.0-1", paths=[]
         )
         collection.manager.add_artifact(
             source_package_artifact,
-            user=work_request.created_by,
+            user=task.work_request.created_by,
             variables={"component": "main", "section": "devel"},
         )
 
@@ -2381,7 +2388,7 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2420,11 +2427,12 @@ class APTMirrorTests(TestCase):
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
         archive.manager.add_collection(trixie, user=user)
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("trixie")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         bookworm_artifact = (
             self.playground.create_minimal_binary_package_artifact(
@@ -2458,7 +2466,7 @@ class APTMirrorTests(TestCase):
             for version in ("1.0-1", "1.0-2")
         ]
 
-        work_request.set_current()
+        task.work_request.set_current()
 
         # A binary package that is already in the archive is not downloaded.
         with responses.RequestsMock():
@@ -2496,7 +2504,9 @@ class APTMirrorTests(TestCase):
         )
         assert trixie_item_1 is not None
         self.assertEqual(trixie_item_1.artifact, bookworm_artifact)
-        self.assertEqual(trixie_item_1.created_by_user, work_request.created_by)
+        self.assertEqual(
+            trixie_item_1.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(trixie_item_1.data["component"], "main")
         self.assertEqual(trixie_item_1.data["section"], "libs")
         self.assertEqual(trixie_item_1.data["priority"], "optional")
@@ -2505,7 +2515,9 @@ class APTMirrorTests(TestCase):
         )
         assert trixie_item_2 is not None
         self.assertNotEqual(trixie_item_2.artifact, bookworm_artifact)
-        self.assertEqual(trixie_item_2.created_by_user, work_request.created_by)
+        self.assertEqual(
+            trixie_item_2.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(trixie_item_2.data["component"], "main")
         self.assertEqual(trixie_item_2.data["section"], "libs")
         self.assertEqual(trixie_item_2.data["priority"], "optional")
@@ -2529,11 +2541,12 @@ class APTMirrorTests(TestCase):
                 "priority": "optional",
             },
         )
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         packages_entry = self.write_sample_binary_package(
             temp_path,
@@ -2544,7 +2557,7 @@ class APTMirrorTests(TestCase):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2573,7 +2586,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            work_request.workspace,
+            task.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2589,7 +2602,9 @@ class APTMirrorTests(TestCase):
             },
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
-        self.assertEqual(binary_item.created_by_user, work_request.created_by)
+        self.assertEqual(
+            binary_item.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(binary_item.data["component"], "main")
         self.assertEqual(binary_item.data["section"], "libs")
         self.assertEqual(binary_item.data["priority"], "optional")
@@ -2598,11 +2613,12 @@ class APTMirrorTests(TestCase):
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         hello_entry = self.write_sample_binary_package(
             temp_path, "hello", "1.0-1", "amd64"
@@ -2610,7 +2626,7 @@ class APTMirrorTests(TestCase):
         skip_entry = self.write_sample_binary_package(
             temp_path, "skip", "1.0-1", "amd64"
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (temp_path / "hello_1.0-1_amd64.deb").read_bytes()
@@ -2652,11 +2668,12 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         collection.data["may_reuse_versions"] = True
         collection.save()
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         binary_package_artifacts = [
             self.create_binary_package_artifact(
@@ -2672,7 +2689,7 @@ class APTMirrorTests(TestCase):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2708,7 +2725,7 @@ class APTMirrorTests(TestCase):
             ],
             remove=[items[1]],
         )
-        work_request.set_current()
+        task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("to-add_1.0_amd64.deb", "to-replace_1.0_amd64.deb"):
@@ -2820,9 +2837,7 @@ class APTMirrorTests(TestCase):
         """``plan_indexes`` plans to replace indexes in the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         with patch("subprocess.run"):
             task.fetch_meta_indexes(temp_path)
@@ -2862,7 +2877,7 @@ class APTMirrorTests(TestCase):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -2895,9 +2910,7 @@ class APTMirrorTests(TestCase):
         """``plan_indexes`` plans to remove indexes from the collection."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         with patch("subprocess.run"):
             task.fetch_meta_indexes(temp_path)
@@ -2935,7 +2948,7 @@ class APTMirrorTests(TestCase):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -2954,18 +2967,19 @@ class APTMirrorTests(TestCase):
         """``add_index`` adds a repository index."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         prefix = "deb.debian.org_debian_dists_bookworm"
         sources_path = temp_path / f"{prefix}_main_source_Sources.xz"
         with lzma.open(sources_path, "wt") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
 
-        work_request.set_current()
+        task.work_request.set_current()
         task.add_index(
             name="main/source/Sources.xz",
             paragraph=Deb822(
@@ -2982,22 +2996,25 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             sources_item.artifact,
             ArtifactCategory.REPOSITORY_INDEX,
-            work_request.workspace,
+            task.workspace,
             {"path": "main/source/Sources.xz"},
             {"Sources.xz": sources_path.read_bytes()},
         )
-        self.assertEqual(sources_item.created_by_user, work_request.created_by)
+        self.assertEqual(
+            sources_item.created_by_user, task.work_request.created_by
+        )
         self.assertEqual(sources_item.data["path"], "main/source/Sources.xz")
 
     def test_update_indexes(self) -> None:
         """``update_indexes`` executes a plan to update repository indexes."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task(
-            assign_contributor_role=True
-        )
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         with patch("subprocess.run"):
             task.fetch_meta_indexes(temp_path)
@@ -3032,7 +3049,7 @@ class APTMirrorTests(TestCase):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=work_request.created_by,
+                user=task.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3067,7 +3084,7 @@ class APTMirrorTests(TestCase):
             remove=[items["non-free/source/Sources"]],
         )
 
-        work_request.set_current()
+        task.work_request.set_current()
         task.update_indexes(plan)
 
         active_items = {
@@ -3127,15 +3144,12 @@ class APTMirrorTests(TestCase):
             )
 
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
-        self.playground.create_group_role(
-            work_request.workspace,
-            Workspace.Roles.CONTRIBUTOR,
-            users=[work_request.created_by],
-        )
-
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
+        self.playground.create_group_role(
+            task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[task.work_request.created_by],
+        )
 
         def fake_run(
             args: list[str], env: dict[str, str], **kwargs: Any
@@ -3211,9 +3225,7 @@ class APTMirrorTests(TestCase):
     def test_execute_lock_error(self) -> None:
         """The task fails if its lock is already held."""
         collection = self.create_suite_collection("bookworm")
-        work_request = self.playground.create_worker_task()
         task = self.create_apt_mirror_task("bookworm")
-        task.set_work_request(work_request)
 
         with (
             self.separate_connection(conflicting_alias := "conflicting-lock"),
