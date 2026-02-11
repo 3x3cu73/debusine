@@ -18,7 +18,6 @@ from django.db import connection
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, WorkRequest
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import GenerateSuiteIndexesData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -53,12 +52,8 @@ class UpdateSuiteWorkflow(
     @cached_property
     def suite_collection(self) -> Collection:
         """The suite whose indexes should be generated."""
-        suite = lookup_single(
-            self.data.suite_collection,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.COLLECTION,
+        suite = self.work_request.lookup_single(
+            self.data.suite_collection, expect_type=LookupChildType.COLLECTION
         ).collection
         self.ensure_collection_category(
             configuration_key="suite_collection",

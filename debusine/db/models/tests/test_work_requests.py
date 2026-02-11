@@ -84,7 +84,6 @@ from debusine.server.collections import (
     CollectionManagerInterface,
     DebusineTaskConfigurationManager,
 )
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
@@ -115,6 +114,7 @@ from debusine.tasks.models import (
     Confirmation,
     EventReaction,
     EventReactions,
+    LookupMultiple,
     NoopData,
     OutputData,
     OutputDataError,
@@ -4486,6 +4486,46 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         )
         self.assertEqual(wr.task_data["task_configuration"], None)
 
+    def test_lookup_single(self) -> None:
+        lookup = "test"
+
+        with mock.patch(
+            "debusine.server.collections.lookup.lookup_single"
+        ) as mock_lookup_single:
+            self.work_request.lookup_single(
+                lookup, default_category=CollectionCategory.TEST
+            )
+
+        mock_lookup_single.assert_called_once_with(
+            lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=CollectionCategory.TEST,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ANY,
+        )
+
+    def test_lookup_multiple(self) -> None:
+        lookup = LookupMultiple.model_validate(
+            {"collection": "internal@collections", "child_type": "artifact"}
+        )
+
+        with mock.patch(
+            "debusine.server.collections.lookup.lookup_multiple"
+        ) as mock_lookup_multiple:
+            self.work_request.lookup_multiple(
+                lookup, default_category=CollectionCategory.TEST
+            )
+
+        mock_lookup_multiple.assert_called_once_with(
+            lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=CollectionCategory.TEST,
+            workflow_root=self.work_request.workflow_root,
+            expect_type=LookupChildType.ANY,
+        )
+
     @preserve_task_registry()
     def test_get_triggered_actions(self) -> None:
         """`get_triggered_actions` combines actions from various sources."""
@@ -4666,11 +4706,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             OutputData(skip_reason=f"Result of lookup {lookup!r} changed"),
         )
         self.assertEqual(
-            lookup_single(
+            wr.lookup_single(
                 "internal@collections/name:expected",
-                wr.workspace,
-                user=wr.created_by,
-                workflow_root=workflow,
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact,
             artifact_2,
@@ -4711,11 +4748,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             OutputData(skip_reason=f"Result of lookup {lookup!r} changed"),
         )
         self.assertEqual(
-            lookup_single(
+            wr.lookup_single(
                 "internal@collections/name:expected",
-                wr.workspace,
-                user=wr.created_by,
-                workflow_root=workflow,
                 expect_type=LookupChildType.BARE,
             ).collection_item.data,
             item_2.data,

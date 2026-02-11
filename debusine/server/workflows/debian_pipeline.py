@@ -12,14 +12,11 @@
 from functools import partial
 from typing import assert_never, override
 
-from django.contrib.auth.models import AnonymousUser
-
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.wait.models import ConfirmData
 from debusine.server.workflows import (
     Workflow,
@@ -64,12 +61,8 @@ class DebianPipelineWorkflow(
         """Thorough validation of input data."""
         if self.data.qa_suite is not None:
             try:
-                lookup_single(
-                    self.data.qa_suite,
-                    self.workspace,
-                    user=self.work_request.created_by,
-                    workflow_root=self.work_request.workflow_root,
-                    expect_type=LookupChildType.COLLECTION,
+                self.work_request.lookup_single(
+                    self.data.qa_suite, expect_type=LookupChildType.COLLECTION
                 )
             except LookupError as e:
                 raise WorkflowValidationError(str(e)) from e
@@ -111,12 +104,8 @@ class DebianPipelineWorkflow(
 
     def suite_has_active_indexes(self, suite_lookup: LookupSingle) -> bool:
         """Return True if this suite has an active ``InRelease`` file."""
-        suite = lookup_single(
-            suite_lookup,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.COLLECTION,
+        suite = self.work_request.lookup_single(
+            suite_lookup, expect_type=LookupChildType.COLLECTION
         ).collection
         return (
             suite.child_items.active()
@@ -257,11 +246,8 @@ class DebianPipelineWorkflow(
                     f"{self.data.qa_suite}/source:{source_data.name}"
                 )
                 try:
-                    reference_source = lookup_single(
+                    reference_source = self.work_request.lookup_single(
                         reference_source_lookup,
-                        self.workspace,
-                        user=self.work_request.created_by,
-                        workflow_root=self.work_request.workflow_root,
                         expect_type=LookupChildType.ARTIFACT,
                     ).artifact
                 except KeyError:
@@ -577,11 +563,8 @@ class DebianPipelineWorkflow(
                 signing_artifact = (
                     f"internal@collections/name:signing-template-{arch}-{name}"
                 )
-                lookup_single(
+                self.work_request.lookup_single(
                     signing_artifact,
-                    self.workspace,
-                    user=self.work_request.created_by or AnonymousUser(),
-                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
                 )
 

@@ -21,7 +21,6 @@ from django.db.models.functions import Greatest, Rank
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, Collection, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import RegressionTrackingWorkflowData
@@ -43,12 +42,8 @@ class RegressionTrackingWorkflow[
         """Suite that we are tracking regressions against, if configured."""
         if self.data.qa_suite is None:
             return None
-        return lookup_single(
-            self.data.qa_suite,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.COLLECTION,
+        return self.work_request.lookup_single(
+            self.data.qa_suite, expect_type=LookupChildType.COLLECTION
         ).collection
 
     @cached_property
@@ -69,11 +64,8 @@ class RegressionTrackingWorkflow[
         """Collection of reference results of QA tasks, if configured."""
         if self.data.reference_qa_results is None:
             return None
-        return lookup_single(
+        return self.work_request.lookup_single(
             self.data.reference_qa_results,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
@@ -102,12 +94,7 @@ class RegressionTrackingWorkflow[
             f"latest:{work_request.task_name}_{package}_{architecture}"
         )
         try:
-            item = lookup_single(
-                lookup,
-                self.workspace,
-                user=self.work_request.created_by,
-                workflow_root=self.work_request.workflow_root,
-            ).collection_item
+            item = self.work_request.lookup_single(lookup).collection_item
         except KeyError:
             item = None
         work_request.add_event_reaction(

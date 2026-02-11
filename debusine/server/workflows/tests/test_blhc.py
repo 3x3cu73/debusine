@@ -34,7 +34,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.server.collections.lookup import LookupResult, lookup_single
+from debusine.server.collections.lookup import LookupResult
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import BlhcWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
@@ -650,10 +650,8 @@ class BlhcWorkflowTests(
             child, result=WorkRequest.Results.SUCCESS
         )
         self.assertEqual(
-            lookup_single(
+            child.lookup_single(
                 f"sid@{CollectionCategory.QA_RESULTS}/latest:blhc_hello_amd64",
-                child.workspace,
-                user=child.created_by,
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact,
             result,
@@ -709,10 +707,8 @@ class BlhcWorkflowTests(
             ),
         )
         self.assertEqual(
-            lookup_single(
+            child.lookup_single(
                 f"sid@{CollectionCategory.QA_RESULTS}/latest:blhc_hello_amd64",
-                child.workspace,
-                user=child.created_by,
                 expect_type=LookupChildType.ARTIFACT,
             ).collection_item,
             racing_qa_result,

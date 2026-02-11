@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -500,12 +499,8 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             self.assertEqual(
                 [
                     result.artifact
-                    for result in lookup_multiple(
-                        unsigned,
-                        sign.workspace,
-                        user=sign.created_by,
-                        workflow_root=root,
-                        expect_type=LookupChildType.ARTIFACT,
+                    for result in sign.lookup_multiple(
+                        unsigned, expect_type=LookupChildType.ARTIFACT
                     )
                 ],
                 [signing_input],
@@ -526,13 +521,10 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             self.assertEqual(
                 [
                     result.artifact
-                    for result in lookup_multiple(
+                    for result in assemble_signed_source.lookup_multiple(
                         LookupMultiple.model_validate(
                             assemble_signed_source.task_data["signed"]
                         ),
-                        assemble_signed_source.workspace,
-                        user=assemble_signed_source.created_by,
-                        workflow_root=root,
                         expect_type=LookupChildType.ARTIFACT,
                     )
                 ],
@@ -552,11 +544,8 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 assemble_signed_source, result=WorkRequest.Results.SUCCESS
             )
             self.assertEqual(
-                lookup_single(
+                sbuild_workflow.lookup_single(
                     sbuild_workflow.task_data["input"]["source_artifact"],
-                    sbuild_workflow.workspace,
-                    user=sbuild_workflow.created_by,
-                    workflow_root=root,
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact,
                 upload_artifacts.upload,

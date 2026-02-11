@@ -93,19 +93,13 @@ class TaskDatabase(TaskDatabaseInterface):
         :raises LookupError: if the lookup is invalid in some way, or does
           not resolve to an artifact.
         """
-        # Import here to prevent circular imports
-        from debusine.server.collections.lookup import lookup_single
-
         return (
             None
             if lookup is None
             else self._make_artifact_info(
-                lookup_single(
+                self.work_request.lookup_single(
                     lookup=lookup,
-                    workspace=self.work_request.workspace,
-                    user=self.work_request.created_by,
                     default_category=default_category,
-                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact
             )
@@ -128,20 +122,14 @@ class TaskDatabase(TaskDatabaseInterface):
         :raises LookupError: if any of the lookups is invalid in some way,
           or does not resolve to an artifact.
         """
-        # Import here to prevent circular imports
-        from debusine.server.collections.lookup import lookup_multiple
-
         return MultipleArtifactInfo(
             []
             if lookup is None
             else [
                 self._make_artifact_info(result.artifact)
-                for result in lookup_multiple(
+                for result in self.work_request.lookup_multiple(
                     lookup=lookup,
-                    workspace=self.work_request.workspace,
-                    user=self.work_request.created_by,
                     default_category=default_category,
-                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT,
                 )
             ]
@@ -208,19 +196,13 @@ class TaskDatabase(TaskDatabaseInterface):
         :raises LookupError: if the lookup is invalid in some way, or does
           not resolve to a collection.
         """
-        # Import here to prevent circular imports
-        from debusine.server.collections.lookup import lookup_single
-
         return (
             None
             if lookup is None
             else self._make_collection_info(
-                lookup_single(
+                self.work_request.lookup_single(
                     lookup=lookup,
-                    workspace=self.work_request.workspace,
-                    user=self.work_request.created_by,
                     default_category=default_category,
-                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.COLLECTION,
                 ).collection
             )
