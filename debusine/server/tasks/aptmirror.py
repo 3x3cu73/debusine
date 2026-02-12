@@ -466,7 +466,7 @@ class APTMirror(
     def fetch_indexes(self, temp_path: Path) -> None:
         """Fetch indexes for this suite."""
         (indexes_path := temp_path / "indexes").mkdir()
-        compress_exts = (".xz", ".gz", "")
+        compress_exts = (".xz", ".bz2", ".gz", "")
         architectures: set[str] | None = None
         if self.data.architectures is not None:
             architectures = set(self.data.architectures) | {"all"}
