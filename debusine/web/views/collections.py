@@ -38,7 +38,7 @@ from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.places import Place, ResourcePlace
 from debusine.web.views.table import TableMixin
 from debusine.web.views.tables import CollectionItemTable
-from debusine.web.views.view_utils import format_yaml
+from debusine.web.views.view_utils import highlight_as_yaml
 
 
 class CollectionListView(WorkspaceView, ListViewBase[Collection]):
@@ -175,7 +175,7 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
-            context["data"] = format_yaml(self.object.data)
+            context["data"] = highlight_as_yaml(self.object.data)
 
         context["collections"] = (
             self.object.child_items.active()
@@ -398,5 +398,5 @@ class CollectionItemDetailView(
         """Return context_data."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
-            context["data"] = format_yaml(self.object.data)
+            context["data"] = highlight_as_yaml(self.object.data)
         return context

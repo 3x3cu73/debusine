@@ -47,14 +47,14 @@ def syntax_highlight(lexer_name: str, data: str) -> SafeString:
     return SafeString(pygments.highlight(data, lexer, formatter))
 
 
-def format_yaml(data: Any, sort_keys: bool = True) -> SafeString:
-    """Format YAML data as syntax highlighted HTML."""
+def highlight_as_yaml(data: Any, sort_keys: bool = True) -> SafeString:
+    """Return syntax-highlighted HTML for data serialized as YAML."""
     dump = yaml.dump(data, Dumper=UIDumper, sort_keys=sort_keys)
     return syntax_highlight("yaml", dump)
 
 
-def format_json(data: Any) -> SafeString:
-    """Format JSON data as syntax highlighted HTML."""
+def highlight_as_json(data: Any) -> SafeString:
+    """Return syntax-highlighted HTML for data serialized as JSON."""
     dump = json.dumps(data, cls=DjangoJSONEncoder, indent=2)
     return syntax_highlight("json", dump)
 

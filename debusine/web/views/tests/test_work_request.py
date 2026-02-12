@@ -96,7 +96,7 @@ from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.places import ResourcePlace
 from debusine.web.views.tests.utils import ViewTestMixin
-from debusine.web.views.view_utils import format_yaml, syntax_highlight
+from debusine.web.views.view_utils import highlight_as_yaml, syntax_highlight
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
     WorkRequestPlugin,
@@ -446,7 +446,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             input_binary_artifacts_ctx.input_label, "binary_artifacts"
         )
         self.assertEqual(
-            format_yaml(["internal@collections/name:build-"]),
+            highlight_as_yaml(["internal@collections/name:build-"]),
             input_binary_artifacts_ctx.lookup_display,
         )
 

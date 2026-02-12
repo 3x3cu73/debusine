@@ -67,8 +67,8 @@ from debusine.web.views.places import Place
 from debusine.web.views.table import Paginator, TableMixin
 from debusine.web.views.tables import ArtifactTable, WorkRequestTable
 from debusine.web.views.view_utils import (
-    format_json,
-    format_yaml,
+    highlight_as_json,
+    highlight_as_yaml,
     syntax_highlight,
 )
 
@@ -308,7 +308,9 @@ class WorkRequestDetailView(
                         "text", str(input_artifact.lookup)
                     )
                 case _:
-                    lookup_display = format_yaml(input_artifact.lookup.export())
+                    lookup_display = highlight_as_yaml(
+                        input_artifact.lookup.export()
+                    )
 
             input_artifact_rows.append(
                 InputArtifactsRow(
@@ -438,11 +440,11 @@ class WorkRequestDetailView(
                 ui_shortcuts.create_artifact_download(artifact),
             )
 
-        ctx["task_data"] = format_yaml(self.object.task_data)
+        ctx["task_data"] = highlight_as_yaml(self.object.task_data)
 
         if (dynamic_task_data := self.object.dynamic_task_data) is not None:
             ctx["show_task_data_dynamic"] = True
-            ctx["task_data_dynamic"] = format_yaml(dynamic_task_data)
+            ctx["task_data_dynamic"] = highlight_as_yaml(dynamic_task_data)
         else:
             ctx["show_task_data_dynamic"] = False
 
@@ -450,8 +452,10 @@ class WorkRequestDetailView(
             configured_task_data := self.object.configured_task_data
         ) is not None:
             ctx["show_task_data_configured"] = True
-            ctx["task_data_configured"] = format_yaml(configured_task_data)
-            ctx["scheduler_tags"] = format_yaml(
+            ctx["task_data_configured"] = highlight_as_yaml(
+                configured_task_data
+            )
+            ctx["scheduler_tags"] = highlight_as_yaml(
                 {
                     "provided": sorted(self.object.scheduler_tags_provided),
                     "required": sorted(self.object.scheduler_tags_required),
@@ -463,13 +467,13 @@ class WorkRequestDetailView(
         ctx["work_request_output_data"] = self._format_output_data(
             self.object.output_data
         )
-        ctx["work_request_event_reactions_json"] = format_json(
+        ctx["work_request_event_reactions_json"] = highlight_as_json(
             self.object.event_reactions_json
         )
-        ctx["work_request_output_data_json"] = format_json(
+        ctx["work_request_output_data_json"] = highlight_as_json(
             self.object.output_data_json
         )
-        ctx["work_request_workflow_data_json"] = format_json(
+        ctx["work_request_workflow_data_json"] = highlight_as_json(
             self.object.workflow_data_json
         )
 

@@ -38,7 +38,7 @@ from debusine.web.templatetags.debusine import (
     UINode,
     WidgetNode,
     _help,
-    format_yaml,
+    as_yaml,
     has_perm,
     icon,
     message_toast_color_class,
@@ -505,24 +505,24 @@ class SortedTests(TestCase):
         self.assertEqual(sorted_([1, 5, 2, 4, 3]), [1, 2, 3, 4, 5])
 
 
-class FormatYamlTests(TestCase):
-    """Test the format_yaml filter."""
+class HighlightAsYamlTests(TestCase):
+    """Test the highlight_as_yaml filter."""
 
-    def test_format(self) -> None:
-        tree = self.assertHTMLValid(format_yaml(42))
+    def test_highlight_as_yaml(self) -> None:
+        tree = self.assertHTMLValid(as_yaml(42))
 
         div = self.assertHasElement(tree, "body/div")
         self.assertEqual(div.get("class"), "file-contents")
         formatted = div.xpath("string(pre)")
         self.assertEqual(formatted, "42\n...\n")
 
-    def test_format_sorted(self) -> None:
-        tree = self.assertHTMLValid(format_yaml({"b": 2, "a": 1}))
+    def test_highlight_as_yaml_sorted(self) -> None:
+        tree = self.assertHTMLValid(as_yaml({"b": 2, "a": 1}))
         formatted = tree.xpath("string(body/div/pre)")
         self.assertEqual(formatted, "a: 1\nb: 2\n")
 
-    def test_format_unsorted(self) -> None:
-        tree = self.assertHTMLValid(format_yaml({"b": 2, "a": 1}, "unsorted"))
+    def test_highlight_as_yaml_unsorted(self) -> None:
+        tree = self.assertHTMLValid(as_yaml({"b": 2, "a": 1}, "unsorted"))
         formatted = tree.xpath("string(body/div/pre)")
         self.assertEqual(formatted, "b: 2\na: 1\n")
 

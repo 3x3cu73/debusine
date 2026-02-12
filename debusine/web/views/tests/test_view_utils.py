@@ -99,7 +99,7 @@ class TestViewUtils(TestCase):
 
     CONTENTS_XPATH = 'string(//div[@class="file-contents"]/pre)'
 
-    def test_format_yaml_round_trip(self) -> None:
+    def test_as_yaml_round_trip(self) -> None:
         for value in (
             {"package": "hello", "version": "1.0.0"},
             "hello",
@@ -111,17 +111,17 @@ class TestViewUtils(TestCase):
             [1, "a", 42.42],
         ):
             with self.subTest(value=value, type=type(value).__name__):
-                html = view_utils.format_yaml(value)
+                html = view_utils.highlight_as_yaml(value)
 
                 tree = self.assertHTMLValid(html)
                 output = tree.xpath(self.CONTENTS_XPATH)
 
                 self.assertEqual(yaml.safe_load(output), value)
 
-    def test_format_json(self) -> None:
+    def test_as_json(self) -> None:
         value = {"package": "hello"}
 
-        html = view_utils.format_json(value)
+        html = view_utils.highlight_as_json(value)
         tree = self.assertHTMLValid(html)
 
         output = tree.xpath(self.CONTENTS_XPATH)
