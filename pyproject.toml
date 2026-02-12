@@ -37,6 +37,7 @@ dependencies = [
   "email_validator",                # deb: python3-email-validator
   "pgpy",                           # deb: python3-pgpy
   "prometheus-client",              # deb: python3-prometheus-client
+  "pyparsing",                      # deb: python3-pyparsing
   "python-dateutil",                # deb: python3-dateutil
   "python_debian >= 1.0.0",         # deb: python3-debian (>= 1.0.0)
   "python-magic",                   # deb: python3-magic

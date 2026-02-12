@@ -17,6 +17,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock, call
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import (
     BinaryPackage,
@@ -138,6 +139,17 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.cmdline_mock = patcher.start()
         self.cmdline_mock.return_value = cmdline
         self.addCleanup(patcher.stop)
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
@@ -1277,6 +1289,16 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
 
         run_cmd.assert_not_called()
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"sbuild": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
+        )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""

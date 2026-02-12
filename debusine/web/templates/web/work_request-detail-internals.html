@@ -16,6 +16,12 @@
 {% else %}
     <p id="task_data_not_configured">Task has not yet been configured.</p>
 {% endif %}
+<h2>Scheduler tags</h2>
+{% if show_task_data_configured %}
+    {% include "web/_card.html" with id="card-scheduler-tags" data=scheduler_tags only %}
+{% else %}
+    <p id="task_data_not_configured1">Task has not yet been configured.</p>
+{% endif %}
 <h2>Dynamic data</h2>
 {% if show_task_data_dynamic %}
     {% include "web/_card.html" with id="card-dynamic_data" data=task_data_dynamic only %}

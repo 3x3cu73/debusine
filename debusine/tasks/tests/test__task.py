@@ -33,6 +33,7 @@ from unittest.mock import MagicMock
 import psutil
 from debian.debian_support import Version
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -362,6 +363,33 @@ class BaseTaskTests(TestCase):
 
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertEqual(
+            self.task2.get_provided_worker_tags(),
+            {wtags.TASK_PREFIX + "worker:samplebasetask2:version:1"},
+        )
+
+    def test_get_provided_worker_tags_all_tasks(self) -> None:
+        self.enterContext(
+            mock.patch.object(
+                BaseTask,
+                "_sub_tasks",
+                new={
+                    TaskTypes.WORKER: {
+                        "task": SampleBaseTask1,
+                        "task2": SampleBaseTask2,
+                    }
+                },
+            )
+        )
+        self.assertEqual(
+            self.task2.get_provided_worker_tags_all_tasks(),
+            {
+                wtags.TASK_PREFIX + "worker:samplebasetask1:version:None",
+                wtags.TASK_PREFIX + "worker:samplebasetask2:version:1",
+            },
+        )
 
     def test_analyze_worker_without_task_version(self) -> None:
         """analyze_worker() reports an unknown task version."""
@@ -783,6 +811,15 @@ class BaseTaskTests(TestCase):
                 category=CollectionCategory.TEST,
                 expected=CollectionCategory.SUITE,
             )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:samplebasetask1:version:None",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase()

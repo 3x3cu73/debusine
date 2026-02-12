@@ -17,6 +17,7 @@ from unittest.mock import call, patch
 
 import pydantic
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import SimpleSystemImageBuild
@@ -190,6 +191,16 @@ class SimpleSystemImageBuildTests(
             },
         )
 
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
+            ],
+        )
+
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
             self.task.compute_dynamic_data(self.task_db),
@@ -199,6 +210,23 @@ class SimpleSystemImageBuildTests(
                 runtime_context="amd64:None:hello",
                 configuration_context="amd64",
             ),
+        )
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
+            ],
+        )
+
+    def test_get_provided_worker_tags_mmdebstrap_not_available(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1"],
         )
 
     def test_analyze_worker(self) -> None:

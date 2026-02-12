@@ -11,6 +11,7 @@
 
 from typing import Any, ClassVar
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -123,6 +124,24 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
             workflow.validate_input()
+
+    def test_compute_system_required_tags(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=source_artifact.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data includes a parameter summary."""

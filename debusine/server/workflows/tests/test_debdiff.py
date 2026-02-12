@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from typing import Any, ClassVar
 from unittest.mock import call, patch
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -863,6 +864,15 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                     ]
                 },
             },
+        )
+
+    @preserve_task_registry()
+    def test_compute_system_required_tags(self) -> None:
+        work_request = self.create_debdiff_workflow()
+        workflow = self.get_workflow(work_request)
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
         )
 
     @preserve_task_registry()

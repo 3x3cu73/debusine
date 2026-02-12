@@ -23,6 +23,7 @@ import pydantic
 import yaml
 
 import debusine.utils
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     BinaryPackage,
     PackageBuildLog,
@@ -191,6 +192,20 @@ class Sbuild(
         metadata[available_key] = debusine.utils.is_command_available("sbuild")
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if debusine.utils.is_command_available("sbuild"):
+            tags.add(wtags.CAP_PREFIX + "sbuild")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "sbuild")
+        return tags
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

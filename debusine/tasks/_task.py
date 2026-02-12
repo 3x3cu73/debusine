@@ -56,7 +56,10 @@ from typing import (
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
+    from debusine.db.models import Collection as CollectionModel
     from debusine.db.models import WorkRequest
+
+    CollectionModel  # Fake usage for vulture
 
 from debian.debian_support import Version
 
@@ -429,6 +432,38 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return metadata
 
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        """
+        Return the set of worker tags provided by this task class.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        return {
+            wtags.TASK_PREFIX
+            + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
+        }
+
+    @classmethod
+    def get_provided_worker_tags_all_tasks(cls) -> set[str]:
+        """
+        Return the set of worker tags provided by all available tasks.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        tags: set[str] = set()
+
+        for registry in cls._sub_tasks.values():
+            for task_class in registry.values():
+                tags |= task_class.get_provided_worker_tags()
+
+        return tags
+
     def build_architecture(self) -> str | None:
         """
         Return the architecture to run this task on.
@@ -495,6 +530,82 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             return False
 
         return True
+
+    def compute_system_required_tags(self) -> set[str]:
+        """Compute the system set of task-required tags."""
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        required_tags: set[str] = set()
+
+        # The worker must have code that can handle this task version.
+        task_version_tag = (
+            wtags.TASK_PREFIX + f"{self.TASK_TYPE.lower()}:{self.name}:"
+            f"version:{self.TASK_VERSION}"
+        )
+
+        # The worker must be of a type that can run this task.
+        match self.TASK_TYPE:
+            case TaskTypes.WORKER:
+                required_tags.add(
+                    wtags.WORKER_TYPE_PREFIX + WorkerType.EXTERNAL
+                )
+                required_tags.add(task_version_tag)
+            case TaskTypes.SERVER:
+                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.CELERY)
+                required_tags.add(task_version_tag)
+            case TaskTypes.SIGNING:
+                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.SIGNING)
+                required_tags.add(task_version_tag)
+            case _:
+                # Other tasks should never be dispatched to workers, but
+                # make sure of that by requiring a tag that will never
+                # exist.
+                required_tags.add(wtags.WORKER_TYPE_NOT_ASSIGNABLE)
+
+        return required_tags
+
+    def apply_task_configuration(
+        self,
+        work_request: "WorkRequest",
+        config_collection: "CollectionModel | None",
+    ) -> None:
+        """Apply task configuration to this task and work request."""
+        import debusine.server.tags as tags
+        from debusine.db.models.task_database import TaskDatabase
+        from debusine.server.collections.debusine_task_configuration import (
+            apply_configuration,
+        )
+
+        # Compute the configured task data
+        work_request.configured_task_data = self.data.model_dump(
+            mode="json", exclude_unset=True
+        )
+
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        # TODO: this may be replaced with using tags computed as system tags
+        early_dynamic_task_data = self.compute_dynamic_data(
+            TaskDatabase(work_request)
+        )
+
+        if config_collection is not None:
+            apply_configuration(
+                work_request.configured_task_data,
+                config_collection,
+                self.TASK_TYPE,
+                self.name,
+                early_dynamic_task_data.subject,
+                early_dynamic_task_data.configuration_context,
+            )
+
+        # Build the set of task-required tags
+        tagset = tags.make_task_required_tagset()
+        tagset.add("system", self.compute_system_required_tags())
+        tagset.finalize()
+        work_request.scheduler_tags_required = sorted(tagset.tags)
 
     @abstractmethod
     def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
@@ -1173,6 +1284,15 @@ class BaseTaskWithExecutor[
         if backend == BackendType.AUTO:
             backend = self.DEFAULT_BACKEND
         return backend
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.EXECUTOR_PREFIX + self.backend)
+        return tags
 
     def get_package_version(self, package_name: str) -> Version:
         """

@@ -16,6 +16,7 @@ from typing import Any, cast
 from unittest import mock
 from unittest.mock import call
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import MmDebstrap
@@ -80,6 +81,16 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         super().configure_task(task_data, override, remove)
         self.task_db = FakeTaskDatabase()
 
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:mmdebstrap:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
+            ],
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Test compute_dynamic_data."""
         self.assertEqual(
@@ -107,6 +118,23 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
         self.assertTrue(self.task.data.bootstrap_options.use_signed_by)
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:mmdebstrap:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
+            ],
+        )
+
+    def test_get_provided_worker_tags_mmdebstrap_not_available(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "worker:mmdebstrap:version:1"],
+        )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""

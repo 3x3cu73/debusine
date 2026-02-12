@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 from unittest import mock
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
@@ -73,6 +74,15 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
             create_files=True,
         )
         return artifact
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_CELERY,
+                wtags.TASK_PREFIX + "server:packageupload:version:1",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

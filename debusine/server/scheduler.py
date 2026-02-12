@@ -35,6 +35,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django_celery_results.models import TaskResult
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.work_requests import SkipWorkRequest
@@ -44,6 +45,13 @@ from debusine.tasks import TaskConfigError
 from debusine.tasks.models import Confirmation, OutputData, OutputDataError
 
 logger = logging.getLogger(__name__)
+
+# Disable tag-based scheduling temporarily until all workers are updated to
+# provide worker tags: otherwise, with tag-based scheduling enabled, nothing
+# will get scheduled as empty worker-provided tag sets will not match task
+# requirements
+# TODO: enable after workers are up to date, and remove this prop
+USE_TAG_BASED_SCHEDULING: bool = False
 
 
 class AssignToWorkerError(Exception):
@@ -212,6 +220,21 @@ def _assign_work_request_to_worker_or_error(
         return None
 
 
+def get_provided_worker_tags(worker: Worker) -> set[str]:
+    """Get the set of tags provided by a worker."""
+    from debusine.server.tags import make_worker_provided_tagset
+
+    tagset = make_worker_provided_tagset()
+    tagset.add(
+        wtags.PROVENANCE_WORKER, worker.dynamic_metadata.get("provided_tags")
+    )
+    tagset.add(
+        wtags.PROVENANCE_ADMIN, worker.static_metadata.get("provided_tags")
+    )
+    tagset.finalize()
+    return tagset.tags
+
+
 @transaction.atomic
 def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     """
@@ -226,6 +249,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     if not _possible_to_schedule_for_worker(worker):
         return None
 
+    provided_worker_tags = get_provided_worker_tags(worker)
     worker_metadata = worker.metadata()
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
     tasks_denylist = worker_metadata.get("tasks_denylist", [])
@@ -244,6 +268,11 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
     for work_request in qs:
+        # TODO: move this filtering to the queryset
+        if USE_TAG_BASED_SCHEDULING and not (
+            set(work_request.scheduler_tags_required) <= provided_worker_tags
+        ):
+            continue  # pragma: no cover
         assigned_work_request = _assign_work_request_to_worker_or_error(
             work_request, worker
         )

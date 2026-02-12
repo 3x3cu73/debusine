@@ -33,6 +33,7 @@ from django.test import RequestFactory, override_settings
 from django.utils import timezone
 from django_prometheus.testutils import assert_metric_diff, save_registry
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -6236,6 +6237,15 @@ class ConfigureForWorkerTests(TestCase):
                 "parameter_summary": "hello_1.0-1 (amd64)",
             },
         )
+        self.assertCountEqual(
+            self.work_request.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
+        )
 
     def test_with_task_config(self) -> None:
         """Test with overrides to apply."""
@@ -6286,6 +6296,15 @@ class ConfigureForWorkerTests(TestCase):
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1 (amd64)",
             },
+        )
+        self.assertCountEqual(
+            self.work_request.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
         )
 
     def test_apply_defaults(self) -> None:
@@ -6349,6 +6368,15 @@ class ConfigureForWorkerTests(TestCase):
                 "subject": "hello",
                 "parameter_summary": "hello_1.0-1 (amd64)",
             },
+        )
+        self.assertCountEqual(
+            self.work_request.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
         )
 
     def test_invalid_config(self) -> None:

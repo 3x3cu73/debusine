@@ -21,6 +21,7 @@ from django.test import TestCase as DjangoTestCase
 from django.test import TransactionTestCase, override_settings
 from nacl.public import PrivateKey
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     LocalArtifact,
     SourcePackage,
@@ -54,6 +55,25 @@ from debusine.test.test_utils import create_remote_artifact
 
 class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Debsign` task."""
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"debsign": True})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:debsign:version:1",
+                wtags.CAP_PREFIX + "debsign",
+            ],
+        )
+
+    def test_get_provided_worker_tags_debsign_not_available(self) -> None:
+        self.mock_is_command_available({"debsign": False})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:debsign:version:1"],
+        )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
@@ -106,6 +126,17 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
                     "signing:debsign:version": task.TASK_VERSION,
                 }
             )
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        self.assertCountEqual(
+            task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_SIGNING,
+                wtags.TASK_PREFIX + "signing:debsign:version:1",
+                wtags.CAP_PREFIX + "debsign",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

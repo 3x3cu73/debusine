@@ -102,6 +102,8 @@ class WorkRequestResponse(ServerObject):
     artifacts: list[int]
     scope: str | None = None  # Server >= 0.12 specifies scope
     workspace: str
+    scheduler_tags_provided: list[str] = []
+    scheduler_tags_required: list[str] = []
 
     def __str__(self) -> str:
         """Return representation of the object."""

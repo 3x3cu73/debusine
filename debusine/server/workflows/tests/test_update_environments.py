@@ -11,6 +11,7 @@
 
 from typing import Any
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -294,6 +295,28 @@ class UpdateEnvironmentsWorkflowTests(
         )
         assert item is not None
         self.assertEqual(item.artifact, tarball)
+
+    def test_compute_system_required_tags(self) -> None:
+        wr = self.playground.create_workflow(
+            task_data={
+                "vendor": "debian",
+                "targets": [
+                    {
+                        "codenames": ["bookworm"],
+                        "architectures": ["amd64"],
+                        "mmdebstrap_template": {},
+                    }
+                ],
+            },
+            workspace=default_workspace(),
+            task_name="update_environments",
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data_one_target(self) -> None:
         wr = self.playground.create_workflow(

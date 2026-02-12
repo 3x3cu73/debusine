@@ -14,7 +14,7 @@ import inspect
 import logging
 from collections.abc import Callable
 from typing import Any, TYPE_CHECKING, override
-from unittest import mock
+from unittest import mock, skipIf
 
 from celery import states
 from celery.contrib.testing.app import TestApp, setup_default_app
@@ -26,6 +26,7 @@ from django.test import override_settings
 from django.utils import timezone
 from django_celery_results.models import TaskResult
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -43,8 +44,10 @@ from debusine.db.playground import scenarios
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
+    USE_TAG_BASED_SCHEDULING,
     _work_request_changed,
     _worker_changed,
+    get_provided_worker_tags,
     schedule,
     schedule_for_worker,
 )
@@ -168,6 +171,7 @@ class SchedulerTestCase(PlaygroundTestCase):
                 "system:architectures": ["amd64"],
                 "sbuild:version": Sbuild.TASK_VERSION,
                 "sbuild:available": True,
+                "signing:generatekey:version": 1,
                 "executor:unshare:available": True,
             }
         )
@@ -886,8 +890,16 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     def test_signing_work_request(self) -> None:
         """schedule_for_worker() assigns a signing work request."""
         signing_worker = self._create_worker(
-            enabled=True, worker_type=WorkerType.SIGNING
+            enabled=True,
+            worker_type=WorkerType.SIGNING,
         )
+        signing_worker.static_metadata = {
+            "provided_tags": [
+                wtags.WORKER_TYPE_SIGNING,
+                wtags.TASK_PREFIX + "signing:generatekey:version:1",
+            ]
+        }
+        signing_worker.save()
         with override_settings(DISABLE_AUTOMATIC_SCHEDULING=True):
             work_request = self.playground.create_signing_task(
                 task_name="generatekey",
@@ -940,6 +952,10 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         worker.dynamic_metadata = {
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
+            "provided_tags": [
+                wtags.WORKER_TYPE_CELERY,
+                wtags.TASK_PREFIX + "server:servernoop:version:1",
+            ],
         }
 
         for _ in range(3):
@@ -952,6 +968,60 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             task_name="servernoop", mark_pending=True
         )
         self.assertIsNone(schedule_for_worker(worker))
+
+    def test_get_provided_worker_tags(self) -> None:
+        worker = Worker.objects.get_or_create_celery()
+        for worker_tags, admin_tags, expected in (
+            ([], [], set()),
+            (None, None, set()),
+            (["a", "b"], [], {"a", "b"}),
+            ([], ["a", "b"], {"a", "b"}),
+            (["a"], ["b"], {"a", "b"}),
+        ):
+            with self.subTest(
+                worker_tags=repr(worker_tags), admin_tags=repr(admin_tags)
+            ):
+                worker.dynamic_metadata = {"provided_tags": worker_tags}
+                worker.static_metadata = {"provided_tags": admin_tags}
+                self.assertEqual(get_provided_worker_tags(worker), expected)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    @skipIf(
+        not USE_TAG_BASED_SCHEDULING,
+        "tag based scheduling is temporarily disabled",
+    )
+    def test_task_required_tags_enforced(self) -> None:  # pragma: no cover
+        work_request = self.create_sample_sbuild_work_request()
+        for required, provided, accepted in (
+            ([], [], True),
+            ([], ["a"], True),
+            (["a"], [], False),
+            (["a"], ["a"], True),
+            (["a"], ["b"], False),
+            (["a", "b", "c"], ["a", "b"], False),
+            (["a", "b", "c"], ["a", "b", "c"], True),
+            (["a", "b", "c"], ["a", "b", "c", "d"], True),
+        ):
+            with (
+                self.subTest(required=repr(required), provided=repr(provided)),
+                mock.patch(
+                    "debusine.server.scheduler.get_provided_worker_tags",
+                    return_value=set(provided),
+                ),
+                mock.patch(
+                    "debusine.server.scheduler"
+                    "._assign_work_request_to_worker_or_error"
+                ) as assign_work_request,
+            ):
+                work_request.scheduler_tags_required = required
+                work_request.save()
+                schedule_for_worker(self.worker), work_request
+                if accepted:
+                    assign_work_request.assert_called_with(
+                        work_request, self.worker
+                    )
+                else:
+                    assign_work_request.assert_not_called()
 
     def test_work_request_changed_has_kwargs(self) -> None:
         """
@@ -1152,6 +1222,11 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         worker.dynamic_metadata = {
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
+            "provided_tags": [
+                wtags.WORKER_TYPE_CELERY,
+                wtags.TASK_PREFIX
+                + f"server:servernoop:version:{ServerNoop.TASK_VERSION}",
+            ],
         }
         work_request = self.playground.create_server_task(
             task_name="servernoop", mark_pending=True

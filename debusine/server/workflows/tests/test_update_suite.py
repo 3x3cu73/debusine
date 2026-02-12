@@ -12,6 +12,7 @@
 import pydantic_core
 from django.db import connection
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.db.models import (
     Collection,
@@ -41,6 +42,22 @@ class UpdateSuiteWorkflowTests(TestCase):
             name="index:Release",
             data={"path": "Release"},
             created_by_user=self.playground.get_default_user(),
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.playground.create_collection("sid", CollectionCategory.SUITE)
+        wr = self.playground.create_workflow(
+            task_name="update_suite",
+            task_data=UpdateSuiteData(
+                suite_collection=f"sid@{CollectionCategory.SUITE}"
+            ),
+        )
+
+        workflow = wr.get_task()
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
         )
 
     def test_compute_dynamic_data(self) -> None:

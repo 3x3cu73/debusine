@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 
 import psutil
 
+import debusine.worker.tags as wtags
 from debusine.tasks.models import WorkerType
 from debusine.test import TestCase
 from debusine.worker import system_information
@@ -194,6 +195,80 @@ class TestSystemInformation(TestCase):
                     "system:architectures": kernel_supported_architectures,
                 },
             )
+
+    def test_system_provided_tags_without_native_kernel_supported_architectures(
+        self,
+    ) -> None:
+        """
+        system_provided_tags() does not include build-arch tags.
+
+        Functions native_architecture and kernel_supported_architectures
+        returned None.
+        """
+        with (
+            mock.patch(
+                "debusine.worker.system_information.native_architecture",
+                return_value=None,
+            ) as architecture_mocked,
+            mock.patch(
+                "debusine.worker.system_information"
+                ".kernel_supported_architectures",
+                return_value=None,
+            ) as kernel_supported_architectures_mocked,
+        ):
+            tags = system_information.system_provided_tags(WorkerType.EXTERNAL)
+
+        architecture_mocked.assert_called()
+        kernel_supported_architectures_mocked.assert_called()
+
+        self.assertEqual(
+            [t for t in tags if t.startswith(wtags.BUILD_ARCH_PREFIX)], []
+        )
+
+    def test_system_provided_tags_arch_same_as_native(
+        self,
+    ) -> None:
+        """
+        system_provided_tags() returns native architecture.
+
+        Method system_information.kernel_supported_architectures() returns
+        None: architectures is the same as native_architecture.
+        """
+        native_architecture = system_information.native_architecture()
+        assert native_architecture is not None
+
+        with mock.patch(
+            "debusine.worker.system_information.kernel_supported_architectures",
+            return_value=None,
+        ):
+            tags = system_information.system_provided_tags(WorkerType.EXTERNAL)
+
+        self.assertEqual(
+            [t for t in tags if t.startswith(wtags.BUILD_ARCH_PREFIX)],
+            [wtags.BUILD_ARCH_PREFIX + native_architecture],
+        )
+
+    def test_system_provided_tags_arch_different_than_native(
+        self,
+    ) -> None:
+        """system_provided_tags() returns all available architectures."""
+        native_architecture = system_information.native_architecture()
+        assert native_architecture is not None
+        kernel_supported_architectures = ["x1", "x2"]
+        with mock.patch(
+            "debusine.worker.system_information.kernel_supported_architectures",
+            return_value=kernel_supported_architectures,
+        ):
+            tags = system_information.system_provided_tags(WorkerType.EXTERNAL)
+
+        self.assertCountEqual(
+            [t for t in tags if t.startswith(wtags.BUILD_ARCH_PREFIX)],
+            [
+                wtags.BUILD_ARCH_PREFIX + native_architecture,
+                wtags.BUILD_ARCH_PREFIX + "x1",
+                wtags.BUILD_ARCH_PREFIX + "x2",
+            ],
+        )
 
     def test_system_metadata_celery(self) -> None:
         """system_metadata() returns valid metadata for a Celery worker."""

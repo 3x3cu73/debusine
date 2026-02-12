@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.db.models import (
     Artifact,
@@ -797,6 +798,27 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             copy_collection_items.task_data, {"copies": expected_copies}
         )
         self.assert_updates_indexes(package_publish, target_suite)
+
+    def test_compute_system_required_tags(self) -> None:
+        upload_artifact = (
+            self.playground.create_upload_artifacts(src_name="hello")
+        ).upload
+        target_suite = self.create_suite_collection("bookworm")
+
+        workflow = self.create_package_publish_workflow(
+            task_data=PackagePublishWorkflowData(
+                binary_artifacts=LookupMultiple((upload_artifact.id,)),
+                target_suite=(
+                    f"{target_suite.name}@{CollectionCategory.SUITE}"
+                ),
+                source_artifact=self.source_artifact.id,
+            )
+        )
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data_binary_package(self) -> None:
         upload_artifact = (

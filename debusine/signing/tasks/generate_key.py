@@ -28,6 +28,8 @@ class GenerateKey(
 ):
     """Task that generates a new key."""
 
+    TASK_VERSION = 1
+
     _key: Key | None = None
 
     @override

@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 
 from django.utils import timezone
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -219,6 +220,32 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
             workflow.validate_input()
+
+    def test_compute_system_required_tags(self) -> None:
+        wr = self.playground.create_workflow(
+            task_name="qa",
+            task_data=QAWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple(
+                    ("internal@collections/name:build-amd64",)
+                ),
+                package_build_logs=LookupMultiple(
+                    ("internal@collections/name:buildlog-amd64",)
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+            internal_collection_artifacts=[
+                (self.binary_artifact, {"name": "build-amd64"}),
+                (self.package_build_log, {"name": "buildlog-amd64"}),
+            ],
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         wr = self.playground.create_workflow(

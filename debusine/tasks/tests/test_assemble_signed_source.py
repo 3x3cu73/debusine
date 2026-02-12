@@ -21,6 +21,7 @@ from textwrap import dedent
 from typing import Any, AnyStr
 from unittest import mock
 
+import debusine.worker.tags as wtags
 from debian import deb822
 from debusine.artifacts import LocalArtifact, SourcePackage, Upload
 from debusine.artifacts.models import (
@@ -173,6 +174,16 @@ class AssembleSignedSourceTests(
                     "assemblesignedsource:version": self.task.TASK_VERSION,
                 }
             )
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:assemblesignedsource:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

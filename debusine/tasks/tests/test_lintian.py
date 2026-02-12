@@ -19,6 +19,7 @@ from typing import Any, cast
 from unittest import mock
 from unittest.mock import MagicMock, call
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -743,6 +744,24 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
     def test_configure_valid_task_binary_ids(self) -> None:
         """Configure valid: does not raise any exception."""
         self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:lintian:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:lintian:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(

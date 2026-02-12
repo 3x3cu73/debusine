@@ -17,6 +17,7 @@ from typing import Any, cast, override
 
 import pydantic
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
@@ -85,6 +86,20 @@ class Autopkgtest(
         metadata[available_key] = utils.is_command_available("autopkgtest")
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("autopkgtest"):
+            tags.add(wtags.CAP_PREFIX + "autopkgtest")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "autopkgtest")
+        return tags
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

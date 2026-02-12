@@ -146,6 +146,8 @@ class WorkRequestTestCase(TestCase):
                     else work_request.aborted_by.id
                 ),
                 "links": self.get_links(work_request),
+                "scheduler_tags_provided": work_request.scheduler_tags_provided,
+                "scheduler_tags_required": work_request.scheduler_tags_required,
             },
         )
 
@@ -244,6 +246,12 @@ class WorkRequestTestCase(TestCase):
                         else work_request.aborted_by.id
                     ),
                     "links": self.get_links(work_request),
+                    "scheduler_tags_provided": (
+                        work_request.scheduler_tags_provided
+                    ),
+                    "scheduler_tags_required": (
+                        work_request.scheduler_tags_required
+                    ),
                 }
             )
 

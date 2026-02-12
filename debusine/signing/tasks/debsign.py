@@ -21,6 +21,7 @@ import shutil
 from pathlib import Path
 from typing import Any, override
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
@@ -61,6 +62,20 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         )
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("debsign"):
+            tags.add(wtags.CAP_PREFIX + "debsign")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "debsign")
+        return tags
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

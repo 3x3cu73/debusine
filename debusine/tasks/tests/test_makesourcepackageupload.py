@@ -14,6 +14,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import call
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -87,6 +88,24 @@ class MakeSourcePackageUploadTests(
                     ),
                 ),
             }
+        )
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:makesourcepackageupload:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:makesourcepackageupload:version:1",
+                wtags.EXECUTOR_PREFIX + "unshare",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

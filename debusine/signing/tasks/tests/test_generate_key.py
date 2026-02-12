@@ -19,6 +19,7 @@ from cryptography.x509 import load_pem_x509_certificate
 from django.test import TransactionTestCase, override_settings
 from nacl.public import PrivateKey, SealedBox
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import EmptyArtifactData, WorkRequestResults
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
@@ -37,6 +38,18 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         debusine_mock = mock.create_autospec(spec=Debusine)
         task.configure_server_access(debusine_mock)
         return debusine_mock
+
+    def test_get_provided_worker_tags(self) -> None:
+        task = GenerateKey(
+            task_data={"purpose": "uefi", "description": "A UEFI key"},
+            dynamic_task_data={},
+        )
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:generatekey:version:1",
+            ],
+        )
 
     def test_uefi(self) -> None:
         """Integration test: generate and store a real UEFI key."""

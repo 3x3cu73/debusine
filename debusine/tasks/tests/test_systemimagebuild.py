@@ -11,6 +11,7 @@
 
 from typing import Any
 
+import debusine.worker.tags as wtags
 from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant
 from debusine.tasks.systemimagebuild import SystemImageBuild
 from debusine.tasks.tests.helper_mixin import (
@@ -79,6 +80,23 @@ class SystemImageBuildTests(
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
         self.task_db = FakeTaskDatabase()
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:systemimagebuildimpl:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX + "worker:systemimagebuildimpl:version:1",
+            ],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Test compute_dynamic_data."""

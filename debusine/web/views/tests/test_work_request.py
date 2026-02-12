@@ -37,6 +37,7 @@ from django.utils.timesince import timesince
 from lxml import etree, html
 from rest_framework import status
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -608,6 +609,22 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(orig["build_architecture"], "amd64")
         self.assertEqual(configured["build_architecture"], "arm64")
         self.assertEqual(orig["build_architecture"], "amd64")
+
+        scheduler_tags = self.assertHasCardYaml(
+            tree, div_id="card-scheduler-tags"
+        )
+        self.assertEqual(
+            scheduler_tags,
+            {
+                "provided": [],
+                "required": [
+                    wtags.CAP_PREFIX + "sbuild",
+                    wtags.EXECUTOR_PREFIX + "unshare",
+                    wtags.TASK_PREFIX + 'worker:sbuild:version:1',
+                    wtags.WORKER_TYPE_EXTERNAL,
+                ],
+            },
+        )
 
         dynamic_data = self.assertHasCardYaml(tree, div_id="card-dynamic_data")
         configured_task_data = self.assertHasCardYaml(

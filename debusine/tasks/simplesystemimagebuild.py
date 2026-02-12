@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, override
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.artifacts.models import WorkRequestResults
@@ -38,6 +39,20 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         metadata[available_key] = utils.is_command_available("mmdebstrap")
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("mmdebstrap"):
+            tags.add(wtags.CAP_PREFIX + "mmdebstrap")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "mmdebstrap")
+        return tags
 
     @override
     def build_architecture(self) -> str:
