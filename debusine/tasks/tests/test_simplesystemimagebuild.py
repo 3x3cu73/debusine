@@ -197,6 +197,7 @@ class SimpleSystemImageBuildTests(
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
             ],
         )
 

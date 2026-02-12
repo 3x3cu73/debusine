@@ -87,6 +87,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
             [
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:mmdebstrap:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
             ],
         )
 

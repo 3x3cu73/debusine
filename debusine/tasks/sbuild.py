@@ -202,6 +202,12 @@ class Sbuild(
         return tags
 
     @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "sbuild")
+        return tags
+
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check the specified worker can run the requested task."""
         if not super().can_run_on(worker_metadata):

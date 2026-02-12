@@ -48,6 +48,12 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         return tags
 
     @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "mmdebstrap")
+        return tags
+
+    @override
     def build_architecture(self) -> str:
         """Return architecture."""
         return self.data.bootstrap_options.architecture

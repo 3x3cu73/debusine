@@ -68,6 +68,12 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         return tags
 
     @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "sbsign")
+        return tags
+
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):

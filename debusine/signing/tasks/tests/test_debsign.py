@@ -135,6 +135,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             [
                 wtags.WORKER_TYPE_SIGNING,
                 wtags.TASK_PREFIX + "signing:debsign:version:1",
+                wtags.CAP_PREFIX + "debsign",
             ],
         )
 

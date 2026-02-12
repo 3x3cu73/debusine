@@ -618,6 +618,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             {
                 "provided": [],
                 "required": [
+                    wtags.CAP_PREFIX + "sbuild",
                     wtags.EXECUTOR_PREFIX + "unshare",
                     wtags.TASK_PREFIX + 'worker:sbuild:version:1',
                     wtags.WORKER_TYPE_EXTERNAL,

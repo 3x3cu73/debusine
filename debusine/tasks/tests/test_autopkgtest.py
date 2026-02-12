@@ -611,6 +611,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.TASK_PREFIX + "worker:autopkgtest:version:1",
                 wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "autopkgtest",
             ],
         )
 

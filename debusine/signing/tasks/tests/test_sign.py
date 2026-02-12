@@ -299,6 +299,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             [
                 wtags.WORKER_TYPE_SIGNING,
                 wtags.TASK_PREFIX + "signing:sign:version:1",
+                wtags.CAP_PREFIX + "sbsign",
             ],
         )
 
