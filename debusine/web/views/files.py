@@ -384,7 +384,9 @@ class LogFileWidget(FileWidget):
         """Add context data for text files."""
         context = super().get_context_data()
 
-        context["file_contents_div_id"] = f"file-contents{self.suffix()}"
+        context["formatted_content_div_id"] = (
+            f"formatted-content{self.suffix()}"
+        )
 
         if not self.file_in_artifact.complete:
             return context
@@ -414,7 +416,9 @@ class TextFileWidget(FileWidget):
         """Add context data for text files."""
         context = super().get_context_data()
 
-        context["file_contents_div_id"] = f"file-contents{self.suffix()}"
+        context["formatted_content_div_id"] = (
+            f"formatted-content{self.suffix()}"
+        )
 
         if self.file_in_artifact.complete:
             # Generate CSS with:
@@ -447,7 +451,7 @@ class TextFileWidget(FileWidget):
                     lexer = pygments.lexers.get_lexer_for_mimetype("text/plain")
 
             formatter = LinenoHtmlFormatter(
-                cssclass="file-contents",
+                cssclass="formatted-content",
                 linenos=False,
                 suffix=self.suffix(),
             )

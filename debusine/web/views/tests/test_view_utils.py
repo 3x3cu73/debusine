@@ -97,7 +97,7 @@ class ReadFileTests(TestCase):
 class TestViewUtils(TestCase):
     """Tests for view_utils functions."""
 
-    CONTENTS_XPATH = 'string(//div[@class="file-contents"]/pre)'
+    CONTENTS_XPATH = 'string(//div[@class="formatted-content"]/pre)'
 
     def test_as_yaml_round_trip(self) -> None:
         for value in (

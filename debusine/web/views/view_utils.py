@@ -41,7 +41,7 @@ class UIDumper(yaml.SafeDumper):
 def syntax_highlight(lexer_name: str, data: str) -> SafeString:
     """Return syntax-highlighted HTML for data using Pygments lexer."""
     formatter = pygments.formatters.HtmlFormatter(
-        cssclass="file-contents", linenos=False
+        cssclass="formatted-content", linenos=False
     )
     lexer = pygments.lexers.get_lexer_by_name(lexer_name)
     return SafeString(pygments.highlight(data, lexer, formatter))

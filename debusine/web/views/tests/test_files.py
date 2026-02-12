@@ -589,7 +589,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                         "file_in_artifact": file,
                         "file_lineno_width": 2,
                         "file_ui": FileUI.from_file_in_artifact(file),
-                        "file_contents_div_id": "file-contents",
+                        "formatted_content_div_id": "formatted-content",
                     },
                 )
 
@@ -607,7 +607,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
-                "file_contents_div_id": "file-contents",
+                "formatted_content_div_id": "formatted-content",
             },
         )
 
@@ -631,7 +631,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             context["file_content"],
             textwrap.dedent(
                 """\
-                <div class="file-contents">
+                <div class="formatted-content">
                 <a id="L1" href="#L1">1</a><i># Title\n</i>
                 <a id="L2" href="#L2">2</a><i>Text\n</i>
                 </div>\n
@@ -700,7 +700,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
     file: ClassVar[FileInArtifact]
 
     before_contents = (
-        '<div class="file-contents"><pre class="m-0 p-0"><span></span>'
+        '<div class="formatted-content"><pre class="m-0 p-0"><span></span>'
     )
     after_contents = '</pre></div>'
 
@@ -784,11 +784,13 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
 
         self.assertIsInstance(context["file_ui"], FileUI)
         self.assertEqual(context["file_in_artifact"], self.file)
-        self.assertEqual(context["file_contents_div_id"], "file-contents")
+        self.assertEqual(
+            context["formatted_content_div_id"], "formatted-content"
+        )
         self.assertCountEqual(
             context.keys(),
             {
-                "file_contents_div_id",
+                "formatted_content_div_id",
                 "file_in_artifact",
                 "file_lineno_width",
                 "file_ui",
@@ -875,11 +877,13 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         self.assertEqual(context["suffix"], "-tag")
         self.assertIsInstance(context["file_ui"], FileUI)
         self.assertEqual(context["file_in_artifact"], self.file)
-        self.assertEqual(context["file_contents_div_id"], "file-contents-tag")
+        self.assertEqual(
+            context["formatted_content_div_id"], "formatted-content-tag"
+        )
         self.assertCountEqual(
             context.keys(),
             {
-                "file_contents_div_id",
+                "formatted_content_div_id",
                 "file_in_artifact",
                 "file_lineno_width",
                 "file_ui",
@@ -910,7 +914,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(rendered)
 
         file_contents = self.assertHasElement(
-            tree, '//div[@id="file-contents"]'
+            tree, '//div[@id="formatted-content"]'
         )
 
         card_body = self.assertHasElement(
@@ -919,7 +923,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
 
         # Assert two untitled sections (lines that are not collapsible)
         first_untitled_section = self.assertHasElement(
-            card_body, './pre[@class="file-contents"][1]'
+            card_body, './pre[@class="formatted-content"][1]'
         )
         self.assertEqual(len(first_untitled_section.xpath("./i")), 1)
         self.assertEqual(
@@ -927,7 +931,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         )
 
         second_untitled_section = self.assertHasElement(
-            card_body, './pre[@class="file-contents"][2]'
+            card_body, './pre[@class="formatted-content"][2]'
         )
         self.assertEqual(len(second_untitled_section.xpath("./i")), 1)
         self.assertEqual(
@@ -943,7 +947,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(label, "A title")
 
         section_pre = self.assertHasElement(
-            details, './pre[@class="file-contents"]'
+            details, './pre[@class="formatted-content"]'
         )
 
         section_lines = section_pre.xpath("./i")
@@ -960,7 +964,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
         self.assertEqual(
             context,
             {
-                "file_contents_div_id": "file-contents",
+                "formatted_content_div_id": "formatted-content",
                 "file_ui": FileUI.from_file_in_artifact(self.file),
                 "file_in_artifact": self.file,
             },
