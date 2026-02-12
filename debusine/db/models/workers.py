@@ -117,13 +117,18 @@ class WorkerQuerySet[A](QuerySet["Worker", A]):
         """
         Annotate workers with `idle_time`.
 
-        `Worker.idle_time` will be 0 for workers currently assigned a running
-        work request, or the number of seconds the worker has been spending
-        without a running work request assigned.
+        `Worker.idle_time` will be 0 for workers currently assigned a work
+        request, or the number of seconds the worker has been spending without
+        a work request assigned.
         """
         tasks = WorkRequest.objects.filter(worker=OuterRef("pk"))
 
-        running_tasks = tasks.filter(status=WorkRequest.Statuses.RUNNING)
+        active_tasks = tasks.filter(
+            status__in=(
+                WorkRequest.Statuses.RUNNING,
+                WorkRequest.Statuses.PENDING,
+            )
+        )
 
         last_tasks = tasks.filter(
             completed_at__gt=F("worker__instance_created_at")
@@ -141,7 +146,7 @@ class WorkerQuerySet[A](QuerySet["Worker", A]):
         return self.annotate(
             idle_time=Case(
                 When(
-                    Exists(running_tasks),
+                    Exists(active_tasks),
                     then=0,
                 ),
                 When(

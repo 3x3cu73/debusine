@@ -1,0 +1,1 @@
+Don't consider a worker pool worker idle if it has PENDING tasks.
