@@ -143,6 +143,10 @@ class Command(abc.ABC):
                 + ', '.join(repr(x) for x in cls.commands_by_group.keys())
             )
         for command_cls in cls.commands_by_group[group]:
+            # Skip deprecated commands during shell completion
+            if command_cls.deprecated and "_ARGCOMPLETE" in os.environ:
+                continue
+
             description = _get_help(command_cls)
             kwargs: dict[str, Any] = {"help": description}
             if command_cls.deprecated:
