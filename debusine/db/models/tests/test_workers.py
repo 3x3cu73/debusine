@@ -429,7 +429,7 @@ class WorkerManagerTests(TestCase):
             .values_list("idle_time", flat=True)
             .get(pk=worker.pk)
         )
-        self.assertGreaterEqual(idle_time, 0)
+        self.assertEqual(idle_time, 0)
 
     def test_with_idle_time_pending_task(self) -> None:
         """Compute idle_time with a pending task."""
