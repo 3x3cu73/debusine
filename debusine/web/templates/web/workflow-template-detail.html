@@ -27,7 +27,7 @@
         <tr>
             <td colspan="2">
                 <div id="task-data" class="card">
-                    <div class="card-body text-white bg-dark rounded">{{ workflow_template.static_parameters|format_yaml }}</div>
+                    <div class="card-body text-white bg-dark rounded">{{ workflow_template.static_parameters|as_yaml }}</div>
                 </div>
             </td>
         </tr>
@@ -37,7 +37,7 @@
         <tr>
             <td colspan="2">
                 <div id="runtime-parameters" class="card">
-                    <div class="card-body text-white bg-dark rounded">{{ workflow_template.runtime_parameters|format_yaml }}</div>
+                    <div class="card-body text-white bg-dark rounded">{{ workflow_template.runtime_parameters|as_yaml }}</div>
                 </div>
             </td>
         </tr>

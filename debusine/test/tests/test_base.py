@@ -463,7 +463,7 @@ class TestCaseTests(TestCase):
 
     def test_assertYAMLContentEqual(self) -> None:
         """Test :py:meth:`assertYAMLContentEqual`."""
-        from debusine.web.views.view_utils import format_yaml
+        from debusine.web.views.view_utils import highlight_as_yaml
 
         for data in (
             None,
@@ -476,7 +476,7 @@ class TestCaseTests(TestCase):
             {1: "one", "two": 2},
         ):
             with self.subTest(data=data):
-                html = format_yaml(data)
+                html = highlight_as_yaml(data)
                 tree = self.assertHTMLValid(html)
                 self.assertYAMLContentEqual(tree, data)
 

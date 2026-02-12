@@ -49,11 +49,11 @@
             </tr>
             <tr id="row-specifications">
                 <th>Specifications</th>
-                <td class="text-white bg-dark">{{ worker_pool.specifications|format_yaml }}</td>
+                <td class="text-white bg-dark">{{ worker_pool.specifications|as_yaml }}</td>
             </tr>
             <tr id="row-limits">
                 <th>Limits</th>
-                <td class="text-white bg-dark">{{ worker_pool.limits|format_yaml }}</td>
+                <td class="text-white bg-dark">{{ worker_pool.limits|as_yaml }}</td>
             </tr>
         </tbody>
     </table>

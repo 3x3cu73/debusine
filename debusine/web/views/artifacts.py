@@ -47,7 +47,7 @@ from debusine.web.views.files import (
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.mixins import UIShortcutsMixin
 from debusine.web.views.places import Place
-from debusine.web.views.view_utils import format_yaml
+from debusine.web.views.view_utils import highlight_as_yaml
 
 
 class ArtifactView(WorkspaceView, UIShortcutsMixin, abc.ABC):
@@ -160,7 +160,7 @@ class ArtifactDetailView(ArtifactView, DetailViewBase[Artifact]):
 
         ctx["artifact_label"] = self.object.get_label()
         ctx["file_list"] = self.file_list
-        ctx["artifact_data"] = format_yaml(self.object.data)
+        ctx["artifact_data"] = highlight_as_yaml(self.object.data)
 
         ctx["forward"] = (
             Artifact.objects.filter(targeted_by__artifact=self.object)
