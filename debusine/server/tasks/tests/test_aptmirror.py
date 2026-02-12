@@ -9,6 +9,7 @@
 
 """Unit tests for the APTMirror task."""
 
+import bz2
 import gzip
 import hashlib
 import logging
@@ -852,13 +853,13 @@ class APTMirrorTests(TestCase):
         origin_translation_en_path = origin_path / "contrib/i18n/Translation-en"
         origin_translation_en_path.parent.mkdir(parents=True)
         origin_translation_en_path.write_text("Translation-en\n")
-        origin_translation_en_gz_path = origin_translation_en_path.with_suffix(
-            ".gz"
+        origin_translation_en_bz2_path = origin_translation_en_path.with_suffix(
+            ".bz2"
         )
-        with gzip.open(
-            origin_translation_en_gz_path, "wt"
-        ) as translation_en_gz:
-            translation_en_gz.write(origin_translation_en_path.read_text())
+        with bz2.open(
+            origin_translation_en_bz2_path, "wt"
+        ) as translation_en_bz2:
+            translation_en_bz2.write(origin_translation_en_path.read_text())
 
         (unused_path := origin_path / "Unused").touch()
 
@@ -877,7 +878,7 @@ class APTMirrorTests(TestCase):
                     origin_contents_amd64_path,
                     origin_contents_udeb_amd64_path,
                     origin_translation_en_path,
-                    origin_translation_en_gz_path,
+                    origin_translation_en_bz2_path,
                     unused_path,
                 ),
             )
@@ -909,8 +910,8 @@ class APTMirrorTests(TestCase):
             )
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/dists/bookworm/contrib/i18n/Translation-en.gz",
-                body=origin_translation_en_gz_path.read_bytes(),
+                f"{task.data.url}/dists/bookworm/contrib/i18n/Translation-en.bz2",
+                body=origin_translation_en_bz2_path.read_bytes(),
             )
 
             task.fetch_indexes(temp_path)
@@ -955,9 +956,9 @@ class APTMirrorTests(TestCase):
                             False,
                         ),
                         (
-                            "contrib/i18n/Translation-en.gz",
+                            "contrib/i18n/Translation-en.bz2",
                             None,
-                            origin_translation_en_gz_path,
+                            origin_translation_en_bz2_path,
                             True,
                         ),
                     )
