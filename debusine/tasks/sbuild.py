@@ -673,6 +673,12 @@ class Sbuild(
                     remote_binary_package.id,
                     RelationType.RELATES_TO,
                 )
+                if remote_build_log is not None:
+                    self.debusine.relation_create(
+                        remote_build_log.id,
+                        remote_binary_upload.id,
+                        RelationType.RELATES_TO,
+                    )
 
         if (
             remote_binary_upload is not None

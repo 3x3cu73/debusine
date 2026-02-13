@@ -19,6 +19,7 @@ a. :artifact:`debian:package-build-log`: sbuild output
 
    * relates-to: ``source_artifact``
    * relates-to: ``b``
+   * relates-to: ``c``
 
 b. :artifact:`debian:binary-package`: one for each binary package
    (``*.deb``) built from the source package

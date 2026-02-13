@@ -2134,6 +2134,52 @@ broken-packages: 4
             expected_upload_artifact_calls
         )
 
+    def test_upload_artifacts_changes_but_no_build_log(self) -> None:
+        """upload_artifacts() called with a .changes file but no build log."""
+        temp_directory = self.create_temporary_directory()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        self.write_dsc_example_file(self.task._dsc_file)
+        self.write_deb_file(deb_file := temp_directory / "hello_1.0_amd64.deb")
+        changes_file = temp_directory / "hello_1.0_amd64.changes"
+        self.write_changes_file(changes_file, [deb_file])
+        debusine_mock = self.patch_sbuild_debusine()
+
+        self.task.upload_artifacts(
+            temp_directory, execution_result=WorkRequestResults.SUCCESS
+        )
+
+        workspace_name = self.task.workspace_name
+
+        expected_upload_artifact_calls = [
+            call(
+                BinaryPackage.create(file=deb_file),
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
+            ),
+            call(
+                Upload.create(changes_file=changes_file),
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
+            ),
+            call(
+                SigningInputArtifact.create([changes_file], temp_directory),
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
+            ),
+        ]
+        self.assertEqual(
+            debusine_mock.upload_artifact.call_count,
+            len(expected_upload_artifact_calls),
+        )
+        debusine_mock.upload_artifact.assert_has_calls(
+            expected_upload_artifact_calls
+        )
+
+        # Ensure that upload_artifacts tried to create relations
+        # (the exact creation of relations is tested in
+        # test_create_relations).
+        self.assertGreaterEqual(debusine_mock.relation_create.call_count, 1)
+
     def test_upload_artifacts(self) -> None:
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()
@@ -2205,7 +2251,7 @@ broken-packages: 4
             expected_upload_artifact_calls
         )
 
-        # Ensure that _upload_artifacts tried to create relations
+        # Ensure that upload_artifacts tried to create relations
         # (the exact creation of relations is tested in
         # test_create_relations).
         self.assertGreaterEqual(debusine_mock.relation_create.call_count, 1)
@@ -2258,6 +2304,11 @@ broken-packages: 4
             call(
                 artifacts["binary_upload"].id,
                 artifacts["binary_package"].id,
+                "relates-to",
+            ),
+            call(
+                artifacts["build_log"].id,
+                artifacts["binary_upload"].id,
                 "relates-to",
             ),
             call(
