@@ -133,3 +133,19 @@ Describe the workspace that contains the task.
 
 * ``task:workspace:{scope_name}:{workspace_name}``: the task is in the given
   workspace.
+
+.. _scheduler-tags-task-group:
+
+``task:group``
+--------------
+
+Declare that the user who created the task is a member of a group.
+
+* ``task:group:{scope_name}:{workspace_name}:{group_name}``: the user is a member of this group.
+
+``scope_name`` and ``group_name`` correspond to the scope and name of the group.
+
+Given that a group is only optionally assigned to a workspace,
+``workspace_name`` corresponds to the workspace name of the group, when
+present, or to the empty string otherwise. A tag for a non-workspaced group
+could then be, for example: ``task:group:debian::Debian``.

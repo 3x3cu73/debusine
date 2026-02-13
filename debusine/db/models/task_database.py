@@ -212,6 +212,31 @@ class TaskDatabase(TaskDatabaseInterface):
         assert isinstance(suite.manager, DebianSuiteManager)
         return suite.manager.export_signing_keys()
 
+    def compute_system_provided_tags(self) -> set[str]:
+        """Compute the system set of task-provided tags."""
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
+
+        ws = self.work_request.workspace
+
+        provided_tags: set[str] = set()
+        provided_tags.add(ttags.SCOPE_PREFIX + ws.scope.name)
+        provided_tags.add(ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}")
+
+        for group in self.work_request.created_by.debusine_groups.values(
+            "scope__name", "workspace__name", "name"
+        ):
+            provided_tags.add(
+                ttags.GROUP_PREFIX
+                + group["scope__name"]
+                + ":"
+                + (group["workspace__name"] or "")
+                + ":"
+                + group["name"]
+            )
+
+        return provided_tags
+
     def apply_task_configuration(
         self,
         task: BaseTask[Any, Any],
@@ -254,10 +279,7 @@ class TaskDatabase(TaskDatabaseInterface):
 
         # Build the set of task-provided tags
         tagset = tags.make_task_provided_tagset()
-        tagset.add(
-            ttags.PROVENANCE_SYSTEM,
-            task.compute_system_provided_tags(self.work_request),
-        )
+        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
         tagset.finalize()
         self.work_request.scheduler_tags_provided = sorted(tagset.tags)
         del tagset

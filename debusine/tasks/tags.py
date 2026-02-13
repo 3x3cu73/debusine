@@ -17,6 +17,8 @@ PROVENANCE_SYSTEM = "system"
 SCOPE_PREFIX = "task:scope:"
 #: Prefix for scope tags
 WORKSPACE_PREFIX = "task:workspace:"
+#: Prefix for user groups
+GROUP_PREFIX = "task:group:"
 
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("task-provided")

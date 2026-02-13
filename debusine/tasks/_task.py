@@ -531,20 +531,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return True
 
-    def compute_system_provided_tags(
-        self, work_request: "WorkRequest"
-    ) -> set[str]:
-        """Compute the system set of task-provided tags."""
-        # Prevent circular import
-        import debusine.tasks.tags as ttags
-
-        ws = work_request.workspace
-
-        provided_tags: set[str] = set()
-        provided_tags.add(ttags.SCOPE_PREFIX + ws.scope.name)
-        provided_tags.add(ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}")
-        return provided_tags
-
     def compute_system_required_tags(self) -> set[str]:
         """Compute the system set of task-required tags."""
         # Prevent circular import
