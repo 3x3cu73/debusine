@@ -1,0 +1,1 @@
+Show the aborting user in the “Aborted” work request status badge.
