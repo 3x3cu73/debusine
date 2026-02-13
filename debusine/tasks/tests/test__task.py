@@ -823,7 +823,10 @@ class BaseTaskTests(TestCase):
             self.task.compute_system_provided_tags(
                 work_request  # type: ignore[arg-type]
             ),
-            [ttags.SCOPE_PREFIX + "scope-name"],
+            [
+                ttags.SCOPE_PREFIX + "scope-name",
+                ttags.WORKSPACE_PREFIX + "scope-name:workspace-name",
+            ],
         )
 
     def test_compute_system_required_tags(self) -> None:

@@ -615,7 +615,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(
             scheduler_tags,
             {
-                "provided": [ttags.SCOPE_PREFIX + self.scenario.scope.name],
+                "provided": [
+                    ttags.SCOPE_PREFIX + self.scenario.scope.name,
+                    ttags.WORKSPACE_PREFIX
+                    + self.scenario.scope.name
+                    + ":"
+                    + self.scenario.workspace.name,
+                ],
                 "required": [
                     wtags.CAP_PREFIX + "sbuild",
                     wtags.EXECUTOR_PREFIX + "unshare",

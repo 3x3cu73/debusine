@@ -123,3 +123,13 @@ Tags provided by tasks
 Describe the scope that contains the task.
 
 * ``task:scope:{scope_name}``: the task is in the given scope.
+
+.. _scheduler-tags-task-workspace:
+
+``task:workspace``
+------------------
+
+Describe the workspace that contains the task.
+
+* ``task:workspace:{scope_name}:{workspace_name}``: the task is in the given
+  workspace.

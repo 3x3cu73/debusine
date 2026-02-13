@@ -491,14 +491,8 @@ This section lists draft ontologies not yet moved to implementation. For
 implemented tags, see:
 
 * :ref:`scheduler-tags-task-scope`
+* :ref:`scheduler-tags-task-workspace`
 
-``task:workspace``
-~~~~~~~~~~~~~~~~~~
-
-Describe the workspace that contains the task.
-
-* ``task:workspace:{scope_name}:{workspace_name}``: the task is in the given
-  workspace.
 
 .. _blueprint-tbs-ontology-task-group:
 

@@ -15,11 +15,15 @@ PROVENANCE_SYSTEM = "system"
 
 #: Prefix for scope tags
 SCOPE_PREFIX = "task:scope:"
+#: Prefix for scope tags
+WORKSPACE_PREFIX = "task:workspace:"
 
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("task-provided")
 # task:scope:* tags are only allowed to come from database queries
 restrictions_when_provided.add_prefix(SCOPE_PREFIX, [PROVENANCE_SYSTEM])
+# task:workspace:* tags are only allowed to come from database queries
+restrictions_when_provided.add_prefix(WORKSPACE_PREFIX, [PROVENANCE_SYSTEM])
 
 #: Restrictions applied when adding required tags
 # Use empty restrictions, since adding required tags is not a security

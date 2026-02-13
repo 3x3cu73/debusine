@@ -538,10 +538,11 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # Prevent circular import
         import debusine.tasks.tags as ttags
 
+        ws = work_request.workspace
+
         provided_tags: set[str] = set()
-        provided_tags.add(
-            ttags.SCOPE_PREFIX + work_request.workspace.scope.name
-        )
+        provided_tags.add(ttags.SCOPE_PREFIX + ws.scope.name)
+        provided_tags.add(ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}")
         return provided_tags
 
     def compute_system_required_tags(self) -> set[str]:

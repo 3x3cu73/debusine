@@ -340,9 +340,15 @@ class TaskDatabaseTests(TestCase):
         ) in (
             (set(), set(), [], []),
             (
-                {ttags.SCOPE_PREFIX + "scope"},
+                {
+                    ttags.SCOPE_PREFIX + "scope",
+                    ttags.WORKSPACE_PREFIX + "scope:workspace",
+                },
                 {wtags.CAP_PREFIX + "test"},
-                [ttags.SCOPE_PREFIX + "scope"],
+                [
+                    ttags.SCOPE_PREFIX + "scope",
+                    ttags.WORKSPACE_PREFIX + "scope:workspace",
+                ],
                 [wtags.CAP_PREFIX + "test"],
             ),
             (
