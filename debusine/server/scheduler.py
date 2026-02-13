@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 # will get scheduled as empty worker-provided tag sets will not match task
 # requirements
 # TODO: enable after workers are up to date, and remove this prop
-USE_TAG_BASED_SCHEDULING: bool = True
+USE_TAG_BASED_SCHEDULING: bool = False
 
 
 class AssignToWorkerError(Exception):
