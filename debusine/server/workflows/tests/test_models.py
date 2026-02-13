@@ -208,12 +208,15 @@ class BlhcWorkflowDataTests(
     """Tests for :py:class:`BlhcWorkflowData`."""
 
     def make_data(
-        self, source_artifact: LookupSingle | None = 1, **kwargs: Any
+        self,
+        source_artifact: LookupSingle | None = 1,
+        package_build_logs: LookupMultiple | None = LookupMultiple((2,)),
+        **kwargs: Any,
     ) -> BlhcWorkflowData:
         """Make a `BlhcWorkflowData`."""
         return BlhcWorkflowData(
             source_artifact=source_artifact,
-            package_build_logs=LookupMultiple((2,)),
+            package_build_logs=package_build_logs,
             vendor="debian",
             codename="sid",
             **kwargs,
@@ -240,6 +243,23 @@ class BlhcWorkflowDataTests(
                 qa_suite="sid@debian:suite",
                 reference_qa_results="sid@debian:qa-results",
                 enable_regression_tracking=True,
+            )
+
+    def test_package_build_logs(self) -> None:
+        self.make_data(
+            binary_artifacts=LookupMultiple((1,)), package_build_logs=None
+        )
+        self.make_data(package_build_logs=LookupMultiple((2,)))
+
+        error_msg = (
+            "Exactly one of binary_artifacts or package_build_logs must be set"
+        )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            self.make_data(package_build_logs=None)
+        with self.assertRaisesRegex(ValueError, error_msg):
+            self.make_data(
+                binary_artifacts=LookupMultiple((1,)),
+                package_build_logs=LookupMultiple((2,)),
             )
 
 

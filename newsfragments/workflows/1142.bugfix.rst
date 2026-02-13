@@ -1,0 +1,1 @@
+:workflow:`blhc`: Accept ``binary_artifacts`` parameter as an alternative to ``package_build_logs``; if ``binary_artifacts`` is passed, then find the build logs using relations from the binary artifacts.

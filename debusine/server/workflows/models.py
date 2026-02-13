@@ -419,7 +419,8 @@ class BlhcWorkflowData(RegressionTrackingWorkflowData):
     """`blhc` workflow data."""
 
     source_artifact: LookupSingle | None = None
-    package_build_logs: LookupMultiple
+    binary_artifacts: LookupMultiple | None = None
+    package_build_logs: LookupMultiple | None = None
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
     vendor: str
@@ -437,11 +438,22 @@ class BlhcWorkflowData(RegressionTrackingWorkflowData):
             )
         return self
 
+    @pydantic.model_validator(mode="after")
+    def check_package_build_logs(self) -> Self:
+        """We need either ``binary_artifacts`` or ``package_build_logs``."""
+        if (self.binary_artifacts is None) == (self.package_build_logs is None):
+            raise ValueError(
+                "Exactly one of binary_artifacts"
+                " or package_build_logs must be set"
+            )
+        return self
+
 
 class BlhcWorkflowDynamicData(BaseDynamicTaskData):
     """Dynamic data for Blhc workflow."""
 
     source_artifact_id: int | None = None
+    binary_artifacts_ids: list[int] | None = None
     package_build_logs_ids: list[int] | None = None
 
 
