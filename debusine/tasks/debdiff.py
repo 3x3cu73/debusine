@@ -445,7 +445,10 @@ class DebDiff(
         original = " ".join(path.name for path in self._original_targets)
         new = " ".join(path.name for path in self._new_targets)
         debdiff_artifact = DebDiffArtifact.create(
-            debdiff_output=debdiff_file, original=original, new=new
+            debdiff_output=debdiff_file,
+            original=original,
+            new=new,
+            label=f"debdiff {self.dynamic_data.parameter_summary}",
         )
 
         uploaded = self.debusine.upload_artifact(

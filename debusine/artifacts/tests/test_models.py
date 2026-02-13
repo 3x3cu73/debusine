@@ -679,6 +679,14 @@ class DebianBlhcTests(TestCase):
 class DebDiffTests(TestCase):
     """Test the DebDiff model."""
 
+    def test_get_label_override(self) -> None:
+        data = data_models.DebDiff(
+            original="original-package",
+            new="new-package",
+            label="A → B",
+        )
+        self.assertEqual(data.get_label(), "A → B")
+
     def test_get_label(self) -> None:
         """get_label returns the debdiff command."""
         data = data_models.DebDiff(

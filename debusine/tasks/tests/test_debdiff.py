@@ -641,6 +641,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 [binary_artifact_id_1],
                 [binary_artifact_id_2],
             ],
+            parameter_summary="A → B",
         )
 
         # Debusine.upload_artifact is mocked to verify the call only
@@ -670,7 +671,10 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
         debdiff_artifact = DebDiffArtifact.create(
-            debdiff_output=debdiff_output, original="", new=""
+            debdiff_output=debdiff_output,
+            original="",
+            new="",
+            label="debdiff A → B",
         )
 
         upload_artifact_calls.append(
@@ -708,7 +712,9 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
         self.task.dynamic_data = DebDiffDynamicData(
-            environment_id=1, input_source_artifacts_ids=[1, 2]
+            environment_id=1,
+            input_source_artifacts_ids=[1, 2],
+            parameter_summary="A → B",
         )
         download_directory = self.create_temporary_directory()
 
@@ -765,6 +771,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 / DebDiff.CAPTURE_OUTPUT_FILENAME,
                 original=file1.name,
                 new=file2.name,
+                label="debdiff A → B",
             ),
             workspace=self.task.workspace_name,
             work_request=self.task.work_request_id,
