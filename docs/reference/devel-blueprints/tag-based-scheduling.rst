@@ -122,7 +122,7 @@ Use the task configuration system to add a ``worker:class:large`` task-required
 tag.
 
 Alternatively, if the source package name gets encoded in a task-provided tag
-(for example: :ref:`blueprint-tbs-ontology-task-source-package`), a tag
+(for example: :ref:`scheduler-tags-task-source-package`), a tag
 inference rule could add the ``worker:class:large`` task-required tag for all
 tasks that have ``task:source-package:libreoffice`` or ``task:source-package:linux``.
 
@@ -493,18 +493,7 @@ implemented tags, see:
 * :ref:`scheduler-tags-task-scope`
 * :ref:`scheduler-tags-task-workspace`
 * :ref:`scheduler-tags-task-group`
-
-
-.. _blueprint-tbs-ontology-task-source-package:
-
-``task:source-package``
-~~~~~~~~~~~~~~~~~~~~~~~
-
-Name of the source package for this task.
-
-* ``task:source-package:{name}``: name of the source package for the task.
-
-``name`` corresponds to a source package name.
+* :ref:`scheduler-tags-task-source-package`
 
 .. _blueprint-tbs-ontology-task-class:
 

@@ -18,7 +18,16 @@ from enum import StrEnum
 from functools import partial
 from itertools import groupby
 from pathlib import Path
-from typing import Annotated, Any, ClassVar, Literal, Self, TypeAlias, Union
+from typing import (
+    Annotated,
+    Any,
+    ClassVar,
+    Literal,
+    Self,
+    TypeAlias,
+    Union,
+    override,
+)
 
 import debian.deb822 as deb822
 import pydantic
@@ -634,6 +643,14 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     # same task, and is used to look up configuration parameters.
     configuration_context: str | None = None
 
+    def get_source_package_name(self) -> str | None:
+        """
+        Extract the source package name.
+
+        :returns: the source package name, if applicable, and None otherwise.
+        """
+        return None
+
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""
@@ -787,6 +804,10 @@ class AutopkgtestDynamicData(
         default_factory=list
     )
 
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
+
 
 class LintianInput(BaseTaskDataModel):
     """Input for a lintian task."""
@@ -835,6 +856,10 @@ class LintianDynamicData(BaseDynamicTaskDataWithExecutor):
     input_source_artifact_id: int | None = None
     input_binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
 
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
+
 
 class BlhcInput(BaseTaskDataModel):
     """Input for a blhc task."""
@@ -881,6 +906,10 @@ class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
     # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
     # required here.
     environment_id: int
+
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
 
 
 class DebDiffInput(BaseTaskDataModel):
@@ -963,6 +992,12 @@ class DebDiffDynamicData(BaseDynamicTaskDataWithExecutor):
                 "'input_binary_artifacts_ids' may be set (not both)."
             )
         return self
+
+    @override
+    def get_source_package_name(self) -> str | None:
+        if self.subject and self.subject.startswith("source:"):
+            return self.subject.removeprefix("source:")
+        return None
 
 
 class MmDebstrapVariant(StrEnum):
@@ -1257,6 +1292,10 @@ class SbuildDynamicData(
     )
     binnmu_maintainer: str | None = None
 
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
+
 
 class ImageCacheUsageLogEntry(BaseTaskDataModel):
     """Entry in ImageCacheUsageLog for cached executor images."""
@@ -1390,6 +1429,10 @@ class MakeSourcePackageUploadDynamicData(BaseDynamicTaskDataWithExecutor):
 
     input_source_artifact_id: int
 
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
+
 
 class MergeUploadsInput(BaseTaskDataModel):
     """Input for a MergeUploads task."""
@@ -1415,6 +1458,10 @@ class MergeUploadsDynamicData(BaseDynamicTaskData):
     environment_id: int | None = None
 
     input_uploads_ids: list[int]
+
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
 
 
 @dataclass(frozen=True)

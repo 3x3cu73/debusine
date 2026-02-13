@@ -353,23 +353,43 @@ class TaskDatabaseTests(TestCase):
             ],
         )
 
+    def test_compute_user_provided_tags_no_source_package_name(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value=None
+        )
+        tags = task_db.compute_user_provided_tags(early_dynamic_task_data)
+        self.assertCountEqual(tags, [])
+
+    def test_compute_user_provided_tags_with_source_package_name(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value="foo"
+        )
+        tags = task_db.compute_user_provided_tags(early_dynamic_task_data)
+        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
+
     def test_compute_tagsets(self) -> None:
         task = self.work_request.get_task()
         task_db = TaskDatabase(self.work_request)
 
         for (
-            system_provided,
-            system_required,
+            provided,
+            required,
             expected_provided,
             expected_required,
         ) in (
-            (set(), set(), [], []),
+            ({}, {}, [], []),
             (
                 {
-                    ttags.SCOPE_PREFIX + "scope",
-                    ttags.WORKSPACE_PREFIX + "scope:workspace",
+                    "system": {
+                        ttags.SCOPE_PREFIX + "scope",
+                        ttags.WORKSPACE_PREFIX + "scope:workspace",
+                    },
                 },
-                {wtags.CAP_PREFIX + "test"},
+                {"system": {wtags.CAP_PREFIX + "test"}},
                 [
                     ttags.SCOPE_PREFIX + "scope",
                     ttags.WORKSPACE_PREFIX + "scope:workspace",
@@ -377,28 +397,43 @@ class TaskDatabaseTests(TestCase):
                 [wtags.CAP_PREFIX + "test"],
             ),
             (
-                {"a", "c", "b"},
-                {"f", "e", "d"},
-                ["a", "b", "c"],
+                {
+                    "system": {ttags.SOURCE_PACKAGE_PREFIX + "test"},
+                    "user": {
+                        ttags.SCOPE_PREFIX + "scope",
+                        ttags.WORKSPACE_PREFIX + "scope:workspace",
+                    },
+                },
+                {},
+                [ttags.SOURCE_PACKAGE_PREFIX + "test"],
+                [],
+            ),
+            (
+                {"system": {"a", "c", "b"}, "user": {"d", "c", "e"}},
+                {"system": {"f", "e", "d"}},
+                ["a", "b", "c", "d", "e"],
                 ["d", "e", "f"],
             ),
-            # TODO: when we have other provenances, here we can check that
-            # provenance restrictions are applied
         ):
             with (
                 self.subTest(
-                    system_provided=str(system_provided),
-                    system_required=str(system_required),
+                    system_provided=str(provided),
+                    system_required=str(required),
                 ),
                 mock.patch.object(
                     task_db,
                     "compute_system_provided_tags",
-                    return_value=system_provided,
+                    return_value=provided.get("system", set()),
+                ),
+                mock.patch.object(
+                    task_db,
+                    "compute_user_provided_tags",
+                    return_value=provided.get("user", set()),
                 ),
                 mock.patch.object(
                     task,
                     "compute_system_required_tags",
-                    return_value=system_required,
+                    return_value=required.get("system", set()),
                 ),
             ):
                 task_db.apply_task_configuration(task, None)

@@ -25,7 +25,11 @@ from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseTask
-from debusine.tasks.models import LookupMultiple, LookupSingle
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupMultiple,
+    LookupSingle,
+)
 from debusine.tasks.server import (
     ArtifactInfo,
     CollectionInfo,
@@ -237,6 +241,18 @@ class TaskDatabase(TaskDatabaseInterface):
 
         return provided_tags
 
+    def compute_user_provided_tags(
+        self, dynamic_data: BaseDynamicTaskData
+    ) -> set[str]:
+        """Compute the user set of task-provided tags."""
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
+
+        provided_tags: set[str] = set()
+        if package_name := dynamic_data.get_source_package_name():
+            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
+        return provided_tags
+
     def apply_task_configuration(
         self,
         task: BaseTask[Any, Any],
@@ -280,6 +296,10 @@ class TaskDatabase(TaskDatabaseInterface):
         # Build the set of task-provided tags
         tagset = tags.make_task_provided_tagset()
         tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
+        tagset.add(
+            ttags.PROVENANCE_USER,
+            self.compute_user_provided_tags(early_dynamic_task_data),
+        )
         tagset.finalize()
         self.work_request.scheduler_tags_provided = sorted(tagset.tags)
         del tagset

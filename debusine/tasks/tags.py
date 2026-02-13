@@ -12,6 +12,8 @@ from debusine.utils.tag_utils import ProvenanceRestrictions
 
 #: Tags from database queries
 PROVENANCE_SYSTEM = "system"
+#: Tags from user data
+PROVENANCE_USER = "user"
 
 #: Prefix for scope tags
 SCOPE_PREFIX = "task:scope:"
@@ -19,6 +21,8 @@ SCOPE_PREFIX = "task:scope:"
 WORKSPACE_PREFIX = "task:workspace:"
 #: Prefix for user groups
 GROUP_PREFIX = "task:group:"
+#: Prefix for source packages
+SOURCE_PACKAGE_PREFIX = "task:source-package:"
 
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("task-provided")

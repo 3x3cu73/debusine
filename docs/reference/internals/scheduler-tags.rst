@@ -149,3 +149,15 @@ Given that a group is only optionally assigned to a workspace,
 ``workspace_name`` corresponds to the workspace name of the group, when
 present, or to the empty string otherwise. A tag for a non-workspaced group
 could then be, for example: ``task:group:debian::Debian``.
+
+.. _scheduler-tags-task-source-package:
+
+``task:source-package``
+-----------------------
+
+Name of the source package for this task.
+
+* ``task:source-package:{name}``: name of the source package for the task.
+
+``name`` corresponds to a source package name.
+

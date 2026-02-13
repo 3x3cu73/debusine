@@ -617,6 +617,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             {
                 "provided": [
                     ttags.SCOPE_PREFIX + self.scenario.scope.name,
+                    ttags.SOURCE_PACKAGE_PREFIX + "hello",
                     ttags.WORKSPACE_PREFIX
                     + self.scenario.scope.name
                     + ":"
