@@ -601,6 +601,12 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
                 early_dynamic_task_data.configuration_context,
             )
 
+        # Build the set of task-provided tags
+        tagset = tags.make_task_provided_tagset()
+        tagset.finalize()
+        work_request.scheduler_tags_provided = sorted(tagset.tags)
+        del tagset
+
         # Build the set of task-required tags
         tagset = tags.make_task_required_tagset()
         tagset.add("system", self.compute_system_required_tags())

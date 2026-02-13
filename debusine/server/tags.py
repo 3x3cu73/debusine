@@ -64,6 +64,17 @@ class Tagset:
             self.add(rules.provenance, new_tags)
 
 
+def make_task_provided_tagset() -> Tagset:
+    """Create a new Tagset configured for task-provided tags."""
+    import debusine.tasks.tags as ttags
+
+    tagset = Tagset()
+    tagset.restrictions.append(ttags.restrictions_when_provided)
+    # TODO: add restrictions from django settings?
+    # TODO: configure inferences
+    return tagset
+
+
 def make_task_required_tagset() -> Tagset:
     """Create a new Tagset configured for task-required tags."""
     import debusine.worker.tags as wtags
@@ -81,4 +92,13 @@ def make_worker_provided_tagset() -> Tagset:
     tagset.restrictions.append(wtags.restrictions_when_provided)
     # TODO: add restrictions from django settings?
     # TODO: configure inferences
+    return tagset
+
+
+def make_worker_required_tagset() -> Tagset:
+    """Create a new Tagset configured for worker-required tags."""
+    import debusine.tasks.tags as ttags
+
+    tagset = Tagset()
+    tagset.restrictions.append(ttags.restrictions_when_required)
     return tagset

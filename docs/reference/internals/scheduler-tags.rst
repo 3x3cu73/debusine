@@ -24,7 +24,7 @@ Tags provided by workers
 .. _scheduler-tags-worker-build-arch:
 
 ``worker:build-arch``
-~~~~~~~~~~~~~~~~~~~~~
+---------------------
 
 Describe the build architectures supported in the worker.
 
