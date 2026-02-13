@@ -805,10 +805,17 @@ class DebDiffArtifact(LocalArtifact[data_models.DebDiff]):
     _category = data_models.ArtifactCategory.DEBDIFF
 
     @classmethod
-    def create(cls, debdiff_output: Path, original: str, new: str) -> Self:
+    def create(
+        cls,
+        debdiff_output: Path,
+        original: str,
+        new: str,
+        *,
+        label: str | None = None,
+    ) -> Self:
         """Return a DebDiffArtifact with the files set."""
         return cls._create(
-            data=data_models.DebDiff(original=original, new=new),
+            data=data_models.DebDiff(original=original, new=new, label=label),
             files=[
                 NewLocalFile(file=debdiff_output, override_name="debdiff.txt")
             ],

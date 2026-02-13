@@ -1,0 +1,1 @@
+DebDiff WorkRequest and Artifact views: shorten excessively long titles.
