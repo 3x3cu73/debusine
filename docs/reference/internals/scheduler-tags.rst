@@ -15,8 +15,6 @@ free to add custom ones to provides and requires.
 See :ref:`development-blueprints-tag-based_scheduling` for the design
 background for this feature.
 
-Worker-provided tag ontologies
-------------------------------
 
 Tags provided by workers
 ========================
@@ -114,3 +112,14 @@ Possible values:
     given name and version
 
 
+Tags provided by tasks
+======================
+
+.. _scheduler-tags-task-scope:
+
+``task:scope``
+--------------
+
+Describe the scope that contains the task.
+
+* ``task:scope:{scope_name}``: the task is in the given scope.

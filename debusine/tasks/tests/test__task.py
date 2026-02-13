@@ -33,6 +33,7 @@ from unittest.mock import MagicMock
 import psutil
 from debian.debian_support import Version
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
@@ -811,6 +812,19 @@ class BaseTaskTests(TestCase):
                 category=CollectionCategory.TEST,
                 expected=CollectionCategory.SUITE,
             )
+
+    def test_compute_system_provided_tags(self) -> None:
+        work_request = SimpleNamespace(
+            workspace=SimpleNamespace(
+                name="workspace-name", scope=SimpleNamespace(name="scope-name")
+            ),
+        )
+        self.assertCountEqual(
+            self.task.compute_system_provided_tags(
+                work_request  # type: ignore[arg-type]
+            ),
+            [ttags.SCOPE_PREFIX + "scope-name"],
+        )
 
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(

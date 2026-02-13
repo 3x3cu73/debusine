@@ -10,6 +10,7 @@
 """Tests for database interaction for worker tasks on the server."""
 
 from typing import ClassVar
+from unittest import mock
 
 from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
@@ -323,3 +324,56 @@ class TaskDatabaseTests(TestCase):
             PGPKeyring(signing_keys).fingerprints(),
             {key.fingerprint for key in keys},
         )
+
+    def test_compute_tagsets(self) -> None:
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
+
+        task = self.work_request.get_task()
+        task_db = TaskDatabase(self.work_request)
+
+        for (
+            system_provided,
+            system_required,
+            expected_provided,
+            expected_required,
+        ) in (
+            (set(), set(), [], []),
+            (
+                {ttags.SCOPE_PREFIX + "scope"},
+                {wtags.CAP_PREFIX + "test"},
+                [ttags.SCOPE_PREFIX + "scope"],
+                [wtags.CAP_PREFIX + "test"],
+            ),
+            (
+                {"a", "c", "b"},
+                {"f", "e", "d"},
+                ["a", "b", "c"],
+                ["d", "e", "f"],
+            ),
+            # TODO: when we have other provenances, here we can check that
+            # provenance restrictions are applied
+        ):
+            with (
+                self.subTest(
+                    system_provided=str(system_provided),
+                    system_required=str(system_required),
+                ),
+                mock.patch.object(
+                    task,
+                    "compute_system_provided_tags",
+                    return_value=system_provided,
+                ),
+                mock.patch.object(
+                    task,
+                    "compute_system_required_tags",
+                    return_value=system_required,
+                ),
+            ):
+                task_db.apply_task_configuration(task, None)
+                self.assertEqual(
+                    self.work_request.scheduler_tags_provided, expected_provided
+                )
+                self.assertEqual(
+                    self.work_request.scheduler_tags_required, expected_required
+                )

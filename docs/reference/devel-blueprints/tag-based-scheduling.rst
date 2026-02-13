@@ -258,7 +258,7 @@ To make sure that dedicated workers execute only the tasks of their assigned
 scopes:
 
 * As long as partitioning works along one, and only one scope, tasks can provide
-  a :ref:`blueprint-tbs-ontology-task-scope` tag, and workers can be configured
+  a :ref:`scheduler-tags-task-scope` tag, and workers can be configured
   to require it.
 * If a worker could be dedicated to multiple scopes, for example in case
   Freexian wanted to dedicate a single pool of workers to all SaaS customers of
@@ -285,7 +285,7 @@ for a given scope or class, then it can get assigned tasks that it should not
 see, breaking confidentiality agreements.
 
 In the case of task-provided scope tags, we can enforce, when building the
-final task-provided tag set, that the :ref:`blueprint-tbs-ontology-task-scope`
+final task-provided tag set, that the :ref:`scheduler-tags-task-scope`
 tag matches the current scope.
 
 In the case of arbitrary task class tags (like
@@ -487,14 +487,10 @@ Possible examples: ``small``, ``large``, ``trusted``, ``official``,
 Task-provided tag ontologies
 ----------------------------
 
-.. _blueprint-tbs-ontology-task-scope:
+This section lists draft ontologies not yet moved to implementation. For
+implemented tags, see:
 
-``task:scope``
-~~~~~~~~~~~~~~
-
-Describe the scope that contains the task.
-
-* ``task:scope:{scope_name}``: the task is in the given scope.
+* :ref:`scheduler-tags-task-scope`
 
 ``task:workspace``
 ~~~~~~~~~~~~~~~~~~

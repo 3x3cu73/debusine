@@ -15,7 +15,7 @@ database access.
 """
 
 from collections.abc import Collection as AbcCollection
-from typing import overload
+from typing import Any, overload, override
 
 from django.conf import settings
 
@@ -24,6 +24,7 @@ from debusine.client.models import LookupChildType, RelationType
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
+from debusine.tasks import BaseTask
 from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
     ArtifactInfo,
@@ -178,24 +179,12 @@ class TaskDatabase(TaskDatabaseInterface):
         default_category: CollectionCategory | None = None,
     ) -> None: ...
 
+    @override
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> CollectionInfo | None:
-        """
-        Look up a single collection.
-
-        :param lookup: A :ref:`lookup-single`.
-        :param default_category: If the first segment of a string lookup
-          (which normally identifies a collection) does not specify a
-          category, use this as the default category.
-        :return: Information about the collection, or None if the provided
-          lookup is None (for convenience in some call sites).
-        :raises KeyError: if the lookup does not resolve to an item.
-        :raises LookupError: if the lookup is invalid in some way, or does
-          not resolve to a collection.
-        """
         return (
             None
             if lookup is None
@@ -208,17 +197,73 @@ class TaskDatabase(TaskDatabaseInterface):
             )
         )
 
+    @override
     def get_server_setting(self, setting: str) -> str:
-        """Look up a Django setting (strings only)."""
         value = getattr(settings, setting)
         assert isinstance(value, str)
         return value
 
+    @override
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
-        """Export signing keys for a suite as an ASCII-armored keyring."""
         # Import here to prevent circular imports
         from debusine.server.collections import DebianSuiteManager
 
         suite = Collection.objects.get(id=suite_id)
         assert isinstance(suite.manager, DebianSuiteManager)
         return suite.manager.export_signing_keys()
+
+    def apply_task_configuration(
+        self,
+        task: BaseTask[Any, Any],
+        config_collection: Collection | None,
+    ) -> None:
+        """
+        Apply task configuration to this task and work request.
+
+        This is not part of TaskDatabaseInterface, as it is only used
+        Django-side.
+        """
+        import debusine.server.tags as tags
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
+        from debusine.server.collections.debusine_task_configuration import (
+            apply_configuration,
+        )
+
+        # Compute the configured task data
+        self.work_request.configured_task_data = task.data.model_dump(
+            mode="json", exclude_unset=True
+        )
+
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        # TODO: this may be replaced with using tags computed as system tags
+        early_dynamic_task_data = task.compute_dynamic_data(self)
+
+        if config_collection is not None:
+            apply_configuration(
+                self.work_request.configured_task_data,
+                config_collection,
+                task.TASK_TYPE,
+                task.name,
+                early_dynamic_task_data.subject,
+                early_dynamic_task_data.configuration_context,
+            )
+
+        # Build the set of task-provided tags
+        tagset = tags.make_task_provided_tagset()
+        tagset.add(
+            ttags.PROVENANCE_SYSTEM,
+            task.compute_system_provided_tags(self.work_request),
+        )
+        tagset.finalize()
+        self.work_request.scheduler_tags_provided = sorted(tagset.tags)
+        del tagset
+
+        # Build the set of task-required tags
+        tagset = tags.make_task_required_tagset()
+        tagset.add(wtags.PROVENANCE_SYSTEM, task.compute_system_required_tags())
+        tagset.finalize()
+        self.work_request.scheduler_tags_required = sorted(tagset.tags)

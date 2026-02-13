@@ -10,9 +10,16 @@
 
 from debusine.utils.tag_utils import ProvenanceRestrictions
 
+#: Tags from database queries
+PROVENANCE_SYSTEM = "system"
+
+#: Prefix for scope tags
+SCOPE_PREFIX = "task:scope:"
+
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("task-provided")
-# There are no restrictions required for the set of tags currently in use
+# task:scope:* tags are only allowed to come from database queries
+restrictions_when_provided.add_prefix(SCOPE_PREFIX, [PROVENANCE_SYSTEM])
 
 #: Restrictions applied when adding required tags
 # Use empty restrictions, since adding required tags is not a security
