@@ -15,9 +15,9 @@ The tasks in this package run in a Celery worker.
 
 from debusine.server.tasks.base import BaseServerTask  # isort: split
 
-# Sub-tasks need to be imported in order to be available to BaseTask
-# (e.g. for BaseTask.is_valid_task_name). They are registered via
-# BaseTask.__init_subclass__.
+# Sub-tasks need to be imported in order to be available to DBTask
+# (e.g. for DBTask.is_valid_task_name). They are registered via
+# DBTask.__init_subclass__.
 from debusine.server.tasks.aptmirror import APTMirror
 from debusine.server.tasks.base import ServerTaskPermissionDenied
 from debusine.server.tasks.copy_collection_items import CopyCollectionItems

@@ -80,11 +80,10 @@ from debusine.test.django import (
     PlaygroundTestCase,
     TestCase,
     TransactionTestCase,
+    preserve_db_task_registry,
 )
-from debusine.test.test_utils import (
-    create_system_tarball_data,
-    preserve_task_registry,
-)
+from debusine.test.test_utils import create_system_tarball_data
+from debusine.worker.system_information import native_architecture
 
 if TYPE_CHECKING:
     from debusine.test.playground import Playground
@@ -432,7 +431,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.BLOCKED)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_wait_other_task(self) -> None:
         """schedule() leaves non-Delay Wait tasks running."""
 
@@ -950,6 +949,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = 3
         worker.dynamic_metadata = {
+            "system:architectures": [native_architecture()],
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
             "provided_tags": [
@@ -1258,6 +1258,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         """schedule_for_worker() dispatches server tasks to Celery."""
         worker = Worker.objects.get_or_create_celery()
         worker.dynamic_metadata = {
+            "system:architectures": [native_architecture()],
             "system:worker_type": WorkerType.CELERY,
             "server:servernoop:version": ServerNoop.TASK_VERSION,
             "provided_tags": [

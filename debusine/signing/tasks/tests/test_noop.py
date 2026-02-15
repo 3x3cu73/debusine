@@ -61,8 +61,3 @@ class SigningNoopTests(TestCase):
         error_msg = "Extra inputs are not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             SigningNoop({"input": {}})
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = SigningNoop({})
-        self.assertEqual(task.get_label(), "noop")

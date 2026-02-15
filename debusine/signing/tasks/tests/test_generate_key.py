@@ -262,11 +262,3 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             workspace="System",
             work_request=1,
         )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = GenerateKey(
-            task_data={"purpose": "uefi", "description": "A UEFI key"},
-            dynamic_task_data={},
-        )
-        self.assertEqual(task.get_label(), "generate uefi key")

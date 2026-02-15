@@ -59,7 +59,7 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 class ReverseDependenciesAutopkgtestWorkflowTests(
@@ -673,7 +673,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             task_name="reverse_dependencies_autopkgtest",
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         """The workflow populates child work requests."""
         depends = self.create_source_package(
@@ -840,7 +840,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         children = list(WorkRequest.objects.filter(parent=rdep_autopkgtest))
         self.assertEqual(len(children), 2)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_passes_regression_tracking_parameters(self) -> None:
         """The workflow passes on parameters related to regression tracking."""
         self.playground.create_collection(

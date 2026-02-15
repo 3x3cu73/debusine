@@ -65,7 +65,7 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 class LintianWorkflowTests(
@@ -497,7 +497,7 @@ class LintianWorkflowTests(
             )
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
         architectures = ["amd64", "i386", "all"]
@@ -585,7 +585,7 @@ class LintianWorkflowTests(
                 ordered=False,
             )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_source_only(self) -> None:
         """Test populate with no binary artifacts."""
         root = self.orchestrate(
@@ -624,7 +624,7 @@ class LintianWorkflowTests(
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_without_architectures(self) -> None:
         """Test populate with only arch-indep packages."""
         binary_artifact = (
@@ -669,7 +669,7 @@ class LintianWorkflowTests(
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_without_architectures_arch_all_build_architecture(
         self,
     ) -> None:
@@ -717,7 +717,7 @@ class LintianWorkflowTests(
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_mixed_without_arch_all_build_architecture(self) -> None:
         """Mixed all/any binaries but without the usual arch-all arch."""
         binary_artifacts = {
@@ -775,7 +775,7 @@ class LintianWorkflowTests(
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_arch_dep_without_arch_all_build_architecture(
         self,
     ) -> None:
@@ -837,7 +837,7 @@ class LintianWorkflowTests(
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_with_no_architecture_overlap(self) -> None:
         """If architectures and binary artifacts are disjoint, do nothing."""
         root = self.orchestrate(
@@ -861,7 +861,7 @@ class LintianWorkflowTests(
 
         self.assertFalse(workflow.children.filter(task_name="lintian").exists())
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_no_binary_any_analysis(self) -> None:
         """Disabling binary-any analysis skips no-op work requests."""
         binary_artifacts = {
@@ -927,7 +927,7 @@ class LintianWorkflowTests(
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload source artifacts."""
         architectures = ["amd64", "i386", "all"]
@@ -1060,7 +1060,7 @@ class LintianWorkflowTests(
                     },
                 )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_has_current_reference_qa_result(self) -> None:
         """The workflow does nothing with a current reference QA result."""
         trixie_suite = self.playground.create_collection(
@@ -1109,7 +1109,7 @@ class LintianWorkflowTests(
 
         self.assertQuerySetEqual(workflow.children.all(), [])
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_no_previous_reference_qa_result(self) -> None:
         """The workflow produces a reference QA result if there is none."""
         trixie_suite = self.playground.create_collection(
@@ -1352,7 +1352,7 @@ class LintianWorkflowTests(
             racing_qa_result,
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
         binary = self.playground.create_minimal_binary_package_artifact(
@@ -1488,7 +1488,7 @@ class LintianWorkflowTests(
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)

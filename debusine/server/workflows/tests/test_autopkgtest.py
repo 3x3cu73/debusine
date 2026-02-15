@@ -73,7 +73,7 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 class AutopkgtestWorkflowTests(
@@ -545,7 +545,7 @@ class AutopkgtestWorkflowTests(
             self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         """The workflow populates child work requests."""
         architectures = ("amd64", "i386")
@@ -654,7 +654,7 @@ class AutopkgtestWorkflowTests(
         children = list(WorkRequest.objects.filter(parent=autopkgtest))
         self.assertEqual(len(children), len(architectures))
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload source artifacts."""
         architectures = ("amd64", "i386")
@@ -1072,7 +1072,7 @@ class AutopkgtestWorkflowTests(
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)

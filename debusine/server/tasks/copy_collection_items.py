@@ -27,10 +27,10 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CopyCollectionItemsData
-from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
 

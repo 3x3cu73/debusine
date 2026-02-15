@@ -298,8 +298,3 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 unsigned_id,
                 RelationType.RELATES_TO,
             )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"sign data for {self.data.purpose}"

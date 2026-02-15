@@ -12,9 +12,9 @@
 from typing import override
 
 from debusine.artifacts.models import WorkRequestResults
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import DelayData
-from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
 

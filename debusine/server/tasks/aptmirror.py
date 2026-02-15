@@ -50,10 +50,11 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
 )
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
-from debusine.tasks import DefaultDynamicData, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.utils import calculate_hash
 from debusine.utils.urls import URLPath

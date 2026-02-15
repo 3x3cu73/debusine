@@ -43,7 +43,6 @@ from typing import (
     BinaryIO,
     ClassVar,
     IO,
-    Literal,
     Optional,
     TYPE_CHECKING,
     TextIO,
@@ -79,7 +78,6 @@ from debusine.tasks.executors import (
     executor_class,
 )
 from debusine.tasks.models import (
-    ActionRecordInTaskHistory,
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
@@ -87,7 +85,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
-    EventReaction,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
@@ -533,37 +530,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
     def compute_system_required_tags(self) -> set[str]:
         """Compute the system set of task-required tags."""
-        # Prevent circular import
-        import debusine.worker.tags as wtags
-
-        required_tags: set[str] = set()
-
-        # The worker must have code that can handle this task version.
-        task_version_tag = (
-            wtags.TASK_PREFIX + f"{self.TASK_TYPE.lower()}:{self.name}:"
-            f"version:{self.TASK_VERSION}"
-        )
-
-        # The worker must be of a type that can run this task.
-        match self.TASK_TYPE:
-            case TaskTypes.WORKER:
-                required_tags.add(
-                    wtags.WORKER_TYPE_PREFIX + WorkerType.EXTERNAL
-                )
-                required_tags.add(task_version_tag)
-            case TaskTypes.SERVER:
-                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.CELERY)
-                required_tags.add(task_version_tag)
-            case TaskTypes.SIGNING:
-                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.SIGNING)
-                required_tags.add(task_version_tag)
-            case _:
-                # Other tasks should never be dispatched to workers, but
-                # make sure of that by requiring a tag that will never
-                # exist.
-                required_tags.add(wtags.WORKER_TYPE_NOT_ASSIGNABLE)
-
-        return required_tags
+        return set()
 
     @abstractmethod
     def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
@@ -733,39 +700,12 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         only set during task execution.
         """
 
-    def get_label(self) -> str:
-        """Return a short human-readable label for the task."""
-        from debusine.db.models import WorkRequest
-
-        return WorkRequest.objects.get(id=self.work_request_id).get_label()
-
     def get_subject(self) -> str | None:
         """Return the subject if known or None."""
         if self.dynamic_data is not None:
             return self.dynamic_data.subject
 
         return None
-
-    def get_event_reactions(
-        self,
-        event_name: Literal[
-            "on_creation",
-            "on_unblock",
-            "on_assignment",
-            "on_success",
-            "on_failure",
-        ],
-    ) -> list[EventReaction]:
-        """
-        Return event reactions for this task.
-
-        This allows tasks to provide actions that are processed by the
-        server at various points in the lifecycle of the work request.
-        """
-        event_reactions: list[EventReaction] = []
-        if event_name in {"on_success", "on_failure"}:
-            event_reactions.append(ActionRecordInTaskHistory())
-        return event_reactions
 
 
 class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

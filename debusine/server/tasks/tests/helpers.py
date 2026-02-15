@@ -9,44 +9,49 @@
 
 """Common test-helper code involving server tasks."""
 
-from typing import Any, cast, override
+from typing import Any, Protocol, override
 
-from debusine.artifacts.models import TaskTypes
+from debusine.db.models.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.tests.helper_mixin import SampleBaseTask, TaskHelperMixin
-from debusine.test.django import TestCase
+from debusine.tasks.server import TaskDatabaseInterface
+
+
+class DBTaskTestProtocol[TaskClass: DBTask[Any, Any]](Protocol):
+    """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
+
+    SAMPLE_TASK_DATA: dict[str, Any]
+    task_class: type[TaskClass]
+    task: TaskClass
+
+
+class SampleBaseDBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    DBTask[TD, DTD]
+):
+    """Common test implementation of abstract task methods."""
+
+    @override
+    def build_dynamic_data(
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
+    ) -> DTD:
+        """Resolve artifact lookups for this task."""
+        return self.dynamic_task_data_type()
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        """Return the list of input artifact IDs used by this task."""
+        raise NotImplementedError()
 
 
 class SampleBaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    SampleBaseTask[TD, DTD], BaseServerTask[TD, DTD]
+    SampleBaseDBTask[TD, DTD], BaseServerTask[TD, DTD]
 ):
     """Common test implementation of BaseServerTask methods."""
 
 
 class SampleBaseWaitTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    SampleBaseTask[TD, DTD], BaseWaitTask[TD, DTD]
+    SampleBaseDBTask[TD, DTD], BaseWaitTask[TD, DTD]
 ):
     """Common test implementation of BaseWaitTask methods."""
-
-
-class ServerTaskHelperMixin[TaskClass: BaseServerTask[Any, Any]](
-    TaskHelperMixin[TaskClass]
-):
-    """Helper mixin for server task tests."""
-
-    @override
-    def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
-        match self.task_class.TASK_TYPE:
-            case TaskTypes.SERVER:
-                work_request = cast(
-                    TestCase, self
-                ).playground.create_server_task(
-                    task_name=self.task_class.name, task_data=task_data
-                )
-            case _ as unreachable:
-                raise AssertionError(f"Unexpected task type: {unreachable}")
-        task = work_request.get_task()
-        assert isinstance(task, self.task_class)
-        return task

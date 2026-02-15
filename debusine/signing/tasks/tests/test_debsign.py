@@ -131,12 +131,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
     def test_compute_system_required_tags(self) -> None:
         task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertCountEqual(
-            task.compute_system_required_tags(),
-            [
-                wtags.WORKER_TYPE_SIGNING,
-                wtags.TASK_PREFIX + "signing:debsign:version:1",
-                wtags.CAP_PREFIX + "debsign",
-            ],
+            task.compute_system_required_tags(), [wtags.CAP_PREFIX + "debsign"]
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -596,8 +591,3 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             workspace="System",
             work_request=1,
         )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
-        self.assertEqual(task.get_label(), "sign upload")

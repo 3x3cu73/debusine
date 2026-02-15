@@ -31,13 +31,7 @@ class NoopTests(TestCase):
 
     def test_compute_system_required_tags(self) -> None:
         task = Noop({"result": WorkRequestResults.SUCCESS})
-        self.assertCountEqual(
-            task.compute_system_required_tags(),
-            [
-                wtags.WORKER_TYPE_EXTERNAL,
-                wtags.TASK_PREFIX + "worker:noop:version:1",
-            ],
-        )
+        self.assertCountEqual(task.compute_system_required_tags(), [])
 
     def test_execute_true(self) -> None:
         """Assert execute() return SUCCESS (result is SUCCESS)."""

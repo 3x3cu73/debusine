@@ -55,6 +55,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.artifacts import ARTIFACT_CATEGORY_SHORT_NAMES
+from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait import Confirm
 from debusine.server.tasks.wait.models import (
@@ -70,7 +71,7 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockLog,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import Lintian, Noop
+from debusine.tasks import Lintian
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     Confirmation,
@@ -2677,7 +2678,7 @@ class WorkRequestPluginTests(TestCase):
 
             task_type = TaskTypes.WORKER
             task_name = "noop"
-            task: Noop
+            task: DBTask[NoopData, BaseDynamicTaskData]
 
         self.plugin_class = NoopPlugin
 
@@ -2691,7 +2692,7 @@ class WorkRequestPluginTests(TestCase):
         assert plugin is not None
         self.assertIsInstance(plugin, self.plugin_class)
         self.assertEqual(plugin.work_request, self.work_request)
-        self.assertIsInstance(plugin.task, Noop)
+        self.assertEqual(plugin.task.name, "noop")
 
     def test_plugin_for_not_enabled(self) -> None:
         with mock.patch.object(
@@ -2729,4 +2730,4 @@ class WorkRequestPluginTests(TestCase):
     def test_task(self) -> None:
         """WorkRequestPlugin.task return the Task."""
         plugin = self.plugin_class(self.work_request)
-        self.assertIsInstance(plugin.task, Noop)
+        self.assertEqual(plugin.task.name, "noop")

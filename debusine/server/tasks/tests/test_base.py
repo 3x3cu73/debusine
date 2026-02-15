@@ -23,7 +23,6 @@ from debusine.server.tasks.tests.helpers import SampleBaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.test.django import TestCase
 from debusine.worker.system_information import (
-    native_architecture,
     system_metadata,
 )
 
@@ -35,7 +34,7 @@ class SampleBaseServerTask1(
 
     @override
     def _execute(self) -> WorkRequest.Results:
-        """Unused abstract method from BaseTask."""
+        """Unused abstract method from DBTask."""
         raise NotImplementedError()
 
 
@@ -54,7 +53,7 @@ class SampleBaseServerTask2(
 
     @override
     def _execute(self) -> WorkRequest.Results:
-        """Unused abstract method from BaseTask."""
+        """Unused abstract method from DBTask."""
         raise NotImplementedError()
 
 
@@ -104,9 +103,6 @@ class BaseServerTaskTests(TestCase):
         self.assertEqual(self.task.workspace, work_request.workspace)
         self.assertEqual(self.task.work_request_id, work_request.id)
         self.assertEqual(self.task.workspace_name, work_request.workspace.name)
-        self.assertEqual(
-            self.task.worker_native_architecture, native_architecture()
-        )
 
     def test_execute_sets_up_context(self) -> None:
         """`execute` sets up a suitable context."""

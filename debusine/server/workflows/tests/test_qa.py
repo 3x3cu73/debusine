@@ -58,7 +58,7 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
@@ -457,7 +457,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             workflow_utils.source_package(workflow), upload_artifacts.source
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
         architectures = ["amd64"]
@@ -662,7 +662,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_use_available_architectures(self) -> None:
         """
         Test populate uses available architectures.
@@ -692,7 +692,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             autopkgtest.task_data["architectures"], ["all", "amd64", "i386"]
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_disable_autopkgtest_lintian_piuparts(self) -> None:
         """Populate does not create autopkgtest, lintian nor piuparts."""
         source_artifact = self.playground.create_source_artifact(name="hello")
@@ -803,7 +803,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                         child.task_data.get(k), v, f"task_data[{k}]"
                     )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_enable_reverse_dependencies_autopkgtest(self) -> None:
         """Populate can enable reverse_dependencies_autopkgtest."""
         architectures = ["amd64"]
@@ -928,7 +928,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_update_qa_results(self) -> None:
         """Populate can update QA results."""
         architectures = ["amd64"]
@@ -1246,7 +1246,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         # No children yet; see test_populate_blhc.
         self.assertFalse(blhc.children.exists())
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_enable_regression_tracking(self) -> None:
         """Populate can run in a mode that tracks regressions."""
         architectures = ["amd64"]
@@ -1492,7 +1492,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             ordered=False,
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_architectures_allowed(self) -> None:
         """Populate uses architectures and architectures_allowed."""
         source_artifact = self.playground.create_source_artifact(name="hello")
@@ -1550,7 +1550,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_architectures_deny(self) -> None:
         """Populate uses architectures and architectures_denylist."""
         source_artifact = self.playground.create_source_artifact(name="hello")
@@ -1609,7 +1609,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_subworkflow_configuration(self) -> None:
         """Populate configures sub-workflows according to specified data."""
         self.playground.create_debian_environment()
@@ -1653,7 +1653,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             piuparts.task_data["environment"], "debian/match:codename=trixie"
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_debdiff(self) -> None:
         """Populate creates a debdiff workflow."""
         self.playground.create_collection(
@@ -1797,7 +1797,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_blhc(self) -> None:
         """Populate enables blhc."""
         architectures = ["amd64"]
@@ -1996,7 +1996,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         )
         return workflow, reference_autopkgtest_artifact, new_source_artifact
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis_success(self) -> None:
         """The collation callback succeeds if there were no regressions."""
         workflow, reference_autopkgtest_artifact, new_source_artifact = (
@@ -2083,7 +2083,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis_failure(self) -> None:
         """The collation callback fails if there were regressions."""
         workflow, reference_autopkgtest_artifact, new_source_artifact = (

@@ -11,25 +11,17 @@
 
 from abc import ABCMeta
 from collections.abc import Callable
-from pathlib import Path
 from typing import override
 
-from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
-from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
-    WorkRequest,
-    Workspace,
-)
+from debusine.db.models import WorkRequest, Workspace
 from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
 )
-from debusine.tasks import BaseTask
+from debusine.db.models.tasks import DBTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.worker.system_information import native_architecture
 
 
 class ServerTaskPermissionDenied(Exception):
@@ -37,7 +29,7 @@ class ServerTaskPermissionDenied(Exception):
 
 
 class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseTask[TD, DTD], metaclass=ABCMeta
+    DBTask[TD, DTD], metaclass=ABCMeta
 ):
     """Base class for tasks that run on server-side Celery workers."""
 
@@ -57,8 +49,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.work_request = work_request
         self.workspace = work_request.workspace
 
-        self.worker_native_architecture = native_architecture()
-
     @override
     def execute(self) -> WorkRequest.Results:
         """Execute task, setting up a suitable context."""
@@ -70,40 +60,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             return super().execute()
         finally:
             context.reset()
-
-    @override
-    def _upload_work_request_debug_logs(self) -> None:
-        """
-        Create a WorkRequestDebugLogs artifact and upload the logs.
-
-        The logs might exist in self._debug_log_files_directory and were
-        added via self.open_debug_log_file() or self.create_debug_log_file().
-
-        For each self._source_artifacts_ids: create a relation from
-        WorkRequestDebugLogs to source_artifact_id.
-        """
-        if self._debug_log_files_directory is None:
-            return
-
-        work_request_debug_logs = WorkRequestDebugLogs.create(
-            files=Path(self._debug_log_files_directory.name).glob("*")
-        )
-
-        artifact = Artifact.objects.create_from_local_artifact(
-            work_request_debug_logs,
-            self.workspace,
-            created_by_work_request=self.work_request,
-        )
-
-        for source_artifact_id in self._source_artifacts_ids:
-            ArtifactRelation.objects.create(
-                artifact=artifact,
-                target_id=source_artifact_id,
-                type=ArtifactRelation.Relations.RELATES_TO,
-            )
-
-        self._debug_log_files_directory.cleanup()
-        self._debug_log_files_directory = None
 
     def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
         """Enforce a permission predicate."""
