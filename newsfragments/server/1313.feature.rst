@@ -1,0 +1,1 @@
+When creating an asset in response to ``debusine asset create``, also create an ``AssetUsage`` row to allow minimal usage of the new asset in the given workspace.  This only makes a difference for asset usage roles that may be implied by other roles, such as ``REPOSITORY_SIGNER`` which is implicitly granted to workspace owners.

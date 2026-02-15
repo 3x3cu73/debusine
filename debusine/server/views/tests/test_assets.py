@@ -151,6 +151,7 @@ class AssetViewTests(TestCase):
         self.assertEqual(asset.workspace, workspace)
         self.assertEqual(asset.created_by, user)
         self.assertIsNone(asset.created_by_work_request)
+        self.assertTrue(asset.usage.filter(workspace=workspace).exists())
 
     def test_create_asset_idempotent(self) -> None:
         """Create a signing-key asset that already exists, return 200."""
