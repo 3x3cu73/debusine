@@ -272,7 +272,6 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
             {
                 "source_artifact": 1,
                 "binary_artifacts": LookupMultiple((2,)),
-                "package_build_logs": LookupMultiple((3,)),
                 "vendor": "debian",
                 "codename": "sid",
                 **kwargs,
@@ -306,16 +305,6 @@ class QAWorkflowDataTests(RegressionTrackingWorkflowDataTests[QAWorkflowData]):
             '"qa_suite" is required if "enable_debdiff" is set',
         ):
             self.make_data(enable_debdiff=True)
-
-    def test_enable_blhc_consistency(self) -> None:
-        """Test enable_blhc_consistency validation."""
-        self.make_data()
-
-        with self.assertRaisesRegex(
-            ValueError,
-            '"package_build_logs" is required if "enable_blhc" is set',
-        ):
-            self.make_data(package_build_logs=None, enable_blhc=True)
 
     def test_default_fail_on(self) -> None:
         """Test default for ``fail_on``."""

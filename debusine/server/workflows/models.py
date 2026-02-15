@@ -470,6 +470,7 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
 
     source_artifact: LookupSingle
     binary_artifacts: LookupMultiple
+    # Obsolete, but may be present in old rows.
     package_build_logs: LookupMultiple | None = None
 
     # debian_pipeline sets this if enable_regression_tracking is set, but it
@@ -536,15 +537,6 @@ class QAWorkflowData(RegressionTrackingWorkflowData):
             )
         return self
 
-    @pydantic.model_validator(mode="after")
-    def enable_blhc_consistency(self) -> Self:
-        """Check consistency of enable_blhc options."""
-        if self.enable_blhc and self.package_build_logs is None:
-            raise ValueError(
-                '"package_build_logs" is required if "enable_blhc" is set'
-            )
-        return self
-
 
 class QAWorkflowDynamicData(BaseDynamicTaskData):
     """Dynamic data for the QA workflow."""
@@ -552,6 +544,7 @@ class QAWorkflowDynamicData(BaseDynamicTaskData):
     source_artifact_id: int | None = None
     binary_artifacts_ids: list[int] | None = None
     reference_source_artifact_id: int | None = None
+    # Obsolete, but may be present in old rows.
     package_build_logs_ids: list[int] | None = None
 
 

@@ -1921,6 +1921,11 @@ class Playground(ArtifactPlayground):
                 binary,
                 ArtifactRelation.Relations.RELATES_TO,
             )
+        self.create_artifact_relation(
+            buildlog_artifact,
+            upload_artifacts.upload,
+            ArtifactRelation.Relations.RELATES_TO,
+        )
 
         if workflow is not None:
             work_request.add_event_reaction(

@@ -558,16 +558,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         },
                     }
                 ],
-                "package_build_logs": [
-                    {
-                        "collection": "internal@collections",
-                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                        "name_matcher": {
-                            "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "buildlog-",
-                        },
-                    }
-                ],
                 "codename": "bookworm",
                 "extra_repositories": [
                     {
@@ -623,16 +613,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         },
                     }
                 ],
-                "package_build_logs": [
-                    {
-                        "collection": "internal@collections",
-                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                        "name_matcher": {
-                            "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "buildlog-",
-                        },
-                    }
-                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": False,
@@ -683,16 +663,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         },
                     }
                 ],
-                "package_build_logs": [
-                    {
-                        "collection": "internal@collections",
-                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                        "name_matcher": {
-                            "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "buildlog-",
-                        },
-                    }
-                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": True,
@@ -740,16 +710,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         "name_matcher": {
                             "kind": CollectionItemMatcherKind.STARTSWITH,
                             "value": "build-",
-                        },
-                    }
-                ],
-                "package_build_logs": [
-                    {
-                        "collection": "internal@collections",
-                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                        "name_matcher": {
-                            "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "buildlog-",
                         },
                     }
                 ],
@@ -811,16 +771,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         },
                     }
                 ],
-                "package_build_logs": [
-                    {
-                        "collection": "internal@collections",
-                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                        "name_matcher": {
-                            "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "buildlog-",
-                        },
-                    }
-                ],
                 "codename": "bookworm",
                 "extra_repositories": None,
                 "enable_autopkgtest": False,
@@ -879,16 +829,6 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
                         "name_matcher": {
                             "kind": CollectionItemMatcherKind.STARTSWITH,
                             "value": "build-",
-                        },
-                    }
-                ],
-                "package_build_logs": [
-                    {
-                        "collection": "internal@collections",
-                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                        "name_matcher": {
-                            "kind": CollectionItemMatcherKind.STARTSWITH,
-                            "value": "buildlog-",
                         },
                     }
                 ],
@@ -2142,7 +2082,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         # Completing the builds causes the publishing workflow to be
         # orchestrated.
-        binaries = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
         self.schedule_and_run_workflow(workflow)
@@ -2279,7 +2219,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         # Completing the builds causes the publishing workflow to be
         # orchestrated.
-        binaries = self.simulate_sbuild_workflow_completion(
+        binaries, _ = self.simulate_sbuild_workflow_completion(
             initial_sbuild_workflow
         )
         self.playground.create_signing_input_artifact(
@@ -2448,7 +2388,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         # Completing the build causes the signed publishing workflow to be
         # orchestrated.
-        signed_binaries = self.simulate_sbuild_workflow_completion(
+        signed_binaries, _ = self.simulate_sbuild_workflow_completion(
             sbuild_signed_amd64, section="admin", priority="extra"
         )
         package_publish_signed_amd64.refresh_from_db()

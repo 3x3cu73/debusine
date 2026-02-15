@@ -964,6 +964,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             [
                 (source, ArtifactRelation.Relations.RELATES_TO),
                 (binary, ArtifactRelation.Relations.RELATES_TO),
+                (upload, ArtifactRelation.Relations.RELATES_TO),
             ],
         )
         self.assert_artifact_relations(source, [])
@@ -1119,6 +1120,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             [
                 (source, ArtifactRelation.Relations.RELATES_TO),
                 (binary, ArtifactRelation.Relations.RELATES_TO),
+                (upload, ArtifactRelation.Relations.RELATES_TO),
             ],
         )
         self.assert_artifact_relations(source, [])

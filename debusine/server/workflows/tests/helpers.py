@@ -101,7 +101,7 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
         only_architecture: str | None = None,
         section: str = "misc",
         priority: str = "optional",
-    ) -> dict[str, list[Artifact]]:
+    ) -> tuple[dict[str, list[Artifact]], dict[str, Artifact]]:
         """
         Simulate completion of an sbuild workflow.
 
@@ -110,8 +110,10 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
           for this architecture.
         :param section: ``Section`` field for binary artifacts.
         :param priority: ``Priority`` field for binary artifacts.
-        :return: A dictionary mapping architectures to the artifacts created
-          for them.
+        :return: A dictionary mapping architectures to the
+          ``debian:binary-package`` artifacts created for them, and a
+          dictionary mapping architectures to their
+          ``debian:package-build-log`` artifacts.
         """
         sbuild_workflow_task = sbuild_workflow.get_task()
         assert isinstance(sbuild_workflow_task, SbuildWorkflow)
@@ -120,6 +122,7 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
         )
 
         binaries: dict[str, list[Artifact]] = {}
+        build_logs: dict[str, Artifact] = {}
         for sbuild in sbuild_workflow.children.filter(
             task_type=TaskTypes.WORKER,
             task_name="sbuild",
@@ -129,11 +132,6 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
             arch = sbuild.workflow_data.step.removeprefix("build-")
             if only_architecture is not None and arch != only_architecture:
                 continue
-            sbuild = sbuild_workflow.children.get(
-                task_type=TaskTypes.WORKER,
-                task_name="sbuild",
-                workflow_data_json__step=f"build-{arch}",
-            )
             upload = self.playground.create_upload_artifacts(
                 src_name=source_data.name,
                 version=source_data.version,
@@ -146,7 +144,17 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
                 work_request=sbuild,
             )
             binaries[arch] = upload.binaries
+            build_logs[arch] = self.playground.create_build_log_artifact(
+                source=source_data.name,
+                version=source_data.version,
+                build_arch=arch,
+                workspace=sbuild.workspace,
+                work_request=sbuild,
+            )
+            self.playground.create_artifact_relation(
+                artifact=build_logs[arch], target=upload.upload
+            )
             self.playground.advance_work_request(
                 sbuild, result=WorkRequest.Results.SUCCESS
             )
-        return binaries
+        return binaries, build_logs
