@@ -643,6 +643,8 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 ):
     """A :py:class:`DBTask` that wraps a non-db task."""
 
+    #: Wrapped BaseTask subclass
+    task_class: type[BaseTask[TD, DTD]]
     #: Wrapped BaseTask
     task: BaseTask[TD, DTD]
 
@@ -668,6 +670,7 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                     "name": task_cls.name,
                     "task_data_type": task_cls.task_data_type,
                     "dynamic_task_data_type": task_cls.dynamic_task_data_type,
+                    "task_class": task_cls,
                     "__doc__": task_cls.__doc__,
                 },
             )
@@ -676,10 +679,7 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     def __init__(self, work_request: WorkRequest) -> None:
         """Initialize the task with the wrapped BaseTask."""
         super().__init__(work_request)
-        # TODO: resolve directly in populate_task_registry, and set the wrapped
-        # task class as an attribute on the wrapper class
-        task_cls = BaseTask.class_from_name(self.TASK_TYPE, self.name)
-        self.task = task_cls(
+        self.task = self.task_class(
             task_data=self.work_request.used_task_data,
             dynamic_task_data=self.work_request.dynamic_task_data,
             work_request=self.work_request,
