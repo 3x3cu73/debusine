@@ -707,13 +707,12 @@ class Sbuild(
     def upload_artifacts(
         self, directory: Path, *, execution_result: WorkRequestResults
     ) -> None:
-        """
-        Upload the artifacts from directory.
+        """Upload artifacts for the task.
 
         :param directory: directory containing the files that
           will be uploaded.
-        :param execution_success: if False skip uploading .changes and
-          *.deb/*.udeb
+        :param execution_result: if this is not ``WorkRequestResults.SUCCESS``,
+          skip uploading ``.changes`` and ``*.deb``/``*.udeb``.
         """
         if not self.debusine:
             raise AssertionError("self.debusine not set")
