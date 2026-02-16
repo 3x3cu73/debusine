@@ -19,7 +19,13 @@ A single :task:`Blhc` is scheduled for each artifact.
     ``enable_regression_tracking`` is set): the
     :artifact:`debian:source-package` or :artifact:`debian:upload`
     source artifact that the build logs are based on
-  * ``package_build_logs`` (:ref:`lookup-multiple`, required): the
+  * ``binary_artifacts`` (:ref:`lookup-multiple`; exactly one of this or
+    ``package_build_logs`` must be set): the
+    :artifact:`debian:binary-package` or :artifact:`debian:upload` binary
+    artifacts whose related :artifact:`debian:package-build-log` artifacts
+    should be analyzed
+  * ``package_build_logs`` (:ref:`lookup-multiple`; exactly one of this or
+    ``binary_artifacts`` must be set): the
     :artifact:`debian:package-build-log` artifacts to analyze
 
   * ``qa_suite`` (:ref:`lookup-single`, optional unless

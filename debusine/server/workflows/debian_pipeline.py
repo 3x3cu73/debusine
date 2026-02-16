@@ -183,15 +183,6 @@ class DebianPipelineWorkflow(
             }
         )
 
-        # sbuild workflow promises the buildlog-{arch} artifacts
-        package_build_logs = LookupMultiple.model_validate(
-            {
-                "collection": "internal@collections",
-                "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
-                "name__startswith": "buildlog-",
-            }
-        )
-
         to_upload = [
             (
                 self.data.source_artifact,
@@ -218,7 +209,6 @@ class DebianPipelineWorkflow(
             populate_qa = partial(
                 self._populate_qa,
                 source_artifact=self.data.source_artifact,
-                package_build_logs=package_build_logs,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 architectures=effective_architectures,
@@ -451,7 +441,6 @@ class DebianPipelineWorkflow(
         reference_prefix: str = "",
         source_artifact: LookupSingle,
         binary_artifacts: LookupMultiple,
-        package_build_logs: LookupMultiple,
         reference_source_artifact: LookupSingle | None = None,
         vendor: str,
         codename: str,
@@ -482,7 +471,6 @@ class DebianPipelineWorkflow(
             reference_prefix=reference_prefix,
             source_artifact=source_artifact,
             binary_artifacts=binary_artifacts,
-            package_build_logs=package_build_logs,
             reference_source_artifact=reference_source_artifact,
             vendor=vendor,
             codename=codename,
