@@ -160,6 +160,7 @@ addopts = "-n auto --dist=loadgroup"
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
+    "always::ResourceWarning",
     # Ignore warnings in our dependencies that we can't do anything about.
     "ignore:The asyncore module is deprecated and will be removed:DeprecationWarning:asynchat",
     "ignore:datetime.datetime.utcnow\\(\\) is deprecated and scheduled for removal:DeprecationWarning:botocore.auth",
