@@ -38,7 +38,11 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <a href="{{ workflow.get_absolute_url }}">#{{ workflow.id }}</a>
-                            Started at {{ workflow.started_at|date:"Y-m-d H:i" }}
+                            {% if workflow.started_at %}
+                                Started at {{ workflow.started_at|date:"Y-m-d H:i" }}
+                            {% else %}
+                                Created at {{ workflow.created_at|date:"Y-m-d H:i" }}
+                            {% endif %}
                             by {{ workflow.created_by|user_link }}
                         </div>
                         <div>
