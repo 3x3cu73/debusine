@@ -1,0 +1,7 @@
+Add a feature flag to enable tag-based scheduling.
+
+This introduce the temporary ``FEATURE_TAG_BASED_SCHEDULING`` boolean setting,
+defaulting to ``False``, working as a feature flag.
+
+When set to ``True``, it enables tag-based matching of tasks and workers in the
+scheduler.

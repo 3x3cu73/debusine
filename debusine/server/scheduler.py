@@ -46,13 +46,6 @@ from debusine.tasks.models import Confirmation, OutputData, OutputDataError
 
 logger = logging.getLogger(__name__)
 
-# Disable tag-based scheduling temporarily until all workers are updated to
-# provide worker tags: otherwise, with tag-based scheduling enabled, nothing
-# will get scheduled as empty worker-provided tag sets will not match task
-# requirements
-# TODO: enable after workers are up to date, and remove this prop
-USE_TAG_BASED_SCHEDULING: bool = False
-
 
 class AssignToWorkerError(Exception):
     """Assigning a work request to a worker failed."""
@@ -258,6 +251,13 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
       be found.
     :rtype: WorkRequest | None.
     """
+    # Disable tag-based scheduling by default for now, but allow to enable it
+    # with a feature flag so we can test it, before offering it for mainstream
+    # adoption
+    FEATURE_TAG_BASED_SCHEDULING = getattr(
+        settings, "FEATURE_TAG_BASED_SCHEDULING", False
+    )
+
     if not _possible_to_schedule_for_worker(worker):
         return None
 
@@ -280,13 +280,13 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     elif tasks_denylist:
         qs = qs.exclude(task_name__in=tasks_denylist)
 
+    if FEATURE_TAG_BASED_SCHEDULING:
+        qs = qs.filter(
+            scheduler_tags_required__contained_by=list(provided_worker_tags),
+            scheduler_tags_provided__contains=list(required_task_tags),
+        )
+
     for work_request in qs:
-        # TODO: move this filtering to the queryset
-        if USE_TAG_BASED_SCHEDULING and not (
-            set(work_request.scheduler_tags_required) <= provided_worker_tags
-            and required_task_tags <= set(work_request.scheduler_tags_provided)
-        ):
-            continue  # pragma: no cover
         assigned_work_request = _assign_work_request_to_worker_or_error(
             work_request, worker
         )

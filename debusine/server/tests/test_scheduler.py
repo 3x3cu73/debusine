@@ -14,7 +14,7 @@ import inspect
 import logging
 from collections.abc import Callable
 from typing import Any, TYPE_CHECKING, override
-from unittest import mock, skipIf
+from unittest import mock
 
 from celery import states
 from celery.contrib.testing.app import TestApp, setup_default_app
@@ -44,7 +44,6 @@ from debusine.db.playground import scenarios
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
-    USE_TAG_BASED_SCHEDULING,
     _work_request_changed,
     _worker_changed,
     get_provided_worker_tags,
@@ -985,11 +984,32 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 worker.static_metadata = {"provided_tags": admin_tags}
                 self.assertEqual(get_provided_worker_tags(worker), expected)
 
+    def test_work_request_changed_has_kwargs(self) -> None:
+        """
+        Check method _work_request_changed has kwargs argument.
+
+        If it doesn't have the signal connection fails if DEBUG=0
+        """
+        self.assertTrue(_method_has_kwargs(_work_request_changed))
+
+    def test_worker_changed_has_kwargs(self) -> None:
+        """
+        Check method _worker_changed has kwargs argument.
+
+        If it doesn't have the signal connection fails if DEBUG=0
+        """
+        self.assertTrue(_method_has_kwargs(_worker_changed))
+
+
+class TagBasedScheduleForWorkerTests(ScheduleForWorkerTests):
+    """Version of ScheduleForWorkerTests with tag based scheduling on."""
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(override_settings(FEATURE_TAG_BASED_SCHEDULING=True))
+
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @skipIf(
-        not USE_TAG_BASED_SCHEDULING,
-        "tag based scheduling is temporarily disabled",
-    )
     def test_task_required_tags_enforced(self) -> None:  # pragma: no cover
         work_request = self.create_sample_sbuild_work_request()
         for required, provided, accepted in (
@@ -1024,10 +1044,6 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                     assign_work_request.assert_not_called()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @skipIf(
-        not USE_TAG_BASED_SCHEDULING,
-        "tag based scheduling is temporarily disabled",
-    )
     def test_worker_required_tags_enforced(self) -> None:  # pragma: no cover
         work_request = self.create_sample_sbuild_work_request()
         for required, provided, accepted in (
@@ -1060,22 +1076,6 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                     )
                 else:
                     assign_work_request.assert_not_called()
-
-    def test_work_request_changed_has_kwargs(self) -> None:
-        """
-        Check method _work_request_changed has kwargs argument.
-
-        If it doesn't have the signal connection fails if DEBUG=0
-        """
-        self.assertTrue(_method_has_kwargs(_work_request_changed))
-
-    def test_worker_changed_has_kwargs(self) -> None:
-        """
-        Check method _worker_changed has kwargs argument.
-
-        If it doesn't have the signal connection fails if DEBUG=0
-        """
-        self.assertTrue(_method_has_kwargs(_worker_changed))
 
 
 class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
