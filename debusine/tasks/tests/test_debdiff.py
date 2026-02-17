@@ -302,7 +302,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            r"^input.binary_artifacts: unexpected artifact category: "
+            r"^input.binary_artifacts\[0\]: unexpected artifact category: "
             r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package', 'debian:upload'\]$",
         ):

@@ -16,7 +16,6 @@ import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianSourcePackage,
     WorkRequestResults,
     get_source_package_name,
@@ -24,11 +23,11 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.tasks.inputs import EnvironmentInput, SingleInput
 from debusine.tasks.models import (
     MakeSourcePackageUploadData,
     MakeSourcePackageUploadDynamicData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class MakeSourcePackageUpload(
@@ -43,6 +42,12 @@ class MakeSourcePackageUpload(
 
     TASK_VERSION = 1
 
+    input_source_artifact = SingleInput(
+        field="input.source_artifact",
+        categories=[ArtifactCategory.SOURCE_PACKAGE],
+    )
+    environment = EnvironmentInput()
+
     @override
     def post_init(self) -> None:
         super().post_init()
@@ -51,34 +56,19 @@ class MakeSourcePackageUpload(
         self._shell_script: Path
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> MakeSourcePackageUploadDynamicData:
+    def build_dynamic_data(self) -> MakeSourcePackageUploadDynamicData:
         """
         Resolve artifact lookups for this task.
 
         :subject: source package name of ``input.source_artifact``
         :parameter_summary: source package name and version
         """
-        input_source_artifact = task_database.lookup_single_artifact(
-            self.data.input.source_artifact
-        )
-
-        self.ensure_artifact_categories(
-            configuration_key="input.source_artifact",
-            category=input_source_artifact.category,
-            expected=(ArtifactCategory.SOURCE_PACKAGE,),
-        )
+        input_source_artifact = self.input_source_artifact
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
         package_name = get_source_package_name(input_source_artifact.data)
         version = get_source_package_version(input_source_artifact.data)
-
         return MakeSourcePackageUploadDynamicData(
-            environment_id=self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ).id,
+            environment_id=self.environment.id,
             input_source_artifact_id=input_source_artifact.id,
             subject=package_name,
             parameter_summary=f"{package_name}_{version}",

@@ -189,7 +189,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            r"^input.uploads: unexpected artifact category: "
+            r"^input.uploads\[0\]: unexpected artifact category: "
             r"'debian:system-tarball'. Valid categories: \['debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(self.task_db)

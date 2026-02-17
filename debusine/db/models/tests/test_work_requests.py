@@ -1754,7 +1754,7 @@ class WorkRequestTests(TestCase):
         )
 
         with mock.patch(
-            "debusine.db.models.tasks.DBTask.compute_dynamic_data",
+            "debusine.tasks.BaseTask.compute_dynamic_data",
             side_effect=LookupError("expected failure"),
         ):
             self.assertFalse(wr.verify_retry())

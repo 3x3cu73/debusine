@@ -35,13 +35,15 @@ from debusine.signing.db.models import Key, sign
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import DebsignData, DebsignDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.inputs import SingleInput
 
 
 class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
     """Task that signs an upload using a key and `debsign`."""
 
     TASK_VERSION = 1
+
+    unsigned = SingleInput()
 
     @override
     def post_init(self) -> None:
@@ -90,15 +92,9 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         return True
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> DebsignDynamicData:
+    def build_dynamic_data(self) -> DebsignDynamicData:
         """Resolve artifact lookups for this task."""
-        return DebsignDynamicData(
-            unsigned_id=task_database.lookup_single_artifact(
-                self.data.unsigned
-            ).id,
-        )
+        return DebsignDynamicData(unsigned_id=self.unsigned.id)
 
     @override
     def get_input_artifacts_ids(self) -> list[int]:

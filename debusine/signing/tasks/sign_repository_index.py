@@ -16,7 +16,6 @@ from typing import override
 from debusine.artifacts import RepositoryIndex
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     WorkRequestResults,
 )
 from debusine.assets import AssetCategory, KeyPurpose
@@ -28,7 +27,7 @@ from debusine.signing.tasks.models import (
     SignRepositoryIndexData,
     SignRepositoryIndexDynamicData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.inputs import SingleInput, SuiteArchiveInput
 
 
 class SignRepositoryIndex(
@@ -37,6 +36,9 @@ class SignRepositoryIndex(
     """Task that signs a repository index using a key."""
 
     TASK_VERSION = 1
+
+    unsigned = SingleInput(categories=[ArtifactCategory.REPOSITORY_INDEX])
+    suite_archive = SuiteArchiveInput(field="suite_collection")
 
     @override
     def post_init(self) -> None:
@@ -47,40 +49,18 @@ class SignRepositoryIndex(
         self._signed_path: Path | None = None
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> SignRepositoryIndexDynamicData:
+    def build_dynamic_data(self) -> SignRepositoryIndexDynamicData:
         """Resolve lookups for this task."""
-        suite = task_database.lookup_single_collection(
-            self.data.suite_collection
-        )
-        self.ensure_collection_category(
-            configuration_key="suite_collection",
-            category=suite.category,
-            expected=CollectionCategory.SUITE,
-        )
+        suite, archive = self.suite_archive
         signing_keys: list[str] | None = None
         if suite.data.get("signing_keys") is not None:
             signing_keys = suite.data["signing_keys"]
         else:
-            # TODO: This doesn't check whether the suite is actually a child
-            # of the archive, although this isn't too bad in practice since
-            # we won't normally end up signing suites that aren't.
-            archive = task_database.lookup_singleton_collection(
-                CollectionCategory.ARCHIVE
-            )
             if archive is not None:
                 signing_keys = archive.data.get("signing_keys")
 
-        unsigned = task_database.lookup_single_artifact(self.data.unsigned)
-        self.ensure_artifact_categories(
-            configuration_key="unsigned",
-            category=unsigned.category,
-            expected=(ArtifactCategory.REPOSITORY_INDEX,),
-        )
-
         return SignRepositoryIndexDynamicData(
-            signing_keys=signing_keys or [], unsigned_id=unsigned.id
+            signing_keys=signing_keys or [], unsigned_id=self.unsigned.id
         )
 
     @override

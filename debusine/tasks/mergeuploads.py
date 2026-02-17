@@ -27,8 +27,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseExternalTask
+from debusine.tasks.inputs import MultiInput
 from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import find_files_suffixes
 
 
@@ -45,6 +45,10 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
 
     TASK_VERSION = 1
 
+    uploads = MultiInput(
+        field="input.uploads", categories=[ArtifactCategory.UPLOAD]
+    )
+
     @override
     def post_init(self) -> None:
         super().post_init()
@@ -52,27 +56,16 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         self._upload_artifact: Upload | None = None
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> MergeUploadsDynamicData:
+    def build_dynamic_data(self) -> MergeUploadsDynamicData:
         """
         Resolve artifact lookups for this task.
 
         :subject: shared source package name across all uploads
         :parameter_summary: subject (list of architectures)
         """
-        upload_artifacts = task_database.lookup_multiple_artifacts(
-            self.data.input.uploads
-        )
-
         source_package_names = set()
         architectures = set()
-        for upload_artifact in upload_artifacts:
-            self.ensure_artifact_categories(
-                configuration_key="input.uploads",
-                category=upload_artifact.category,
-                expected=(ArtifactCategory.UPLOAD,),
-            )
+        for upload_artifact in self.uploads:
             assert isinstance(upload_artifact.data, DebianUpload)
 
             source_package_names.add(
@@ -95,7 +88,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
             parameter_summary = None
 
         return MergeUploadsDynamicData(
-            input_uploads_ids=upload_artifacts.get_ids(),
+            input_uploads_ids=self.uploads.get_ids(),
             subject=subject,
             parameter_summary=parameter_summary,
         )

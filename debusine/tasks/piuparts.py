@@ -32,7 +32,6 @@ from debian import debfile
 from debusine.artifacts import PiupartsArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebianPiuparts,
     DebianSystemTarball,
@@ -49,8 +48,12 @@ from debusine.tasks import (
     TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs import (
+    EnvironmentInput,
+    ExtraRepositoriesInput,
+    MultiInput,
+)
 from debusine.tasks.models import BackendType, PiupartsData, PiupartsDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class Piuparts(
@@ -63,6 +66,19 @@ class Piuparts(
     TASK_VERSION = 1
 
     CAPTURE_OUTPUT_FILENAME = "piuparts.txt"
+
+    base_tgz = EnvironmentInput(
+        image_category=ExecutorImageCategory.TARBALL,
+        set_backend=False,
+        try_variant=False,
+        categories=[ArtifactCategory.SYSTEM_TARBALL],
+    )
+    environment = EnvironmentInput()
+    input_binary_artifacts = MultiInput(
+        field="input.binary_artifacts",
+        categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+    )
+    extra_repositories = ExtraRepositoriesInput()
 
     @override
     def post_init(self) -> None:
@@ -83,9 +99,7 @@ class Piuparts(
         self._scripts_dir: Path | None = None
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> PiupartsDynamicData:
+    def build_dynamic_data(self) -> PiupartsDynamicData:
         """
         Resolve artifact lookups for this task.
 
@@ -96,36 +110,12 @@ class Piuparts(
           is from ``base_tgz``
         :configuration_context: ``codename`` from ``base_tgz``
         """
-        input_binary_artifacts = task_database.lookup_multiple_artifacts(
-            self.data.input.binary_artifacts
-        )
-        base_tgz = self.get_environment(
-            task_database,
-            self.data.base_tgz,
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=ExecutorImageCategory.TARBALL,
-            set_backend=False,
-            try_variant=False,
-        )
-
-        self.ensure_artifact_categories(
-            configuration_key="base_tgz",
-            category=base_tgz.category,
-            expected=(ArtifactCategory.SYSTEM_TARBALL,),
-        )
+        base_tgz = self.base_tgz
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
         package_names = []
         source_versions = set()
-        for i, binary_artifact in enumerate(input_binary_artifacts):
-            self.ensure_artifact_categories(
-                configuration_key=f"input.binary_artifacts[{i}]",
-                category=binary_artifact.category,
-                expected=(
-                    ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.UPLOAD,
-                ),
-            )
+        for i, binary_artifact in enumerate(self.input_binary_artifacts):
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
@@ -152,13 +142,9 @@ class Piuparts(
         parameter_summary += f" ({self.build_architecture()})"
 
         return PiupartsDynamicData(
-            environment_id=self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ).id,
-            extra_repositories=self.resolve_extra_repositories(task_database),
-            input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
+            environment_id=self.environment.id,
+            extra_repositories=self.extra_repositories,
+            input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
             subject=" ".join(package_names_sorted),
             parameter_summary=parameter_summary,

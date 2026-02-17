@@ -271,14 +271,15 @@ class ExtractForSigningTests(
                         deb_fields={
                             "Package": binary_package_name,
                             "Version": "1.0-1",
+                            "Architecture": architecture,
                         },
                         deb_control_files=[],
                     ),
                 )
-                for artifact_id, binary_package_name in (
-                    (5, "unsigned-doc"),
-                    (6, "unsigned-1"),
-                    (7, "unsigned-2"),
+                for artifact_id, binary_package_name, architecture in (
+                    (5, "unsigned-doc", "all"),
+                    (6, "unsigned-1", "amd64"),
+                    (7, "unsigned-2", "amd64"),
                 )
             ]
         }

@@ -77,6 +77,7 @@ from debusine.tasks.executors import (
     InstanceInterface,
     executor_class,
 )
+from debusine.tasks.inputs import TaskInput
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -181,6 +182,9 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any', 'Any']"]]] = (
         defaultdict(dict)
     )
+
+    #: Inputs defined in this task class
+    inputs: dict[str, TaskInput[Any]] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
@@ -533,7 +537,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return set()
 
     @abstractmethod
-    def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
+    def build_dynamic_data(self) -> DTD:
         """
         Build a dynamic task data structure for this task.
 
@@ -547,7 +551,8 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         This may involve resolving artifact lookups.
         """
-        return self.build_dynamic_data(task_database)
+        TaskInput.resolve_inputs(self, task_database)
+        return self.build_dynamic_data()
 
     def _configure(
         self,
@@ -1730,10 +1735,7 @@ class DefaultDynamicData[TD: BaseTaskData](
     """Base class for tasks that do not add to dynamic task data."""
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
 
