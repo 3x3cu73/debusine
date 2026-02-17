@@ -5,3 +5,7 @@ defaulting to ``False``, working as a feature flag.
 
 When set to ``True``, it enables tag-based matching of tasks and workers in the
 scheduler.
+
+The command ``debusine-admin check_scheduler_tags`` can be used to detect
+potential problems with existing workers and work request that may need
+attention before turning the feature on.
