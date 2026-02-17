@@ -11,12 +11,11 @@
 
 import copy
 from dataclasses import dataclass
-from typing import Any, Literal, assert_never, override
+from typing import Any, cast, override
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
-    TaskTypes,
 )
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -24,7 +23,6 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
-    ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
     BaseTaskData,
@@ -53,14 +51,14 @@ class ActionVariables:
 
 
 @dataclass(frozen=True)
-class ExistingChild:
-    """Relevant data from an existing child work request."""
+class PlannedEnvironment:
+    """Relevant data to build environments with a specific task."""
 
-    group: str | None
+    task_data_template: dict[str, Any]
     architecture: str
-    # Variables associated with each update-collection-with-artifacts
-    # action.
-    action_variables: tuple[ActionVariables, ...]
+    codenames: list[str]
+    backends: list[str | None]
+    variants: list[str | None]
 
 
 class UpdateEnvironmentsWorkflow(
@@ -70,57 +68,12 @@ class UpdateEnvironmentsWorkflow(
 
     TASK_NAME = "update_environments"
 
-    def _find_children(
-        self, task_name: Literal["mmdebstrap", "simplesystemimagebuild"]
-    ) -> set[ExistingChild]:
-        """
-        Find existing child work requests.
-
-        These are represented as a set of :py:class:`ExistingChild` objects
-        for each matching child work request.
-        """
-        existing = set()
-        for child in self.work_request.children.filter(
-            task_type=TaskTypes.WORKER,
-            task_name=task_name,
-        ):
-            task_data: MmDebstrapData | SystemImageBuildData
-            match task_name:
-                case "mmdebstrap":
-                    task_data = MmDebstrapData(**child.task_data)
-                case "simplesystemimagebuild":
-                    task_data = SystemImageBuildData(**child.task_data)
-                case _ as unreachable:
-                    assert_never(unreachable)
-            group = child.workflow_data.group
-            action_variables = [
-                ActionVariables(
-                    codename=action.variables["codename"],
-                    variant=action.variables.get("variant"),
-                    backend=action.variables.get("backend"),
-                )
-                for action in child.event_reactions.on_success
-                if (
-                    action.action
-                    == ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
-                    and action.variables is not None
-                )
-            ]
-            existing.add(
-                ExistingChild(
-                    group=group,
-                    architecture=task_data.bootstrap_options.architecture,
-                    action_variables=tuple(action_variables),
-                )
-            )
-        return existing
-
     def _make_action_variables(
         self,
         *,
         codenames: list[str],
         variants: list[str | None],
-        backends: list[str],
+        backends: list[str | None],
     ) -> list[ActionVariables]:
         """
         Return collection update action variables for a child work request.
@@ -147,7 +100,6 @@ class UpdateEnvironmentsWorkflow(
 
     def _add_child(
         self,
-        group: str,
         task_name: str,
         task_data_class: type[BaseTaskData],
         template: dict[str, Any],
@@ -155,11 +107,29 @@ class UpdateEnvironmentsWorkflow(
         category: ArtifactCategory,
         display_name_prefix: str,
         vendor: str,
-        codename: str,
-        action_variables: list[ActionVariables],
+        codenames: list[str],
         architecture: str,
+        variants: list[str | None],
+        backends: list[str | None],
     ) -> None:
         """Create a child work request."""
+        # Prepare variables and compute string representations
+        codename = codenames[0]
+        backend_string = (
+            "|".join(b or "no-backend" for b in backends) or "no-backend"
+        )
+        variant_string = (
+            "|".join(v or "no-variant" for v in variants) or "no-variant"
+        )
+        step = (
+            f"{task_name}/{codename}/{architecture}/"
+            f"{backend_string}/{variant_string}"
+        )
+        display_name = (
+            f"{display_name_prefix} for {codename} / "
+            f"{architecture} / {backend_string} / {variant_string}"
+        )
+
         task_data = copy.deepcopy(template)
         task_data.setdefault("bootstrap_options", {})["architecture"] = (
             architecture
@@ -167,17 +137,17 @@ class UpdateEnvironmentsWorkflow(
         for repository in task_data.get("bootstrap_repositories", []):
             repository.setdefault("suite", codename)
 
-        step = f"{task_name}-{codename}-{architecture}"
-        display_name = f"{display_name_prefix} for {codename}/{architecture}"
-
+        # Create the work request with its event reactions
         wr = self.work_request_ensure_child_worker(
             task_name=task_name,
             task_data=task_data_class(**task_data),
             workflow_data=WorkRequestWorkflowData(
-                step=step, display_name=display_name, group=group
+                step=step, display_name=display_name
             ),
         )
-        for variables in action_variables:
+        for variables in self._make_action_variables(
+            codenames=codenames, variants=variants, backends=backends
+        ):
             wr.add_event_reaction(
                 "on_success",
                 ActionUpdateCollectionWithArtifacts(
@@ -198,98 +168,93 @@ class UpdateEnvironmentsWorkflow(
         :subject: ``vendor``
         :parameter_summary: ``vendor`` being updated and number of targets
         """
-        if (targets_count := len(self.data.targets)) == 1:
-            summary = f"{self.data.vendor} (1 target)"
-        else:
-            summary = f"{self.data.vendor} ({targets_count} targets)"
+        tarballs, images = self._plan_work_requests()
+        count = len(tarballs) + len(images)
+        summary = f"{self.data.vendor} ({count} environments)"
 
         return BaseDynamicTaskData(
             subject=self.data.vendor, parameter_summary=summary
         )
 
-    @override
-    def populate(self) -> None:
-        """Create child work requests for all targets and architectures."""
-        existing_mmdebstrap = self._find_children("mmdebstrap")
-        existing_simplesystemimagebuild = self._find_children(
-            "simplesystemimagebuild"
-        )
-
+    def _plan_work_requests(
+        self,
+    ) -> tuple[list[PlannedEnvironment], list[PlannedEnvironment]]:
+        images = []
+        tarballs = []
         for target in self.data.targets:
             codenames = (
                 target.codenames
                 if isinstance(target.codenames, list)
                 else [target.codenames]
             )
-            variants = (
+            variants: list[str | None] = (
                 target.variants
                 if isinstance(target.variants, list)
                 else [target.variants]
             )
-            backends = (
-                target.backends
+            backends: list[str | None] = (
+                cast(list[str | None], target.backends)
                 if isinstance(target.backends, list)
                 else [target.backends]
             )
 
             for codename in codenames:
-                # Build the group name for the child work requests.
-                group = codename
-                if variants:
-                    group += (
-                        f" [{','.join([str(variant) for variant in variants])}]"
-                    )
+                codename_aliases = [codename] + target.codename_aliases.get(
+                    codename, []
+                )
 
                 for architecture in target.architectures:
-                    # Build data structures to help check whether a matching
-                    # work request already exists.
-                    action_variables = self._make_action_variables(
-                        codenames=(
-                            [codename]
-                            + target.codename_aliases.get(codename, [])
-                        ),
-                        variants=variants,
-                        backends=backends,
-                    )
-                    existing_child = ExistingChild(
-                        group=group,
-                        architecture=architecture,
-                        action_variables=tuple(action_variables),
-                    )
-
-                    # Create new mmdebstrap request if needed.
-                    if (
-                        target.mmdebstrap_template is not None
-                        and existing_child not in existing_mmdebstrap
-                    ):
-                        self._add_child(
-                            group,
-                            "mmdebstrap",
-                            MmDebstrapData,
-                            target.mmdebstrap_template,
-                            category=ArtifactCategory.SYSTEM_TARBALL,
-                            display_name_prefix="Build tarball",
-                            vendor=self.data.vendor,
-                            codename=codename,
-                            action_variables=action_variables,
+                    if target.mmdebstrap_template is not None:
+                        environment = PlannedEnvironment(
+                            task_data_template=target.mmdebstrap_template,
                             architecture=architecture,
+                            codenames=codename_aliases,
+                            backends=backends,
+                            variants=variants,
                         )
+                        tarballs.append(environment)
 
-                    # Create new simplesystemimagebuild request if needed.
-                    if (
-                        target.simplesystemimagebuild_template is not None
-                        and existing_child
-                        not in existing_simplesystemimagebuild
-                    ):
-                        self._add_child(
-                            group,
-                            "simplesystemimagebuild",
-                            SystemImageBuildData,
-                            target.simplesystemimagebuild_template,
-                            category=ArtifactCategory.SYSTEM_IMAGE,
-                            display_name_prefix="Build image",
-                            vendor=self.data.vendor,
-                            codename=codename,
-                            action_variables=action_variables,
+                    if target.simplesystemimagebuild_template is not None:
+                        environment = PlannedEnvironment(
+                            task_data_template=target.simplesystemimagebuild_template,
                             architecture=architecture,
+                            codenames=codename_aliases,
+                            backends=backends,
+                            variants=variants,
                         )
+                        images.append(environment)
+
+        return tarballs, images
+
+    @override
+    def populate(self) -> None:
+        """Create child work requests for all targets and architectures."""
+        tarballs, images = self._plan_work_requests()
+
+        for tarball in tarballs:
+            self._add_child(
+                "mmdebstrap",
+                MmDebstrapData,
+                tarball.task_data_template,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                display_name_prefix="Build tarball",
+                vendor=self.data.vendor,
+                codenames=tarball.codenames,
+                architecture=tarball.architecture,
+                variants=tarball.variants,
+                backends=tarball.backends,
+            )
+
+        for image in images:
+            self._add_child(
+                "simplesystemimagebuild",
+                SystemImageBuildData,
+                image.task_data_template,
+                category=ArtifactCategory.SYSTEM_IMAGE,
+                display_name_prefix="Build image",
+                vendor=self.data.vendor,
+                codenames=image.codenames,
+                architecture=image.architecture,
+                variants=image.variants,
+                backends=image.backends,
+            )

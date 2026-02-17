@@ -151,9 +151,11 @@ class UpdateEnvironmentsWorkflowTests(
         self.assertEqual(
             children[0].workflow_data_json,
             {
-                "display_name": "Build tarball for bookworm/amd64",
-                "step": "mmdebstrap-bookworm-amd64",
-                "group": "bookworm",
+                "display_name": (
+                    "Build tarball for bookworm / amd64 / no-backend "
+                    "/ no-variant"
+                ),
+                "step": "mmdebstrap/bookworm/amd64/no-backend/no-variant",
             },
         )
         self.assert_work_request_event_reactions(
@@ -215,9 +217,14 @@ class UpdateEnvironmentsWorkflowTests(
         self.assertEqual(
             children[1].workflow_data_json,
             {
-                "display_name": "Build image for trixie/amd64",
-                "step": "simplesystemimagebuild-trixie-amd64",
-                "group": "trixie [None,autopkgtest,sbuild]",
+                "display_name": (
+                    "Build image for trixie / amd64 / unshare|"
+                    "incus-lxc / no-variant|autopkgtest|sbuild"
+                ),
+                "step": (
+                    "simplesystemimagebuild/trixie/amd64/"
+                    "unshare|incus-lxc/no-variant|autopkgtest|sbuild"
+                ),
             },
         )
         self.assert_work_request_event_reactions(
@@ -241,9 +248,14 @@ class UpdateEnvironmentsWorkflowTests(
         self.assertEqual(
             children[2].workflow_data_json,
             {
-                "display_name": "Build image for trixie/arm64",
-                "step": "simplesystemimagebuild-trixie-arm64",
-                "group": "trixie [None,autopkgtest,sbuild]",
+                "display_name": (
+                    "Build image for trixie / arm64 / "
+                    "unshare|incus-lxc / no-variant|autopkgtest|sbuild"
+                ),
+                "step": (
+                    "simplesystemimagebuild/trixie/arm64/"
+                    "unshare|incus-lxc/no-variant|autopkgtest|sbuild"
+                ),
             },
         )
         self.assert_work_request_event_reactions(
@@ -318,39 +330,14 @@ class UpdateEnvironmentsWorkflowTests(
             [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
         )
 
-    def test_compute_dynamic_data_one_target(self) -> None:
+    def test_compute_dynamic_data(self) -> None:
         wr = self.playground.create_workflow(
             task_data={
                 "vendor": "debian",
                 "targets": [
                     {
                         "codenames": ["bookworm"],
-                        "architectures": ["amd64"],
-                        "mmdebstrap_template": {},
-                    }
-                ],
-            },
-            workspace=default_workspace(),
-            task_name="update_environments",
-        )
-        w = self.get_workflow(wr)
-
-        self.assertEqual(
-            w.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(
-                subject="debian",
-                parameter_summary="debian (1 target)",
-            ),
-        )
-
-    def test_compute_dynamic_data_two_targets(self) -> None:
-        wr = self.playground.create_workflow(
-            task_data={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": ["bookworm"],
-                        "architectures": ["amd64"],
+                        "architectures": ["amd64", "i386"],
                         "mmdebstrap_template": {},
                     },
                     {
@@ -369,6 +356,6 @@ class UpdateEnvironmentsWorkflowTests(
             w.compute_dynamic_data(TaskDatabase(wr)),
             BaseDynamicTaskData(
                 subject="debian",
-                parameter_summary="debian (2 targets)",
+                parameter_summary="debian (3 environments)",
             ),
         )
