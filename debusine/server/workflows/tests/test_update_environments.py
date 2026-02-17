@@ -67,12 +67,19 @@ class UpdateEnvironmentsWorkflowTests(
     ) -> None:
         if not hasattr(self, "targets"):
             self.targets = []
+        # Compute default values for parameters
         if codenames is None:
             codenames = [codename]
         if architectures is None:
             architectures = ["amd64"]
         if aliases is None:
             aliases = [f"{codenames[0]}-alias"]
+        if (
+            mmdebstrap_template is None
+            and simplesystemimagebuild_template is None
+        ):
+            # Ensure we build something, defaults to tarball with mmdebstrap
+            mmdebstrap_template = {}
         if mmdebstrap_template is not None:
             mmdebstrap_template.setdefault(
                 "bootstrap_repositories",
@@ -91,6 +98,7 @@ class UpdateEnvironmentsWorkflowTests(
                 },
             )
 
+        # Generate the target entry
         target: dict[str, Any] = {
             "codenames": codenames,
             "codename_aliases": {codenames[0]: aliases},
@@ -296,7 +304,7 @@ class UpdateEnvironmentsWorkflowTests(
 
     def test_event_reaction(self) -> None:
         """The event reaction created by the workflow can be handled."""
-        self.add_target(mmdebstrap_template={})
+        self.add_target()
         wr = self.orchestrate_workflow()
 
         child = WorkRequest.objects.get(parent=wr)
@@ -321,7 +329,7 @@ class UpdateEnvironmentsWorkflowTests(
         self.assertEqual(item.artifact, tarball)
 
     def test_compute_system_required_tags(self) -> None:
-        self.add_target(mmdebstrap_template={})
+        self.add_target()
         wr = self.orchestrate_workflow()
         workflow = self.get_workflow(wr)
 
@@ -331,8 +339,8 @@ class UpdateEnvironmentsWorkflowTests(
         )
 
     def test_compute_dynamic_data(self) -> None:
-        self.add_target(mmdebstrap_template={}, architectures=["amd64", "i386"])
-        self.add_target(mmdebstrap_template={}, architectures=["arm64"])
+        self.add_target(architectures=["amd64", "i386"])
+        self.add_target(architectures=["arm64"])
         wr = self.orchestrate_workflow()
         w = self.get_workflow(wr)
 
@@ -343,3 +351,38 @@ class UpdateEnvironmentsWorkflowTests(
                 parameter_summary="debian (3 environments)",
             ),
         )
+
+    def test_combination_logic_single_target(self) -> None:
+        self.add_target(
+            codenames=["bullseye", "bookworm", "trixie", "sid"],
+            architectures=["amd64", "arm64", "armhf"],
+            mmdebstrap_template={},
+            simplesystemimagebuild_template={},
+        )
+        wr = self.orchestrate_workflow()
+        # 4 codenames, 3 architectures, 2 tasks (tarball+image)
+        self.assertEqual(wr.children.count(), 4 * 3 * 2)
+
+    def test_combination_logic_multiple_targets(self) -> None:
+        # Add two variations just on the backend
+        self.add_target(backends=[BackendType.UNSHARE])
+        self.add_target(backends=[BackendType.INCUS_LXC])
+        # Add three variations just on the variant
+        self.add_target(variants=[None, "lintian"])
+        self.add_target(variants=["sbuild"])
+        self.add_target(variants=["variant1", "variant2"])
+        wr = self.orchestrate_workflow()
+        # We should have 5 work requests
+        self.assertEqual(wr.children.count(), 5)
+
+    def test_combination_logic_duplicate_between_targets(self) -> None:
+        # Each target represents 4 combinations
+        self.add_target(
+            codenames=["bookworm", "trixie"], architectures=["amd64", "i386"]
+        )
+        self.add_target(
+            codenames=["trixie", "sid"], architectures=["i386", "s390x"]
+        )
+        wr = self.orchestrate_workflow()
+        # But 1 of them (trixie/i386) is common so 7 unique environments
+        self.assertEqual(wr.children.count(), 7)
