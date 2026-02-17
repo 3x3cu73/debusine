@@ -54,72 +54,99 @@ class UpdateEnvironmentsWorkflowTests(
             runtime_parameters=RuntimeParameter.ANY,
         )
 
-    def test_create_orchestrator(self) -> None:
-        """Instantiate an UpdateEnvironmentsWorkflow."""
-        wr = self.playground.create_workflow(
-            task_data={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": ["bookworm"],
-                        "architectures": ["amd64"],
-                        "mmdebstrap_template": {},
-                    }
-                ],
-            },
-            workspace=default_workspace(),
-            task_name="update_environments",
-        )
-        w = self.get_workflow(wr)
-        self.assertEqual(w.data.vendor, "debian")
-        self.assertEqual(len(w.data.targets), 1)
-        self.assertEqual(w.data.targets[0].codenames, ["bookworm"])
-        self.assertEqual(w.data.targets[0].architectures, ["amd64"])
-        self.assertEqual(w.data.targets[0].mmdebstrap_template, {})
+    def add_target(
+        self,
+        codename: str = "bookworm",
+        codenames: list[str] | None = None,
+        aliases: list[str] | None = None,
+        architectures: list[str] | None = None,
+        backends: list[str] | None = None,
+        variants: list[str | None] | None = None,
+        mmdebstrap_template: dict[str, Any] | None = None,
+        simplesystemimagebuild_template: dict[str, Any] | None = None,
+    ) -> None:
+        if not hasattr(self, "targets"):
+            self.targets = []
+        if codenames is None:
+            codenames = [codename]
+        if architectures is None:
+            architectures = ["amd64"]
+        if aliases is None:
+            aliases = [f"{codenames[0]}-alias"]
+        if mmdebstrap_template is not None:
+            mmdebstrap_template.setdefault(
+                "bootstrap_repositories",
+                [{"mirror": "https://deb.debian.org/debian"}],
+            )
+        if simplesystemimagebuild_template is not None:
+            simplesystemimagebuild_template.setdefault(
+                "bootstrap_repositories",
+                [{"mirror": "https://deb.debian.org/debian"}],
+            )
+            simplesystemimagebuild_template.setdefault(
+                "disk_image",
+                {
+                    "format": "qcow2",
+                    "partitions": [{"size": 2, "filesystem": "ext4"}],
+                },
+            )
 
-    def test_create_work_requests(self) -> None:
-        """Create specified work requests."""
+        target: dict[str, Any] = {
+            "codenames": codenames,
+            "codename_aliases": {codenames[0]: aliases},
+            "architectures": architectures,
+            "mmdebstrap_template": mmdebstrap_template,
+            "simplesystemimagebuild_template": simplesystemimagebuild_template,
+        }
+        if backends is not None:
+            target["backends"] = backends
+        if variants is not None:
+            target["variants"] = variants
+
+        self.targets.append(target)
+
+    def orchestrate_workflow(self) -> WorkRequest:
         template = self.create_update_environments_template(
-            static_parameters={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": "bookworm",
-                        "architectures": ["amd64"],
-                        "mmdebstrap_template": {
-                            "bootstrap_repositories": [
-                                {"mirror": "https://deb.debian.org/debian"}
-                            ]
-                        },
-                    },
-                    {
-                        "codenames": ["trixie"],
-                        "codename_aliases": {"trixie": ["sid"]},
-                        "variants": [None, "autopkgtest", "sbuild"],
-                        "backends": [
-                            BackendType.UNSHARE,
-                            BackendType.INCUS_LXC,
-                        ],
-                        "architectures": ["amd64", "arm64"],
-                        "simplesystemimagebuild_template": {
-                            "bootstrap_options": {"variant": "minbase"},
-                            "bootstrap_repositories": [
-                                {"mirror": "https://deb.debian.org/debian"}
-                            ],
-                            "disk_image": {
-                                "format": "qcow2",
-                                "partitions": [
-                                    {"size": 2, "filesystem": "ext4"}
-                                ],
-                            },
-                        },
-                    },
-                ],
-            }
+            static_parameters={"vendor": "debian", "targets": self.targets}
         )
         wr = self.playground.create_workflow(template, task_data={})
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertTrue(orchestrate_workflow(wr))
+
+        return wr
+
+    def test_create_orchestrator(self) -> None:
+        """Instantiate an UpdateEnvironmentsWorkflow."""
+        self.add_target(mmdebstrap_template={})
+        wr = self.orchestrate_workflow()
+        w = self.get_workflow(wr)
+
+        self.assertEqual(w.data.vendor, "debian")
+        self.assertEqual(len(w.data.targets), 1)
+        self.assertEqual(w.data.targets[0].codenames, ["bookworm"])
+        self.assertEqual(w.data.targets[0].architectures, ["amd64"])
+        assert w.data.targets[0].mmdebstrap_template is not None
+        self.assertIsNotNone(
+            w.data.targets[0].mmdebstrap_template.get("bootstrap_repositories")
+        )
+
+    def test_create_work_requests(self) -> None:
+        """Create specified work requests."""
+        self.add_target(mmdebstrap_template={}, aliases=[])
+        self.add_target(
+            codename="trixie",
+            aliases=["sid"],
+            architectures=["amd64", "arm64"],
+            variants=[None, "autopkgtest", "sbuild"],
+            backends=[
+                BackendType.UNSHARE,
+                BackendType.INCUS_LXC,
+            ],
+            simplesystemimagebuild_template={
+                "bootstrap_options": {"variant": "minbase"}
+            },
+        )
+        wr = self.orchestrate_workflow()
 
         children = list(wr.children.order_by("id"))
         self.assertEqual(len(children), 3)
@@ -269,24 +296,9 @@ class UpdateEnvironmentsWorkflowTests(
 
     def test_event_reaction(self) -> None:
         """The event reaction created by the workflow can be handled."""
-        template = self.create_update_environments_template(
-            static_parameters={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": "bookworm",
-                        "architectures": ["amd64"],
-                        "mmdebstrap_template": {
-                            "bootstrap_repositories": [
-                                {"mirror": "https://deb.debian.org/debian"}
-                            ]
-                        },
-                    }
-                ],
-            }
-        )
-        wr = self.playground.create_workflow(template, task_data={})
-        self.assertTrue(orchestrate_workflow(wr))
+        self.add_target(mmdebstrap_template={})
+        wr = self.orchestrate_workflow()
+
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
         collection = self.playground.create_collection(
@@ -309,20 +321,8 @@ class UpdateEnvironmentsWorkflowTests(
         self.assertEqual(item.artifact, tarball)
 
     def test_compute_system_required_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_data={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": ["bookworm"],
-                        "architectures": ["amd64"],
-                        "mmdebstrap_template": {},
-                    }
-                ],
-            },
-            workspace=default_workspace(),
-            task_name="update_environments",
-        )
+        self.add_target(mmdebstrap_template={})
+        wr = self.orchestrate_workflow()
         workflow = self.get_workflow(wr)
 
         self.assertCountEqual(
@@ -331,25 +331,9 @@ class UpdateEnvironmentsWorkflowTests(
         )
 
     def test_compute_dynamic_data(self) -> None:
-        wr = self.playground.create_workflow(
-            task_data={
-                "vendor": "debian",
-                "targets": [
-                    {
-                        "codenames": ["bookworm"],
-                        "architectures": ["amd64", "i386"],
-                        "mmdebstrap_template": {},
-                    },
-                    {
-                        "codenames": ["bookworm"],
-                        "architectures": ["arm64"],
-                        "mmdebstrap_template": {},
-                    },
-                ],
-            },
-            workspace=default_workspace(),
-            task_name="update_environments",
-        )
+        self.add_target(mmdebstrap_template={}, architectures=["amd64", "i386"])
+        self.add_target(mmdebstrap_template={}, architectures=["arm64"])
+        wr = self.orchestrate_workflow()
         w = self.get_workflow(wr)
 
         self.assertEqual(
