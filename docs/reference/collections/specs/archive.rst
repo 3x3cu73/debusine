@@ -31,7 +31,7 @@ needed.
     may be reused provided that the previous packages with that version have
     been removed; this should be false for typical user-facing archives to
     avoid confusing behaviour from apt, but it may be useful to set it to
-    true for experimental archives
+    true for experimental archives or for archives mirrored from elsewhere
   * ``signing_keys`` (list of strings, optional): the fingerprints of the
     :asset:`debusine:signing-key` assets to sign repository indexes in this
     archive with, which must each have purpose ``openpgp``
