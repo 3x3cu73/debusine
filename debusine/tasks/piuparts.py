@@ -553,10 +553,12 @@ class Piuparts(
             data=DebianPiuparts(
                 piuparts_version=str(self._piuparts_version),
                 binary_packages=self._deb_versions,
-                # TODO: Should this be the architecture of the binary
-                # packages instead?  If we're testing `Architecture: all`
-                # binary packages on amd64, "all" seems like a better value
-                # here.
+                # It may seem as though this should be the architecture of
+                # the binary packages instead (for example, we might be
+                # testing `Architecture: all` binary packages on amd64).
+                # However, the results of running `piuparts` inherently
+                # depend on the build architecture in other ways even if the
+                # input artifacts all happen to be architecture-independent.
                 architecture=self.data.build_architecture,
                 distribution=f"{base_tar_data.vendor}:{base_tar_data.codename}",
             ),
