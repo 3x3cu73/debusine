@@ -94,9 +94,17 @@ class PiupartsWorkflow(
 
     def _populate_single(self, architecture: str) -> None:
         """Create a Piuparts task for a single architecture."""
+        # The concrete architecture, or {arch_all_build_architecture} if only
+        # Architecture: all binary packages are being checked by this task.
+        build_architecture = (
+            self.data.arch_all_build_architecture
+            if architecture == "all"
+            else architecture
+        )
+
         if (
             self.data.update_qa_results
-            and self._has_current_reference_qa_result(architecture)
+            and self._has_current_reference_qa_result(build_architecture)
         ):
             return
 
@@ -110,14 +118,6 @@ class PiupartsWorkflow(
             workflow_utils.filter_artifact_lookup_by_arch(
                 self, self.data.binary_artifacts, {architecture, "all"}
             )
-        )
-
-        # The concrete architecture, or {arch_all_build_architecture} if only
-        # Architecture: all binary packages are being checked by this task
-        build_architecture = (
-            self.data.arch_all_build_architecture
-            if architecture == "all"
-            else architecture
         )
 
         extra_repositories = workflow_utils.configure_for_overlay_suite(
@@ -151,8 +151,8 @@ class PiupartsWorkflow(
                 extra_repositories=extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
-                display_name=f"Piuparts {architecture}",
-                step=f"piuparts-{architecture}",
+                display_name=f"Piuparts {build_architecture}",
+                step=f"piuparts-{build_architecture}",
                 **workflow_data_kwargs,
             ),
         )
@@ -162,7 +162,7 @@ class PiupartsWorkflow(
         # dependencies. Binary promises must include an architecture field
         # in their data.
         self.requires_artifact(wr, arch_subset_binary_artifacts)
-        promise_name = f"{self.data.prefix}piuparts-{architecture}"
+        promise_name = f"{self.data.prefix}piuparts-{build_architecture}"
         self.provides_artifact(wr, ArtifactCategory.PIUPARTS, promise_name)
 
         if self.data.update_qa_results:
@@ -173,7 +173,7 @@ class PiupartsWorkflow(
 
             # Back off if another workflow gets there first.
             self.skip_if_qa_result_changed(
-                wr, package=source_data.name, architecture=architecture
+                wr, package=source_data.name, architecture=build_architecture
             )
 
             # Record results in the reference collection.
@@ -182,7 +182,7 @@ class PiupartsWorkflow(
                 variables={
                     "package": source_data.name,
                     "version": source_data.version,
-                    "architecture": architecture,
+                    "architecture": build_architecture,
                     "timestamp": int(
                         (self.qa_suite_changed or timezone.now()).timestamp()
                     ),
@@ -201,8 +201,10 @@ class PiupartsWorkflow(
                 task_name="workflow",
                 workflow_data=WorkRequestWorkflowData(
                     allow_dependency_failures=True,
-                    step=f"regression-analysis-{architecture}",
-                    display_name=f"Regression analysis for {architecture}",
+                    step=f"regression-analysis-{build_architecture}",
+                    display_name=(
+                        f"Regression analysis for {build_architecture}"
+                    ),
                     visible=False,
                 ),
             )
@@ -210,7 +212,7 @@ class PiupartsWorkflow(
                 self.requires_artifact(
                     regression_analysis,
                     f"internal@collections/name:"
-                    f"{self.data.reference_prefix}piuparts-{architecture}",
+                    f"{self.data.reference_prefix}piuparts-{build_architecture}",
                 )
             except KeyError:
                 pass
