@@ -199,7 +199,7 @@ class APTMirror(
         # across suites even if may_reuse_versions=True.
         if self.collection.data.get("may_reuse_versions", False):
             return None
-        if (archive := self.collection_manager.get_archive()) is None:
+        if (archive := self.collection_manager.parent_archive) is None:
             return None
         if archive.data.get("may_reuse_versions", False):
             return None

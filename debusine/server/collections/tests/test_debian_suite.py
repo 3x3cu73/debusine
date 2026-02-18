@@ -146,18 +146,18 @@ class DebianSuiteManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteManager(collection)
 
-    def test_get_archive(self) -> None:
+    def test_parent_archive(self) -> None:
         self.assertEqual(
-            self.manager.get_archive(),
+            self.manager.parent_archive,
             self.workspace.collections.get(category=CollectionCategory.ARCHIVE),
         )
 
-    def test_get_archive_none(self) -> None:
+    def test_parent_archive_none(self) -> None:
         self.workspace.collections.filter(
             category=CollectionCategory.ARCHIVE
         ).delete()
 
-        self.assertIsNone(self.manager.get_archive())
+        self.assertIsNone(self.manager.parent_archive)
 
     def test_get_signing_keys_from_suite(self) -> None:
         """Signing keys may be configured directly on the suite."""

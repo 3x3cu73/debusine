@@ -86,7 +86,8 @@ class DebianSuiteManager(CollectionManagerInterface):
         super().__init__(collection)
         self.may_rewind_versions = False
 
-    def get_archive(self) -> Collection | None:
+    @property
+    def parent_archive(self) -> Collection | None:
         """Get the parent archive, if there is one."""
         try:
             return Collection.objects.get(
@@ -102,7 +103,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         if self.collection.data.get("signing_keys") is not None:
             fingerprints = self.collection.data["signing_keys"]
         else:
-            if (archive := self.get_archive()) is not None:
+            if (archive := self.parent_archive) is not None:
                 fingerprints = archive.data.get("signing_keys", [])
             else:
                 return Asset.objects.none()
