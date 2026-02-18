@@ -98,6 +98,17 @@ class DebianSuiteManager(CollectionManagerInterface):
         except Collection.DoesNotExist:
             return None
 
+    @property
+    def may_reuse_versions(self) -> bool:
+        """True if versions in this suite may be reused."""
+        if self.collection.data.get("may_reuse_versions", False):
+            return True
+        if (archive := self.parent_archive) is None:
+            return False
+        if archive.data.get("may_reuse_versions", False):
+            return True
+        return False
+
     def get_signing_keys(self) -> QuerySet[Asset]:
         """Return signing keys for this suite."""
         if self.collection.data.get("signing_keys") is not None:
@@ -341,7 +352,7 @@ class DebianSuiteManager(CollectionManagerInterface):
                     ArtifactCategory.BINARY_PACKAGE,
                 }
             )
-            and self.collection.data.get("may_reuse_versions", False)
+            and self.may_reuse_versions
         ):
             # This deletes both suite and archive constraints.
             CollectionItemMatchConstraint.objects.filter(
