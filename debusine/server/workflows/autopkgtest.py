@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResultStatus,
-    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
@@ -262,24 +261,8 @@ class AutopkgtestWorkflow(
     @override
     def populate(self) -> None:
         """Create autopkgtest work requests for all architectures."""
-        children = self.work_request.children.filter(
-            task_type=TaskTypes.WORKER, task_name="autopkgtest"
-        )
-        existing_architectures = {
-            child.task_data["build_architecture"] for child in children
-        }
-
-        # We don't expect there to be a scenario where there are existing
-        # work requests that we no longer need.  Leave an assertion so that
-        # if this happens we can work out what to do in that corner case.
-        if old_architectures := existing_architectures - self.architectures:
-            raise AssertionError(
-                f"Unexpected work requests found: {old_architectures}"
-            )
-
-        if new_architectures := self.architectures - existing_architectures:
-            for architecture in sorted(new_architectures):
-                self._populate_single(architecture)
+        for architecture in sorted(self.architectures):
+            self._populate_single(architecture)
 
     def _extract_artifact_details(
         self, artifact: Artifact | None
