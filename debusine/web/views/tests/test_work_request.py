@@ -250,7 +250,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         task = workflow.get_task()
         workflow.dynamic_task_data = task.compute_dynamic_data(
             TaskDatabase(workflow)
-        ).dict()
+        ).model_dump()
         workflow.save()
 
         response = self.client.get(workflow.get_absolute_url())
@@ -381,9 +381,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 artifact_id=source_artifact.id,
             ),
             InputArtifactMultiple(
-                lookup=LookupMultiple.parse_obj(
-                    ["internal@collections/name:build-"]
-                ),
+                lookup=LookupMultiple(("internal@collections/name:build-",)),
                 label="binary_artifacts",
                 artifact_ids=[binary_artifact_1.id, binary_artifact_2.id],
             ),
