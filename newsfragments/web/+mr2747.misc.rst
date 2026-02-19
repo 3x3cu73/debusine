@@ -1,0 +1,1 @@
+Use the 'info' color for the 'Running' state badges to make it distinct from the 'Pending' state.

@@ -28,7 +28,7 @@ def _html_work_request_status(status: str) -> str:
         text_bg = "text-bg-secondary"
         text = "Pending"
     elif status == "running":
-        text_bg = "text-bg-secondary"
+        text_bg = "text-bg-info"
         text = "Running"
     elif status == "completed":
         text_bg = "text-bg-primary"
