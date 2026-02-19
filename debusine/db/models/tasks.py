@@ -289,15 +289,13 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # The worker must be of a type that can run this task.
         match self.TASK_TYPE:
             case TaskTypes.WORKER:
-                required_tags.add(
-                    wtags.WORKER_TYPE_PREFIX + WorkerType.EXTERNAL
-                )
+                required_tags.add(wtags.WORKER_TYPE_EXTERNAL)
                 required_tags.add(task_version_tag)
             case TaskTypes.SERVER:
-                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.CELERY)
+                required_tags.add(wtags.WORKER_TYPE_CELERY)
                 required_tags.add(task_version_tag)
             case TaskTypes.SIGNING:
-                required_tags.add(wtags.WORKER_TYPE_PREFIX + WorkerType.SIGNING)
+                required_tags.add(wtags.WORKER_TYPE_SIGNING)
                 required_tags.add(task_version_tag)
             case _:
                 # Other tasks should never be dispatched to workers, but

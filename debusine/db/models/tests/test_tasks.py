@@ -11,11 +11,14 @@
 
 from pathlib import Path
 from typing import cast, override
+from unittest import mock
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
 from debusine.test.test_utils import preserve_task_registry
@@ -23,6 +26,35 @@ from debusine.test.test_utils import preserve_task_registry
 
 class DBTaskTests(TestCase):
     """Tests for :py:class:`DBTask`."""
+
+    @preserve_db_task_registry()
+    def make_concrete_dbtask(self) -> DBTask[BaseTaskData, BaseDynamicTaskData]:
+        """Instantiate a concrete instance of DBTask."""
+
+        class ConcreteDBTask(DBTask[BaseTaskData, BaseDynamicTaskData]):
+            """Concrete implementation of DBTask."""
+
+            TASK_TYPE = TaskTypes.WORKER
+            TASK_VERSION = 1
+
+            @override
+            def build_dynamic_data(
+                self, task_database: TaskDatabaseInterface
+            ) -> BaseDynamicTaskData:
+                raise NotImplementedError()
+
+            @override
+            def _execute(self) -> WorkRequestResults:
+                raise NotImplementedError()
+
+            @override
+            def get_input_artifacts_ids(self) -> list[int]:
+                raise NotImplementedError()
+
+        work_request = self.playground.create_worker_task(
+            task_name="concretedbtask"
+        )
+        return work_request.get_task()
 
     def test_is_valid_task_name(self) -> None:
         self.assertTrue(DBTask.is_valid_task_name(TaskTypes.WORKER, "sbuild"))
@@ -90,6 +122,17 @@ class DBTaskTests(TestCase):
         task.dynamic_data = None
         self.assertIsNone(task.get_subject())
 
+    def test_compute_system_required_tags(self) -> None:
+        task = self.make_concrete_dbtask()
+        self.assertCountEqual(
+            task.compute_system_required_tags(),
+            {
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX
+                + f"{task.TASK_TYPE.lower()}:concretedbtask:version:1",
+            },
+        )
+
 
 class DBProxyTaskTests(TestCase):
     """Tests for :py:class:`DBProxyTask`."""
@@ -122,3 +165,20 @@ class DBProxyTaskTests(TestCase):
         # samplebasetask is registered with BaseTask and DBTask
         self.assertIn("samplebasetask", BaseTask._sub_tasks[TaskTypes.WORKER])
         self.assertIn("samplebasetask", DBTask._sub_tasks[TaskTypes.WORKER])
+
+    def test_compute_system_required_tags(self) -> None:
+        work_request = self.playground.create_worker_task(task_name="noop")
+        task = work_request.get_task()
+        with (
+            mock.patch(
+                "debusine.db.models.tasks.DBTask.compute_system_required_tags",
+                return_value={"db"},
+            ),
+            mock.patch(
+                "debusine.tasks.BaseTask.compute_system_required_tags",
+                return_value={"base"},
+            ),
+        ):
+            self.assertCountEqual(
+                task.compute_system_required_tags(), {"db", "base"}
+            )
