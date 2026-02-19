@@ -650,9 +650,14 @@ class APTMirror(
                 # need to download it again as long as its checksums match.
                 assert source_from_archive.artifact is not None
                 if sorted(
-                    source_from_archive.artifact.fileinartifact_set.values_list(
-                        "path", "file__size", "file__sha256"
-                    ),
+                    [
+                        (a, b, bytes(c))
+                        for a, b, c in (
+                            source_from_archive.artifact.fileinartifact_set.values_list(
+                                "path", "file__size", "file__sha256"
+                            )
+                        )
+                    ],
                     key=itemgetter(0),
                 ) == sorted(
                     [
