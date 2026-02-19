@@ -370,9 +370,11 @@ class DgetDownloadTests(TestCase):
 
     def test_get_debian_package_ftp_url(self) -> None:
         """`get_debian_package` can't take ftp:// URLs."""
-        with self.assertRaisesRegex(ValueError, r"Not a supported URL scheme:"):
-            with get_debian_package("ftp://example.com/foo.deb"):
-                pass  # pragma: no cover
+        with (
+            self.assertRaisesRegex(ValueError, r"Not a supported URL scheme:"),
+            get_debian_package("ftp://example.com/foo.deb"),
+        ):
+            pass  # pragma: no cover
 
 
 class GetUrlContentsSha256sumTests(TestCase):

@@ -938,12 +938,14 @@ class WorkspaceChainItemFieldTests(TestCase):
         field = WorkspaceChainItemField()
         value: Any
         for value in (None, [], 3.14, False, True, "invalid", 42):
-            with self.subTest(value=value):
-                with self.assertRaisesRegex(
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(
                     ValidationError,
                     r"Workspace indicator should be a dict",
-                ):
-                    field.to_internal_value(value)
+                ),
+            ):
+                field.to_internal_value(value)
 
     def test_from_empty_dict(self) -> None:
         field = WorkspaceChainItemField()

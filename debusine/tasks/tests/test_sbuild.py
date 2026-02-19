@@ -222,9 +222,11 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_configure_fails_with_missing_required_data(self) -> None:
         """Configure fails with missing required keys in task_data."""
         for key in ("input", "build_architecture"):
-            with self.subTest(f"Configure with key {key} missing"):
-                with self.assertRaises(TaskConfigError):
-                    self.configure_task(remove=[key])
+            with (
+                self.subTest(f"Configure with key {key} missing"),
+                self.assertRaises(TaskConfigError),
+            ):
+                self.configure_task(remove=[key])
 
     def test_configure_fails_required_input(self) -> None:
         """Configure fails: missing source_artifact in task_data["input"]."""
