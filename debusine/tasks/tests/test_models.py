@@ -984,7 +984,9 @@ class AssembleSignedSourceDynamicDataTests(TestCase):
             signed_ids=[1],
             subject="foo",
         )
-        self.assertEqual(d.get_source_package_name(), "foo")
+        # In this case, subject is a binary package name, not a source package
+        # name
+        self.assertIsNone(d.get_source_package_name())
 
 
 class EventReactionsTests(TestCase):
