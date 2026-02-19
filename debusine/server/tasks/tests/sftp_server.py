@@ -84,7 +84,8 @@ class FakeSFTPServer(SFTPServerInterface):
         assert flags & os.O_CREAT
         assert attr is not None
         SFTPServer.set_file_attr(path, attr)
-        f = open(path, "wb")  # will be closed by SFTPHandle.close
+        # This will be closed by SFTPHandle.close.
+        f = open(path, "wb")  # noqa: SIM115
         handle = SFTPHandle(flags)
         handle.writefile = f  # type: ignore[attr-defined]
         return handle

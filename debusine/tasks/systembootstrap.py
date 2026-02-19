@@ -84,7 +84,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
 
         # Disable auto-deletion: the file will be deleted together
         # with keyring_directory when the RunCommandTask finishes
-        file = tempfile.NamedTemporaryFile(
+        file = tempfile.NamedTemporaryFile(  # noqa: SIM115
             dir=keyring_directory,
             prefix="keyring-repo-",
             # Detect ASCII armoring:

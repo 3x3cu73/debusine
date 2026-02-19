@@ -206,15 +206,12 @@ class TestCase(unittest.TestCase):
 
         suffix = suffix or ""
 
-        file = tempfile.NamedTemporaryFile(
+        with tempfile.NamedTemporaryFile(
             prefix=f"{prefix}-", suffix=suffix, delete=False, dir=directory
-        )
+        ) as file:
+            if contents is not None:
+                file.write(contents)
 
-        if contents is not None:
-            file.write(contents)
-            file.close()
-
-        file.close()
         file_path = Path(file.name)
 
         self.addCleanup(file_path.unlink, missing_ok=True)
