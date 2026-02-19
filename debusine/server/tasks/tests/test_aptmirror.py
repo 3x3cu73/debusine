@@ -9,6 +9,7 @@
 
 """Unit tests for the APTMirror task."""
 
+import base64
 import bz2
 import gzip
 import hashlib
@@ -28,6 +29,7 @@ import requests
 import responses
 from debian.deb822 import Deb822, Dsc, Packages, Release, Sources
 from django_pglocks import advisory_lock
+from responses.matchers import header_matcher
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict
 from debusine.artifacts.models import (
@@ -38,7 +40,13 @@ from debusine.artifacts.models import (
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.db.locks import LockError, LockType
-from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    AssetUsage,
+    Collection,
+    Workspace,
+)
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.debian_suite import (
     make_pool_filename,
@@ -79,6 +87,7 @@ class APTMirrorTests(TestCase):
         components: list[str] | None = None,
         signing_key: str | None = None,
         filters: list[APTMirrorFilter] | None = None,
+        authentication: str | None = None,
     ) -> APTMirror:
         """Create an instance of the :py:class:`APTMirror` task."""
         task_data: dict[str, Any] = {
@@ -95,6 +104,8 @@ class APTMirrorTests(TestCase):
             task_data["signing_key"] = signing_key
         if filters is not None:
             task_data["filters"] = filters
+        if authentication is not None:
+            task_data["authentication"] = authentication
         apt_mirror = self.playground.create_server_task(
             task_name="aptmirror", task_data=APTMirrorData(**task_data)
         )
@@ -387,6 +398,50 @@ class APTMirrorTests(TestCase):
         ):
             task.collection
 
+    def test_authentication_data_none(self) -> None:
+        task = self.create_apt_mirror_task("bookworm")
+        self.assertIsNone(task.authentication_data)
+
+    def test_authentication_data_no_asset_usage(self) -> None:
+        self.playground.create_apt_authentication_asset(name="test")
+        task = self.create_apt_mirror_task("bookworm", authentication="test")
+        with self.assertRaisesRegex(
+            InconsistentMirrorError,
+            f"{task.work_request.created_by} cannot use asset 'test' for APT"
+            f" authentication",
+        ):
+            self.assertIsNone(task.authentication_data)
+
+    def test_authentication_data_no_permission(self) -> None:
+        authentication = self.playground.create_apt_authentication_asset(
+            name="test"
+        )
+        self.playground.create_asset_usage(authentication)
+        task = self.create_apt_mirror_task("bookworm", authentication="test")
+        with self.assertRaisesRegex(
+            InconsistentMirrorError,
+            f"{task.work_request.created_by} cannot use asset 'test' for APT"
+            f" authentication",
+        ):
+            self.assertIsNone(task.authentication_data)
+
+    def test_authentication_data_with_permission(self) -> None:
+        authentication = self.playground.create_apt_authentication_asset(
+            name="test"
+        )
+        authentication_usage = self.playground.create_asset_usage(
+            authentication
+        )
+        task = self.create_apt_mirror_task("bookworm", authentication="test")
+        with self.playground.assign_role(
+            authentication_usage,
+            task.work_request.created_by,
+            AssetUsage.Roles.APT_AUTHENTICATOR,
+        ):
+            self.assertEqual(
+                task.authentication_data, authentication.data_model
+            )
+
     def test_fetch_meta_indexes(self) -> None:
         """`fetch_meta_indexes` sets up apt and calls "apt-get update"."""
         temp_path = self.create_temporary_directory()
@@ -397,6 +452,7 @@ class APTMirrorTests(TestCase):
             task.fetch_meta_indexes(temp_path)
 
         self.assertTrue((temp_path / "etc/apt/apt.conf.d").is_dir())
+        self.assertFalse((temp_path / "etc/apt/auth.conf.d").is_dir())
         self.assertTrue((temp_path / "etc/apt/preferences.d").is_dir())
         self.assertTrue((temp_path / "etc/apt/sources.list.d").is_dir())
         self.assertTrue((temp_path / "var/lib/apt/lists/partial").is_dir())
@@ -429,6 +485,42 @@ class APTMirrorTests(TestCase):
             text=True,
             check=True,
             capture_output=True,
+        )
+        self.assertEqual(
+            task.get_apt_release_file_name(temp_path, "Release"),
+            "deb.debian.org_debian_dists_bookworm_Release",
+        )
+
+    def test_fetch_meta_indexes_with_authentication(self) -> None:
+        temp_path = self.create_temporary_directory()
+        self.create_suite_collection("bookworm")
+        authentication = self.playground.create_apt_authentication_asset(
+            name="test", username="test-username", password="test-password"
+        )
+        authentication_usage = self.playground.create_asset_usage(
+            authentication
+        )
+        task = self.create_apt_mirror_task("bookworm", authentication="test")
+
+        with (
+            self.playground.assign_role(
+                authentication_usage,
+                task.work_request.created_by,
+                AssetUsage.Roles.APT_AUTHENTICATOR,
+            ),
+            patch("subprocess.run"),
+        ):
+            task.fetch_meta_indexes(temp_path)
+
+        self.assertEqual(
+            (temp_path / "etc/apt/auth.conf.d/test.conf").read_text(),
+            dedent(
+                """\
+                machine https://deb.debian.org/debian
+                login test-username
+                password test-password
+                """
+            ),
         )
         self.assertEqual(
             task.get_apt_release_file_name(temp_path, "Release"),
@@ -615,6 +707,52 @@ class APTMirrorTests(TestCase):
             task.fetch_archive_file(
                 temp_path, "../file", expected_size=0, expected_sha256=""
             )
+
+    def test_fetch_archive_file_with_authentication(self) -> None:
+        temp_path = self.create_temporary_directory()
+        authentication = self.playground.create_apt_authentication_asset(
+            name="test", username="test-username", password="test-password"
+        )
+        authentication_usage = self.playground.create_asset_usage(
+            authentication
+        )
+        task = self.create_apt_mirror_task("bookworm", authentication="test")
+        data = next(data_generator(16))
+
+        with (
+            self.playground.assign_role(
+                authentication_usage,
+                task.work_request.created_by,
+                AssetUsage.Roles.APT_AUTHENTICATOR,
+            ),
+            responses.RequestsMock() as rsps,
+        ):
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/file",
+                match=[
+                    header_matcher(
+                        {
+                            "Authorization": "Basic "
+                            + base64.b64encode(
+                                b"test-username:test-password"
+                            ).decode()
+                        }
+                    )
+                ],
+                body=data,
+            )
+
+            self.assertTrue(
+                task.fetch_archive_file(
+                    temp_path,
+                    "file",
+                    expected_size=len(data),
+                    expected_sha256=hashlib.sha256(data).hexdigest(),
+                )
+            )
+
+        self.assertEqual(data, (temp_path / "file").read_bytes())
 
     def test_fetch_archive_file_not_found_allowed(self) -> None:
         temp_path = self.create_temporary_directory()

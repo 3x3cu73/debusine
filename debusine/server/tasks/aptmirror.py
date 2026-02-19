@@ -24,7 +24,8 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from operator import itemgetter
 from pathlib import Path, PurePath
-from typing import override
+from textwrap import dedent
+from typing import TYPE_CHECKING, override
 from urllib.parse import ParseResult, urlparse, urlunparse
 
 import requests
@@ -42,11 +43,14 @@ from debusine.artifacts.models import (
     CollectionCategory,
     WorkRequestResults,
 )
+from debusine.assets.models import AssetCategory, BasicAPTAuthenticationData
 from debusine.client.client_utils import download_file
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Asset,
+    AssetUsage,
     Collection,
     CollectionItem,
 )
@@ -57,6 +61,9 @@ from debusine.tasks import DefaultDynamicData, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.utils import calculate_hash
 from debusine.utils.urls import URLPath
+
+if TYPE_CHECKING:
+    from requests.sessions import _Auth
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -185,6 +192,33 @@ class APTMirror(
         assert isinstance(manager, DebianSuiteManager)
         return manager
 
+    @functools.cached_property
+    def authentication_data(self) -> BasicAPTAuthenticationData | None:
+        """Authentication data to use for this mirroring task, if any."""
+        if self.data.authentication is None:
+            return None
+
+        authentication = Asset.objects.get_by_slug(
+            category=AssetCategory.APT_AUTHENTICATION,
+            slug=self.data.authentication,
+            workspace=self.workspace,
+        )
+        try:
+            asset_usage = authentication.usage.get(workspace=self.workspace)
+        except AssetUsage.DoesNotExist:
+            has_permission = False
+        else:
+            has_permission = asset_usage.can_use_apt_authentication_with(
+                self.work_request.created_by
+            )
+        if not has_permission:
+            raise InconsistentMirrorError(
+                f"{self.work_request.created_by} cannot use asset"
+                f" {self.data.authentication!r} for APT authentication"
+            )
+        assert isinstance(authentication.data_model, BasicAPTAuthenticationData)
+        return authentication.data_model
+
     def make_apt_environment(self, temp_path: Path) -> dict[str, str]:
         """Make a suitable process environment for running apt commands."""
         env = os.environ.copy()
@@ -265,6 +299,22 @@ class APTMirror(
         ]
         apt_config_path = temp_path / "etc/apt/apt.conf"
         self.write_apt_config(apt_config_path, apt_config)
+
+        if self.authentication_data is not None:
+            apt_auth_path = (
+                temp_path
+                / f"etc/apt/auth.conf.d/{self.data.authentication}.conf"
+            )
+            apt_auth_path.parent.mkdir(parents=True)
+            apt_auth_path.write_text(
+                dedent(
+                    f"""\
+                    machine {self.data.url}
+                    login {self.authentication_data.credentials.username}
+                    password {self.authentication_data.credentials.password}
+                    """
+                )
+            )
 
         source = {
             "Types": "deb deb-src",
@@ -407,7 +457,15 @@ class APTMirror(
             raise InconsistentMirrorError(f"{trailing_path!r} escapes {root}")
         target_path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            stats = download_file(url, target_path, hashes=("sha256",))
+            auth: _Auth | None = None
+            if self.authentication_data:
+                auth = (
+                    self.authentication_data.credentials.username,
+                    self.authentication_data.credentials.password,
+                )
+            stats = download_file(
+                url, target_path, auth=auth, hashes=("sha256",)
+            )
         except requests.HTTPError as e:
             if (
                 isinstance(e.response, requests.Response)

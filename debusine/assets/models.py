@@ -23,6 +23,7 @@ class AssetCategory(DjangoChoicesEnum):
 
     CLOUD_PROVIDER_ACCOUNT = "debusine:cloud-provider-account"
     SIGNING_KEY = "debusine:signing-key"
+    APT_AUTHENTICATION = "debian:apt-authentication"
 
 
 class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
@@ -201,4 +202,36 @@ CloudProviderAccountData = Annotated[
         DummyProviderAccountData,
     ],
     pydantic.Field(discriminator="provider_type"),
+]
+
+
+class APTAuthenticationScheme(StrEnum):
+    """Choices for APTAuthentication.auth_scheme."""
+
+    BASIC = "basic"
+
+
+class BasicAPTCredentials(BaseAssetDataModel):
+    """APT credentials for use with HTTP Basic Auth."""
+
+    username: str
+    password: str
+
+
+class BasicAPTAuthenticationData(
+    BaseRegisteredAssetDataModel,
+    category=AssetCategory.APT_AUTHENTICATION,
+    discriminator="auth_scheme",
+):
+    """Data for a debian:apt-authentication asset for HTTP Basic Auth."""
+
+    auth_scheme: Literal[APTAuthenticationScheme.BASIC] = (
+        APTAuthenticationScheme.BASIC
+    )
+    name: str
+    credentials: BasicAPTCredentials
+
+
+APTAuthenticationData = Annotated[
+    BasicAPTAuthenticationData, pydantic.Field(discriminator="provider_type")
 ]

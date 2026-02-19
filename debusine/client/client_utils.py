@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Union
+from typing import Any, TYPE_CHECKING, Union
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
@@ -32,6 +32,9 @@ from debusine.artifacts import (
 )
 from debusine.client import exceptions
 from debusine.utils.urls import URLPath
+
+if TYPE_CHECKING:
+    from requests.sessions import _Auth
 
 SOURCE_PACKAGE_HASHES = ("sha256", "sha1", "md5")
 log = logging.getLogger(__name__)
@@ -91,6 +94,8 @@ def copy_file(
 def download_file(
     url: str,
     destination: Path,
+    *,
+    auth: "_Auth | None" = None,
     hashes: Iterable[str] = SOURCE_PACKAGE_HASHES,
 ) -> DownloadedFileStats:
     """
@@ -99,7 +104,7 @@ def download_file(
     Return all the hashes specified and size, as a dict.
     """
     log.info("Downloading %s...", url)
-    with requests.get(url, stream=True) as r:
+    with requests.get(url, auth=auth, stream=True) as r:
         r.raise_for_status()
         if "Content-Length" in r.headers:
             log.info("Size: %.2f MiB", int(r.headers["Content-Length"]) / 2**20)

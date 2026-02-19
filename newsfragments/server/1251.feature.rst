@@ -1,0 +1,1 @@
+:task:`APTMirror`: Add support for mirroring private repositories using HTTP Basic Authentication.
