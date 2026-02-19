@@ -794,15 +794,17 @@ class SystemBootstrapTests(
         assert self.task._chroot_sources_file
         assert self.task._host_sources_file
         # Source file Signed-By changed to the correct chroot path
-        with self.task._chroot_sources_file.open() as chroot_sources:
-            with self.task._host_sources_file.open() as host_sources:
-                count = 0
-                for repository in [chroot_sources, host_sources]:
-                    self.assertNotIn("Signed-By", repository)
-                    count += 1
+        with (
+            self.task._chroot_sources_file.open() as chroot_sources,
+            self.task._host_sources_file.open() as host_sources,
+        ):
+            count = 0
+            for repository in [chroot_sources, host_sources]:
+                self.assertNotIn("Signed-By", repository)
+                count += 1
 
-                # Expect two: one from chroot, one from host sources
-                self.assertEqual(count, 2)
+            # Expect two: one from chroot, one from host sources
+            self.assertEqual(count, 2)
 
         self.assertEqual(len(self.task._keyrings), 1)
         self.assertEqual(len(self.task._upload_keyrings), 0)

@@ -108,15 +108,19 @@ class UtilsDatabaseTests(DjangoTestCase):
     def test_print_sql_and_stack(self) -> None:
         """Test print_sql_and_stack."""
         # Nothing is printed if no queries are made
-        with contextlib.redirect_stderr(io.StringIO()) as output:
-            with print_sql_and_stack():
-                pass
+        with (
+            contextlib.redirect_stderr(io.StringIO()) as output,
+            print_sql_and_stack(),
+        ):
+            pass
         self.assertEqual(output.getvalue(), "")
 
         # Output happens with queries
-        with contextlib.redirect_stderr(io.StringIO()) as output:
-            with print_sql_and_stack():
-                list(Scope.objects.all())
+        with (
+            contextlib.redirect_stderr(io.StringIO()) as output,
+            print_sql_and_stack(),
+        ):
+            list(Scope.objects.all())
         self.assertEqual(output.getvalue()[:4], "#1: ")
         self.assertIn("test_print_sql_and_stack", output.getvalue())
         self.assertIn("SELECT", output.getvalue())

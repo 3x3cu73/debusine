@@ -68,12 +68,11 @@ class DebusineNodeTests(TestCase):
             with (
                 self.subTest(setting=setting),
                 override_settings(**{setting: True}),
+                self.assertRaisesRegex(ValueError, r"devel message"),
             ):
-                with self.assertRaisesRegex(ValueError, r"devel message"):
-                    node._render_error(
-                        user_message="user message",
-                        devel_message="devel message",
-                    )
+                node._render_error(
+                    user_message="user message", devel_message="devel message"
+                )
 
     @override_settings(TEST_MODE=False)
     def test_render_error_exception_debug_or_tests(self) -> None:

@@ -400,11 +400,13 @@ class IncusLXCImageCacheTests(IncusImageCacheCommonTests):
         """Test that prepare only accepts bootable images."""
         source = self.create_tar(files=())
         dest_buf = BytesIO()
-        with tarfile.TarFile(fileobj=dest_buf, mode="w") as dest_tar:
-            with self.assertRaises(ImageImportError):
-                self.image_cache.prepare_incus_image(
-                    source, dest_tar, self.artifact
-                )
+        with (
+            tarfile.TarFile(fileobj=dest_buf, mode="w") as dest_tar,
+            self.assertRaises(ImageImportError),
+        ):
+            self.image_cache.prepare_incus_image(
+                source, dest_tar, self.artifact
+            )
 
     def test_prepare_incus_image_accepts_usrmerged_init(self) -> None:
         """Test that prepare accepts a /usr/sbin/init."""

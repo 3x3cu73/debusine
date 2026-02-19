@@ -599,11 +599,13 @@ class AssembleSignedSourceTests(
             "debian/rules",
         ):
             (source_template_path / file).unlink()
-            with self.subTest(file=file):
-                with self.assertRaisesRegex(
+            with (
+                self.subTest(file=file),
+                self.assertRaisesRegex(
                     AssembleError, f"Required file {file} missing from template"
-                ):
-                    self.task._check_template(code_signing_path)
+                ),
+            ):
+                self.task._check_template(code_signing_path)
             (source_template_path / file).touch()
 
     def test_check_template_wrong_source_format(self) -> None:
@@ -630,11 +632,13 @@ class AssembleSignedSourceTests(
         self._create_source_template(source_template_path)
         for file in ("debian/source/options", "debian/source/local-options"):
             (source_template_path / file).touch()
-            with self.subTest(file=file):
-                with self.assertRaisesRegex(
+            with (
+                self.subTest(file=file),
+                self.assertRaisesRegex(
                     AssembleError, f"Template may not contain {file}"
-                ):
-                    self.task._check_template(code_signing_path)
+                ),
+            ):
+                self.task._check_template(code_signing_path)
             (source_template_path / file).unlink()
 
     def test_check_template_ok(self) -> None:

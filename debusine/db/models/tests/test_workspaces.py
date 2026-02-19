@@ -1551,13 +1551,13 @@ class WorkspaceTests(TestCase):
             )
         self.assertIsNotNone(test2.pk)
 
-        with override_permission(Scope, "can_create_workspace", DenyAll):
-            with self.assertRaisesRegex(
+        with (
+            override_permission(Scope, "can_create_workspace", DenyAll),
+            self.assertRaisesRegex(
                 PermissionDenied, r"None cannot create workspaces in debusine"
-            ):
-                Workspace.objects.create(
-                    name="test3", scope=self.scenario.scope
-                )
+            ),
+        ):
+            Workspace.objects.create(name="test3", scope=self.scenario.scope)
         self.assertQuerySetEqual(Workspace.objects.filter(name="test3"), [])
 
     def test_can_create_artifacts_anonymous(self) -> None:

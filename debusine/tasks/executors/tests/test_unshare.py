@@ -464,16 +464,18 @@ class UnshareInstanceTests(TestCase):
         stderr_file_path = self.create_temporary_file()
         stdout_file_path = self.create_temporary_file()
 
-        with stderr_file_path.open("wb") as stderr_file:
-            with stdout_file_path.open("wb") as stdout_file:
-                UnshareInstance._run_unshare_command(
-                    [
-                        f"printf %s '{stderr_contents}' 1>&2; "
-                        f"printf %s '{stdout_contents}'",
-                    ],
-                    stderr=stderr_file.fileno(),
-                    stdout=stdout_file.fileno(),
-                )
+        with (
+            stderr_file_path.open("wb") as stderr_file,
+            stdout_file_path.open("wb") as stdout_file,
+        ):
+            UnshareInstance._run_unshare_command(
+                [
+                    f"printf %s '{stderr_contents}' 1>&2; "
+                    f"printf %s '{stdout_contents}'",
+                ],
+                stderr=stderr_file.fileno(),
+                stdout=stdout_file.fileno(),
+            )
 
         self.assertEqual(stderr_file_path.read_text(), stderr_contents)
         self.assertEqual(stdout_file_path.read_text(), stdout_contents)

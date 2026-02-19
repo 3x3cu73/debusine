@@ -519,14 +519,16 @@ class WorkRequestManagerTests(TestCase):
             {},
             {"bar": ["quux"]},
         ):
-            with self.subTest(runtime_parameters=str(runtime_parameters)):
-                with self.assertRaisesRegex(
+            with (
+                self.subTest(runtime_parameters=str(runtime_parameters)),
+                self.assertRaisesRegex(
                     ValidationError,
                     r"{'task_data': \[\"runtime_parameters do not permit 'foo'",
-                ):
-                    WorkRequest.objects._enforce_runtime_parameters(
-                        task_data, cast(RuntimeParameters, runtime_parameters)
-                    )
+                ),
+            ):
+                WorkRequest.objects._enforce_runtime_parameters(
+                    task_data, cast(RuntimeParameters, runtime_parameters)
+                )
 
     def test_create_workflow_permitted_parameter(self) -> None:
         """Check validation of parameters on workflow instantiation."""
@@ -546,17 +548,17 @@ class WorkRequestManagerTests(TestCase):
             )
             self.assertEqual(wf.task_data["svar"], "bar")
 
-        with self.subTest(permitted=False):
-            with self.assertRaisesRegex(
+        with (
+            self.subTest(permitted=False),
+            self.assertRaisesRegex(
                 ValidationError,
                 (
                     r"{'task_data': \[\"runtime_parameters do not permit "
                     r"'svar': 'baz', only \['foo', 'bar'\]\"\]\}"
                 ),
-            ):
-                self.playground.create_workflow(
-                    template, task_data={"svar": "baz"}
-                )
+            ),
+        ):
+            self.playground.create_workflow(template, task_data={"svar": "baz"})
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""
@@ -2707,13 +2709,17 @@ class WorkRequestTests(TestCase):
             pk=42, task_type=TaskTypes.WORKER, task_name="sbuild", task_data={}
         )
 
-        with override_settings(DEBUG=True):
-            with self.assertNoLogs("debusine.db.models.work_requests"):
-                self.assertEqual(wr.get_label(), "sbuild")
+        with (
+            override_settings(DEBUG=True),
+            self.assertNoLogs("debusine.db.models.work_requests"),
+        ):
+            self.assertEqual(wr.get_label(), "sbuild")
 
-        with override_settings(DEBUG=False):
-            with self.assertNoLogs("debusine.db.models.work_requests"):
-                self.assertEqual(wr.get_label(), "sbuild")
+        with (
+            override_settings(DEBUG=False),
+            self.assertNoLogs("debusine.db.models.work_requests"),
+        ):
+            self.assertEqual(wr.get_label(), "sbuild")
 
     def test_get_label_for_internal_task(self) -> None:
         """Test getting label for an internal task."""
@@ -4405,18 +4411,22 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Non-WORKFLOW work requests may not have children."""
         expected_message = r"Only workflows may have child work requests\."
         for method in ("worker", "server", "internal", "workflow", "signing"):
-            with self.subTest(method=method):
-                with self.assertRaisesRegex(ValueError, expected_message):
-                    factory_method = getattr(
-                        self.work_request, f"create_child_{method}"
-                    )
-                    factory_method("noop")
-        with self.subTest(method="wait"):
-            with self.assertRaisesRegex(ValueError, expected_message):
-                self.work_request.create_child_wait(
-                    "noop",
-                    workflow_data=WorkRequestWorkflowData(needs_input=False),
+            with (
+                self.subTest(method=method),
+                self.assertRaisesRegex(ValueError, expected_message),
+            ):
+                factory_method = getattr(
+                    self.work_request, f"create_child_{method}"
                 )
+                factory_method("noop")
+        with (
+            self.subTest(method="wait"),
+            self.assertRaisesRegex(ValueError, expected_message),
+        ):
+            self.work_request.create_child_wait(
+                "noop",
+                workflow_data=WorkRequestWorkflowData(needs_input=False),
+            )
 
     def test_create_child_validates_work_request(self) -> None:
         """Creating a child validates the resulting work request."""
