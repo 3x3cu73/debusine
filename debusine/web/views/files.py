@@ -176,7 +176,9 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
     ) -> Generator[tuple[int, str]]:
         """Format each line with the line number."""
         for formatted, line in source:
-            # f can be 1 (line of formatted code) or 0 (Pygments wrapping)
+            # formatted can be:
+            # - 1: line of formatted code
+            # - 0: Pygments wrapping
             if formatted:
                 self.linenumber_count += 1
                 yield (
@@ -184,7 +186,7 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
                     add_line_number(
                         line_number=self.linenumber_count,
                         suffix=self.suffix,
-                        line=SafeString(line),
+                        line=SafeString(line.rstrip("\n")),
                     ),
                 )
             else:

@@ -1001,22 +1001,27 @@ class LinenoHtmlFormatterTests(TestCase):
 
         with mock.patch(
             "debusine.web.views.files.add_line_number"
-        ) as add_line_numbers:
+        ) as add_line_number_mock:
             self.assertEqual(
                 list(formatter.wrap([(0, "<pre>")])), [(0, "<pre>")]
             )
 
-        add_line_numbers.assert_not_called()
+        add_line_number_mock.assert_not_called()
 
         with mock.patch(
             "debusine.web.views.files.add_line_number", return_value="CHANGED"
-        ) as add_line_numbers:
+        ) as add_line_number_mock:
             self.assertEqual(
-                list(formatter.wrap([(1, "foo")])), [(1, "CHANGED")]
+                list(formatter.wrap([(1, "foo"), (1, "bar\n")])),
+                [(1, "CHANGED"), (1, "CHANGED")],
             )
 
-        add_line_numbers.assert_called_once_with(
-            line_number=1, suffix="-suffix", line="foo"
+        self.assertEqual(
+            add_line_number_mock.mock_calls,
+            [
+                mock.call(line_number=1, suffix="-suffix", line="foo"),
+                mock.call(line_number=2, suffix="-suffix", line="bar"),
+            ],
         )
 
 

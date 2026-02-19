@@ -1,0 +1,1 @@
+File text widgets: remove trailing newline when copying to the clipboard.
