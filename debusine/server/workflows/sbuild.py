@@ -218,29 +218,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
     @override
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
-        children = self.work_request.children.all()
-        existing_arches: set[str] = set()
-        for child in children:
-            if child.task_data["build_components"] == [
-                SbuildBuildComponent.ALL
-            ]:
-                existing_arches.add("all")
-            else:
-                existing_arches.add(child.task_data["build_architecture"])
-
-        # Idempotence
-        # It is unlikely that there are workrequests already created that we do
-        # not need anymore, and I cannot think of a scenario when that may
-        # happen. Still, I'm leaving an assertion to catch it, so that if it
-        # happens it can be detected and studied to figure out what corner case
-        # has been hit and how to handle it
-        assert not existing_arches - self.architectures
-
-        if arches := self.architectures - existing_arches:
-            for architecture in sorted(arches):
-                self._populate_single(
-                    architecture, environment=self._get_environment_lookup()
-                )
+        for architecture in sorted(self.architectures):
+            self._populate_single(
+                architecture, environment=self._get_environment_lookup()
+            )
 
     def _populate_single(self, architecture: str, *, environment: str) -> None:
         """Create a single sbuild WorkRequest."""
