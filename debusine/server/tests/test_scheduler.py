@@ -1023,6 +1023,44 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 else:
                     assign_work_request.assert_not_called()
 
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    @skipIf(
+        not USE_TAG_BASED_SCHEDULING,
+        "tag based scheduling is temporarily disabled",
+    )
+    def test_worker_required_tags_enforced(self) -> None:  # pragma: no cover
+        work_request = self.create_sample_sbuild_work_request()
+        for required, provided, accepted in (
+            ([], [], True),
+            ([], ["a"], True),
+            (["a"], [], False),
+            (["a"], ["a"], True),
+            (["a"], ["b"], False),
+            (["a", "b", "c"], ["a", "b"], False),
+            (["a", "b", "c"], ["a", "b", "c"], True),
+            (["a", "b", "c"], ["a", "b", "c", "d"], True),
+        ):
+            with (
+                self.subTest(required=repr(required), provided=repr(provided)),
+                mock.patch(
+                    "debusine.server.scheduler.get_required_task_tags",
+                    return_value=set(required),
+                ),
+                mock.patch(
+                    "debusine.server.scheduler"
+                    "._assign_work_request_to_worker_or_error"
+                ) as assign_work_request,
+            ):
+                work_request.scheduler_tags_provided = provided
+                work_request.save()
+                schedule_for_worker(self.worker), work_request
+                if accepted:
+                    assign_work_request.assert_called_with(
+                        work_request, self.worker
+                    )
+                else:
+                    assign_work_request.assert_not_called()
+
     def test_work_request_changed_has_kwargs(self) -> None:
         """
         Check method _work_request_changed has kwargs argument.

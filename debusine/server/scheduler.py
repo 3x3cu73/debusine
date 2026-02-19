@@ -235,6 +235,18 @@ def get_provided_worker_tags(worker: Worker) -> set[str]:
     return tagset.tags
 
 
+def get_required_task_tags(worker: Worker) -> set[str]:
+    """Get the set of task tags required by a worker."""
+    from debusine.server.tags import make_worker_required_tagset
+
+    tagset = make_worker_required_tagset()
+    tagset.add(
+        wtags.PROVENANCE_ADMIN, worker.static_metadata.get("required_tags")
+    )
+    tagset.finalize()
+    return tagset.tags
+
+
 @transaction.atomic
 def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     """
@@ -250,6 +262,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         return None
 
     provided_worker_tags = get_provided_worker_tags(worker)
+    required_task_tags = get_required_task_tags(worker)
     worker_metadata = worker.metadata()
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)
     tasks_denylist = worker_metadata.get("tasks_denylist", [])
@@ -271,6 +284,7 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
         # TODO: move this filtering to the queryset
         if USE_TAG_BASED_SCHEDULING and not (
             set(work_request.scheduler_tags_required) <= provided_worker_tags
+            and required_task_tags <= set(work_request.scheduler_tags_provided)
         ):
             continue  # pragma: no cover
         assigned_work_request = _assign_work_request_to_worker_or_error(

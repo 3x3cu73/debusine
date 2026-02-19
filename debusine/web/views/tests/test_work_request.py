@@ -37,6 +37,7 @@ from django.utils.timesince import timesince
 from lxml import etree, html
 from rest_framework import status
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
@@ -614,7 +615,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(
             scheduler_tags,
             {
-                "provided": [],
+                "provided": [
+                    ttags.SCOPE_PREFIX + self.scenario.scope.name,
+                    ttags.SOURCE_PACKAGE_PREFIX + "hello",
+                    ttags.WORKSPACE_PREFIX
+                    + self.scenario.scope.name
+                    + ":"
+                    + self.scenario.workspace.name,
+                ],
                 "required": [
                     wtags.CAP_PREFIX + "sbuild",
                     wtags.EXECUTOR_PREFIX + "unshare",

@@ -565,48 +565,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return required_tags
 
-    def apply_task_configuration(
-        self,
-        work_request: "WorkRequest",
-        config_collection: "CollectionModel | None",
-    ) -> None:
-        """Apply task configuration to this task and work request."""
-        import debusine.server.tags as tags
-        from debusine.db.models.task_database import TaskDatabase
-        from debusine.server.collections.debusine_task_configuration import (
-            apply_configuration,
-        )
-
-        # Compute the configured task data
-        work_request.configured_task_data = self.data.model_dump(
-            mode="json", exclude_unset=True
-        )
-
-        # Compute dynamic task data once to extract subject and
-        # configuration_context
-        # TODO: these values can be computed in a separate methods if the rest
-        # TODO: of compute_dynamic_data becomes too expensive to run twice
-        # TODO: this may be replaced with using tags computed as system tags
-        early_dynamic_task_data = self.compute_dynamic_data(
-            TaskDatabase(work_request)
-        )
-
-        if config_collection is not None:
-            apply_configuration(
-                work_request.configured_task_data,
-                config_collection,
-                self.TASK_TYPE,
-                self.name,
-                early_dynamic_task_data.subject,
-                early_dynamic_task_data.configuration_context,
-            )
-
-        # Build the set of task-required tags
-        tagset = tags.make_task_required_tagset()
-        tagset.add("system", self.compute_system_required_tags())
-        tagset.finalize()
-        work_request.scheduler_tags_required = sorted(tagset.tags)
-
     @abstractmethod
     def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
         """

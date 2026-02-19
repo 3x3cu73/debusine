@@ -15,8 +15,6 @@ free to add custom ones to provides and requires.
 See :ref:`development-blueprints-tag-based_scheduling` for the design
 background for this feature.
 
-Worker-provided tag ontologies
-------------------------------
 
 Tags provided by workers
 ========================
@@ -24,7 +22,7 @@ Tags provided by workers
 .. _scheduler-tags-worker-build-arch:
 
 ``worker:build-arch``
-~~~~~~~~~~~~~~~~~~~~~
+---------------------
 
 Describe the build architectures supported in the worker.
 
@@ -113,4 +111,53 @@ Possible values:
   * ``$task_name:version:$version``: the worker can execute the task with the
     given name and version
 
+
+Tags provided by tasks
+======================
+
+.. _scheduler-tags-task-scope:
+
+``task:scope``
+--------------
+
+Describe the scope that contains the task.
+
+* ``task:scope:{scope_name}``: the task is in the given scope.
+
+.. _scheduler-tags-task-workspace:
+
+``task:workspace``
+------------------
+
+Describe the workspace that contains the task.
+
+* ``task:workspace:{scope_name}:{workspace_name}``: the task is in the given
+  workspace.
+
+.. _scheduler-tags-task-group:
+
+``task:group``
+--------------
+
+Declare that the user who created the task is a member of a group.
+
+* ``task:group:{scope_name}:{workspace_name}:{group_name}``: the user is a member of this group.
+
+``scope_name`` and ``group_name`` correspond to the scope and name of the group.
+
+Given that a group is only optionally assigned to a workspace,
+``workspace_name`` corresponds to the workspace name of the group, when
+present, or to the empty string otherwise. A tag for a non-workspaced group
+could then be, for example: ``task:group:debian::Debian``.
+
+.. _scheduler-tags-task-source-package:
+
+``task:source-package``
+-----------------------
+
+Name of the source package for this task.
+
+* ``task:source-package:{name}``: name of the source package for the task.
+
+``name`` corresponds to a source package name.
 

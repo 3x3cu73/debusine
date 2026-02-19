@@ -125,7 +125,19 @@ class TaskDatabaseInterface(ABC):
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> CollectionInfo | None:
-        """Look up a single collection using :ref:`lookup-single`."""
+        """
+        Look up a single collection.
+
+        :param lookup: A :ref:`lookup-single`.
+        :param default_category: If the first segment of a string lookup
+          (which normally identifies a collection) does not specify a
+          category, use this as the default category.
+        :return: Information about the collection, or None if the provided
+          lookup is None (for convenience in some call sites).
+        :raises KeyError: if the lookup does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way, or does
+          not resolve to a collection.
+        """
 
     def lookup_singleton_collection(
         self, category: CollectionCategory

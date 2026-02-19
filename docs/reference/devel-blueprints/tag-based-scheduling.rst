@@ -122,7 +122,7 @@ Use the task configuration system to add a ``worker:class:large`` task-required
 tag.
 
 Alternatively, if the source package name gets encoded in a task-provided tag
-(for example: :ref:`blueprint-tbs-ontology-task-source-package`), a tag
+(for example: :ref:`scheduler-tags-task-source-package`), a tag
 inference rule could add the ``worker:class:large`` task-required tag for all
 tasks that have ``task:source-package:libreoffice`` or ``task:source-package:linux``.
 
@@ -199,7 +199,7 @@ Potential tag-based solution:
 
 When building the task-provided tag set, Debusine can enumerate the groups that
 have the user in ``created_by`` as a member, and add a
-:ref:`blueprint-tbs-ontology-task-group` tag for each of them.
+:ref:`scheduler-tags-task-group` tag for each of them.
 
 Official Debian workers can then require tasks to have the
 ``task:group:debian::Debian`` tag, to ensure they are running code from Debian
@@ -223,7 +223,7 @@ This use case has security issues: being able to arbitrarily provide the task
 tags this relies on, would allow untrusted users to gain arbitrary code
 execution on trusted Debian workers.
 
-For a solution that relies on :ref:`blueprint-tbs-ontology-task-group` tags,
+For a solution that relies on :ref:`scheduler-tags-task-group` tags,
 when building the final task-provided tag set we can ensure that the
 ``task:group`` tags are only provided by a database query.
 
@@ -258,7 +258,7 @@ To make sure that dedicated workers execute only the tasks of their assigned
 scopes:
 
 * As long as partitioning works along one, and only one scope, tasks can provide
-  a :ref:`blueprint-tbs-ontology-task-scope` tag, and workers can be configured
+  a :ref:`scheduler-tags-task-scope` tag, and workers can be configured
   to require it.
 * If a worker could be dedicated to multiple scopes, for example in case
   Freexian wanted to dedicate a single pool of workers to all SaaS customers of
@@ -285,7 +285,7 @@ for a given scope or class, then it can get assigned tasks that it should not
 see, breaking confidentiality agreements.
 
 In the case of task-provided scope tags, we can enforce, when building the
-final task-provided tag set, that the :ref:`blueprint-tbs-ontology-task-scope`
+final task-provided tag set, that the :ref:`scheduler-tags-task-scope`
 tag matches the current scope.
 
 In the case of arbitrary task class tags (like
@@ -487,49 +487,13 @@ Possible examples: ``small``, ``large``, ``trusted``, ``official``,
 Task-provided tag ontologies
 ----------------------------
 
-.. _blueprint-tbs-ontology-task-scope:
+This section lists draft ontologies not yet moved to implementation. For
+implemented tags, see:
 
-``task:scope``
-~~~~~~~~~~~~~~
-
-Describe the scope that contains the task.
-
-* ``task:scope:{scope_name}``: the task is in the given scope.
-
-``task:workspace``
-~~~~~~~~~~~~~~~~~~
-
-Describe the workspace that contains the task.
-
-* ``task:workspace:{scope_name}:{workspace_name}``: the task is in the given
-  workspace.
-
-.. _blueprint-tbs-ontology-task-group:
-
-``task:group``
-~~~~~~~~~~~~~~
-
-Declare that the user who created the task is a member of a group.
-
-* ``task:group:{scope_name}:{workspace_name}:{group_name}``: the user is a member of this group.
-
-``scope_name`` and ``group_name`` correspond to the scope and name of the group.
-
-Given that a group is only optionally assigned to a workspace,
-``workspace_name`` corresponds to the workspace name of the group, when
-present, or to the empty string otherwise. A tag for a non-workspaced group
-could then be, for example: ``task:group:debian::Debian``.
-
-.. _blueprint-tbs-ontology-task-source-package:
-
-``task:source-package``
-~~~~~~~~~~~~~~~~~~~~~~~
-
-Name of the source package for this task.
-
-* ``task:source-package:{name}``: name of the source package for the task.
-
-``name`` corresponds to a source package name.
+* :ref:`scheduler-tags-task-scope`
+* :ref:`scheduler-tags-task-workspace`
+* :ref:`scheduler-tags-task-group`
+* :ref:`scheduler-tags-task-source-package`
 
 .. _blueprint-tbs-ontology-task-class:
 
