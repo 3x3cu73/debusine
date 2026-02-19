@@ -385,12 +385,14 @@ class TaskDatabaseTests(TestCase):
             (
                 {
                     "system": {
+                        ttags.GROUP_PREFIX + "group",
                         ttags.SCOPE_PREFIX + "scope",
                         ttags.WORKSPACE_PREFIX + "scope:workspace",
                     },
                 },
                 {"system": {wtags.CAP_PREFIX + "test"}},
                 [
+                    ttags.GROUP_PREFIX + "group",
                     ttags.SCOPE_PREFIX + "scope",
                     ttags.WORKSPACE_PREFIX + "scope:workspace",
                 ],
@@ -400,6 +402,7 @@ class TaskDatabaseTests(TestCase):
                 {
                     "system": {ttags.SOURCE_PACKAGE_PREFIX + "test"},
                     "user": {
+                        ttags.GROUP_PREFIX + "group",
                         ttags.SCOPE_PREFIX + "scope",
                         ttags.WORKSPACE_PREFIX + "scope:workspace",
                     },

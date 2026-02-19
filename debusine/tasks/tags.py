@@ -26,6 +26,8 @@ SOURCE_PACKAGE_PREFIX = "task:source-package:"
 
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("task-provided")
+# task:group:* tags are only allowed to come from database queries
+restrictions_when_provided.add_prefix(GROUP_PREFIX, [PROVENANCE_SYSTEM])
 # task:scope:* tags are only allowed to come from database queries
 restrictions_when_provided.add_prefix(SCOPE_PREFIX, [PROVENANCE_SYSTEM])
 # task:workspace:* tags are only allowed to come from database queries
