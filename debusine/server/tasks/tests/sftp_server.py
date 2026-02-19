@@ -169,36 +169,28 @@ class FakeSFTPServerThread(Thread):
         assert isinstance(port, int)
         return host, port
 
-    def check_stop(self) -> None:
-        """Raise ``StopIteration`` if we have been asked to stop."""
-        if self.stop_event.is_set():
-            raise StopIteration
-
     def run(self) -> None:
         """Run the server."""
-        while True:
+        while not self.stop_event.is_set():
+            self.socket.settimeout(1)
             try:
-                self.check_stop()
                 conn, _ = self.socket.accept()
-                transport = Transport(conn)
-                transport.add_server_key(self.host_key.public_paramiko)
-                transport.set_subsystem_handler(
-                    "sftp", SFTPServer, FakeSFTPServer
-                )
-                server = FakeSSHServer(self.user_key.public_paramiko)
-                transport.start_server(server=server)
-                self.check_stop()
-                channel = transport.accept()
-                if channel is not None:  # pragma: no cover
-                    try:
-                        while transport.is_active():
-                            self.check_stop()
-                            tm.sleep(0.1)
-                    finally:
-                        transport.close()
-                        channel.close()
-            except StopIteration:
-                break
+            except TimeoutError:  # pragma: no cover
+                continue
+            self.socket.settimeout(None)
+            transport = Transport(conn)
+            transport.add_server_key(self.host_key.public_paramiko)
+            transport.set_subsystem_handler("sftp", SFTPServer, FakeSFTPServer)
+            server = FakeSSHServer(self.user_key.public_paramiko)
+            transport.start_server(server=server)
+            channel = transport.accept()
+            if channel is not None:  # pragma: no cover
+                try:
+                    while transport.is_active():
+                        tm.sleep(0.1)
+                finally:
+                    transport.close()
+                    channel.close()
 
     def stop(self) -> None:
         """Stop the server."""
