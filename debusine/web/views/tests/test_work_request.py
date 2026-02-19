@@ -511,7 +511,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         input_artifact_label = self.assertHasElement(
             input_source_artifact_row[0],
-            ".//span[@class='input-artifact-label']",
+            ".//span[@class='input-artifact-label flex-grow-1']",
         )
         self.assertTextContentEqual(input_artifact_label, "source_artifact")
 
@@ -537,7 +537,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         input_artifact_label = self.assertHasElement(
             input_binary_artifacts_1_row[0],
-            ".//span[@class='input-artifact-label']",
+            ".//span[@class='input-artifact-label flex-grow-1']",
         )
 
         self.assertTextContentEqual(input_artifact_label, "binary_artifacts")
