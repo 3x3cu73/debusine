@@ -156,27 +156,37 @@ class APTMirrorTests(TestCase):
         *,
         component: str = "main",
         section: str = "devel",
+        existing_artifact: Artifact | None = None,
     ) -> Sources:
         """Write a sample source package, returning its index entry."""
-        tar_contents = b"tar"
-        tar_hash = hashlib.sha256(tar_contents).hexdigest()
-        tar_size = len(tar_contents)
-        tar_path = temp_path / f"{name}_{version}.tar.xz"
-        tar_path.write_bytes(tar_contents)
+        if existing_artifact is None:
+            tar_path = temp_path / f"{name}_{version}.tar.xz"
+            tar_path.write_bytes(b"tar")
 
-        dsc_path = temp_path / f"{name}_{version}.dsc"
-        ArtifactPlayground.write_deb822_file(
-            Dsc,
-            dsc_path,
-            [tar_path],
-            format_version="3.0 (native)",
-            source=name,
-            version=version,
-            section=section,
-        )
-        dsc_contents = dsc_path.read_bytes()
-        dsc_hash = hashlib.sha256(dsc_contents).hexdigest()
-        dsc_size = len(dsc_contents)
+            dsc_path = temp_path / f"{name}_{version}.dsc"
+            ArtifactPlayground.write_deb822_file(
+                Dsc,
+                dsc_path,
+                [tar_path],
+                format_version="3.0 (native)",
+                source=name,
+                version=version,
+                section=section,
+            )
+
+            files = [
+                (
+                    hashlib.sha256(path.read_bytes()).hexdigest(),
+                    len(path.read_bytes()),
+                    path.name,
+                )
+                for path in (dsc_path, tar_path)
+            ]
+        else:
+            files = [
+                (fia.file.hash_digest.hex(), fia.file.size, fia.path)
+                for fia in existing_artifact.fileinartifact_set.order_by("id")
+            ]
 
         return Sources(
             {
@@ -186,11 +196,9 @@ class APTMirrorTests(TestCase):
                 "Directory": (
                     f"pool/{component}/{make_source_prefix(name)}/{name}"
                 ),
-                "Checksums-Sha256": dedent(
-                    f"""\
-                    {dsc_hash} {dsc_size} {name}_{version}.dsc
-                    {tar_hash} {tar_size} {name}_{version}.tar.xz
-                    """
+                "Checksums-Sha256": "".join(
+                    f"{hash_digest} {size} {name}\n"
+                    for hash_digest, size, name in files
                 ),
             }
         )
@@ -378,52 +386,6 @@ class APTMirrorTests(TestCase):
             ),
         ):
             task.collection
-
-    def test_parent_archive(self) -> None:
-        """`parent_archive` returns the parent archive if it is suitable."""
-        user = self.playground.get_default_user()
-        archive = self.playground.create_singleton_collection(
-            CollectionCategory.ARCHIVE
-        )
-        bookworm = self.create_suite_collection("bookworm")
-        archive.manager.add_collection(bookworm, user=user)
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertEqual(task.parent_archive, archive)
-
-    def test_parent_archive_suite_reuses_versions(self) -> None:
-        """`parent_archive` returns None if the suite reuses versions."""
-        user = self.playground.get_default_user()
-        archive = self.playground.create_singleton_collection(
-            CollectionCategory.ARCHIVE
-        )
-        bookworm = self.create_suite_collection("bookworm")
-        bookworm.data["may_reuse_versions"] = True
-        bookworm.save()
-        archive.manager.add_collection(bookworm, user=user)
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertIsNone(task.parent_archive)
-
-    def test_parent_archive_no_parent_archive(self) -> None:
-        """`parent_archive` returns None if there is no parent archive."""
-        bookworm = self.create_suite_collection("bookworm")
-        bookworm.workspace.collections.filter(
-            category=CollectionCategory.ARCHIVE
-        ).delete()
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertIsNone(task.parent_archive)
-
-    def test_parent_archive_reuses_versions(self) -> None:
-        """`parent_archive` returns None if the archive reuses versions."""
-        user = self.playground.get_default_user()
-        archive = self.playground.create_singleton_collection(
-            CollectionCategory.ARCHIVE
-        )
-        archive.data["may_reuse_versions"] = True
-        archive.save()
-        bookworm = self.create_suite_collection("bookworm")
-        archive.manager.add_collection(bookworm, user=user)
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertIsNone(task.parent_archive)
 
     def test_fetch_meta_indexes(self) -> None:
         """`fetch_meta_indexes` sets up apt and calls "apt-get update"."""
@@ -1503,6 +1465,8 @@ class APTMirrorTests(TestCase):
         archive = self.playground.create_singleton_collection(
             CollectionCategory.ARCHIVE
         )
+        archive.data["may_reuse_versions"] = True
+        archive.save()
         bookworm = self.create_suite_collection("bookworm")
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
@@ -1514,21 +1478,31 @@ class APTMirrorTests(TestCase):
             users=[task.work_request.created_by],
         )
 
-        bookworm_artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data=DebianSourcePackage(
-                name="hello", version="1.0", type="dpkg", dsc_fields={}
-            ),
-        )
-        bookworm.manager.add_artifact(
-            bookworm_artifact,
-            user=user,
-            variables={"component": "main", "section": "devel"},
-        )
+        existing = [
+            self.playground.create_artifact_from_local(
+                self.playground.create_source_package(
+                    temp_path, name="hello", version=version
+                ),
+                create_files=True,
+            )
+            for version in ("1.0", "1.1")
+        ]
+        for suite, artifact in ((bookworm, existing[0]), (trixie, existing[1])):
+            suite.manager.add_artifact(
+                artifact,
+                user=user,
+                variables={"component": "main", "section": "devel"},
+            )
 
         sources_entries = [
-            self.write_sample_source_package(temp_path, "hello", version)
-            for version in ("1.0", "1.1")
+            self.write_sample_source_package(
+                temp_path, "hello", version, existing_artifact=existing_artifact
+            )
+            for version, existing_artifact in (
+                ("1.0", existing[0]),
+                ("1.1", None),
+                ("1.2", None),
+            )
         ]
 
         task.work_request.set_current()
@@ -1544,7 +1518,8 @@ class APTMirrorTests(TestCase):
                 ),
             )
 
-        # A source package that is not already in the archive is downloaded.
+        # A source package that has a matching version in the archive but
+        # with wrong checksums is downloaded.
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.1.dsc", "hello_1.1.tar.xz"):
                 rsps.add(
@@ -1562,22 +1537,45 @@ class APTMirrorTests(TestCase):
                 ),
             )
 
-        trixie_item_1 = trixie.manager.lookup("source-version:hello_1.0")
-        assert trixie_item_1 is not None
-        self.assertEqual(trixie_item_1.artifact, bookworm_artifact)
+        # A source package that is not already in the archive is downloaded.
+        with responses.RequestsMock() as rsps:
+            for name in ("hello_1.2.dsc", "hello_1.2.tar.xz"):
+                rsps.add(
+                    responses.GET,
+                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    body=(temp_path / name).read_bytes(),
+                )
+
+            task.add_source(
+                temp_path,
+                PlanAdd[Sources](
+                    name="hello_1.2",
+                    contents=sources_entries[2],
+                    component="main",
+                ),
+            )
+
+        copied_item = trixie.manager.lookup("source-version:hello_1.0")
+        assert copied_item is not None
+        self.assertEqual(copied_item.artifact, existing[0])
         self.assertEqual(
-            trixie_item_1.created_by_user, task.work_request.created_by
+            copied_item.created_by_user, task.work_request.created_by
         )
-        self.assertEqual(trixie_item_1.data["component"], "main")
-        self.assertEqual(trixie_item_1.data["section"], "devel")
-        trixie_item_2 = trixie.manager.lookup("source-version:hello_1.1")
-        assert trixie_item_2 is not None
-        self.assertNotEqual(trixie_item_2.artifact, bookworm_artifact)
-        self.assertEqual(
-            trixie_item_2.created_by_user, task.work_request.created_by
-        )
-        self.assertEqual(trixie_item_2.data["component"], "main")
-        self.assertEqual(trixie_item_2.data["section"], "devel")
+        self.assertEqual(copied_item.data["component"], "main")
+        self.assertEqual(copied_item.data["section"], "devel")
+
+        for version in ("1.1", "1.2"):
+            downloaded_item = trixie.manager.lookup(
+                f"source-version:hello_{version}"
+            )
+            assert downloaded_item is not None
+            self.assertNotEqual(downloaded_item.artifact, existing[0])
+            self.assertNotEqual(downloaded_item.artifact, existing[1])
+            self.assertEqual(
+                downloaded_item.created_by_user, task.work_request.created_by
+            )
+            self.assertEqual(downloaded_item.data["component"], "main")
+            self.assertEqual(downloaded_item.data["section"], "devel")
 
     def test_add_source_can_rewind(self) -> None:
         """There may already be a newer version of this source package."""
@@ -1733,12 +1731,12 @@ class APTMirrorTests(TestCase):
         plan = Plan[Sources](
             add=[
                 PlanAdd[Sources](
-                    name="to-add", contents=to_add_entry, component="main"
+                    name="to-add_1.0", contents=to_add_entry, component="main"
                 )
             ],
             replace=[
                 PlanReplace[Sources](
-                    name="to-replace",
+                    name="to-replace_1.0",
                     contents=to_replace_entry,
                     component="main",
                     item=items[0],
@@ -2424,6 +2422,8 @@ class APTMirrorTests(TestCase):
         archive = self.playground.create_singleton_collection(
             CollectionCategory.ARCHIVE
         )
+        archive.data["may_reuse_versions"] = True
+        archive.save()
         bookworm = self.create_suite_collection("bookworm")
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
@@ -2435,24 +2435,29 @@ class APTMirrorTests(TestCase):
             users=[task.work_request.created_by],
         )
 
-        bookworm_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello",
-                srcpkg_version="1:1.0-1",
-                package="libhello1",
-                version="1.0-1",
-                architecture="amd64",
+        existing = [
+            self.playground.create_artifact_from_local(
+                self.playground.create_binary_package(
+                    temp_path,
+                    name="libhello1",
+                    version=version,
+                    architecture="amd64",
+                    source_name="hello",
+                ),
+                create_files=True,
             )
-        )
-        bookworm.manager.add_artifact(
-            bookworm_artifact,
-            user=user,
-            variables={
-                "component": "main",
-                "section": "libs",
-                "priority": "optional",
-            },
-        )
+            for version in ("1.0-1", "1.0-2")
+        ]
+        for suite, artifact in ((bookworm, existing[0]), (trixie, existing[1])):
+            suite.manager.add_artifact(
+                artifact,
+                user=user,
+                variables={
+                    "component": "main",
+                    "section": "libs",
+                    "priority": "optional",
+                },
+            )
 
         packages_entries = [
             self.write_sample_binary_package(
@@ -2461,10 +2466,15 @@ class APTMirrorTests(TestCase):
                 version,
                 "amd64",
                 srcpkg_name="hello",
-                srcpkg_version=f"1:{version}",
+                srcpkg_version=srcpkg_version,
                 section="libs",
+                existing_deb_path=existing_deb_path,
             )
-            for version in ("1.0-1", "1.0-2")
+            for version, srcpkg_version, existing_deb_path in (
+                ("1.0-1", "1.0-1", temp_path / "libhello1_1.0-1_amd64.deb"),
+                ("1.0-2", "1:1.0-2", None),
+                ("1.0-3", "1:1.0-3", None),
+            )
         ]
 
         task.work_request.set_current()
@@ -2480,7 +2490,8 @@ class APTMirrorTests(TestCase):
                 ),
             )
 
-        # A binary package that is not already in the archive is downloaded.
+        # A binary package that has a matching version in the archive but
+        # with the wrong checksum is downloaded.
         with responses.RequestsMock() as rsps:
             deb_contents = (
                 temp_path / "libhello1_1.0-2_amd64.deb"
@@ -2500,28 +2511,51 @@ class APTMirrorTests(TestCase):
                 ),
             )
 
-        trixie_item_1 = trixie.manager.lookup(
+        # A binary package that is not already in the archive is downloaded.
+        with responses.RequestsMock() as rsps:
+            deb_contents = (
+                temp_path / "libhello1_1.0-3_amd64.deb"
+            ).read_bytes()
+            rsps.add(
+                responses.GET,
+                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-3_amd64.deb",
+                body=deb_contents,
+            )
+
+            task.add_binary(
+                temp_path,
+                PlanAdd[Packages](
+                    name="libhello1_1.0-3_amd64",
+                    contents=packages_entries[2],
+                    component="main",
+                ),
+            )
+
+        copied_item = trixie.manager.lookup(
             "binary-version:libhello1_1.0-1_amd64"
         )
-        assert trixie_item_1 is not None
-        self.assertEqual(trixie_item_1.artifact, bookworm_artifact)
+        assert copied_item is not None
+        self.assertEqual(copied_item.artifact, existing[0])
         self.assertEqual(
-            trixie_item_1.created_by_user, task.work_request.created_by
+            copied_item.created_by_user, task.work_request.created_by
         )
-        self.assertEqual(trixie_item_1.data["component"], "main")
-        self.assertEqual(trixie_item_1.data["section"], "libs")
-        self.assertEqual(trixie_item_1.data["priority"], "optional")
-        trixie_item_2 = trixie.manager.lookup(
-            "binary-version:libhello1_1.0-2_amd64"
-        )
-        assert trixie_item_2 is not None
-        self.assertNotEqual(trixie_item_2.artifact, bookworm_artifact)
-        self.assertEqual(
-            trixie_item_2.created_by_user, task.work_request.created_by
-        )
-        self.assertEqual(trixie_item_2.data["component"], "main")
-        self.assertEqual(trixie_item_2.data["section"], "libs")
-        self.assertEqual(trixie_item_2.data["priority"], "optional")
+        self.assertEqual(copied_item.data["component"], "main")
+        self.assertEqual(copied_item.data["section"], "libs")
+        self.assertEqual(copied_item.data["priority"], "optional")
+
+        for version in ("1.0-2", "1.0-3"):
+            downloaded_item = trixie.manager.lookup(
+                f"binary-version:libhello1_{version}_amd64"
+            )
+            assert downloaded_item is not None
+            self.assertNotEqual(downloaded_item.artifact, existing[0])
+            self.assertNotEqual(downloaded_item.artifact, existing[1])
+            self.assertEqual(
+                downloaded_item.created_by_user, task.work_request.created_by
+            )
+            self.assertEqual(downloaded_item.data["component"], "main")
+            self.assertEqual(downloaded_item.data["section"], "libs")
+            self.assertEqual(downloaded_item.data["priority"], "optional")
 
     def test_add_binary_can_rewind(self) -> None:
         """There may already be a newer version of this binary package."""
@@ -2713,12 +2747,14 @@ class APTMirrorTests(TestCase):
         plan = Plan[Packages](
             add=[
                 PlanAdd[Packages](
-                    name="to-add", contents=to_add_entry, component="main"
+                    name="to-add_1.0_amd64",
+                    contents=to_add_entry,
+                    component="main",
                 )
             ],
             replace=[
                 PlanReplace[Packages](
-                    name="to-replace",
+                    name="to-replace_1.0_amd64",
                     contents=to_replace_entry,
                     component="main",
                     item=items[0],

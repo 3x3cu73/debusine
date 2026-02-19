@@ -9,6 +9,7 @@
 
 """Server-side task to mirror an external APT suite into a debusine."""
 
+import binascii
 import functools
 import logging
 import os
@@ -21,6 +22,7 @@ from collections.abc import Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from enum import Enum, auto
+from operator import itemgetter
 from pathlib import Path, PurePath
 from typing import override
 from urllib.parse import ParseResult, urlparse, urlunparse
@@ -182,28 +184,6 @@ class APTMirror(
         manager = self.collection.manager
         assert isinstance(manager, DebianSuiteManager)
         return manager
-
-    @functools.cached_property
-    def parent_archive(self) -> Collection | None:
-        """
-        The parent `debian:archive` collection, if it is suitable.
-
-        If ``may_reuse_versions`` is False, then the mirroring task may
-        safely assume that packages with the same version are shared across
-        suites in the same archive.
-        """
-        # TODO: This is too strict: if add_source and add_binary compared
-        # file hashes from the parent archive with the expected hashes
-        # rather than assuming that packages of the same version from the
-        # parent archive will match, then it would be safe to share packages
-        # across suites even if may_reuse_versions=True.
-        if self.collection.data.get("may_reuse_versions", False):
-            return None
-        if (archive := self.collection_manager.get_archive()) is None:
-            return None
-        if archive.data.get("may_reuse_versions", False):
-            return None
-        return archive
 
     def make_apt_environment(self, temp_path: Path) -> dict[str, str]:
         """Make a suitable process environment for running apt commands."""
@@ -655,20 +635,39 @@ class APTMirror(
             (temp_download := temp_path / "download").mkdir(parents=True)
             stack.callback(shutil.rmtree, temp_download)
 
+            source_artifact: Artifact | None = None
             if (
-                self.parent_archive is not None
+                self.collection_manager.parent_archive is not None
                 and (
-                    source_from_archive := self.parent_archive.manager.lookup(
+                    source_from_archive
+                    := self.collection_manager.parent_archive.manager.lookup(
                         f"source-version:{plan.name}"
                     )
                 )
                 is not None
             ):
                 # The parent archive already has this package, so we don't
-                # need to download it again.
+                # need to download it again as long as its checksums match.
                 assert source_from_archive.artifact is not None
-                source_artifact = source_from_archive.artifact
-            else:
+                if sorted(
+                    source_from_archive.artifact.fileinartifact_set.values_list(
+                        "path", "file__size", "file__sha256"
+                    ),
+                    key=itemgetter(0),
+                ) == sorted(
+                    [
+                        (
+                            checksum["name"],
+                            int(checksum["size"]),
+                            binascii.unhexlify(checksum["sha256"]),
+                        )
+                        for checksum in plan.contents["Checksums-Sha256"]
+                    ],
+                    key=itemgetter(0),
+                ):
+                    source_artifact = source_from_archive.artifact
+
+            if source_artifact is None:
                 # We don't have this package anywhere usable, so we need to
                 # download it again.
                 # https://wiki.debian.org/DebianRepository/Format#A.22Sources.22_Indices
@@ -704,6 +703,7 @@ class APTMirror(
                         "component": plan.component,
                         "section": plan.contents["Section"],
                     },
+                    replace=self.collection_manager.may_reuse_versions,
                 )
 
     def update_sources(self, temp_path: Path, plan: Plan[Sources]) -> None:
@@ -835,20 +835,28 @@ class APTMirror(
             (temp_download := temp_path / "download").mkdir(parents=True)
             stack.callback(shutil.rmtree, temp_download)
 
+            binary_artifact: Artifact | None = None
             if (
-                self.parent_archive is not None
+                self.collection_manager.parent_archive is not None
                 and (
-                    binary_from_archive := self.parent_archive.manager.lookup(
+                    binary_from_archive
+                    := self.collection_manager.parent_archive.manager.lookup(
                         f"binary-version:{plan.name}"
                     )
                 )
                 is not None
             ):
                 # The parent archive already has this package, so we don't
-                # need to download it again.
+                # need to download it again as long as its checksums match.
                 assert binary_from_archive.artifact is not None
-                binary_artifact = binary_from_archive.artifact
-            else:
+                if binary_from_archive.artifact.fileinartifact_set.filter(
+                    path=PurePath(plan.contents["Filename"]).name,
+                    file__size=int(plan.contents["Size"]),
+                    file__sha256=binascii.unhexlify(plan.contents["SHA256"]),
+                ).exists():
+                    binary_artifact = binary_from_archive.artifact
+
+            if binary_artifact is None:
                 # We don't have this package anywhere usable, so we need to
                 # download it again.
                 if not self.fetch_archive_file(
@@ -879,8 +887,9 @@ class APTMirror(
                 # and in that case we can't be sure that the source package
                 # version in the binary package's metadata is enough to
                 # match it.
-                if source_item is not None and not self.collection.data.get(
-                    "may_reuse_versions", False
+                if (
+                    source_item is not None
+                    and not self.collection_manager.may_reuse_versions
                 ):
                     assert source_item.artifact is not None
                     ArtifactRelation.objects.create(
@@ -898,6 +907,7 @@ class APTMirror(
                         "section": plan.contents["Section"],
                         "priority": plan.contents["Priority"],
                     },
+                    replace=self.collection_manager.may_reuse_versions,
                 )
 
     def update_binaries(self, temp_path: Path, plan: Plan[Packages]) -> None:
