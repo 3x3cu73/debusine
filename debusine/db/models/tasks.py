@@ -460,13 +460,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """Return a short human-readable label for the task."""
         return self.work_request.get_label()
 
-    def get_subject(self) -> str | None:
-        """Return the subject if known or None."""
-        if self.dynamic_data is not None:
-            return self.dynamic_data.subject
-
-        return None
-
     def get_event_reactions(
         self,
         event_name: Literal[

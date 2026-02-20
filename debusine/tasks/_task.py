@@ -638,28 +638,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return cls
 
-    @staticmethod
-    def is_valid_task_name(task_type: TaskTypes, task_name: str) -> bool:
-        """Return True if task_name is registered (its class is imported)."""
-        if (registry := BaseTask._sub_tasks.get(task_type)) is None:
-            return False
-        return task_name.lower() in registry
-
-    @staticmethod
-    def task_names(task_type: TaskTypes) -> list[str]:
-        """Return list of sub-task names."""
-        return sorted(BaseTask._sub_tasks[task_type])
-
-    @staticmethod
-    def is_worker_task(task_name: str) -> bool:
-        """Check if task_name is a task that can run on external workers."""
-        return task_name.lower() in BaseTask._sub_tasks[TaskTypes.WORKER]
-
-    @staticmethod
-    def worker_task_names() -> list[str]:
-        """Return list of sub-task names not of type TaskTypes.SERVER."""
-        return sorted(BaseTask._sub_tasks[TaskTypes.WORKER].keys())
-
     @abstractmethod
     def _upload_work_request_debug_logs(self) -> None:
         """
@@ -684,13 +662,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
-
-    def get_subject(self) -> str | None:
-        """Return the subject if known or None."""
-        if self.dynamic_data is not None:
-            return self.dynamic_data.subject
-
-        return None
 
 
 class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

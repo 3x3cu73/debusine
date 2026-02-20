@@ -114,18 +114,6 @@ class DBTaskTests(TestCase):
         ):
             DBTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
-    def test_get_subject(self) -> None:
-        work_request = self.playground.create_worker_task(task_name="noop")
-        task = work_request.get_task()
-        task.dynamic_data = BaseDynamicTaskData(subject="hello")
-        self.assertEqual(task.get_subject(), "hello")
-
-    def test_get_subject_dynamic_task_data_is_none(self) -> None:
-        work_request = self.playground.create_worker_task(task_name="noop")
-        task = work_request.get_task()
-        task.dynamic_data = None
-        self.assertIsNone(task.get_subject())
-
     def test_compute_system_required_tags(self) -> None:
         task = self.make_concrete_dbtask()
         self.assertCountEqual(
