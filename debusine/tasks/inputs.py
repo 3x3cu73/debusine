@@ -350,13 +350,13 @@ class EnvironmentInput(ArtifactInput[ArtifactInfo]):
         assert isinstance(task, BaseTaskWithExecutor)
         lookup = self._get_lookup_single(task.data)
         assert lookup is not None
-        info = task.get_environment(
-            task_database,
+        info = task_database.get_environment(
             lookup,
+            architecture=task.build_architecture(),
+            backend=task.backend if self.set_backend else None,
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=self.image_category,
-            set_backend=self.set_backend,
-            try_variant=self.try_variant,
+            try_variant=task.name if self.try_variant else None,
         )
         self.check_category(info)
         return info
@@ -376,12 +376,14 @@ class OptionalEnvironmentInput(ArtifactInput[ArtifactInfo | None]):
         lookup = self._get_lookup_single(task.data)
         if lookup is None:
             return None
-        info = task.get_environment(
-            task_database,
+        info = task_database.get_environment(
             lookup,
+            architecture=task.build_architecture(),
+            backend=task.backend,
             default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant=task.name,
         )
-        assert isinstance(info, ArtifactInfo)
         self.check_category(info)
         return info
 

@@ -64,7 +64,6 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks.executors import (
-    ExecutorImageCategory,
     ExecutorInterface,
     InstanceInterface,
     executor_class,
@@ -81,10 +80,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
-    LookupSingle,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -946,45 +943,6 @@ class BaseTaskWithExecutor[
     """
 
     DEFAULT_BACKEND = BackendType.UNSHARE
-
-    def get_environment(
-        self,
-        task_database: TaskDatabaseInterface,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-        image_category: ExecutorImageCategory | None = None,
-        set_backend: bool = True,
-        try_variant: bool = True,
-    ) -> ArtifactInfo:
-        """
-        Get an environment for an executor-capable task.
-
-        This automatically fills in some additional constraints from the task
-        data if needed.
-
-        :param task_database: the :py:class:`TaskDatabaseInterface` used to
-          perform the lookup
-        :param lookup: the base lookup provided by the task data
-        :param default_category: the default category to use for the first
-          segment of the lookup
-        :param image_category: try to use an environment with this image
-          category; defaults to the image category needed by the executor
-          for `self.backend`
-        :param set_backend: if True (default), try to use an environment
-          matching `self.backend`
-        :param try_variant: if True (default), try to use an environment
-          whose variant is `self.name`, but fall back to looking up an
-          environment without a variant if the first lookup fails
-        :return: the ArtifactInfo of a suitable environment artifact
-        """
-        return task_database.get_environment(
-            lookup=lookup,
-            architecture=self.build_architecture(),
-            backend=self.backend if set_backend else None,
-            default_category=default_category,
-            image_category=image_category,
-            try_variant=self.name if try_variant else None,
-        )
 
     def _prepare_executor(self) -> None:
         """
