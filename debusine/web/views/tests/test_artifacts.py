@@ -1162,13 +1162,12 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         assert hasattr(response, "streaming_content")
         response_content = io.BytesIO(b"".join(response.streaming_content))
 
-        tar = tarfile.open(fileobj=response_content, mode="r:gz")
-
-        # Check contents of the tar file
-        for path in self.tree_paths:
-            reader = tar.extractfile(path)
-            assert reader is not None
-            self.assertEqual(reader.read(), self.tree_files_contents[path])
+        with tarfile.open(fileobj=response_content, mode="r:gz") as tar:
+            # Check contents of the tar file
+            for path in self.tree_paths:
+                reader = tar.extractfile(path)
+                assert reader is not None
+                self.assertEqual(reader.read(), self.tree_files_contents[path])
 
         # Check relevant headers
         self.assertEqual(
@@ -1304,12 +1303,13 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             b"".join(getattr(response, "streaming_content"))
         )
 
-        tar = tarfile.open(fileobj=response_content, mode="r:gz")
-
-        expected_files = list(
-            filter(lambda x: x.startswith(subdirectory + "/"), self.tree_paths)
-        )
-        self.assertEqual(tar.getnames(), expected_files)
+        with tarfile.open(fileobj=response_content, mode="r:gz") as tar:
+            expected_files = list(
+                filter(
+                    lambda x: x.startswith(subdirectory + "/"), self.tree_paths
+                )
+            )
+            self.assertEqual(tar.getnames(), expected_files)
 
     def test_get_subdirectory_only_excludes_incomplete(self) -> None:
         """Downloading a subdirectory excludes incomplete files."""
@@ -1328,17 +1328,16 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             b"".join(getattr(response, "streaming_content"))
         )
 
-        tar = tarfile.open(fileobj=response_content, mode="r:gz")
-
-        expected_files = [
-            path
-            for path in self.tree_paths
-            if (
-                path.startswith(subdirectory + "/")
-                and path != excluded_file.path
-            )
-        ]
-        self.assertEqual(tar.getnames(), expected_files)
+        with tarfile.open(fileobj=response_content, mode="r:gz") as tar:
+            expected_files = [
+                path
+                for path in self.tree_paths
+                if (
+                    path.startswith(subdirectory + "/")
+                    and path != excluded_file.path
+                )
+            ]
+            self.assertEqual(tar.getnames(), expected_files)
 
     def test_get_unsupported_archive_parameter(self) -> None:
         """View return HTTP 400 Bad Request: unsupported archive parameter."""

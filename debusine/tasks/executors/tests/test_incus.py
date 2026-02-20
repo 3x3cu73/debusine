@@ -113,7 +113,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         """
         if path is None:
             path = Path(
-                NamedTemporaryFile(
+                NamedTemporaryFile(  # noqa: SIM115
                     prefix="debusine-test-", suffix=".tar", delete=False
                 ).name
             )

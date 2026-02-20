@@ -1066,11 +1066,9 @@ class DebusineTests(TestCase):
         :return: tuple [tarFile, Path of a file]
         """
         compressed = io.BytesIO()
-        tar_file = tarfile.open(fileobj=compressed, mode="w|gz")
-
-        file = self.create_temporary_file()
-        tar_file.add(file, arcname=file.name)
-        tar_file.close()
+        with tarfile.open(fileobj=compressed, mode="w|gz") as tar_file:
+            file = self.create_temporary_file()
+            tar_file.add(file, arcname=file.name)
 
         compressed.seek(0)
 

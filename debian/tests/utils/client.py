@@ -69,56 +69,57 @@ class Client:
         # delete=False and close the file: because if the file is open
         # bash does not execute it:
         # bash: /tmp/tmpmkgu_i0w: bin/bash: bad interpreter: Text file busy
-        temp_file = tempfile.NamedTemporaryFile(
+        with tempfile.NamedTemporaryFile(
             delete=False, prefix="debusine-integration-tests-"
-        )
-        temp_file.close()
+        ) as temp_file:
+            pass
 
         on_work_request_completed_command = Path(temp_file.name)
 
         # Result file to check that the work request was the correct one
         # and was completed.
-        result_file = tempfile.NamedTemporaryFile(mode="w+")
+        with tempfile.NamedTemporaryFile(mode="w+") as result_file:
+            on_work_request_completed_command.write_text(
+                textwrap.dedent(
+                    f"""\
+                #!/bin/sh
 
-        on_work_request_completed_command.write_text(
-            textwrap.dedent(
-                f"""\
-            #!/bin/sh
-
-            if [ "$1" = "{work_request_id}" ]
-            then
-                echo -n $1,$2 > {result_file.name}
-                kill $PPID  # Kill debusine.client on-work-request-completed
-            fi
-            """
+                if [ "$1" = "{work_request_id}" ]
+                then
+                    echo -n $1,$2 > {result_file.name}
+                    kill $PPID  # Kill debusine.client on-work-request-completed
+                fi
+                """
+                )
             )
-        )
 
-        os.chmod(on_work_request_completed_command, stat.S_IXUSR | stat.S_IRUSR)
+            os.chmod(
+                on_work_request_completed_command, stat.S_IXUSR | stat.S_IRUSR
+            )
 
-        last_completed_at = tempfile.NamedTemporaryFile(mode="w")
-        json.dump(
-            {"last_completed_at": "1970-01-01T00:00:00.00000"},
-            last_completed_at,
-        )
-        last_completed_at.flush()
+            with tempfile.NamedTemporaryFile(mode="w") as last_completed_at:
+                json.dump(
+                    {"last_completed_at": "1970-01-01T00:00:00.00000"},
+                    last_completed_at,
+                )
+                last_completed_at.flush()
 
-        # Wait for a work request to finish
-        cls.execute_command(
-            "on-work-request-completed",
-            "--last-completed-at",
-            last_completed_at.name,
-            on_work_request_completed_command,
-            timeout=timeout,
-        )
+                # Wait for a work request to finish
+                cls.execute_command(
+                    "on-work-request-completed",
+                    "--last-completed-at",
+                    last_completed_at.name,
+                    on_work_request_completed_command,
+                    timeout=timeout,
+                )
 
-        # The work request completed, delete the script
-        on_work_request_completed_command.unlink()
+            # The work request completed, delete the script
+            on_work_request_completed_command.unlink()
 
-        # Verify that the work request is the expected one
-        work_request_completed_id, result = (
-            Path(result_file.name).read_text().split(",")
-        )
+            # Verify that the work request is the expected one
+            work_request_completed_id, result = (
+                Path(result_file.name).read_text().split(",")
+            )
 
         assert int(work_request_completed_id) == work_request_id, (
             "Unexpected work request finished"

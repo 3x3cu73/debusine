@@ -355,6 +355,7 @@ select = [
     "PGH",      # pygrep-hooks
     "PIE",      # flake8-pie
     "RUF",      # Ruff-specific rules
+    "SIM115",   # flake8-simplify: open-file-with-context-handler
     "SIM117",   # flake8-simplify: multiple-with-statements
     "T10",      # flake8-debugger
     "TID",      # flake8-tidy-imports
