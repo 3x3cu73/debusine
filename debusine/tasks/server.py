@@ -84,7 +84,19 @@ class TaskDatabaseInterface(ABC):
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> ArtifactInfo | None:
-        """Look up a single artifact using :ref:`lookup-single`."""
+        """
+        Look up a single artifact.
+
+        :param lookup: A :ref:`lookup-single`.
+        :param default_category: If the first segment of a string lookup
+          (which normally identifies a collection) does not specify a
+          category, use this as the default category.
+        :return: Information about the artifact, or None if the provided
+          lookup is None (for convenience in some call sites).
+        :raises KeyError: if the lookup does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way, or does
+          not resolve to an artifact.
+        """
 
     @abstractmethod
     def lookup_multiple_artifacts(
@@ -92,7 +104,18 @@ class TaskDatabaseInterface(ABC):
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
     ) -> MultipleArtifactInfo:
-        """Look up multiple artifacts using :ref:`lookup-multiple`."""
+        """
+        Look up multiple artifacts.
+
+        :param lookup: A :ref:`lookup-multiple`.
+        :param default_category: If the first segment of a string lookup
+          (which normally identifies a collection) does not specify a
+          category, use this as the default category.
+        :return: Information about each artifact.
+        :raises KeyError: if any of the lookups does not resolve to an item.
+        :raises LookupError: if any of the lookups is invalid in some way,
+          or does not resolve to an artifact.
+        """
 
     @abstractmethod
     def find_related_artifacts(
@@ -101,7 +124,18 @@ class TaskDatabaseInterface(ABC):
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
     ) -> MultipleArtifactInfo:
-        """Find artifacts via relations."""
+        """
+        Find artifacts via relations.
+
+        For each of the artifacts in ``artifact_ids``, find all artifacts of
+        ``target_category`` that are related to the initial artifacts with a
+        relation of type ``relation_type``.
+
+        :param artifact_ids: The IDs of artifacts to start from.
+        :param target_category: The category of artifacts to find.
+        :param relation_type: The type of relation to follow.
+        :return: Information about each artifact.
+        """
 
     @overload
     @abstractmethod

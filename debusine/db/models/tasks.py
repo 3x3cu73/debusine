@@ -33,6 +33,7 @@ from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
     WorkRequest,
     Worker,
 )
@@ -603,6 +604,100 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
                 metadata.update(task_class.analyze_worker())
 
         return metadata
+
+    def compute_system_provided_tags(self) -> set[str]:
+        """Compute the system set of task-provided tags."""
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
+
+        ws = self.work_request.workspace
+
+        provided_tags: set[str] = set()
+        provided_tags.add(ttags.SCOPE_PREFIX + ws.scope.name)
+        provided_tags.add(ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}")
+
+        for group in self.work_request.created_by.debusine_groups.values(
+            "scope__name", "workspace__name", "name"
+        ):
+            provided_tags.add(
+                ttags.GROUP_PREFIX
+                + group["scope__name"]
+                + ":"
+                + (group["workspace__name"] or "")
+                + ":"
+                + group["name"]
+            )
+
+        return provided_tags
+
+    def compute_user_provided_tags(
+        self, dynamic_data: BaseDynamicTaskData
+    ) -> set[str]:
+        """Compute the user set of task-provided tags."""
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
+
+        provided_tags: set[str] = set()
+        if package_name := dynamic_data.get_source_package_name():
+            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
+        return provided_tags
+
+    def apply_task_configuration(
+        self, config_collection: Collection | None
+    ) -> None:
+        """
+        Apply task configuration to this task and work request.
+
+        This is not part of TaskDatabaseInterface, as it is only used
+        Django-side.
+        """
+        import debusine.server.tags as tags
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
+        from debusine.db.models.task_database import TaskDatabase
+        from debusine.server.collections.debusine_task_configuration import (
+            apply_configuration,
+        )
+
+        # Compute the configured task data
+        self.work_request.configured_task_data = self.data.model_dump(
+            mode="json", exclude_unset=True
+        )
+
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        # TODO: this may be replaced with using tags computed as system tags
+        task_db = TaskDatabase(self.work_request)
+        early_dynamic_task_data = self.compute_dynamic_data(task_db)
+
+        if config_collection is not None:
+            apply_configuration(
+                self.work_request.configured_task_data,
+                config_collection,
+                self.TASK_TYPE,
+                self.name,
+                early_dynamic_task_data.subject,
+                early_dynamic_task_data.configuration_context,
+            )
+
+        # Build the set of task-provided tags
+        tagset = tags.make_task_provided_tagset()
+        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
+        tagset.add(
+            ttags.PROVENANCE_USER,
+            self.compute_user_provided_tags(early_dynamic_task_data),
+        )
+        tagset.finalize()
+        self.work_request.scheduler_tags_provided = sorted(tagset.tags)
+        del tagset
+
+        # Build the set of task-required tags
+        tagset = tags.make_task_required_tagset()
+        tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
+        tagset.finalize()
+        self.work_request.scheduler_tags_required = sorted(tagset.tags)
 
 
 class DefaultDynamicData[TD: BaseTaskData](

@@ -10,13 +10,10 @@
 """Tests for database interaction for worker tasks on the server."""
 
 from typing import ClassVar
-from unittest import mock
 
 from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 
-import debusine.tasks.tags as ttags
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.assets.models import KeyPurpose
 from debusine.client.models import RelationType
@@ -335,114 +332,3 @@ class TaskDatabaseTests(TestCase):
             PGPKeyring(signing_keys).fingerprints(),
             {key.fingerprint for key in keys},
         )
-
-    def test_compute_system_provided_tags(self) -> None:
-        self.playground.create_group("test", [self.scenario.user])
-        self.playground.create_group(
-            "test", [self.scenario.user], workspace=self.scenario.workspace
-        )
-        task_db = TaskDatabase(self.work_request)
-        ws = self.scenario.workspace
-        self.assertCountEqual(
-            task_db.compute_system_provided_tags(),
-            [
-                ttags.SCOPE_PREFIX + ws.scope.name,
-                ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}",
-                ttags.GROUP_PREFIX + f"{ws.scope.name}::test",
-                ttags.GROUP_PREFIX + f"{ws.scope.name}:{ws.name}:test",
-            ],
-        )
-
-    def test_compute_user_provided_tags_no_source_package_name(self) -> None:
-        task_db = TaskDatabase(self.work_request)
-        early_dynamic_task_data = mock.Mock()
-        early_dynamic_task_data.get_source_package_name = mock.Mock(
-            return_value=None
-        )
-        tags = task_db.compute_user_provided_tags(early_dynamic_task_data)
-        self.assertCountEqual(tags, [])
-
-    def test_compute_user_provided_tags_with_source_package_name(self) -> None:
-        task_db = TaskDatabase(self.work_request)
-        early_dynamic_task_data = mock.Mock()
-        early_dynamic_task_data.get_source_package_name = mock.Mock(
-            return_value="foo"
-        )
-        tags = task_db.compute_user_provided_tags(early_dynamic_task_data)
-        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
-
-    def test_compute_tagsets(self) -> None:
-        task = self.work_request.get_task()
-        task_db = TaskDatabase(self.work_request)
-
-        for (
-            provided,
-            required,
-            expected_provided,
-            expected_required,
-        ) in (
-            ({}, {}, [], []),
-            (
-                {
-                    "system": {
-                        ttags.GROUP_PREFIX + "group",
-                        ttags.SCOPE_PREFIX + "scope",
-                        ttags.WORKSPACE_PREFIX + "scope:workspace",
-                    },
-                },
-                {"system": {wtags.CAP_PREFIX + "test"}},
-                [
-                    ttags.GROUP_PREFIX + "group",
-                    ttags.SCOPE_PREFIX + "scope",
-                    ttags.WORKSPACE_PREFIX + "scope:workspace",
-                ],
-                [wtags.CAP_PREFIX + "test"],
-            ),
-            (
-                {
-                    "system": {ttags.SOURCE_PACKAGE_PREFIX + "test"},
-                    "user": {
-                        ttags.GROUP_PREFIX + "group",
-                        ttags.SCOPE_PREFIX + "scope",
-                        ttags.WORKSPACE_PREFIX + "scope:workspace",
-                    },
-                },
-                {},
-                [ttags.SOURCE_PACKAGE_PREFIX + "test"],
-                [],
-            ),
-            (
-                {"system": {"a", "c", "b"}, "user": {"d", "c", "e"}},
-                {"system": {"f", "e", "d"}},
-                ["a", "b", "c", "d", "e"],
-                ["d", "e", "f"],
-            ),
-        ):
-            with (
-                self.subTest(
-                    system_provided=str(provided),
-                    system_required=str(required),
-                ),
-                mock.patch.object(
-                    task_db,
-                    "compute_system_provided_tags",
-                    return_value=provided.get("system", set()),
-                ),
-                mock.patch.object(
-                    task_db,
-                    "compute_user_provided_tags",
-                    return_value=provided.get("user", set()),
-                ),
-                mock.patch.object(
-                    task,
-                    "compute_system_required_tags",
-                    return_value=required.get("system", set()),
-                ),
-            ):
-                task_db.apply_task_configuration(task, None)
-                self.assertEqual(
-                    self.work_request.scheduler_tags_provided, expected_provided
-                )
-                self.assertEqual(
-                    self.work_request.scheduler_tags_required, expected_required
-                )
