@@ -169,6 +169,12 @@ class SampleExtraRepositoryMixin(
     """Test ExtraRepositoryMixin."""
 
     @override
+    def build_dynamic_data(self) -> BaseDynamicTaskDataWithExtraRepositories:
+        return BaseDynamicTaskDataWithExtraRepositories(
+            extra_repositories=self.extra_repositories
+        )
+
+    @override
     def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
@@ -2475,11 +2481,8 @@ class ExtraRepositoryMixinTests(TestCase):
         self.task.data.extra_repositories = parsed_extra_repositories
 
     def set_dynamic_data(self) -> None:
-        self.task.dynamic_data = BaseDynamicTaskDataWithExtraRepositories(
-            extra_repositories=self.task.resolve_extra_repositories(
-                self.task_db
-            )
-        )
+        self.task_db.resolve_inputs(self.task)
+        self.task.dynamic_data = self.task.build_dynamic_data()
 
     def test_supports_inline_signed_by(self) -> None:
         """Test supports_inline_signed_by with 4 sample distributions."""
@@ -2707,6 +2710,9 @@ class ExtraRepositoryMixinTests(TestCase):
     def test_write_extra_debusine_repository_missing_components(self) -> None:
         self.configure_extra_repositories(
             {"suite": "bookworm-local@debian:suite"}
+        )
+        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
+            "deb.example.com"
         )
         self.task_db.single_collection_lookups = {
             ("bookworm-local@debian:suite", None): CollectionInfo(

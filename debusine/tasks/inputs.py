@@ -10,13 +10,15 @@
 
 import abc
 from collections.abc import Collection as ABCCollection
-from typing import Any, TYPE_CHECKING, override
+from typing import Any, TYPE_CHECKING, assert_never, override
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
+    ExtraDebusineRepository,
     ExtraExternalRepository,
+    ExtraRepository,
     LookupMultiple,
     LookupSingle,
 )
@@ -412,8 +414,54 @@ class SuiteArchiveInput(
         return suite, archive
 
 
-class ExtraRepositoriesInput(TaskInput[list[ExtraExternalRepository] | None]):
+class ExtraRepositoriesInput(
+    DataFieldInput[list[ExtraExternalRepository] | None]
+):
     """Look up extra repositories."""
+
+    def _resolve_extra_repository(
+        self,
+        task_database: TaskDatabaseInterface,
+        extra_repository: ExtraRepository,
+    ) -> ExtraExternalRepository:
+        """Resolve a single extra repository into the external form."""
+        # Prevent import loop
+        from debusine.tasks import TaskConfigError
+
+        match extra_repository:
+            case ExtraDebusineRepository():
+                debusine_fqdn = task_database.get_server_setting(
+                    "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+                )
+                suite = task_database.lookup_single_collection(
+                    extra_repository.suite
+                )
+                components = extra_repository.components
+                if components is None:
+                    if "components" not in suite.data:
+                        raise TaskConfigError(
+                            f"'components' not set for {extra_repository.suite}"
+                        )
+                    components = suite.data["components"]
+                return ExtraExternalRepository(
+                    # Ideally we'd use HTTPS, but that might require
+                    # certificate setup within environments, and we know that
+                    # our own repositories are signed, so HTTP should be good
+                    # enough to use from workers for now.
+                    url=(
+                        f"http://{debusine_fqdn}"
+                        f"/{suite.scope_name}/{suite.workspace_name}"
+                    ),
+                    suite=suite.name,
+                    components=components,
+                    signing_key=task_database.export_suite_signing_keys(
+                        suite.id
+                    ),
+                )
+            case ExtraExternalRepository():
+                return extra_repository
+            case _ as unreachable:
+                assert_never(unreachable)
 
     @override
     def resolve(
@@ -423,7 +471,14 @@ class ExtraRepositoriesInput(TaskInput[list[ExtraExternalRepository] | None]):
         from debusine.tasks import ExtraRepositoryMixin
 
         assert isinstance(task, ExtraRepositoryMixin)
-        return task.resolve_extra_repositories(task_database)
+
+        extra_repositories = self._resolve_field(task.data)
+        if extra_repositories is None:
+            return None
+        return [
+            self._resolve_extra_repository(task_database, extra_repository)
+            for extra_repository in extra_repositories
+        ]
 
 
 class DebusineFQDNInput(TaskInput[str]):

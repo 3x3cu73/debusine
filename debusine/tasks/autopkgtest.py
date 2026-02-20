@@ -39,12 +39,7 @@ from debusine.tasks import (
     ExtraRepositoryMixin,
     RunCommandTask,
 )
-from debusine.tasks.inputs import (
-    EnvironmentInput,
-    ExtraRepositoriesInput,
-    MultiInput,
-    SingleInput,
-)
+from debusine.tasks.inputs import EnvironmentInput, MultiInput, SingleInput
 from debusine.tasks.models import (
     AutopkgtestData,
     AutopkgtestDynamicData,
@@ -86,7 +81,6 @@ class Autopkgtest(
             ArtifactCategory.SYSTEM_IMAGE,
         ]
     )
-    extra_repositories = ExtraRepositoriesInput()
 
     @override
     def post_init(self) -> None:

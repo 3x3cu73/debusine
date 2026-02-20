@@ -48,11 +48,7 @@ from debusine.tasks import (
     TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
-from debusine.tasks.inputs import (
-    EnvironmentInput,
-    ExtraRepositoriesInput,
-    MultiInput,
-)
+from debusine.tasks.inputs import EnvironmentInput, MultiInput
 from debusine.tasks.models import BackendType, PiupartsData, PiupartsDynamicData
 
 
@@ -78,7 +74,6 @@ class Piuparts(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
     )
-    extra_repositories = ExtraRepositoriesInput()
 
     @override
     def post_init(self) -> None:
