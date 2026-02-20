@@ -137,6 +137,47 @@ class TaskConfigError(Exception):
             return str(self.args[0])
 
 
+def ensure_artifact_categories(
+    *,
+    configuration_key: str,
+    category: str,
+    expected: Collection[ArtifactCategory],
+) -> None:
+    """
+    Validate that the artifact's category is one of the expected categories.
+
+    :param configuration_key: Optional key to identify the source of the
+      artifact. Provides additional context in error messages.
+    :param category: The category to validate.
+    :param expected: A collection of valid artifact categories.
+    """
+    valid_categories = [cat.value for cat in sorted(expected)]
+    if category not in valid_categories:
+        raise TaskConfigError(
+            f"{configuration_key}: unexpected artifact "
+            f"category: '{category}'. "
+            f"Valid categories: {valid_categories}"
+        )
+
+
+def ensure_collection_category(
+    *, configuration_key: str, category: str, expected: CollectionCategory
+) -> None:
+    """
+    Validate that the collection's category is as expected.
+
+    :param configuration_key: Optional key to identify the source of the
+      artifact. Provides additional context in error messages.
+    :param category: The category to validate.
+    :param expected: The expected collection category.
+    """
+    if category != expected:
+        raise TaskConfigError(
+            f"{configuration_key}: unexpected collection category: "
+            f"'{category}'. Expected: '{expected}'"
+        )
+
+
 class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
     Base class for tasks.
@@ -282,47 +323,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
-
-    @staticmethod
-    def ensure_artifact_categories(
-        *,
-        configuration_key: str,
-        category: str,
-        expected: Collection[ArtifactCategory],
-    ) -> None:
-        """
-        Validate that the artifact's category is one of the expected categories.
-
-        :param configuration_key: Optional key to identify the source of the
-          artifact. Provides additional context in error messages.
-        :param category: The category to validate.
-        :param expected: A collection of valid artifact categories.
-        """
-        valid_categories = [cat.value for cat in sorted(expected)]
-        if category not in valid_categories:
-            raise TaskConfigError(
-                f"{configuration_key}: unexpected artifact "
-                f"category: '{category}'. "
-                f"Valid categories: {valid_categories}"
-            )
-
-    @staticmethod
-    def ensure_collection_category(
-        *, configuration_key: str, category: str, expected: CollectionCategory
-    ) -> None:
-        """
-        Validate that the collection's category is as expected.
-
-        :param configuration_key: Optional key to identify the source of the
-          artifact. Provides additional context in error messages.
-        :param category: The category to validate.
-        :param expected: The expected collection category.
-        """
-        if category != expected:
-            raise TaskConfigError(
-                f"{configuration_key}: unexpected collection category: "
-                f"'{category}'. Expected: '{expected}'"
-            )
 
     @overload
     def open_debug_log_file(

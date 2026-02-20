@@ -169,12 +169,12 @@ class ArtifactInput[RD](DataFieldInput[RD]):
     ) -> None:
         """Check the category of an ArtifactInfo."""
         # Prevent import loop
-        from debusine.tasks import BaseTask
+        from debusine.tasks import ensure_artifact_categories
 
         if self.categories is None:
             return
 
-        BaseTask.ensure_artifact_categories(
+        ensure_artifact_categories(
             configuration_key=field_name or self.field,
             category=info.category,
             expected=self.categories,
@@ -394,13 +394,13 @@ class SuiteArchiveInput(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> tuple[CollectionInfo, CollectionInfo | None]:
         # Prevent import loop
-        from debusine.tasks import BaseTask
+        from debusine.tasks import ensure_collection_category
 
         lookup = self._get_lookup_single(task.data)
         assert lookup is not None
 
         suite = task_database.lookup_single_collection(lookup)
-        BaseTask.ensure_collection_category(
+        ensure_collection_category(
             configuration_key=self.field,
             category=suite.category,
             expected=CollectionCategory.SUITE,

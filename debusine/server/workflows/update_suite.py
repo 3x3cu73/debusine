@@ -27,7 +27,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks.models import SignRepositoryIndexData
-from debusine.tasks import BaseTask
+from debusine.tasks import ensure_collection_category
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
@@ -56,7 +56,7 @@ class UpdateSuiteWorkflow(
         suite = self.work_request.lookup_single(
             self.data.suite_collection, expect_type=LookupChildType.COLLECTION
         ).collection
-        BaseTask.ensure_collection_category(
+        ensure_collection_category(
             configuration_key="suite_collection",
             category=suite.category,
             expected=CollectionCategory.SUITE,
