@@ -174,19 +174,6 @@ class Lintian(
             configuration_context=configuration_context,
         )
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        result = []
-        if val := self.dynamic_data.input_source_artifact_id:
-            result.append(val)
-        if val := self.dynamic_data.environment_id:
-            result.append(val)
-        result += self.dynamic_data.input_binary_artifacts_ids
-        return result
-
     @classmethod
     def generate_severity_count_zero(cls) -> dict[str, int]:
         """Return dictionary. Keys: severities. Value: 0."""

@@ -312,12 +312,6 @@ class GenerateSuiteIndexes(
             ).id
         )
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        # Our dynamic data includes a collection, but no artifacts.
-        return []
-
     @cached_property
     def suite(self) -> Collection:
         """The `debian:suite` collection this task is operating on."""

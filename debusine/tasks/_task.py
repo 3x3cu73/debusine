@@ -650,7 +650,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         WorkRequestDebugLogs to source_artifact_id.
         """
 
-    @abstractmethod
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of input artifact IDs used by this task.
@@ -662,6 +661,9 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
+        if self.dynamic_data is None:
+            return []
+        return self.dynamic_data.get_input_artifacts_ids()
 
 
 class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
@@ -1689,8 +1691,3 @@ class DefaultDynamicData[TD: BaseTaskData](
     def build_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
-        return []

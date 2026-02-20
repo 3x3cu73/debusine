@@ -51,10 +51,6 @@ class DBTaskTests(TestCase):
             def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
-            @override
-            def get_input_artifacts_ids(self) -> list[int]:
-                raise NotImplementedError()
-
         work_request = self.playground.create_worker_task(
             task_name="concretedbtask"
         )
