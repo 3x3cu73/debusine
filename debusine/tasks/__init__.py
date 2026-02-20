@@ -27,6 +27,8 @@ from debusine.tasks._task import (  # isort: split
     ExtraRepositoryMixin,
     RunCommandTask,
     TaskConfigError,
+    ensure_artifact_categories,
+    ensure_collection_category,
     get_environment,
 )
 
@@ -71,5 +73,7 @@ __all__ = [
     "Sbuild",
     "SimpleSystemImageBuild",
     "TaskConfigError",
+    "ensure_artifact_categories",
+    "ensure_collection_category",
     "get_environment",
 ]

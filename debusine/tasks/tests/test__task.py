@@ -50,6 +50,8 @@ from debusine.tasks import (
     RunCommandTask,
     Sbuild,
     TaskConfigError,
+    ensure_artifact_categories,
+    ensure_collection_category,
 )
 from debusine.tasks.executors import (
     ExecutorImageCategory,
@@ -758,7 +760,7 @@ class BaseTaskTests(TestCase):
         self.assertFalse(self.task.is_worker_task("nonexistent"))
 
     def test_ensure_artifact_categories_artifact(self) -> None:
-        BaseTask.ensure_artifact_categories(
+        ensure_artifact_categories(
             configuration_key="source_artifact",
             category=ArtifactCategory.TEST,
             expected=[ArtifactCategory.TEST, ArtifactCategory.SOURCE_PACKAGE],
@@ -770,7 +772,7 @@ class BaseTaskTests(TestCase):
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:binary-package'\]$",
         ):
-            BaseTask.ensure_artifact_categories(
+            ensure_artifact_categories(
                 configuration_key="source_artifact",
                 category=ArtifactCategory.TEST,
                 expected=[
@@ -779,7 +781,7 @@ class BaseTaskTests(TestCase):
             )
 
     def test_ensure_collection_category_ok(self) -> None:
-        BaseTask.ensure_collection_category(
+        ensure_collection_category(
             configuration_key="source_collection",
             category=CollectionCategory.TEST,
             expected=CollectionCategory.TEST,
@@ -792,7 +794,7 @@ class BaseTaskTests(TestCase):
             rf"'{CollectionCategory.TEST}'\. "
             rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
-            BaseTask.ensure_collection_category(
+            ensure_collection_category(
                 configuration_key="source_collection",
                 category=CollectionCategory.TEST,
                 expected=CollectionCategory.SUITE,
