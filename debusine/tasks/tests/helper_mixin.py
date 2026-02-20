@@ -570,7 +570,7 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     @override
     def build_dynamic_data(self) -> DTD:
         """Resolve artifact lookups for this task."""
-        return self.dynamic_task_data_type()
+        return self.DynamicData()
 
 
 class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

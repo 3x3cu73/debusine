@@ -73,11 +73,11 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
 
     #: Class used as the in-memory representation of task data.
-    task_data_type: type[TD]
+    Data: type[TD]
     data: TD
 
     #: Class used as the in-memory representation of dynamic task data.
-    dynamic_task_data_type: type[DTD]
+    DynamicData: type[DTD]
     dynamic_data: DTD | None
 
     #: Must be overridden by child classes to document the current version of
@@ -112,10 +112,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         # The task data types, computed by introspecting the type arguments
         # used to specialize this generic class.
-        [
-            cls.task_data_type,
-            cls.dynamic_task_data_type,
-        ] = extract_generic_type_arguments(cls, DBTask)
+        [cls.Data, cls.DynamicData] = extract_generic_type_arguments(
+            cls, DBTask
+        )
 
         if inspect.isabstract(cls):
             # Don't list abstract base classes as tasks.
@@ -154,13 +153,11 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         #: Validate task data and dynamic data
         try:
-            self.data = self.task_data_type(**work_request.used_task_data)
+            self.data = self.Data(**work_request.used_task_data)
             self.dynamic_data = (
                 None
                 if work_request.dynamic_task_data is None
-                else self.dynamic_task_data_type(
-                    **work_request.dynamic_task_data
-                )
+                else self.DynamicData(**work_request.dynamic_task_data)
             )
         except ValueError as exc:
             raise TaskConfigError(None, original_exception=exc)
@@ -688,8 +685,8 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                 {
                     "TASK_VERSION": task_cls.TASK_VERSION,
                     "name": task_cls.name,
-                    "task_data_type": task_cls.task_data_type,
-                    "dynamic_task_data_type": task_cls.dynamic_task_data_type,
+                    "Data": task_cls.Data,
+                    "DynamicData": task_cls.DynamicData,
                     "task_class": task_cls,
                     "__doc__": task_cls.__doc__,
                 },

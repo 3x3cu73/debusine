@@ -37,7 +37,7 @@ class SampleBaseDBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> DTD:
         """Resolve artifact lookups for this task."""
-        return self.dynamic_task_data_type()
+        return self.DynamicData()
 
 
 class SampleBaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

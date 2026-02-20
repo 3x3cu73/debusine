@@ -106,7 +106,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
             return
         assert isinstance(data, dict)
         for key, value in data.items():
-            if key not in cls.task_data_type.model_fields:
+            if key not in cls.Data.model_fields:
                 raise WorkflowValidationError(
                     f"{key} is not a task_data parameter for {cls.__name__}"
                 )
@@ -143,7 +143,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
                 mode="json", exclude_unset=True
             )
             self.work_request.save()
-            self.dynamic_data = self.dynamic_task_data_type(
+            self.dynamic_data = self.DynamicData(
                 **self.work_request.dynamic_task_data
             )
 

@@ -237,11 +237,11 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
 
     #: Class used as the in-memory representation of task data.
-    task_data_type: type[TD]
+    Data: type[TD]
     data: TD
 
     #: Class used as the in-memory representation of dynamic task data.
-    dynamic_task_data_type: type[DTD]
+    DynamicData: type[DTD]
     dynamic_data: DTD | None
 
     #: Must be overridden by child classes to document the current version of
@@ -277,8 +277,8 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # The task data types, computed by introspecting the type arguments
         # used to specialize this generic class.
         [
-            cls.task_data_type,
-            cls.dynamic_task_data_type,
+            cls.Data,
+            cls.DynamicData,
         ] = extract_generic_type_arguments(cls, BaseTask)
 
         if inspect.isabstract(cls):
@@ -557,11 +557,11 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         :raises TaskConfigError: if the dict does not validate.
         """
         try:
-            self.data = self.task_data_type(**task_data)
+            self.data = self.Data(**task_data)
             self.dynamic_data = (
                 None
                 if dynamic_task_data is None
-                else self.dynamic_task_data_type(**dynamic_task_data)
+                else self.DynamicData(**dynamic_task_data)
             )
         except ValueError as exc:
             raise TaskConfigError(None, original_exception=exc)
