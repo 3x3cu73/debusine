@@ -107,7 +107,7 @@ class MakeSourcePackageUploadTests(
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             MakeSourcePackageUploadDynamicData(
                 environment_id=1,
                 input_source_artifact_id=421,
@@ -131,7 +131,7 @@ class MakeSourcePackageUploadTests(
             r"'debian:binary-package'. Valid categories: "
             r"\['debian:source-package'\]",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

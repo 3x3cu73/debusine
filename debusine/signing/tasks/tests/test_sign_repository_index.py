@@ -111,8 +111,9 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                 "signed_name": "InRelease",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignRepositoryIndexDynamicData(
                 signing_keys=["ABC123"], unsigned_id=2
             ),
@@ -147,13 +148,14 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                 "signed_name": "InRelease",
             }
         )
+        task_db.resolve_inputs(task)
         with self.assertRaisesRegex(
             TaskConfigError,
             rf"^suite_collection: unexpected collection category: "
             rf"'{CollectionCategory.TEST}'\. "
             rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
-            task.compute_dynamic_data(task_db)
+            task.build_dynamic_data()
 
     def test_compute_dynamic_data_signing_keys_from_archive(self) -> None:
         task_db = FakeTaskDatabase(
@@ -192,8 +194,9 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                 "signed_name": "InRelease",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignRepositoryIndexDynamicData(
                 signing_keys=["ABC123"], unsigned_id=2
             ),
@@ -228,8 +231,9 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                 "signed_name": "InRelease",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignRepositoryIndexDynamicData(signing_keys=[], unsigned_id=2),
         )
 

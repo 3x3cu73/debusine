@@ -255,6 +255,14 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
 
         self.task = self._create_task(task_data)
 
+    def compute_dynamic_data[DTD: BaseDynamicTaskData](
+        self, task: BaseTask[Any, DTD]
+    ) -> DTD:
+        """Compute dynamic data for this task."""
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task)
+        return task.build_dynamic_data()
+
     def set_dynamic_data(self) -> None:
         """
         Compute and store the task's dynamic data.
@@ -262,8 +270,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         ``task_db`` must be set up in advance with enough information to
         allow computing dynamic data.
         """
-        assert self.task_db is not None
-        self.task.dynamic_data = self.task.compute_dynamic_data(self.task_db)
+        self.task.dynamic_data = self.compute_dynamic_data(self.task)
 
     def write_os_release(
         self, filename: Path, codename: str = "bookworm", version: int = 12

@@ -155,7 +155,7 @@ class SystemBootstrapTests(
 
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(
                 subject="bookworm",
                 parameter_summary="bookworm (amd64-buildd)",

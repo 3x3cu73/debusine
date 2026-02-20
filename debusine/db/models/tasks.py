@@ -733,7 +733,8 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def compute_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
-        return self.task.compute_dynamic_data(task_database)
+        task_database.resolve_inputs(self.task)
+        return self.task.build_dynamic_data()
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

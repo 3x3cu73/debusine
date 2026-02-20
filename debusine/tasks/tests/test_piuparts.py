@@ -166,7 +166,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             PiupartsDynamicData(
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
@@ -207,7 +207,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         }
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             PiupartsDynamicData(
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
@@ -269,7 +269,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             ]
         }
 
-        dynamic_data = self.task.compute_dynamic_data(self.task_db)
+        dynamic_data = self.compute_dynamic_data(self.task)
 
         self.assertEqual(dynamic_data.subject, "bye hello")
         self.assertEqual(dynamic_data.parameter_summary, "bye hello (amd64)")
@@ -295,7 +295,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             "^base_tgz: unexpected artifact category: 'debian:source-package'. "
             r"Valid categories: \['debian:system-tarball'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_raise_config_task_error_wrong_binary_artifact(
         self,
@@ -315,7 +315,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             r"'debian:system-tarball'. Valid categories: "
             r"\['debian:binary-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

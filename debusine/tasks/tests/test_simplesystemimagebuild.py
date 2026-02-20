@@ -199,7 +199,7 @@ class SimpleSystemImageBuildTests(
 
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(
                 subject="stable",
                 parameter_summary="stable (amd64)",

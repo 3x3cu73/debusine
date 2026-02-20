@@ -143,7 +143,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             DebDiffDynamicData(
                 environment_id=1,
                 input_source_artifacts_ids=[421, 123],
@@ -192,7 +192,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         }
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             DebDiffDynamicData(
                 environment_id=1,
                 input_source_artifacts_ids=None,
@@ -247,7 +247,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         }
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             DebDiffDynamicData(
                 environment_id=1,
                 input_source_artifacts_ids=None,
@@ -271,7 +271,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r"'debian:binary-package'. "
             r"Valid categories: \['debian:source-package'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_task_config_error_binary(self) -> None:
         self.configure_task(
@@ -306,7 +306,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_task_config_error_categories(
         self,
@@ -350,7 +350,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r'^All binary artifacts must have the same category. '
             r'Found "debian:upload" and "debian:binary-package"$',
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_invalid_category(self) -> None:
         """Raise TaskConfigError: invalid categories binary artifacts."""
@@ -419,7 +419,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             r"than one artifact all must be of category debian:binary-package. "
             r"Found: debian:upload$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_binary_cannot_be_zero(self) -> None:
         self.configure_task(override={"input": {"binary_artifacts": [[], []]}})
@@ -435,7 +435,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 "cannot have zero artifacts (got 0 and 0)"
             ),
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids_dynamic_dynamic_data_none(self) -> None:
         self.task.dynamic_data = None

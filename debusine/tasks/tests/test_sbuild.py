@@ -151,7 +151,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.configure_task(override={"backend": BackendType.UNSHARE})
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             SbuildDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
@@ -189,9 +189,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             },
         )
 
-        self.assertIsNone(
-            self.task.compute_dynamic_data(self.task_db).runtime_context
-        )
+        self.assertIsNone(self.compute_dynamic_data(self.task).runtime_context)
 
     def test_compute_dynamic_data_raise_task_config_error(self) -> None:
         """Raise TaskConfigError: invalid input_source_artifact."""
@@ -207,7 +205,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             r"'debian:binary-package'. Valid categories: "
             r"\['debian:source-package'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_configure_with_unknown_data(self) -> None:
         """Configure fails if a non-recognised key is in task_data."""

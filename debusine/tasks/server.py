@@ -19,7 +19,7 @@ interface that is implemented by server code.
 from abc import ABC, abstractmethod
 from collections.abc import Collection as AbcCollection
 from dataclasses import dataclass
-from typing import Any, overload
+from typing import Any, TYPE_CHECKING, overload
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -28,6 +28,9 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks.models import LookupMultiple, LookupSingle
+
+if TYPE_CHECKING:
+    from debusine.tasks import BaseTask
 
 
 @dataclass
@@ -189,3 +192,14 @@ class TaskDatabaseInterface(ABC):
     @abstractmethod
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
         """Export signing keys for a suite as an ASCII-armored keyring."""
+
+    def resolve_inputs(self, task: "BaseTask[Any, Any]") -> None:
+        """
+        Resolve inputs for this task.
+
+        This will look up information required by the input using this task
+        database, and make it available to task methods.
+        """
+        from debusine.tasks.inputs import TaskInput
+
+        TaskInput.resolve_inputs(task, self)

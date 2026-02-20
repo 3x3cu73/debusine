@@ -320,8 +320,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "key": "ABC123",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=[None]
             ),
@@ -349,8 +350,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "key": "ABC123",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=["hello"]
             ),

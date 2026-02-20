@@ -95,7 +95,7 @@ class SystemImageBuildTests(
     def test_compute_dynamic_data(self) -> None:
         """Test compute_dynamic_data."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(
                 subject="stable",
                 parameter_summary="stable (amd64)",
@@ -110,6 +110,6 @@ class SystemImageBuildTests(
         self.configure_task(task_data=task_data)
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db).parameter_summary,
+            self.compute_dynamic_data(self.task).parameter_summary,
             "stable (amd64-buildd)",
         )
