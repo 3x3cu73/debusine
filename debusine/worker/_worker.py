@@ -74,6 +74,7 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     TaskConfigError,
     analyze_external_worker_tasks,
+    get_provided_external_worker_tags,
 )
 from debusine.tasks.executors import (
     analyze_worker_all_executors,
@@ -507,7 +508,7 @@ class Worker:
         tags: set[str] = set()
         tags |= system_provided_tags(self._worker_type)
         tags |= executor_provided_tags()
-        tags |= BaseTask.get_provided_worker_tags_all_tasks()
+        tags |= get_provided_external_worker_tags()
         return tags
 
     def _get_worker_metadata(self) -> dict[str, Any]:

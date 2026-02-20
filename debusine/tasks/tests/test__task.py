@@ -53,6 +53,7 @@ from debusine.tasks import (
     analyze_external_worker_tasks,
     ensure_artifact_categories,
     ensure_collection_category,
+    get_provided_external_worker_tags,
 )
 from debusine.tasks.executors import (
     ExecutorImageCategory,
@@ -347,7 +348,7 @@ class BaseTaskTests(TestCase):
             {wtags.TASK_PREFIX + "worker:samplebasetask2:version:1"},
         )
 
-    def test_get_provided_worker_tags_all_tasks(self) -> None:
+    def test_get_provided_external_worker_tags(self) -> None:
         self.enterContext(
             mock.patch.object(
                 BaseTask,
@@ -361,7 +362,7 @@ class BaseTaskTests(TestCase):
             )
         )
         self.assertEqual(
-            self.task2.get_provided_worker_tags_all_tasks(),
+            get_provided_external_worker_tags(),
             {
                 wtags.TASK_PREFIX + "worker:samplebasetask1:version:None",
                 wtags.TASK_PREFIX + "worker:samplebasetask2:version:1",

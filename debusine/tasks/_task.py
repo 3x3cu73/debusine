@@ -197,6 +197,22 @@ def analyze_external_worker_tasks() -> dict[str, Any]:
     return metadata
 
 
+def get_provided_external_worker_tags() -> set[str]:
+    """
+    Return the set of worker tags provided by all available tasks.
+
+    This method is called on the worker to collect information about the
+    worker.
+    """
+    tags: set[str] = set()
+
+    for registry in BaseTask._sub_tasks.values():
+        for task_class in registry.values():
+            tags |= task_class.get_provided_worker_tags()
+
+    return tags
+
+
 class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
     Base class for tasks.
@@ -428,22 +444,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             wtags.TASK_PREFIX
             + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
         }
-
-    @classmethod
-    def get_provided_worker_tags_all_tasks(cls) -> set[str]:
-        """
-        Return the set of worker tags provided by all available tasks.
-
-        This method is called on the worker to collect information about the
-        worker.
-        """
-        tags: set[str] = set()
-
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                tags |= task_class.get_provided_worker_tags()
-
-        return tags
 
     def build_architecture(self) -> str | None:
         """
