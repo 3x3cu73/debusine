@@ -2019,6 +2019,21 @@ class RunCommandTaskTests(
         )
         self.assertGreater(log_file.stat().st_size, max_bytes * 2)
 
+    def test_run_cmd_invalid_utf8(self) -> None:
+        """Ensure that binary output is handled correctly."""
+        command = ["printf", r"\xFF\xFF"]
+        self.task = RunCommandTaskForTesting()
+        returncode = self.task.run_cmd(
+            command, self.temp_directory, capture_stdout_filename="stdout.txt"
+        )
+        self.assertEqual(returncode, 0)
+        assert self.task._debug_log_files_directory
+        log_file = (
+            Path(self.task._debug_log_files_directory.name)
+            / self.task.CMD_LOG_FILENAME
+        )
+        self.assertIn(b"\xff\xff", log_file.read_bytes())
+
     def test_run_cmd_output_appended(self) -> None:
         """If two run commands are used: output log is appended."""
         self.task = RunCommandTaskForTesting()

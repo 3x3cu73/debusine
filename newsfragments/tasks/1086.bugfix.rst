@@ -1,0 +1,1 @@
+:task:`DebDiff` (and theoretically other tasks): Handle non-UTF-8 output.
