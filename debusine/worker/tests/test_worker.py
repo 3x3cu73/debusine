@@ -606,8 +606,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         # The server sends a 'request_dynamic_metadata' and the worker
         # sends system_metadata(task_models.WorkerType.EXTERNAL),
-        # analyze_worker_all_executors, and
-        # BaseTask.analyze_worker_all_tasks
+        # analyze_worker_all_executors, and analyze_external_worker_tasks
         send_dynamic_metadata.assert_called_once()
 
     async def test_process_message_dynamic_metadata_request_signing(
@@ -628,7 +627,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 return_value={},
             ),
             mock.patch(
-                "debusine.tasks.BaseTask.analyze_worker_all_tasks",
+                "debusine.worker._worker.analyze_external_worker_tasks",
                 return_value={},
             ),
             mock.patch(
@@ -707,7 +706,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 return_value=executors_metadata,
             ),
             mock.patch(
-                'debusine.tasks.BaseTask.analyze_worker_all_tasks',
+                'debusine.worker._worker.analyze_external_worker_tasks',
                 autospec=True,
                 return_value=tasks_metadata,
             ),

@@ -73,6 +73,7 @@ from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
     TaskConfigError,
+    analyze_external_worker_tasks,
 )
 from debusine.tasks.executors import (
     analyze_worker_all_executors,
@@ -514,7 +515,7 @@ class Worker:
         return {
             **system_metadata(self._worker_type),
             **analyze_worker_all_executors(),
-            **BaseTask.analyze_worker_all_tasks(),
+            **analyze_external_worker_tasks(),
             "provided_tags": sorted(self._get_provided_tags()),
         }
 

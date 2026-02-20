@@ -50,6 +50,7 @@ from debusine.tasks import (
     RunCommandTask,
     Sbuild,
     TaskConfigError,
+    analyze_external_worker_tasks,
     ensure_artifact_categories,
     ensure_collection_category,
 )
@@ -377,8 +378,7 @@ class BaseTaskTests(TestCase):
         metadata = self.task2.analyze_worker()
         self.assertEqual(metadata["samplebasetask2:version"], 1)
 
-    def test_analyze_worker_all_tasks(self) -> None:
-        """analyze_worker_all_tasks() reports results for each task."""
+    def test_analyze_external_worker(self) -> None:
         patcher = mock.patch.object(
             BaseTask,
             "_sub_tasks",
@@ -392,8 +392,7 @@ class BaseTaskTests(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-        metadata = self.task.analyze_worker_all_tasks()
-
+        metadata = analyze_external_worker_tasks()
         self.assertEqual(
             metadata,
             self.task2.analyze_worker() | self.task.analyze_worker(),
