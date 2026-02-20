@@ -62,11 +62,14 @@ if TYPE_CHECKING:
 
 class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
-    Base class for tasks, on the database side.
+    Base class for server-side task-specific logic.
 
     A DBTask object supports Debusine in overseeing the task execution, with
     operations like applying task configuration, resolving its task data and
     computing scheduler tags.
+
+    This gives the server a single API to access logic that is specific to all
+    supported types of tasks, whether they are run server-side or worker-side.
     """
 
     #: Class used as the in-memory representation of task data.

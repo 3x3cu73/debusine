@@ -215,16 +215,22 @@ def get_provided_external_worker_tags() -> set[str]:
 
 class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
-    Base class for tasks.
+    Base class for external tasks.
 
-    A BaseTask object serves two purpose: encapsulating the logic of what
-    needs to be done to execute the task (cf :py:meth:`configure`
-    and :py:meth:`execute` that are run on a worker), and supporting the
-    scheduler by determining if a task is suitable for a given worker. That is
-    done in a two-step process, collating metadata from each worker (with the
-    :py:meth:`analyze_worker` method that is run on a worker) and then,
-    based on this metadata, see if a task is suitable (with
+    A BaseTask object serves two purpose: encapsulating the logic of what needs
+    to be done to execute the task on an external worker (cf
+    :py:meth:`configure` and :py:meth:`execute`, that are run on the worker),
+    and supporting the server's task-specific logic, such as scheduling and UI
+    presentation.
+
+    Scheduling support is done in a two-step process: collating metadata from
+    each worker (with the :py:meth:`analyze_worker` method that is run on a
+    worker) and then, based on this metadata, see if a task is suitable (with
     :py:meth:`can_run_on` that is executed on the scheduler).
+
+    If tag-based scheduling is in use, that is replaced by
+    :py:meth`get_provided_worker_tags`, which runs on the worker and reports
+    provided worker tags that need to match what tasks require.
 
     Most concrete task implementations should inherit from
     :py:class:`RunCommandTask` instead.
