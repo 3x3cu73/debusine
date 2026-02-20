@@ -178,6 +178,25 @@ def ensure_collection_category(
         )
 
 
+def analyze_external_worker_tasks() -> dict[str, Any]:
+    """
+    Return dictionary with metadata for each task in BaseTask._sub_tasks.
+
+    Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
+    a dictionary with the metadata of each of the subtasks.
+
+    This method is executed in the worker when submitting the dynamic
+    metadata.
+    """
+    metadata = {}
+
+    for registry in BaseTask._sub_tasks.values():
+        for task_class in registry.values():
+            metadata.update(task_class.analyze_worker())
+
+    return metadata
+
+
 class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
     Base class for tasks.
@@ -393,25 +412,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return {
             version_key_name: cls.TASK_VERSION,
         }
-
-    @classmethod
-    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
-        """
-        Return dictionary with metadata for each task in BaseTask._sub_tasks.
-
-        Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
-        a dictionary with the metadata of each of the subtasks.
-
-        This method is executed in the worker when submitting the dynamic
-        metadata.
-        """
-        metadata = {}
-
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                metadata.update(task_class.analyze_worker())
-
-        return metadata
 
     @classmethod
     def get_provided_worker_tags(cls) -> set[str]:
