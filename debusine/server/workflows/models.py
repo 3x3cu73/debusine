@@ -19,6 +19,7 @@ import pydantic
 from debusine.assets import KeyPurpose
 from debusine.db.models.workspaces import workspace_name_regex
 from debusine.server.tasks.models import PackageUploadTarget
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionRetryWithDelays,
     AutopkgtestFailOn,
@@ -34,8 +35,6 @@ from debusine.tasks.models import (
     LintianOutput,
     LookupMultiple,
     LookupSingle,
-    SbuildBinNMU,
-    SbuildInput,
     require_unique,
 )
 
@@ -125,7 +124,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
 
     prefix: str = ""
-    input: SbuildInput
+    input: sbuild.Input
     target_distribution: str
     # If AUTO is used, default to BackendType.UNSHARE
     backend: BackendType = BackendType.AUTO
@@ -137,7 +136,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     arch_all_build_architecture: str = "amd64"
     environment_variant: str | None = None
     extra_repositories: list[ExtraRepository] | None = None
-    binnmu: SbuildBinNMU | None = None
+    binnmu: sbuild.BinNMU | None = None
     build_profiles: list[str] | None = None
     retry_delays: Annotated[
         list[

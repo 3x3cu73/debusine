@@ -25,6 +25,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import SignData
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     AssembleSignedSourceData,
@@ -36,7 +37,6 @@ from debusine.tasks.models import (
     LookupDict,
     LookupMultiple,
     LookupSingle,
-    SbuildInput,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -372,7 +372,7 @@ class MakeSignedSourceWorkflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
                 prefix=f"signed-source-{architecture}-{template_name}|",
-                input=SbuildInput(
+                input=sbuild.Input(
                     source_artifact=assembled,
                     extra_binary_artifacts=extra_binary_artifacts,
                 ),

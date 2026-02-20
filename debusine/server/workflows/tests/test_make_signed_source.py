@@ -35,13 +35,13 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseDynamicTaskData,
     InputArtifactMultiple,
     LookupMultiple,
-    SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
 
@@ -122,10 +122,10 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                         *architectures,
                         *(extra_sbuild_architectures or []),
                     ]
-                    sbuild = self.work_request_ensure_child_workflow(
+                    sbuild_wr = self.work_request_ensure_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
-                            input=SbuildInput(
+                            input=sbuild.Input(
                                 source_artifact=source_artifact.id
                             ),
                             target_distribution="debian:bookworm",
@@ -139,7 +139,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                             display_name="sbuild", step="sbuild"
                         ),
                     )
-                    self.orchestrate_child(sbuild)
+                    self.orchestrate_child(sbuild_wr)
 
                 make_signed_source = self.work_request_ensure_child_workflow(
                     task_name="make_signed_source",

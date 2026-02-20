@@ -31,13 +31,12 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, sbuild
 from debusine.tasks.models import (
     BackendType,
     ExtraExternalRepository,
     ExtraRepository,
     LookupMultiple,
-    SbuildInput,
 )
 from debusine.test.django import TestCase
 
@@ -63,7 +62,7 @@ class WorkflowUtilsTests(TestCase):
         work_request = self.playground.create_workflow(
             "sbuild",
             SbuildWorkflowData(
-                input=SbuildInput(source_artifact=source_package.id),
+                input=sbuild.Input(source_artifact=source_package.id),
                 target_distribution="debian:trixie",
                 architectures=["amd64"],
             ),

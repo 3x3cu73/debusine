@@ -63,7 +63,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
 
@@ -159,7 +158,7 @@ class LintianWorkflowTests(
                 sbuild_wr = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
-                        input=SbuildInput(
+                        input=sbuild.Input(
                             source_artifact=task_data.source_artifact
                         ),
                         target_distribution="debian:sid",
@@ -174,7 +173,7 @@ class LintianWorkflowTests(
                     child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
                         task_data=sbuild.Data(
-                            input=SbuildInput(
+                            input=sbuild.Input(
                                 source_artifact=task_data.source_artifact
                             ),
                             build_architecture=arch,

@@ -110,8 +110,6 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseTaskData,
-    SbuildBuildComponent,
-    SbuildInput,
     WorkerType,
 )
 
@@ -1807,15 +1805,15 @@ class Playground(ArtifactPlayground):
     ) -> WorkRequest:
         """Create a sbuild work request."""
         task_data = sbuild.Data(
-            input=SbuildInput(source_artifact=source.pk),
+            input=sbuild.Input(source_artifact=source.pk),
             build_architecture=build_architecture or architecture,
             environment=environment.pk,
             backend=BackendType.UNSHARE,
             build_components=[
                 (
-                    SbuildBuildComponent.ALL
+                    sbuild.BuildComponent.ALL
                     if architecture == "all"
-                    else SbuildBuildComponent.ANY
+                    else sbuild.BuildComponent.ANY
                 )
             ],
         )

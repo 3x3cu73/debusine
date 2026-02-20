@@ -39,14 +39,13 @@ from debusine.server.workflows.models import (
     SbuildWorkflowDynamicData,
 )
 from debusine.server.workflows.tests.helpers import WorkflowTestBase
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, sbuild
 from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BackendType,
     InputArtifactSingle,
-    SbuildInput,
 )
 from debusine.test.test_utils import create_system_tarball_data
 
@@ -148,7 +147,7 @@ class SbuildWorkflowTests(
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=source_artifact.id),
+                input=sbuild.Input(source_artifact=source_artifact.id),
                 target_distribution="debian:bookworm",
                 architectures=["all"],
             ),
@@ -169,7 +168,7 @@ class SbuildWorkflowTests(
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=source_artifact.id),
+                input=sbuild.Input(source_artifact=source_artifact.id),
                 target_distribution="debian:bookworm",
                 architectures=["all"],
             ),
@@ -193,7 +192,7 @@ class SbuildWorkflowTests(
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=source_artifact.id),
+                input=sbuild.Input(source_artifact=source_artifact.id),
                 target_distribution="debian:bookworm",
                 architectures=["all"],
             ),
@@ -932,7 +931,7 @@ class SbuildWorkflowTests(
         wf = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                input=SbuildInput(
+                input=sbuild.Input(
                     source_artifact=upload_artifacts.upload.id,
                 ),
                 target_distribution="debian:bookworm",
@@ -960,7 +959,7 @@ class SbuildWorkflowTests(
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                input=SbuildInput(
+                input=sbuild.Input(
                     source_artifact=source_artifact.id,
                 ),
                 target_distribution="debian:experimental",

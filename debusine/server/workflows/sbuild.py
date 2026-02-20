@@ -39,8 +39,6 @@ from debusine.tasks.models import (
     BackendType,
     InputArtifact,
     InputArtifactSingle,
-    SbuildBuildComponent,
-    SbuildBuildDepResolver,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -251,12 +249,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             try_variant="sbuild",
         )
 
-        build_dep_resolver: SbuildBuildDepResolver | None = None
+        build_dep_resolver: sbuild.BuildDepResolver | None = None
         aspcud_criteria: str | None = None
         if (vendor, codename) == ("debian", "experimental"):
             # https://salsa.debian.org/dsa-team/mirror/dsa-puppet/-/blob/production/modules/buildd/templates/sbuild.conf.erb
             # TODO: Implement this entirely in task-configuration
-            build_dep_resolver = SbuildBuildDepResolver.ASPCUD
+            build_dep_resolver = sbuild.BuildDepResolver.ASPCUD
             aspcud_criteria = (
                 "-count(down),-count(changed,APT-Release:=/experimental/),"
                 "-removed,-changed,-new"
@@ -269,9 +267,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             backend=self.data.backend,
             build_components=[
                 (
-                    SbuildBuildComponent.ALL
+                    sbuild.BuildComponent.ALL
                     if architecture == "all"
-                    else SbuildBuildComponent.ANY
+                    else sbuild.BuildComponent.ANY
                 )
             ],
             build_profiles=self.data.build_profiles,

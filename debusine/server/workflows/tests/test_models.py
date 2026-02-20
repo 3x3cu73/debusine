@@ -26,7 +26,8 @@ from debusine.server.workflows.models import (
     ReverseDependenciesAutopkgtestWorkflowData,
     SbuildWorkflowData,
 )
-from debusine.tasks.models import LookupMultiple, LookupSingle, SbuildInput
+from debusine.tasks import sbuild
+from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.test.django import TestCase
 
 
@@ -37,7 +38,7 @@ class SbuildWorkflowDataTests(TestCase):
         """A valid `retry_delays` field is accepted."""
         delays = ["30m", "1h", "2d", "1w"]
         data = SbuildWorkflowData(
-            input=SbuildInput(source_artifact=42),
+            input=sbuild.Input(source_artifact=42),
             target_distribution="debian:bookworm",
             architectures=["all"],
             retry_delays=delays,
@@ -58,7 +59,7 @@ class SbuildWorkflowDataTests(TestCase):
             ValueError, r"String should match pattern.*input_value='2 weeks'"
         ):
             SbuildWorkflowData(
-                input=SbuildInput(source_artifact=42),
+                input=sbuild.Input(source_artifact=42),
                 target_distribution="debian:bookworm",
                 architectures=["all"],
                 retry_delays=["2 weeks"],

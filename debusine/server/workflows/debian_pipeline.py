@@ -35,6 +35,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     BackendType,
     ExtraDebusineRepository,
@@ -44,7 +45,6 @@ from debusine.tasks.models import (
     LintianFailOnSeverity,
     LookupMultiple,
     LookupSingle,
-    SbuildInput,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -416,7 +416,7 @@ class DebianPipelineWorkflow(
         wr = self.work_request_ensure_child_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=source_artifact),
+                input=sbuild.Input(source_artifact=source_artifact),
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,

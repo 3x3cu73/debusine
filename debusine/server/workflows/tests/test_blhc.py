@@ -64,7 +64,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
 
@@ -129,7 +128,7 @@ class BlhcWorkflowTests(
                 sbuild_wr = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
-                        input=SbuildInput(source_artifact=source_artifact.id),
+                        input=sbuild.Input(source_artifact=source_artifact.id),
                         target_distribution="debian:trixie",
                         architectures=list(architectures),
                     ),
@@ -144,7 +143,7 @@ class BlhcWorkflowTests(
                     child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
                         task_data=sbuild.Data(
-                            input=SbuildInput(
+                            input=sbuild.Input(
                                 source_artifact=source_artifact.id
                             ),
                             build_architecture=arch,

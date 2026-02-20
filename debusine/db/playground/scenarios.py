@@ -53,13 +53,12 @@ from debusine.db.models import (
 from debusine.db.models.auth import Identity
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowData
-from debusine.tasks import DebDiff
+from debusine.tasks import DebDiff, sbuild
 from debusine.tasks.models import (
     BackendType,
     OutputData,
     RegressionAnalysis,
     RegressionAnalysisStatus,
-    SbuildInput,
     WorkerType,
 )
 
@@ -704,31 +703,31 @@ class UIRegressionTesting(DebianWorkspace):
         workflow_sbuild = self.workflow_debian_pipeline.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        for sbuild in workflow_sbuild.children.filter(
+        for sbuild_wr in workflow_sbuild.children.filter(
             task_type=TaskTypes.WORKER, task_name="sbuild"
         ):
-            assert sbuild.workflow_data.step is not None
-            arch = sbuild.workflow_data.step.removeprefix("build-")
+            assert sbuild_wr.workflow_data.step is not None
+            arch = sbuild_wr.workflow_data.step.removeprefix("build-")
             upload = self.playground.create_upload_artifacts(
                 src_name=self.new_source.data["name"],
                 version=self.new_source.data["version"],
                 binary=True,
                 source=False,
                 binaries=[(self.new_source.data["name"], arch)],
-                workspace=sbuild.workspace,
-                work_request=sbuild,
+                workspace=sbuild_wr.workspace,
+                work_request=sbuild_wr,
             )
             build_log = self.playground.create_build_log_artifact(
                 source=self.new_source.data["name"],
                 version=self.new_source.data["version"],
                 build_arch=arch,
-                workspace=sbuild.workspace,
-                work_request=sbuild,
+                workspace=sbuild_wr.workspace,
+                work_request=sbuild_wr,
             )
             self.playground.create_artifact_relation(
                 artifact=build_log, target=upload.upload
             )
-            self.set_work_request_result(sbuild, WorkRequest.Results.SUCCESS)
+            self.set_work_request_result(sbuild_wr, WorkRequest.Results.SUCCESS)
 
     def simulate_autopkgtest(self) -> None:
         """Simulate results of autopkgtest workflow."""
@@ -1552,7 +1551,7 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         workflow = self.playground.create_workflow(
             template,
             task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=source.pk),
+                input=sbuild.Input(source_artifact=source.pk),
                 backend=BackendType.UNSHARE,
                 target_distribution="debian:bookworm",
                 architectures=["all", "amd64", "s390x"],

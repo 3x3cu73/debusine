@@ -372,7 +372,7 @@ class ActionRetryWithDelaysTests(TestCase):
 
 
 class EnumTests(TestCase):
-    """Tests for SystemImageBuild task data."""
+    """Generic tests for enums."""
 
     def test_enums_str(self) -> None:
         """Test enum stringification."""
@@ -384,7 +384,6 @@ class EnumTests(TestCase):
             task_models.DiskImageFormat,
             task_models.LintianFailOnSeverity,
             task_models.MmDebstrapVariant,
-            task_models.SbuildBuildComponent,
             task_models.SystemBootstrapRepositoryCheckSignatureWith,
             task_models.SystemBootstrapRepositoryType,
         ):
@@ -852,25 +851,6 @@ class ExtraExternalRepositoryTests(TestCase):
                 """
             ),
         )
-
-
-class SbuildDynamicDataTests(TestCase):
-    """Tests for SbuildDynamicData."""
-
-    def test_binnmu_maintainer_not_strict(self) -> None:
-        """binnmu_maintainer does not have to be a deliverable email address."""
-        task_models.SbuildDynamicData(
-            input_source_artifact_id=1,
-            binnmu_maintainer="Debusine <noreply@debusine-dev>",
-        )
-
-    def test_get_source_package_name(self) -> None:
-        d = task_models.SbuildDynamicData(
-            input_source_artifact_id=1,
-            binnmu_maintainer="Debusine <noreply@debusine-dev>",
-            subject="foo",
-        )
-        self.assertEqual(d.get_source_package_name(), "foo")
 
 
 class ImageCacheUsageLogEntryTests(TestCase):

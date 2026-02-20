@@ -49,7 +49,6 @@ from debusine.tasks.models import (
     InputArtifactMultiple,
     InputArtifactSingle,
     LookupMultiple,
-    SbuildInput,
 )
 
 
@@ -339,7 +338,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             sbuild_wr = parent.create_child_worker(
                 task_name="sbuild",
                 task_data=sbuild.Data(
-                    input=SbuildInput(source_artifact=source.id),
+                    input=sbuild.Input(source_artifact=source.id),
                     build_architecture=architecture,
                     environment="debian/match:codename=bookworm",
                 ),

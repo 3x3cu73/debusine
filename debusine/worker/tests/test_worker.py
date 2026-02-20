@@ -61,7 +61,6 @@ from debusine.tasks.models import (
     BackendType,
     OutputData,
     OutputDataError,
-    SbuildInput,
     WorkerType,
 )
 from debusine.tasks.tests.helper_mixin import (
@@ -737,7 +736,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         assert self.worker is not None
         self.worker._task_running = sbuild.Sbuild(
             sbuild.Data(
-                input=SbuildInput(source_artifact=1),
+                input=sbuild.Input(source_artifact=1),
                 build_architecture="amd64",
                 backend=BackendType.UNSHARE,
                 environment="debian/match:codename=sid",

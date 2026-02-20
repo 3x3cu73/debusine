@@ -68,8 +68,6 @@ from debusine.tasks.models import (
     LookupSingle,
     OutputData,
     OutputDataError,
-    SbuildBuildComponent,
-    SbuildInput,
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo
@@ -100,13 +98,13 @@ class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
     SAMPLE_TASK_DATA = sbuild.Data(
-        input=SbuildInput(source_artifact=10),
+        input=sbuild.Input(source_artifact=10),
         environment="debian/match:codename=sid",
         build_architecture="amd64",
         build_components=[
-            SbuildBuildComponent("any"),
-            SbuildBuildComponent.ANY,
-            SbuildBuildComponent.ALL,
+            sbuild.BuildComponent("any"),
+            sbuild.BuildComponent.ANY,
+            sbuild.BuildComponent.ALL,
         ],
     )
 
@@ -683,9 +681,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
-        expected_message = (
-            "Failed to configure: 3 validation errors for SbuildData"
-        )
+        expected_message = "Failed to configure: 3 validation errors for Data"
         self.assertIn(
             f"ERROR:debusine.server.scheduler:"
             f"Error assigning work request "

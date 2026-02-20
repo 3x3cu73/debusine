@@ -36,14 +36,9 @@ from debusine.artifacts.models import (
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
-from debusine.tasks import Sbuild, TaskConfigError
+from debusine.tasks import TaskConfigError, sbuild
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.models import (
-    BackendType,
-    SbuildBuildComponent,
-    SbuildDynamicData,
-    WorkerType,
-)
+from debusine.tasks.models import BackendType, WorkerType
 from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -57,7 +52,38 @@ from debusine.test.test_utils import (
 )
 
 
-class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
+class EnumTests(TestCase):
+    """Generic tests for enums."""
+
+    def test_enums_str(self) -> None:
+        """Test enum stringification."""
+        for enum_cls in sbuild.BuildComponent, sbuild.BuildDepResolver:
+            with self.subTest(enum_cls=repr(enum_cls)):
+                for el in enum_cls:
+                    with self.subTest(el=el.value):
+                        self.assertEqual(str(el), el.value)
+
+
+class DynamicDataTests(TestCase):
+    """Tests for :py:class:`sbuild.DynamicData`."""
+
+    def test_binnmu_maintainer_not_strict(self) -> None:
+        """binnmu_maintainer does not have to be a deliverable email address."""
+        sbuild.DynamicData(
+            input_source_artifact_id=1,
+            binnmu_maintainer="Debusine <noreply@debusine-dev>",
+        )
+
+    def test_get_source_package_name(self) -> None:
+        d = sbuild.DynamicData(
+            input_source_artifact_id=1,
+            binnmu_maintainer="Debusine <noreply@debusine-dev>",
+            subject="foo",
+        )
+        self.assertEqual(d.get_source_package_name(), "foo")
+
+
+class SbuildTests(ExternalTaskHelperMixin[sbuild.Sbuild], TestCase):
     """Test the Sbuild class."""
 
     SAMPLE_TASK_DATA = {
@@ -152,7 +178,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.assertEqual(
             self.task.compute_dynamic_data(self.task_db),
-            SbuildDynamicData(
+            sbuild.DynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
                 input_extra_binary_artifacts_ids=[],
@@ -167,8 +193,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [
             ({"build_architecture": "arm64"}, "arm64"),
-            ({"build_components": [SbuildBuildComponent.ALL]}, "all"),
-            ({"build_components": [SbuildBuildComponent.SOURCE]}, "source"),
+            ({"build_components": [sbuild.BuildComponent.ALL]}, "all"),
+            ({"build_components": [sbuild.BuildComponent.SOURCE]}, "source"),
         ]
 
         for override, expected in cases:
@@ -268,7 +294,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         self.configure_task(override={"environment": 42})
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             environment_id=42, input_source_artifact_id=source_artifact.id
         )
         debusine_mock = self.mock_debusine()
@@ -309,7 +335,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=source_artifact.id
         )
         debusine_mock = self.mock_debusine()
@@ -356,7 +382,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=source_artifact.id
         )
         debusine_mock = self.mock_debusine()
@@ -395,7 +421,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=source_artifact.id,
             input_extra_binary_artifacts_ids=[
                 binary_artifact.id,
@@ -466,7 +492,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 },
             }
         )
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=source_artifact.id,
             input_extra_binary_artifacts_ids=[source_artifact.id],
         )
@@ -495,7 +521,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_environment_codename_executor(self) -> None:
         """Test _environment_codename gets the executor distribution."""
         self.configure_task(override={"environment": 42})
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             environment_id=42,
             input_source_artifact_id=1,
             input_extra_binary_artifacts_ids=[],
@@ -1041,7 +1067,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 Files in working directory:
                 hello.dsc
                 log.build
-                {Sbuild.CMD_LOG_SEPARATOR}
+                {sbuild.Sbuild.CMD_LOG_SEPARATOR}
                 """
         )
 
@@ -2596,21 +2622,21 @@ broken-packages: 4
         self.task.dynamic_data = None
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=1,
             environment_id=2,
             input_extra_binary_artifacts_ids=[],
         )
         self.assertEqual(self.task.get_input_artifacts_ids(), [2, 1])
 
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=1,
             environment_id=None,
             input_extra_binary_artifacts_ids=[],
         )
         self.assertEqual(self.task.get_input_artifacts_ids(), [1])
 
-        self.task.dynamic_data = SbuildDynamicData(
+        self.task.dynamic_data = sbuild.DynamicData(
             input_source_artifact_id=1,
             environment_id=2,
             input_extra_binary_artifacts_ids=[3, 4],

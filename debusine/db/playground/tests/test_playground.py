@@ -61,12 +61,8 @@ from debusine.server.worker_pools.models import (
     WorkerPoolLimits,
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
-from debusine.tasks.models import (
-    ActionTypes,
-    BackendType,
-    SbuildBuildComponent,
-    SbuildDynamicData,
-)
+from debusine.tasks import sbuild
+from debusine.tasks.models import ActionTypes, BackendType
 from debusine.test import TestCase
 from debusine.test.playground import Playground
 
@@ -815,7 +811,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ANY],
+                'build_components': [sbuild.BuildComponent.ANY],
                 'environment': environment_item.artifact.pk,
                 'build_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
@@ -870,7 +866,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         )
         task_data = {
             'backend': BackendType.UNSHARE,
-            'build_components': [SbuildBuildComponent.ANY],
+            'build_components': [sbuild.BuildComponent.ANY],
             'environment': environment.pk,
             'build_architecture': 'amd64',
             'input': {'source_artifact': source.pk},
@@ -881,8 +877,8 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             task_data | {"task_configuration": task_config_collection.id},
         )
         self.assertEqual(
-            SbuildDynamicData.model_validate(wr.dynamic_task_data),
-            SbuildDynamicData(
+            sbuild.DynamicData.model_validate(wr.dynamic_task_data),
+            sbuild.DynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
                 binnmu_maintainer=(
@@ -1036,15 +1032,15 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ANY],
+                'build_components': [sbuild.BuildComponent.ANY],
                 'environment': environment.pk,
                 'build_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
             },
         )
         self.assertEqual(
-            SbuildDynamicData.model_validate(wr.dynamic_task_data),
-            SbuildDynamicData(
+            sbuild.DynamicData.model_validate(wr.dynamic_task_data),
+            sbuild.DynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
                 binnmu_maintainer=(

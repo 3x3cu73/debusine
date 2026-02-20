@@ -119,7 +119,6 @@ from debusine.tasks.models import (
     NoopData,
     OutputData,
     OutputDataError,
-    SbuildInput,
 )
 from debusine.test.django import (
     AllowAll,
@@ -5283,7 +5282,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             mark_running=True,
             task_name="sbuild",
             task_data=sbuild.Data(
-                input=SbuildInput(source_artifact=source_artifact.id),
+                input=sbuild.Input(source_artifact=source_artifact.id),
                 build_architecture="amd64",
                 environment=environment.artifact_id,
             ),

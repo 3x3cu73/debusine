@@ -38,12 +38,12 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     InputArtifactMultiple,
     InputArtifactSingle,
     LookupMultiple,
-    SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
 
@@ -151,10 +151,10 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request_ensure_child_workflow(
+                sbuild_wr = self.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
-                        input=SbuildInput(source_artifact=source_artifact.id),
+                        input=sbuild.Input(source_artifact=source_artifact.id),
                         target_distribution="debian:sid",
                         architectures=list(architectures) or ["all"],
                     ),
@@ -162,7 +162,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                self.orchestrate_child(sbuild)
+                self.orchestrate_child(sbuild_wr)
 
                 package_publish = self.work_request_ensure_child_workflow(
                     task_name="package_publish",

@@ -52,12 +52,7 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks import TaskConfigError, sbuild
-from debusine.tasks.models import (
-    Confirmation,
-    OutputData,
-    SbuildBuildComponent,
-    SbuildInput,
-)
+from debusine.tasks.models import Confirmation, OutputData
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -311,12 +306,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
             worker=self.worker_01,
             task_name='sbuild',
             task_data=sbuild.Data(
-                input=SbuildInput(source_artifact=artifact.id),
+                input=sbuild.Input(source_artifact=artifact.id),
                 environment="debian/match:codename=sid",
                 build_architecture="amd64",
                 build_components=[
-                    SbuildBuildComponent.ANY,
-                    SbuildBuildComponent.ALL,
+                    sbuild.BuildComponent.ANY,
+                    sbuild.BuildComponent.ALL,
                 ],
             ),
             mark_pending=True,

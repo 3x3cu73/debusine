@@ -62,7 +62,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
 
@@ -184,7 +183,7 @@ class PiupartsWorkflowTests(
                 sbuild_wr = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
-                        input=SbuildInput(source_artifact=source_artifact.id),
+                        input=sbuild.Input(source_artifact=source_artifact.id),
                         target_distribution="debian:sid",
                         architectures=list(architectures),
                     ),
@@ -199,7 +198,7 @@ class PiupartsWorkflowTests(
                     child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
                         task_data=sbuild.Data(
-                            input=SbuildInput(
+                            input=sbuild.Input(
                                 source_artifact=source_artifact.id
                             ),
                             build_architecture=architecture,
@@ -1533,7 +1532,7 @@ class PiupartsWorkflowTests(
                     sbuild_wr = self.work_request.create_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
-                            input=SbuildInput(
+                            input=sbuild.Input(
                                 source_artifact=source_artifact.id
                             ),
                             target_distribution="debian:sid",
@@ -1543,7 +1542,7 @@ class PiupartsWorkflowTests(
                     sbuild_wr = sbuild_wr.create_child_worker(
                         task_name="sbuild",
                         task_data=sbuild.Data(
-                            input=SbuildInput(
+                            input=sbuild.Input(
                                 source_artifact=source_artifact.id
                             ),
                             build_architecture="amd64",

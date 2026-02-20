@@ -32,11 +32,7 @@ from debusine.server.views.workers import (
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks import sbuild
-from debusine.tasks.models import (
-    OutputData,
-    SbuildInput,
-    WorkerType,
-)
+from debusine.tasks.models import OutputData, WorkerType
 from debusine.test.django import TestCase, TransactionTestCase
 
 
@@ -214,7 +210,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         assert environment_item.artifact is not None
         source_artifact = self.playground.create_source_artifact()
         task_data = sbuild.Data(
-            input=SbuildInput(source_artifact=source_artifact.id),
+            input=sbuild.Input(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
         )
@@ -566,7 +562,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         assert environment_item.artifact is not None
         source_artifact = cls.playground.create_source_artifact()
         task_data = sbuild.Data(
-            input=SbuildInput(source_artifact=source_artifact.id),
+            input=sbuild.Input(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
         )
@@ -682,7 +678,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         assert environment_item.artifact is not None
         source_artifact = self.playground.create_source_artifact()
         task_data = sbuild.Data(
-            input=SbuildInput(source_artifact=source_artifact.id),
+            input=sbuild.Input(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
         )

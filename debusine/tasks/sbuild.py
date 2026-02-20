@@ -14,10 +14,13 @@ This task implements the PackageBuild generic task for its task_data:
 https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic-tasks.html#task-packagebuild
 """
 
+import datetime as dt
 import email.utils
 import os
+from enum import StrEnum
+from functools import partial
 from pathlib import Path
-from typing import Any, TypeAlias, cast, override
+from typing import Any, Self, cast, override
 
 import pydantic
 import yaml
@@ -53,21 +56,117 @@ from debusine.tasks.inputs import (
 )
 from debusine.tasks.models import (
     BackendType,
-    SbuildBuildComponent,
-    SbuildData,
-    SbuildDynamicData,
+    BaseDynamicTaskDataWithExecutor,
+    BaseDynamicTaskDataWithExtraRepositories,
+    BaseTaskDataModel,
+    BaseTaskDataWithExecutor,
+    BaseTaskDataWithExtraRepositories,
+    LookupMultiple,
+    LookupSingle,
 )
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
 
-Data: TypeAlias = SbuildData
+
+class BuildComponent(StrEnum):
+    """Possible values for build_components."""
+
+    ANY = "any"
+    ALL = "all"
+    SOURCE = "source"
+
+
+class BuildDepResolver(StrEnum):
+    """Possible values for build_dep_resolver."""
+
+    APT = "apt"
+    APTITUDE = "aptitude"
+    ASPCUD = "aspcud"
+    XAPT = "xapt"
+
+
+class Input(BaseTaskDataModel):
+    """Input for a sbuild task."""
+
+    source_artifact: LookupSingle
+    extra_binary_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=partial(LookupMultiple, ())
+    )
+
+
+class BinNMU(BaseTaskDataModel):
+    """binmu for a sbuild task."""
+
+    # --make-binNMU
+    changelog: str
+    # --append-to-version
+    suffix: str
+    # --binNMU-timestamp, default to now
+    timestamp: dt.datetime | None = None
+    # --maintainer, defaults to uploader
+    maintainer: pydantic.NameEmail | None = None
+
+
+class Data(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
+    """In memory task data for the Sbuild task."""
+
+    input: Input
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    build_architecture: str
+    build_components: list[BuildComponent] = pydantic.Field(
+        default_factory=lambda: [BuildComponent.ANY]
+    )
+    binnmu: BinNMU | None = None
+    build_profiles: list[str] | None = None
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+    build_dep_resolver: BuildDepResolver | None = None
+    aspcud_criteria: str | None = None
+    resolve_alternatives: bool = False
+
+    @pydantic.model_validator(mode="after")
+    def check_binnmu_against_components(self) -> Self:
+        """Binnmus are incompatible with architecture-independent builds."""
+        if self.binnmu is not None:
+            if BuildComponent.ALL in self.build_components:
+                raise ValueError(
+                    "Cannot build architecture-independent packages in a binNMU"
+                )
+        return self
+
+
+class DynamicData(
+    BaseDynamicTaskDataWithExecutor, BaseDynamicTaskDataWithExtraRepositories
+):
+    """Dynamic data for the Sbuild task."""
+
+    input_source_artifact_id: int
+    input_extra_binary_artifacts_ids: list[int] = pydantic.Field(
+        default_factory=list
+    )
+    binnmu_maintainer: str | None = None
+
+    @override
+    def get_source_package_name(self) -> str | None:
+        return self.subject
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        result: list[int] = []
+        if val := self.environment_id:
+            result.append(val)
+        result.append(self.input_source_artifact_id)
+        result.extend(self.input_extra_binary_artifacts_ids)
+        return result
 
 
 class Sbuild(
     SbuildValidatorMixin,
-    ExtraRepositoryMixin[SbuildData, SbuildDynamicData],
-    RunCommandTask[SbuildData, SbuildDynamicData],
-    BaseTaskWithExecutor[SbuildData, SbuildDynamicData],
+    ExtraRepositoryMixin[Data, DynamicData],
+    RunCommandTask[Data, DynamicData],
+    BaseTaskWithExecutor[Data, DynamicData],
 ):
     """Task implementing a Debian package build with sbuild."""
 
@@ -101,7 +200,7 @@ class Sbuild(
         self._extra_packages: list[Path] = []
 
     @override
-    def build_dynamic_data(self) -> SbuildDynamicData:
+    def build_dynamic_data(self) -> DynamicData:
         r"""
         Resolve artifact lookups for this task.
 
@@ -136,7 +235,7 @@ class Sbuild(
         source_package_name = input_source_artifact.data.name
         source_version = input_source_artifact.data.version
 
-        return SbuildDynamicData(
+        return DynamicData(
             environment_id=environment.id,
             extra_repositories=self.extra_repositories,
             input_source_artifact_id=input_source_artifact.id,
@@ -156,9 +255,9 @@ class Sbuild(
         # Currently defining host_architecture for Sbuild is not
         # supported. It uses "build_architecture" (or "all" or "source")
         match self.data.build_components:
-            case [SbuildBuildComponent.ALL]:
+            case [BuildComponent.ALL]:
                 return "all"
-            case [SbuildBuildComponent.SOURCE]:
+            case [BuildComponent.SOURCE]:
                 return "source"
             case _:
                 return self.data.build_architecture
