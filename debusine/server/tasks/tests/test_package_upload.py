@@ -195,7 +195,7 @@ class PackageUploadTests(TestCase):
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns FAILURE if fetch_upload returned no paths."""
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
@@ -221,7 +221,7 @@ class PackageUploadTests(TestCase):
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
@@ -254,7 +254,7 @@ class PackageUploadTests(TestCase):
             override={"target": f"ftp://{username}@{host}:{port}"}
         )
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
@@ -293,7 +293,7 @@ class PackageUploadTests(TestCase):
             }
         )
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
@@ -372,7 +372,7 @@ class PackageUploadTests(TestCase):
             override={"target": f"sftp://user@{host}:{port}{queue_directory}"}
         )
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
@@ -418,7 +418,7 @@ class PackageUploadTests(TestCase):
             }
         )
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
@@ -493,11 +493,11 @@ class PackageUploadTests(TestCase):
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
         self.playground.create_group_role(
-            self.task.workspace,
+            self.task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.task.work_request.created_by],
         )
-        assert self.task.workspace is not None
+        assert self.task.work_request.workspace is not None
         debian_upload_artifact = self.create_source_upload()
         self.task.dynamic_data = PackageUploadDynamicData(
             input_upload_id=debian_upload_artifact.id
@@ -526,7 +526,11 @@ class PackageUploadTests(TestCase):
         package_upload_log = debug_logs_artifact.fileinartifact_set.get()
         self.assertEqual(package_upload_log.path, "package-upload.log")
         fileobj = package_upload_log.file
-        file_backend = self.task.workspace.scope.download_file_backend(fileobj)
+        file_backend = (
+            self.task.work_request.workspace.scope.download_file_backend(
+                fileobj
+            )
+        )
         with file_backend.get_stream(fileobj) as file:
             self.assertEqual(
                 file.read().decode(),

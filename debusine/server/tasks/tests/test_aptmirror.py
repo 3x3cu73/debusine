@@ -1408,7 +1408,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -1439,7 +1439,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             source_item.artifact,
             ArtifactCategory.SOURCE_PACKAGE,
-            task.workspace,
+            task.work_request.workspace,
             {
                 "name": "hello",
                 "version": "1.0",
@@ -1473,7 +1473,7 @@ class APTMirrorTests(TestCase):
         archive.manager.add_collection(trixie, user=user)
         task = self.create_apt_mirror_task("trixie")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -1593,7 +1593,7 @@ class APTMirrorTests(TestCase):
         )
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -1624,7 +1624,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             source_item.artifact,
             ArtifactCategory.SOURCE_PACKAGE,
-            task.workspace,
+            task.work_request.workspace,
             {
                 "name": "hello",
                 "version": "1.0",
@@ -1649,7 +1649,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -1700,7 +1700,7 @@ class APTMirrorTests(TestCase):
         collection.save()
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2158,7 +2158,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2201,7 +2201,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            task.workspace,
+            task.work_request.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2229,7 +2229,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2271,7 +2271,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            task.workspace,
+            task.work_request.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2299,7 +2299,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2364,7 +2364,7 @@ class APTMirrorTests(TestCase):
         collection.save()
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2430,7 +2430,7 @@ class APTMirrorTests(TestCase):
         archive.manager.add_collection(trixie, user=user)
         task = self.create_apt_mirror_task("trixie")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2578,7 +2578,7 @@ class APTMirrorTests(TestCase):
         )
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2621,7 +2621,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            task.workspace,
+            task.work_request.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2650,7 +2650,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -2705,7 +2705,7 @@ class APTMirrorTests(TestCase):
         collection.save()
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -3006,7 +3006,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -3033,7 +3033,7 @@ class APTMirrorTests(TestCase):
         self.assert_artifact_matches(
             sources_item.artifact,
             ArtifactCategory.REPOSITORY_INDEX,
-            task.workspace,
+            task.work_request.workspace,
             {"path": "main/source/Sources.xz"},
             {"Sources.xz": sources_path.read_bytes()},
         )
@@ -3048,7 +3048,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )
@@ -3183,7 +3183,7 @@ class APTMirrorTests(TestCase):
         collection = self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            task.work_request.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[task.work_request.created_by],
         )

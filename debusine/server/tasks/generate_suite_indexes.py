@@ -374,7 +374,7 @@ class GenerateSuiteIndexes(
                 path=path_in_suite.as_posix(),
                 content_type=content_type,
             ),
-            self.workspace,
+            self.work_request.workspace,
             created_by_work_request=self.work_request,
         )
         self.suite.manager.add_artifact(

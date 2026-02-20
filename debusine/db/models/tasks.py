@@ -144,6 +144,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     def __init__(self, work_request: WorkRequest) -> None:
         """Initialize the task."""
         self.work_request = work_request
+
         #: A :py:class:`logging.Logger` instance that can be used in child
         #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
@@ -158,13 +159,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # stopped if it is already running
         self._aborted = False
 
-        self.work_request_id: int | None = None
-
-        # Workspace is used when downloading and uploading artifacts.
-        # When the worker instantiates the task it should set
-        # self.workspace_name (see issue #186).
-        self.workspace_name: str | None = None
-
         # fetch_input() add the downloaded artifacts. Used by
         # `DBTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
@@ -173,24 +167,11 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
-        # If we're being run from form validation, the work request might
-        # not have an ID.  This is a bit strange, so we only allow it for
-        # worker tasks where it's known to be needed.
-        if work_request is not None and (
-            self.TASK_TYPE != TaskTypes.WORKER or work_request.id is not None
-        ):
-            self.set_work_request(work_request)
-
         self._debug_log_files_directory: (
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
         self.post_init()
-
-    def set_work_request(self, work_request: WorkRequest) -> None:
-        """Set this task's work_request_id and workspace_name."""
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
 
     def set_worker(self, worker: Worker) -> None:
         """Set the worker for this task."""
@@ -795,7 +776,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.task = self.task_class(
             task_data=self.work_request.used_task_data,
             dynamic_task_data=self.work_request.dynamic_task_data,
-            work_request=self.work_request,
         )
 
     @override

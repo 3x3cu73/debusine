@@ -25,7 +25,6 @@ import time as tm
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
@@ -217,19 +216,6 @@ class BaseTaskTests(TestCase):
     def test_logger_is_configured(self) -> None:
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
-
-    def test_set_work_request(self) -> None:
-        # The test runs without the django test runner: avoid importing
-        # the real WorkRequest model
-        work_request = SimpleNamespace(
-            id=123,
-            workspace=SimpleNamespace(name="workspace-name"),
-        )
-
-        self.task.set_work_request(work_request)  # type: ignore[arg-type]
-
-        self.assertEqual(self.task.work_request_id, 123)
-        self.assertEqual(self.task.workspace_name, "workspace-name")
 
     @preserve_task_registry()
     def test_prefix_with_task_name(self) -> None:

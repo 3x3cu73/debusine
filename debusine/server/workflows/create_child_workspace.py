@@ -37,7 +37,7 @@ class CreateChildWorkspaceWorkflow(
     def populate(self) -> None:
         """Create the server task that creates the new workspace."""
         task_data = CreateChildWorkspaceData(
-            prefix=self.data.prefix or self.workspace.name,
+            prefix=self.data.prefix or self.work_request.workspace.name,
             suffix=self.data.suffix,
             public=self.data.public,
             owner_group=self.data.owner_group,

@@ -562,7 +562,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """Look up a singleton collection related to this workflow."""
         return self.work_request.lookup_single(
             f"_@{category}",
-            workspace=workspace or self.workspace,
+            workspace=workspace or self.work_request.workspace,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 

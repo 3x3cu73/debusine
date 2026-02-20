@@ -56,7 +56,7 @@ class UpdateSuitesWorkflow(
         """Thorough validation of input data."""
         # Only a workspace owner may run this workflow, since that implies
         # the SIGNER role on newly-created signing keys.
-        if not self.workspace.has_role(
+        if not self.work_request.workspace.has_role(
             self.work_request.created_by, Workspace.Roles.OWNER
         ):
             raise WorkflowValidationError(
@@ -69,7 +69,7 @@ class UpdateSuitesWorkflow(
 
         This deliberately doesn't follow the workspace's inheritance chain.
         """
-        return self.workspace.collections.get(
+        return self.work_request.workspace.collections.get(
             category=CollectionCategory.ARCHIVE, name="_"
         )
 
@@ -146,7 +146,7 @@ class UpdateSuitesWorkflow(
             suites = suites.filter(name__in=self.data.only_suites)
 
         return suites.filter(
-            workspace=self.workspace,
+            workspace=self.work_request.workspace,
             id__in=Collection.objects.exported_suites(),
         ).order_by("name")
 
@@ -155,10 +155,12 @@ class UpdateSuitesWorkflow(
             task_name="generatekey",
             task_data=GenerateKeyData(
                 purpose=KeyPurpose.OPENPGP_REPOSITORY,
-                description=f"Archive signing key for {self.workspace}",
+                description="Archive signing key for "
+                + str(self.work_request.workspace),
             ),
             workflow_data=WorkRequestWorkflowData(
-                display_name=f"Generate signing key for {self.workspace}",
+                display_name="Generate signing key for "
+                + str(self.work_request.workspace),
                 step="generate-signing-key",
             ),
         )
@@ -203,7 +205,7 @@ class UpdateSuitesWorkflow(
         except Collection.DoesNotExist:
             logger.info(
                 "Workspace %s has no archive; not updating suites.",
-                self.workspace,
+                self.work_request.workspace,
             )
             return
 
@@ -221,7 +223,7 @@ class UpdateSuitesWorkflow(
             task_type=TaskTypes.SIGNING, task_name="generatekey"
         ).asset_set.get(category=AssetCategory.SIGNING_KEY)
         AssetUsage.objects.get_or_create(
-            asset=signing_key, workspace=self.workspace
+            asset=signing_key, workspace=self.work_request.workspace
         )
         signing_key_data = signing_key.data_model
         assert isinstance(signing_key_data, SigningKeyData)

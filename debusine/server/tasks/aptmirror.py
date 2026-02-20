@@ -171,11 +171,12 @@ class APTMirror(
             return Collection.objects.get(
                 name=self.data.collection,
                 category=CollectionCategory.SUITE,
-                workspace=self.workspace,
+                workspace=self.work_request.workspace,
             )
         except Collection.DoesNotExist:
             raise TaskConfigError(
-                f"Collection '{self.data.collection}' in '{self.workspace}' "
+                f"Collection '{self.data.collection}'"
+                f" in '{self.work_request.workspace}' "
                 f"with category '{CollectionCategory.SUITE}' not found"
             )
 
@@ -692,7 +693,7 @@ class APTMirror(
                 )
                 source_artifact = Artifact.objects.create_from_local_artifact(
                     source_package,
-                    self.workspace,
+                    self.work_request.workspace,
                     created_by_work_request=self.work_request,
                 )
 
@@ -874,7 +875,7 @@ class APTMirror(
                 )
                 binary_artifact = Artifact.objects.create_from_local_artifact(
                     binary_package,
-                    self.workspace,
+                    self.work_request.workspace,
                     created_by_work_request=self.work_request,
                 )
                 srcpkg_name = binary_package.data.srcpkg_name
@@ -1053,7 +1054,9 @@ class APTMirror(
             file=Path(paragraph["Filename"]), path=name
         )
         index_artifact = Artifact.objects.create_from_local_artifact(
-            index, self.workspace, created_by_work_request=self.work_request
+            index,
+            self.work_request.workspace,
+            created_by_work_request=self.work_request,
         )
         self.collection_manager.add_artifact(
             index_artifact,
