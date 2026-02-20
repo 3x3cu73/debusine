@@ -529,54 +529,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
 
-    @classmethod
-    def analyze_worker(cls) -> dict[str, Any]:
-        """
-        Return dynamic metadata about the current worker.
-
-        This method is called on the worker to collect information about the
-        worker. The information is stored as a set of key-value pairs in a
-        dictionary.
-
-        That information is then reused on the scheduler to be fed to
-        :py:meth:`can_run_on` and determine if a task is suitable to be
-        executed on the worker.
-
-        Derived objects can extend the behaviour by overriding
-        the method, calling ``metadata = super().analyze_worker()``,
-        and then adding supplementary data in the dictionary.
-
-        To avoid conflicts on the names of the keys used by different tasks
-        you should use key names obtained with
-        ``self.prefix_with_task_name(...)``.
-
-        :return: a dictionary describing the worker.
-        :rtype: dict.
-        """
-        version_key_name = cls.prefix_with_task_name("version")
-        return {
-            version_key_name: cls.TASK_VERSION,
-        }
-
-    @classmethod
-    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
-        """
-        Return dictionary with metadata for each task in DBTask._sub_tasks.
-
-        Subclasses of DBTask get registered in DBTask._sub_tasks. Return
-        a dictionary with the metadata of each of the subtasks.
-
-        This method is executed in the worker when submitting the dynamic
-        metadata.
-        """
-        metadata = {}
-
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                metadata.update(task_class.analyze_worker())
-
-        return metadata
-
     def compute_system_provided_tags(self) -> set[str]:
         """Compute the system set of task-provided tags."""
         # Prevent circular import

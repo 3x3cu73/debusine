@@ -11,7 +11,7 @@
 
 from abc import ABCMeta
 from collections.abc import Callable
-from typing import override
+from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
@@ -26,6 +26,24 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 
 class ServerTaskPermissionDenied(Exception):
     """Permission predicate checks failed on server tasks."""
+
+
+def analyze_celery_worker_tasks() -> dict[str, Any]:
+    """
+    Return dictionary with metadata for each server task in DBTask._sub_tasks.
+
+    Subclasses of DBTask get registered in DBTask._sub_tasks. Return
+    a dictionary with the metadata of each of the subtasks.
+
+    This method is executed in the worker when submitting the dynamic
+    metadata.
+    """
+    metadata = {}
+    registry = DBTask._sub_tasks.get(TaskTypes.SERVER, {})
+    for task_class in registry.values():
+        assert issubclass(task_class, BaseServerTask)
+        metadata.update(task_class.analyze_worker())
+    return metadata
 
 
 class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
@@ -61,3 +79,32 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         raise ServerTaskPermissionDenied(
             format_permission_check_error(predicate, context.user)
         )
+
+    @classmethod
+    def analyze_worker(cls) -> dict[str, Any]:
+        """
+        Return dynamic metadata about the current worker.
+
+        This method is called on the worker to collect information about the
+        worker. The information is stored as a set of key-value pairs in a
+        dictionary.
+
+        That information is then reused on the scheduler to be fed to
+        :py:meth:`can_run_on` and determine if a task is suitable to be
+        executed on the worker.
+
+        Derived objects can extend the behaviour by overriding
+        the method, calling ``metadata = super().analyze_worker()``,
+        and then adding supplementary data in the dictionary.
+
+        To avoid conflicts on the names of the keys used by different tasks
+        you should use key names obtained with
+        ``self.prefix_with_task_name(...)``.
+
+        :return: a dictionary describing the worker.
+        :rtype: dict.
+        """
+        version_key_name = cls.prefix_with_task_name("version")
+        return {
+            version_key_name: cls.TASK_VERSION,
+        }
