@@ -55,7 +55,7 @@ from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 from debusine.server.tasks.wait.models import ConfirmData, DelayData
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
-from debusine.tasks import Lintian, Sbuild
+from debusine.tasks import Lintian, sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     BackendType,
@@ -69,7 +69,6 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
     SbuildBuildComponent,
-    SbuildData,
     SbuildInput,
     WorkerType,
 )
@@ -100,7 +99,7 @@ class FakeTaskDatabase(FakeTaskDatabaseBase, TaskDatabase):
 class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
-    SAMPLE_TASK_DATA = SbuildData(
+    SAMPLE_TASK_DATA = sbuild.Data(
         input=SbuildInput(source_artifact=10),
         environment="debian/match:codename=sid",
         build_architecture="amd64",
@@ -167,7 +166,7 @@ class SchedulerTestCase(PlaygroundTestCase):
                 "system:worker_type": worker_type,
                 "system:native_architecture": "amd64",
                 "system:architectures": ["amd64"],
-                "sbuild:version": Sbuild.TASK_VERSION,
+                "sbuild:version": sbuild.Sbuild.TASK_VERSION,
                 "sbuild:available": True,
                 "signing:generatekey:version": 1,
                 "executor:unshare:available": True,

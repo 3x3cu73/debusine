@@ -105,12 +105,12 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
     BaseTaskData,
     SbuildBuildComponent,
-    SbuildData,
     SbuildInput,
     WorkerType,
 )
@@ -1806,7 +1806,7 @@ class Playground(ArtifactPlayground):
         workspace: Workspace | None = None,
     ) -> WorkRequest:
         """Create a sbuild work request."""
-        task_data = SbuildData(
+        task_data = sbuild.Data(
             input=SbuildInput(source_artifact=source.pk),
             build_architecture=build_architecture or architecture,
             environment=environment.pk,

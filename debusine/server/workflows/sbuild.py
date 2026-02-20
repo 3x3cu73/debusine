@@ -31,7 +31,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import get_environment
+from debusine.tasks import get_environment, sbuild
 from debusine.tasks.models import (
     ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
@@ -41,7 +41,6 @@ from debusine.tasks.models import (
     InputArtifactSingle,
     SbuildBuildComponent,
     SbuildBuildDepResolver,
-    SbuildData,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -263,7 +262,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                 "-removed,-changed,-new"
             )
 
-        task_data = SbuildData(
+        task_data = sbuild.Data(
             input=input_,
             build_architecture=build_architecture,
             environment=environment,

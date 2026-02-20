@@ -17,7 +17,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic
 import email.utils
 import os
 from pathlib import Path
-from typing import Any, cast, override
+from typing import Any, TypeAlias, cast, override
 
 import pydantic
 import yaml
@@ -59,6 +59,8 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.utils import read_dsc
+
+Data: TypeAlias = SbuildData
 
 
 class Sbuild(

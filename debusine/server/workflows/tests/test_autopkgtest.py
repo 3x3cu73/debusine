@@ -58,6 +58,7 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -70,7 +71,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -195,7 +195,7 @@ class AutopkgtestWorkflowTests(
 
             def populate(self_) -> None:
                 """Populate the pipeline."""
-                sbuild = self_.work_request.create_child_workflow(
+                sbuild_wr = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(
@@ -205,7 +205,7 @@ class AutopkgtestWorkflowTests(
                         architectures=["all", *architectures],
                     ),
                 )
-                sbuild_workflow = sbuild.get_task()
+                sbuild_workflow = sbuild_wr.get_task()
                 assert isinstance(sbuild_workflow, SbuildWorkflow)
                 source_artifact = (
                     workflow_utils.locate_debian_source_package_lookup(
@@ -214,11 +214,13 @@ class AutopkgtestWorkflowTests(
                         task_data.source_artifact,
                     )
                 )
-                self.playground.advance_work_request(sbuild, mark_running=True)
+                self.playground.advance_work_request(
+                    sbuild_wr, mark_running=True
+                )
                 for architecture in ("all", *architectures):
-                    child = sbuild.create_child_worker(
+                    child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(source_artifact=source_artifact),
                             build_architecture=architecture,
                             environment="debian/match:codename=sid",
@@ -230,7 +232,7 @@ class AutopkgtestWorkflowTests(
                         f"build-{architecture}",
                         data={"architecture": architecture},
                     )
-                sbuild.unblock_workflow_children()
+                sbuild_wr.unblock_workflow_children()
 
                 autopkgtest = self_.work_request.create_child_workflow(
                     task_name="autopkgtest",
@@ -1136,17 +1138,17 @@ class AutopkgtestWorkflowTests(
         )
 
         # Unblock the autopkgtest tasks.
-        for sbuild in reference.children.get(
+        for sbuild_wr in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
-        for sbuild in new.children.get(
+        for sbuild_wr in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
 
         DARS: TypeAlias = DebianAutopkgtestResultStatus

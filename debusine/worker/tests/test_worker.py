@@ -53,15 +53,14 @@ from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
     Noop,
-    Sbuild,
     TaskConfigError,
+    sbuild,
 )
 from debusine.tasks.executors import ExecutorStatistics, UnshareExecutor
 from debusine.tasks.models import (
     BackendType,
     OutputData,
     OutputDataError,
-    SbuildData,
     SbuildInput,
     WorkerType,
 )
@@ -736,8 +735,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         """`_poll_statistics` accumulates statistics."""
         self.setup_worker()
         assert self.worker is not None
-        self.worker._task_running = Sbuild(
-            SbuildData(
+        self.worker._task_running = sbuild.Sbuild(
+            sbuild.Data(
                 input=SbuildInput(source_artifact=1),
                 build_architecture="amd64",
                 backend=BackendType.UNSHARE,
@@ -1019,12 +1018,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         lock = threading.Lock()
         lock.acquire()
 
-        def wait(sbuild_self: Sbuild) -> None:
+        def wait(sbuild_self: sbuild.Sbuild) -> None:
             sbuild_self  # fake usage for vulture
             lock.acquire()
             lock.release()
 
-        patcher = mock.patch.object(Sbuild, "execute", autospec=True)
+        patcher = mock.patch.object(sbuild.Sbuild, "execute", autospec=True)
         mocked_execute = patcher.start()
         mocked_execute.side_effect = wait
         self.addCleanup(patcher.stop)
@@ -1078,13 +1077,15 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
     async def test_log_work_request_cannot_report_exits(self) -> None:
         """Worker can't report to the server, so logs this and exits."""
         # Mock Sbuild.execute()
-        patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
+        patcher_execute = mock.patch.object(
+            sbuild.Sbuild, 'execute', autospec=True
+        )
         mocked_execute = patcher_execute.start()
         mocked_execute.return_value = True
         self.addCleanup(patcher_execute.stop)
 
         patcher_configure_server_access = mock.patch.object(
-            Sbuild, "configure_server_access", autospec=True
+            sbuild.Sbuild, "configure_server_access", autospec=True
         )
         patcher_configure_server_access.start()
         self.addCleanup(patcher_configure_server_access.stop)
@@ -1201,7 +1202,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_task_configure_error_submit_error(self) -> None:
         """Sbuild.configure fails, Worker submits error."""
-        patcher = mock.patch.object(Sbuild, '_configure', autospec=True)
+        patcher = mock.patch.object(sbuild.Sbuild, '_configure', autospec=True)
         mocked_configure = patcher.start()
         mocked_configure.side_effect = TaskConfigError('Invalid schema')
         self.addCleanup(patcher.stop)
@@ -1436,7 +1437,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def test_task_execution_error_submit_error(self) -> None:
         """Sbuild.execute raises TaskConfigError, Worker submits error."""
-        patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
+        patcher_execute = mock.patch.object(
+            sbuild.Sbuild, 'execute', autospec=True
+        )
         mocked_execute = patcher_execute.start()
         mocked_execute.side_effect = TaskConfigError('Broken')
         self.addCleanup(patcher_execute.stop)

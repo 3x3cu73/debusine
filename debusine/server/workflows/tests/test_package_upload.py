@@ -43,12 +43,12 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     InputArtifactMultiple,
     InputArtifactSingle,
     LookupMultiple,
-    SbuildData,
     SbuildInput,
 )
 
@@ -336,9 +336,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         architectures = ("amd64", "i386")
         source = self.playground.create_minimal_source_package_artifact()
         for architecture in architectures:
-            sbuild = parent.create_child_worker(
+            sbuild_wr = parent.create_child_worker(
                 task_name="sbuild",
-                task_data=SbuildData(
+                task_data=sbuild.Data(
                     input=SbuildInput(source_artifact=source.id),
                     build_architecture=architecture,
                     environment="debian/match:codename=bookworm",
@@ -352,7 +352,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 f"build-{architecture}",
                 category=BareDataCategory.PROMISE,
                 data=DebusinePromise(
-                    promise_work_request_id=sbuild.id,
+                    promise_work_request_id=sbuild_wr.id,
                     promise_workflow_id=parent.id,
                     promise_category=ArtifactCategory.UPLOAD,
                 ),

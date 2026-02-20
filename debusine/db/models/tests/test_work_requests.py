@@ -100,7 +100,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.signing.tasks import SigningNoop
-from debusine.tasks import Noop, TaskConfigError
+from debusine.tasks import Noop, TaskConfigError, sbuild
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
@@ -119,7 +119,6 @@ from debusine.tasks.models import (
     NoopData,
     OutputData,
     OutputDataError,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import (
@@ -5283,7 +5282,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             assign_new_worker=True,
             mark_running=True,
             task_name="sbuild",
-            task_data=SbuildData(
+            task_data=sbuild.Data(
                 input=SbuildInput(source_artifact=source_artifact.id),
                 build_architecture="amd64",
                 environment=environment.artifact_id,

@@ -51,6 +51,7 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -61,7 +62,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -181,7 +181,7 @@ class PiupartsWorkflowTests(
                 source_data = source_artifact.create_data()
                 assert isinstance(source_data, DebianSourcePackage)
 
-                sbuild = self_.work_request_ensure_child_workflow(
+                sbuild_wr = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -192,11 +192,13 @@ class PiupartsWorkflowTests(
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                self.playground.advance_work_request(sbuild, mark_running=True)
+                self.playground.advance_work_request(
+                    sbuild_wr, mark_running=True
+                )
                 for architecture in architectures:
-                    child = sbuild.create_child_worker(
+                    child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
@@ -213,7 +215,7 @@ class PiupartsWorkflowTests(
                             "architecture": architecture,
                         },
                     )
-                sbuild.unblock_workflow_children()
+                sbuild_wr.unblock_workflow_children()
 
                 piuparts = self_.work_request_ensure_child_workflow(
                     task_name="piuparts",
@@ -1051,17 +1053,17 @@ class PiupartsWorkflowTests(
         )
 
         # Unblock the piuparts tasks.
-        for sbuild in reference.children.get(
+        for sbuild_wr in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
-        for sbuild in new.children.get(
+        for sbuild_wr in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
 
         reference_piuparts_workflow = reference.children.get(
@@ -1288,17 +1290,17 @@ class PiupartsWorkflowTests(
         )
 
         # Unblock the piuparts tasks.
-        for sbuild in reference.children.get(
+        for sbuild_wr in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
-        for sbuild in new.children.get(
+        for sbuild_wr in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
 
         reference_piuparts_workflow = reference.children.get(
@@ -1528,7 +1530,7 @@ class PiupartsWorkflowTests(
 
                 def populate(self) -> None:
                     """Populate the pipeline."""
-                    sbuild = self.work_request.create_child_workflow(
+                    sbuild_wr = self.work_request.create_child_workflow(
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
                             input=SbuildInput(
@@ -1538,9 +1540,9 @@ class PiupartsWorkflowTests(
                             architectures=["amd64"],
                         ),
                     )
-                    sbuild = sbuild.create_child_worker(
+                    sbuild_wr = sbuild_wr.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
@@ -1549,13 +1551,13 @@ class PiupartsWorkflowTests(
                         ),
                     )
                     self.provides_artifact(
-                        sbuild,
+                        sbuild_wr,
                         ArtifactCategory.BINARY_PACKAGE,
                         "build-arm64",
                         data={"source_package_name": "linux-base"},
                     )
                     self.provides_artifact(
-                        sbuild,
+                        sbuild_wr,
                         ArtifactCategory.BINARY_PACKAGE,
                         "build-amd64",
                         data={
@@ -1564,7 +1566,7 @@ class PiupartsWorkflowTests(
                         },
                     )
                     self.provides_artifact(
-                        sbuild,
+                        sbuild_wr,
                         ArtifactCategory.BINARY_PACKAGE,
                         "build-i386",
                         data={

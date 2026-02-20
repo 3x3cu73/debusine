@@ -42,6 +42,7 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DebDiffFlags,
@@ -51,7 +52,6 @@ from debusine.tasks.models import (
     LookupSingle,
     OutputData,
     OutputDataError,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -131,9 +131,9 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 for arch in sbuild_architectures:
-                    sbuild = self.work_request_ensure_child_worker(
+                    sbuild_wr = self.work_request_ensure_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
@@ -145,7 +145,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                         ),
                     )
                     self.provides_artifact(
-                        sbuild,
+                        sbuild_wr,
                         ArtifactCategory.BINARY_PACKAGE,
                         name=f"build-{arch}",
                         data={

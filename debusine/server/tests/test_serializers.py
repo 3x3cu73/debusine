@@ -51,7 +51,8 @@ from debusine.server.serializers import (
     WorkspaceChainItemField,
     WorkspaceChainSerializer,
 )
-from debusine.tasks.models import OutputData, SbuildData, SbuildInput
+from debusine.tasks import sbuild
+from debusine.tasks.models import OutputData, SbuildInput
 from debusine.test import test_utils
 from debusine.test.django import TestCase, TransactionTestCase
 
@@ -85,7 +86,7 @@ class WorkRequestSerializerTests(TestCase):
             completed_at=dt.datetime(2022, 2, 20, 16, 2, 3, 558425, dt.UTC),
             worker=worker,
             task_name='sbuild',
-            task_data=SbuildData(
+            task_data=sbuild.Data(
                 input=SbuildInput(source_artifact=cls.source_artifact.pk),
                 build_architecture="amd64",
                 environment="debian/match:codename=sid",

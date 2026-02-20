@@ -53,6 +53,7 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -63,7 +64,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -126,7 +126,7 @@ class BlhcWorkflowTests(
                 assert isinstance(source_data, DebianSourcePackage)
                 assert architectures is not None
 
-                sbuild = self_.work_request_ensure_child_workflow(
+                sbuild_wr = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -137,11 +137,13 @@ class BlhcWorkflowTests(
                         display_name="sbuild", step="sbuild"
                     ),
                 )
-                self.playground.advance_work_request(sbuild, mark_running=True)
+                self.playground.advance_work_request(
+                    sbuild_wr, mark_running=True
+                )
                 for arch in architectures:
-                    child = sbuild.create_child_worker(
+                    child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
@@ -159,7 +161,7 @@ class BlhcWorkflowTests(
                             "architecture": arch,
                         },
                     )
-                sbuild.unblock_workflow_children()
+                sbuild_wr.unblock_workflow_children()
 
                 blhc = self_.work_request_ensure_child_workflow(
                     task_name="blhc",
@@ -784,17 +786,17 @@ class BlhcWorkflowTests(
         )
 
         # Unblock the blhc tasks.
-        for sbuild in reference.children.get(
+        for sbuild_wr in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
-        for sbuild in new.children.get(
+        for sbuild_wr in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
 
         reference_blhc_workflow = reference.children.get(

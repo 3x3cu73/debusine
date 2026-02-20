@@ -45,7 +45,7 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, sbuild
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -55,7 +55,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     RegressionAnalysis,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -126,7 +125,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     if sbuild_workflow_source_artifact is not None
                     else self.source_artifact.id
                 )
-                sbuild = self_.work_request.create_child_workflow(
+                sbuild_wr = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact_id),
@@ -134,13 +133,15 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                         architectures=list(architectures or ["all"]),
                     ),
                 )
-                self.playground.advance_work_request(sbuild, mark_running=True)
+                self.playground.advance_work_request(
+                    sbuild_wr, mark_running=True
+                )
 
                 if architectures is not None:
                     for arch in architectures:
-                        child = sbuild.create_child_worker(
+                        child = sbuild_wr.create_child_worker(
                             task_name="sbuild",
-                            task_data=SbuildData(
+                            task_data=sbuild.Data(
                                 input=SbuildInput(
                                     source_artifact=source_artifact_id
                                 ),
@@ -174,7 +175,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                             },
                         )
 
-                sbuild.unblock_workflow_children()
+                sbuild_wr.unblock_workflow_children()
 
                 data = {
                     "source_artifact": source_artifact_id,

@@ -44,7 +44,7 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -56,7 +56,6 @@ from debusine.tasks.models import (
     InputArtifactSingle,
     LookupMultiple,
     LookupSingle,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -610,7 +609,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
 
             def populate(self_) -> None:
                 """Populate the pipeline."""
-                sbuild = self_.work_request.create_child_workflow(
+                sbuild_wr = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -619,9 +618,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     ),
                 )
                 for architecture in ("all", *architectures):
-                    child = sbuild.create_child_worker(
+                    child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),

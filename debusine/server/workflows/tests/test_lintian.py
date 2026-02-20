@@ -49,6 +49,7 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
 )
+from debusine.tasks import sbuild
 from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
@@ -62,7 +63,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -156,7 +156,7 @@ class LintianWorkflowTests(
 
             def populate(self_) -> None:
                 """Populate the pipeline."""
-                sbuild = self_.work_request.create_child_workflow(
+                sbuild_wr = self_.work_request.create_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(
@@ -166,12 +166,14 @@ class LintianWorkflowTests(
                         architectures=list(architectures) or ["all"],
                     ),
                 )
-                self.playground.advance_work_request(sbuild, mark_running=True)
+                self.playground.advance_work_request(
+                    sbuild_wr, mark_running=True
+                )
 
                 for arch in architectures:
-                    child = sbuild.create_child_worker(
+                    child = sbuild_wr.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=task_data.source_artifact
                             ),
@@ -186,7 +188,7 @@ class LintianWorkflowTests(
                         f"build-{arch}",
                         data={"architecture": arch},
                     )
-                sbuild.unblock_workflow_children()
+                sbuild_wr.unblock_workflow_children()
 
                 lintian = self_.work_request.create_child_workflow(
                     task_name="lintian",
@@ -1542,17 +1544,17 @@ class LintianWorkflowTests(
         )
 
         # Unblock the lintian tasks.
-        for sbuild in reference.children.get(
+        for sbuild_wr in reference.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
-        for sbuild in new.children.get(
+        for sbuild_wr in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild_wr, result=WorkRequest.Results.SUCCESS
             )
 
         reference_lintian_workflow = reference.children.get(
