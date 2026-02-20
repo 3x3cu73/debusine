@@ -19,7 +19,10 @@ from debusine.server.tasks.base import BaseServerTask  # isort: split
 # (e.g. for DBTask.is_valid_task_name). They are registered via
 # DBTask.__init_subclass__.
 from debusine.server.tasks.aptmirror import APTMirror
-from debusine.server.tasks.base import ServerTaskPermissionDenied
+from debusine.server.tasks.base import (
+    ServerTaskPermissionDenied,
+    analyze_celery_worker_tasks,
+)
 from debusine.server.tasks.copy_collection_items import CopyCollectionItems
 from debusine.server.tasks.create_child_workspace import CreateChildWorkspace
 from debusine.server.tasks.generate_suite_indexes import GenerateSuiteIndexes
@@ -35,4 +38,5 @@ __all__ = [
     "PackageUpload",
     "ServerNoop",
     "ServerTaskPermissionDenied",
+    "analyze_celery_worker_tasks",
 ]

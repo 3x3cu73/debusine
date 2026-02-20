@@ -130,7 +130,7 @@ def get_celery_token() -> CeleryToken | None:
 def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     """Set up and connect a :py:class:`Worker` when Celery starts."""
     from debusine.db.models import Worker
-    from debusine.db.models.tasks import DBTask
+    from debusine.server.tasks import analyze_celery_worker_tasks
     from debusine.tasks.executors import analyze_worker_all_executors
     from debusine.tasks.models import WorkerType
     from debusine.worker.system_information import system_metadata
@@ -144,7 +144,7 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
         metadata = {
             **system_metadata(WorkerType.CELERY),
             **analyze_worker_all_executors(),
-            **DBTask.analyze_worker_all_tasks(),
+            **analyze_celery_worker_tasks(),
         }
     elif sender.hostname.startswith("scheduler@"):
         worker = Worker.objects.get_or_create_scheduler()
