@@ -31,13 +31,15 @@ from debusine.signing.db.models import Key, sign
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SignData, SignDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.inputs import MultiInput
 
 
 class Sign(BaseSigningTask[SignData, SignDynamicData]):
     """Task that signs data using a key."""
 
     TASK_VERSION = 1
+
+    unsigned = MultiInput()
 
     @override
     def post_init(self) -> None:
@@ -91,11 +93,9 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         return True
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> SignDynamicData:
+    def build_dynamic_data(self) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
-        unsigned = task_database.lookup_multiple_artifacts(self.data.unsigned)
+        unsigned = self.unsigned
         return SignDynamicData(
             unsigned_ids=unsigned.get_ids(),
             unsigned_binary_package_names=[

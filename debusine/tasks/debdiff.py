@@ -19,7 +19,6 @@ from debusine import utils
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
@@ -30,8 +29,12 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
+from debusine.tasks.inputs import (
+    EnvironmentInput,
+    MultiInputList,
+    SingleInputList,
+)
 from debusine.tasks.models import DebDiffData, DebDiffDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -67,6 +70,16 @@ class DebDiff(
 
     CAPTURE_OUTPUT_FILENAME = "debdiff.txt"
 
+    environment = EnvironmentInput()
+    source_artifacts = SingleInputList(
+        field="input.source_artifacts",
+        categories=[ArtifactCategory.SOURCE_PACKAGE],
+    )
+    binary_artifacts = MultiInputList(
+        field="input.binary_artifacts",
+        categories=[ArtifactCategory.UPLOAD, ArtifactCategory.BINARY_PACKAGE],
+    )
+
     @override
     def post_init(self) -> None:
         super().post_init()
@@ -95,32 +108,17 @@ class DebDiff(
                 f"(got {original_count} and {new_count})"
             )
 
-    def _summarize_source_artifacts(
-        self, task_database: TaskDatabaseInterface
-    ) -> SourceArtifactsSummary | None:
-        if not self.data.input.source_artifacts:
+    def _summarize_source_artifacts(self) -> SourceArtifactsSummary | None:
+        source_artifacts = self.source_artifacts
+        if not source_artifacts:
             return None
-
-        source_artifacts = [
-            task_database.lookup_single_artifact(artifact)
-            for artifact in self.data.input.source_artifacts
-        ]
 
         package = None
         artifacts_ids = []
-
         for source_artifact in source_artifacts:
-            # TODO: improve configuration_key including the index?
-            self.ensure_artifact_categories(
-                configuration_key="input.source_artifacts",
-                category=source_artifact.category,
-                expected=(ArtifactCategory.SOURCE_PACKAGE,),
-            )
-
             if package is None:
                 assert isinstance(source_artifact.data, DebianSourcePackage)
                 package = get_source_package_name(source_artifact.data)
-
             artifacts_ids.append(source_artifact.id)
 
         assert isinstance(source_artifacts[0].data, DebianSourcePackage)
@@ -136,18 +134,13 @@ class DebDiff(
             ids=artifacts_ids,
         )
 
-    def _summarize_binary_artifacts(
-        self, task_database: TaskDatabaseInterface
-    ) -> BinaryArtifactsSummary | None:
-        if not self.data.input.binary_artifacts:
+    def _summarize_binary_artifacts(self) -> BinaryArtifactsSummary | None:
+        binary_artifacts = self.binary_artifacts
+        if not binary_artifacts:
             return None
 
-        binary_artifacts_original = task_database.lookup_multiple_artifacts(
-            self.data.input.binary_artifacts[0]
-        )
-        binary_artifacts_new = task_database.lookup_multiple_artifacts(
-            self.data.input.binary_artifacts[1]
-        )
+        binary_artifacts_original = binary_artifacts[0]
+        binary_artifacts_new = binary_artifacts[1]
 
         self._validate_binary_original_new_count(
             len(binary_artifacts_original), len(binary_artifacts_new)
@@ -164,16 +157,6 @@ class DebDiff(
             ids.append(multiple_artifacts.get_ids())
 
             for artifact in multiple_artifacts:
-                # TODO: improve configuration_key including the index?
-                self.ensure_artifact_categories(
-                    configuration_key="input.binary_artifacts",
-                    category=artifact.category,
-                    expected=(
-                        ArtifactCategory.UPLOAD,
-                        ArtifactCategory.BINARY_PACKAGE,
-                    ),
-                )
-
                 assert isinstance(
                     artifact.data,
                     (DebianUpload, DebianBinaryPackage),
@@ -231,9 +214,7 @@ class DebDiff(
         )
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> DebDiffDynamicData:
+    def build_dynamic_data(self) -> DebDiffDynamicData:
         """
         Resolve artifact lookups for this task.
 
@@ -242,8 +223,8 @@ class DebDiff(
           in ``input.binary_artifacts`` originate from the same source package
         :parameter_summary: subject: original_version → new_version (arch)
         """
-        source_summary = self._summarize_source_artifacts(task_database)
-        binary_summary = self._summarize_binary_artifacts(task_database)
+        source_summary = self._summarize_source_artifacts()
+        binary_summary = self._summarize_binary_artifacts()
 
         relevant_summary = source_summary or binary_summary
         assert relevant_summary is not None
@@ -270,11 +251,7 @@ class DebDiff(
                 parameter_summary += f" ({self.build_architecture()})"
 
         return DebDiffDynamicData(
-            environment_id=self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ).id,
+            environment_id=self.environment.id,
             input_source_artifacts_ids=(
                 source_summary.ids if source_summary else None
             ),

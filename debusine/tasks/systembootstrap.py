@@ -31,7 +31,6 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SystemBootstrap[SBD: SystemBootstrapData](
@@ -202,10 +201,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
         return components
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data.
 

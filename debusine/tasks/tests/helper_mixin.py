@@ -568,10 +568,7 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     """Common test implementation of abstract task methods."""
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> DTD:
+    def build_dynamic_data(self) -> DTD:
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 

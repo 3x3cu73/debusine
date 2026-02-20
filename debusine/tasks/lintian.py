@@ -20,7 +20,6 @@ from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebianLintianSummary,
     DebianSourcePackage,
@@ -33,8 +32,12 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.tasks.inputs import (
+    MultiInput,
+    OptionalEnvironmentInput,
+    OptionalSingleInput,
+)
 from debusine.tasks.models import LintianData, LintianDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class Lintian(
@@ -62,6 +65,21 @@ class Lintian(
 
     CAPTURE_OUTPUT_FILENAME = "lintian.txt"
 
+    input_source_artifact = OptionalSingleInput(
+        field="input.source_artifact",
+        categories=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+    )
+    input_binary_artifacts = MultiInput(
+        field="input.binary_artifacts",
+        categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+    )
+    environment = OptionalEnvironmentInput(
+        categories=[
+            ArtifactCategory.SYSTEM_TARBALL,
+            ArtifactCategory.SYSTEM_IMAGE,
+        ]
+    )
+
     @override
     def post_init(self) -> None:
         super().post_init()
@@ -87,9 +105,7 @@ class Lintian(
             self._severities_to_level[severity] = ranking
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> LintianDynamicData:
+    def build_dynamic_data(self) -> LintianDynamicData:
         """
         Resolve artifact lookups for this task.
 
@@ -101,23 +117,9 @@ class Lintian(
           ``distribution`` is ``codename`` of ``environment``.
         :configuration_context: ``codename`` of ``environment``
         """
-        input_source_artifact = task_database.lookup_single_artifact(
-            self.data.input.source_artifact
-        )
-        input_binary_artifacts = task_database.lookup_multiple_artifacts(
-            self.data.input.binary_artifacts
-        )
-
         subject = None
+        input_source_artifact = self.input_source_artifact
         if input_source_artifact is not None:
-            self.ensure_artifact_categories(
-                configuration_key="input.source_artifact",
-                category=input_source_artifact.category,
-                expected=(
-                    ArtifactCategory.SOURCE_PACKAGE,
-                    ArtifactCategory.UPLOAD,
-                ),
-            )
             assert isinstance(
                 input_source_artifact.data, (DebianSourcePackage, DebianUpload)
             )
@@ -125,20 +127,11 @@ class Lintian(
             version = get_source_package_version(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
-        for i, binary_artifact in enumerate(input_binary_artifacts):
-            self.ensure_artifact_categories(
-                configuration_key=f"input.binary_artifacts[{i}]",
-                category=binary_artifact.category,
-                expected=(
-                    ArtifactCategory.BINARY_PACKAGE,
-                    ArtifactCategory.UPLOAD,
-                ),
-            )
+        for binary_artifact in self.input_binary_artifacts:
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
             )
-
             if subject is None:
                 subject = get_source_package_name(binary_artifact.data)
                 version = get_source_package_version(binary_artifact.data)
@@ -158,22 +151,8 @@ class Lintian(
         runtime_context = None
         configuration_context = None
         environment_id = None
-        if self.data.environment is not None:
-            environment = self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            )
+        if (environment := self.environment) is not None:
             environment_id = environment.id
-
-            self.ensure_artifact_categories(
-                configuration_key="environment",
-                category=environment.category,
-                expected=(
-                    ArtifactCategory.SYSTEM_TARBALL,
-                    ArtifactCategory.SYSTEM_IMAGE,
-                ),
-            )
             assert isinstance(
                 environment.data, (DebianSystemTarball, DebianSystemImage)
             )
@@ -188,7 +167,7 @@ class Lintian(
                 if input_source_artifact is None
                 else input_source_artifact.id
             ),
-            input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
+            input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
             subject=subject,
             parameter_summary=f"{subject}_{version}",
             runtime_context=runtime_context,

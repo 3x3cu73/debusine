@@ -32,7 +32,6 @@ from debusine.artifacts import (
 )
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianSourcePackage,
     DebianSystemImage,
     DebianSystemTarball,
@@ -45,6 +44,13 @@ from debusine.tasks import (
     ExtraRepositoryMixin,
     RunCommandTask,
 )
+from debusine.tasks.inputs import (
+    DebusineFQDNInput,
+    EnvironmentInput,
+    ExtraRepositoriesInput,
+    MultiInput,
+    SingleInput,
+)
 from debusine.tasks.models import (
     BackendType,
     SbuildBuildComponent,
@@ -52,7 +58,6 @@ from debusine.tasks.models import (
     SbuildDynamicData,
 )
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import read_dsc
 
 
@@ -66,6 +71,22 @@ class Sbuild(
 
     TASK_VERSION = 1
 
+    input_source_artifact = SingleInput(
+        field="input.source_artifact",
+        categories=[ArtifactCategory.SOURCE_PACKAGE],
+    )
+    input_extra_binary_artifacts = MultiInput(
+        field="input.extra_binary_artifacts"
+    )
+    environment = EnvironmentInput(
+        categories=[
+            ArtifactCategory.SYSTEM_TARBALL,
+            ArtifactCategory.SYSTEM_IMAGE,
+        ]
+    )
+    extra_repositories = ExtraRepositoriesInput()
+    debusine_fqdn = DebusineFQDNInput()
+
     @override
     def post_init(self) -> None:
         super().post_init()
@@ -78,9 +99,7 @@ class Sbuild(
         self._extra_packages: list[Path] = []
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> SbuildDynamicData:
+    def build_dynamic_data(self) -> SbuildDynamicData:
         r"""
         Resolve artifact lookups for this task.
 
@@ -92,34 +111,13 @@ class Sbuild(
           None if ``build_options`` is provided
         :configuration_context: codename of ``environment``
         """
-        input_source_artifact = task_database.lookup_single_artifact(
-            self.data.input.source_artifact
-        )
-        self.ensure_artifact_categories(
-            configuration_key="input.source_artifact",
-            category=input_source_artifact.category,
-            expected=(ArtifactCategory.SOURCE_PACKAGE,),
-        )
+        input_source_artifact = self.input_source_artifact
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
 
-        environment = self.get_environment(
-            task_database,
-            self.data.environment,
-            default_category=CollectionCategory.ENVIRONMENTS,
-        )
-        self.ensure_artifact_categories(
-            configuration_key="environment",
-            category=environment.category,
-            expected=(
-                ArtifactCategory.SYSTEM_TARBALL,
-                ArtifactCategory.SYSTEM_IMAGE,
-            ),
-        )
+        environment = self.environment
         assert isinstance(
             environment.data, (DebianSystemTarball, DebianSystemImage)
         )
-
-        DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
         if self._build_options():
             # Do not record stats for non-standard builds
@@ -138,14 +136,12 @@ class Sbuild(
 
         return SbuildDynamicData(
             environment_id=environment.id,
-            extra_repositories=self.resolve_extra_repositories(task_database),
+            extra_repositories=self.extra_repositories,
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
-                task_database.lookup_multiple_artifacts(
-                    self.data.input.extra_binary_artifacts
-                ).get_ids()
+                self.input_extra_binary_artifacts.get_ids()
             ),
-            binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
+            binnmu_maintainer=f"Debusine <noreply@{self.debusine_fqdn}>",
             subject=source_package_name,
             parameter_summary=f"{source_package_name}_{source_version} "
             f"({self._host_architecture})",
