@@ -80,13 +80,7 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                 "signed_name": "InRelease",
             }
         )
-        self.assertCountEqual(
-            task.compute_system_required_tags(),
-            [
-                wtags.WORKER_TYPE_SIGNING,
-                wtags.TASK_PREFIX + "signing:signrepositoryindex:version:1",
-            ],
-        )
+        self.assertCountEqual(task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase(
@@ -941,18 +935,4 @@ class SignRepositoryIndexIntegrationTests(
             ),
             workspace="System",
             work_request=1,
-        )
-
-    def test_label(self) -> None:
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        self.assertEqual(
-            task.get_label(),
-            f"sign InRelease for sid@{CollectionCategory.SUITE}",
         )

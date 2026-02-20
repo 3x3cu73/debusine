@@ -257,8 +257,3 @@ class SignRepositoryIndex(
             self.dynamic_data.unsigned_id,
             RelationType.RELATES_TO,
         )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"sign {self.data.signed_name} for {self.data.suite_collection}"

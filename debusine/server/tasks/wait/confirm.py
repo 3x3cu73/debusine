@@ -12,9 +12,9 @@
 from typing import TYPE_CHECKING, assert_never, override
 
 from debusine.artifacts.models import WorkRequestResults
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import ConfirmData, DenyAction
-from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData, Confirmation, OutputData
 
 if TYPE_CHECKING:

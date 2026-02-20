@@ -30,6 +30,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.workflows import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     UpdateSuiteData,
@@ -37,7 +38,6 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import GenerateKeyData
-from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
 logger = logging.getLogger(__name__)

@@ -15,7 +15,7 @@ database access.
 """
 
 from collections.abc import Collection as AbcCollection
-from typing import Any, overload, override
+from typing import Any, TYPE_CHECKING, overload, override
 
 from django.conf import settings
 
@@ -24,7 +24,6 @@ from debusine.client.models import LookupChildType, RelationType
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
-from debusine.tasks import BaseTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
@@ -36,6 +35,9 @@ from debusine.tasks.server import (
     MultipleArtifactInfo,
     TaskDatabaseInterface,
 )
+
+if TYPE_CHECKING:
+    from debusine.db.models.tasks import DBTask
 
 
 class TaskDatabase(TaskDatabaseInterface):
@@ -255,7 +257,7 @@ class TaskDatabase(TaskDatabaseInterface):
 
     def apply_task_configuration(
         self,
-        task: BaseTask[Any, Any],
+        task: "DBTask[Any, Any]",
         config_collection: Collection | None,
     ) -> None:
         """

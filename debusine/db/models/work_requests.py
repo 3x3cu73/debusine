@@ -87,7 +87,7 @@ from debusine.db.models.permissions import (
 from debusine.db.models.worker_pools import WorkerPoolTaskExecutionStatistics
 from debusine.db.models.workspaces import Workspace
 from debusine.server import notifications
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
@@ -110,6 +110,7 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
+    from debusine.db.models.tasks import DBTask
     from debusine.db.models.workers import Worker
     from debusine.server.collections.lookup import (
         LookupResult,
@@ -2393,6 +2394,8 @@ class WorkRequest(models.Model):
 
         :raise ValidationError: for invalid data.
         """
+        from debusine.db.models.tasks import DBTask
+
         if not isinstance(self.task_data, dict):
             raise ValidationError(
                 {"task_data": "task data must be a dictionary"}
@@ -2406,7 +2409,7 @@ class WorkRequest(models.Model):
                 | TaskTypes.WAIT
             ):
                 try:
-                    BaseTask.class_from_name(self.task_type, self.task_name)
+                    DBTask.class_from_name(self.task_type, self.task_name)
                 except (KeyError, ValueError) as e:
                     raise ValidationError(
                         {
@@ -2480,16 +2483,12 @@ class WorkRequest(models.Model):
         workflow_cls = Workflow.from_name(self.workflow_template.task_name)
 
         # Instantiate the orchestrator
-        orchestrator = workflow_cls(
-            task_data=self.task_data,
-            dynamic_task_data=self.dynamic_task_data,
-            work_request=self,
-        )
+        orchestrator = workflow_cls(self)
 
         # Thorough input validation
         orchestrator.validate_input()
 
-    def get_task(self, worker: "Worker | None" = None) -> BaseTask[Any, Any]:
+    def get_task(self, worker: "Worker | None" = None) -> "DBTask[Any, Any]":
         """
         Instantiate the Task for this work request.
 
@@ -2500,6 +2499,7 @@ class WorkRequest(models.Model):
           task other than a workflow callback
         """
         # Import here to prevent circular imports
+        from debusine.db.models.tasks import DBTask
         from debusine.server.workflows import Workflow
 
         match (self.task_type, self.task_name):
@@ -2509,22 +2509,14 @@ class WorkRequest(models.Model):
                 | (TaskTypes.SIGNING, _)
                 | (TaskTypes.WAIT, _)
             ):
-                task_cls = BaseTask.class_from_name(
+                task_cls = DBTask.class_from_name(
                     TaskTypes(self.task_type), self.task_name
                 )
-                task = task_cls(
-                    task_data=self.used_task_data,
-                    dynamic_task_data=self.dynamic_task_data,
-                    work_request=self,
-                )
+                task = task_cls(work_request=self)
 
             case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
-                task = workflow_cls(
-                    task_data=self.used_task_data,
-                    dynamic_task_data=self.dynamic_task_data,
-                    work_request=self,
-                )
+                task = workflow_cls(work_request=self)
 
             case (TaskTypes.INTERNAL, "workflow"):
                 if (workflow := self.parent) is None:
@@ -2547,13 +2539,7 @@ class WorkRequest(models.Model):
                 )
 
         if worker is not None:
-            worker_metadata = worker.metadata()
-            # TODO: Drop system:host_architecture fallback once all workers
-            # have been updated.
-            task.worker_native_architecture = worker_metadata.get(
-                "system:native_architecture",
-                worker_metadata.get("system:host_architecture"),
-            )
+            task.set_worker(worker)
 
         return task
 

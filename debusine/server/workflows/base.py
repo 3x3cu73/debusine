@@ -586,7 +586,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
 
     @override
     def _execute(self) -> WorkRequest.Results:
-        """Unused abstract method from BaseTask: populate() is used instead."""
+        """Unused abstract method from DBTask: populate() is used instead."""
         raise NotImplementedError()
 
 

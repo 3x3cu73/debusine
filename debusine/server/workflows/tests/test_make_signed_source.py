@@ -43,7 +43,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
@@ -270,7 +270,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
         # Expected architectures as per intersection of architectures
@@ -600,7 +600,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 sbuild_workflow.status, WorkRequest.Statuses.RUNNING
             )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_with_artifacts(self) -> None:
         """
         Test populate: only children for specified architectures are generated.

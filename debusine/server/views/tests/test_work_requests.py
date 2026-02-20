@@ -949,7 +949,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with (
             self.assert_model_count_unchanged(WorkRequest),
             mock.patch(
-                "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
+                "debusine.tasks.sbuild.Sbuild.build_dynamic_data",
                 side_effect=AssertionError,
             ),
             self.assertLogs(

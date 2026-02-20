@@ -12,7 +12,7 @@
 import itertools
 import re
 from enum import StrEnum
-from typing import Any, Optional, assert_never, override
+from typing import Any, Optional, TypeAlias, assert_never, override
 
 import pydantic
 from more_itertools import peekable
@@ -20,17 +20,20 @@ from more_itertools import peekable
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
-from debusine.tasks import Autopkgtest
+from debusine.db.models.tasks import DBTask
+from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.web.views import view_utils
 from debusine.web.views.artifacts import ArtifactPlugin
 from debusine.web.views.files import LogFileWidget
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
 
+DBAutopkgtest: TypeAlias = DBTask[AutopkgtestData, AutopkgtestDynamicData]
+
 
 class AutopkgtestTab(Tab):
     """Autopkgtest specialized tab."""
 
-    def __init__(self, work_request: WorkRequest, task: Autopkgtest) -> None:
+    def __init__(self, work_request: WorkRequest, task: DBAutopkgtest) -> None:
         """Define this tab."""
         super().__init__(name="autopkgtest", label="Autopkgtest")
         self.work_request = work_request
@@ -233,7 +236,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
 
     task_type = TaskTypes.WORKER
     task_name = "autopkgtest"
-    task: Autopkgtest
+    task: DBAutopkgtest
 
     @override
     def add_tabs(self, tabs: list[Tab]) -> None:

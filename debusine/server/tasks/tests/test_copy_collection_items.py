@@ -31,6 +31,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.tasks import DBTask
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.tasks import CopyCollectionItems
 from debusine.server.tasks.copy_collection_items import CannotCopy
@@ -38,12 +39,11 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
-from debusine.tasks import BaseTask
 from debusine.tasks.models import LookupMultiple, WorkerType
 from debusine.test.django import TestCase
 
 
-def cleanup_task(task: BaseTask[Any, Any]) -> None:
+def cleanup_task(task: DBTask[Any, Any]) -> None:
     """Delete debug log files directory if it exists."""
     if task._debug_log_files_directory:
         task._debug_log_files_directory.cleanup()

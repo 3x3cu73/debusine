@@ -250,8 +250,3 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
             self.dynamic_data.unsigned_id,
             RelationType.RELATES_TO,
         )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "sign upload"

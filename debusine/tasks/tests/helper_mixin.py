@@ -9,6 +9,7 @@
 
 """Common test-helper code involving Tasks."""
 
+import abc
 import datetime as dt
 import hashlib
 import shlex
@@ -562,7 +563,7 @@ class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
 
 
 class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseTask[TD, DTD]
+    BaseTask[TD, DTD], metaclass=abc.ABCMeta
 ):
     """Common test implementation of abstract task methods."""
 
@@ -581,7 +582,7 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
 
 class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    SampleBaseTask[TD, DTD], BaseExternalTask[TD, DTD]
+    SampleBaseTask[TD, DTD], BaseExternalTask[TD, DTD], metaclass=abc.ABCMeta
 ):
     """Common test implementation of BaseExternalTask methods."""
 

@@ -20,16 +20,16 @@ from django.test import override_settings
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.scheduler import schedule
+from debusine.server.tasks.tests.helpers import SampleBaseDBTask
 from debusine.server.workflows import SbuildWorkflow, Workflow, workflow_utils
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helper_mixin import SampleBaseTask
 from debusine.test.django import TestCase
 from debusine.utils import extract_generic_type_arguments
 
 
 class SampleWorkflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
-    Workflow[WD, DTD], SampleBaseTask[WD, DTD]
+    Workflow[WD, DTD], SampleBaseDBTask[WD, DTD]
 ):
     """Common test implementation of Workflow methods."""
 

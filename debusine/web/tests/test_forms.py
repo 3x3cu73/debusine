@@ -42,8 +42,8 @@ from debusine.db.models import (
     User,
     Workspace,
 )
+from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
-from debusine.tasks import BaseTask
 from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,
@@ -521,7 +521,7 @@ class WorkRequestFormTests(TestCase):
 
         task_names = [
             (name, name)
-            for name in sorted(BaseTask.worker_task_names())
+            for name in sorted(DBTask.worker_task_names())
             if "internal" not in name
         ]
 

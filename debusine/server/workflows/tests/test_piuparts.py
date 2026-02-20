@@ -64,7 +64,7 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 class PiupartsWorkflowTests(
@@ -388,7 +388,7 @@ class PiupartsWorkflowTests(
             self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
         # Expected architectures as per intersection of architectures of
@@ -981,7 +981,7 @@ class PiupartsWorkflowTests(
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
@@ -1226,7 +1226,7 @@ class PiupartsWorkflowTests(
             )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis_build_architecture(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
@@ -1515,7 +1515,7 @@ class PiupartsWorkflowTests(
     def test_compute_dynamic_data_binary_promises(self) -> None:
         source_artifact = self.playground.create_source_artifact()
 
-        with preserve_task_registry():
+        with preserve_db_task_registry():
 
             class ExamplePipeline(
                 SampleWorkflow[BaseWorkflowData, BaseDynamicTaskData]

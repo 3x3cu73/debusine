@@ -813,13 +813,7 @@ class BaseTaskTests(TestCase):
             )
 
     def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.task.compute_system_required_tags(),
-            [
-                wtags.WORKER_TYPE_EXTERNAL,
-                wtags.TASK_PREFIX + "worker:samplebasetask1:version:None",
-            ],
-        )
+        self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase()

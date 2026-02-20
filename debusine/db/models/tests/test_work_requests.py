@@ -89,7 +89,7 @@ from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
 )
-from debusine.server.tasks import BaseServerTask, ServerNoop
+from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.tests.helpers import SampleBaseWaitTask
 from debusine.server.tasks.wait import Delay
 from debusine.server.tasks.wait.models import DelayData, ExternalDebsignData
@@ -122,17 +122,14 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import (
     AllowAll,
+    BaseTestWorkerTask,
     ChannelsHelpersMixin,
     DenyAll,
     TestCase,
     override_permission,
-)
-from debusine.test.test_utils import (
-    create_system_tarball_data,
-    preserve_task_registry,
+    preserve_db_task_registry,
 )
 
 
@@ -1746,7 +1743,6 @@ class WorkRequestTests(TestCase):
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
-    @preserve_task_registry()
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_if_lookups_fail(self) -> None:
         """Work requests with unsatisfiable lookups can't retry."""
@@ -1755,42 +1751,18 @@ class WorkRequestTests(TestCase):
         wr.result = WorkRequest.Results.NONE
         wr.save()
 
-        collection = self.playground.create_collection(
-            name="debian",
-            category=CollectionCategory.ENVIRONMENTS,
-        )
-
-        class LookupTask(Noop):
-            """Test task that performs a lookup."""
-
-            def compute_dynamic_data(
-                self, task_database: TaskDatabaseInterface
-            ) -> BaseDynamicTaskData:
-                """Perform a lookup."""
-                task_database.lookup_single_artifact(
-                    "debian@debian:environments/match:codename=bookworm"
-                )
-                return BaseDynamicTaskData()
-
         wr = self.playground.create_worker_task(
-            task_name="lookuptask",
-            task_data=NoopData(),
-            mark_aborted=True,
+            task_name="noop", mark_aborted=True
         )
 
-        self.assertFalse(wr.verify_retry())
-        msg = r"^Task dependencies cannot be satisfied$"
-        with self.assertRaisesRegex(CannotRetry, msg):
-            wr.retry()
-
-        # Create the looked up artifact
-        tarball, _ = self.playground.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(
-                codename="bookworm", architecture="amd64"
-            ),
-        )
-        collection.manager.add_artifact(tarball, user=self.scenario.user)
+        with mock.patch(
+            "debusine.db.models.tasks.DBTask.compute_dynamic_data",
+            side_effect=LookupError("expected failure"),
+        ):
+            self.assertFalse(wr.verify_retry())
+            msg = r"^Task dependencies cannot be satisfied$"
+            with self.assertRaisesRegex(CannotRetry, msg):
+                wr.retry()
 
         self.assertTrue(wr.verify_retry())
         wr.retry()
@@ -2638,16 +2610,9 @@ class WorkRequestTests(TestCase):
                 wr = factory()
 
                 task = wr.get_task()
-                self.assertIsInstance(task, expected_class)
-
-                self.assertEqual(task.work_request_id, wr.pk)
-                self.assertEqual(task.workspace_name, wr.workspace.name)
-
-                if isinstance(task, BaseServerTask):
-                    assert task.work_request is not None
-                    self.assertEqual(task.work_request, wr)
-                    self.assertEqual(task.work_request.workspace, wr.workspace)
-                    self.assertIsNotNone(task.worker_native_architecture)
+                self.assertEqual(task.work_request, wr)
+                self.assertEqual(task.TASK_TYPE, expected_class.TASK_TYPE)
+                self.assertEqual(task.name, expected_class.name)
 
     def test_get_task_internal_workflow_callback(self) -> None:
         """A workflow callback is instantiated as its workflow."""
@@ -2683,20 +2648,16 @@ class WorkRequestTests(TestCase):
         """get_task() sets worker_native_architecture if it has a worker."""
         wr = self.playground.create_worker_task(task_name="noop")
         worker = self.playground.create_worker(
-            extra_dynamic_metadata={"system:native_architecture": "i386"}
+            extra_dynamic_metadata={"system:native_architecture": "testarch"}
         )
-
         task = wr.get_task(worker=worker)
-
-        self.assertEqual(task.worker_native_architecture, "i386")
+        self.assertEqual(task.build_architecture(), "testarch")
 
     def test_get_task_no_worker_native_architecture(self) -> None:
         """get_task() skips worker_native_architecture if it has no worker."""
         wr = self.playground.create_worker_task(task_name="noop")
-
         task = wr.get_task()
-
-        self.assertIsNone(task.worker_native_architecture)
+        self.assertIsNone(task.build_architecture())
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
@@ -3225,7 +3186,7 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.RUNNING,
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_compute_workflow_runtime_status_needs_input(self) -> None:
         """Test compute_workflow_runtime_status returns NEEDS_INPUT."""
 
@@ -3263,7 +3224,7 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.RUNNING,
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_compute_workflow_runtime_status_waiting(self) -> None:
         """Test compute_workflow_runtime_status returns WAITING."""
 
@@ -4537,11 +4498,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             expect_type=LookupChildType.ANY,
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_get_triggered_actions(self) -> None:
         """`get_triggered_actions` combines actions from various sources."""
 
-        class EventReactionsTask(Noop):
+        class EventReactionsTask(BaseTestWorkerTask[NoopData]):
             """Task that provides more event reactions."""
 
             def get_event_reactions(
@@ -4567,9 +4528,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             ActionRecordInTaskHistory()
         )
 
-        wr = self.playground.create_worker_task(
-            task_name="eventreactionstask", task_data=NoopData()
-        )
+        wr = self.playground.create_worker_task(task_name="eventreactionstask")
         self.assertEqual(wr.get_triggered_actions("on_success"), base_actions)
         self.assertEqual(
             wr.get_triggered_actions("on_failure"),
@@ -5496,7 +5455,7 @@ class WorkflowTemplateTests(TestCase):
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_validate_static_parameters(self) -> None:
         """Test validation of static_parameters."""
 

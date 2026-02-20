@@ -18,6 +18,7 @@ from django.db import connection
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, WorkRequest
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.models import GenerateSuiteIndexesData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -26,7 +27,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks.models import SignRepositoryIndexData
-from debusine.tasks import DefaultDynamicData
+from debusine.tasks import BaseTask
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
@@ -55,7 +56,7 @@ class UpdateSuiteWorkflow(
         suite = self.work_request.lookup_single(
             self.data.suite_collection, expect_type=LookupChildType.COLLECTION
         ).collection
-        self.ensure_collection_category(
+        BaseTask.ensure_collection_category(
             configuration_key="suite_collection",
             category=suite.category,
             expected=CollectionCategory.SUITE,

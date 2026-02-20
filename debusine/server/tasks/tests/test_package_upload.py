@@ -12,6 +12,7 @@
 import logging
 import os
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 import debusine.worker.tags as wtags
@@ -24,15 +25,16 @@ from debusine.db.models import Artifact, File, Workspace
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerThread
-from debusine.server.tasks.tests.helpers import ServerTaskHelperMixin
 from debusine.server.tasks.tests.sftp_server import FakeSFTPServerThread
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
-class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
+class PackageUploadTests(TestCase):
     """Tests for :py:class:`PackageUpload`."""
+
+    task: PackageUpload
 
     SAMPLE_TASK_DATA = {
         "input": {"upload": "internal@collections/name:upload-source"},
@@ -54,6 +56,34 @@ class PackageUploadTests(ServerTaskHelperMixin[PackageUpload], TestCase):
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
+
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+    ) -> None:
+        """
+        Run self.task.configure(task_data) with different inputs.
+
+        Copy self.SAMPLE_TASK_DATA or task_data and modify it, call
+        self.task.configure(modified_SAMPLE_TASK_DATA).
+
+        :param task_data: if provided use this as a base dictionary. If None,
+          use self.SAMPLE_TASK_DATA.
+        :param override: dictionary with the keys to modify (only root keys,
+          not recursive search) by its values. Modify or add them.
+        :param remove: list of keys to remove.
+        """
+        if task_data is None:  # pragma: no cover
+            task_data = self.SAMPLE_TASK_DATA.copy()
+        if override:
+            for key, value in override.items():
+                task_data[key] = value
+
+        work_request = self.playground.create_server_task(
+            task_name="packageupload", task_data=task_data
+        )
+        self.task = cast(PackageUpload, work_request.get_task())
 
     def create_source_upload(self) -> Artifact:
         """Create a minimal source upload."""

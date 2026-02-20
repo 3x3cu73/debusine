@@ -33,8 +33,7 @@ from debusine.tasks.models import (
     OutputDataError,
 )
 from debusine.tasks.server import TaskDatabaseInterface
-from debusine.test.django import TestCase
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import TestCase, preserve_db_task_registry
 
 
 class OrchestrateWorkflowTests(TestCase):
@@ -127,7 +126,7 @@ class OrchestrateWorkflowTests(TestCase):
             ),
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_workflow_callback_computes_dynamic_data(self) -> None:
         """Dynamic task data is computed for workflow callbacks."""
 
@@ -167,7 +166,7 @@ class OrchestrateWorkflowTests(TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_workflow_callback_computes_dynamic_data_only_once(self) -> None:
         """If a workflow already has dynamic data, it is left alone."""
 
@@ -426,7 +425,7 @@ class OrchestrateWorkflowTests(TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_workflow_empty_sub_workflow(self) -> None:
         """A workflow with an empty sub-workflow isn't prematurely completed."""
 
@@ -459,7 +458,7 @@ class OrchestrateWorkflowTests(TestCase):
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_workflow_computes_dynamic_data(self) -> None:
         """Dynamic task data is computed for workflows."""
 
@@ -771,7 +770,7 @@ class RuntimeParametersTests(TestCase):
     ]
 
     @classmethod
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def setUpTestData(cls) -> None:
         """Add a sample Workflow to the test fixture."""
         super().setUpTestData()

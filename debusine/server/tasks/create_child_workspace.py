@@ -22,9 +22,9 @@ from debusine.artifacts.models import (
 )
 from debusine.db.context import context
 from debusine.db.models import Collection, Group, WorkflowTemplate, Workspace
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CreateChildWorkspaceData
-from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
 

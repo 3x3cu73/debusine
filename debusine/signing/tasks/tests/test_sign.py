@@ -295,12 +295,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             }
         )
         self.assertCountEqual(
-            task.compute_system_required_tags(),
-            [
-                wtags.WORKER_TYPE_SIGNING,
-                wtags.TASK_PREFIX + "signing:sign:version:1",
-                wtags.CAP_PREFIX + "sbsign",
-            ],
+            task.compute_system_required_tags(), [wtags.CAP_PREFIX + "sbsign"]
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -1229,14 +1224,3 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             self.assertEqual(
                 result.signatures[0].hash_algo, gpg.constants.MD_SHA512
             )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        self.assertEqual(task.get_label(), "sign data for uefi")

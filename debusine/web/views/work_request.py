@@ -30,6 +30,7 @@ from rest_framework import status
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
+from debusine.db.models.tasks import DBTask
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -40,7 +41,7 @@ from debusine.db.models.work_requests import (
 from debusine.server.tasks.wait import Confirm
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
@@ -230,7 +231,7 @@ class WorkRequestDetailView(
     def get_default_description(self) -> str | None:
         """Return default description for the Task."""
         try:
-            Task = BaseTask.class_from_name(
+            Task = DBTask.class_from_name(
                 TaskTypes(self.object.task_type), self.object.task_name
             )
         except ValueError:
@@ -323,7 +324,7 @@ class WorkRequestDetailView(
         return input_artifact_rows, all_artifacts
 
     def _get_task_input_artifacts(
-        self, task: BaseTask[Any, Any] | None
+        self, task: DBTask[Any, Any] | None
     ) -> tuple[Paginator[Artifact], list["ArtifactWithComplete"]]:
         """
         Build context data describing the input artifacts of a task.
@@ -557,7 +558,7 @@ class WorkRequestPlugin(abc.ABC):
     model = WorkRequest
     task_type: str
     task_name: str
-    task: BaseTask[Any, Any]
+    task: DBTask[Any, Any]
     template_name: str
 
     #: Maps (task_type, task_name) tuples to their associated plugin class.
@@ -571,14 +572,7 @@ class WorkRequestPlugin(abc.ABC):
     def __init__(self, work_request: WorkRequest) -> None:
         """Store the work_request to display."""
         self.work_request = work_request
-
-        task_cls = BaseTask.class_from_name(
-            TaskTypes(self.task_type), self.task_name
-        )
-        self.task = task_cls(
-            task_data=self.work_request.used_task_data,
-            dynamic_task_data=self.work_request.dynamic_task_data,
-        )
+        self.task = self.work_request.get_task()
 
     @classmethod
     def plugin_for(cls, instance: WorkRequest) -> "WorkRequestPlugin | None":

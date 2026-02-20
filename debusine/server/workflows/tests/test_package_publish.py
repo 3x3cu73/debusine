@@ -45,7 +45,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 
 @dataclass
@@ -265,7 +265,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         self.assertEqual(update_suites.status, WorkRequest.Statuses.RUNNING)
         self.assertTrue(update_suites.children.exists())
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_source_and_binary(self) -> None:
         """Test population with both source and binary artifacts."""
         source_artifact = self.playground.create_source_artifact(
@@ -317,7 +317,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         self.assert_copies(copy_collection_items, target_suite, expected)
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_source_only(self) -> None:
         """Test population with only a source artifact."""
         source_artifact = self.playground.create_source_artifact(
@@ -362,7 +362,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_source_upload_only(self) -> None:
         """Test population with only a source upload artifact."""
         upload_artifacts = self.playground.create_upload_artifacts(
@@ -397,7 +397,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_missing_binary_fields(self) -> None:
         """Population warns about missing binary component/section/priority."""
         source_artifact = self.playground.create_source_artifact(
@@ -454,7 +454,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_non_main_component(self) -> None:
         """Population handles sections with non-main components."""
         upload_artifacts = self.playground.create_upload_artifacts(
@@ -489,7 +489,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_honours_suite_variables(self) -> None:
         """Population honours ``suite_variables``."""
         source_artifact = self.playground.create_source_artifact(
@@ -542,7 +542,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_no_update_indexes(self) -> None:
         """The workflow can be told not to update indexes."""
         upload_artifacts = self.playground.create_upload_artifacts(
@@ -584,7 +584,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             ).exists()
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_package_build_logs(self) -> None:
         """Test population with binary artifacts and copying build logs."""
         source_workspace = self.playground.create_workspace(name="source")
@@ -693,7 +693,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         self.assert_updates_indexes(package_publish, target_suite)
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate_package_task_history(self) -> None:
         """Test population with binary artifacts and copying build logs."""
         source_workspace = self.playground.create_workspace(name="source")

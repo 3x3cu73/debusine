@@ -66,7 +66,7 @@ from debusine.tasks.models import (
     SbuildData,
     SbuildInput,
 )
-from debusine.test.test_utils import preserve_task_registry
+from debusine.test.django import preserve_db_task_registry
 
 Architecture = NewType("Architecture", str)
 
@@ -258,13 +258,13 @@ class BlhcWorkflowTests(
             },
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
         # validate_input() is called and does not raise
         self.create_blhc_workflow()
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
         w = self.create_blhc_workflow(
@@ -277,7 +277,7 @@ class BlhcWorkflowTests(
         ):
             w.validate_input()
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_validate_input_bad_reference_qa_results(self) -> None:
         """validate_input raises errors in looking up reference QA results."""
         w = self.create_blhc_workflow(
@@ -472,7 +472,7 @@ class BlhcWorkflowTests(
             )
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_populate(self) -> None:
         blhc_workflow = self.create_blhc_workflow(
             extra_task_data={
@@ -730,7 +730,7 @@ class BlhcWorkflowTests(
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_callback_regression_analysis(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
@@ -941,7 +941,7 @@ class BlhcWorkflowTests(
                 new_blhc_workflow, expected_callback_statuses
             )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_compute_system_required_tags(self) -> None:
         package_build_log_1 = self.playground.create_build_log_artifact(
             source="hello"
@@ -963,7 +963,7 @@ class BlhcWorkflowTests(
             [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_compute_dynamic_data_with_binary_artifacts(self) -> None:
         binary_uploads = {
             architecture: self.playground.create_upload_artifacts(
@@ -1006,7 +1006,7 @@ class BlhcWorkflowTests(
             ),
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_compute_dynamic_data_with_package_build_logs(self) -> None:
         package_build_log_1 = self.playground.create_build_log_artifact(
             source="hello"
@@ -1036,7 +1036,7 @@ class BlhcWorkflowTests(
             ),
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_get_input_artifacts_with_binary_artifacts(self) -> None:
         binary_uploads = {
             architecture: self.playground.create_upload_artifacts(
@@ -1074,7 +1074,7 @@ class BlhcWorkflowTests(
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_get_input_artifacts_with_package_build_logs(self) -> None:
         package_build_log_1 = self.playground.create_build_log_artifact(
             source="hello"
@@ -1113,7 +1113,7 @@ class BlhcWorkflowTests(
             ],
         )
 
-    @preserve_task_registry()
+    @preserve_db_task_registry()
     def test_get_input_artifacts_without_source_artifact(self) -> None:
         package_build_log_1 = self.playground.create_build_log_artifact(
             source="hello"
