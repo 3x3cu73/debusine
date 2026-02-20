@@ -238,7 +238,7 @@ class DBTaskTests(TestCase):
                     return_value=required.get("system", set()),
                 ),
             ):
-                task.apply_task_configuration(None)
+                task.apply_task_configuration()
                 self.assertEqual(
                     task.work_request.scheduler_tags_provided, expected_provided
                 )

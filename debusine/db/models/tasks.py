@@ -29,7 +29,12 @@ from typing import (
 )
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import TaskTypes, WorkRequestResults
+from debusine.artifacts.models import (
+    CollectionCategory,
+    TaskTypes,
+    WorkRequestResults,
+)
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -642,15 +647,8 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
         return provided_tags
 
-    def apply_task_configuration(
-        self, config_collection: Collection | None
-    ) -> None:
-        """
-        Apply task configuration to this task and work request.
-
-        This is not part of TaskDatabaseInterface, as it is only used
-        Django-side.
-        """
+    def apply_task_configuration(self) -> None:
+        """Apply task configuration to this task and work request."""
         import debusine.server.tags as tags
         import debusine.tasks.tags as ttags
         import debusine.worker.tags as wtags
@@ -658,6 +656,28 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
         )
+
+        self.work_request.configured_task_data = None
+        self.work_request.dynamic_task_data = None
+
+        # Lookup the task-configuration collection to use
+        config_collection: Collection | None = None
+        if (task_configuration := self.data.task_configuration) is not None:
+            # Look up the debusine:task-configuration collection
+            try:
+                lookup_result = self.work_request.lookup_single(
+                    lookup=task_configuration,
+                    default_category=CollectionCategory.TASK_CONFIGURATION,
+                    expect_type=LookupChildType.COLLECTION,
+                )
+            except KeyError:
+                if (
+                    task_configuration
+                    != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
+                ):
+                    raise
+            else:
+                config_collection = lookup_result.collection
 
         # Compute the configured task data
         self.work_request.configured_task_data = self.data.model_dump(
