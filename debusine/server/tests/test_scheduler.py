@@ -70,7 +70,6 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
     SbuildBuildComponent,
-    SbuildData,
     SbuildInput,
     WorkerType,
 )
@@ -101,7 +100,7 @@ class FakeTaskDatabase(FakeTaskDatabaseBase, TaskDatabase):
 class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
-    SAMPLE_TASK_DATA = SbuildData(
+    SAMPLE_TASK_DATA = Sbuild.Data(
         input=SbuildInput(source_artifact=10),
         environment="debian/match:codename=sid",
         build_architecture="amd64",

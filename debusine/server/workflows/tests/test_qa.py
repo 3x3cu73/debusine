@@ -45,7 +45,7 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -55,7 +55,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     RegressionAnalysis,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -140,7 +139,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     for arch in architectures:
                         child = sbuild.create_child_worker(
                             task_name="sbuild",
-                            task_data=SbuildData(
+                            task_data=Sbuild.Data(
                                 input=SbuildInput(
                                     source_artifact=source_artifact_id
                                 ),

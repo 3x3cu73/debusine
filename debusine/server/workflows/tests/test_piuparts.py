@@ -51,6 +51,7 @@ from debusine.server.workflows.tests.helpers import (
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
 )
+from debusine.tasks import Sbuild
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     ActionUpdateCollectionWithArtifacts,
@@ -61,7 +62,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RegressionAnalysisStatus,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -196,7 +196,7 @@ class PiupartsWorkflowTests(
                 for architecture in architectures:
                     child = sbuild.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=Sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),
@@ -1540,7 +1540,7 @@ class PiupartsWorkflowTests(
                     )
                     sbuild = sbuild.create_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=Sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),

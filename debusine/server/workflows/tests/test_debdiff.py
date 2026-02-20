@@ -42,6 +42,7 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.tasks import Sbuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DebDiffFlags,
@@ -51,7 +52,6 @@ from debusine.tasks.models import (
     LookupSingle,
     OutputData,
     OutputDataError,
-    SbuildData,
     SbuildInput,
 )
 from debusine.test.django import preserve_db_task_registry
@@ -133,7 +133,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                 for arch in sbuild_architectures:
                     sbuild = self.work_request_ensure_child_worker(
                         task_name="sbuild",
-                        task_data=SbuildData(
+                        task_data=Sbuild.Data(
                             input=SbuildInput(
                                 source_artifact=source_artifact.id
                             ),

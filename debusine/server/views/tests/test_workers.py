@@ -31,9 +31,9 @@ from debusine.server.views.workers import (
     UpdateWorkerDynamicMetadataView,
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
+from debusine.tasks import Sbuild
 from debusine.tasks.models import (
     OutputData,
-    SbuildData,
     SbuildInput,
     WorkerType,
 )
@@ -213,7 +213,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         environment_item = self.playground.create_debian_environment()
         assert environment_item.artifact is not None
         source_artifact = self.playground.create_source_artifact()
-        task_data = SbuildData(
+        task_data = Sbuild.Data(
             input=SbuildInput(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
@@ -565,7 +565,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         environment_item = cls.playground.create_debian_environment()
         assert environment_item.artifact is not None
         source_artifact = cls.playground.create_source_artifact()
-        task_data = SbuildData(
+        task_data = Sbuild.Data(
             input=SbuildInput(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
@@ -681,7 +681,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         environment_item = self.playground.create_debian_environment()
         assert environment_item.artifact is not None
         source_artifact = self.playground.create_source_artifact()
-        task_data = SbuildData(
+        task_data = Sbuild.Data(
             input=SbuildInput(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
