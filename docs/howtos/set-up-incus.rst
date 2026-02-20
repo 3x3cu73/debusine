@@ -110,7 +110,8 @@ Create a ``debusine`` profile:
     $ incus profile show debusine
     config:
       raw.lxc: lxc.mount.auto=sys
-      security.secureboot: "false"
+      security.nesting: true
+      security.secureboot: false
     description: ""
     devices:
       host0:
