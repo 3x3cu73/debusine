@@ -298,18 +298,6 @@ class BaseTaskTests(TestCase):
             SampleWait.prefix_with_task_name("foo"), "wait:samplewait:foo"
         )
 
-    def test_get_subject(self) -> None:
-        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
-            subject="hello"
-        )
-
-        self.assertEqual(self.task.get_subject(), "hello")
-
-    def test_get_subject_dynamic_task_data_is_none(self) -> None:
-        self.task.dynamic_data = None
-
-        self.assertIsNone(self.task.get_subject())
-
     def test_configure_sets_data_attribute(self) -> None:
         """task.data is set with configure."""
         task_data = {
@@ -712,52 +700,6 @@ class BaseTaskTests(TestCase):
         self.assertFalse(self.task.aborted)
         self.task.abort()
         self.assertTrue(self.task.aborted)
-
-    def test_is_valid_task_name(self) -> None:
-        """BaseTask.is_valid_task_name() with a valid name."""
-        self.assertTrue(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "sbuild")
-        )
-
-    def test_is_valid_task_name_lowercases(self) -> None:
-        """BaseTask.is_valid_task_name() with a valid name with upper case."""
-        self.assertTrue(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "Sbuild")
-        )
-
-    def test_is_valid_task_name_invalid_type(self) -> None:
-        """BaseTask.is_valid_task_name() with an invalid type."""
-        self.assertFalse(
-            self.task.is_valid_task_name(
-                cast(TaskTypes, "does-not-exist"), "sbuild"
-            )
-        )
-
-    def test_is_valid_task_name_invalid(self) -> None:
-        """BaseTask.is_valid_task_name() with an invalid name."""
-        self.assertFalse(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "not_a_real_task")
-        )
-
-    def test_task_names_worker(self) -> None:
-        """BaseTask.task_names() returns all available worker tasks."""
-        task_names = self.task.task_names(TaskTypes.WORKER)
-        self.assertGreater(len(task_names), 0)
-        self.assertIn("noop", task_names)
-
-    def test_worker_task_names(self) -> None:
-        """BaseTask.worker_task_names() returns all available worker tasks."""
-        task_names = self.task.worker_task_names()
-        self.assertGreater(len(task_names), 0)
-        self.assertIn("noop", task_names)
-
-    def test_is_worker_task(self) -> None:
-        """BaseTask.is_worker_task() knows that noop is a WORKER task."""
-        self.assertTrue(self.task.is_worker_task("noop"))
-
-    def test_is_worker_task_false(self) -> None:
-        """BaseTask.is_worker_task(): nonexistent isn't a WORKER task."""
-        self.assertFalse(self.task.is_worker_task("nonexistent"))
 
     def test_ensure_artifact_categories_artifact(self) -> None:
         ensure_artifact_categories(
