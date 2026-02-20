@@ -176,18 +176,6 @@ class Autopkgtest(
         )
 
     @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return [
-            self.dynamic_data.environment_id,
-            self.dynamic_data.input_source_artifact_id,
-            *self.dynamic_data.input_binary_artifacts_ids,
-            *self.dynamic_data.input_context_artifacts_ids,
-        ]
-
-    @override
     def check_directory_for_consistency_errors(
         self, build_directory: Path
     ) -> list[str]:

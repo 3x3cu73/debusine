@@ -162,23 +162,6 @@ class Sbuild(
                 return self.data.build_architecture
 
     @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """
-        Return the list of input artifact IDs used by this task.
-
-        This refers to the artifacts actually used by the task. If
-        dynamic_data is empty, this returns the empty list.
-        """
-        if not self.dynamic_data:
-            return []
-        result: list[int] = []
-        if val := self.dynamic_data.environment_id:
-            result.append(val)
-        result.append(self.dynamic_data.input_source_artifact_id)
-        result.extend(self.dynamic_data.input_extra_binary_artifacts_ids)
-        return result
-
-    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""

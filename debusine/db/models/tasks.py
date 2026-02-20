@@ -150,11 +150,18 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
-        #: Validated task data submitted through :py:meth:`configure` without
-        # DBTask generic data
-        self._configure(
-            work_request.used_task_data, work_request.dynamic_task_data
-        )
+        #: Validate task data and dynamic data
+        try:
+            self.data = self.task_data_type(**work_request.used_task_data)
+            self.dynamic_data = (
+                None
+                if work_request.dynamic_task_data is None
+                else self.dynamic_task_data_type(
+                    **work_request.dynamic_task_data
+                )
+            )
+        except ValueError as exc:
+            raise TaskConfigError(None, original_exception=exc)
 
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
@@ -319,32 +326,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         return self.build_dynamic_data(task_database)
 
-    def _configure(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """
-        Configure the task with the supplied ``task_data``.
-
-        The supplied data is validated against the pydantic data model for the
-        type of task being configured. If validation fails, a TaskConfigError
-        is raised. Otherwise, the `data` attribute is filled with the supplied
-        `task_data`.
-
-        :param dict task_data: The supplied data describing the task.
-        :raises TaskConfigError: if the dict does not validate.
-        """
-        try:
-            self.data = self.task_data_type(**task_data)
-            self.dynamic_data = (
-                None
-                if dynamic_task_data is None
-                else self.dynamic_task_data_type(**dynamic_task_data)
-            )
-        except ValueError as exc:
-            raise TaskConfigError(None, original_exception=exc)
-
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
         try:
@@ -443,7 +424,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """Return list of sub-task names not of type TaskTypes.SERVER."""
         return sorted(DBTask._sub_tasks[TaskTypes.WORKER].keys())
 
-    @abstractmethod
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of input artifact IDs used by this task.
@@ -455,6 +435,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
+        if self.dynamic_data is None:
+            return []
+        return self.dynamic_data.get_input_artifacts_ids()
 
     def get_label(self) -> str:
         """Return a short human-readable label for the task."""
@@ -717,11 +700,6 @@ class DefaultDynamicData[TD: BaseTaskData](
         """Return default dynamic data."""
         return BaseDynamicTaskData()
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
-        return []
-
 
 class DBWorkerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     DBTask[TD, DTD], metaclass=ABCMeta
@@ -784,10 +762,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     @override
     def build_architecture(self) -> str | None:
         return self.task.build_architecture()
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        return self.task.get_input_artifacts_ids()
 
     @override
     def compute_system_required_tags(self) -> set[str]:
