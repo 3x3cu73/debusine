@@ -26,10 +26,8 @@ from debian import deb822
 from debusine.artifacts import LocalArtifact, SourcePackage, Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebusineSigningOutput,
-    EmptyArtifactData,
     WorkRequestResults,
 )
 from debusine.artifacts.playground import ArtifactPlayground
@@ -39,17 +37,16 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
 )
-from debusine.tasks import AssembleSignedSource, TaskConfigError
+from debusine.tasks import AssembleSignedSource
 from debusine.tasks.assemble_signed_source import AssembleError
 from debusine.tasks.models import (
     AssembleSignedSourceDynamicData,
-    LookupMultiple,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -98,46 +95,37 @@ class AssembleSignedSourceTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
+        self.task_db = MockTaskDatabase(
+            environment=ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            template=ArtifactInfo(
+                id=11,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="template",
+                    srcpkg_version="1.0-1",
+                    deb_fields={
+                        "Package": "hello",
+                        "Version": "1.0-1",
+                        "Architecture": "amd64",
+                    },
+                    deb_control_files=[],
+                ),
+            ),
+            signed=MultipleArtifactInfo(
                 (
-                    "debian/match:codename=bookworm:format=tarball:"
-                    "backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # template
-                (11, None): ArtifactInfo(
-                    id=11,
-                    category=ArtifactCategory.BINARY_PACKAGE,
-                    data=DebianBinaryPackage(
-                        srcpkg_name="template",
-                        srcpkg_version="1.0-1",
-                        deb_fields={
-                            "Package": "hello",
-                            "Version": "1.0-1",
-                            "Architecture": "amd64",
-                        },
-                        deb_control_files=[],
-                    ),
-                ),
-            },
-            multiple_lookups={
-                # signed
-                (LookupMultiple((12,)), None): [
                     ArtifactInfo(
                         id=12,
                         category=ArtifactCategory.SIGNING_OUTPUT,
                         data=DebusineSigningOutput(
                             purpose=KeyPurpose.UEFI, fingerprint="", results=[]
                         ),
-                    )
-                ]
-            },
+                    ),
+                )
+            ),
         )
 
     def test_can_run_on(self) -> None:
@@ -196,20 +184,11 @@ class AssembleSignedSourceTests(
             ),
         )
 
-    def test_compute_dynamic_data_subject_raise_task_config_error(self) -> None:
-        self.task_db.single_lookups[(11, None)] = ArtifactInfo(
-            id=11,
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data=EmptyArtifactData(),
+    def test_acceptable_input_categories(self) -> None:
+        self.assertEqual(
+            AssembleSignedSource.inputs["template"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.BINARY_PACKAGE,),
         )
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"^template: unexpected artifact category: "
-            r"'debian:source-package'. Valid categories: "
-            r"\['debian:binary-package'\]$",
-        ):
-            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

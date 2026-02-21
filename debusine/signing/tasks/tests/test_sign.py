@@ -52,9 +52,9 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask, Sign
 from debusine.signing.tasks.models import SignDynamicData
-from debusine.tasks.models import LookupMultiple, WorkerType
-from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.tasks.models import WorkerType
+from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -300,17 +300,16 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                # unsigned
-                (LookupMultiple((2,)), None): [
+        task_db = MockTaskDatabase(
+            unsigned=MultipleArtifactInfo(
+                (
                     ArtifactInfo(
                         id=2,
                         category=ArtifactCategory.SIGNING_INPUT,
                         data=DebusineSigningInput(),
-                    )
-                ]
-            },
+                    ),
+                )
+            )
         )
 
         task = Sign(
@@ -330,17 +329,16 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
         """Dynamic data copies `binary_package_name` from `unsigned`."""
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                # unsigned
-                (LookupMultiple((2,)), None): [
+        task_db = MockTaskDatabase(
+            unsigned=MultipleArtifactInfo(
+                (
                     ArtifactInfo(
                         id=2,
                         category=ArtifactCategory.SIGNING_INPUT,
                         data=DebusineSigningInput(binary_package_name="hello"),
-                    )
-                ]
-            },
+                    ),
+                )
+            )
         )
 
         task = Sign(

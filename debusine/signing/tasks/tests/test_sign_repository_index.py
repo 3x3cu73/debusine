@@ -45,9 +45,8 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
 from debusine.signing.tasks.tests.test_sign import SignTestMixin
-from debusine.tasks import TaskConfigError
 from debusine.tasks.server import ArtifactInfo, CollectionInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
@@ -83,24 +82,23 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertCountEqual(task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (2, None): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.REPOSITORY_INDEX,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            single_collection_lookups={
-                (f"sid@{CollectionCategory.SUITE}", None): CollectionInfo(
+        task_db = MockTaskDatabase(
+            unsigned=ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.REPOSITORY_INDEX,
+                data=EmptyArtifactData(),
+            ),
+            suite_archive=[
+                CollectionInfo(
                     id=1,
                     scope_name="scope",
                     workspace_name="workspace",
                     category=CollectionCategory.SUITE,
                     name="sid",
                     data={"signing_keys": ["ABC123"]},
-                )
-            },
+                ),
+                None,
+            ],
         )
 
         task = SignRepositoryIndex(
@@ -119,62 +117,15 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
             ),
         )
 
-    def test_compute_dynamic_data_wrong_suite_collection_category(self) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (2, None): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.REPOSITORY_INDEX,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            single_collection_lookups={
-                ("sid", None): CollectionInfo(
-                    id=1,
-                    scope_name="scope",
-                    workspace_name="workspace",
-                    category=CollectionCategory.TEST,
-                    name="sid",
-                    data={},
-                )
-            },
-        )
-
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": "sid",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            rf"^suite_collection: unexpected collection category: "
-            rf"'{CollectionCategory.TEST}'\. "
-            rf"Expected: '{CollectionCategory.SUITE}'$",
-        ):
-            task_db.resolve_inputs(task)
-
     def test_compute_dynamic_data_signing_keys_from_archive(self) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (2, None): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.REPOSITORY_INDEX,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            single_collection_lookups={
-                (f"_@{CollectionCategory.ARCHIVE}", None): CollectionInfo(
-                    id=1,
-                    scope_name="scope",
-                    workspace_name="workspace",
-                    category=CollectionCategory.ARCHIVE,
-                    name="_",
-                    data={"signing_keys": ["ABC123"]},
-                ),
-                (f"sid@{CollectionCategory.SUITE}", None): CollectionInfo(
+        task_db = MockTaskDatabase(
+            unsigned=ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.REPOSITORY_INDEX,
+                data=EmptyArtifactData(),
+            ),
+            suite_archive=[
+                CollectionInfo(
                     id=2,
                     scope_name="scope",
                     workspace_name="workspace",
@@ -182,7 +133,15 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                     name="sid",
                     data={},
                 ),
-            },
+                CollectionInfo(
+                    id=1,
+                    scope_name="scope",
+                    workspace_name="workspace",
+                    category=CollectionCategory.ARCHIVE,
+                    name="_",
+                    data={"signing_keys": ["ABC123"]},
+                ),
+            ],
         )
 
         task = SignRepositoryIndex(
@@ -202,16 +161,14 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         )
 
     def test_compute_dynamic_data_no_archive_or_signing_keys(self) -> None:
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (2, None): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.REPOSITORY_INDEX,
-                    data=EmptyArtifactData(),
-                ),
-            },
-            single_collection_lookups={
-                (f"sid@{CollectionCategory.SUITE}", None): CollectionInfo(
+        task_db = MockTaskDatabase(
+            unsigned=ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.REPOSITORY_INDEX,
+                data=EmptyArtifactData(),
+            ),
+            suite_archive=[
+                CollectionInfo(
                     id=1,
                     scope_name="scope",
                     workspace_name="workspace",
@@ -219,7 +176,8 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
                     name="sid",
                     data={},
                 ),
-            },
+                None,
+            ],
         )
 
         task = SignRepositoryIndex(

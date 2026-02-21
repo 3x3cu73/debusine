@@ -518,6 +518,9 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         Build a dynamic task data structure for this task.
 
+        This method can only be called after all the task fields have been
+        resolved.
+
         :returns: the newly created dynamic task data
         """
 
