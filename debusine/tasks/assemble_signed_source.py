@@ -98,6 +98,11 @@ class AssembleSignedSource(
         return bool(worker_metadata.get(executor_available_key, False))
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.template.data, DebianBinaryPackage)
+        return get_binary_package_name(self.template.data)
+
+    @override
     def build_dynamic_data(self) -> AssembleSignedSourceDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -117,7 +122,7 @@ class AssembleSignedSource(
             environment_id=self.environment.id,
             template_id=template.id,
             signed_ids=self.signed.get_ids(),
-            subject=package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{package_name}_{package_version} "
             f"({package_architectures})",
         )

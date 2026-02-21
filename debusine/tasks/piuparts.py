@@ -94,6 +94,23 @@ class Piuparts(
         self._scripts_dir: Path | None = None
 
     @override
+    def get_subject(self) -> str | None:
+        package_names = []
+        for i, binary_artifact in enumerate(self.input_binary_artifacts):
+            assert isinstance(
+                binary_artifact.data,
+                (DebianBinaryPackage, DebianUpload),
+            )
+            package_names.append(get_source_package_name(binary_artifact.data))
+        package_names_sorted = sorted(package_names)
+        return " ".join(package_names_sorted)
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        assert isinstance(self.base_tgz.data, DebianSystemTarball)
+        return self.base_tgz.data.codename
+
+    @override
     def build_dynamic_data(self) -> PiupartsDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -123,7 +140,6 @@ class Piuparts(
         runtime_context = (
             f"{base_tgz.data.codename}:{self.build_architecture()}"
         )
-        configuration_context = base_tgz.data.codename
         package_names_sorted = sorted(package_names)
 
         if len(package_names_sorted) == 1 and len(source_versions) == 1:
@@ -141,10 +157,10 @@ class Piuparts(
             extra_repositories=self.extra_repositories,
             input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
-            subject=" ".join(package_names_sorted),
+            subject=self.get_subject(),
             parameter_summary=parameter_summary,
             runtime_context=runtime_context,
-            configuration_context=configuration_context,
+            configuration_context=self.get_configuration_context(),
         )
 
     @override

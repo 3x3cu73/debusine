@@ -97,6 +97,11 @@ class ExtractForSigning(
         return bool(worker_metadata.get(executor_available_key, False))
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.template_artifact.data, DebianBinaryPackage)
+        return get_binary_package_name(self.template_artifact.data)
+
+    @override
     def build_dynamic_data(self) -> ExtractForSigningDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -124,7 +129,7 @@ class ExtractForSigning(
             environment_id=self.environment.id,
             input_template_artifact_id=template_artifact.id,
             input_binary_artifacts_ids=individual_binary_artifact_ids,
-            subject=binary_package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{binary_package_name}_{version} "
             f"({architectures_str})",
         )

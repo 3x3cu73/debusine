@@ -17,44 +17,49 @@ from django.test import TestCase
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import SigningNoop
+from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks import TaskConfigError
 
 
-class SigningNoopTests(TestCase):
+class SigningNoopTests(TaskHelperMixin[SigningNoop], TestCase):
     """Test the SigningNoop task."""
 
+    SAMPLE_TASK_DATA = {"result": WorkRequestResults.SUCCESS}
+
+    def test_get_subject(self) -> None:
+        self.assertIsNone(self.get_subject())
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context())
+
     def test_get_provided_worker_tags(self) -> None:
-        task = SigningNoop({"result": WorkRequestResults.SUCCESS})
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
-            [
-                wtags.TASK_PREFIX + "signing:noop:version:1",
-            ],
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:noop:version:1"],
         )
 
     def test_execute_result_success(self) -> None:
         """If result=SUCCESS, the task returns SUCCESS."""
-        noop = SigningNoop({"result": WorkRequestResults.SUCCESS})
-        noop._debug_log_files_directory = TemporaryDirectory(
+        self.task._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )
-        self.addCleanup(noop._debug_log_files_directory.cleanup)
+        self.addCleanup(self.task._debug_log_files_directory.cleanup)
         with mock.patch.object(
-            noop, "_upload_work_request_debug_logs", autospec=True
+            self.task, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertEqual(noop.execute(), WorkRequestResults.SUCCESS)
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
     def test_execute_result_failure(self) -> None:
         """If result=FAILURE, the task returns FAILURE."""
-        noop = SigningNoop({"result": WorkRequestResults.FAILURE})
-        noop._debug_log_files_directory = TemporaryDirectory(
+        self.task_data["result"] = WorkRequestResults.FAILURE
+        self.task._debug_log_files_directory = TemporaryDirectory(
             prefix="debusine-tests-"
         )
-        self.addCleanup(noop._debug_log_files_directory.cleanup)
+        self.addCleanup(self.task._debug_log_files_directory.cleanup)
         with mock.patch.object(
-            noop, "_upload_work_request_debug_logs", autospec=True
+            self.task, "_upload_work_request_debug_logs", autospec=True
         ):
-            self.assertEqual(noop.execute(), WorkRequestResults.FAILURE)
+            self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""

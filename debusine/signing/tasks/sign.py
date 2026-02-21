@@ -93,6 +93,10 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         return True
 
     @override
+    def get_subject(self) -> str | None:
+        return None
+
+    @override
     def build_dynamic_data(self) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
         unsigned = self.unsigned

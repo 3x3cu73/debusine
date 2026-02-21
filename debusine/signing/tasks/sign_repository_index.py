@@ -49,6 +49,10 @@ class SignRepositoryIndex(
         self._signed_path: Path | None = None
 
     @override
+    def get_subject(self) -> str | None:
+        return None
+
+    @override
     def build_dynamic_data(self) -> SignRepositoryIndexDynamicData:
         """Resolve lookups for this task."""
         suite, archive = self.suite_archive

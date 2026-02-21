@@ -56,6 +56,22 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         self._upload_artifact: Upload | None = None
 
     @override
+    def get_subject(self) -> str | None:
+        source_package_names = set()
+        for upload_artifact in self.uploads:
+            assert isinstance(upload_artifact.data, DebianUpload)
+            source_package_names.add(
+                get_source_package_name(upload_artifact.data)
+            )
+        source_package_names_sorted = sorted(source_package_names)
+
+        return (
+            source_package_names_sorted[0]
+            if len(source_package_names_sorted) == 1
+            else None
+        )
+
+    @override
     def build_dynamic_data(self) -> MergeUploadsDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -63,25 +79,13 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         :subject: shared source package name across all uploads
         :parameter_summary: subject (list of architectures)
         """
-        source_package_names = set()
         architectures = set()
         for upload_artifact in self.uploads:
             assert isinstance(upload_artifact.data, DebianUpload)
-
-            source_package_names.add(
-                get_source_package_name(upload_artifact.data)
-            )
             architectures |= get_architectures(upload_artifact.data)
-
-        source_package_names_sorted = sorted(source_package_names)
         architectures_sorted = ", ".join(sorted(architectures))
 
-        subject = (
-            source_package_names_sorted[0]
-            if len(source_package_names_sorted) == 1
-            else None
-        )
-
+        subject = self.get_subject()
         if subject is not None:
             parameter_summary = f"{subject} ({architectures_sorted})"
         else:

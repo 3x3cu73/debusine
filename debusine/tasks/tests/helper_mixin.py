@@ -361,6 +361,22 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         self.task_db.resolve_inputs(task)
         return task.build_dynamic_data()
 
+    def get_subject[DTD: BaseDynamicTaskData](
+        self, task: BaseTask[Any, DTD]
+    ) -> str | None:
+        """Compute the subject for this task."""
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task)
+        return task.get_subject()
+
+    def get_configuration_context[DTD: BaseDynamicTaskData](
+        self, task: BaseTask[Any, DTD]
+    ) -> str | None:
+        """Compute the configuration context for this task."""
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task)
+        return task.get_configuration_context()
+
     def set_dynamic_data(self) -> None:
         """
         Compute and store the task's dynamic data.
@@ -671,6 +687,10 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     BaseTask[TD, DTD], metaclass=abc.ABCMeta
 ):
     """Common test implementation of abstract task methods."""
+
+    @override
+    def get_subject(self) -> str | None:
+        raise NotImplementedError()
 
     @override
     def build_dynamic_data(self) -> DTD:

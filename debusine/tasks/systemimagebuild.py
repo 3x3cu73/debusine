@@ -26,6 +26,14 @@ class SystemImageBuild(
     TASK_VERSION = 1
 
     @override
+    def get_subject(self) -> str | None:
+        return self.data.bootstrap_repositories[0].suite
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        return self.data.bootstrap_options.architecture
+
+    @override
     def build_dynamic_data(self) -> BaseDynamicTaskData:
         """Compute dynamic data."""
         suite_name = self.data.bootstrap_repositories[0].suite

@@ -133,6 +133,20 @@ class Autopkgtest(
         )
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(
+            self.input_source_artifact.data, (DebianSourcePackage, DebianUpload)
+        )
+        return get_source_package_name(self.input_source_artifact.data)
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        assert isinstance(
+            self.environment.data, (DebianSystemTarball, DebianSystemImage)
+        )
+        return self.environment.data.codename
+
+    @override
     def build_dynamic_data(self) -> AutopkgtestDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -159,14 +173,14 @@ class Autopkgtest(
             input_source_artifact_id=input_source_artifact.id,
             input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
             input_context_artifacts_ids=self.input_context_artifacts.get_ids(),
-            subject=package_name,
+            subject=self.get_subject(),
             # TODO: It would probably be better to get the architecture of
             # the input binary artifacts and use that in the parameter
             # summary.
             parameter_summary=f"{package_name}_{package_version} "
             f"({self.data.build_architecture})",
             runtime_context=f"{self.build_architecture()}:{self.backend}",
-            configuration_context=self.environment.data.codename,
+            configuration_context=self.get_configuration_context(),
         )
 
     @override

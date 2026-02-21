@@ -33,6 +33,10 @@ class GenerateKey(
     _key: Key | None = None
 
     @override
+    def get_subject(self) -> str | None:
+        return None
+
+    @override
     def run(self, execute_directory: Path) -> WorkRequestResults:  # noqa: U100
         """Execute the task."""
         assert self.work_request_id is not None

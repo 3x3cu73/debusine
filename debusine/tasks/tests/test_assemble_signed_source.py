@@ -184,6 +184,12 @@ class AssembleSignedSourceTests(
             ),
         )
 
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context(self.task))
+
     def test_acceptable_input_categories(self) -> None:
         self.assertEqual(
             AssembleSignedSource.inputs["template"].categories,  # type: ignore[attr-defined]

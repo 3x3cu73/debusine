@@ -99,6 +99,18 @@ class Sbuild(
         self._extra_packages: list[Path] = []
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        return self.input_source_artifact.data.name
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        assert isinstance(
+            self.environment.data, (DebianSystemTarball, DebianSystemImage)
+        )
+        return self.environment.data.codename
+
+    @override
     def build_dynamic_data(self) -> SbuildDynamicData:
         r"""
         Resolve artifact lookups for this task.
@@ -142,11 +154,11 @@ class Sbuild(
                 self.input_extra_binary_artifacts.get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{self.debusine_fqdn}>",
-            subject=source_package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{source_package_name}_{source_version} "
             f"({self._host_architecture})",
             runtime_context=runtime_context,
-            configuration_context=environment.data.codename,
+            configuration_context=self.get_configuration_context(),
         )
 
     @property

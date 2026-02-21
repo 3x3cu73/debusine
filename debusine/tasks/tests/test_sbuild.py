@@ -158,6 +158,12 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ),
         )
 
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "sid")
+
     def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [
             ({"build_architecture": "arm64"}, "arm64"),
