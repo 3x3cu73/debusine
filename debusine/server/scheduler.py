@@ -94,6 +94,13 @@ def _assign_work_request_to_worker(
     :return: The assigned work request, or None if it could not be assigned.
     :raises AssignToWorkerError: if the work request is broken.
     """
+    # Disable tag-based scheduling by default for now, but allow to enable it
+    # with a feature flag so we can test it, before offering it for mainstream
+    # adoption
+    FEATURE_TAG_BASED_SCHEDULING = getattr(
+        settings, "FEATURE_TAG_BASED_SCHEDULING", False
+    )
+
     try:
         task = work_request.get_task(worker=worker)
     except TaskConfigError as exc:
@@ -101,7 +108,9 @@ def _assign_work_request_to_worker(
             f"Failed to configure: {exc}", "configure-failed"
         ) from exc
 
-    if not task.can_run_on(worker.metadata()):
+    if not FEATURE_TAG_BASED_SCHEDULING and not task.can_run_on(
+        worker.metadata()
+    ):
         return None
 
     try:
