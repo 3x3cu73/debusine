@@ -524,6 +524,24 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         :returns: the newly created dynamic task data
         """
 
+    @abstractmethod
+    def get_subject(self) -> str | None:
+        """
+        Return the task subject used to look up task configuration.
+
+        This method can only be called after all the task fields have been
+        resolved.
+        """
+
+    def get_configuration_context(self) -> str | None:
+        """
+        Return the configuration context used to look up task configuration.
+
+        This method can only be called after all the task fields have been
+        resolved.
+        """
+        return None
+
     def _configure(
         self,
         task_data: dict[str, Any],

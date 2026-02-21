@@ -148,6 +148,12 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             ),
         )
 
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context(self.task))
+
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.task_db.field_values["uploads"] = MultipleArtifactInfo(

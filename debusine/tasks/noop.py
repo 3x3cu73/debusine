@@ -30,6 +30,10 @@ class Noop(
     TASK_VERSION = 1
 
     @override
+    def get_subject(self) -> str | None:
+        return None
+
+    @override
     def run(self, execute_directory: Path) -> WorkRequestResults:  # noqa: U100
         """Return self.data.result (was sent by the client)."""
         return self.data.result

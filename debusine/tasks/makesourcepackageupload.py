@@ -56,6 +56,11 @@ class MakeSourcePackageUpload(
         self._shell_script: Path
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        return get_source_package_name(self.input_source_artifact.data)
+
+    @override
     def build_dynamic_data(self) -> MakeSourcePackageUploadDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -70,7 +75,7 @@ class MakeSourcePackageUpload(
         return MakeSourcePackageUploadDynamicData(
             environment_id=self.environment.id,
             input_source_artifact_id=input_source_artifact.id,
-            subject=package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{package_name}_{version}",
         )
 

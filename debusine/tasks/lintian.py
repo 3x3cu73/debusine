@@ -105,6 +105,33 @@ class Lintian(
             self._severities_to_level[severity] = ranking
 
     @override
+    def get_subject(self) -> str | None:
+        if self.input_source_artifact is not None:
+            assert isinstance(
+                self.input_source_artifact.data,
+                (DebianSourcePackage, DebianUpload),
+            )
+            return get_source_package_name(self.input_source_artifact.data)
+
+        for binary_artifact in self.input_binary_artifacts:
+            assert isinstance(
+                binary_artifact.data,
+                (DebianBinaryPackage, DebianUpload),
+            )
+            return get_source_package_name(binary_artifact.data)
+
+        return None
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        if (environment := self.environment) is not None:
+            assert isinstance(
+                environment.data, (DebianSystemTarball, DebianSystemImage)
+            )
+            return environment.data.codename
+        return None
+
+    @override
     def build_dynamic_data(self) -> LintianDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -117,13 +144,12 @@ class Lintian(
           ``distribution`` is ``codename`` of ``environment``.
         :configuration_context: ``codename`` of ``environment``
         """
-        subject = None
+        version = None
         input_source_artifact = self.input_source_artifact
         if input_source_artifact is not None:
             assert isinstance(
                 input_source_artifact.data, (DebianSourcePackage, DebianUpload)
             )
-            subject = get_source_package_name(input_source_artifact.data)
             version = get_source_package_version(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
@@ -132,8 +158,7 @@ class Lintian(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
             )
-            if subject is None:
-                subject = get_source_package_name(binary_artifact.data)
+            if version is None:
                 version = get_source_package_version(binary_artifact.data)
 
         what = {"source", "binary-all", "binary-any"}
@@ -149,7 +174,6 @@ class Lintian(
         what_str = "+".join(sorted(what))
 
         runtime_context = None
-        configuration_context = None
         environment_id = None
         if (environment := self.environment) is not None:
             environment_id = environment.id
@@ -158,8 +182,8 @@ class Lintian(
             )
 
             runtime_context = f"{what_str}:{environment.data.codename}"
-            configuration_context = environment.data.codename
 
+        subject = self.get_subject()
         return LintianDynamicData(
             environment_id=environment_id,
             input_source_artifact_id=(
@@ -171,7 +195,7 @@ class Lintian(
             subject=subject,
             parameter_summary=f"{subject}_{version}",
             runtime_context=runtime_context,
-            configuration_context=configuration_context,
+            configuration_context=self.get_configuration_context(),
         )
 
     @classmethod

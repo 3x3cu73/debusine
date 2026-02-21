@@ -201,6 +201,14 @@ class SystemBootstrap[SBD: SystemBootstrapData](
         return components
 
     @override
+    def get_subject(self) -> str | None:
+        return self.data.bootstrap_repositories[0].suite
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        return self.data.bootstrap_options.architecture
+
+    @override
     def build_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data.
@@ -224,7 +232,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
             parameter_summary = f"{suite_name} ({architecture}-{variant})"
 
         return BaseDynamicTaskData(
-            subject=suite_name,
+            subject=self.get_subject(),
             parameter_summary=parameter_summary,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
             configuration_context=architecture,

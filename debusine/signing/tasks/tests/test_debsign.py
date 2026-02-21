@@ -14,7 +14,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, override
 from unittest import mock
 
 from django.test import TestCase as DjangoTestCase
@@ -45,22 +45,37 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Debsign
 from debusine.signing.tasks.models import DebsignDynamicData
-from debusine.signing.tasks.tests.test_sign import SignTestMixin
+from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks.models import WorkerType
 from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
 
-class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
+class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Debsign` task."""
+
+    SAMPLE_TASK_DATA = {"unsigned": 2, "key": "ABC123"}
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_db.field_values["unsigned"] = ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.UPLOAD,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "source",
+                    "Files": [{"name": "hello_1.0.dsc"}],
+                },
+            ),
+        )
 
     def test_get_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"debsign": True})
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
+            self.task.get_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "signing:debsign:version:1",
                 wtags.CAP_PREFIX + "debsign",
@@ -69,100 +84,83 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_get_provided_worker_tags_debsign_not_available(self) -> None:
         self.mock_is_command_available({"debsign": False})
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
+            self.task.get_provided_worker_tags(),
             [wtags.TASK_PREFIX + "signing:debsign:version:1"],
         )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"debsign": True})
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
-        metadata = task.analyze_worker()
+        metadata = self.task.analyze_worker()
         self.assertEqual(metadata["signing:debsign:available"], True)
 
     def test_analyze_worker_debsign_not_available(self) -> None:
         """analyze_worker() handles debsign not being available."""
         self.mock_is_command_available({"debsign": False})
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
-        metadata = task.analyze_worker()
+        metadata = self.task.analyze_worker()
         self.assertEqual(metadata["signing:debsign:available"], False)
 
     def test_can_run_on(self) -> None:
         """can_run_on returns True if debsign is available."""
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertTrue(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:debsign:available": True,
-                    "signing:debsign:version": task.TASK_VERSION,
+                    "signing:debsign:version": self.task.TASK_VERSION,
                 }
             )
         )
 
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertFalse(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:debsign:available": True,
-                    "signing:debsign:version": task.TASK_VERSION + 1,
+                    "signing:debsign:version": self.task.TASK_VERSION + 1,
                 }
             )
         )
 
     def test_can_run_on_missing_tool(self) -> None:
         """can_run_on returns False if debsign is not available."""
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertFalse(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:debsign:available": False,
-                    "signing:debsign:version": task.TASK_VERSION,
+                    "signing:debsign:version": self.task.TASK_VERSION,
                 }
             )
         )
 
     def test_compute_system_required_tags(self) -> None:
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertCountEqual(
-            task.compute_system_required_tags(), [wtags.CAP_PREFIX + "debsign"]
+            self.task.compute_system_required_tags(),
+            [wtags.CAP_PREFIX + "debsign"],
         )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = MockTaskDatabase(
-            unsigned=ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.UPLOAD,
-                data=DebianUpload(
-                    type="dpkg",
-                    changes_fields={
-                        "Architecture": "source",
-                        "Files": [{"name": "hello_1.0.dsc"}],
-                    },
-                ),
-            )
+        self.assertEqual(
+            self.compute_dynamic_data(), DebsignDynamicData(unsigned_id=2)
         )
 
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
-        task_db.resolve_inputs(task)
-        self.assertEqual(
-            task.build_dynamic_data(), DebsignDynamicData(unsigned_id=2)
-        )
+    def test_get_subject(self) -> None:
+        self.assertIsNone(self.get_subject())
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context())
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
-        task = Debsign(task_data={"unsigned": 1, "key": "ABC123"})
-        self.assertEqual(task.get_input_artifacts_ids(), [])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
-        task.dynamic_data = DebsignDynamicData(unsigned_id=1)
-        self.assertEqual(task.get_input_artifacts_ids(), [1])
+        self.task.dynamic_data = DebsignDynamicData(unsigned_id=1)
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1])
 
     def test_fetch_input_wrong_category(self) -> None:
         """fetch_input checks the category of the unsigned artifact."""
@@ -371,8 +369,12 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
 
 
-class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
+class DebsignIntegrationTests(
+    TaskHelperMixin[Debsign], TestCase, TransactionTestCase
+):
     """Integration tests for the :py:class:`Debsign` task."""
+
+    SAMPLE_TASK_DATA: dict[str, Any] = {}
 
     def generate_signing_key(self, service_private_key: PrivateKey) -> Key:
         """Generate a signing key."""

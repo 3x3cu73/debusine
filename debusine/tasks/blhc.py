@@ -53,6 +53,11 @@ class Blhc(
         self._blhc_target: Path | None = None
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.input_artifact.data, DebianPackageBuildLog)
+        return get_source_package_name(self.input_artifact.data)
+
+    @override
     def build_dynamic_data(self) -> BlhcDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -74,7 +79,7 @@ class Blhc(
             input_artifact_data=input_artifact.data.model_copy(
                 update={"bd_uninstallable": None}
             ),
-            subject=package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{package_name}_{package_version} "
             f"({architectures})",
         )

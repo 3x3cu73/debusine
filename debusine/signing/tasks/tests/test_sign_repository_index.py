@@ -13,7 +13,7 @@ import os
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, override
 from unittest import mock
 
 import gpg
@@ -44,171 +44,126 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
-from debusine.signing.tasks.tests.test_sign import SignTestMixin
+from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks.server import ArtifactInfo, CollectionInfo
-from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
 
-class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
+class SignRepositoryIndexTests(
+    TaskHelperMixin[SignRepositoryIndex],
+    TestCase,
+    DjangoTestCase,
+):
     """Unit tests for the :py:class:`SignRepositoryIndex` task."""
 
-    def test_get_provided_worker_tags(self) -> None:
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
+    SAMPLE_TASK_DATA = {
+        "suite_collection": f"sid@{CollectionCategory.SUITE}",
+        "unsigned": 2,
+        "mode": "clear",
+        "signed_name": "InRelease",
+    }
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_db.field_values["unsigned"] = ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.REPOSITORY_INDEX,
+            data=EmptyArtifactData(),
         )
+        self.task_db.field_values["suite_archive"] = [
+            CollectionInfo(
+                id=2,
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.SUITE,
+                name="sid",
+                data={},
+            ),
+            CollectionInfo(
+                id=1,
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.ARCHIVE,
+                name="_",
+                data={"signing_keys": ["KEY_ARCHIVE"]},
+            ),
+        ]
+
+    def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
-            [
-                wtags.TASK_PREFIX + "signing:signrepositoryindex:version:1",
-            ],
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:signrepositoryindex:version:1"],
         )
 
     def test_compute_system_required_tags(self) -> None:
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        self.assertCountEqual(task.compute_system_required_tags(), [])
+        self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
-    def test_compute_dynamic_data(self) -> None:
-        task_db = MockTaskDatabase(
-            unsigned=ArtifactInfo(
+    def test_get_subject(self) -> None:
+        self.assertIsNone(self.get_subject())
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context())
+
+    def test_compute_dynamic_data_signing_keys_from_suite(self) -> None:
+        self.task_db.field_values["suite_archive"] = [
+            CollectionInfo(
                 id=2,
-                category=ArtifactCategory.REPOSITORY_INDEX,
-                data=EmptyArtifactData(),
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.SUITE,
+                name="sid",
+                data={"signing_keys": ["KEY_SUITE"]},
             ),
-            suite_archive=[
-                CollectionInfo(
-                    id=1,
-                    scope_name="scope",
-                    workspace_name="workspace",
-                    category=CollectionCategory.SUITE,
-                    name="sid",
-                    data={"signing_keys": ["ABC123"]},
-                ),
-                None,
-            ],
-        )
+            CollectionInfo(
+                id=1,
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.ARCHIVE,
+                name="_",
+                data={"signing_keys": ["KEY_ARCHIVE"]},
+            ),
+        ]
 
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.build_dynamic_data(),
+            self.compute_dynamic_data(),
             SignRepositoryIndexDynamicData(
-                signing_keys=["ABC123"], unsigned_id=2
+                signing_keys=["KEY_SUITE"], unsigned_id=2
             ),
         )
 
     def test_compute_dynamic_data_signing_keys_from_archive(self) -> None:
-        task_db = MockTaskDatabase(
-            unsigned=ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.REPOSITORY_INDEX,
-                data=EmptyArtifactData(),
-            ),
-            suite_archive=[
-                CollectionInfo(
-                    id=2,
-                    scope_name="scope",
-                    workspace_name="workspace",
-                    category=CollectionCategory.SUITE,
-                    name="sid",
-                    data={},
-                ),
-                CollectionInfo(
-                    id=1,
-                    scope_name="scope",
-                    workspace_name="workspace",
-                    category=CollectionCategory.ARCHIVE,
-                    name="_",
-                    data={"signing_keys": ["ABC123"]},
-                ),
-            ],
-        )
-
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.build_dynamic_data(),
+            self.compute_dynamic_data(),
             SignRepositoryIndexDynamicData(
-                signing_keys=["ABC123"], unsigned_id=2
+                signing_keys=["KEY_ARCHIVE"], unsigned_id=2
             ),
         )
 
     def test_compute_dynamic_data_no_archive_or_signing_keys(self) -> None:
-        task_db = MockTaskDatabase(
-            unsigned=ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.REPOSITORY_INDEX,
-                data=EmptyArtifactData(),
+        self.task_db.field_values["suite_archive"] = [
+            CollectionInfo(
+                id=1,
+                scope_name="scope",
+                workspace_name="workspace",
+                category=CollectionCategory.SUITE,
+                name="sid",
+                data={},
             ),
-            suite_archive=[
-                CollectionInfo(
-                    id=1,
-                    scope_name="scope",
-                    workspace_name="workspace",
-                    category=CollectionCategory.SUITE,
-                    name="sid",
-                    data={},
-                ),
-                None,
-            ],
-        )
-
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        task_db.resolve_inputs(task)
+            None,
+        ]
         self.assertEqual(
-            task.build_dynamic_data(),
+            self.compute_dynamic_data(),
             SignRepositoryIndexDynamicData(signing_keys=[], unsigned_id=2),
         )
 
     def test_get_input_artifacts_ids(self) -> None:
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 1,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        self.assertEqual(task.get_input_artifacts_ids(), [])
-
-        task.dynamic_data = SignRepositoryIndexDynamicData(
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
+        self.task.dynamic_data = SignRepositoryIndexDynamicData(
             signing_keys=[], unsigned_id=1
         )
-        self.assertEqual(task.get_input_artifacts_ids(), [1])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [1])
 
     def test_fetch_input_no_signing_keys(self) -> None:
         directory = self.create_temporary_directory()
@@ -417,18 +372,10 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
-        task = SignRepositoryIndex(
-            task_data={
-                "suite_collection": f"sid@{CollectionCategory.SUITE}",
-                "unsigned": 2,
-                "mode": "clear",
-                "signed_name": "InRelease",
-            }
-        )
-        task.work_request_id = 1
-        task._file_path = "Release"
-        task._keys = [key]
-        task._permission_check = AssetPermissionCheckResponse(
+        self.task.work_request_id = 1
+        self.task._file_path = "Release"
+        self.task._keys = [key]
+        self.task._permission_check = AssetPermissionCheckResponse(
             has_permission=True,
             username="testuser",
             user_id=123,
@@ -436,8 +383,8 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
-        task.prepare_to_run(download_directory, execute_directory)
+        self.task._debug_log_files_directory = debug_log_files_directory
+        self.task.prepare_to_run(download_directory, execute_directory)
 
         with (
             mock.patch(
@@ -446,9 +393,9 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
             ),
             self.assertRaisesRegex(ValueError, "Boom"),
         ):
-            task.run(execute_directory)
+            self.task.run(execute_directory)
 
-        self.assertIsNone(task._signed_path)
+        self.assertIsNone(self.task._signed_path)
 
     def test_run_success(self) -> None:
         """run() records a successful result if signing succeeds."""
@@ -506,9 +453,11 @@ class SignRepositoryIndexTests(SignTestMixin, TestCase, DjangoTestCase):
 
 
 class SignRepositoryIndexIntegrationTests(
-    SignTestMixin, TestCase, TransactionTestCase
+    TaskHelperMixin[SignRepositoryIndex], TestCase, TransactionTestCase
 ):
     """Integration tests for the :py:class:`SignRepositoryIndex` task."""
+
+    SAMPLE_TASK_DATA: dict[str, Any] = {}
 
     def generate_signing_key(self, service_private_key: PrivateKey) -> Key:
         """Generate a signing key."""

@@ -172,6 +172,12 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             ),
         )
 
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "sid")
+
     def test_compute_dynamic_data_base_tgz_constraints(self) -> None:
         """Dynamic data applies environment-like constraints to base_tgz."""
         self.configure_task(

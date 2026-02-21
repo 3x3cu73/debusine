@@ -146,6 +146,12 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             ),
         )
 
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "source:hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context(self.task))
+
     def test_compute_dynamic_subject_binary_artifacts(self) -> None:
         self.task_db.field_values["source_artifacts"] = []
         self.task_db.field_values["binary_artifacts"] = [
