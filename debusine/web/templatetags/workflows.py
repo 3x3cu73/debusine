@@ -32,7 +32,7 @@ def workflow_runtime_status_small(
     """
     statuses_formatting: dict[WorkRequest.Statuses, tuple[str, str]] = {
         WorkRequest.Statuses.PENDING: ("secondary", "P"),
-        WorkRequest.Statuses.RUNNING: ("secondary", "R"),
+        WorkRequest.Statuses.RUNNING: ("info", "R"),
         WorkRequest.Statuses.COMPLETED: ("primary", "C"),
         WorkRequest.Statuses.ABORTED: ("dark", "A"),
         WorkRequest.Statuses.BLOCKED: ("dark", "B"),
@@ -41,12 +41,9 @@ def workflow_runtime_status_small(
     runtime_status_formatting: dict[
         WorkRequest.RuntimeStatuses, tuple[str, str]
     ] = {
-        WorkRequest.RuntimeStatuses.NEEDS_INPUT: (
-            "secondary",
-            "I",
-        ),
-        WorkRequest.RuntimeStatuses.RUNNING: ("secondary", "R"),
-        WorkRequest.RuntimeStatuses.WAITING: ("secondary", "W"),
+        WorkRequest.RuntimeStatuses.NEEDS_INPUT: ("info", "I"),
+        WorkRequest.RuntimeStatuses.RUNNING: ("info", "R"),
+        WorkRequest.RuntimeStatuses.WAITING: ("info", "W"),
         WorkRequest.RuntimeStatuses.PENDING: ("secondary", "P"),
         WorkRequest.RuntimeStatuses.ABORTED: ("dark", "A"),
         WorkRequest.RuntimeStatuses.COMPLETED: ("primary", "C"),

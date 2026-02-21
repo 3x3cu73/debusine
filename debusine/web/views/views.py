@@ -39,13 +39,13 @@ class ScopeWorkspaceTable(Table[Workspace]):
     running = NumberColumn(
         SafeString(
             '<span title="Running workflows"'
-            ' class="badge text-bg-secondary">R</span>'
+            ' class="badge text-bg-info">R</span>'
         )
     )
     input_needed = NumberColumn(
         SafeString(
             '<span title="Input needed workflows"'
-            ' class="badge text-bg-secondary">I</span>'
+            ' class="badge text-bg-info">I</span>'
         )
     )
     completed = NumberColumn(
