@@ -79,16 +79,6 @@ class Blhc(
             f"({architectures})",
         )
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return [
-            self.dynamic_data.input_artifact_id,
-            self.dynamic_data.environment_id,
-        ]
-
     def _blhc_supports_debian_option(self) -> bool:
         """
         Check whether the environment's blhc supports ``--debian``.

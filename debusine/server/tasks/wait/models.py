@@ -11,6 +11,7 @@
 
 import datetime as dt
 from enum import StrEnum
+from typing import override
 
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -35,6 +36,10 @@ class ExternalDebsignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the ExternalDebsign task."""
 
     unsigned_id: int
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return [self.unsigned_id]
 
 
 class DenyAction(StrEnum):

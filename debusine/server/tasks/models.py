@@ -11,7 +11,7 @@
 
 import datetime as dt
 import re
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Self, override
 
 import pydantic
 
@@ -101,6 +101,10 @@ class PackageUploadDynamicData(BaseDynamicTaskData):
     """Dynamic data for the PackageUpload task."""
 
     input_upload_id: int
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return [self.input_upload_id]
 
 
 class CopyCollectionItemsCopies(BaseTaskData):

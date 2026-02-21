@@ -105,13 +105,6 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         )
 
     @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return self.dynamic_data.unsigned_ids
-
-    @override
     def fetch_input(self, destination: Path) -> bool:
         """Fetch artifacts and database objects needed by the task."""
         assert self.debusine is not None

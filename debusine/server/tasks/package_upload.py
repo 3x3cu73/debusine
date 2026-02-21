@@ -53,13 +53,6 @@ class PackageUpload(
             ).id,
         )
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return [self.dynamic_data.input_upload_id]
-
     def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""
         assert self.dynamic_data

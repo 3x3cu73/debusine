@@ -25,7 +25,6 @@ import time as tm
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
@@ -51,6 +50,10 @@ from debusine.tasks import (
     RunCommandTask,
     Sbuild,
     TaskConfigError,
+    analyze_external_worker_tasks,
+    ensure_artifact_categories,
+    ensure_collection_category,
+    get_provided_external_worker_tags,
 )
 from debusine.tasks.executors import (
     ExecutorImageCategory,
@@ -218,19 +221,6 @@ class BaseTaskTests(TestCase):
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
 
-    def test_set_work_request(self) -> None:
-        # The test runs without the django test runner: avoid importing
-        # the real WorkRequest model
-        work_request = SimpleNamespace(
-            id=123,
-            workspace=SimpleNamespace(name="workspace-name"),
-        )
-
-        self.task.set_work_request(work_request)  # type: ignore[arg-type]
-
-        self.assertEqual(self.task.work_request_id, 123)
-        self.assertEqual(self.task.workspace_name, "workspace-name")
-
     @preserve_task_registry()
     def test_prefix_with_task_name(self) -> None:
         """task.prefix_with_task_name does what it says."""
@@ -310,18 +300,6 @@ class BaseTaskTests(TestCase):
             SampleWait.prefix_with_task_name("foo"), "wait:samplewait:foo"
         )
 
-    def test_get_subject(self) -> None:
-        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
-            subject="hello"
-        )
-
-        self.assertEqual(self.task.get_subject(), "hello")
-
-    def test_get_subject_dynamic_task_data_is_none(self) -> None:
-        self.task.dynamic_data = None
-
-        self.assertIsNone(self.task.get_subject())
-
     def test_configure_sets_data_attribute(self) -> None:
         """task.data is set with configure."""
         task_data = {
@@ -370,7 +348,7 @@ class BaseTaskTests(TestCase):
             {wtags.TASK_PREFIX + "worker:samplebasetask2:version:1"},
         )
 
-    def test_get_provided_worker_tags_all_tasks(self) -> None:
+    def test_get_provided_external_worker_tags(self) -> None:
         self.enterContext(
             mock.patch.object(
                 BaseTask,
@@ -384,7 +362,7 @@ class BaseTaskTests(TestCase):
             )
         )
         self.assertEqual(
-            self.task2.get_provided_worker_tags_all_tasks(),
+            get_provided_external_worker_tags(),
             {
                 wtags.TASK_PREFIX + "worker:samplebasetask1:version:None",
                 wtags.TASK_PREFIX + "worker:samplebasetask2:version:1",
@@ -401,8 +379,7 @@ class BaseTaskTests(TestCase):
         metadata = self.task2.analyze_worker()
         self.assertEqual(metadata["samplebasetask2:version"], 1)
 
-    def test_analyze_worker_all_tasks(self) -> None:
-        """analyze_worker_all_tasks() reports results for each task."""
+    def test_analyze_external_worker(self) -> None:
         patcher = mock.patch.object(
             BaseTask,
             "_sub_tasks",
@@ -416,8 +393,7 @@ class BaseTaskTests(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-        metadata = self.task.analyze_worker_all_tasks()
-
+        metadata = analyze_external_worker_tasks()
         self.assertEqual(
             metadata,
             self.task2.analyze_worker() | self.task.analyze_worker(),
@@ -725,54 +701,8 @@ class BaseTaskTests(TestCase):
         self.task.abort()
         self.assertTrue(self.task.aborted)
 
-    def test_is_valid_task_name(self) -> None:
-        """BaseTask.is_valid_task_name() with a valid name."""
-        self.assertTrue(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "sbuild")
-        )
-
-    def test_is_valid_task_name_lowercases(self) -> None:
-        """BaseTask.is_valid_task_name() with a valid name with upper case."""
-        self.assertTrue(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "Sbuild")
-        )
-
-    def test_is_valid_task_name_invalid_type(self) -> None:
-        """BaseTask.is_valid_task_name() with an invalid type."""
-        self.assertFalse(
-            self.task.is_valid_task_name(
-                cast(TaskTypes, "does-not-exist"), "sbuild"
-            )
-        )
-
-    def test_is_valid_task_name_invalid(self) -> None:
-        """BaseTask.is_valid_task_name() with an invalid name."""
-        self.assertFalse(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "not_a_real_task")
-        )
-
-    def test_task_names_worker(self) -> None:
-        """BaseTask.task_names() returns all available worker tasks."""
-        task_names = self.task.task_names(TaskTypes.WORKER)
-        self.assertGreater(len(task_names), 0)
-        self.assertIn("noop", task_names)
-
-    def test_worker_task_names(self) -> None:
-        """BaseTask.worker_task_names() returns all available worker tasks."""
-        task_names = self.task.worker_task_names()
-        self.assertGreater(len(task_names), 0)
-        self.assertIn("noop", task_names)
-
-    def test_is_worker_task(self) -> None:
-        """BaseTask.is_worker_task() knows that noop is a WORKER task."""
-        self.assertTrue(self.task.is_worker_task("noop"))
-
-    def test_is_worker_task_false(self) -> None:
-        """BaseTask.is_worker_task(): nonexistent isn't a WORKER task."""
-        self.assertFalse(self.task.is_worker_task("nonexistent"))
-
     def test_ensure_artifact_categories_artifact(self) -> None:
-        BaseTask.ensure_artifact_categories(
+        ensure_artifact_categories(
             configuration_key="source_artifact",
             category=ArtifactCategory.TEST,
             expected=[ArtifactCategory.TEST, ArtifactCategory.SOURCE_PACKAGE],
@@ -784,7 +714,7 @@ class BaseTaskTests(TestCase):
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:binary-package'\]$",
         ):
-            BaseTask.ensure_artifact_categories(
+            ensure_artifact_categories(
                 configuration_key="source_artifact",
                 category=ArtifactCategory.TEST,
                 expected=[
@@ -793,7 +723,7 @@ class BaseTaskTests(TestCase):
             )
 
     def test_ensure_collection_category_ok(self) -> None:
-        BaseTask.ensure_collection_category(
+        ensure_collection_category(
             configuration_key="source_collection",
             category=CollectionCategory.TEST,
             expected=CollectionCategory.TEST,
@@ -806,7 +736,7 @@ class BaseTaskTests(TestCase):
             rf"'{CollectionCategory.TEST}'\. "
             rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
-            BaseTask.ensure_collection_category(
+            ensure_collection_category(
                 configuration_key="source_collection",
                 category=CollectionCategory.TEST,
                 expected=CollectionCategory.SUITE,

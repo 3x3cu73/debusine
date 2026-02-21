@@ -39,11 +39,6 @@ class SampleBaseDBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        raise NotImplementedError()
-
 
 class SampleBaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     SampleBaseDBTask[TD, DTD], BaseServerTask[TD, DTD]

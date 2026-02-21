@@ -43,7 +43,6 @@ from typing import (
     BinaryIO,
     ClassVar,
     IO,
-    Optional,
     TYPE_CHECKING,
     TextIO,
     Union,
@@ -54,11 +53,6 @@ from typing import (
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-
-    from debusine.db.models import Collection as CollectionModel
-    from debusine.db.models import WorkRequest
-
-    CollectionModel  # Fake usage for vulture
 
 from debian.debian_support import Version
 
@@ -143,18 +137,100 @@ class TaskConfigError(Exception):
             return str(self.args[0])
 
 
+def ensure_artifact_categories(
+    *,
+    configuration_key: str,
+    category: str,
+    expected: Collection[ArtifactCategory],
+) -> None:
+    """
+    Validate that the artifact's category is one of the expected categories.
+
+    :param configuration_key: Optional key to identify the source of the
+      artifact. Provides additional context in error messages.
+    :param category: The category to validate.
+    :param expected: A collection of valid artifact categories.
+    """
+    valid_categories = [cat.value for cat in sorted(expected)]
+    if category not in valid_categories:
+        raise TaskConfigError(
+            f"{configuration_key}: unexpected artifact "
+            f"category: '{category}'. "
+            f"Valid categories: {valid_categories}"
+        )
+
+
+def ensure_collection_category(
+    *, configuration_key: str, category: str, expected: CollectionCategory
+) -> None:
+    """
+    Validate that the collection's category is as expected.
+
+    :param configuration_key: Optional key to identify the source of the
+      artifact. Provides additional context in error messages.
+    :param category: The category to validate.
+    :param expected: The expected collection category.
+    """
+    if category != expected:
+        raise TaskConfigError(
+            f"{configuration_key}: unexpected collection category: "
+            f"'{category}'. Expected: '{expected}'"
+        )
+
+
+def analyze_external_worker_tasks() -> dict[str, Any]:
+    """
+    Return dictionary with metadata for each task in BaseTask._sub_tasks.
+
+    Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
+    a dictionary with the metadata of each of the subtasks.
+
+    This method is executed in the worker when submitting the dynamic
+    metadata.
+    """
+    metadata = {}
+
+    for registry in BaseTask._sub_tasks.values():
+        for task_class in registry.values():
+            metadata.update(task_class.analyze_worker())
+
+    return metadata
+
+
+def get_provided_external_worker_tags() -> set[str]:
+    """
+    Return the set of worker tags provided by all available tasks.
+
+    This method is called on the worker to collect information about the
+    worker.
+    """
+    tags: set[str] = set()
+
+    for registry in BaseTask._sub_tasks.values():
+        for task_class in registry.values():
+            tags |= task_class.get_provided_worker_tags()
+
+    return tags
+
+
 class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
-    Base class for tasks.
+    Base class for external tasks.
 
-    A BaseTask object serves two purpose: encapsulating the logic of what
-    needs to be done to execute the task (cf :py:meth:`configure`
-    and :py:meth:`execute` that are run on a worker), and supporting the
-    scheduler by determining if a task is suitable for a given worker. That is
-    done in a two-step process, collating metadata from each worker (with the
-    :py:meth:`analyze_worker` method that is run on a worker) and then,
-    based on this metadata, see if a task is suitable (with
+    A BaseTask object serves two purposes: encapsulating the logic of what needs
+    to be done to execute the task on an external worker (cf
+    :py:meth:`configure` and :py:meth:`execute`, that are run on the worker),
+    and supporting the server's task-specific logic, such as scheduling and UI
+    presentation.
+
+    Scheduling support is done in a two-step process: collating metadata from
+    each worker (with the :py:meth:`analyze_worker` method that is run on a
+    worker) and then, based on this metadata, see if a task is suitable (with
     :py:meth:`can_run_on` that is executed on the scheduler).
+
+    If tag-based scheduling is in use, that is replaced by
+    :py:meth`get_provided_worker_tags`, which runs on the worker and reports
+    provided worker tags that need to match what tasks require.
 
     Most concrete task implementations should inherit from
     :py:class:`RunCommandTask` instead.
@@ -236,7 +312,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         self,
         task_data: dict[str, Any],
         dynamic_task_data: dict[str, Any] | None = None,
-        work_request: Optional["WorkRequest"] = None,
     ) -> None:
         """Initialize the task."""
         #: A :py:class:`logging.Logger` instance that can be used in child
@@ -275,20 +350,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
-        # If we're being run from form validation, the work request might
-        # not have an ID.  This is a bit strange, so we only allow it for
-        # worker tasks where it's known to be needed.
-        if work_request is not None and (
-            self.TASK_TYPE != TaskTypes.WORKER or work_request.id is not None
-        ):
-            self.set_work_request(work_request)
-
         self.post_init()
-
-    def set_work_request(self, work_request: "WorkRequest") -> None:
-        """Set this task's work_request_id and workspace_name."""
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
 
     def post_init(self) -> None:
         """Specific post-init code."""
@@ -302,47 +364,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
-
-    @staticmethod
-    def ensure_artifact_categories(
-        *,
-        configuration_key: str,
-        category: str,
-        expected: Collection[ArtifactCategory],
-    ) -> None:
-        """
-        Validate that the artifact's category is one of the expected categories.
-
-        :param configuration_key: Optional key to identify the source of the
-          artifact. Provides additional context in error messages.
-        :param category: The category to validate.
-        :param expected: A collection of valid artifact categories.
-        """
-        valid_categories = [cat.value for cat in sorted(expected)]
-        if category not in valid_categories:
-            raise TaskConfigError(
-                f"{configuration_key}: unexpected artifact "
-                f"category: '{category}'. "
-                f"Valid categories: {valid_categories}"
-            )
-
-    @staticmethod
-    def ensure_collection_category(
-        *, configuration_key: str, category: str, expected: CollectionCategory
-    ) -> None:
-        """
-        Validate that the collection's category is as expected.
-
-        :param configuration_key: Optional key to identify the source of the
-          artifact. Provides additional context in error messages.
-        :param category: The category to validate.
-        :param expected: The expected collection category.
-        """
-        if category != expected:
-            raise TaskConfigError(
-                f"{configuration_key}: unexpected collection category: "
-                f"'{category}'. Expected: '{expected}'"
-            )
 
     @overload
     def open_debug_log_file(
@@ -415,25 +436,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         }
 
     @classmethod
-    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
-        """
-        Return dictionary with metadata for each task in BaseTask._sub_tasks.
-
-        Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
-        a dictionary with the metadata of each of the subtasks.
-
-        This method is executed in the worker when submitting the dynamic
-        metadata.
-        """
-        metadata = {}
-
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                metadata.update(task_class.analyze_worker())
-
-        return metadata
-
-    @classmethod
     def get_provided_worker_tags(cls) -> set[str]:
         """
         Return the set of worker tags provided by this task class.
@@ -448,22 +450,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             wtags.TASK_PREFIX
             + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
         }
-
-    @classmethod
-    def get_provided_worker_tags_all_tasks(cls) -> set[str]:
-        """
-        Return the set of worker tags provided by all available tasks.
-
-        This method is called on the worker to collect information about the
-        worker.
-        """
-        tags: set[str] = set()
-
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                tags |= task_class.get_provided_worker_tags()
-
-        return tags
 
     def build_architecture(self) -> str | None:
         """
@@ -658,28 +644,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return cls
 
-    @staticmethod
-    def is_valid_task_name(task_type: TaskTypes, task_name: str) -> bool:
-        """Return True if task_name is registered (its class is imported)."""
-        if (registry := BaseTask._sub_tasks.get(task_type)) is None:
-            return False
-        return task_name.lower() in registry
-
-    @staticmethod
-    def task_names(task_type: TaskTypes) -> list[str]:
-        """Return list of sub-task names."""
-        return sorted(BaseTask._sub_tasks[task_type])
-
-    @staticmethod
-    def is_worker_task(task_name: str) -> bool:
-        """Check if task_name is a task that can run on external workers."""
-        return task_name.lower() in BaseTask._sub_tasks[TaskTypes.WORKER]
-
-    @staticmethod
-    def worker_task_names() -> list[str]:
-        """Return list of sub-task names not of type TaskTypes.SERVER."""
-        return sorted(BaseTask._sub_tasks[TaskTypes.WORKER].keys())
-
     @abstractmethod
     def _upload_work_request_debug_logs(self) -> None:
         """
@@ -692,7 +656,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         WorkRequestDebugLogs to source_artifact_id.
         """
 
-    @abstractmethod
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of input artifact IDs used by this task.
@@ -704,13 +667,9 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
-
-    def get_subject(self) -> str | None:
-        """Return the subject if known or None."""
-        if self.dynamic_data is not None:
-            return self.dynamic_data.subject
-
-        return None
+        if self.dynamic_data is None:
+            return []
+        return self.dynamic_data.get_input_artifacts_ids()
 
 
 class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
@@ -1738,8 +1697,3 @@ class DefaultDynamicData[TD: BaseTaskData](
     def build_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
-        return []

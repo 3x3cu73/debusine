@@ -35,7 +35,11 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Artifact, ArtifactRelation, TaskDatabase
 from debusine.server.collections.lookup import LookupResult, reconstruct_lookup
-from debusine.tasks import BaseTask, TaskConfigError, get_environment
+from debusine.tasks import (
+    TaskConfigError,
+    ensure_artifact_categories,
+    get_environment,
+)
 from debusine.tasks.models import (
     BackendType,
     ExtraExternalRepository,
@@ -239,7 +243,7 @@ def locate_debian_source_package(
       :artifact:`debian:upload`, return the related
       :artifact:`debian:source-package`.
     """
-    BaseTask.ensure_artifact_categories(
+    ensure_artifact_categories(
         configuration_key=configuration_key,
         category=artifact.category,
         expected=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
@@ -291,7 +295,7 @@ def locate_debian_source_package_lookup(
             configuration_key, artifact
         )
         return f"{source_package.id}@artifacts"
-    BaseTask.ensure_artifact_categories(
+    ensure_artifact_categories(
         configuration_key=configuration_key,
         category=artifact.category,
         expected=[ArtifactCategory.SOURCE_PACKAGE],
@@ -316,7 +320,7 @@ def locate_debian_binary_packages(
     """
     binary_packages: list[Artifact] = []
     for i, artifact in enumerate(artifacts):
-        BaseTask.ensure_artifact_categories(
+        ensure_artifact_categories(
             configuration_key=f"{configuration_key}[{i}]",
             category=artifact.category,
             expected=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
@@ -358,7 +362,7 @@ def get_source_package_names(
       representing artifacts to be processed. Each entry is expected to be
       either an artifact or a promise.
     :param configuration_key: A string used by
-      :py:meth:`BaseTask.ensure_artifact_categories` for the exception
+      :py:meth:`ensure_artifact_categories` for the exception
       message.
     :param artifact_expected_categories: valid :py:class:`ArtifactCategory`
       that artifacts must belong to.
@@ -373,7 +377,7 @@ def get_source_package_names(
                 assert result.artifact is not None
                 category = result.artifact.category
 
-                BaseTask.ensure_artifact_categories(
+                ensure_artifact_categories(
                     configuration_key=configuration_key,
                     category=category,
                     expected=artifact_expected_categories,
@@ -397,7 +401,7 @@ def get_source_package_names(
                 assert result.result_type == LookupResultType.BARE
                 assert result.collection_item is not None
 
-                BaseTask.ensure_artifact_categories(
+                ensure_artifact_categories(
                     configuration_key=configuration_key,
                     category=result.collection_item.data["promise_category"],
                     expected=artifact_expected_categories,

@@ -29,12 +29,19 @@ from typing import (
 )
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import TaskTypes, WorkRequestResults
+from debusine.artifacts.models import (
+    CollectionCategory,
+    TaskTypes,
+    WorkRequestResults,
+)
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Collection,
     WorkRequest,
     Worker,
+    Workspace,
 )
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
@@ -56,11 +63,14 @@ if TYPE_CHECKING:
 
 class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
-    Base class for tasks, on the database side.
+    Base class for server-side task-specific logic.
 
     A DBTask object supports Debusine in overseeing the task execution, with
     operations like applying task configuration, resolving its task data and
     computing scheduler tags.
+
+    This gives the server a single API to access logic that is specific to all
+    supported types of tasks, whether they are run server-side or worker-side.
     """
 
     #: Class used as the in-memory representation of task data.
@@ -138,26 +148,27 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     def __init__(self, work_request: WorkRequest) -> None:
         """Initialize the task."""
         self.work_request = work_request
+
         #: A :py:class:`logging.Logger` instance that can be used in child
         #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
 
-        #: Validated task data submitted through :py:meth:`configure` without
-        # DBTask generic data
-        self._configure(
-            work_request.used_task_data, work_request.dynamic_task_data
-        )
+        #: Validate task data and dynamic data
+        try:
+            self.data = self.task_data_type(**work_request.used_task_data)
+            self.dynamic_data = (
+                None
+                if work_request.dynamic_task_data is None
+                else self.dynamic_task_data_type(
+                    **work_request.dynamic_task_data
+                )
+            )
+        except ValueError as exc:
+            raise TaskConfigError(None, original_exception=exc)
 
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
         self._aborted = False
-
-        self.work_request_id: int | None = None
-
-        # Workspace is used when downloading and uploading artifacts.
-        # When the worker instantiates the task it should set
-        # self.workspace_name (see issue #186).
-        self.workspace_name: str | None = None
 
         # fetch_input() add the downloaded artifacts. Used by
         # `DBTask._upload_work_request_debug_logs()` and maybe by
@@ -167,24 +178,20 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
-        # If we're being run from form validation, the work request might
-        # not have an ID.  This is a bit strange, so we only allow it for
-        # worker tasks where it's known to be needed.
-        if work_request is not None and (
-            self.TASK_TYPE != TaskTypes.WORKER or work_request.id is not None
-        ):
-            self.set_work_request(work_request)
-
         self._debug_log_files_directory: (
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
         self.post_init()
 
-    def set_work_request(self, work_request: WorkRequest) -> None:
-        """Set this task's work_request_id and workspace_name."""
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
+    @property
+    def workspace(self) -> Workspace:
+        """
+        Return the workspace for this task.
+
+        This is a shortcut for ``self.work_request.workspace``.
+        """
+        return self.work_request.workspace
 
     def set_worker(self, worker: Worker) -> None:
         """Set the worker for this task."""
@@ -322,32 +329,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         return self.build_dynamic_data(task_database)
 
-    def _configure(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """
-        Configure the task with the supplied ``task_data``.
-
-        The supplied data is validated against the pydantic data model for the
-        type of task being configured. If validation fails, a TaskConfigError
-        is raised. Otherwise, the `data` attribute is filled with the supplied
-        `task_data`.
-
-        :param dict task_data: The supplied data describing the task.
-        :raises TaskConfigError: if the dict does not validate.
-        """
-        try:
-            self.data = self.task_data_type(**task_data)
-            self.dynamic_data = (
-                None
-                if dynamic_task_data is None
-                else self.dynamic_task_data_type(**dynamic_task_data)
-            )
-        except ValueError as exc:
-            raise TaskConfigError(None, original_exception=exc)
-
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
         try:
@@ -446,7 +427,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """Return list of sub-task names not of type TaskTypes.SERVER."""
         return sorted(DBTask._sub_tasks[TaskTypes.WORKER].keys())
 
-    @abstractmethod
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of input artifact IDs used by this task.
@@ -458,17 +438,13 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
+        if self.dynamic_data is None:
+            return []
+        return self.dynamic_data.get_input_artifacts_ids()
 
     def get_label(self) -> str:
         """Return a short human-readable label for the task."""
         return self.work_request.get_label()
-
-    def get_subject(self) -> str | None:
-        """Return the subject if known or None."""
-        if self.dynamic_data is not None:
-            return self.dynamic_data.subject
-
-        return None
 
     def get_event_reactions(
         self,
@@ -556,53 +532,114 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
 
-    @classmethod
-    def analyze_worker(cls) -> dict[str, Any]:
-        """
-        Return dynamic metadata about the current worker.
+    def compute_system_provided_tags(self) -> set[str]:
+        """Compute the system set of task-provided tags."""
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
 
-        This method is called on the worker to collect information about the
-        worker. The information is stored as a set of key-value pairs in a
-        dictionary.
+        ws = self.work_request.workspace
 
-        That information is then reused on the scheduler to be fed to
-        :py:meth:`can_run_on` and determine if a task is suitable to be
-        executed on the worker.
+        provided_tags: set[str] = set()
+        provided_tags.add(ttags.SCOPE_PREFIX + ws.scope.name)
+        provided_tags.add(ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}")
 
-        Derived objects can extend the behaviour by overriding
-        the method, calling ``metadata = super().analyze_worker()``,
-        and then adding supplementary data in the dictionary.
+        for group in self.work_request.created_by.debusine_groups.values(
+            "scope__name", "workspace__name", "name"
+        ):
+            provided_tags.add(
+                ttags.GROUP_PREFIX
+                + group["scope__name"]
+                + ":"
+                + (group["workspace__name"] or "")
+                + ":"
+                + group["name"]
+            )
 
-        To avoid conflicts on the names of the keys used by different tasks
-        you should use key names obtained with
-        ``self.prefix_with_task_name(...)``.
+        return provided_tags
 
-        :return: a dictionary describing the worker.
-        :rtype: dict.
-        """
-        version_key_name = cls.prefix_with_task_name("version")
-        return {
-            version_key_name: cls.TASK_VERSION,
-        }
+    def compute_user_provided_tags(
+        self, dynamic_data: BaseDynamicTaskData
+    ) -> set[str]:
+        """Compute the user set of task-provided tags."""
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
 
-    @classmethod
-    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
-        """
-        Return dictionary with metadata for each task in DBTask._sub_tasks.
+        provided_tags: set[str] = set()
+        if package_name := dynamic_data.get_source_package_name():
+            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
+        return provided_tags
 
-        Subclasses of DBTask get registered in DBTask._sub_tasks. Return
-        a dictionary with the metadata of each of the subtasks.
+    def apply_task_configuration(self) -> None:
+        """Apply task configuration to this task and work request."""
+        import debusine.server.tags as tags
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
+        from debusine.db.models.task_database import TaskDatabase
+        from debusine.server.collections.debusine_task_configuration import (
+            apply_configuration,
+        )
 
-        This method is executed in the worker when submitting the dynamic
-        metadata.
-        """
-        metadata = {}
+        self.work_request.configured_task_data = None
+        self.work_request.dynamic_task_data = None
 
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                metadata.update(task_class.analyze_worker())
+        # Lookup the task-configuration collection to use
+        config_collection: Collection | None = None
+        if (task_configuration := self.data.task_configuration) is not None:
+            # Look up the debusine:task-configuration collection
+            try:
+                lookup_result = self.work_request.lookup_single(
+                    lookup=task_configuration,
+                    default_category=CollectionCategory.TASK_CONFIGURATION,
+                    expect_type=LookupChildType.COLLECTION,
+                )
+            except KeyError:
+                if (
+                    task_configuration
+                    != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
+                ):
+                    raise
+            else:
+                config_collection = lookup_result.collection
 
-        return metadata
+        # Compute the configured task data
+        self.work_request.configured_task_data = self.data.model_dump(
+            mode="json", exclude_unset=True
+        )
+
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        # TODO: this may be replaced with using tags computed as system tags
+        task_db = TaskDatabase(self.work_request)
+        early_dynamic_task_data = self.compute_dynamic_data(task_db)
+
+        if config_collection is not None:
+            apply_configuration(
+                self.work_request.configured_task_data,
+                config_collection,
+                self.TASK_TYPE,
+                self.name,
+                early_dynamic_task_data.subject,
+                early_dynamic_task_data.configuration_context,
+            )
+
+        # Build the set of task-provided tags
+        tagset = tags.make_task_provided_tagset()
+        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
+        tagset.add(
+            ttags.PROVENANCE_USER,
+            self.compute_user_provided_tags(early_dynamic_task_data),
+        )
+        tagset.finalize()
+        self.work_request.scheduler_tags_provided = sorted(tagset.tags)
+        del tagset
+
+        # Build the set of task-required tags
+        tagset = tags.make_task_required_tagset()
+        tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
+        tagset.finalize()
+        self.work_request.scheduler_tags_required = sorted(tagset.tags)
 
 
 class DefaultDynamicData[TD: BaseTaskData](
@@ -617,11 +654,6 @@ class DefaultDynamicData[TD: BaseTaskData](
     ) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
-        return []
 
 
 class DBWorkerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
@@ -680,16 +712,11 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.task = self.task_class(
             task_data=self.work_request.used_task_data,
             dynamic_task_data=self.work_request.dynamic_task_data,
-            work_request=self.work_request,
         )
 
     @override
     def build_architecture(self) -> str | None:
         return self.task.build_architecture()
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        return self.task.get_input_artifacts_ids()
 
     @override
     def compute_system_required_tags(self) -> set[str]:

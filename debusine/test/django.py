@@ -128,11 +128,6 @@ class BaseTestWorkerTask[TD: BaseTaskData](
         """Return default dynamic data."""
         raise NotImplementedError()
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
-        raise NotImplementedError()
-
 
 class PermissionOverride[M: Model](abc.ABC):
     """Base class for configurable permission overrides for tests."""

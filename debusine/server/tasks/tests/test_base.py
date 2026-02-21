@@ -93,17 +93,6 @@ class BaseServerTaskTests(TestCase):
         metadata["server:samplebaseservertask1:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
 
-    def test_set_work_request(self) -> None:
-        """set_work_request sets appropriate attributes."""
-        work_request = self.playground.create_server_task()
-
-        self.task.set_work_request(work_request)
-
-        self.assertEqual(self.task.work_request, work_request)
-        self.assertEqual(self.task.workspace, work_request.workspace)
-        self.assertEqual(self.task.work_request_id, work_request.id)
-        self.assertEqual(self.task.workspace_name, work_request.workspace.name)
-
     def test_execute_sets_up_context(self) -> None:
         """`execute` sets up a suitable context."""
 

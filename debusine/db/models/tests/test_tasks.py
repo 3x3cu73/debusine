@@ -13,9 +13,11 @@ from pathlib import Path
 from typing import cast, override
 from unittest import mock
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
+from debusine.db.playground import scenarios
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -26,6 +28,8 @@ from debusine.test.test_utils import preserve_task_registry
 
 class DBTaskTests(TestCase):
     """Tests for :py:class:`DBTask`."""
+
+    scenario = scenarios.DefaultContext()
 
     @preserve_db_task_registry()
     def make_concrete_dbtask(self) -> DBTask[BaseTaskData, BaseDynamicTaskData]:
@@ -41,14 +45,10 @@ class DBTaskTests(TestCase):
             def build_dynamic_data(
                 self, task_database: TaskDatabaseInterface
             ) -> BaseDynamicTaskData:
-                raise NotImplementedError()
+                return BaseDynamicTaskData()
 
             @override
             def _execute(self) -> WorkRequestResults:
-                raise NotImplementedError()
-
-            @override
-            def get_input_artifacts_ids(self) -> list[int]:
                 raise NotImplementedError()
 
         work_request = self.playground.create_worker_task(
@@ -110,18 +110,6 @@ class DBTaskTests(TestCase):
         ):
             DBTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
-    def test_get_subject(self) -> None:
-        work_request = self.playground.create_worker_task(task_name="noop")
-        task = work_request.get_task()
-        task.dynamic_data = BaseDynamicTaskData(subject="hello")
-        self.assertEqual(task.get_subject(), "hello")
-
-    def test_get_subject_dynamic_task_data_is_none(self) -> None:
-        work_request = self.playground.create_worker_task(task_name="noop")
-        task = work_request.get_task()
-        task.dynamic_data = None
-        self.assertIsNone(task.get_subject())
-
     def test_compute_system_required_tags(self) -> None:
         task = self.make_concrete_dbtask()
         self.assertCountEqual(
@@ -132,6 +120,115 @@ class DBTaskTests(TestCase):
                 + f"{task.TASK_TYPE.lower()}:concretedbtask:version:1",
             },
         )
+
+    def test_compute_system_provided_tags(self) -> None:
+        self.playground.create_group("test", [self.scenario.user])
+        self.playground.create_group(
+            "test", [self.scenario.user], workspace=self.scenario.workspace
+        )
+        task = self.make_concrete_dbtask()
+        ws = self.scenario.workspace
+        self.assertCountEqual(
+            task.compute_system_provided_tags(),
+            [
+                ttags.SCOPE_PREFIX + ws.scope.name,
+                ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}",
+                ttags.GROUP_PREFIX + f"{ws.scope.name}::test",
+                ttags.GROUP_PREFIX + f"{ws.scope.name}:{ws.name}:test",
+            ],
+        )
+
+    def test_compute_user_provided_tags_no_source_package_name(self) -> None:
+        task = self.make_concrete_dbtask()
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value=None
+        )
+        tags = task.compute_user_provided_tags(early_dynamic_task_data)
+        self.assertCountEqual(tags, [])
+
+    def test_compute_user_provided_tags_with_source_package_name(self) -> None:
+        task = self.make_concrete_dbtask()
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value="foo"
+        )
+        tags = task.compute_user_provided_tags(early_dynamic_task_data)
+        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
+
+    def test_compute_tagsets(self) -> None:
+        task = self.make_concrete_dbtask()
+        for (
+            provided,
+            required,
+            expected_provided,
+            expected_required,
+        ) in (
+            ({}, {}, [], []),
+            (
+                {
+                    "system": {
+                        ttags.GROUP_PREFIX + "group",
+                        ttags.SCOPE_PREFIX + "scope",
+                        ttags.WORKSPACE_PREFIX + "scope:workspace",
+                    },
+                },
+                {"system": {wtags.CAP_PREFIX + "test"}},
+                [
+                    ttags.GROUP_PREFIX + "group",
+                    ttags.SCOPE_PREFIX + "scope",
+                    ttags.WORKSPACE_PREFIX + "scope:workspace",
+                ],
+                [wtags.CAP_PREFIX + "test"],
+            ),
+            (
+                {
+                    "system": {ttags.SOURCE_PACKAGE_PREFIX + "test"},
+                    "user": {
+                        ttags.GROUP_PREFIX + "group",
+                        ttags.SCOPE_PREFIX + "scope",
+                        ttags.WORKSPACE_PREFIX + "scope:workspace",
+                    },
+                },
+                {},
+                [ttags.SOURCE_PACKAGE_PREFIX + "test"],
+                [],
+            ),
+            (
+                {"system": {"a", "c", "b"}, "user": {"d", "c", "e"}},
+                {"system": {"f", "e", "d"}},
+                ["a", "b", "c", "d", "e"],
+                ["d", "e", "f"],
+            ),
+        ):
+            with (
+                self.subTest(
+                    system_provided=str(provided),
+                    system_required=str(required),
+                ),
+                mock.patch.object(
+                    task,
+                    "compute_system_provided_tags",
+                    return_value=provided.get("system", set()),
+                ),
+                mock.patch.object(
+                    task,
+                    "compute_user_provided_tags",
+                    return_value=provided.get("user", set()),
+                ),
+                mock.patch.object(
+                    task,
+                    "compute_system_required_tags",
+                    return_value=required.get("system", set()),
+                ),
+            ):
+                task.apply_task_configuration()
+                self.assertEqual(
+                    task.work_request.scheduler_tags_provided, expected_provided
+                )
+                self.assertEqual(
+                    task.work_request.scheduler_tags_required, expected_required
+                )
 
 
 class DBProxyTaskTests(TestCase):

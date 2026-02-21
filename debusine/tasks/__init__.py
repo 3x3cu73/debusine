@@ -27,7 +27,11 @@ from debusine.tasks._task import (  # isort: split
     ExtraRepositoryMixin,
     RunCommandTask,
     TaskConfigError,
+    analyze_external_worker_tasks,
+    ensure_artifact_categories,
+    ensure_collection_category,
     get_environment,
+    get_provided_external_worker_tags,
 )
 
 # Sub-tasks need to be imported in order to be available to BaseTask
@@ -71,5 +75,9 @@ __all__ = [
     "Sbuild",
     "SimpleSystemImageBuild",
     "TaskConfigError",
+    "analyze_external_worker_tasks",
+    "ensure_artifact_categories",
+    "ensure_collection_category",
     "get_environment",
+    "get_provided_external_worker_tags",
 ]

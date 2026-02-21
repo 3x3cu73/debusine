@@ -2525,8 +2525,6 @@ class WorkRequest(models.Model):
                     )
                 assert workflow.task_type == TaskTypes.WORKFLOW
                 task = workflow.get_task()
-                # No need to call task.set_work_request(self) because
-                # it is not a new instantiated task
 
             case (TaskTypes.INTERNAL, _):
                 raise InternalTaskError(
@@ -3296,37 +3294,8 @@ class WorkRequest(models.Model):
         self, worker: Optional["Worker"] = None
     ) -> None:
         """Apply task configuration, filling configured_task_data."""
-        from debusine.db.models.task_database import TaskDatabase
-
-        # Import here to prevent circular import
-        self.configured_task_data = None
-        self.dynamic_task_data = None
-
-        # Instantiate the unconfigured task
         task = self.get_task(worker=worker)
-
-        # Lookup the task-configuration collection to use
-        config_collection: Collection | None = None
-        if (task_configuration := task.data.task_configuration) is not None:
-            # Look up the debusine:task-configuration collection
-            try:
-                lookup_result = self.lookup_single(
-                    lookup=task_configuration,
-                    default_category=CollectionCategory.TASK_CONFIGURATION,
-                    expect_type=LookupChildType.COLLECTION,
-                )
-            except KeyError:
-                if (
-                    task_configuration
-                    != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
-                ):
-                    raise
-            else:
-                config_collection = lookup_result.collection
-
-        # Compute the configured task data
-        task_database = TaskDatabase(self)
-        task_database.apply_task_configuration(task, config_collection)
+        task.apply_task_configuration()
 
     def configure_for_worker(self, worker: "Worker") -> None:
         """Populate configured and dynamic task_data for this worker."""

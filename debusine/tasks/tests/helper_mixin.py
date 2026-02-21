@@ -572,11 +572,6 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        return []
-
 
 class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     SampleBaseTask[TD, DTD], BaseExternalTask[TD, DTD], metaclass=abc.ABCMeta
