@@ -208,6 +208,9 @@ class SimpleSystemImageBuildTests(
             ),
         )
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "stable")
 

@@ -149,6 +149,9 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
             self.compute_dynamic_data(), DebsignDynamicData(unsigned_id=2)
         )
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject())
 

@@ -219,6 +219,9 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
             ),
         )
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject())
 

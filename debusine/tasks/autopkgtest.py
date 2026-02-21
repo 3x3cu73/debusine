@@ -17,6 +17,7 @@ from typing import Any, cast, override
 
 import pydantic
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
@@ -131,6 +132,18 @@ class Autopkgtest(
             worker_metadata.get(executor_available_key, False)
             and worker_metadata.get(available_key, False)
         )
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        assert isinstance(
+            self.input_source_artifact.data, (DebianSourcePackage, DebianUpload)
+        )
+        tags = super().get_user_provided_tags()
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_source_package_name(self.input_source_artifact.data)
+        )
+        return tags
 
     @override
     def get_subject(self) -> str | None:

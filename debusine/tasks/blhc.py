@@ -14,6 +14,7 @@ from typing import override
 
 from debian.debian_support import Version
 
+import debusine.tasks.tags as ttags
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
@@ -51,6 +52,16 @@ class Blhc(
 
         # list of build logs to be checked
         self._blhc_target: Path | None = None
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        assert isinstance(self.input_artifact.data, DebianPackageBuildLog)
+        tags = super().get_user_provided_tags()
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_source_package_name(self.input_artifact.data)
+        )
+        return tags
 
     @override
     def get_subject(self) -> str | None:

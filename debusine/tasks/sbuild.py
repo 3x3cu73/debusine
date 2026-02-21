@@ -22,6 +22,7 @@ from typing import Any, cast, override
 import pydantic
 import yaml
 
+import debusine.tasks.tags as ttags
 import debusine.utils
 import debusine.worker.tags as wtags
 from debusine.artifacts import (
@@ -97,6 +98,15 @@ class Sbuild(
         # dsc_file Path. Set by self.fetch_input()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX + self.input_source_artifact.data.name
+        )
+        return tags
 
     @override
     def get_subject(self) -> str | None:
