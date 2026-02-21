@@ -2525,8 +2525,6 @@ class WorkRequest(models.Model):
                     )
                 assert workflow.task_type == TaskTypes.WORKFLOW
                 task = workflow.get_task()
-                # No need to call task.set_work_request(self) because
-                # it is not a new instantiated task
 
             case (TaskTypes.INTERNAL, _):
                 raise InternalTaskError(

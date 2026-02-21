@@ -43,7 +43,6 @@ from typing import (
     BinaryIO,
     ClassVar,
     IO,
-    Optional,
     TYPE_CHECKING,
     TextIO,
     Union,
@@ -54,11 +53,6 @@ from typing import (
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-
-    from debusine.db.models import Collection as CollectionModel
-    from debusine.db.models import WorkRequest
-
-    CollectionModel  # Fake usage for vulture
 
 from debian.debian_support import Version
 
@@ -236,7 +230,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         self,
         task_data: dict[str, Any],
         dynamic_task_data: dict[str, Any] | None = None,
-        work_request: Optional["WorkRequest"] = None,
     ) -> None:
         """Initialize the task."""
         #: A :py:class:`logging.Logger` instance that can be used in child
@@ -275,20 +268,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
-        # If we're being run from form validation, the work request might
-        # not have an ID.  This is a bit strange, so we only allow it for
-        # worker tasks where it's known to be needed.
-        if work_request is not None and (
-            self.TASK_TYPE != TaskTypes.WORKER or work_request.id is not None
-        ):
-            self.set_work_request(work_request)
-
         self.post_init()
-
-    def set_work_request(self, work_request: "WorkRequest") -> None:
-        """Set this task's work_request_id and workspace_name."""
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
 
     def post_init(self) -> None:
         """Specific post-init code."""

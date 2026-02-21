@@ -73,9 +73,6 @@ class WorkflowTests(TestCase):
             ),
         )
         self.assertEqual(wf.work_request, wr)
-        self.assertEqual(wf.workspace, default_workspace())
-        self.assertEqual(wf.work_request_id, wr.id)
-        self.assertEqual(wf.workspace_name, wr.workspace.name)
 
     @preserve_db_task_registry()
     def test_registration(self) -> None:

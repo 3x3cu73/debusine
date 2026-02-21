@@ -15,7 +15,7 @@ from typing import override
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
-from debusine.db.models import WorkRequest, Workspace
+from debusine.db.models import WorkRequest
 from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
@@ -40,14 +40,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     TASK_MANAGES_TRANSACTIONS = False
 
     work_request: WorkRequest
-    workspace: Workspace
-
-    def set_work_request(self, work_request: WorkRequest) -> None:
-        """Set this task's work request and workspace information."""
-        super().set_work_request(work_request)
-
-        self.work_request = work_request
-        self.workspace = work_request.workspace
 
     @override
     def execute(self) -> WorkRequest.Results:
