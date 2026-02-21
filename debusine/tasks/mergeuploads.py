@@ -17,6 +17,7 @@ from typing import override
 
 from debian.deb822 import Changes
 
+import debusine.tasks.tags as ttags
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -54,6 +55,17 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         super().post_init()
         self._changes_paths: list[Path] = []
         self._upload_artifact: Upload | None = None
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        for upload_artifact in self.uploads:
+            assert isinstance(upload_artifact.data, DebianUpload)
+            tags.add(
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(upload_artifact.data)
+            )
+        return tags
 
     @override
     def get_subject(self) -> str | None:

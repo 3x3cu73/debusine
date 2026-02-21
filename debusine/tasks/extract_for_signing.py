@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path, PurePath
 from typing import Any, override
 
+import debusine.tasks.tags as ttags
 from debusine.artifacts import SigningInputArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -95,6 +96,16 @@ class ExtractForSigning(
 
         executor_available_key = f"executor:{self.backend}:available"
         return bool(worker_metadata.get(executor_available_key, False))
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        assert isinstance(self.template_artifact.data, DebianBinaryPackage)
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_binary_package_name(self.template_artifact.data)
+        )
+        return tags
 
     @override
     def get_subject(self) -> str | None:

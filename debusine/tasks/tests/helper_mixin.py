@@ -361,6 +361,15 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         self.task_db.resolve_inputs(task)
         return task.build_dynamic_data()
 
+    def get_user_provided_tags(
+        self, task: BaseTask[Any, Any] | None = None
+    ) -> set[str]:
+        """Compute the user provided tags."""
+        task = task or self.task
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task)
+        return task.get_user_provided_tags()
+
     def get_subject[DTD: BaseDynamicTaskData](
         self, task: BaseTask[Any, DTD]
     ) -> str | None:

@@ -14,6 +14,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import call
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
@@ -105,6 +106,12 @@ class MakeSourcePackageUploadTests(
                 subject="hello",
                 parameter_summary="hello_1.0",
             ),
+        )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
     def test_get_subject(self) -> None:

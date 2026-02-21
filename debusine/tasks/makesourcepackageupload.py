@@ -12,6 +12,7 @@
 from pathlib import Path
 from typing import override
 
+import debusine.tasks.tags as ttags
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
@@ -54,6 +55,16 @@ class MakeSourcePackageUpload(
         self._dsc_path: Path
         self._changes_path: Path
         self._shell_script: Path
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_source_package_name(self.input_source_artifact.data)
+        )
+        return tags
 
     @override
     def get_subject(self) -> str | None:

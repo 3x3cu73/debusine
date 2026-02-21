@@ -33,6 +33,9 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.task_db = MockTaskDatabase()
         self.configure_task()
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject(self.task))
 

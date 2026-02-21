@@ -18,6 +18,7 @@ from pathlib import Path, PurePath
 from typing import Any, AnyStr
 from unittest import mock
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import LocalArtifact, SigningInputArtifact
 from debusine.artifacts.models import (
@@ -204,6 +205,12 @@ class ExtractForSigningTests(
                 subject="hello",
                 parameter_summary="hello_1.0-1 (amd64, arm64)",
             ),
+        )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
     def test_get_subject(self) -> None:

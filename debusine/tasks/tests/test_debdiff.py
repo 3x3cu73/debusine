@@ -14,6 +14,7 @@ import re
 from typing import Any
 from unittest.mock import call
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import (
@@ -145,6 +146,52 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 parameter_summary="hello: 1.0 → 1.1 (source)",
             ),
         )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
+        )
+
+    def test_get_user_provided_tags_no_source(self) -> None:
+        self.task_db.field_values["source_artifacts"] = []
+        self.task_db.field_values["binary_artifacts"] = [
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=500,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Version": "1.0-1",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
+                    ),
+                )
+            ),
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=501,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Version": "1.1-1",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
+                    ),
+                )
+            ),
+        ]
+        self.assertCountEqual(self.get_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "source:hello")

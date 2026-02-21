@@ -557,7 +557,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return provided_tags
 
-    def compute_user_provided_tags(self) -> set[str]:
+    def get_user_provided_tags(self) -> set[str]:
         """Compute the user set of task-provided tags."""
         # Prevent circular import
         import debusine.tasks.tags as ttags
@@ -641,10 +641,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         # Build the set of task-provided tags
         tagset = tags.make_task_provided_tagset()
         tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
-        tagset.add(
-            ttags.PROVENANCE_USER,
-            self.compute_user_provided_tags(),
-        )
+        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
         tagset.finalize()
         self.work_request.scheduler_tags_provided = sorted(tagset.tags)
         del tagset
@@ -740,8 +737,19 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         from debusine.db.models.task_database import TaskDatabase
 
         task_db = TaskDatabase(self.work_request)
+        # TODO: do a partial resolve, and only if not done earlier
         task_db.resolve_inputs(self.task)
         return self.task.get_subject(), self.task.get_configuration_context()
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        """Compute the user set of task-provided tags."""
+        from debusine.db.models.task_database import TaskDatabase
+
+        task_db = TaskDatabase(self.work_request)
+        # TODO: do a partial resolve, and only if not done earlier
+        task_db.resolve_inputs(self.task)
+        return self.task.get_user_provided_tags()
 
     @override
     def compute_system_required_tags(self) -> set[str]:

@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import override
 
+import debusine.tasks.tags as ttags
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import (
@@ -212,6 +213,15 @@ class DebDiff(
             new_version=new_version,
             ids=ids,
         )
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        if (
+            summary := self._summarize_source_artifacts()
+        ) and summary.package is not None:
+            tags.add(ttags.SOURCE_PACKAGE_PREFIX + summary.package)
+        return tags
 
     @override
     def get_subject(self) -> str | None:

@@ -19,6 +19,7 @@ from unittest.mock import MagicMock, call, create_autospec, patch
 
 import pydantic
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
@@ -620,6 +621,12 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             parameter_summary="hello_1.0 (amd64)",
             runtime_context="amd64:unshare",
             configuration_context="sid",
+        )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
     def test_get_subject(self) -> None:

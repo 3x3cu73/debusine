@@ -22,6 +22,7 @@ from typing import Any, override
 from debian.changelog import Changelog
 from debian.deb822 import Changes
 
+import debusine.tasks.tags as ttags
 from debusine.artifacts import (
     BinaryPackage,
     SigningOutputArtifact,
@@ -96,6 +97,16 @@ class AssembleSignedSource(
 
         executor_available_key = f"executor:{self.backend}:available"
         return bool(worker_metadata.get(executor_available_key, False))
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        assert isinstance(self.template.data, DebianBinaryPackage)
+        tags = super().get_user_provided_tags()
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_binary_package_name(self.template.data)
+        )
+        return tags
 
     @override
     def get_subject(self) -> str | None:

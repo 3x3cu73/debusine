@@ -15,6 +15,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, override
 
+import debusine.tasks.tags as ttags
 from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
@@ -103,6 +104,20 @@ class Lintian(
             reversed(self._SEVERITY_SHORT_TO_LONG.values())
         ):
             self._severities_to_level[severity] = ranking
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        if self.input_source_artifact is not None:
+            assert isinstance(
+                self.input_source_artifact.data,
+                (DebianSourcePackage, DebianUpload),
+            )
+            tags.add(
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(self.input_source_artifact.data)
+            )
+        return tags
 
     @override
     def get_subject(self) -> str | None:
