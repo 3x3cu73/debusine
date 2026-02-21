@@ -160,9 +160,6 @@ class Autopkgtest(
         assert isinstance(
             input_source_artifact.data, (DebianSourcePackage, DebianUpload)
         )
-        assert isinstance(
-            self.environment.data, (DebianSystemTarball, DebianSystemImage)
-        )
 
         package_name = get_source_package_name(input_source_artifact.data)
         package_version = get_source_package_version(input_source_artifact.data)
