@@ -144,7 +144,10 @@ class DBTaskTests(TestCase):
         early_dynamic_task_data.get_source_package_name = mock.Mock(
             return_value=None
         )
-        tags = task.compute_user_provided_tags(early_dynamic_task_data)
+        with mock.patch.object(
+            task, "compute_dynamic_data", return_value=early_dynamic_task_data
+        ):
+            tags = task.compute_user_provided_tags()
         self.assertCountEqual(tags, [])
 
     def test_compute_user_provided_tags_with_source_package_name(self) -> None:
@@ -153,7 +156,10 @@ class DBTaskTests(TestCase):
         early_dynamic_task_data.get_source_package_name = mock.Mock(
             return_value="foo"
         )
-        tags = task.compute_user_provided_tags(early_dynamic_task_data)
+        with mock.patch.object(
+            task, "compute_dynamic_data", return_value=early_dynamic_task_data
+        ):
+            tags = task.compute_user_provided_tags()
         self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
 
     def test_compute_tagsets(self) -> None:
