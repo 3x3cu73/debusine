@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import ClassVar, override
 from unittest import mock
 
+import debusine.tasks.tags as ttags
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
@@ -92,6 +93,32 @@ class BaseServerTaskTests(TestCase):
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["server:samplebaseservertask1:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
+
+    def test_get_user_provided_tags_no_source_package_name(self) -> None:
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value=None
+        )
+        with mock.patch.object(
+            self.task,
+            "compute_dynamic_data",
+            return_value=early_dynamic_task_data,
+        ):
+            tags = self.task.get_user_provided_tags()
+        self.assertCountEqual(tags, [])
+
+    def test_get_user_provided_tags_with_source_package_name(self) -> None:
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value="foo"
+        )
+        with mock.patch.object(
+            self.task,
+            "compute_dynamic_data",
+            return_value=early_dynamic_task_data,
+        ):
+            tags = self.task.get_user_provided_tags()
+        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
 
     def test_execute_sets_up_context(self) -> None:
         """`execute` sets up a suitable context."""
