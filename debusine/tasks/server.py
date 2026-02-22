@@ -38,7 +38,7 @@ from debusine.tasks.models import (
 )
 
 if TYPE_CHECKING:
-    from debusine.tasks import BaseTask
+    from debusine.tasks import BaseTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
 
 
@@ -202,16 +202,16 @@ class TaskDatabaseInterface(ABC):
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
         """Export signing keys for a suite as an ASCII-armored keyring."""
 
-    def resolve_inputs(self, task: "BaseTask[Any, Any]") -> None:
+    @abstractmethod
+    def resolve_inputs(
+        self, task: "BaseTask[Any, Any]", stage: "inputs.Stage | None" = None
+    ) -> None:
         """
         Resolve inputs for this task.
 
         This will look up information required by the input using this task
         database, and make it available to task methods.
         """
-        from debusine.tasks.inputs import TaskInput
-
-        TaskInput.resolve_inputs(task, self)
 
     def get_environment(
         self,

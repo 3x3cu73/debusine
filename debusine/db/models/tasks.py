@@ -43,7 +43,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import BaseTask, TaskConfigError, inputs
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     BaseDynamicTaskData,
@@ -557,6 +557,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return provided_tags
 
+    def prepare_for_configuration(self) -> None:
+        """Prepare the task for applying task configuration."""
+
     def get_user_provided_tags(self) -> set[str]:
         """Compute the user set of task-provided tags."""
         # Prevent circular import
@@ -602,6 +605,8 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         self.work_request.configured_task_data = None
         self.work_request.dynamic_task_data = None
+
+        self.prepare_for_configuration()
 
         # Lookup the task-configuration collection to use
         config_collection: Collection | None = None
@@ -730,25 +735,22 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         return self.task.build_architecture()
 
     @override
+    def prepare_for_configuration(self) -> None:
+        from debusine.db.models.task_database import TaskDatabase
+
+        task_db = TaskDatabase(self.work_request)
+        task_db.resolve_inputs(self.task, stage=inputs.Stage.CONFIG)
+
+    @override
     def get_task_configuration_subject_context(
         self,
     ) -> tuple[str | None, str | None]:
         """Get subject and configuration context task configuration lookups."""
-        from debusine.db.models.task_database import TaskDatabase
-
-        task_db = TaskDatabase(self.work_request)
-        # TODO: do a partial resolve, and only if not done earlier
-        task_db.resolve_inputs(self.task)
         return self.task.get_subject(), self.task.get_configuration_context()
 
     @override
     def get_user_provided_tags(self) -> set[str]:
         """Compute the user set of task-provided tags."""
-        from debusine.db.models.task_database import TaskDatabase
-
-        task_db = TaskDatabase(self.work_request)
-        # TODO: do a partial resolve, and only if not done earlier
-        task_db.resolve_inputs(self.task)
         return self.task.get_user_provided_tags()
 
     @override

@@ -9,7 +9,9 @@
 
 """Tests for database interaction for worker tasks on the server."""
 
-from typing import ClassVar
+from contextlib import ExitStack
+from typing import Any, ClassVar, Self
+from unittest import mock
 
 from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
@@ -25,10 +27,45 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.playground import scenarios
+from debusine.tasks import BaseTask, inputs
 from debusine.tasks.models import LookupMultiple
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.server import (
+    ArtifactInfo,
+    CollectionInfo,
+    TaskDatabaseInterface,
+)
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
+
+
+class MockResolveToTask(ExitStack):
+    """Mock TaskInput.resolve_to_task to track invocations."""
+
+    def __init__(self) -> None:
+        """Initialize an empty callee list."""
+        super().__init__()
+        self.called: list[str] = []
+
+    def __call__(
+        self,
+        inp: inputs.SingleInput,
+        task: BaseTask[Any, Any],  # noqa: ARG002
+        task_db: TaskDatabaseInterface,  # noqa: ARG002
+    ) -> None:
+        """Replace TaskInput.resolve_to_task."""
+        self.called.append(inp.field)
+
+    def __enter__(self) -> Self:
+        """Install mock resolution for SingleInput."""
+        super().__enter__()
+        self.enter_context(
+            mock.patch(
+                "debusine.tasks.inputs.SingleInput.resolve_to_task",
+                side_effect=self,
+                autospec=True,
+            )
+        )
+        return self
 
 
 class TaskDatabaseTests(TestCase):
@@ -332,3 +369,64 @@ class TaskDatabaseTests(TestCase):
             PGPKeyring(signing_keys).fingerprints(),
             {key.fingerprint for key in keys},
         )
+
+    def test_resolve_inputs_default(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        task = mock.MagicMock(spec=BaseTask)
+        task.inputs = {
+            "all": inputs.SingleInput(field="all"),
+            "config": inputs.SingleInput(
+                field="config", stage=inputs.Stage.CONFIG
+            ),
+        }
+        # Calling without stage runs all tasks
+        with MockResolveToTask() as resolve_to_task:
+            task_db.resolve_inputs(task)
+        self.assertEqual(resolve_to_task.called, ["all", "config"])
+
+    def test_resolve_inputs_partial_stage(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        task = mock.MagicMock(spec=BaseTask)
+        task.inputs = {
+            "all": inputs.SingleInput(field="all"),
+            "config": inputs.SingleInput(
+                field="config", stage=inputs.Stage.CONFIG
+            ),
+        }
+        # Calling with a stage runs only on the tasks of that stage
+        with MockResolveToTask() as resolve_to_task:
+            task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.assertEqual(resolve_to_task.called, ["config"])
+
+    def test_resolve_inputs_all(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        task = mock.MagicMock(spec=BaseTask)
+        task.inputs = {
+            "all": inputs.SingleInput(field="all"),
+            "config": inputs.SingleInput(
+                field="config", stage=inputs.Stage.CONFIG
+            ),
+        }
+        # Calling with a stage ALL runs all tasks
+        with MockResolveToTask() as resolve_to_task:
+            task_db.resolve_inputs(task, stage=inputs.Stage.ALL)
+        self.assertEqual(resolve_to_task.called, ["all", "config"])
+
+    def test_resolve_inputs_multiple_times(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        task = mock.MagicMock(spec=BaseTask)
+        task.inputs = {
+            "all": inputs.SingleInput(field="all"),
+            "config": inputs.SingleInput(
+                field="config", stage=inputs.Stage.CONFIG
+            ),
+        }
+
+        with MockResolveToTask() as resolve_to_task:
+            task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.assertEqual(resolve_to_task.called, ["config"])
+
+        # Again re-resolves previously resolved inputs
+        with MockResolveToTask() as resolve_to_task:
+            task_db.resolve_inputs(task, stage=inputs.Stage.ALL)
+        self.assertEqual(resolve_to_task.called, ["all", "config"])

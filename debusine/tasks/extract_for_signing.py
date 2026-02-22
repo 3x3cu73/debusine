@@ -32,6 +32,7 @@ from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.inputs import (
     EnvironmentInput,
     SingleInput,
+    Stage,
     UploadArtifactsInput,
 )
 from debusine.tasks.models import (
@@ -58,6 +59,7 @@ class ExtractForSigning(
     template_artifact = SingleInput(
         field="input.template_artifact",
         categories=[ArtifactCategory.BINARY_PACKAGE],
+        stage=Stage.CONFIG,
     )
     binary_artifacts = UploadArtifactsInput(
         field="input.binary_artifacts",

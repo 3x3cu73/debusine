@@ -40,7 +40,12 @@ from debusine.tasks import (
     ExtraRepositoryMixin,
     RunCommandTask,
 )
-from debusine.tasks.inputs import EnvironmentInput, MultiInput, SingleInput
+from debusine.tasks.inputs import (
+    EnvironmentInput,
+    MultiInput,
+    SingleInput,
+    Stage,
+)
 from debusine.tasks.models import (
     AutopkgtestData,
     AutopkgtestDynamicData,
@@ -67,6 +72,7 @@ class Autopkgtest(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
     input_binary_artifacts = MultiInput(
         field="input.binary_artifacts",
@@ -80,7 +86,8 @@ class Autopkgtest(
         categories=[
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
-        ]
+        ],
+        stage=Stage.CONFIG,
     )
 
     @override

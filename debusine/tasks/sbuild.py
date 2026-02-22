@@ -51,6 +51,7 @@ from debusine.tasks.inputs import (
     ExtraRepositoriesInput,
     MultiInput,
     SingleInput,
+    Stage,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -75,6 +76,7 @@ class Sbuild(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
+        stage=Stage.CONFIG,
     )
     input_extra_binary_artifacts = MultiInput(
         field="input.extra_binary_artifacts"
@@ -83,7 +85,8 @@ class Sbuild(
         categories=[
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
-        ]
+        ],
+        stage=Stage.CONFIG,
     )
     extra_repositories = ExtraRepositoriesInput()
     debusine_fqdn = DebusineFQDNInput()

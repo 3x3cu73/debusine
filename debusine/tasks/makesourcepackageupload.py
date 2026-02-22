@@ -24,7 +24,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
-from debusine.tasks.inputs import EnvironmentInput, SingleInput
+from debusine.tasks.inputs import EnvironmentInput, SingleInput, Stage
 from debusine.tasks.models import (
     MakeSourcePackageUploadData,
     MakeSourcePackageUploadDynamicData,
@@ -46,6 +46,7 @@ class MakeSourcePackageUpload(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
+        stage=Stage.CONFIG,
     )
     environment = EnvironmentInput()
 

@@ -9,8 +9,17 @@
 """Input artifacts for tasks."""
 
 import abc
+import enum
 from collections.abc import Collection as ABCCollection
-from typing import Any, TYPE_CHECKING, assert_never, override
+from typing import (
+    Any,
+    NotRequired,
+    TYPE_CHECKING,
+    TypedDict,
+    Unpack,
+    assert_never,
+    override,
+)
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RelationType
@@ -33,16 +42,40 @@ if TYPE_CHECKING:
     from debusine.tasks import BaseTask
 
 
+class Stage(enum.IntEnum):
+    """Sorted enumeration for stages in preparing tasks for scheduling."""
+
+    #: Inputs needed to prepare tasks for configuration lookup
+    CONFIG = 1
+    #: Inputs needed to prepare tasks for running
+    ALL = 2
+
+
+class TaskInputKwargs(TypedDict):
+    """Argument typing for TaskInput constructor."""
+
+    stage: NotRequired[Stage]
+
+
 class TaskInput[RD](abc.ABC):
     """Representation for one or more input artifacts for a task."""
 
     name: str
+    stage: Stage
 
     @abc.abstractmethod
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> RD:
         """Resolve the input from task data."""
+
+    def __init__(self, stage: Stage = Stage.ALL) -> None:
+        """
+        Declare an input field.
+
+        :param stage: stage of task preparation when the field is needed
+        """
+        self.stage = stage
 
     def __set_name__(
         self, owner: type["BaseTask[Any, Any]"], name: str
@@ -72,13 +105,11 @@ class TaskInput[RD](abc.ABC):
         """Resolve this input and set the result in the task dict."""
         task.__dict__[self.name] = self.resolve(task, task_database)
 
-    @staticmethod
-    def resolve_inputs(
-        task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
-    ) -> None:
-        """Resolve all input fields in the given task."""
-        for inp in task.inputs.values():
-            inp.resolve_to_task(task, task_database)
+
+class DataFieldInputKwargs(TaskInputKwargs):
+    """Argument typing for DataFieldInput constructor."""
+
+    field: NotRequired[str]
 
 
 class DataFieldInput[RD](TaskInput[RD]):
@@ -86,13 +117,16 @@ class DataFieldInput[RD](TaskInput[RD]):
 
     field: str
 
-    def __init__(self, *, field: str | None = None) -> None:
+    def __init__(
+        self, field: str | None = None, **kwargs: Unpack[TaskInputKwargs]
+    ) -> None:
         """
         Declare an input defined by a task data field.
 
         :param field: dot-separated list of lookup names in task data. Defaults
           to the input member name
         """
+        super().__init__(**kwargs)
         if field is not None:
             self.field = field
 
@@ -146,14 +180,22 @@ class DataFieldInput[RD](TaskInput[RD]):
         return lookups
 
 
+class ArtifactInputKwargs(DataFieldInputKwargs):
+    """Argument typing for ArtifactInput constructor."""
+
+    categories: NotRequired[ABCCollection[ArtifactCategory]]
+
+
 class ArtifactInput[RD](DataFieldInput[RD]):
     """Look up artifacts enforcing their types."""
+
+    categories: tuple[ArtifactCategory, ...] | None
 
     def __init__(
         self,
         *,
-        field: str | None = None,
         categories: ABCCollection[ArtifactCategory] | None = None,
+        **kwargs: Unpack[DataFieldInputKwargs],
     ) -> None:
         """
         Look up artifacts enforcing their type.
@@ -161,10 +203,8 @@ class ArtifactInput[RD](DataFieldInput[RD]):
         :param field: dot-separated list of lookup names in task data
         :param categories: list of acceptable artifact categories
         """
-        super().__init__(field=field)
-        self.categories: tuple[ArtifactCategory, ...] | None = (
-            tuple(categories) if categories is not None else None
-        )
+        super().__init__(**kwargs)
+        self.categories = tuple(categories) if categories is not None else None
 
     def check_category(
         self, info: ArtifactInfo, field_name: str | None = None
@@ -267,15 +307,11 @@ class UploadArtifactsInput(ArtifactInput[MultipleArtifactInfo]):
     """A multiple artifact lookup finding all related binaries in an upload."""
 
     @override
-    def __init__(
-        self,
-        *,
-        field: str | None = None,
-        categories: ABCCollection[ArtifactCategory] | None = None,
-    ) -> None:
+    def __init__(self, **kwargs: Unpack[ArtifactInputKwargs]) -> None:
         categories_with_upload = [ArtifactCategory.UPLOAD]
-        categories_with_upload.extend(categories or ())
-        super().__init__(field=field, categories=categories_with_upload)
+        categories_with_upload.extend(kwargs.get("categories") or ())
+        kwargs["categories"] = categories_with_upload
+        super().__init__(**kwargs)
 
     @override
     def resolve(
@@ -311,17 +347,24 @@ class UploadArtifactsInput(ArtifactInput[MultipleArtifactInfo]):
         return MultipleArtifactInfo(result)
 
 
+class EnvironmentInputKwargs(ArtifactInputKwargs):
+    """Argument typing for EnvironmentInput constructor."""
+
+    image_category: NotRequired[ExecutorImageCategory | None]
+    set_backend: NotRequired[bool]
+    try_variant: NotRequired[bool]
+
+
 class EnvironmentInput(ArtifactInput[ArtifactInfo]):
     """One environment artifact specified in a task data field."""
 
     def __init__(
         self,
         *,
-        field: str | None = None,
-        categories: ABCCollection[ArtifactCategory] | None = None,
         image_category: ExecutorImageCategory | None = None,
         set_backend: bool = True,
         try_variant: bool = True,
+        **kwargs: Unpack[ArtifactInputKwargs],
     ) -> None:
         """
         Look up artifacts enforcing their type.
@@ -337,7 +380,7 @@ class EnvironmentInput(ArtifactInput[ArtifactInfo]):
           whose variant is `self.name`, but fall back to looking up an
           environment without a variant if the first lookup fails
         """
-        super().__init__(field=field, categories=categories)
+        super().__init__(**kwargs)
         self.image_category = image_category
         self.set_backend = set_backend
         self.try_variant = try_variant

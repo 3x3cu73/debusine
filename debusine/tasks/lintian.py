@@ -37,6 +37,7 @@ from debusine.tasks.inputs import (
     MultiInput,
     OptionalEnvironmentInput,
     OptionalSingleInput,
+    Stage,
 )
 from debusine.tasks.models import LintianData, LintianDynamicData
 
@@ -69,16 +70,19 @@ class Lintian(
     input_source_artifact = OptionalSingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
     input_binary_artifacts = MultiInput(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
     environment = OptionalEnvironmentInput(
         categories=[
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
-        ]
+        ],
+        stage=Stage.CONFIG,
     )
 
     @override
