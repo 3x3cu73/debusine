@@ -16,7 +16,13 @@ String lookup
 =============
 
 A string lookup consists of one or more segments, separated by the slash
-character (``/``).
+character (``/``).  The first segment can be prepended with options using
+this syntax: ``//option1=value1:option2=value2/``.  The ``workspace`` option
+configures the search of the collection to start in the context of the indicated
+workspace instead of the current workspace. The indicated workspace must
+be in the inheritance chain of the current workspace. The ``scope`` option
+can be used in conjunction with the ``workspace`` option to target a
+public workspace in another scope.
 
 The first segment identifies a collection as ``name@category`` (e.g.
 ``debian@debian:archive``).  Some lookup contexts may provide a default
@@ -102,12 +108,12 @@ suffixes on keys other than ``name`` or ``data__KEY``.
 
 For example, the following lookup returns all the active
 :artifact:`debian:binary-package` artifacts in the collection looked up by
-``debian/trixie`` that have ``package: "libc6"`` and ``version: "2.37-15"``
-in their per-item data:
+``//workspace=debian/debian/trixie`` that have ``package: "libc6"`` and
+``version: "2.37-15"`` in their per-item data:
 
 .. code-block:: yaml
 
-   collection: debian/trixie
+   collection: //workspace=debian/debian/trixie
    child_type: artifact
    category: debian:binary-package
    data__package: libc6

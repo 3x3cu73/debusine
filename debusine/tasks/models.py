@@ -106,14 +106,32 @@ def require_unique(v: list[Any]) -> list[Any]:
 LookupSingle: TypeAlias = int | str
 
 
-def build_lookup_string_segments(*segments: str) -> str:
-    """Build a string lookup from segments."""
-    return "/".join(segments)
+def build_lookup_string(
+    *segments: str, options: dict[str, Any] | None = None
+) -> str:
+    """Build a string lookup from segments and options."""
+    options_prefix = ""
+    if options:
+        inside = ":".join(f"{name}={value}" for name, value in options.items())
+        options_prefix = f"//{inside}/"
+    return f"{options_prefix}{"/".join(segments)}"
 
 
-def parse_lookup_string_segments(lookup: str) -> list[str]:
-    """Parse a string lookup into segments."""
-    return lookup.split("/")
+def parse_lookup_string(lookup: str) -> tuple[list[str], dict[str, Any] | None]:
+    """Parse a string lookup into options and segments."""
+    options = None
+
+    # Extract and parse options
+    if m := re.match(r"//([^/]*)/", lookup):
+        lookup_options = m.group(1)
+        lookup = lookup[len(lookup_options) + 3 :]
+
+        options = {}
+        for option in lookup_options.split(":"):
+            name, value = option.split("=", 1)
+            options[name] = value
+
+    return (lookup.split("/"), options)
 
 
 def build_key_value_lookup_segment(

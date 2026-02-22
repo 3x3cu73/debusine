@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 import debusine.tasks.models as task_models
 from debusine.artifacts.models import ArtifactCategory, RuntimeStatistics
+from debusine.tasks.models import build_lookup_string, parse_lookup_string
 
 
 class LookupTests(TestCase):
@@ -349,6 +350,31 @@ class LookupTests(TestCase):
             "list",
         ):
             task_models.LookupMultiple.model_validate("foo")
+
+    def test_parse_lookup_string_segments(self) -> None:
+        segments, options = parse_lookup_string("a/b/c")
+        self.assertEqual(segments, ["a", "b", "c"])
+        self.assertIsNone(options)
+
+    def test_parse_lookup_string_with_options(self) -> None:
+        segments, options = parse_lookup_string("//opt1=val1:opt2=val2/a/b/c")
+        self.assertEqual(segments, ["a", "b", "c"])
+        self.assertEqual(options, {"opt1": "val1", "opt2": "val2"})
+
+    def test_build_lookup_string(self) -> None:
+        lookup = build_lookup_string("a", "b", "c")
+        self.assertEqual(lookup, "a/b/c")
+
+    def test_build_lookup_string_with_options(self) -> None:
+        options = {"opt1": "val1", "opt2": "val2"}
+        lookup = build_lookup_string("a", "b", "c", options=options)
+        self.assertEqual(lookup, "//opt1=val1:opt2=val2/a/b/c")
+
+    def test_round_trip_parse_build_lookup_string(self) -> None:
+        lookup = "//opt1=val1:opt2=val2/a/b/c"
+        segments, options = parse_lookup_string(lookup)
+        lookup2 = build_lookup_string(*segments, options=options)
+        self.assertEqual(lookup, lookup2)
 
 
 class ActionRetryWithDelaysTests(TestCase):

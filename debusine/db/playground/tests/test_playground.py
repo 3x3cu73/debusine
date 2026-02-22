@@ -139,6 +139,14 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         self.assertEqual(playground.create_workspace(scope=testscope), ws2)
         self.assertNotEqual(ws1, ws2)
 
+    def test_create_parent_workspace(self) -> None:
+        playground = Playground()
+        default_workspace = playground.get_default_workspace()
+
+        parent = playground.create_parent_workspace(name="parent")
+
+        self.assertIn(parent, default_workspace.inherits.all())
+
     def test_create_worker_without_pool(self) -> None:
         playground = Playground()
         worker = playground.create_worker()

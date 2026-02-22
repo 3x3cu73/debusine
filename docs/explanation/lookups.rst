@@ -4,6 +4,9 @@
 Lookups
 =======
 
+Purpose of lookups
+------------------
+
 :ref:`explanation-tasks` and :ref:`explanation-workflows` often need to
 refer to :ref:`explanation-artifacts` and :ref:`explanation-collections`.
 Rather than having to use raw IDs everywhere, this is normally done using
@@ -11,6 +14,9 @@ lookups, written in a special-purpose query language.  Lookups allow
 traversing collections to find items stored in them.  Each :ref:`category of
 collection <available-collections>` defines lookup names tailored to the
 structure and content of the collection.
+
+Types of lookups
+----------------
 
 Some lookups resolve to a single artifact or collection, or raise an error
 if it cannot be found: these are called "single lookups".  For example, a
@@ -57,3 +63,25 @@ consume the output of an :workflow:`sbuild` sub-workflow might use:
      name__startswith: build-
 
 See :ref:`lookup-syntax` for reference documentation on writing lookups.
+
+Lookups and workspace inheritance
+---------------------------------
+
+Lookups are context-sensitive: the result of the lookup depends on the
+workspace in which it is executed, and on the user who is executing it.
+
+Most lookups start with the identification of a collection.
+The lookup ``debian@debian:environments/match:codename=bookworm`` on
+a workflow will look for a collection named ``debian`` and of
+category ``debian:environments`` in the workspace where the workflow
+is executed. If there's no such collection, it will try to find
+the collection in one of the parent workspaces by following in the
+:ref:`inheritance chain <workspace-inheritance>`.
+
+However this falls short when you want to refer to a collection
+in a parent workspace and when the current workspace also has a collection
+with the same name. In that case, assuming that the parent workspace is
+named ``parent``, you can prefix the lookup with ``//workspace=parent/`` to
+force the lookup to start in the context of the parent workspace.
+This syntax can also be used in the ``collection`` field of multiple
+lookups.

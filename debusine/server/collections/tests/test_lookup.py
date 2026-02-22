@@ -673,6 +673,73 @@ class LookupSingleTests(LookupMixin, TestCase):
                             expect_type=expect_type,
                         )
 
+    def _add_parent_workspace(self) -> None:
+        """Add inheritance with some collections hiding each other"""
+        workspace = default_workspace()
+        self.parent_workspace = self.playground.create_parent_workspace(
+            child=workspace, name="workspace1", public=True
+        )
+        # Add collections
+        self.playground.create_collection(
+            "collection1", CollectionCategory.TEST, workspace=workspace
+        )
+        self.playground.create_collection(
+            "collection1",
+            CollectionCategory.TEST,
+            workspace=self.parent_workspace,
+        )
+
+    def test_lookup_with_workspace_prefix(self) -> None:
+        """The collection returned is from the requested workspace"""
+        self._add_parent_workspace()
+        lookup = f"//workspace=workspace1/collection1@{CollectionCategory.TEST}"
+        result = lookup_single(lookup, default_workspace(), user=self.user)
+        assert result.collection
+        self.assertEqual(result.collection.workspace, self.parent_workspace)
+
+    def test_lookup_with_unknown_workspace(self) -> None:
+        lookup = (
+            f"//workspace=doesnotexist/collection1@{CollectionCategory.TEST}"
+        )
+        with self.assertRaisesRegex(
+            LookupError, r"^Invalid or hidden workspace in lookup options:"
+        ):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
+    def test_lookup_with_private_workspace(self) -> None:
+        self._add_parent_workspace()
+        self.parent_workspace.public = False
+        self.parent_workspace.save()
+        lookup = f"//workspace=workspace1/collection1@{CollectionCategory.TEST}"
+        with self.assertRaisesRegex(
+            LookupError, r"^Invalid or hidden workspace in lookup options:"
+        ):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
+    def test_lookup_with_unrelated_workspace(self) -> None:
+        self.playground.create_workspace(name="unrelated", public=True)
+        lookup = f"//workspace=unrelated/collection1@{CollectionCategory.TEST}"
+        with self.assertRaisesRegex(
+            LookupError, r"^Invalid or hidden workspace in lookup options:"
+        ):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
+    def test_lookup_with_unknown_option(self) -> None:
+        lookup = f"//invalid=value/collection1@{CollectionCategory.TEST}"
+        with self.assertRaisesRegex(LookupError, r"^Unknown lookup option:"):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
+    def test_lookup_empty_options(self) -> None:
+        self.playground.create_collection(
+            "collection1", CollectionCategory.TEST
+        )
+
+        lookup = f"///collection1@{CollectionCategory.TEST}"
+        with self.assertRaisesRegex(
+            LookupError, r"^Invalid syntax in lookup options part of"
+        ):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
     def test_caching(self) -> None:
         this_workspace = default_workspace()
         other_workspace = self.playground.create_workspace(name="other")
@@ -978,6 +1045,23 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.assert_lookup_equal(
             {"collection": collection_lookup, "child_type": "any"},
             (bare, artifact, sub_collection),
+            parent_collection_lookup=collection_lookup,
+        )
+
+    def test_collection_lookup_support_options(self) -> None:
+        """The collection lookup can have prefixed options."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        w_name = self.playground.default_workspace_name
+        collection_lookup = (
+            f"//workspace={w_name}/collection@{CollectionCategory.TEST}"
+        )
+        artifact = self.create_artifact_item(collection, "artifact")
+
+        self.assert_lookup_equal(
+            {"collection": collection_lookup, "child_type": "any"},
+            (artifact,),
             parent_collection_lookup=collection_lookup,
         )
 
