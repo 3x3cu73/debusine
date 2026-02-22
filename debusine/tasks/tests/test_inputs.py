@@ -528,14 +528,14 @@ class EnvironmentInputTests(InputTests):
         field = EnvironmentInput()
         with (
             mock.patch.object(
-                self.task_database, "get_environment", return_value="foo"
-            ) as get_environment,
+                self.task_database, "lookup_environment", return_value="foo"
+            ) as lookup_environment,
             mock.patch.object(field, "check_category") as check_category,
         ):
             self.assertResolves(field)
 
         check_category.assert_called()
-        get_environment.assert_called_once_with(
+        lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -548,14 +548,14 @@ class EnvironmentInputTests(InputTests):
         field = EnvironmentInput(set_backend=False)
         with (
             mock.patch.object(
-                self.task_database, "get_environment", return_value="foo"
-            ) as get_environment,
+                self.task_database, "lookup_environment", return_value="foo"
+            ) as lookup_environment,
             mock.patch.object(field, "check_category") as check_category,
         ):
             self.assertResolves(field)
 
         check_category.assert_called()
-        get_environment.assert_called_once_with(
+        lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend=None,
@@ -568,14 +568,14 @@ class EnvironmentInputTests(InputTests):
         field = EnvironmentInput(try_variant=False)
         with (
             mock.patch.object(
-                self.task_database, "get_environment", return_value="foo"
-            ) as get_environment,
+                self.task_database, "lookup_environment", return_value="foo"
+            ) as lookup_environment,
             mock.patch.object(field, "check_category") as check_category,
         ):
             self.assertResolves(field)
 
         check_category.assert_called()
-        get_environment.assert_called_once_with(
+        lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -588,14 +588,14 @@ class EnvironmentInputTests(InputTests):
         field = EnvironmentInput(image_category=ExecutorImageCategory.TARBALL)
         with (
             mock.patch.object(
-                self.task_database, "get_environment", return_value="foo"
-            ) as get_environment,
+                self.task_database, "lookup_environment", return_value="foo"
+            ) as lookup_environment,
             mock.patch.object(field, "check_category") as check_category,
         ):
             self.assertResolves(field)
 
         check_category.assert_called()
-        get_environment.assert_called_once_with(
+        lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -633,8 +633,8 @@ class OptionalEnvironmentInputTests(InputTests):
         with (
             mock.patch.object(field, "_resolve_field", return_value="LOOKUP"),
             mock.patch.object(
-                self.task_database, "get_environment", return_value="foo"
-            ) as get_environment,
+                self.task_database, "lookup_environment", return_value="foo"
+            ) as lookup_environment,
             mock.patch.object(field, "check_category") as check_category,
         ):
             self.assertEqual(
@@ -645,7 +645,7 @@ class OptionalEnvironmentInputTests(InputTests):
             )
 
         check_category.assert_called()
-        get_environment.assert_called_once_with(
+        lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -659,8 +659,8 @@ class OptionalEnvironmentInputTests(InputTests):
         with (
             mock.patch.object(field, "_resolve_field", return_value=None),
             mock.patch.object(
-                self.task_database, "get_environment", return_value="foo"
-            ) as get_environment,
+                self.task_database, "lookup_environment", return_value="foo"
+            ) as lookup_environment,
             mock.patch.object(field, "check_category") as check_category,
         ):
             self.assertIsNone(
@@ -670,7 +670,7 @@ class OptionalEnvironmentInputTests(InputTests):
             )
 
         check_category.assert_not_called()
-        get_environment.assert_not_called()
+        lookup_environment.assert_not_called()
 
 
 class SuiteArchiveInputTests(InputTests):

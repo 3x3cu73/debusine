@@ -38,8 +38,13 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     inputs,
 )
-from debusine.tasks.executors import ExecutorInterface, UnshareInstance
+from debusine.tasks.executors import (
+    ExecutorImageCategory,
+    ExecutorInterface,
+    UnshareInstance,
+)
 from debusine.tasks.models import (
+    BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
@@ -159,6 +164,19 @@ class MockTaskDatabase(TaskDatabaseInterface):
             )
             task.__dict__[name] = self.field_values[name]
 
+    @override
+    def lookup_environment(
+        self,
+        lookup: LookupSingle,
+        *,
+        architecture: str | None = None,
+        backend: BackendType | None = None,
+        default_category: CollectionCategory | None = None,
+        image_category: "ExecutorImageCategory | None" = None,
+        try_variant: str | None = None,
+    ) -> ArtifactInfo:
+        raise NotImplementedError("this method is not currently used by tests")
+
 
 class FakeTaskDatabaseBase(MockTaskDatabase):
     """
@@ -240,11 +258,6 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
     ) -> MultipleArtifactInfo:
-        # if not lookup:
-        #     return MultipleArtifactInfo()
-        # return MultipleArtifactInfo(
-        #     self.multiple_lookups[(lookup, default_category)]
-        # )
         raise NotImplementedError("this method is not currently used by tests")
 
     @override

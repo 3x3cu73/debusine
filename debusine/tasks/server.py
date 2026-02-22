@@ -27,15 +27,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
 )
 from debusine.client.models import RelationType
-from debusine.tasks.models import (
-    BackendType,
-    LookupMultiple,
-    LookupSingle,
-    build_key_value_lookup_segment,
-    build_lookup_string_segments,
-    parse_key_value_lookup_segment,
-    parse_lookup_string_segments,
-)
+from debusine.tasks.models import BackendType, LookupMultiple, LookupSingle
 
 if TYPE_CHECKING:
     from debusine.tasks import BaseTask, inputs
@@ -213,7 +205,8 @@ class TaskDatabaseInterface(ABC):
         database, and make it available to task methods.
         """
 
-    def get_environment(
+    @abstractmethod
+    def lookup_environment(
         self,
         lookup: LookupSingle,
         *,
@@ -224,7 +217,7 @@ class TaskDatabaseInterface(ABC):
         try_variant: str | None = None,
     ) -> ArtifactInfo:
         """
-        Get an environment.
+        Lookup an environment.
 
         This automatically fills in some additional constraints if needed.
 
@@ -244,74 +237,3 @@ class TaskDatabaseInterface(ABC):
           no variant
         :return: the ArtifactInfo of a suitable environment artifact
         """
-        # Prevent import loop
-        from debusine.tasks.executors import (
-            ExecutorImageCategory,
-            executor_class,
-        )
-
-        lookups: list[LookupSingle] = []
-
-        if (
-            isinstance(lookup, str)
-            and len(segments := parse_lookup_string_segments(lookup)) == 2
-            and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
-            == "match"
-        ):
-            # Supplement the environment lookup with the task architecture,
-            # if required.
-            lookup_type, filters = parsed
-            assert lookup_type == "match"
-
-            # TODO: If filters already have values for architecture/format, then
-            # check their consistency.
-
-            if architecture is not None:
-                filters.setdefault("architecture", architecture)
-
-            if image_category is None and backend is not None:
-                image_category = executor_class(backend).image_category
-            match image_category:
-                case ExecutorImageCategory.TARBALL:
-                    filters.setdefault("format", "tarball")
-                case ExecutorImageCategory.IMAGE:
-                    filters.setdefault("format", "image")
-                case _ as unreachable:
-                    raise AssertionError(
-                        f"Unexpected image category: {unreachable}"
-                    )
-
-            if backend is not None:
-                filters.setdefault("backend", backend)
-
-            if try_variant is not None and "variant" not in filters:
-                for variant in (try_variant, ""):
-                    lookups.append(
-                        build_lookup_string_segments(
-                            segments[0],
-                            build_key_value_lookup_segment(
-                                lookup_type, {**filters, "variant": variant}
-                            ),
-                        )
-                    )
-            else:
-                lookups.append(
-                    build_lookup_string_segments(
-                        segments[0],
-                        build_key_value_lookup_segment(lookup_type, filters),
-                    )
-                )
-        else:
-            lookups.append(lookup)
-
-        for try_lookup in lookups[:-1]:
-            try:
-                return self.lookup_single_artifact(
-                    try_lookup, default_category=default_category
-                )
-            except KeyError:
-                pass
-
-        return self.lookup_single_artifact(
-            lookups[-1], default_category=default_category
-        )
