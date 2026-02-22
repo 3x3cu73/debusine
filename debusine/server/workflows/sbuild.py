@@ -42,7 +42,6 @@ from debusine.tasks.models import (
     SbuildBuildDepResolver,
     SbuildData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
@@ -57,10 +56,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             self.data.backend = BackendType.UNSHARE
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> SbuildWorkflowDynamicData:
+    def build_dynamic_data(self) -> SbuildWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.
 

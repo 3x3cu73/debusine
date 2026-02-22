@@ -49,7 +49,6 @@ from debusine.artifacts.models import (
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -250,9 +249,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         # Dynamic data is computed
         task = workflow.get_task()
-        workflow.dynamic_task_data = task.compute_dynamic_data(
-            TaskDatabase(workflow)
-        ).model_dump()
+        workflow.dynamic_task_data = task.compute_dynamic_data().model_dump()
         workflow.save()
 
         response = self.client.get(workflow.get_absolute_url())
@@ -2118,9 +2115,7 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
                 task_name=name,
                 task_data=yaml.safe_load(task_data_yaml),
             )
-            work_request.get_task().compute_dynamic_data(
-                TaskDatabase(work_request)
-            )
+            work_request.get_task().compute_dynamic_data()
         except (KeyError, ValueError) as exc:
             error_message = f"Invalid task data: {exc}"
 

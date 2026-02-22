@@ -34,7 +34,6 @@ from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     NotificationChannel,
-    TaskDatabase,
     WorkRequest,
 )
 from debusine.db.models.tasks import DBTask
@@ -192,7 +191,7 @@ class WorkRequestView(
             )
 
         try:
-            task.compute_dynamic_data(TaskDatabase(w))
+            task.compute_dynamic_data()
         except Exception as exc:
             if isinstance(exc, AssertionError):
                 logger.exception(

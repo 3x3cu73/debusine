@@ -13,8 +13,6 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.models import ArtifactCategory, DebianUpload
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.workflows.models import WorkRequestWorkflowData
-from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
@@ -34,23 +32,17 @@ class ExternalDebsignTaskTests(TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        unsigned_lookup = "internal@collections/unsigned-upload"
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # unsigned
-                (unsigned_lookup, None): ArtifactInfo(
-                    1,
-                    ArtifactCategory.UPLOAD,
-                    DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "source",
-                            "Files": [{"name": "hello_1.0.dsc"}],
-                        },
-                    ),
-                ),
-            }
+        [artifact, _] = self.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "source",
+                    "Files": [{"name": "hello_1.0.dsc"}],
+                },
+            ),
         )
+        unsigned_lookup = f"{artifact.id}@artifacts"
 
         task = self.playground.create_wait_task(
             task_name="externaldebsign",
@@ -58,8 +50,8 @@ class ExternalDebsignTaskTests(TestCase):
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         ).get_task()
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
-            ExternalDebsignDynamicData(unsigned_id=1),
+            task.compute_dynamic_data(),
+            ExternalDebsignDynamicData(unsigned_id=artifact.id),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

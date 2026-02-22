@@ -2120,15 +2120,12 @@ class WorkRequest(models.Model):
 
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
-        # Import here to prevent an import loop
-        from debusine.db.models.task_database import TaskDatabase
-
         try:
             task = self.get_task()
         except TaskConfigError:
             return False
         try:
-            task.compute_dynamic_data(TaskDatabase(self))
+            task.compute_dynamic_data()
         except LookupError:
             return False
         return True
@@ -3299,8 +3296,6 @@ class WorkRequest(models.Model):
 
     def configure_for_worker(self, worker: "Worker") -> None:
         """Populate configured and dynamic task_data for this worker."""
-        from debusine.db.models.task_database import TaskDatabase
-
         self.apply_task_configuration(worker)
         try:
             configured_task = self.get_task(worker=worker)
@@ -3308,9 +3303,7 @@ class WorkRequest(models.Model):
             exc.add_parent_message("Configured task data is invalid")
             raise
 
-        dynamic_task_data = configured_task.compute_dynamic_data(
-            TaskDatabase(self)
-        )
+        dynamic_task_data = configured_task.compute_dynamic_data()
         self.dynamic_task_data = dynamic_task_data.model_dump(
             mode="json", exclude_unset=True
         )

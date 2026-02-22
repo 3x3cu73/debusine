@@ -20,7 +20,6 @@ from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
 from debusine.test.test_utils import preserve_task_registry
@@ -43,18 +42,16 @@ class DBTaskTests(TestCase):
 
             @override
             def get_user_provided_tags(self) -> set[str]:
-                raise NotImplementedError()
+                return set()
 
             @override
             def get_task_configuration_subject_context(
                 self,
             ) -> tuple[str | None, str | None]:
-                raise NotImplementedError()
+                return None, None
 
             @override
-            def build_dynamic_data(
-                self, task_database: TaskDatabaseInterface
-            ) -> BaseDynamicTaskData:
+            def build_dynamic_data(self) -> BaseDynamicTaskData:
                 return BaseDynamicTaskData()
 
             @override

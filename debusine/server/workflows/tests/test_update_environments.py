@@ -19,7 +19,6 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     default_workspace,
@@ -345,7 +344,7 @@ class UpdateEnvironmentsWorkflowTests(
         w = self.get_workflow(wr)
 
         self.assertEqual(
-            w.compute_dynamic_data(TaskDatabase(wr)),
+            w.compute_dynamic_data(),
             BaseDynamicTaskData(
                 subject="debian",
                 parameter_summary="debian (3 environments)",

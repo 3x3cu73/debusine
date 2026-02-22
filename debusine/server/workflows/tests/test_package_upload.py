@@ -27,7 +27,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     default_workspace,
@@ -853,7 +852,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             PackageUploadWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello → sftp://example.org",
@@ -894,7 +893,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         workflow = self.get_workflow(wr)
         self.assertEqual(
-            workflow.build_dynamic_data(TaskDatabase(wr)),
+            workflow.build_dynamic_data(),
             PackageUploadWorkflowDynamicData(
                 parameter_summary="hello → sftp://example.org",
                 subject="hello",
@@ -924,7 +923,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             PackageUploadWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello → sftp://example.org",
@@ -949,9 +948,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         )
         workflow = self.get_workflow(wr)
 
-        workflow.dynamic_data = workflow.build_dynamic_data(
-            TaskDatabase(workflow.work_request)
-        )
+        workflow.dynamic_data = workflow.build_dynamic_data()
 
         assert workflow.data.source_artifact is not None
 
@@ -992,9 +989,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         )
         workflow = self.get_workflow(wr)
 
-        workflow.dynamic_data = workflow.build_dynamic_data(
-            TaskDatabase(workflow.work_request)
-        )
+        workflow.dynamic_data = workflow.build_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),
