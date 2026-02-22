@@ -61,13 +61,11 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     def get_user_provided_tags(self) -> set[str]:
         # Prevent circular import
         import debusine.tasks.tags as ttags
-        from debusine.db.models.task_database import TaskDatabase
 
         # Compute dynamic task to extract source package
         # TODO: this value can be computed in a separate methods if the rest
         # TODO: of compute_dynamic_data becomes too expensive to run twice
-        task_db = TaskDatabase(self.work_request)
-        dynamic_data = self.compute_dynamic_data(task_db)
+        dynamic_data = self.compute_dynamic_data()
 
         provided_tags: set[str] = set()
         if package_name := dynamic_data.get_source_package_name():
@@ -78,14 +76,11 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     def get_task_configuration_subject_context(
         self,
     ) -> tuple[str | None, str | None]:
-        from debusine.db.models.task_database import TaskDatabase
-
         # Compute dynamic task to extract subject and
         # configuration_context
         # TODO: these values can be computed in a separate methods if the rest
         # TODO: of compute_dynamic_data becomes too expensive to run twice
-        task_db = TaskDatabase(self.work_request)
-        early_dynamic_task_data = self.compute_dynamic_data(task_db)
+        early_dynamic_task_data = self.compute_dynamic_data()
         return (
             early_dynamic_task_data.subject,
             early_dynamic_task_data.configuration_context,

@@ -19,7 +19,6 @@ from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.db.models import (
     Artifact,
     Collection,
-    TaskDatabase,
     WorkRequest,
     Workspace,
 )
@@ -837,7 +836,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
+            workflow.compute_dynamic_data(),
             PackagePublishWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello → "
@@ -864,9 +863,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             ),
         )
 
-        workflow.dynamic_data = workflow.build_dynamic_data(
-            TaskDatabase(workflow.work_request)
-        )
+        workflow.dynamic_data = workflow.build_dynamic_data()
 
         assert workflow.data.source_artifact is not None
 
@@ -901,9 +898,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             ),
         )
 
-        workflow.dynamic_data = workflow.build_dynamic_data(
-            TaskDatabase(workflow.work_request)
-        )
+        workflow.dynamic_data = workflow.build_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),

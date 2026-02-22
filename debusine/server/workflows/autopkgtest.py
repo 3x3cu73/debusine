@@ -47,7 +47,6 @@ from debusine.tasks.models import (
     RegressionAnalysis,
     RegressionAnalysisStatus,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class AutopkgtestWorkflow(
@@ -373,10 +372,7 @@ class AutopkgtestWorkflow(
         return self.callback_regression_analysis
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> AutopkgtestWorkflowDynamicData:
+    def build_dynamic_data(self) -> AutopkgtestWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

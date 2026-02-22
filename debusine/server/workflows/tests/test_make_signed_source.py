@@ -21,7 +21,7 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -219,7 +219,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             MakeSignedSourceWorkflowDynamicData(
                 subject="hello linux-base",
                 parameter_summary="hello linux-base for debian:trixie",
@@ -252,7 +252,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
         )
         workflow = self.get_workflow(wr)
 
-        workflow.dynamic_data = workflow.compute_dynamic_data(TaskDatabase(wr))
+        workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),

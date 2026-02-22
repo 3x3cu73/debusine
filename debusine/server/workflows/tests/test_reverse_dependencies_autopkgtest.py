@@ -23,7 +23,7 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, Collection, TaskDatabase, WorkRequest
+from debusine.db.models import Artifact, Collection, WorkRequest
 from debusine.server.workflows import (
     ReverseDependenciesAutopkgtestWorkflow,
     WorkflowValidationError,
@@ -1164,7 +1164,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             ReverseDependenciesAutopkgtestWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -1216,7 +1216,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
         workflow = self.get_workflow(wr)
 
-        workflow.dynamic_data = workflow.build_dynamic_data(TaskDatabase(wr))
+        workflow.dynamic_data = workflow.build_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),

@@ -34,7 +34,6 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase, preserve_db_task_registry
 
 
@@ -57,9 +56,7 @@ class WorkflowTests(TestCase):
                 raise NotImplementedError()
 
             @override
-            def build_dynamic_data(
-                self, task_database: TaskDatabaseInterface
-            ) -> BaseDynamicTaskData:
+            def build_dynamic_data(self) -> BaseDynamicTaskData:
                 return BaseDynamicTaskData()
 
             @override
@@ -200,10 +197,7 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             TASK_NAME = "example"
 
-            def compute_dynamic_data(
-                self,
-                task_database: TaskDatabaseInterface,  # noqa: ARG002, U100
-            ) -> ExampleDynamicData:
+            def compute_dynamic_data(self) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 
             def populate(self) -> None:
@@ -532,10 +526,7 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             TASK_NAME = "example"
 
-            def compute_dynamic_data(
-                self,
-                task_database: TaskDatabaseInterface,  # noqa: ARG002, U100
-            ) -> ExampleDynamicData:
+            def compute_dynamic_data(self) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 
             def populate(self) -> None:

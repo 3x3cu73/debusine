@@ -42,6 +42,7 @@ from django_pglocks import advisory_lock
 
 from debusine.artifacts import RepositoryIndex
 from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
+from debusine.client.models import LookupChildType
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
@@ -56,7 +57,6 @@ from debusine.server.tasks.models import (
     GenerateSuiteIndexesDynamicData,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import calculate_hash
 
 # Loosely based on the metadata_keys table in Debian's dak database.
@@ -302,14 +302,13 @@ class GenerateSuiteIndexes(
         self.indexes: dict[PurePath, Artifact] = {}
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> GenerateSuiteIndexesDynamicData:
+    def build_dynamic_data(self) -> GenerateSuiteIndexesDynamicData:
         """Resolve lookups for this task."""
+        suite_collection = self.work_request.lookup_single(
+            self.data.suite_collection, expect_type=LookupChildType.COLLECTION
+        ).collection
         return GenerateSuiteIndexesDynamicData(
-            suite_collection_id=task_database.lookup_single_collection(
-                self.data.suite_collection
-            ).id
+            suite_collection_id=suite_collection.id
         )
 
     @cached_property

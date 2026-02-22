@@ -46,7 +46,6 @@ from debusine.tasks.models import (
     LookupSingle,
     SbuildInput,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class DebianPipelineWorkflow(
@@ -68,10 +67,7 @@ class DebianPipelineWorkflow(
                 raise WorkflowValidationError(str(e)) from e
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> DebianPipelineWorkflowDynamicData:
+    def build_dynamic_data(self) -> DebianPipelineWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

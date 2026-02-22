@@ -17,7 +17,6 @@ from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.db.models import (
     Collection,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
 )
 from debusine.server.workflows.base import orchestrate_workflow
@@ -70,7 +69,7 @@ class UpdateSuiteWorkflowTests(TestCase):
         )
 
         self.assertEqual(
-            wr.get_task().compute_dynamic_data(TaskDatabase(wr)),
+            wr.get_task().compute_dynamic_data(),
             BaseDynamicTaskData(subject="sid"),
         )
 

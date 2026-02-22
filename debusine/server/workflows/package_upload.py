@@ -40,7 +40,6 @@ from debusine.tasks.models import (
     MergeUploadsData,
     MergeUploadsInput,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class PackageUploadWorkflow(
@@ -133,10 +132,7 @@ class PackageUploadWorkflow(
         self._populate_package_uploads()
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> PackageUploadWorkflowDynamicData:
+    def build_dynamic_data(self) -> PackageUploadWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

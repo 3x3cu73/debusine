@@ -51,9 +51,6 @@ from debusine.tasks.models import (
     EventReaction,
     WorkerType,
 )
-
-# TODO: remove
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 from debusine.worker.system_information import native_architecture
 
@@ -313,21 +310,20 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return required_tags
 
     @abstractmethod
-    def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
+    def build_dynamic_data(self) -> DTD:
         """
         Build a dynamic task data structure for this task.
 
-        :param task_database: TaskDatabaseInterface to use for lookups
         :returns: the newly created dynamic task data
         """
 
-    def compute_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
+    def compute_dynamic_data(self) -> DTD:
         """
         Compute dynamic data for this task.
 
         This may involve resolving artifact lookups.
         """
-        return self.build_dynamic_data(task_database)
+        return self.build_dynamic_data()
 
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
@@ -640,10 +636,7 @@ class DefaultDynamicData[TD: BaseTaskData](
     """Base class for tasks that do not add to dynamic task data."""
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
 
@@ -736,15 +729,18 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         return tags
 
     @override
-    def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
+    def build_dynamic_data(self) -> DTD:
         raise NotImplementedError(
             "build_dynamic_data cannot be called directly,"
             " only via compute_dynamic_data"
         )
 
     @override
-    def compute_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
-        task_database.resolve_inputs(self.task)
+    def compute_dynamic_data(self) -> DTD:
+        from debusine.db.models.task_database import TaskDatabase
+
+        task_db = TaskDatabase(self.work_request)
+        task_db.resolve_inputs(self.task)
         return self.task.build_dynamic_data()
 
     @override

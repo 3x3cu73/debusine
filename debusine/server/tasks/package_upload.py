@@ -20,6 +20,7 @@ import tenacity
 from fabric import Connection
 
 from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
+from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import (
@@ -27,7 +28,6 @@ from debusine.server.tasks.models import (
     PackageUploadDynamicData,
     PackageUploadTarget,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 # At some point it might be useful to make this configurable, but hardcoding
 # it will do for now.
@@ -42,16 +42,12 @@ class PackageUpload(
     TASK_VERSION = 1
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,
-    ) -> PackageUploadDynamicData:
+    def build_dynamic_data(self) -> PackageUploadDynamicData:
         """Resolve artifact lookups for this task."""
-        return PackageUploadDynamicData(
-            input_upload_id=task_database.lookup_single_artifact(
-                self.data.input.upload
-            ).id,
-        )
+        input_upload = self.work_request.lookup_single(
+            self.data.input.upload, expect_type=LookupChildType.ARTIFACT
+        ).artifact
+        return PackageUploadDynamicData(input_upload_id=input_upload.id)
 
     def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""

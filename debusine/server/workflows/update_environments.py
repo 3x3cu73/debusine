@@ -29,7 +29,6 @@ from debusine.tasks.models import (
     MmDebstrapData,
     SystemImageBuildData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 @dataclass(frozen=True)
@@ -158,10 +157,7 @@ class UpdateEnvironmentsWorkflow(
             )
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data for this workflow.
 

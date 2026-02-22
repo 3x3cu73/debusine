@@ -85,7 +85,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataModel,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.playground import Playground
 
 # Relative import needed to break an import loop
@@ -131,10 +130,7 @@ class BaseTestWorkerTask[TD: BaseTaskData](
         raise NotImplementedError()
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         raise NotImplementedError()
 
 

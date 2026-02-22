@@ -42,7 +42,6 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     File,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -354,9 +353,7 @@ class WorkRequestExternalDebsignSerializer(
 
         try:
             task = instance.get_task()
-            dynamic_task_data = task.compute_dynamic_data(
-                TaskDatabase(instance)
-            )
+            dynamic_task_data = task.compute_dynamic_data()
             data["dynamic_task_data"] = (
                 None
                 if dynamic_task_data is None
