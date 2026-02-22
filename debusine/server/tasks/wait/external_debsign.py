@@ -11,7 +11,6 @@
 
 from typing import override
 
-from debusine.artifacts.models import WorkRequestResults
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import (
     ExternalDebsignData,
@@ -31,7 +30,6 @@ class ExternalDebsign(
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> ExternalDebsignDynamicData:
-        """Resolve artifact lookups for this task."""
         return ExternalDebsignDynamicData(
             unsigned_id=task_database.lookup_single_artifact(
                 self.data.unsigned
@@ -39,11 +37,5 @@ class ExternalDebsign(
         )
 
     @override
-    def _execute(self) -> WorkRequestResults:
-        """Do nothing, successfully."""
-        return WorkRequestResults.SUCCESS
-
-    @override
     def get_label(self) -> str:
-        """Return the task label."""
         return f"wait for external debsign for {self.data.unsigned}"

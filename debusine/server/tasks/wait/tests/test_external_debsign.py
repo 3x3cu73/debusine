@@ -74,18 +74,6 @@ class ExternalDebsignTaskTests(TestCase):
         task.dynamic_data = ExternalDebsignDynamicData(unsigned_id=1)
         self.assertEqual(task.get_input_artifacts_ids(), [1])
 
-    def test_execute(self) -> None:
-        """Executing the task does nothing, successfully."""
-        work_request = self.playground.create_wait_task(
-            task_name="externaldebsign",
-            task_data={"unsigned": 1},
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
-        )
-        work_request.dynamic_task_data = {"unsigned_id": 1}
-        work_request.save()
-        task = work_request.get_task()
-        self.assertTrue(task.execute())
-
     def test_label(self) -> None:
         """Test get_label."""
         work_request = self.playground.create_wait_task(

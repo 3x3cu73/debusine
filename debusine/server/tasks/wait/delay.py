@@ -11,7 +11,6 @@
 
 from typing import override
 
-from debusine.artifacts.models import WorkRequestResults
 from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import DelayData
@@ -26,11 +25,5 @@ class Delay(
     TASK_VERSION = 1
 
     @override
-    def _execute(self) -> WorkRequestResults:
-        """Never called; the scheduler completes these tasks directly."""
-        raise NotImplementedError()
-
-    @override
     def get_label(self) -> str:
-        """Return the task label."""
         return f"delay until {self.data.delay_until}"
