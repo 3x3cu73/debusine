@@ -242,7 +242,7 @@ class DebDiff(
         return None
 
     @override
-    def build_dynamic_data(self) -> DebDiffDynamicData:
+    def compute_dynamic_data(self) -> DebDiffDynamicData:
         """
         Resolve artifact lookups for this task.
 

@@ -114,7 +114,7 @@ class BlhcWorkflow(
             )
 
     @override
-    def build_dynamic_data(self) -> BlhcWorkflowDynamicData:
+    def compute_dynamic_data(self) -> BlhcWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

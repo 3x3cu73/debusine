@@ -310,20 +310,12 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return required_tags
 
     @abstractmethod
-    def build_dynamic_data(self) -> DTD:
-        """
-        Build a dynamic task data structure for this task.
-
-        :returns: the newly created dynamic task data
-        """
-
     def compute_dynamic_data(self) -> DTD:
         """
         Compute dynamic data for this task.
 
-        This may involve resolving artifact lookups.
+        :returns: the newly created dynamic task data
         """
-        return self.build_dynamic_data()
 
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
@@ -636,7 +628,7 @@ class DefaultDynamicData[TD: BaseTaskData](
     """Base class for tasks that do not add to dynamic task data."""
 
     @override
-    def build_dynamic_data(self) -> BaseDynamicTaskData:
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
 
@@ -729,19 +721,12 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         return tags
 
     @override
-    def build_dynamic_data(self) -> DTD:
-        raise NotImplementedError(
-            "build_dynamic_data cannot be called directly,"
-            " only via compute_dynamic_data"
-        )
-
-    @override
     def compute_dynamic_data(self) -> DTD:
         from debusine.db.models.task_database import TaskDatabase
 
         task_db = TaskDatabase(self.work_request)
         task_db.resolve_inputs(self.task)
-        return self.task.build_dynamic_data()
+        return self.task.compute_dynamic_data()
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

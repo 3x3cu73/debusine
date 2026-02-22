@@ -211,7 +211,7 @@ class SbuildWorkflowTests(
             ],
         )
 
-        wf.dynamic_data = wf.build_dynamic_data()
+        wf.dynamic_data = wf.compute_dynamic_data()
 
         self.assertIsNotNone(wf.dynamic_data)
         self.assertEqual(

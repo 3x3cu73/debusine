@@ -89,7 +89,7 @@ At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.package_publish::PackagePublishWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.package_publish::PackagePublishWorkflow.compute_dynamic_data
 
 ``target_suite`` is looked up relative to this workflow's workspace.  As a
 result, it must either be part of this workspace's inheritance chain, or

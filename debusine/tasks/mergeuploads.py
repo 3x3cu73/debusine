@@ -86,7 +86,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         )
 
     @override
-    def build_dynamic_data(self) -> MergeUploadsDynamicData:
+    def compute_dynamic_data(self) -> MergeUploadsDynamicData:
         """
         Resolve artifact lookups for this task.
 

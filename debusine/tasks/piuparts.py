@@ -113,7 +113,7 @@ class Piuparts(
         return self.base_tgz.data.codename
 
     @override
-    def build_dynamic_data(self) -> PiupartsDynamicData:
+    def compute_dynamic_data(self) -> PiupartsDynamicData:
         """
         Resolve artifact lookups for this task.
 

@@ -313,7 +313,7 @@ class LintianWorkflow(
             self.orchestrate_child(regression_analysis)
 
     @override
-    def build_dynamic_data(self) -> LintianWorkflowDynamicData:
+    def compute_dynamic_data(self) -> LintianWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

@@ -302,7 +302,7 @@ class GenerateSuiteIndexes(
         self.indexes: dict[PurePath, Artifact] = {}
 
     @override
-    def build_dynamic_data(self) -> GenerateSuiteIndexesDynamicData:
+    def compute_dynamic_data(self) -> GenerateSuiteIndexesDynamicData:
         """Resolve lookups for this task."""
         suite_collection = self.work_request.lookup_single(
             self.data.suite_collection, expect_type=LookupChildType.COLLECTION

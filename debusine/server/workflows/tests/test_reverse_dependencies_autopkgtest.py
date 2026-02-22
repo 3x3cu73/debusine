@@ -1216,7 +1216,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
         workflow = self.get_workflow(wr)
 
-        workflow.dynamic_data = workflow.build_dynamic_data()
+        workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),

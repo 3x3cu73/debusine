@@ -104,7 +104,7 @@ class ExtractForSigning(
         return get_binary_package_name(self.template_artifact.data)
 
     @override
-    def build_dynamic_data(self) -> ExtractForSigningDynamicData:
+    def compute_dynamic_data(self) -> ExtractForSigningDynamicData:
         """
         Resolve artifact lookups for this task.
 

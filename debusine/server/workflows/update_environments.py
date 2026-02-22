@@ -157,7 +157,7 @@ class UpdateEnvironmentsWorkflow(
             )
 
     @override
-    def build_dynamic_data(self) -> BaseDynamicTaskData:
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data for this workflow.
 

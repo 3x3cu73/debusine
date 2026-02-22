@@ -43,7 +43,7 @@ The task operates as follows:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.assemble_signed_source::AssembleSignedSource.build_dynamic_data
+  :method: debusine.tasks.assemble_signed_source::AssembleSignedSource.compute_dynamic_data
 
 The output will be provided as a :artifact:`debian:source-package` artifact,
 with a ``built-using`` relationship to the :artifact:`debian:binary-package`

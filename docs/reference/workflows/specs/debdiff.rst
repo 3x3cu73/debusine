@@ -52,7 +52,7 @@ architecture.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.debdiff::DebDiffWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.debdiff::DebDiffWorkflow.compute_dynamic_data
 
 The workflow status will be:
   * ``Success`` or ``Failure``: ``Failure`` if any of the :task:`DebDiff`

@@ -17,7 +17,7 @@ The ``task_data`` for this task may contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.mergeuploads::MergeUploads.build_dynamic_data
+  :method: debusine.tasks.mergeuploads::MergeUploads.compute_dynamic_data
 
 The output is a :artifact:`debian:upload` artifact with ``extends``
 relationships to each of the input upload artifacts.

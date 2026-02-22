@@ -27,9 +27,9 @@ class DynamicDataDirective(Directive):
     .. code-block:: rst
 
       .. dynamic_data::
-         :method: debusine.tasks.sbuild::Sbuild.build_dynamic_data
+         :method: debusine.tasks.sbuild::Sbuild.compute_dynamic_data
 
-    In the Sbuild.build_dynamic_data method include in its docstring:
+    In the Sbuild.compute_dynamic_data method include in its docstring:
 
     .. code-block:: rst
 

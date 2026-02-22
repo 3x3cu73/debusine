@@ -56,7 +56,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             self.data.backend = BackendType.UNSHARE
 
     @override
-    def build_dynamic_data(self) -> SbuildWorkflowDynamicData:
+    def compute_dynamic_data(self) -> SbuildWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.
 

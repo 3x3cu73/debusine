@@ -57,7 +57,7 @@ A single :task:`Blhc` is scheduled for each artifact.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.blhc::BlhcWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.blhc::BlhcWorkflow.compute_dynamic_data
 
 The lookup in ``package_build_logs`` may result in :bare-data:`promises
 <debusine:promise>`, and in that case the workflow adds corresponding

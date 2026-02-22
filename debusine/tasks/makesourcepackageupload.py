@@ -73,7 +73,7 @@ class MakeSourcePackageUpload(
         return get_source_package_name(self.input_source_artifact.data)
 
     @override
-    def build_dynamic_data(self) -> MakeSourcePackageUploadDynamicData:
+    def compute_dynamic_data(self) -> MakeSourcePackageUploadDynamicData:
         """
         Resolve artifact lookups for this task.
 

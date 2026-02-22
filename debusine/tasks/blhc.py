@@ -71,7 +71,7 @@ class Blhc(
         return get_source_package_name(self.input_artifact.data)
 
     @override
-    def build_dynamic_data(self) -> BlhcDynamicData:
+    def compute_dynamic_data(self) -> BlhcDynamicData:
         """
         Resolve artifact lookups for this task.
 

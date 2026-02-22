@@ -50,7 +50,7 @@ source package on a set of architectures.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.piuparts::PiupartsWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.piuparts::PiupartsWorkflow.compute_dynamic_data
 
 
 ``piuparts`` will be run on the intersection of the provided list of

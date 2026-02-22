@@ -372,7 +372,7 @@ class AutopkgtestWorkflow(
         return self.callback_regression_analysis
 
     @override
-    def build_dynamic_data(self) -> AutopkgtestWorkflowDynamicData:
+    def compute_dynamic_data(self) -> AutopkgtestWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

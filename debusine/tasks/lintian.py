@@ -151,7 +151,7 @@ class Lintian(
         return None
 
     @override
-    def build_dynamic_data(self) -> LintianDynamicData:
+    def compute_dynamic_data(self) -> LintianDynamicData:
         """
         Resolve artifact lookups for this task.
 

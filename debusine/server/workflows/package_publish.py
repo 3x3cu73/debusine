@@ -399,7 +399,7 @@ class PackagePublishWorkflow(
         return True
 
     @override
-    def build_dynamic_data(self) -> PackagePublishWorkflowDynamicData:
+    def compute_dynamic_data(self) -> PackagePublishWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

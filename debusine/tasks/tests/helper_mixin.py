@@ -232,11 +232,7 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> ArtifactInfo | None:
-        return (
-            None
-            if lookup is None
-            else self.single_lookups[(lookup, default_category)]
-        )
+        raise NotImplementedError("this method is not currently used by tests")
 
     @override
     def lookup_multiple_artifacts(
@@ -370,7 +366,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         """Compute dynamic data for this task."""
         assert self.task_db is not None
         self.task_db.resolve_inputs(task)
-        return task.build_dynamic_data()
+        return task.compute_dynamic_data()
 
     def get_user_provided_tags(
         self, task: BaseTask[Any, Any] | None = None
@@ -713,7 +709,7 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         raise NotImplementedError()
 
     @override
-    def build_dynamic_data(self) -> DTD:
+    def compute_dynamic_data(self) -> DTD:
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 

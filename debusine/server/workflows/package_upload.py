@@ -132,7 +132,7 @@ class PackageUploadWorkflow(
         self._populate_package_uploads()
 
     @override
-    def build_dynamic_data(self) -> PackageUploadWorkflowDynamicData:
+    def compute_dynamic_data(self) -> PackageUploadWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 
