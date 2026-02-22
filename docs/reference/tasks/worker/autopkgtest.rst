@@ -87,7 +87,7 @@ The ``task_data`` associated to this task can contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.autopkgtest::Autopkgtest.build_dynamic_data
+  :method: debusine.tasks.autopkgtest::Autopkgtest.compute_dynamic_data
 
 .. note::
 

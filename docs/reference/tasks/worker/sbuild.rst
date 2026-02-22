@@ -46,4 +46,4 @@ e. :artifact:`debusine:work-request-debug-logs`: debusine-specific worker
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.sbuild::Sbuild.build_dynamic_data
+  :method: debusine.tasks.sbuild::Sbuild.compute_dynamic_data

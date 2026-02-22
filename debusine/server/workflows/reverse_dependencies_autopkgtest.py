@@ -434,7 +434,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self._populate_single(source, binaries)
 
     @override
-    def build_dynamic_data(
+    def compute_dynamic_data(
         self,
     ) -> ReverseDependenciesAutopkgtestWorkflowDynamicData:
         r"""

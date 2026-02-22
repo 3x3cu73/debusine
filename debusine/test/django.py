@@ -130,7 +130,7 @@ class BaseTestWorkerTask[TD: BaseTaskData](
         raise NotImplementedError()
 
     @override
-    def build_dynamic_data(self) -> BaseDynamicTaskData:
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         raise NotImplementedError()
 
 

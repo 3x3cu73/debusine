@@ -50,7 +50,7 @@ binaries on a set of architectures.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.lintian::LintianWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.lintian::LintianWorkflow.compute_dynamic_data
 
 Lintian will be run on the intersection of the provided list of
 architectures (if any) and the architectures provided in

@@ -863,7 +863,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             ),
         )
 
-        workflow.dynamic_data = workflow.build_dynamic_data()
+        workflow.dynamic_data = workflow.compute_dynamic_data()
 
         assert workflow.data.source_artifact is not None
 
@@ -898,7 +898,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             ),
         )
 
-        workflow.dynamic_data = workflow.build_dynamic_data()
+        workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),

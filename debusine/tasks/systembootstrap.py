@@ -209,7 +209,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
         return self.data.bootstrap_options.architecture
 
     @override
-    def build_dynamic_data(self) -> BaseDynamicTaskData:
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data.
 

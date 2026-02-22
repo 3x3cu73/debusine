@@ -32,7 +32,7 @@ The ``task_data`` for this task may contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.makesourcepackageupload::MakeSourcePackageUpload.build_dynamic_data
+  :method: debusine.tasks.makesourcepackageupload::MakeSourcePackageUpload.compute_dynamic_data
 
 The output is a :artifact:`debian:upload` artifact, with ``extends`` and
 ``relates-to`` relationships to the input source package artifact (to

@@ -56,7 +56,7 @@ class QAWorkflow(
     TASK_NAME = "qa"
 
     @override
-    def build_dynamic_data(self) -> QAWorkflowDynamicData:
+    def compute_dynamic_data(self) -> QAWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

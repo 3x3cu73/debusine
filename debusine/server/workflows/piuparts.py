@@ -325,7 +325,7 @@ class PiupartsWorkflow(
         return self.callback_regression_analysis
 
     @override
-    def build_dynamic_data(self) -> PiupartsWorkflowDynamicData:
+    def compute_dynamic_data(self) -> PiupartsWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

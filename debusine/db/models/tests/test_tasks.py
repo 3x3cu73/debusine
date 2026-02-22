@@ -51,7 +51,7 @@ class DBTaskTests(TestCase):
                 return None, None
 
             @override
-            def build_dynamic_data(self) -> BaseDynamicTaskData:
+            def compute_dynamic_data(self) -> BaseDynamicTaskData:
                 return BaseDynamicTaskData()
 
             @override

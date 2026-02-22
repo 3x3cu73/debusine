@@ -48,7 +48,7 @@ class MakeSignedSourceWorkflow(
     TASK_NAME = "make_signed_source"
 
     @override
-    def build_dynamic_data(self) -> MakeSignedSourceWorkflowDynamicData:
+    def compute_dynamic_data(self) -> MakeSignedSourceWorkflowDynamicData:
         """
         Compute dynamic data.
 

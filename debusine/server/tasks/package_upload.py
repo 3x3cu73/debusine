@@ -42,7 +42,7 @@ class PackageUpload(
     TASK_VERSION = 1
 
     @override
-    def build_dynamic_data(self) -> PackageUploadDynamicData:
+    def compute_dynamic_data(self) -> PackageUploadDynamicData:
         """Resolve artifact lookups for this task."""
         input_upload = self.work_request.lookup_single(
             self.data.input.upload, expect_type=LookupChildType.ARTIFACT

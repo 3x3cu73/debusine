@@ -43,7 +43,7 @@ requests to build it for a set of architectures.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.sbuild::SbuildWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.sbuild::SbuildWorkflow.compute_dynamic_data
 
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field

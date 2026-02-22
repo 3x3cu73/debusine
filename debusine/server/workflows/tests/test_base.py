@@ -56,7 +56,7 @@ class WorkflowTests(TestCase):
                 raise NotImplementedError()
 
             @override
-            def build_dynamic_data(self) -> BaseDynamicTaskData:
+            def compute_dynamic_data(self) -> BaseDynamicTaskData:
                 return BaseDynamicTaskData()
 
             @override
@@ -197,6 +197,7 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             TASK_NAME = "example"
 
+            @override
             def compute_dynamic_data(self) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 
@@ -526,6 +527,7 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             TASK_NAME = "example"
 
+            @override
             def compute_dynamic_data(self) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 

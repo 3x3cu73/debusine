@@ -33,4 +33,4 @@ failure otherwise.
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.blhc::Blhc.build_dynamic_data
+  :method: debusine.tasks.blhc::Blhc.compute_dynamic_data

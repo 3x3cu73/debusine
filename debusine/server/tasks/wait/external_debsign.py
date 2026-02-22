@@ -27,7 +27,7 @@ class ExternalDebsign(
     TASK_VERSION = 1
 
     @override
-    def build_dynamic_data(self) -> ExternalDebsignDynamicData:
+    def compute_dynamic_data(self) -> ExternalDebsignDynamicData:
         unsigned = self.work_request.lookup_single(
             self.data.unsigned, expect_type=LookupChildType.ARTIFACT
         ).artifact

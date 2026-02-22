@@ -53,7 +53,7 @@ class SignRepositoryIndex(
         return None
 
     @override
-    def build_dynamic_data(self) -> SignRepositoryIndexDynamicData:
+    def compute_dynamic_data(self) -> SignRepositoryIndexDynamicData:
         """Resolve lookups for this task."""
         suite, archive = self.suite_archive
         signing_keys: list[str] | None = None

@@ -64,7 +64,7 @@ class DebDiffWorkflow(
     TASK_NAME = "debdiff"
 
     @override
-    def build_dynamic_data(self) -> DebDiffWorkflowDynamicData:
+    def compute_dynamic_data(self) -> DebDiffWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

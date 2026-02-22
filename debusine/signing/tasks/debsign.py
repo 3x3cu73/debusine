@@ -95,7 +95,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
     def get_subject(self) -> str | None:
         return None
 
-    def build_dynamic_data(self) -> DebsignDynamicData:
+    def compute_dynamic_data(self) -> DebsignDynamicData:
         """Resolve artifact lookups for this task."""
         return DebsignDynamicData(unsigned_id=self.unsigned.id)
 

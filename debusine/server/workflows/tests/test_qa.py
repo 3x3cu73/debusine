@@ -361,7 +361,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             ],
         )
 
-        workflow.dynamic_data = workflow.build_dynamic_data()
+        workflow.dynamic_data = workflow.compute_dynamic_data()
         self.assertIsNotNone(workflow.dynamic_data)
 
         self.assertEqual(

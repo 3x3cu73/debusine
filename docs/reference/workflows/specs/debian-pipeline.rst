@@ -152,7 +152,7 @@ This builds on the existing :workflow:`sbuild` workflow.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.debian_pipeline::DebianPipelineWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.debian_pipeline::DebianPipelineWorkflow.compute_dynamic_data
 
 The effective set of architectures is ``{architectures}`` (defaulting to all
 architectures supported by this Debusine instance and the

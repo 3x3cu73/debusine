@@ -541,7 +541,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return None
 
     @abstractmethod
-    def build_dynamic_data(self) -> DTD:
+    def compute_dynamic_data(self) -> DTD:
         """
         Build a dynamic task data structure for this task.
 
@@ -1512,6 +1512,6 @@ class DefaultDynamicData[TD: BaseTaskData](
     """Base class for tasks that do not add to dynamic task data."""
 
     @override
-    def build_dynamic_data(self) -> BaseDynamicTaskData:
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()

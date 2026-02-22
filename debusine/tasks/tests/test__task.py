@@ -166,7 +166,7 @@ class SampleExtraRepositoryMixin(
     """Test ExtraRepositoryMixin."""
 
     @override
-    def build_dynamic_data(self) -> BaseDynamicTaskDataWithExtraRepositories:
+    def compute_dynamic_data(self) -> BaseDynamicTaskDataWithExtraRepositories:
         return BaseDynamicTaskDataWithExtraRepositories(
             extra_repositories=self.extra_repositories
         )
@@ -751,7 +751,9 @@ class BaseTaskTests(TestCase):
     def test_compute_dynamic_data(self) -> None:
         task_db = MockTaskDatabase()
         task_db.resolve_inputs(self.task)
-        self.assertEqual(self.task.build_dynamic_data(), BaseDynamicTaskData())
+        self.assertEqual(
+            self.task.compute_dynamic_data(), BaseDynamicTaskData()
+        )
 
 
 class SampleBaseExternalTask1(
@@ -2263,11 +2265,11 @@ class DefaultDynamicDataTests(TestCase):
     """Test DefaultDynamicData."""
 
     def test_dynamic_data(self) -> None:
-        """Test build_dynamic_data."""
+        """Test compute_dynamic_data."""
         task = SampleDefaultDynamicData({})
         task_db = MockTaskDatabase()
         task_db.resolve_inputs(task)
-        self.assertEqual(task.build_dynamic_data(), BaseDynamicTaskData())
+        self.assertEqual(task.compute_dynamic_data(), BaseDynamicTaskData())
 
 
 class ExtraRepositoryMixinTests(TestCase):
@@ -2301,7 +2303,7 @@ class ExtraRepositoryMixinTests(TestCase):
 
     def set_dynamic_data(self) -> None:
         self.task_db.resolve_inputs(self.task)
-        self.task.dynamic_data = self.task.build_dynamic_data()
+        self.task.dynamic_data = self.task.compute_dynamic_data()
 
     def test_supports_inline_signed_by(self) -> None:
         """Test supports_inline_signed_by with 4 sample distributions."""

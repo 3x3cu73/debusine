@@ -10,7 +10,7 @@ the entry for the root filesystem (thus with a mountpoint of ``/``).
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.mmdebstrap::MmDebstrap.build_dynamic_data
+  :method: debusine.tasks.mmdebstrap::MmDebstrap.compute_dynamic_data
 
 In terms of compliance with the :task:`SystemBootstrap` interface, the
 bootstrap phase only uses a single repository but the remaining

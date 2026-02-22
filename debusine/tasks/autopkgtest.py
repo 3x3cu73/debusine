@@ -167,7 +167,7 @@ class Autopkgtest(
         return self.environment.data.codename
 
     @override
-    def build_dynamic_data(self) -> AutopkgtestDynamicData:
+    def compute_dynamic_data(self) -> AutopkgtestDynamicData:
         """
         Resolve artifact lookups for this task.
 

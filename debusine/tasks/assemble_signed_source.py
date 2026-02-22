@@ -121,7 +121,7 @@ class AssembleSignedSource(
         return get_binary_package_name(self.template.data)
 
     @override
-    def build_dynamic_data(self) -> AssembleSignedSourceDynamicData:
+    def compute_dynamic_data(self) -> AssembleSignedSourceDynamicData:
         """
         Resolve artifact lookups for this task.
 

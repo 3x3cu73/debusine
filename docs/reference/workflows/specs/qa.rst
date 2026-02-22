@@ -103,7 +103,7 @@ Workflow ``qa``
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.qa::QAWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.qa::QAWorkflow.compute_dynamic_data
 
 Any of the lookups in ``source_artifact`` or ``binary_artifacts`` may result
 in :bare-data:`promises <debusine:promise>`, and in that case the workflow

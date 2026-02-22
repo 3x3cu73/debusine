@@ -21,7 +21,7 @@ The ``task_data`` associated to this task can contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.lintian::Lintian.build_dynamic_data
+  :method: debusine.tasks.lintian::Lintian.compute_dynamic_data
 
 .. note::
 

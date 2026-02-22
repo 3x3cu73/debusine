@@ -67,7 +67,7 @@ class DebianPipelineWorkflow(
                 raise WorkflowValidationError(str(e)) from e
 
     @override
-    def build_dynamic_data(self) -> DebianPipelineWorkflowDynamicData:
+    def compute_dynamic_data(self) -> DebianPipelineWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

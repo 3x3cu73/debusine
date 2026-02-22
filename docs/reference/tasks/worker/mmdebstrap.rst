@@ -18,7 +18,7 @@ following additional keys in ``task_data``:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.mmdebstrap::MmDebstrap.build_dynamic_data
+  :method: debusine.tasks.mmdebstrap::MmDebstrap.compute_dynamic_data
 
 The keys from ``bootstrap_options`` are mapped to command line options:
 
