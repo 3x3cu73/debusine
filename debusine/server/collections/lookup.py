@@ -25,6 +25,7 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    Scope,
     User,
     WorkRequest,
     Workspace,
@@ -170,7 +171,13 @@ def _process_lookup_options(
 ) -> None:
     for name, value in options.items():
         match name:
+            case "scope":
+                if "workspace" not in options:
+                    raise LookupError(
+                        "The 'scope' lookup option requires the 'workspace' one"
+                    )
             case "workspace":
+                scope_name = options.get("scope", workspace.scope.name)
                 try:
                     visible = With(Workspace.objects.can_display(user=user))
                     chain = With.recursive(
@@ -188,12 +195,12 @@ def _process_lookup_options(
                             .with_cte(visible)
                             .with_cte(chain)
                         )
-                    ).get(name=value, scope=workspace.scope)
+                    ).get(name=value, scope__name=scope_name)
                     options["workspace"] = requested_workspace
                 except Workspace.DoesNotExist:
                     raise LookupError(
                         f"Invalid or hidden workspace in lookup options: "
-                        f"{value!r}"
+                        f"scope={scope_name!r} workspace={value!r}"
                     )
             case _:
                 raise LookupError(f"Unknown lookup option: {name!r}")

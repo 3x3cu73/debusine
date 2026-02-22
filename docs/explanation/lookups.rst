@@ -83,5 +83,8 @@ in a parent workspace and when the current workspace also has a collection
 with the same name. In that case, assuming that the parent workspace is
 named ``parent``, you can prefix the lookup with ``//workspace=parent/`` to
 force the lookup to start in the context of the parent workspace.
-This syntax can also be used in the ``collection`` field of multiple
+To refer to a parent workspace that is in another scope (e.g. ``myscope``),
+you have to specify the scope too: ``//scope=myscope:workspace=parent/``
+
+This kind of prefix can also be used in the ``collection`` field of multiple
 lookups.

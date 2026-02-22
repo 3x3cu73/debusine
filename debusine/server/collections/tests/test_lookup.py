@@ -673,11 +673,16 @@ class LookupSingleTests(LookupMixin, TestCase):
                             expect_type=expect_type,
                         )
 
-    def _add_parent_workspace(self) -> None:
+    def _add_parent_workspace(self, other_scope: bool = False) -> None:
         """Add inheritance with some collections hiding each other"""
         workspace = default_workspace()
+        scope = workspace.scope
+        if other_scope:
+            scope = self.playground.get_or_create_scope(name="scope")
+            self.other_scope = scope
+
         self.parent_workspace = self.playground.create_parent_workspace(
-            child=workspace, name="workspace1", public=True
+            child=workspace, name="workspace1", public=True, scope=scope
         )
         # Add collections
         self.playground.create_collection(
@@ -734,9 +739,42 @@ class LookupSingleTests(LookupMixin, TestCase):
             "collection1", CollectionCategory.TEST
         )
 
-        lookup = f"///collection1@{CollectionCategory.TEST}"
+        lookup = f"//invalid/collection1@{CollectionCategory.TEST}"
         with self.assertRaisesRegex(
             LookupError, r"^Invalid syntax in lookup options part of"
+        ):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
+    def test_lookup_in_other_scope(self) -> None:
+        self._add_parent_workspace(other_scope=True)
+        lookup = (
+            f"//workspace=workspace1:scope={self.other_scope.name}/"
+            f"collection1@{CollectionCategory.TEST}"
+        )
+        result = lookup_single(lookup, default_workspace(), user=self.user)
+        assert result.collection
+        self.assertEqual(result.collection.workspace, self.parent_workspace)
+
+    def test_lookup_in_invalid_scope(self) -> None:
+        self._add_parent_workspace(other_scope=True)
+        lookup = (
+            f"//scope=doesnotexist:workspace=workspace1/"
+            f"collection1@{CollectionCategory.TEST}"
+        )
+        with self.assertRaisesRegex(
+            LookupError, r"^Invalid or hidden workspace in lookup options:"
+        ):
+            lookup_single(lookup, default_workspace(), user=self.user)
+
+    def test_lookup_scope_without_workspace(self) -> None:
+        self._add_parent_workspace(other_scope=True)
+        lookup = (
+            f"//scope={self.other_scope.name}/"
+            f"collection1@{CollectionCategory.TEST}"
+        )
+        with self.assertRaisesRegex(
+            LookupError,
+            r"^The 'scope' lookup option requires the 'workspace' one",
         ):
             lookup_single(lookup, default_workspace(), user=self.user)
 
