@@ -11,7 +11,6 @@
 
 from typing import TYPE_CHECKING, assert_never, override
 
-from debusine.artifacts.models import WorkRequestResults
 from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import ConfirmData, DenyAction
@@ -30,13 +29,7 @@ class Confirm(
     TASK_VERSION = 1
 
     @override
-    def _execute(self) -> WorkRequestResults:
-        """Never called; the scheduler completes these tasks directly."""
-        raise NotImplementedError()
-
-    @override
     def get_label(self) -> str:
-        """Return the task label."""
         return "wait for confirmation"
 
     def respond(

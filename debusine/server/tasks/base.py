@@ -57,8 +57,6 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     # automatically run within a single transaction.
     TASK_MANAGES_TRANSACTIONS = False
 
-    work_request: WorkRequest
-
     @override
     def execute(self) -> WorkRequest.Results:
         """Execute task, setting up a suitable context."""
