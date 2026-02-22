@@ -48,7 +48,7 @@ from debusine.tasks import (
     TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
-from debusine.tasks.inputs import EnvironmentInput, MultiInput
+from debusine.tasks.inputs import EnvironmentInput, MultiInput, Stage
 from debusine.tasks.models import BackendType, PiupartsData, PiupartsDynamicData
 
 
@@ -68,11 +68,13 @@ class Piuparts(
         set_backend=False,
         try_variant=False,
         categories=[ArtifactCategory.SYSTEM_TARBALL],
+        stage=Stage.CONFIG,
     )
     environment = EnvironmentInput()
     input_binary_artifacts = MultiInput(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
 
     @override

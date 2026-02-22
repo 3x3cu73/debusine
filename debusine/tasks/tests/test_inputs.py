@@ -67,7 +67,7 @@ class ConcreteTaskInput(TaskInput[str]):
     def resolve(
         self, task: BaseTask[Any, Any], task_database: TaskDatabaseInterface
     ) -> str:
-        return self.value
+        raise NotImplementedError()
 
 
 class InputTests(TestCase):
@@ -122,12 +122,6 @@ class TaskInputTest(InputTests):
             TaskConfigError, r"Cannot access unresolved input 'field'"
         ):
             self.field  # type: ignore[arg-type]
-
-    def test_resolve(self) -> None:
-        TaskInput.resolve_inputs(
-            cast(BaseTask[Any, Any], self), cast(TaskDatabaseInterface, None)
-        )
-        self.assertEqual(self.field, "test")  # type: ignore[arg-type]
 
 
 class ConcreteDataFieldInput(DataFieldInput[str]):

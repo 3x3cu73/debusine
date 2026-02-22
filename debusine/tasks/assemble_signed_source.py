@@ -40,7 +40,12 @@ from debusine.artifacts.models import (
 from debusine.assets import KeyPurpose
 from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
-from debusine.tasks.inputs import EnvironmentInput, MultiInput, SingleInput
+from debusine.tasks.inputs import (
+    EnvironmentInput,
+    MultiInput,
+    SingleInput,
+    Stage,
+)
 from debusine.tasks.models import (
     AssembleSignedSourceData,
     AssembleSignedSourceDynamicData,
@@ -64,8 +69,10 @@ class AssembleSignedSource(
 
     TASK_VERSION = 1
 
-    template = SingleInput(categories=[ArtifactCategory.BINARY_PACKAGE])
-    environment = EnvironmentInput()
+    template = SingleInput(
+        categories=[ArtifactCategory.BINARY_PACKAGE], stage=Stage.CONFIG
+    )
+    environment = EnvironmentInput(stage=Stage.CONFIG)
     signed = MultiInput()
 
     @override

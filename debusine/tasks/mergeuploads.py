@@ -28,7 +28,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseExternalTask
-from debusine.tasks.inputs import MultiInput
+from debusine.tasks.inputs import MultiInput, Stage
 from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
 from debusine.utils import find_files_suffixes
 
@@ -47,7 +47,9 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
     TASK_VERSION = 1
 
     uploads = MultiInput(
-        field="input.uploads", categories=[ArtifactCategory.UPLOAD]
+        field="input.uploads",
+        categories=[ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
 
     @override

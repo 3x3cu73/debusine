@@ -27,7 +27,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
-from debusine.tasks.inputs import EnvironmentInput, SingleInput
+from debusine.tasks.inputs import EnvironmentInput, SingleInput, Stage
 from debusine.tasks.models import BlhcData, BlhcDynamicData
 
 
@@ -42,9 +42,11 @@ class Blhc(
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 
     input_artifact = SingleInput(
-        field="input.artifact", categories=[ArtifactCategory.PACKAGE_BUILD_LOG]
+        field="input.artifact",
+        categories=[ArtifactCategory.PACKAGE_BUILD_LOG],
+        stage=Stage.CONFIG,
     )
-    environment = EnvironmentInput()
+    environment = EnvironmentInput(stage=Stage.CONFIG)
 
     @override
     def post_init(self) -> None:

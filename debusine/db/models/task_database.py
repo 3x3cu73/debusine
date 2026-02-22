@@ -15,7 +15,7 @@ database access.
 """
 
 from collections.abc import Collection as AbcCollection
-from typing import overload, override
+from typing import Any, overload, override
 
 from django.conf import settings
 
@@ -24,6 +24,7 @@ from debusine.client.models import LookupChildType, RelationType
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
+from debusine.tasks import BaseTask, inputs
 from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
@@ -179,3 +180,14 @@ class TaskDatabase(TaskDatabaseInterface):
         suite = Collection.objects.get(id=suite_id)
         assert isinstance(suite.manager, DebianSuiteManager)
         return suite.manager.export_signing_keys()
+
+    @override
+    def resolve_inputs(
+        self, task: BaseTask[Any, Any], stage: inputs.Stage | None = None
+    ) -> None:
+        if stage is None:
+            stage = inputs.Stage.ALL
+        for inp in task.inputs.values():
+            if inp.stage > stage:
+                continue
+            inp.resolve_to_task(task, self)

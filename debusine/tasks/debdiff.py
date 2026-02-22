@@ -34,6 +34,7 @@ from debusine.tasks.inputs import (
     EnvironmentInput,
     MultiInputList,
     SingleInputList,
+    Stage,
 )
 from debusine.tasks.models import DebDiffData, DebDiffDynamicData
 
@@ -75,10 +76,12 @@ class DebDiff(
     source_artifacts = SingleInputList(
         field="input.source_artifacts",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
+        stage=Stage.CONFIG,
     )
     binary_artifacts = MultiInputList(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.UPLOAD, ArtifactCategory.BINARY_PACKAGE],
+        stage=Stage.CONFIG,
     )
 
     @override

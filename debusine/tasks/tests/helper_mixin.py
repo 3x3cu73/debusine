@@ -32,7 +32,12 @@ from debusine.client.models import (
     FilesResponseType,
     RelationType,
 )
-from debusine.tasks import BaseExternalTask, BaseTask, BaseTaskWithExecutor
+from debusine.tasks import (
+    BaseExternalTask,
+    BaseTask,
+    BaseTaskWithExecutor,
+    inputs,
+)
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -140,8 +145,14 @@ class MockTaskDatabase(TaskDatabaseInterface):
         raise NotImplementedError("export_suite_signing_keys")
 
     @override
-    def resolve_inputs(self, task: "BaseTask[Any, Any]") -> None:
+    def resolve_inputs(
+        self, task: "BaseTask[Any, Any]", stage: inputs.Stage | None = None
+    ) -> None:
+        if stage is None:
+            stage = inputs.Stage.ALL
         for name, inp in task.inputs.items():
+            if inp.stage > stage:
+                continue
             assert name in self.field_values, (
                 f"Value for field {task.__class__.__name__}.{name}"
                 " was not provided"
@@ -367,7 +378,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         """Compute the user provided tags."""
         task = task or self.task
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
         return task.get_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
@@ -375,7 +386,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
     ) -> str | None:
         """Compute the subject for this task."""
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
         return task.get_subject()
 
     def get_configuration_context[DTD: BaseDynamicTaskData](
@@ -383,7 +394,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
     ) -> str | None:
         """Compute the configuration context for this task."""
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
         return task.get_configuration_context()
 
     def set_dynamic_data(self) -> None:
