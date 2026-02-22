@@ -101,6 +101,7 @@ from debusine.server.workflows.models import (
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import Noop, TaskConfigError
+from debusine.tasks.executors import ExecutorImageCategory, ExecutorInterface
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
@@ -6558,3 +6559,135 @@ class TaskConfigurationTests(TestCase):
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
         self.assertIsNone(wr.configured_task_data)
+
+
+class LookupEnvironmentTests(TestCase):
+    """test :py:class:`WorkRequest` lookup_environment function."""
+
+    scenario = scenarios.DefaultContext()
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Add a sample user to the test fixture."""
+        super().setUpTestData()
+        cls.work_request = cls.playground.create_worker_task()
+
+    def mock_lookup_single(self, **kwargs: Any) -> None:
+        self.lookup_single = self.enterContext(
+            mock.patch.object(self.work_request, "lookup_single", **kwargs)
+        )
+
+    def patch_executor(
+        self, backend: BackendType, image_category: ExecutorImageCategory
+    ) -> mock.MagicMock:
+        """Patch executor for `backend` and return its mock."""
+        executor = mock.MagicMock(spec=ExecutorInterface)
+        executor.image_category = image_category
+        self.enterContext(
+            mock.patch.dict(
+                "debusine.tasks.executors.base._backends", {backend: executor}
+            )
+        )
+        return executor
+
+    def test_get_environment_int(self) -> None:
+        lookup = 1
+        self.mock_lookup_single(return_value="RETURN")
+        self.assertEqual(self.work_request.lookup_environment(lookup), "RETURN")
+        self.lookup_single.assert_called_once_with(
+            lookup,
+            default_category=None,
+            expect_type=LookupChildType.ARTIFACT,
+        )
+
+    def test_get_environment_with_architecture_and_backend(self) -> None:
+        self.mock_lookup_single(return_value="RETURN")
+        self.assertEqual(
+            self.work_request.lookup_environment(
+                "debian/match:codename=bookworm",
+                backend=BackendType.UNSHARE,
+            ),
+            "RETURN",
+        )
+        self.lookup_single.assert_called_once_with(
+            "debian/match:codename=bookworm:format=tarball:backend=unshare",
+            default_category=None,
+            expect_type=LookupChildType.ARTIFACT,
+        )
+
+    def test_get_environment_with_architecture_from_worker(self) -> None:
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+        self.mock_lookup_single(return_value="RETURN")
+        self.assertEqual(
+            self.work_request.lookup_environment(
+                "debian/match:codename=bookworm",
+                architecture="amd64",
+                backend=BackendType.UNSHARE,
+                try_variant="",
+            ),
+            "RETURN",
+        )
+        self.lookup_single.assert_called_once_with(
+            "debian/match:codename=bookworm:architecture=amd64:"
+            "format=image:backend=unshare:variant=",
+            default_category=None,
+            expect_type=LookupChildType.ARTIFACT,
+        )
+
+    def test_get_environment_with_architecture_missing(self) -> None:
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+        self.mock_lookup_single(return_value="RETURN")
+        self.assertEqual(
+            self.work_request.lookup_environment(
+                "debian/match:codename=bookworm",
+                backend=BackendType.UNSHARE,
+                try_variant="",
+            ),
+            "RETURN",
+        )
+        self.lookup_single.assert_called_once_with(
+            "debian/match:codename=bookworm:format=image:"
+            "backend=unshare:variant=",
+            default_category=None,
+            expect_type=LookupChildType.ARTIFACT,
+        )
+
+    def test_get_environment_tries_variant(self) -> None:
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
+        self.mock_lookup_single(return_value="RETURN")
+        self.assertEqual(
+            self.work_request.lookup_environment(
+                "debian/match:codename=bookworm",
+                architecture="amd64",
+                backend=BackendType.UNSHARE,
+                try_variant="samplebasetaskwithexecutorandarchitecture",
+            ),
+            "RETURN",
+        )
+        self.lookup_single.assert_called_once_with(
+            "debian/match:codename=bookworm:architecture=amd64:"
+            "format=tarball:backend=unshare:"
+            "variant=samplebasetaskwithexecutorandarchitecture",
+            default_category=None,
+            expect_type=LookupChildType.ARTIFACT,
+        )
+
+    def test_get_environment_without_try_variant(self) -> None:
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
+        self.mock_lookup_single(return_value="RETURN")
+        self.assertEqual(
+            self.work_request.lookup_environment(
+                "debian/match:codename=bookworm",
+                architecture="amd64",
+                backend=BackendType.UNSHARE,
+                try_variant=None,
+            ),
+            "RETURN",
+        )
+        self.lookup_single.assert_called_once_with(
+            "debian/match:codename=bookworm:architecture=amd64:"
+            "format=tarball:backend=unshare",
+            default_category=None,
+            expect_type=LookupChildType.ARTIFACT,
+        )

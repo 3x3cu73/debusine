@@ -395,7 +395,7 @@ class EnvironmentInput(ArtifactInput[ArtifactInfo]):
         assert isinstance(task, BaseTaskWithExecutor)
         lookup = self._get_lookup_single(task.data)
         assert lookup is not None
-        info = task_database.get_environment(
+        info = task_database.lookup_environment(
             lookup,
             architecture=task.build_architecture(),
             backend=task.backend if self.set_backend else None,
@@ -421,7 +421,7 @@ class OptionalEnvironmentInput(ArtifactInput[ArtifactInfo | None]):
         lookup = self._get_lookup_single(task.data)
         if lookup is None:
             return None
-        info = task_database.get_environment(
+        info = task_database.lookup_environment(
             lookup,
             architecture=task.build_architecture(),
             backend=task.backend,

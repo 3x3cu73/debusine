@@ -42,7 +42,7 @@ class DBTaskTests(TestCase):
 
             @override
             def get_user_provided_tags(self) -> set[str]:
-                return set()
+                raise NotImplementedError()
 
             @override
             def get_task_configuration_subject_context(
@@ -52,7 +52,7 @@ class DBTaskTests(TestCase):
 
             @override
             def compute_dynamic_data(self) -> BaseDynamicTaskData:
-                return BaseDynamicTaskData()
+                raise NotImplementedError()
 
             @override
             def _execute(self) -> WorkRequestResults:
