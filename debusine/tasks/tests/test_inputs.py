@@ -149,7 +149,7 @@ class DataFieldInputTest(InputTests):
             "field_default",
         )
 
-    def test_resolve_field(self) -> None:
+    def test_get_field(self) -> None:
         data = SimpleNamespace()
         data.value = 1
         data.unset = None
@@ -163,9 +163,9 @@ class DataFieldInputTest(InputTests):
         ):
             with self.subTest(field=field):
                 f = ConcreteDataFieldInput(field=field)
-                self.assertEqual(f._resolve_field(data), expected)
+                self.assertEqual(f.get_field(data), expected)
 
-    def test_resolve_field_fails(self) -> None:
+    def test_get_field_fails(self) -> None:
         data = SimpleNamespace()
         data.nested = SimpleNamespace()
 
@@ -178,9 +178,9 @@ class DataFieldInputTest(InputTests):
                 ),
             ):
                 f = ConcreteDataFieldInput(field=field)
-                f._resolve_field(data)
+                f.get_field(data)
 
-    def test_resolve_field_invalid_type(self) -> None:
+    def test_get_field_invalid_type(self) -> None:
         data = SimpleNamespace()
 
         value: Any
@@ -195,7 +195,7 @@ class DataFieldInputTest(InputTests):
                         f" which is not of type <class 'int'>"
                     ),
                 ):
-                    f._resolve_field(data)
+                    f.get_field(data)
 
 
 class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
@@ -223,7 +223,7 @@ class DataListFieldInputTest(InputTests):
             "field_default",
         )
 
-    def test_resolve_field(self) -> None:
+    def test_get_field(self) -> None:
         data = SimpleNamespace()
         data.empty = []
         data.value = [1]
@@ -239,9 +239,9 @@ class DataListFieldInputTest(InputTests):
         ):
             with self.subTest(field=field):
                 f = self.field_class(field=field)
-                self.assertEqual(f._resolve_field(data), expected)
+                self.assertEqual(f.get_field(data), expected)
 
-    def test_resolve_field_fails(self) -> None:
+    def test_get_field_fails(self) -> None:
         data = SimpleNamespace()
         data.nested = SimpleNamespace()
 
@@ -254,9 +254,9 @@ class DataListFieldInputTest(InputTests):
                 ),
             ):
                 f = self.field_class(field=field)
-                f._resolve_field(data)
+                f.get_field(data)
 
-    def test_resolve_field_invalid_type(self) -> None:
+    def test_get_field_invalid_type(self) -> None:
         data = SimpleNamespace()
 
         value: Any
@@ -271,9 +271,9 @@ class DataListFieldInputTest(InputTests):
                         " of type <class 'collections.abc.Collection'>"
                     ),
                 ):
-                    f._resolve_field(data)
+                    f.get_field(data)
 
-    def test_resolve_field_invalid_item_type(self) -> None:
+    def test_get_field_invalid_item_type(self) -> None:
         data = SimpleNamespace()
 
         value: Any
@@ -288,7 +288,7 @@ class DataListFieldInputTest(InputTests):
                         f" which is not of type <class 'int'>"
                     ),
                 ):
-                    f._resolve_field(data)
+                    f.get_field(data)
 
 
 class SingleInputListTests(InputTests):
@@ -298,7 +298,7 @@ class SingleInputListTests(InputTests):
         field = SingleInputList()
         task = self.mock_task()
         with (
-            mock.patch.object(field, "_resolve_field", return_value=[1, "two"]),
+            mock.patch.object(field, "get_field", return_value=[1, "two"]),
             mock.patch.object(
                 self.task_database,
                 "lookup_single_artifact",
@@ -325,9 +325,7 @@ class OptionalSingleInputTests(InputTests):
         self.field = OptionalSingleInput()
         self.task = self.mock_task()
         self.enterContext(
-            mock.patch.object(
-                self.field, "_resolve_field", return_value="LOOKUP"
-            )
+            mock.patch.object(self.field, "get_field", return_value="LOOKUP")
         )
         self.check_category = self.enterContext(
             mock.patch.object(self.field, "check_category")
@@ -369,7 +367,7 @@ class MultiInputListTests(InputTests):
         with (
             mock.patch.object(
                 self.field,
-                "_resolve_field",
+                "get_field",
                 return_value=[LookupMultiple((1,))],
             ),
             mock.patch.object(
@@ -392,7 +390,7 @@ class MultiInputListTests(InputTests):
         with (
             mock.patch.object(
                 self.field,
-                "_resolve_field",
+                "get_field",
                 return_value=[LookupMultiple((1,)), LookupMultiple((2,))],
             ),
             mock.patch.object(
@@ -436,7 +434,7 @@ class UploadArtifactsInputTests(InputTests):
         task.data = SimpleNamespace()
         lookup = mock.MagicMock(spec=LookupMultiple)
         with (
-            mock.patch.object(field, "_resolve_field", return_value=lookup),
+            mock.patch.object(field, "get_field", return_value=lookup),
             mock.patch.object(
                 self.task_database,
                 "lookup_multiple_artifacts",
@@ -534,7 +532,7 @@ class EnvironmentInputTests(InputTests):
         self.task.data = SimpleNamespace()
 
     def assertResolves(self, field: EnvironmentInput) -> None:
-        with mock.patch.object(field, "_resolve_field", return_value="LOOKUP"):
+        with mock.patch.object(field, "get_field", return_value="LOOKUP"):
             self.assertEqual(
                 field.resolve(
                     cast(BaseTask[Any, Any], self.task), self.task_database
@@ -649,7 +647,7 @@ class OptionalEnvironmentInputTests(InputTests):
     def test_defaults(self) -> None:
         field = OptionalEnvironmentInput()
         with (
-            mock.patch.object(field, "_resolve_field", return_value="LOOKUP"),
+            mock.patch.object(field, "get_field", return_value="LOOKUP"),
             mock.patch.object(
                 self.task_database, "lookup_environment", return_value="foo"
             ) as lookup_environment,
@@ -675,7 +673,7 @@ class OptionalEnvironmentInputTests(InputTests):
     def test_missing(self) -> None:
         field = OptionalEnvironmentInput()
         with (
-            mock.patch.object(field, "_resolve_field", return_value=None),
+            mock.patch.object(field, "get_field", return_value=None),
             mock.patch.object(
                 self.task_database, "lookup_environment", return_value="foo"
             ) as lookup_environment,
@@ -723,7 +721,7 @@ class SuiteArchiveInputTests(InputTests):
         task.data = SimpleNamespace()
         lookup = "LOOKUP"
         with (
-            mock.patch.object(field, "_resolve_field", return_value=lookup),
+            mock.patch.object(field, "get_field", return_value=lookup),
             mock.patch.object(
                 self.task_database,
                 "lookup_single_collection",
@@ -797,7 +795,7 @@ class ExtraRepositoriesInputTests(InputTests):
         self, value: list[ExtraRepository] | None
     ) -> list[ExtraExternalRepository] | None:
         field = ExtraRepositoriesInput(field="test")
-        with mock.patch.object(field, "_resolve_field", return_value=value):
+        with mock.patch.object(field, "get_field", return_value=value):
             return field.resolve(self.task, self.task_database)
 
     def test_empty(self) -> None:

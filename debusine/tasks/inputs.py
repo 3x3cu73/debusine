@@ -155,7 +155,7 @@ class DataFieldInput[LookupType, ValueType](TaskInput[ValueType]):
         if not hasattr(self, "field"):
             self.field = name
 
-    def _resolve_field(self, task_data: Any) -> LookupType | None:
+    def get_field(self, task_data: Any) -> LookupType | None:
         """Look up the value corresponding to self.field in task_data."""
         # Prevent import loop
         from debusine.tasks import TaskConfigError
@@ -192,11 +192,11 @@ class DataListFieldInput[LookupType, ValueType](
         )
 
     @override
-    def _resolve_field(self, task_data: Any) -> ABCCollection[LookupType]:
+    def get_field(self, task_data: Any) -> ABCCollection[LookupType]:
         # Prevent import loop
         from debusine.tasks import TaskConfigError
 
-        lookups = super()._resolve_field(task_data)
+        lookups = super().get_field(task_data)
         if lookups is None:
             return []
         for idx, lookup in enumerate(lookups):
@@ -267,7 +267,7 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> ArtifactInfo:
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         assert lookup is not None
         info = task_database.lookup_single_artifact(lookup)
         self.check_category(info)
@@ -282,7 +282,7 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> list[ArtifactInfo]:
         infos: list[ArtifactInfo] = []
-        for lookup in self._resolve_field(task.data):
+        for lookup in self.get_field(task.data):
             assert isinstance(lookup, LookupSingle)
             info = task_database.lookup_single_artifact(lookup)
             self.check_category(info)
@@ -297,7 +297,7 @@ class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> ArtifactInfo | None:
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         info = task_database.lookup_single_artifact(lookup)
         if info is not None:
             self.check_category(info)
@@ -311,7 +311,7 @@ class MultiInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> MultipleArtifactInfo:
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         assert lookup is not None
         info = task_database.lookup_multiple_artifacts(lookup)
         if self.categories is not None:
@@ -330,7 +330,7 @@ class MultiInputList(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> list[MultipleArtifactInfo]:
         infos: list[MultipleArtifactInfo] = []
-        for lookup_idx, lookup in enumerate(self._resolve_field(task.data)):
+        for lookup_idx, lookup in enumerate(self.get_field(task.data)):
             info = task_database.lookup_multiple_artifacts(lookup)
             if self.categories is not None:
                 for result_idx, artifact in enumerate(info):
@@ -355,7 +355,7 @@ class UploadArtifactsInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> MultipleArtifactInfo:
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         assert lookup is not None
 
         # Incrementally build the result set
@@ -431,7 +431,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         from debusine.tasks import BaseTaskWithExecutor
 
         assert isinstance(task, BaseTaskWithExecutor)
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         assert lookup is not None
         info = task_database.lookup_environment(
             lookup,
@@ -458,7 +458,7 @@ class OptionalEnvironmentInput(
         from debusine.tasks import BaseTaskWithExecutor
 
         assert isinstance(task, BaseTaskWithExecutor)
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         if lookup is None:
             return None
         info = task_database.lookup_environment(
@@ -485,7 +485,7 @@ class SuiteArchiveInput(
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
 
-        lookup = self._resolve_field(task.data)
+        lookup = self.get_field(task.data)
         assert lookup is not None
 
         suite = task_database.lookup_single_collection(lookup)
@@ -559,7 +559,7 @@ class ExtraRepositoriesInput(
 
         assert isinstance(task, ExtraRepositoryMixin)
 
-        extra_repositories = self._resolve_field(task.data)
+        extra_repositories = self.get_field(task.data)
         if extra_repositories is None:
             return None
         return [
