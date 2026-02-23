@@ -72,10 +72,9 @@ from debusine.tasks.models import (
     ExtraRepository,
     WorkerType,
 )
-from debusine.tasks.server import CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
     SampleBaseExternalTask,
     SampleBaseTask,
     SampleBaseTaskWithExecutor,
@@ -750,7 +749,7 @@ class BaseTaskTests(TestCase):
         self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
-        task_db = FakeTaskDatabase()
+        task_db = MockTaskDatabase()
         task_db.resolve_inputs(self.task)
         self.assertEqual(self.task.build_dynamic_data(), BaseDynamicTaskData())
 
@@ -2281,7 +2280,7 @@ class DefaultDynamicDataTests(TestCase):
     def test_dynamic_data(self) -> None:
         """Test build_dynamic_data."""
         task = SampleDefaultDynamicData({})
-        task_db = FakeTaskDatabase()
+        task_db = MockTaskDatabase()
         task_db.resolve_inputs(task)
         self.assertEqual(task.build_dynamic_data(), BaseDynamicTaskData())
 
@@ -2293,7 +2292,7 @@ class ExtraRepositoryMixinTests(TestCase):
         """Create the shared attributes."""
         super().setUp()
         self.task = SampleExtraRepositoryMixin({})
-        self.task_db = FakeTaskDatabase()
+        self.task_db = MockTaskDatabase()
         self.directory = self.create_temporary_directory()
 
     def configure_extra_repositories(
@@ -2311,6 +2310,9 @@ class ExtraRepositoryMixinTests(TestCase):
                     ExtraDebusineRepository.model_validate(repo)
                 )
         self.task.data.extra_repositories = parsed_extra_repositories
+        self.task_db.field_values["extra_repositories"] = (
+            parsed_extra_repositories
+        )
 
     def set_dynamic_data(self) -> None:
         self.task_db.resolve_inputs(self.task)
@@ -2493,23 +2495,7 @@ class ExtraRepositoryMixinTests(TestCase):
         )
 
     def test_write_extra_debusine_repository_default_components(self) -> None:
-        self.configure_extra_repositories(
-            {"suite": "bookworm-local@debian:suite"}
-        )
-        self.task_db.single_collection_lookups[
-            ("bookworm-local@debian:suite", None)
-        ] = CollectionInfo(
-            id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="bookworm-local",
-            data={"components": ["main"]},
-        )
-        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
-            "deb.example.com"
-        )
-        self.task_db.suite_signing_keys[1] = "\n".join(
+        signing_key = "\n".join(
             (
                 "-----BEGIN PGP PUBLIC KEY BLOCK-----",
                 "",
@@ -2517,6 +2503,17 @@ class ExtraRepositoryMixinTests(TestCase):
                 "-----END PGP PUBLIC KEY BLOCK-----",
             )
         )
+        self.configure_extra_repositories(
+            {"suite": "bookworm-local@debian:suite"}
+        )
+        self.task_db.field_values["extra_repositories"] = [
+            ExtraExternalRepository(
+                url="http://deb.example.com/scope/workspace",
+                suite="bookworm-local",
+                components=["main"],
+                signing_key=signing_key,
+            )
+        ]
         self.set_dynamic_data()
 
         self.task.write_extra_repository_config("bookworm", self.directory)
@@ -2539,60 +2536,29 @@ class ExtraRepositoryMixinTests(TestCase):
             ),
         )
 
-    def test_write_extra_debusine_repository_missing_components(self) -> None:
-        self.configure_extra_repositories(
-            {"suite": "bookworm-local@debian:suite"}
-        )
-        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
-            "deb.example.com"
-        )
-        self.task_db.single_collection_lookups = {
-            ("bookworm-local@debian:suite", None): CollectionInfo(
-                id=1,
-                scope_name="scope",
-                workspace_name="workspace",
-                category=CollectionCategory.SUITE,
-                name="bookworm-local",
-                data={},
-            )
-        }
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            "'components' not set for bookworm-local@debian:suite",
-        ):
-            self.set_dynamic_data()
-
     def test_write_extra_debusine_repository_explicit_components(self) -> None:
+        signing_key = "\n".join(
+            (
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                "",
+                "ABCDEFGHI",
+                "-----END PGP PUBLIC KEY BLOCK-----",
+            )
+        )
         self.configure_extra_repositories(
             {
                 "suite": "bookworm-local@debian:suite",
                 "components": ["main", "contrib"],
             }
         )
-        self.task_db.single_collection_lookups = {
-            ("bookworm-local@debian:suite", None): CollectionInfo(
-                id=1,
-                scope_name="scope",
-                workspace_name="workspace",
-                category=CollectionCategory.SUITE,
-                name="bookworm-local",
-                data={"components": ["main", "contrib", "non-free"]},
+        self.task_db.field_values["extra_repositories"] = [
+            ExtraExternalRepository(
+                url="http://deb.example.com/scope/workspace",
+                suite="bookworm-local",
+                components=["main", "contrib"],
+                signing_key=signing_key,
             )
-        }
-        self.task_db.settings = {
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN": "deb.example.com"
-        }
-        self.task_db.suite_signing_keys = {
-            1: "\n".join(
-                (
-                    "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                    "",
-                    "ABCDEFGHI",
-                    "-----END PGP PUBLIC KEY BLOCK-----",
-                )
-            )
-        }
+        ]
         self.set_dynamic_data()
 
         self.task.write_extra_repository_config("bookworm", self.directory)

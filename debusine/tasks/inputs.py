@@ -251,12 +251,14 @@ class MultiInputList(ArtifactInput[list[MultipleArtifactInfo]]):
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> list[MultipleArtifactInfo]:
         infos: list[MultipleArtifactInfo] = []
-        for lookup in self._get_lookup_list(task.data):
+        for lookup_idx, lookup in enumerate(self._get_lookup_list(task.data)):
             assert isinstance(lookup, LookupMultiple)
             info = task_database.lookup_multiple_artifacts(lookup)
             if self.categories is not None:
-                for i, artifact in enumerate(info):
-                    self.check_category(artifact, f"{self.field}[{i}]")
+                for result_idx, artifact in enumerate(info):
+                    self.check_category(
+                        artifact, f"{self.field}[{lookup_idx}][{result_idx}]"
+                    )
             infos.append(info)
         return infos
 

@@ -18,20 +18,18 @@ import debusine.worker.tags as wtags
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
-    EmptyArtifactData,
     WorkRequestResults,
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import DebDiff, TaskConfigError
-from debusine.tasks.models import DebDiffDynamicData, LookupMultiple
-from debusine.tasks.server import ArtifactInfo
+from debusine.tasks.models import DebDiffDynamicData
+from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -62,34 +60,29 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifacts
-                (421, None): ArtifactInfo(
+        self.task_db = MockTaskDatabase(
+            environment=ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            source_artifacts=[
+                ArtifactInfo(
                     id=421,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=DebianSourcePackage(
                         name="hello", version="1.0", type="dpkg", dsc_fields={}
                     ),
                 ),
-                (123, None): ArtifactInfo(
+                ArtifactInfo(
                     id=123,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=DebianSourcePackage(
                         name="hello", version="1.1", type="dpkg", dsc_fields={}
                     ),
                 ),
-            }
+            ],
+            binary_artifacts=[],
         )
 
     def test_configure_fails_with_missing_required_data(
@@ -154,43 +147,43 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
 
     def test_compute_dynamic_subject_binary_artifacts(self) -> None:
-        self.configure_task(
-            override={"input": {"binary_artifacts": [[500], [501]]}}
-        )
-        self.task_db.multiple_lookups = {
-            # binary artifacts
-            (LookupMultiple((500,)), None): [
-                ArtifactInfo(
-                    id=500,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Version": "1.0-1",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+        self.task_db.field_values["source_artifacts"] = []
+        self.task_db.field_values["binary_artifacts"] = [
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=500,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Version": "1.0-1",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-            (LookupMultiple((501,)), None): [
-                ArtifactInfo(
-                    id=501,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Version": "1.1-1",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+                )
+            ),
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=501,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Version": "1.1-1",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-        }
-
+                )
+            ),
+        ]
         self.assertEqual(
             self.compute_dynamic_data(self.task),
             DebDiffDynamicData(
@@ -209,42 +202,43 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         There is no source package, and binary packages are from different
         source packages.
         """
-        self.configure_task(
-            override={"input": {"binary_artifacts": [[500], [501]]}}
-        )
-        self.task_db.multiple_lookups = {
-            # binary artifacts
-            (LookupMultiple((500,)), None): [
-                ArtifactInfo(
-                    id=500,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Version": "1.0-1",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+        self.task_db.field_values["source_artifacts"] = []
+        self.task_db.field_values["binary_artifacts"] = [
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=500,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Version": "1.0-1",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-            (LookupMultiple((501,)), None): [
-                ArtifactInfo(
-                    id=501,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "linux-base",
-                            "Version": "1.1-1",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+                )
+            ),
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=501,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "linux-base",
+                                "Version": "1.1-1",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-        }
+                )
+            ),
+        ]
 
         self.assertEqual(
             self.compute_dynamic_data(self.task),
@@ -256,94 +250,56 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_raise_task_config_error_source(self) -> None:
-        self.task_db.single_lookups[(421, None)] = ArtifactInfo(
-            id=421,
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data=DebianSourcePackage(
-                name="hello", version="1.0", type="dpkg", dsc_fields={}
+    def test_acceptable_input_categories(self) -> None:
+        self.assertEqual(
+            DebDiff.inputs["source_artifacts"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.SOURCE_PACKAGE,),
+        )
+        self.assertEqual(
+            DebDiff.inputs["binary_artifacts"].categories,  # type: ignore[attr-defined]
+            (
+                ArtifactCategory.UPLOAD,
+                ArtifactCategory.BINARY_PACKAGE,
             ),
         )
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"^input.source_artifacts: unexpected artifact category: "
-            r"'debian:binary-package'. "
-            r"Valid categories: \['debian:source-package'\]$",
-        ):
-            self.compute_dynamic_data(self.task)
-
-    def test_compute_dynamic_data_raise_task_config_error_binary(self) -> None:
-        self.configure_task(
-            override={"input": {"binary_artifacts": [[500], [501]]}}
-        )
-        self.task_db.multiple_lookups = {
-            # binary artifacts
-            (LookupMultiple((500,)), None): [
-                ArtifactInfo(
-                    id=500,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=EmptyArtifactData(),
-                ),
-            ],
-            (LookupMultiple((501,)), None): [
-                ArtifactInfo(
-                    id=501,
-                    category=ArtifactCategory.BINARY_PACKAGE,
-                    data=DebianBinaryPackage(
-                        srcpkg_name="linux-base",
-                        srcpkg_version="1.0",
-                        deb_fields={},
-                        deb_control_files=[],
-                    ),
-                ),
-            ],
-        }
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"^input.binary_artifacts\[0\]: unexpected artifact category: "
-            r"'debian:source-package'. Valid categories: "
-            r"\['debian:binary-package', 'debian:upload'\]$",
-        ):
-            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_task_config_error_categories(
         self,
     ) -> None:
         """Raise TaskConfigError: invalid categories binary artifacts."""
-        self.configure_task(
-            override={"input": {"binary_artifacts": [[500], [501]]}}
-        )
-        self.task_db.multiple_lookups = {
-            # binary artifacts
-            (LookupMultiple((500,)), None): [
-                ArtifactInfo(
-                    id=500,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+        self.task_db.field_values["source_artifacts"] = []
+        self.task_db.field_values["binary_artifacts"] = [
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=500,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-            (LookupMultiple((501,)), None): [
-                ArtifactInfo(
-                    id=501,
-                    category=ArtifactCategory.BINARY_PACKAGE,
-                    data=DebianBinaryPackage(
-                        srcpkg_name="linux-base",
-                        srcpkg_version="1.0",
-                        deb_fields={},
-                        deb_control_files=[],
+                )
+            ),
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=501,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=DebianBinaryPackage(
+                            srcpkg_name="linux-base",
+                            srcpkg_version="1.0",
+                            deb_fields={},
+                            deb_control_files=[],
+                        ),
                     ),
-                ),
-            ],
-        }
+                )
+            ),
+        ]
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -354,64 +310,65 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
     def test_compute_dynamic_data_raise_invalid_category(self) -> None:
         """Raise TaskConfigError: invalid categories binary artifacts."""
-        self.configure_task(
-            override={"input": {"binary_artifacts": [[500, 501], [502, 503]]}}
-        )
-        self.task_db.multiple_lookups = {
-            # binary artifacts
-            (LookupMultiple((500, 501)), None): [
-                ArtifactInfo(
-                    id=500,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+        self.task_db.field_values["source_artifacts"] = []
+        self.task_db.field_values["binary_artifacts"] = [
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=500,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-                ArtifactInfo(
-                    id=501,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+                    ArtifactInfo(
+                        id=501,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-            (LookupMultiple((502, 503)), None): [
-                ArtifactInfo(
-                    id=502,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+                )
+            ),
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=502,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-                ArtifactInfo(
-                    id=503,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Source": "hello",
-                            "Files": [{"name": "hello.deb"}],
-                        },
+                    ArtifactInfo(
+                        id=503,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Source": "hello",
+                                "Files": [{"name": "hello.deb"}],
+                            },
+                        ),
                     ),
-                ),
-            ],
-        }
+                )
+            ),
+        ]
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -422,11 +379,11 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_binary_cannot_be_zero(self) -> None:
-        self.configure_task(override={"input": {"binary_artifacts": [[], []]}})
-        self.task_db.multiple_lookups = {
-            # binary artifacts
-            (LookupMultiple(()), None): [],
-        }
+        self.task_db.field_values["source_artifacts"] = []
+        self.task_db.field_values["binary_artifacts"] = [
+            MultipleArtifactInfo(),
+            MultipleArtifactInfo(),
+        ]
 
         with self.assertRaisesRegex(
             TaskConfigError,

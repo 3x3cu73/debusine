@@ -20,9 +20,7 @@ import debusine.worker.tags as wtags
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianPackageBuildLog,
-    EmptyArtifactData,
     WorkRequestResults,
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
@@ -31,7 +29,7 @@ from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -75,25 +73,17 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.artifact
-                (421, None): ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    data=self.build_log,
-                ),
-            }
+        self.task_db = MockTaskDatabase(
+            environment=ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            input_artifact=ArtifactInfo(
+                id=421,
+                category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                data=self.build_log,
+            ),
         )
 
     def test_configure_fails_with_missing_required_data(
@@ -168,21 +158,11 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
-        """Artifact input.artifact has unexpected category."""
-        self.task_db.single_lookups[(421, None)] = ArtifactInfo(
-            id=421,
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data=EmptyArtifactData(),
+    def test_acceptable_input_categories(self) -> None:
+        self.assertEqual(
+            Blhc.inputs["input_artifact"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.PACKAGE_BUILD_LOG,),
         )
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"^input.artifact: unexpected artifact category: "
-            r"'debian:source-package'. "
-            r"Valid categories: \['debian:package-build-log'\]$",
-        ):
-            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

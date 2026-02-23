@@ -35,7 +35,6 @@ from debusine.artifacts.models import (
 from debusine.assets import KeyPurpose
 from debusine.db.models import (
     CollectionItem,
-    TaskDatabase,
     Token,
     WorkRequest,
     Worker,
@@ -65,7 +64,6 @@ from debusine.tasks.models import (
     EventReactions,
     LintianData,
     LintianInput,
-    LookupSingle,
     OutputData,
     OutputDataError,
     SbuildBuildComponent,
@@ -73,8 +71,8 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabaseBase
+from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test.django import (
     PlaygroundTestCase,
     TestCase,
@@ -86,15 +84,6 @@ from debusine.worker.system_information import native_architecture
 
 if TYPE_CHECKING:
     from debusine.test.playground import Playground
-
-
-class FakeTaskDatabase(FakeTaskDatabaseBase, TaskDatabase):
-    """Use TaskDatabase's configure."""
-
-    def __init__(self, *, work_request: WorkRequest, **kwargs: Any):
-        """Also store a WorkRequest reference."""
-        super().__init__(**kwargs)
-        self.work_request = work_request
 
 
 class SchedulerTestCase(PlaygroundTestCase):
@@ -111,11 +100,13 @@ class SchedulerTestCase(PlaygroundTestCase):
         ],
     )
 
-    single_lookups: dict[
-        tuple[LookupSingle, CollectionCategory | None], ArtifactInfo
-    ] = {
-        # source_artifact
-        (10, None): ArtifactInfo(
+    field_values = {
+        "environment": ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        ),
+        "input_source_artifact": ArtifactInfo(
             id=10,
             category=ArtifactCategory.SOURCE_PACKAGE,
             data=DebianSourcePackage(
@@ -125,16 +116,9 @@ class SchedulerTestCase(PlaygroundTestCase):
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
         ),
-        # environment
-        (
-            "debian/match:codename=sid:architecture=amd64:format=tarball:"
-            "backend=unshare:variant=",
-            CollectionCategory.ENVIRONMENTS,
-        ): ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        ),
+        "input_extra_binary_artifacts": MultipleArtifactInfo(),
+        "extra_repositories": None,
+        "debusine_fqdn": "debusine.example.net",
     }
 
     playground: "Playground"
@@ -143,11 +127,7 @@ class SchedulerTestCase(PlaygroundTestCase):
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.db.models.task_database.TaskDatabase",
-            side_effect=lambda work_request: FakeTaskDatabase(
-                work_request=work_request,
-                single_lookups=self.single_lookups,
-                settings={"DEBUSINE_FQDN": "debusine.example.net"},
-            ),
+            side_effect=lambda _: MockTaskDatabase(**self.field_values),
         )
         task_database_patcher.start()
         self.addCleanup(task_database_patcher.stop)
@@ -718,16 +698,19 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         work_request.save()
         self.worker.dynamic_metadata["executor:unshare:available"] = True
 
-        with self.assertLogs(
-            "debusine.server.scheduler", level=logging.WARNING
-        ) as log:
+        with (
+            mock.patch(
+                "debusine.server.scheduler.WorkRequest.assign_worker",
+                side_effect=LookupError("expected failure"),
+            ),
+            self.assertLogs(
+                "debusine.server.scheduler", level=logging.WARNING
+            ) as log,
+        ):
             result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
-        expected_message = (
-            f"Failed to compute dynamic data: "
-            f"('bad-lookup', {CollectionCategory.ENVIRONMENTS!r})"
-        )
+        expected_message = "Failed to compute dynamic data: expected failure"
         self.assertEqual(
             log.output,
             [
@@ -774,8 +757,13 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             ),
             mark_pending=True,
         )
-        self.single_lookups = {
-            (1, None): ArtifactInfo(
+        self.field_values = {
+            "environment": ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            "input_source_artifact": ArtifactInfo(
                 id=1,
                 category=ArtifactCategory.SOURCE_PACKAGE,
                 data=DebianSourcePackage(
@@ -785,15 +773,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                     dsc_fields={"Package": "hello", "Version": "1.0-1"},
                 ),
             ),
-            (
-                "debian/match:codename=bookworm:architecture=i386:"
-                "format=tarball:backend=unshare:variant=",
-                CollectionCategory.ENVIRONMENTS,
-            ): ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
+            "input_binary_artifacts": MultipleArtifactInfo(),
         }
         task_config_collection = (
             self.scenario.default_task_configuration_collection
