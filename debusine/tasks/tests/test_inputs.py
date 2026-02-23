@@ -30,6 +30,7 @@ from debusine.tasks import (
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import (
     DataFieldInput,
+    DataListFieldInput,
     EnvironmentInput,
     ExtraRepositoriesInput,
     MultiInputList,
@@ -124,13 +125,13 @@ class TaskInputTest(InputTests):
             self.field  # type: ignore[arg-type]
 
 
-class ConcreteDataFieldInput(DataFieldInput[str]):
+class ConcreteDataFieldInput(DataFieldInput[int, None]):
     """Concrete version of DataFieldInput."""
 
     @override
     def resolve(
         self, task: BaseTask[Any, Any], task_database: TaskDatabaseInterface
-    ) -> str:
+    ) -> None:
         raise NotImplementedError()
 
 
@@ -151,10 +152,15 @@ class DataFieldInputTest(InputTests):
     def test_resolve_field(self) -> None:
         data = SimpleNamespace()
         data.value = 1
+        data.unset = None
         data.nested = SimpleNamespace()
         data.nested.value = 2
 
-        for field, expected in (("value", 1), ("nested.value", 2)):
+        for field, expected in (
+            ("value", 1),
+            ("nested.value", 2),
+            ("unset", None),
+        ):
             with self.subTest(field=field):
                 f = ConcreteDataFieldInput(field=field)
                 self.assertEqual(f._resolve_field(data), expected)
@@ -174,101 +180,115 @@ class DataFieldInputTest(InputTests):
                 f = ConcreteDataFieldInput(field=field)
                 f._resolve_field(data)
 
-    def test_get_lookup_single(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
-        for value in None, 1, "foo":
-            with (
-                self.subTest(value=value),
-                mock.patch.object(
-                    field,
-                    "_resolve_field",
-                    return_value=value,
-                ),
-            ):
-                self.assertEqual(field._get_lookup_single(mock.Mock()), value)
+    def test_resolve_field_invalid_type(self) -> None:
+        data = SimpleNamespace()
 
-    def test_get_lookup_single_wrong_type(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
         value: Any
-        for value in 3.14, [], {}:
-            with (
-                self.subTest(value=value),
-                mock.patch.object(
-                    field,
-                    "_resolve_field",
-                    return_value=value,
-                ),
-                self.assertRaises(AssertionError),
-            ):
-                field._get_lookup_single(mock.Mock())
+        for value in ("foo", [], {}):
+            with self.subTest(value=repr(value)):
+                data.value = value
+                f = ConcreteDataFieldInput(field="value")
+                with self.assertRaisesRegex(
+                    TaskConfigError,
+                    re.escape(
+                        f"Task data field 'value' is {value!r}"
+                        f" which is not of type <class 'int'>"
+                    ),
+                ):
+                    f._resolve_field(data)
 
-    def test_get_lookup_multiple(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
-        for value in (
-            LookupMultiple((1,)),
-            LookupMultiple((1, 2, "three")),
+
+class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
+    """Concrete version of DataListFieldInput."""
+
+    @override
+    def resolve(
+        self, task: BaseTask[Any, Any], task_database: TaskDatabaseInterface
+    ) -> None:
+        raise NotImplementedError()
+
+
+class DataListFieldInputTest(InputTests):
+    """Tests for :py:class:`DataListFieldInput`."""
+
+    inputs: dict[str, TaskInput[Any]] = {}
+    field_class = ConcreteDataListFieldInput
+    field_default = field_class()
+    field_test = field_class(field="test")
+    field_test_nested = field_class(field="test.nested")
+
+    def test_field_default(self) -> None:
+        self.assertEqual(
+            self.inputs["field_default"].field,  # type: ignore[attr-defined]
+            "field_default",
+        )
+
+    def test_resolve_field(self) -> None:
+        data = SimpleNamespace()
+        data.empty = []
+        data.value = [1]
+        data.unset = None
+        data.nested = SimpleNamespace()
+        data.nested.value = [2]
+
+        for field, expected in (
+            ("empty", []),
+            ("value", [1]),
+            ("nested.value", [2]),
+            ("unset", []),
         ):
+            with self.subTest(field=field):
+                f = self.field_class(field=field)
+                self.assertEqual(f._resolve_field(data), expected)
+
+    def test_resolve_field_fails(self) -> None:
+        data = SimpleNamespace()
+        data.nested = SimpleNamespace()
+
+        for field in ("value", "nested.value"):
             with (
-                self.subTest(value=repr(value)),
-                mock.patch.object(
-                    field,
-                    "_resolve_field",
-                    return_value=value,
+                self.subTest(Field=field),
+                self.assertRaisesRegex(
+                    TaskConfigError,
+                    re.escape(f"Invalid input field: {field!r}"),
                 ),
             ):
-                self.assertEqual(field._get_lookup_multiple(mock.Mock()), value)
+                f = self.field_class(field=field)
+                f._resolve_field(data)
 
-    def test_get_lookup_multiple_wrong_type(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
+    def test_resolve_field_invalid_type(self) -> None:
+        data = SimpleNamespace()
+
         value: Any
-        for value in None, 1, "foo", 3.14, [], {}:
-            with (
-                self.subTest(value=value),
-                mock.patch.object(
-                    field,
-                    "_resolve_field",
-                    return_value=value,
-                ),
-                self.assertRaises(AssertionError),
-            ):
-                field._get_lookup_multiple(mock.Mock())
+        for value in (1, 3.14, object()):
+            with self.subTest(value=repr(value)):
+                data.value = value
+                f = self.field_class(field="value")
+                with self.assertRaisesRegex(
+                    TaskConfigError,
+                    re.escape(
+                        f"Task data field 'value' is {value!r} which is not"
+                        " of type <class 'collections.abc.Collection'>"
+                    ),
+                ):
+                    f._resolve_field(data)
 
-    def test_get_lookup_list_None(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
-        with mock.patch.object(
-            field,
-            "_resolve_field",
-            return_value=None,
-        ):
-            self.assertEqual(field._get_lookup_list(mock.Mock()), [])
+    def test_resolve_field_invalid_item_type(self) -> None:
+        data = SimpleNamespace()
 
-    def test_get_lookup_list(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
-        for value in [], [1], [LookupMultiple((1,))]:
-            with (
-                self.subTest(value=repr(value)),
-                mock.patch.object(
-                    field,
-                    "_resolve_field",
-                    return_value=value,
-                ),
-            ):
-                self.assertEqual(field._get_lookup_list(mock.Mock()), value)
-
-    def test_get_lookup_list_wrong_type(self) -> None:
-        field = ConcreteDataFieldInput(field="test")
         value: Any
-        for value in 1, "foo", 3.14, {}:
-            with (
-                self.subTest(value=value),
-                mock.patch.object(
-                    field,
-                    "_resolve_field",
-                    return_value=value,
-                ),
-                self.assertRaises(AssertionError),
-            ):
-                field._get_lookup_list(mock.Mock())
+        for value in ([None], ["foo"], [[], 1]):
+            with self.subTest(value=repr(value)):
+                data.value = value
+                f = self.field_class(field="value")
+                with self.assertRaisesRegex(
+                    TaskConfigError,
+                    re.escape(
+                        f"Task data field value[0] is {value[0]!r}"
+                        f" which is not of type <class 'int'>"
+                    ),
+                ):
+                    f._resolve_field(data)
 
 
 class SingleInputListTests(InputTests):
@@ -278,9 +298,7 @@ class SingleInputListTests(InputTests):
         field = SingleInputList()
         task = self.mock_task()
         with (
-            mock.patch.object(
-                field, "_get_lookup_list", return_value=[1, "two"]
-            ),
+            mock.patch.object(field, "_resolve_field", return_value=[1, "two"]),
             mock.patch.object(
                 self.task_database,
                 "lookup_single_artifact",
@@ -308,7 +326,7 @@ class OptionalSingleInputTests(InputTests):
         self.task = self.mock_task()
         self.enterContext(
             mock.patch.object(
-                self.field, "_get_lookup_single", return_value="LOOKUP"
+                self.field, "_resolve_field", return_value="LOOKUP"
             )
         )
         self.check_category = self.enterContext(
@@ -351,7 +369,7 @@ class MultiInputListTests(InputTests):
         with (
             mock.patch.object(
                 self.field,
-                "_get_lookup_list",
+                "_resolve_field",
                 return_value=[LookupMultiple((1,))],
             ),
             mock.patch.object(
@@ -374,7 +392,7 @@ class MultiInputListTests(InputTests):
         with (
             mock.patch.object(
                 self.field,
-                "_get_lookup_list",
+                "_resolve_field",
                 return_value=[LookupMultiple((1,)), LookupMultiple((2,))],
             ),
             mock.patch.object(

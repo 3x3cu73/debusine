@@ -11,6 +11,7 @@
 import abc
 import enum
 from collections.abc import Collection as ABCCollection
+from types import GenericAlias
 from typing import (
     Any,
     NotRequired,
@@ -37,6 +38,7 @@ from debusine.tasks.server import (
     MultipleArtifactInfo,
     TaskDatabaseInterface,
 )
+from debusine.utils import extract_generic_type_arguments
 
 if TYPE_CHECKING:
     from debusine.tasks import BaseTask
@@ -57,7 +59,7 @@ class TaskInputKwargs(TypedDict):
     stage: NotRequired[Stage]
 
 
-class TaskInput[RD](abc.ABC):
+class TaskInput[ValueType](abc.ABC):
     """Representation for one or more input artifacts for a task."""
 
     name: str
@@ -66,7 +68,7 @@ class TaskInput[RD](abc.ABC):
     @abc.abstractmethod
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
-    ) -> RD:
+    ) -> ValueType:
         """Resolve the input from task data."""
 
     def __init__(self, stage: Stage = Stage.ALL) -> None:
@@ -91,7 +93,7 @@ class TaskInput[RD](abc.ABC):
         self,
         obj: "BaseTask[Any, Any]",
         _: type["BaseTask[Any, Any]"] | None = None,
-    ) -> RD:
+    ) -> ValueType:
         """Look up this input in the task object."""
         from debusine.tasks import TaskConfigError
 
@@ -112,10 +114,25 @@ class DataFieldInputKwargs(TaskInputKwargs):
     field: NotRequired[str]
 
 
-class DataFieldInput[RD](TaskInput[RD]):
+class DataFieldInput[LookupType, ValueType](TaskInput[ValueType]):
     """Input field that resolves values based on a task data field."""
 
     field: str
+    # Actual lookup type, filled by __init_subclass__
+    lookup_type: type[LookupType]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Fill lookup_type from typing information."""
+        super().__init_subclass__(**kwargs)
+        [cls.lookup_type, _] = extract_generic_type_arguments(
+            cls, DataFieldInput
+        )
+        # Given that we use lookup_type for isinstance checks, if it is a
+        # generic alias we can strip the parameterization and only keep the
+        # original type. This allows to type LookupType as ABCCollection[foo]
+        # and have isinstance checks against ABCCollection
+        if isinstance(cls.lookup_type, GenericAlias):
+            cls.lookup_type = cls.lookup_type.__origin__
 
     def __init__(
         self, field: str | None = None, **kwargs: Unpack[TaskInputKwargs]
@@ -138,7 +155,7 @@ class DataFieldInput[RD](TaskInput[RD]):
         if not hasattr(self, "field"):
             self.field = name
 
-    def _resolve_field(self, task_data: Any) -> Any:
+    def _resolve_field(self, task_data: Any) -> LookupType | None:
         """Look up the value corresponding to self.field in task_data."""
         # Prevent import loop
         from debusine.tasks import TaskConfigError
@@ -149,34 +166,45 @@ class DataFieldInput[RD](TaskInput[RD]):
                 lookup = getattr(lookup, name)
         except AttributeError:
             raise TaskConfigError(f"Invalid input field: {self.field!r}")
+        if lookup is None:
+            return None
+        if not isinstance(lookup, self.lookup_type):
+            raise TaskConfigError(
+                f"Task data field {self.field!r} is {lookup!r}"
+                f" which is not of type {self.lookup_type}"
+            )
         return lookup
 
-    def _get_lookup_single(
-        self,
-        task_data: Any,
-    ) -> LookupSingle | None:
-        """Find the LookupSingle identified by self.field in task_data."""
-        lookup = self._resolve_field(task_data)
-        assert lookup is None or isinstance(lookup, LookupSingle)
-        return lookup
 
-    def _get_lookup_multiple(self, task_data: Any) -> LookupMultiple:
-        """Find the LookupMultiple identified by self.field in task_data."""
-        lookup = self._resolve_field(task_data)
-        assert isinstance(lookup, LookupMultiple)
-        return lookup
+class DataListFieldInput[LookupType, ValueType](
+    DataFieldInput[ABCCollection[LookupType], ValueType]
+):
+    """DataFieldInput that resolves to a list of type checked elements."""
 
-    def _get_lookup_list(
-        self,
-        task_data: Any,
-    ) -> list[LookupSingle | LookupMultiple]:
-        """Find the list of lookups identified by self.field in task_data."""
-        lookups = self._resolve_field(task_data)
+    # Type of each list item, filled by __init_subclass__
+    item_type: type[LookupType]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Fill lookup_type from typing information."""
+        super().__init_subclass__(**kwargs)
+        [cls.item_type, _] = extract_generic_type_arguments(
+            cls, DataListFieldInput
+        )
+
+    @override
+    def _resolve_field(self, task_data: Any) -> ABCCollection[LookupType]:
+        # Prevent import loop
+        from debusine.tasks import TaskConfigError
+
+        lookups = super()._resolve_field(task_data)
         if lookups is None:
             return []
-        assert isinstance(lookups, list)
-        for lookup in lookups:
-            assert isinstance(lookup, LookupSingle | LookupMultiple)
+        for idx, lookup in enumerate(lookups):
+            if not isinstance(lookup, self.item_type):
+                raise TaskConfigError(
+                    f"Task data field {self.field}[{idx}] is {lookup!r}"
+                    f" which is not of type {self.item_type}"
+                )
         return lookups
 
 
@@ -186,7 +214,9 @@ class ArtifactInputKwargs(DataFieldInputKwargs):
     categories: NotRequired[ABCCollection[ArtifactCategory]]
 
 
-class ArtifactInput[RD](DataFieldInput[RD]):
+class ArtifactInput[LookupType, ValueType](
+    DataFieldInput[LookupType, ValueType]
+):
     """Look up artifacts enforcing their types."""
 
     categories: tuple[ArtifactCategory, ...] | None
@@ -223,21 +253,28 @@ class ArtifactInput[RD](DataFieldInput[RD]):
         )
 
 
-class SingleInput(ArtifactInput[ArtifactInfo]):
+class ArtifactListInput[LookupType, ValueType](
+    ArtifactInput[ABCCollection[LookupType], ValueType],
+    DataListFieldInput[LookupType, ValueType],
+):
+    """Input taking a list of artifact lookups, enforcing their types."""
+
+
+class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     """One single input artifact specified in a task data field."""
 
     @override
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> ArtifactInfo:
-        lookup = self._get_lookup_single(task.data)
+        lookup = self._resolve_field(task.data)
         assert lookup is not None
         info = task_database.lookup_single_artifact(lookup)
         self.check_category(info)
         return info
 
 
-class SingleInputList(ArtifactInput[list[ArtifactInfo]]):
+class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
     """A list of single input artifacts specified in a task data field."""
 
     @override
@@ -245,7 +282,7 @@ class SingleInputList(ArtifactInput[list[ArtifactInfo]]):
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> list[ArtifactInfo]:
         infos: list[ArtifactInfo] = []
-        for lookup in self._get_lookup_list(task.data):
+        for lookup in self._resolve_field(task.data):
             assert isinstance(lookup, LookupSingle)
             info = task_database.lookup_single_artifact(lookup)
             self.check_category(info)
@@ -253,28 +290,28 @@ class SingleInputList(ArtifactInput[list[ArtifactInfo]]):
         return infos
 
 
-class OptionalSingleInput(ArtifactInput[ArtifactInfo | None]):
+class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
     """One optional single input artifact specified in a task data field."""
 
     @override
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> ArtifactInfo | None:
-        lookup = self._get_lookup_single(task.data)
+        lookup = self._resolve_field(task.data)
         info = task_database.lookup_single_artifact(lookup)
         if info is not None:
             self.check_category(info)
         return info
 
 
-class MultiInput(ArtifactInput[MultipleArtifactInfo]):
+class MultiInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
     """A list of multiple artifacts lookups specified in a task data field."""
 
     @override
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> MultipleArtifactInfo:
-        lookup = self._get_lookup_multiple(task.data)
+        lookup = self._resolve_field(task.data)
         assert lookup is not None
         info = task_database.lookup_multiple_artifacts(lookup)
         if self.categories is not None:
@@ -283,7 +320,9 @@ class MultiInput(ArtifactInput[MultipleArtifactInfo]):
         return info
 
 
-class MultiInputList(ArtifactInput[list[MultipleArtifactInfo]]):
+class MultiInputList(
+    ArtifactListInput[LookupMultiple, list[MultipleArtifactInfo]]
+):
     """A multiple artifacts lookup specified in a task data field."""
 
     @override
@@ -291,8 +330,7 @@ class MultiInputList(ArtifactInput[list[MultipleArtifactInfo]]):
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> list[MultipleArtifactInfo]:
         infos: list[MultipleArtifactInfo] = []
-        for lookup_idx, lookup in enumerate(self._get_lookup_list(task.data)):
-            assert isinstance(lookup, LookupMultiple)
+        for lookup_idx, lookup in enumerate(self._resolve_field(task.data)):
             info = task_database.lookup_multiple_artifacts(lookup)
             if self.categories is not None:
                 for result_idx, artifact in enumerate(info):
@@ -303,7 +341,7 @@ class MultiInputList(ArtifactInput[list[MultipleArtifactInfo]]):
         return infos
 
 
-class UploadArtifactsInput(ArtifactInput[MultipleArtifactInfo]):
+class UploadArtifactsInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
     """A multiple artifact lookup finding all related binaries in an upload."""
 
     @override
@@ -317,7 +355,7 @@ class UploadArtifactsInput(ArtifactInput[MultipleArtifactInfo]):
     def resolve(
         self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
     ) -> MultipleArtifactInfo:
-        lookup = self._get_lookup_multiple(task.data)
+        lookup = self._resolve_field(task.data)
         assert lookup is not None
 
         # Incrementally build the result set
@@ -355,7 +393,7 @@ class EnvironmentInputKwargs(ArtifactInputKwargs):
     try_variant: NotRequired[bool]
 
 
-class EnvironmentInput(ArtifactInput[ArtifactInfo]):
+class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     """One environment artifact specified in a task data field."""
 
     def __init__(
@@ -393,7 +431,7 @@ class EnvironmentInput(ArtifactInput[ArtifactInfo]):
         from debusine.tasks import BaseTaskWithExecutor
 
         assert isinstance(task, BaseTaskWithExecutor)
-        lookup = self._get_lookup_single(task.data)
+        lookup = self._resolve_field(task.data)
         assert lookup is not None
         info = task_database.lookup_environment(
             lookup,
@@ -407,7 +445,9 @@ class EnvironmentInput(ArtifactInput[ArtifactInfo]):
         return info
 
 
-class OptionalEnvironmentInput(ArtifactInput[ArtifactInfo | None]):
+class OptionalEnvironmentInput(
+    ArtifactInput[LookupSingle, ArtifactInfo | None]
+):
     """One optional environment artifact specified in a task data field."""
 
     @override
@@ -418,7 +458,7 @@ class OptionalEnvironmentInput(ArtifactInput[ArtifactInfo | None]):
         from debusine.tasks import BaseTaskWithExecutor
 
         assert isinstance(task, BaseTaskWithExecutor)
-        lookup = self._get_lookup_single(task.data)
+        lookup = self._resolve_field(task.data)
         if lookup is None:
             return None
         info = task_database.lookup_environment(
@@ -434,7 +474,7 @@ class OptionalEnvironmentInput(ArtifactInput[ArtifactInfo | None]):
 
 
 class SuiteArchiveInput(
-    DataFieldInput[tuple[CollectionInfo, CollectionInfo | None]]
+    DataFieldInput[LookupSingle, tuple[CollectionInfo, CollectionInfo | None]]
 ):
     """Look up a suite and an archive based on a task data field."""
 
@@ -445,7 +485,7 @@ class SuiteArchiveInput(
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
 
-        lookup = self._get_lookup_single(task.data)
+        lookup = self._resolve_field(task.data)
         assert lookup is not None
 
         suite = task_database.lookup_single_collection(lookup)
@@ -462,7 +502,7 @@ class SuiteArchiveInput(
 
 
 class ExtraRepositoriesInput(
-    DataFieldInput[list[ExtraExternalRepository] | None]
+    DataFieldInput[list[ExtraRepository], list[ExtraExternalRepository] | None]
 ):
     """Look up extra repositories."""
 
