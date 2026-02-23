@@ -1,1 +1,0 @@
-Avoid including blank lines when copying log text with sections.

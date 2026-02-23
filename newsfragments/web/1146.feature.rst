@@ -1,1 +1,0 @@
-Log parsers: Avoid reading logs twice for parsing and rendering. Improve error messages.

@@ -1,1 +1,0 @@
-Sort collections alphabetically in workspace drop-down menu.

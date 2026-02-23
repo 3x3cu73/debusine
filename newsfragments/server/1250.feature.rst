@@ -1,1 +1,0 @@
-:task:`APTMirror`: Add partial mirroring support.

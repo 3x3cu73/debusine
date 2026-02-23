@@ -1,1 +1,0 @@
-Show ``debusine work-request sign`` rather than ``debusine provide-signature`` in the "Waiting for signature" card.  This requires debusine-client >= 0.13.0, available in ``bookworm-backports-sloppy``, ``trixie-backports``, or ``forky``.

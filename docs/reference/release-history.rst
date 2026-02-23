@@ -6,6 +6,194 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.14.5:
+
+debusine 0.14.5 (2026-02-24)
+----------------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add a feature flag to enable tag-based scheduling.
+
+  This introduce the temporary ``FEATURE_TAG_BASED_SCHEDULING`` boolean
+  setting,
+  defaulting to ``False``, working as a feature flag.
+
+  When set to ``True``, it enables tag-based matching of tasks and workers in
+  the
+  scheduler.
+  We do not recommend enabling it: it is not expected to work yet, in this
+  release of Debusine. (:issue:`326`)
+- Add worker-provided tags for tag-based scheduling.
+
+  As an initial step to move to tag-based scheduling (see
+  :ref:`scheduler-tags-reference`), this makes workers report their
+  capabilities
+  also using tags, and tasks define required worker tags to match them in
+  scheduling.
+
+  This isn't used for scheduling yet, since filtering server-side would mean
+  that
+  no task could get scheduled except on workers that have been updated to
+  provide
+  worker tags.
+
+  Scheduler tags now appear in work requests in ``debusine work-request-show``
+  and
+  in the work request detail in the web UI. (:issue:`326`)
+- :task:`APTMirror`: Fetch most files directly rather than calling out to
+  ``apt``.
+
+  :task:`APTMirror`: Fetch ``Contents`` and ``Translation`` indexes.
+  (:issue:`955`)
+- :task:`APTMirror`: Add partial mirroring support. (:issue:`1250`)
+- :task:`APTMirror`: Add support for mirroring private repositories using HTTP
+  Basic Authentication. (:issue:`1251`)
+- When creating an asset in response to ``debusine asset create``, also create
+  an ``AssetUsage`` row to allow minimal usage of the new asset in the given
+  workspace.  This only makes a difference for asset usage roles that may be
+  implied by other roles, such as ``REPOSITORY_SIGNER`` which is implicitly
+  granted to workspace owners. (:issue:`1313`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :task:`APTMirror`: Allow mirrored suites to reuse versions if
+  ``may_reuse_versions`` is set on the suite or its parent archive.
+  (:issue:`1263`)
+- Stop the test SFTP server more reliably (again). (:issue:`1296`)
+- :issue:`1314`
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Workflow view: display input artifacts with their lookups and resolved
+  artifacts. (:issue:`885`)
+- Log parsers: Avoid reading logs twice for parsing and rendering. Improve
+  error messages. (:issue:`1146`)
+- Display a "please wait" message while a workflow is being orchestrated, as it
+  can take some time. (:issue:`1249`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Sort collections alphabetically in workspace drop-down menu. (:issue:`1011`)
+- DebDiff WorkRequest and Artifact views: shorten excessively long titles.
+  (:issue:`1177`)
+- Show the aborting user in the “Aborted” work request status badge.
+  (:issue:`1228`)
+- Show ``debusine work-request sign`` rather than ``debusine
+  provide-signature`` in the "Waiting for signature" card.  This requires
+  debusine-client >= 0.13.0, available in ``bookworm-backports-sloppy``,
+  ``trixie-backports``, or ``forky``. (:issue:`1270`)
+- Avoid including blank lines when copying log text with sections.
+  (:issue:`1281`)
+- File text widgets: remove trailing newline when copying to the clipboard.
+  (:issue:`1327`)
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- Use the 'info' color for the 'Running' state badges to make it distinct from
+  the 'Pending' state.
+
+
+Client
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Hide deprecated subcommands from command-line completion. (:issue:`1267`)
+
+
+Workflows
+~~~~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- :workflow:`blhc`: Accept ``binary_artifacts`` parameter as an alternative to
+  ``package_build_logs``; if ``binary_artifacts`` is passed, then find the
+  build logs using relations from the binary artifacts.
+
+  :workflow:`qa`: Wait for binary artifacts to exist before populating the
+  :workflow:`blhc` sub-workflow.  The ``package_build_logs`` parameter is no
+  longer used. (:issue:`1142`)
+- :workflow:`update_environments`: More accurately create the environments
+  requested in the targets parameter. (:issue:`1199`)
+- Simplify ``Workflow.ensure_child_*``, avoiding creation of duplicate work
+  requests in some situations. (:issue:`1269`)
+- :workflow:`debdiff`: Handle packages transitioning from arch-dependent to
+  arch-independent. (:issue:`1300`)
+- :workflow:`piuparts`: Store QA results according to the build architecture
+  (i.e. the architecture where we're running the test), not the architecture of
+  the input binary packages. (:issue:`1318`)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Add missing GenerateKey task version.
+
+  The GenerateKey task was missing ``TASK_VERSION``, and it has now been added.
+
+  Note that the scheduler will likely not find suitable workers for this task
+  until the signing workers have been updated to match the task version.
+
+
+Features
+^^^^^^^^
+
+- Add initial set of task-provided scheduler tags.
+
+  This introduces task-provided tags ``task:scope:*``, ``task:workspace:*``,
+  ``task:group:*``, ``task:source-package:*``.
+
+  Using tags for scheduling is still temporarily disabled until all workers are
+  updated to provide their scheduler tags. (:issue:`326`)
+- :task:`Sbuild`: Create relation between :artifact:`debian:package-build-log`
+  and :artifact:`debian:upload` artifacts. (:issue:`1142`)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :task:`DebDiff` (and theoretically other tasks): Handle non-UTF-8 output.
+  (:issue:`1086`)
+
+
+Worker
+~~~~~~
+
+Bug Fixes
+^^^^^^^^^
+
+- Don't consider a worker pool worker idle if it has PENDING tasks.
+  (:issue:`1315`)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Recommend enabling ``security.nesting=true`` in the ``debusine`` Incus
+  profile. (:issue:`1330`)
+
+
 .. _release-0.14.4:
 
 debusine 0.14.4 (2026-01-30)

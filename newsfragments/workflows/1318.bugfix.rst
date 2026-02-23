@@ -1,1 +1,0 @@
-:workflow:`piuparts`: Store QA results according to the build architecture (i.e. the architecture where we're running the test), not the architecture of the input binary packages.

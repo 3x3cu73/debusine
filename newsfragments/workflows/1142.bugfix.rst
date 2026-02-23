@@ -1,3 +1,0 @@
-:workflow:`blhc`: Accept ``binary_artifacts`` parameter as an alternative to ``package_build_logs``; if ``binary_artifacts`` is passed, then find the build logs using relations from the binary artifacts.
-
-:workflow:`qa`: Wait for binary artifacts to exist before populating the :workflow:`blhc` sub-workflow.  The ``package_build_logs`` parameter is no longer used.
