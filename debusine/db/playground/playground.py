@@ -51,6 +51,8 @@ from debusine.assets import (
     AWSProviderAccountData,
     AssetCategory,
     BaseAssetDataModel,
+    BasicAPTAuthenticationData,
+    BasicAPTCredentials,
     CloudProviderAccountData,
     CloudProvidersType,
     DummyProviderAccountData,
@@ -1675,6 +1677,32 @@ class Playground(ArtifactPlayground):
         return self.create_asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
             data=data,
+            workspace=workspace,
+            created_by=created_by,
+            created_by_work_request=created_by_work_request,
+        )
+
+    def create_apt_authentication_asset(
+        self,
+        name: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
+    ) -> Asset:
+        """Create a debusine:signing-key asset."""
+        if workspace is None:
+            workspace = self.get_default_workspace()
+        return self.create_asset(
+            category=AssetCategory.APT_AUTHENTICATION,
+            data=BasicAPTAuthenticationData(
+                name=name or "test",
+                credentials=BasicAPTCredentials(
+                    username=username or "test-username",
+                    password=password or "test-password",
+                ),
+            ),
             workspace=workspace,
             created_by=created_by,
             created_by_work_request=created_by_work_request,

@@ -53,6 +53,7 @@ class APTMirrorData(BaseTaskData):
     architectures: list[str] | None = None
     signing_key: str | None = None
     filters: list[APTMirrorFilter] | None = None
+    authentication: str | None = None
 
     @pydantic.model_validator(mode="after")
     def check_suite_components_consistency(self) -> Self:
