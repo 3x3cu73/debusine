@@ -70,7 +70,7 @@ from debusine.tasks.executors import (
 )
 from debusine.tasks.inputs import (
     ExtraRepositoriesInput,
-    TaskInput,
+    TaskFieldContainer,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -204,7 +204,9 @@ def get_provided_external_worker_tags() -> set[str]:
     return tags
 
 
-class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
+class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    TaskFieldContainer, metaclass=ABCMeta
+):
     """
     Base class for external tasks.
 
@@ -249,9 +251,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any', 'Any']"]]] = (
         defaultdict(dict)
     )
-
-    #: Inputs defined in this task class
-    inputs: dict[str, TaskInput[Any]] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
