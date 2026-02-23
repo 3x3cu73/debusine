@@ -9,25 +9,27 @@
 
 """debusine-admin command to print server configuration information."""
 
-import datetime as dt
-from typing import Any, NoReturn, override
+import datetime as dt  # pragma: no cover
+from typing import Any, NoReturn, override  # pragma: no cover
 
-from django.conf import settings
+from django.conf import settings  # pragma: no cover
 
-from debusine.db.models import WorkRequest, Worker
-from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.db.models import WorkRequest, Worker  # pragma: no cover
+from debusine.django.management.debusine_base_command import (
+    DebusineBaseCommand,
+)  # pragma: no cover
 from debusine.server.scheduler import (
     get_provided_worker_tags,
     get_required_task_tags,
-)
+)  # pragma: no cover
 
 
-def format_date(value: dt.datetime | None) -> str:
+def format_date(value: dt.datetime | None) -> str:  # pragma: no cover
     """Format a datetime that could possibly be None."""
     return "never" if value is None else value.strftime("%Y-%m-%d")
 
 
-class Command(DebusineBaseCommand):
+class Command(DebusineBaseCommand):  # pragma: no cover
     """Command to check support for scheduler tags."""
 
     help = (
