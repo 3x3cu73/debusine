@@ -1,1 +1,1 @@
-Refactor ArtifactPlugin.read_file() and FileWidget._open_file(). Avoid reading files twice. Improve error messages.
+Log parsers: Avoid reading logs twice for parsing and rendering. Improve error messages.
