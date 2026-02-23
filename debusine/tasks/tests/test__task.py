@@ -43,7 +43,6 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.tasks import (
     BaseExternalTask,
-    BaseTask,
     DefaultDynamicData,
     ExtraRepositoryMixin,
     RunCommandTask,
@@ -76,7 +75,6 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
     SampleBaseExternalTask,
-    SampleBaseTask,
     SampleBaseTaskWithExecutor,
 )
 from debusine.test import TestCase
@@ -154,7 +152,7 @@ class SampleBaseTaskWithExecutorAndArchitecture(
 
 
 class SampleExtraRepositoryMixin(
-    SampleBaseTask[
+    SampleBaseExternalTask[
         BaseTaskDataWithExtraRepositories,
         BaseDynamicTaskDataWithExtraRepositories,
     ],
@@ -179,7 +177,7 @@ class SampleExtraRepositoryMixin(
 
 class SampleDefaultDynamicData(
     DefaultDynamicData[BaseTaskData],
-    SampleBaseTask[BaseTaskData, BaseDynamicTaskData],
+    SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
 ):
     """Test DefaultDynamicData."""
 
@@ -195,7 +193,7 @@ class SampleDefaultDynamicData(
 
 
 class BaseTaskTests(TestCase):
-    """Unit tests for BaseTask class."""
+    """Unit tests for BaseExternalTask class."""
 
     worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
 
@@ -235,7 +233,7 @@ class BaseTaskTests(TestCase):
         # Cannot import ServerNoop or NoopWorkflow because sometimes these
         # tests are run without the django test runner
 
-        class SampleServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleServer(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SERVER
 
             def _execute(self) -> WorkRequestResults:
@@ -248,7 +246,9 @@ class BaseTaskTests(TestCase):
             SampleServer.prefix_with_task_name("foo"), "server:sampleserver:foo"
         )
 
-        class SampleInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleInternal(
+            BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+        ):
             TASK_TYPE = TaskTypes.INTERNAL
 
             def _execute(self) -> WorkRequestResults:
@@ -262,7 +262,9 @@ class BaseTaskTests(TestCase):
             "internal:sampleinternal:foo",
         )
 
-        class SampleWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleWorkflow(
+            BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+        ):
             TASK_TYPE = TaskTypes.WORKFLOW
 
             def _execute(self) -> WorkRequestResults:
@@ -276,7 +278,9 @@ class BaseTaskTests(TestCase):
             "workflow:sampleworkflow:foo",
         )
 
-        class SampleSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleSigning(
+            BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+        ):
             TASK_TYPE = TaskTypes.SIGNING
 
             def _execute(self) -> WorkRequestResults:
@@ -290,7 +294,7 @@ class BaseTaskTests(TestCase):
             "signing:samplesigning:foo",
         )
 
-        class SampleWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+        class SampleWait(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WAIT
 
             def _execute(self) -> WorkRequestResults:
@@ -354,7 +358,7 @@ class BaseTaskTests(TestCase):
     def test_get_provided_external_worker_tags(self) -> None:
         self.enterContext(
             mock.patch.object(
-                BaseTask,
+                BaseExternalTask,
                 "_sub_tasks",
                 new={
                     TaskTypes.WORKER: {
@@ -384,7 +388,7 @@ class BaseTaskTests(TestCase):
 
     def test_analyze_external_worker(self) -> None:
         patcher = mock.patch.object(
-            BaseTask,
+            BaseExternalTask,
             "_sub_tasks",
             new={
                 TaskTypes.WORKER: {
@@ -429,14 +433,14 @@ class BaseTaskTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "'not-existing-type' is not a registered task type"
         ):
-            BaseTask.class_from_name(
+            BaseExternalTask.class_from_name(
                 cast(TaskTypes, "not-existing-type"), "non-existing-class"
             )
 
     def test_class_for_name_sbuild(self) -> None:
         """class_from_name returns Sbuild (case-insensitive)."""
         self.assertEqual(
-            BaseTask.class_from_name(TaskTypes.WORKER, 'sBuIlD'), Sbuild
+            BaseExternalTask.class_from_name(TaskTypes.WORKER, 'sBuIlD'), Sbuild
         )
 
     def test_class_for_name_no_class(self) -> None:
@@ -445,14 +449,16 @@ class BaseTaskTests(TestCase):
             ValueError,
             "'non-existing-class' is not a registered Worker task_name",
         ):
-            BaseTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
+            BaseExternalTask.class_from_name(
+                TaskTypes.WORKER, 'non-existing-class'
+            )
 
     @preserve_task_registry()
     def test_class_for_name_no_duplicates(self) -> None:
         """
-        BaseTask.__init_subclass__ raises AssertionError for duplicated names.
+        __init_subclass__ raises AssertionError for duplicated names.
 
-        BaseTask.__init_subclass__ uses the class name in lowercase: it can
+        __init_subclass__ uses the class name in lowercase: it can
         cause unexpected duplicated names. Check that are detected.
         """
         msg = "Two Tasks with the same name: 'somesubclassname'"
@@ -485,7 +491,7 @@ class BaseTaskTests(TestCase):
         with self.assertRaisesRegex(AssertionError, msg):
 
             class Somesubclassname(
-                SampleBaseTask[BaseTaskData, BaseDynamicTaskData]
+                SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData]
             ):
                 TASK_TYPE = TaskTypes.SERVER
 
@@ -521,7 +527,7 @@ class BaseTaskTests(TestCase):
                     raise NotImplementedError()
 
             class Somesubclassname1(
-                SampleBaseTask[BaseTaskData, BaseDynamicTaskData]
+                SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData]
             ):
                 TASK_TYPE = TaskTypes.SERVER
 
@@ -534,14 +540,14 @@ class BaseTaskTests(TestCase):
                     raise NotImplementedError()
 
     def test_init_subclass_no_register_abstract_class(self) -> None:
-        """BaseTask.__init_subclass__ does not register abstract classes."""
-
-        class Abstract(BaseTask[BaseTaskData, BaseDynamicTaskData], abc.ABC):
+        class Abstract(
+            BaseExternalTask[BaseTaskData, BaseDynamicTaskData], abc.ABC
+        ):
             @abc.abstractmethod
             def _do_something(self) -> None:
                 raise NotImplementedError()
 
-        for task_type, registry in BaseTask._sub_tasks.items():
+        for task_type, registry in BaseExternalTask._sub_tasks.items():
             with self.subTest(type=task_type.value):
                 self.assertNotIn("abstract", registry)
                 self.assertNotIn("basetask", registry)
@@ -550,7 +556,6 @@ class BaseTaskTests(TestCase):
                 self.assertNotIn("runcommandtask", registry)
 
     def test_execute_logging_exceptions_execute(self) -> None:
-        """BaseTask.execute_logging_exceptions() executes self.execute."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
         self.addCleanup(patcher.stop)
@@ -565,7 +570,7 @@ class BaseTaskTests(TestCase):
         self.assertEqual(mocker.call_count, len(return_values))
 
     def test_execute_logging_exceptions_handle_exception(self) -> None:
-        """BaseTask.execute_logging_exceptions() logs the exception."""
+        """BaseExternalTask.execute_logging_exceptions() logs the exception."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
         msg = "Exception message"
@@ -590,7 +595,6 @@ class BaseTaskTests(TestCase):
         self.assertEqual(lines[-1], f"ValueError: {msg}")
 
     def test_append_to_log_file(self) -> None:
-        """BaseTask.append_to_lot_file() appends data to a log file."""
         contents = ["a 1", "b 2"]
         contents_str = "\n".join(contents) + "\n"
 
@@ -610,7 +614,7 @@ class BaseTaskTests(TestCase):
 
     def test_open_debug_log_file_default_is_append_mode(self) -> None:
         """
-        BaseTask.open_debug_log_file() return a file in a temporary directory.
+        BaseExternalTask.open_debug_log_file() uses a temporary directory.
 
         self.task._debug_log_files_directory is set to the temporary directory.
 
@@ -621,7 +625,7 @@ class BaseTaskTests(TestCase):
         with self.task.open_debug_log_file(filename) as file:
             file.write(line1)
 
-        # Verify BaseTask._debug_log_files_directory contains the file
+        # Verify BaseExternalTask._debug_log_files_directory contains the file
         assert self.task._debug_log_files_directory
         directory = Path(self.task._debug_log_files_directory.name)
 
@@ -641,7 +645,7 @@ class BaseTaskTests(TestCase):
         self.task._debug_log_files_directory.cleanup()
 
     def test_open_debug_log_file_mode_is_used(self) -> None:
-        """BaseTask.open_debug_log_file() use the specified mode."""
+        """BaseExternalTask.open_debug_log_file() use the specified mode."""
         filename = "test.log"
 
         with self.task.open_debug_log_file(filename) as f:
@@ -691,15 +695,15 @@ class BaseTaskTests(TestCase):
         upload_work_request_debug_logs.assert_called_with()
 
     def test_execute_return_success(self) -> None:
-        """BaseTask.execute() returns SUCCESS and uploads logs."""
+        """BaseExternalTask.execute() returns SUCCESS and uploads logs."""
         self.task_execute_and_assert(WorkRequestResults.SUCCESS)
 
     def test_execute_return_failure(self) -> None:
-        """BaseTask.execute() returns FAILURE and uploads logs."""
+        """BaseExternalTask.execute() returns FAILURE and uploads logs."""
         self.task_execute_and_assert(WorkRequestResults.FAILURE)
 
     def test_abortion_flag(self) -> None:
-        """BaseTask.abort() sets the aborted flag."""
+        """BaseExternalTask.abort() sets the aborted flag."""
         self.assertFalse(self.task.aborted)
         self.task.abort()
         self.assertTrue(self.task.aborted)
@@ -1317,7 +1321,6 @@ class TestsTaskConfigError(TestCase):
 
 
 class RunCommandTaskForTesting(
-    SampleBaseTask[BaseTaskData, BaseDynamicTaskData],
     RunCommandTask[BaseTaskData, BaseDynamicTaskData],
 ):
     """Used in TaskTests."""
@@ -1478,6 +1481,14 @@ class RunCommandTaskForTesting(
     @override
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
+        raise NotImplementedError()
+
+    @override
+    def get_subject(self) -> str | None:
+        raise NotImplementedError()
+
+    @override
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         raise NotImplementedError()
 
 
@@ -2083,20 +2094,18 @@ class BaseTaskWithExecutorTests(TestCase):
         return self.patch_executor(backend, image_category)
 
     def test_backend_auto_default_backend(self) -> None:
-        """If backend is "auto": BaseTask.backend return DEFAULT_BACKEND."""
         self.task.data.backend = BackendType.AUTO
 
         self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
 
     def test_backend_return_backend(self) -> None:
-        """BaseTask.backend return the backend."""
+        """BaseExternalTask.backend return the backend."""
         backend = BackendType.INCUS_LXC
         self.task.data.backend = backend
 
         self.assertEqual(self.task.backend, backend)
 
     def test_prepare_executor(self) -> None:
-        """BaseTask._prepare_executor() create an executor, download image."""
         executor_mocked = self.setup_task_with_mocked_executor(
             self.task, ExecutorImageCategory.TARBALL
         )
@@ -2117,11 +2126,6 @@ class BaseTaskWithExecutorTests(TestCase):
         self.assertIs(self.task.executor, executor_instance_mock)
 
     def test_prepare_executor_instance_executor_is_none(self) -> None:
-        """
-        BaseTask._prepare_executor_instance() create an instance, set it.
-
-        Task.executor was None: create the executor as well.
-        """
         self.task.executor = None
         executor_mocked = self.setup_task_with_mocked_executor(
             self.task, ExecutorImageCategory.TARBALL
@@ -2143,7 +2147,6 @@ class BaseTaskWithExecutorTests(TestCase):
         executor_instance_mock.start.assert_called_with()
 
     def test_prepare_executor_instance(self) -> None:
-        """BaseTask._prepare_executor_instance() create an instance, set it."""
         self.task.executor = MagicMock(spec=ExecutorInterface)
         executor_instance_mock = MagicMock(spec=InstanceInterface)
         self.task.executor.create.return_value = executor_instance_mock

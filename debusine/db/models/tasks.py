@@ -43,7 +43,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.tasks import BaseTask, TaskConfigError, inputs
+from debusine.tasks import BaseExternalTask, TaskConfigError, inputs
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     BaseDynamicTaskData,
@@ -650,10 +650,10 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 ):
     """A :py:class:`DBTask` that wraps a non-db task."""
 
-    #: Wrapped BaseTask subclass
-    task_class: type[BaseTask[TD, DTD]]
-    #: Wrapped BaseTask
-    task: BaseTask[TD, DTD]
+    #: Wrapped BaseExternalTask subclass
+    task_class: type[BaseExternalTask[TD, DTD]]
+    #: Wrapped BaseExternalTask
+    task: BaseExternalTask[TD, DTD]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Disable automatic registration."""
@@ -662,9 +662,11 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @classmethod
     def populate_task_registry(cls) -> None:
-        """Populate DBWorkerTask types from the BaseTask registry."""
+        """Populate DBWorkerTask types from the BaseExternalTask registry."""
         registry = DBTask._sub_tasks[cls.TASK_TYPE]
-        for name, task_cls in BaseTask._sub_tasks[cls.TASK_TYPE].items():
+        for name, task_cls in BaseExternalTask._sub_tasks[
+            cls.TASK_TYPE
+        ].items():
             # Skip names already registered, so that the method can be run
             # twice to catch newly registered classes
             if name in registry:
@@ -684,7 +686,7 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             registry[name] = db_task_cls
 
     def __init__(self, work_request: WorkRequest) -> None:
-        """Initialize the task with the wrapped BaseTask."""
+        """Initialize the task with the wrapped BaseExternalTask."""
         super().__init__(work_request)
         self.task = self.task_class(
             task_data=self.work_request.used_task_data,

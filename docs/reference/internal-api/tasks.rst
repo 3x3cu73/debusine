@@ -2,11 +2,9 @@
 Tasks (internal API)
 ====================
 
-.. autoclass:: debusine.tasks.BaseTask
+.. autoclass:: debusine.tasks.BaseExternalTask
 
 .. autoclass:: debusine.tasks.BaseTaskWithExecutor
-
-.. autoclass:: debusine.tasks.BaseExternalTask
 
 .. autoclass:: debusine.tasks.DefaultDynamicData
 

@@ -70,7 +70,6 @@ from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
 from debusine.tasks import (
     BaseExternalTask,
-    BaseTask,
     BaseTaskWithExecutor,
     TaskConfigError,
     analyze_external_worker_tasks,
@@ -144,7 +143,7 @@ class Worker:
 
         self._async_http_client = DebusineAsyncHttpClient(self._config)
 
-        # ThreadPool for BaseTask.execute (e.g. Sbuild.exec).
+        # ThreadPool for BaseExternalTask.execute (e.g. Sbuild.exec).
         # We only allow a single thread.  We only run one task at a time
         # anyway, and signing workers need to run Django code in tasks which is
         # safest if done from only one thread.
@@ -161,15 +160,15 @@ class Worker:
         # (We assume that the worker only runs one task at a time.)
         self._task_start_cpu_time: float | None = None
 
-        # BaseTask.execute (e.g. Sbuild.exec) future is stored here (avoids
-        # garbage collection deletion)
+        # BaseExternalTask.execute (e.g. Sbuild.exec) future is stored here
+        # (avoids garbage collection deletion)
         self._task_exec_future: Future[WorkRequestResults] | None = None
 
         # Used by ThreadPoolExecutor to submit tasks to the main event loop
         self._main_event_loop: asyncio.AbstractEventLoop | None = None
 
         # Running task
-        self._task_running: BaseTask[Any, Any] | None = None
+        self._task_running: BaseExternalTask[Any, Any] | None = None
 
         # Lock to protect from concurrent work request execution
         self._task_lock: Lock = Lock()
@@ -645,7 +644,7 @@ class Worker:
             return
 
         try:
-            task_class = BaseTask.class_from_name(
+            task_class = BaseExternalTask.class_from_name(
                 TaskTypes(work_request.task_type), work_request.task_name
             )
         except ValueError as exc:
@@ -752,8 +751,8 @@ class Worker:
         Send the result of the task to the debusine server.
 
         :param work_request_id: WorkRequest.id
-        :param task_exec_future: task_exec that executed the BaseTask. This
-          method checks the result via .result() or .exception() of this
+        :param task_exec_future: task_exec that executed the BaseExternalTask.
+          This method checks the result via .result() or .exception() of this
           object
         """
         # This is called unconditionally after Task completion /

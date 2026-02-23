@@ -29,7 +29,7 @@ from debusine.client.models import (
     StrictBaseModel,
     WorkRequestResponse,
 )
-from debusine.tasks import BaseTask
+from debusine.tasks import BaseExternalTask
 
 _data_generator_counter = count(0)
 
@@ -208,12 +208,12 @@ def create_system_tarball_data(
 @contextlib.contextmanager
 def preserve_task_registry() -> Generator[None]:
     """Make task registry changes ephemeral."""
-    orig = BaseTask._sub_tasks
-    BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)
+    orig = BaseExternalTask._sub_tasks
+    BaseExternalTask._sub_tasks = copy.deepcopy(BaseExternalTask._sub_tasks)
     try:
         yield
     finally:
-        BaseTask._sub_tasks = orig
+        BaseExternalTask._sub_tasks = orig
 
 
 @contextlib.contextmanager

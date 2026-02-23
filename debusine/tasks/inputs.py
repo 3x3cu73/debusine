@@ -41,7 +41,7 @@ from debusine.tasks.server import (
 from debusine.utils import extract_generic_type_arguments
 
 if TYPE_CHECKING:
-    from debusine.tasks import BaseTask
+    from debusine.tasks import BaseExternalTask
 
 
 class Stage(enum.IntEnum):
@@ -74,7 +74,9 @@ class TaskInput[ValueType](abc.ABC):
 
     @abc.abstractmethod
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> ValueType:
         """Resolve the input from task data."""
 
@@ -89,7 +91,8 @@ class TaskInput[ValueType](abc.ABC):
     def __set_name__(self, owner: type[TaskFieldContainer], name: str) -> None:
         """Set the field name at class construction."""
         self.name = name
-        # Avoid sharing the inputs definition across all subclasses of BaseTask
+        # Avoid sharing the inputs definition across all subclasses of
+        # BaseExternalTask
         if "inputs" not in owner.__dict__:
             owner.inputs = owner.inputs.copy()
         owner.inputs[name] = self
@@ -107,7 +110,9 @@ class TaskInput[ValueType](abc.ABC):
         raise TaskConfigError(f"Cannot access unresolved input {self.name!r}")
 
     def resolve_to_task(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> None:
         """Resolve this input and set the result in the task dict."""
         task.__dict__[self.name] = self.resolve(task, task_database)
@@ -268,7 +273,9 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> ArtifactInfo:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -282,7 +289,9 @@ class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> ArtifactInfo | None:
         lookup = self.get_field(task.data)
         if lookup is None:
@@ -297,7 +306,9 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> list[ArtifactInfo]:
         infos: list[ArtifactInfo] = []
         for lookup in self.get_field(task.data):
@@ -313,7 +324,9 @@ class MultiInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> MultipleArtifactInfo:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -331,7 +344,9 @@ class MultiInputList(
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> list[MultipleArtifactInfo]:
         infos: list[MultipleArtifactInfo] = []
         for lookup_idx, lookup in enumerate(self.get_field(task.data)):
@@ -357,7 +372,9 @@ class UploadArtifactsInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> MultipleArtifactInfo:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -429,7 +446,9 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any,Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any,Any]",
+        task_database: TaskDatabaseInterface,
     ) -> ArtifactInfo:
         # Prevent import loop
         from debusine.tasks import BaseTaskWithExecutor
@@ -456,7 +475,9 @@ class OptionalEnvironmentInput(
 
     @override
     def resolve(
-        self, task: "BaseTask[Any,Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any,Any]",
+        task_database: TaskDatabaseInterface,
     ) -> ArtifactInfo | None:
         # Prevent import loop
         from debusine.tasks import BaseTaskWithExecutor
@@ -484,7 +505,9 @@ class SuiteArchiveInput(
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> tuple[CollectionInfo, CollectionInfo | None]:
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
@@ -556,7 +579,9 @@ class ExtraRepositoriesInput(
 
     @override
     def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
     ) -> list[ExtraExternalRepository] | None:
         # Prevent import loop
         from debusine.tasks import ExtraRepositoryMixin
@@ -577,6 +602,8 @@ class DebusineFQDNInput(TaskInput[str]):
 
     @override
     def resolve(
-        self, task: "BaseTask[Any,Any]", task_database: TaskDatabaseInterface
+        self,
+        task: "BaseExternalTask[Any,Any]",
+        task_database: TaskDatabaseInterface,
     ) -> str:
         return task_database.get_server_setting("DEBUSINE_FQDN")

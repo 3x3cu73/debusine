@@ -20,11 +20,11 @@ from django.test import TestCase, TransactionTestCase
 from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
-from debusine.tasks.tests.helper_mixin import SampleBaseTask
+from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 
 
 class SampleBaseSigningTask(
-    SampleBaseTask[BaseTaskData, BaseDynamicTaskData],
+    SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
     BaseSigningTask[BaseTaskData, BaseDynamicTaskData],
 ):
     """Sample class to test BaseSigningTask class."""
@@ -49,7 +49,7 @@ class SampleBaseSigningTask2Data(BaseTaskData):
 
 
 class SampleBaseSigningTask2(
-    SampleBaseTask[SampleBaseSigningTask2Data, BaseDynamicTaskData],
+    SampleBaseExternalTask[SampleBaseSigningTask2Data, BaseDynamicTaskData],
     BaseSigningTask[SampleBaseSigningTask2Data, BaseDynamicTaskData],
 ):
     """Test BaseSigningTask class with jsonschema validation."""
