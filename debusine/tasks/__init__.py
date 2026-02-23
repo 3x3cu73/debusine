@@ -30,7 +30,6 @@ from debusine.tasks._task import (  # isort: split
     analyze_external_worker_tasks,
     ensure_artifact_categories,
     ensure_collection_category,
-    get_environment,
     get_provided_external_worker_tags,
 )
 
@@ -78,6 +77,5 @@ __all__ = [
     "analyze_external_worker_tasks",
     "ensure_artifact_categories",
     "ensure_collection_category",
-    "get_environment",
     "get_provided_external_worker_tags",
 ]

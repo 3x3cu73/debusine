@@ -153,9 +153,9 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
 
         task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
-            DebsignDynamicData(unsigned_id=2),
+            task.build_dynamic_data(), DebsignDynamicData(unsigned_id=2)
         )
 
     def test_get_input_artifacts_ids(self) -> None:

@@ -35,11 +35,7 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Artifact, ArtifactRelation, TaskDatabase
 from debusine.server.collections.lookup import LookupResult, reconstruct_lookup
-from debusine.tasks import (
-    TaskConfigError,
-    ensure_artifact_categories,
-    get_environment,
-)
+from debusine.tasks import TaskConfigError, ensure_artifact_categories
 from debusine.tasks.models import (
     BackendType,
     ExtraExternalRepository,
@@ -466,8 +462,7 @@ def configure_for_overlay_suite(
         extra_repositories = []
 
     task_database = TaskDatabase(workflow.work_request)
-    environment_artifact = get_environment(
-        task_database,
+    environment_artifact = task_database.get_environment(
         environment,
         architecture=architecture,
         backend=backend,

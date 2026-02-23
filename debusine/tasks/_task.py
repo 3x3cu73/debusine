@@ -35,7 +35,6 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
-from functools import cache
 from pathlib import Path
 from typing import (
     Any,
@@ -46,7 +45,6 @@ from typing import (
     TYPE_CHECKING,
     TextIO,
     Union,
-    assert_never,
     overload,
     override,
 )
@@ -66,12 +64,14 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks.executors import (
-    ExecutorImageCategory,
     ExecutorInterface,
     InstanceInterface,
     executor_class,
 )
-from debusine.tasks.inputs import TaskInput
+from debusine.tasks.inputs import (
+    ExtraRepositoriesInput,
+    TaskInput,
+)
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -80,17 +80,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
-    ExtraDebusineRepository,
-    ExtraExternalRepository,
-    ExtraRepository,
-    LookupSingle,
     WorkerType,
-    build_key_value_lookup_segment,
-    build_lookup_string_segments,
-    parse_key_value_lookup_segment,
-    parse_lookup_string_segments,
 )
-from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -527,18 +518,8 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         Build a dynamic task data structure for this task.
 
-        :param task_database: TaskDatabaseInterface to use for lookups
         :returns: the newly created dynamic task data
         """
-
-    def compute_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
-        """
-        Compute dynamic data for this task.
-
-        This may involve resolving artifact lookups.
-        """
-        TaskInput.resolve_inputs(self, task_database)
-        return self.build_dynamic_data()
 
     def _configure(
         self,
@@ -948,106 +929,6 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self._debug_log_files_directory = None
 
 
-def get_environment(
-    task_database: TaskDatabaseInterface,
-    lookup: LookupSingle,
-    *,
-    architecture: str | None = None,
-    backend: BackendType | None = None,
-    default_category: CollectionCategory | None = None,
-    image_category: ExecutorImageCategory | None = None,
-    try_variant: str | None = None,
-) -> ArtifactInfo:
-    """
-    Get an environment.
-
-    This automatically fills in some additional constraints if needed.
-
-    :param task_database: the :py:class:`TaskDatabaseInterface` used to
-      perform the lookup
-    :param lookup: the base lookup provided by the task data
-    :param architecture: the task's build architecture, if available
-    :param backend: the task's backend, or None if the environment lookup
-      does not need to be constrained to a particular backend
-    :param default_category: the default category to use for the first
-      segment of the lookup
-    :param image_category: try to use an environment with this image
-      category; defaults to the image category needed by the executor for
-      `self.backend`
-    :param try_variant: None if the environment lookup does not need to be
-      constrained to a particular variant; otherwise, and if `lookup` does
-      not already specify a variant, then try looking up an environment with
-      this variant first, and fall back to looking for an environment with
-      no variant
-    :return: the ArtifactInfo of a suitable environment artifact
-    """
-    lookups: list[LookupSingle] = []
-
-    if (
-        isinstance(lookup, str)
-        and len(segments := parse_lookup_string_segments(lookup)) == 2
-        and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
-        == "match"
-    ):
-        # Supplement the environment lookup with the task architecture,
-        # if required.
-        lookup_type, filters = parsed
-        assert lookup_type == "match"
-
-        # TODO: If filters already have values for architecture/format, then
-        # check their consistency.
-
-        if architecture is not None:
-            filters.setdefault("architecture", architecture)
-
-        if image_category is None and backend is not None:
-            image_category = executor_class(backend).image_category
-        match image_category:
-            case ExecutorImageCategory.TARBALL:
-                filters.setdefault("format", "tarball")
-            case ExecutorImageCategory.IMAGE:
-                filters.setdefault("format", "image")
-            case _ as unreachable:
-                raise AssertionError(
-                    f"Unexpected image category: {unreachable}"
-                )
-
-        if backend is not None:
-            filters.setdefault("backend", backend)
-
-        if try_variant is not None and "variant" not in filters:
-            for variant in (try_variant, ""):
-                lookups.append(
-                    build_lookup_string_segments(
-                        segments[0],
-                        build_key_value_lookup_segment(
-                            lookup_type, {**filters, "variant": variant}
-                        ),
-                    )
-                )
-        else:
-            lookups.append(
-                build_lookup_string_segments(
-                    segments[0],
-                    build_key_value_lookup_segment(lookup_type, filters),
-                )
-            )
-    else:
-        lookups.append(lookup)
-
-    for try_lookup in lookups[:-1]:
-        try:
-            return task_database.lookup_single_artifact(
-                try_lookup, default_category=default_category
-            )
-        except KeyError:
-            pass
-
-    return task_database.lookup_single_artifact(
-        lookups[-1], default_category=default_category
-    )
-
-
 class BaseTaskWithExecutor[
     TDE: BaseTaskDataWithExecutor,
     DTDE: BaseDynamicTaskDataWithExecutor,
@@ -1062,46 +943,6 @@ class BaseTaskWithExecutor[
     """
 
     DEFAULT_BACKEND = BackendType.UNSHARE
-
-    def get_environment(
-        self,
-        task_database: TaskDatabaseInterface,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-        image_category: ExecutorImageCategory | None = None,
-        set_backend: bool = True,
-        try_variant: bool = True,
-    ) -> ArtifactInfo:
-        """
-        Get an environment for an executor-capable task.
-
-        This automatically fills in some additional constraints from the task
-        data if needed.
-
-        :param task_database: the :py:class:`TaskDatabaseInterface` used to
-          perform the lookup
-        :param lookup: the base lookup provided by the task data
-        :param default_category: the default category to use for the first
-          segment of the lookup
-        :param image_category: try to use an environment with this image
-          category; defaults to the image category needed by the executor
-          for `self.backend`
-        :param set_backend: if True (default), try to use an environment
-          matching `self.backend`
-        :param try_variant: if True (default), try to use an environment
-          whose variant is `self.name`, but fall back to looking up an
-          environment without a variant if the first lookup fails
-        :return: the ArtifactInfo of a suitable environment artifact
-        """
-        return get_environment(
-            task_database=task_database,
-            lookup=lookup,
-            architecture=self.build_architecture(),
-            backend=self.backend if set_backend else None,
-            default_category=default_category,
-            image_category=image_category,
-            try_variant=self.name if try_variant else None,
-        )
 
     def _prepare_executor(self) -> None:
         """
@@ -1574,6 +1415,9 @@ class ExtraRepositoryMixin[
 
     data: TDER
 
+    #: Extra repositories configured in task data
+    extra_repositories = ExtraRepositoriesInput()
+
     # Deb822 style sources:
     extra_repository_sources: list[Path]
     # One-line sources:
@@ -1586,62 +1430,6 @@ class ExtraRepositoryMixin[
         self.extra_repository_sources = []
         self.extra_repository_lists = []
         self.extra_repository_keys = []
-
-    @cache
-    def _get_archive_fqdn(self, task_database: TaskDatabaseInterface) -> str:
-        """Return the primary Debusine archive FQDN."""
-        return task_database.get_server_setting(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-
-    def _resolve_extra_repository(
-        self,
-        task_database: TaskDatabaseInterface,
-        extra_repository: ExtraRepository,
-    ) -> ExtraExternalRepository:
-        """Resolve a single extra repository into the external form."""
-        match extra_repository:
-            case ExtraDebusineRepository():
-                suite = task_database.lookup_single_collection(
-                    extra_repository.suite
-                )
-                components = extra_repository.components
-                if components is None:
-                    if "components" not in suite.data:
-                        raise TaskConfigError(
-                            f"'components' not set for {extra_repository.suite}"
-                        )
-                    components = suite.data["components"]
-                return ExtraExternalRepository(
-                    # Ideally we'd use HTTPS, but that might require
-                    # certificate setup within environments, and we know that
-                    # our own repositories are signed, so HTTP should be good
-                    # enough to use from workers for now.
-                    url=(
-                        f"http://{self._get_archive_fqdn(task_database)}"
-                        f"/{suite.scope_name}/{suite.workspace_name}"
-                    ),
-                    suite=suite.name,
-                    components=components,
-                    signing_key=task_database.export_suite_signing_keys(
-                        suite.id
-                    ),
-                )
-            case ExtraExternalRepository():
-                return extra_repository
-            case _ as unreachable:
-                assert_never(unreachable)
-
-    def resolve_extra_repositories(
-        self, task_database: TaskDatabaseInterface
-    ) -> list[ExtraExternalRepository] | None:
-        """Resolve Debusine repositories so that the worker can handle them."""
-        if self.data.extra_repositories is None:
-            return None
-        return [
-            self._resolve_extra_repository(task_database, extra_repository)
-            for extra_repository in self.data.extra_repositories
-        ]
 
     def supports_inline_signed_by(self, codename: str) -> bool:
         """Determine if codename supports inline signatures."""

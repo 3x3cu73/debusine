@@ -157,7 +157,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BlhcDynamicData(
                 environment_id=1,
                 input_artifact_id=421,
@@ -182,7 +182,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             r"'debian:source-package'. "
             r"Valid categories: \['debian:package-build-log'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

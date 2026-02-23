@@ -31,7 +31,6 @@ from debusine.server.workflows.models import (
     SbuildWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import get_environment
 from debusine.tasks.models import (
     ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
@@ -173,20 +172,23 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
         # set in BaseServerTask.__init__() along with work_request
         try:
-            env_id = get_environment(
-                TaskDatabase(self.work_request),
-                lookup,
-                architecture=build_architecture,
-                # TODO: This duplicates logic from
-                # BaseTaskWithExecutor.backend.
-                backend=(
-                    BackendType.UNSHARE
-                    if self.data.backend == BackendType.AUTO
-                    else self.data.backend
-                ),
-                default_category=CollectionCategory.ENVIRONMENTS,
-                try_variant="sbuild",
-            ).id
+            env_id = (
+                TaskDatabase(self.work_request)
+                .get_environment(
+                    lookup,
+                    architecture=build_architecture,
+                    # TODO: This duplicates logic from
+                    # BaseTaskWithExecutor.backend.
+                    backend=(
+                        BackendType.UNSHARE
+                        if self.data.backend == BackendType.AUTO
+                        else self.data.backend
+                    ),
+                    default_category=CollectionCategory.ENVIRONMENTS,
+                    try_variant="sbuild",
+                )
+                .id
+            )
         except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"

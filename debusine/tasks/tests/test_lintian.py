@@ -761,7 +761,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             LintianDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
@@ -788,9 +788,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ),
         )
 
-        self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db).subject, "hello"
-        )
+        self.assertEqual(self.compute_dynamic_data(self.task).subject, "hello")
 
     def test_compute_dynamic_data_subject_runtime_context(self) -> None:
         """compute_dynamic_data runtime_context source only."""
@@ -817,7 +815,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ),
         )
 
-        dynamic_data = self.task.compute_dynamic_data(self.task_db)
+        dynamic_data = self.compute_dynamic_data(self.task)
 
         self.assertEqual(dynamic_data.subject, "hello")
         self.assertEqual(dynamic_data.runtime_context, "source:sid")
@@ -867,7 +865,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ],
         }
 
-        dynamic_data = self.task.compute_dynamic_data(self.task_db)
+        dynamic_data = self.compute_dynamic_data(self.task)
         self.assertEqual(dynamic_data.subject, "hello")
         self.assertEqual(dynamic_data.parameter_summary, "hello_1.0")
         self.assertEqual(
@@ -896,7 +894,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ),
         }
 
-        dynamic_data = self.task.compute_dynamic_data(self.task_db)
+        dynamic_data = self.compute_dynamic_data(self.task)
         self.assertEqual(dynamic_data.subject, "hello")
         self.assertIsNone(dynamic_data.runtime_context)
 
@@ -927,9 +925,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ],
         }
 
-        self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db).subject, "hello"
-        )
+        self.assertEqual(self.compute_dynamic_data(self.task).subject, "hello")
 
     def test_compute_dynamic_raise_config_task_error_wrong_environment(
         self,
@@ -957,7 +953,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             "'debian:source-package'. Valid categories: "
             r"\['debian:system-image', 'debian:system-tarball'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_raise_config_task_error_wrong_source_artifact(
         self,
@@ -979,7 +975,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             "'debian:binary-package'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_task_config_error(
         self,
@@ -1010,7 +1006,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             r"'debian:source-package'. Valid categories: "
             r"\['debian:binary-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

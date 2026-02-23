@@ -142,7 +142,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             MergeUploadsDynamicData(
                 input_uploads_ids=[421, 666],
                 subject="hello",
@@ -169,7 +169,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             MergeUploadsDynamicData(
                 input_uploads_ids=[421, 666],
                 subject=None,
@@ -192,7 +192,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             r"^input.uploads\[0\]: unexpected artifact category: "
             r"'debian:system-tarball'. Valid categories: \['debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

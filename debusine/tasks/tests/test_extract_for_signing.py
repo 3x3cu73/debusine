@@ -214,7 +214,7 @@ class ExtractForSigningTests(
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             ExtractForSigningDynamicData(
                 environment_id=1,
                 input_template_artifact_id=2,
@@ -285,7 +285,7 @@ class ExtractForSigningTests(
         }
 
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             ExtractForSigningDynamicData(
                 environment_id=1,
                 input_template_artifact_id=2,
@@ -310,7 +310,7 @@ class ExtractForSigningTests(
             r"'debian:source-package'. "
             r"Valid categories: \['debian:binary-package'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_task_config_error_binary(
         self,
@@ -351,7 +351,7 @@ class ExtractForSigningTests(
             r"'debian:binary-packages'. "
             r"Valid categories: \['debian:binary-package', 'debian:upload'\]$",
         ):
-            self.task.compute_dynamic_data(self.task_db)
+            self.compute_dynamic_data(self.task)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

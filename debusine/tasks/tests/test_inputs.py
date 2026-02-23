@@ -14,8 +14,16 @@ from types import SimpleNamespace
 from typing import Any, cast, override
 from unittest import mock
 
-from debusine.tasks import BaseTask, TaskConfigError
-from debusine.tasks.inputs import DataFieldInput, MultiInputList, TaskInput
+from debusine.artifacts.models import CollectionCategory
+from debusine.tasks import BaseTask, BaseTaskWithExecutor, TaskConfigError
+from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs import (
+    DataFieldInput,
+    EnvironmentInput,
+    MultiInputList,
+    OptionalEnvironmentInput,
+    TaskInput,
+)
 from debusine.tasks.models import LookupMultiple
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
@@ -255,3 +263,174 @@ class MultiInputListTests(InputTests):
             )
 
         check_category.assert_not_called()
+
+
+class EnvironmentInputTests(InputTests):
+    """Tests for :py:class:`EnvironmentInput`."""
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_database = FakeTaskDatabase()
+        self.task = mock.MagicMock(spec=BaseTaskWithExecutor)
+        self.task.name = "TASKNAME"
+        self.task.build_architecture = mock.Mock(return_value="BUILDARCH")
+        self.task.backend = "BACKEND"
+        self.task.data = SimpleNamespace()
+
+    def assertResolves(self, field: EnvironmentInput) -> None:
+        with mock.patch.object(field, "_resolve_field", return_value="LOOKUP"):
+            self.assertEqual(
+                field.resolve(
+                    cast(BaseTask[Any, Any], self.task), self.task_database
+                ),
+                "foo",
+            )
+
+    def test_defaults(self) -> None:
+        field = EnvironmentInput()
+        with (
+            mock.patch.object(
+                self.task_database, "get_environment", return_value="foo"
+            ) as get_environment,
+            mock.patch.object(field, "check_category") as check_category,
+        ):
+            self.assertResolves(field)
+
+        check_category.assert_called()
+        get_environment.assert_called_once_with(
+            "LOOKUP",
+            architecture="BUILDARCH",
+            backend="BACKEND",
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant="TASKNAME",
+        )
+
+    def test_set_backend_false(self) -> None:
+        field = EnvironmentInput(set_backend=False)
+        with (
+            mock.patch.object(
+                self.task_database, "get_environment", return_value="foo"
+            ) as get_environment,
+            mock.patch.object(field, "check_category") as check_category,
+        ):
+            self.assertResolves(field)
+
+        check_category.assert_called()
+        get_environment.assert_called_once_with(
+            "LOOKUP",
+            architecture="BUILDARCH",
+            backend=None,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant="TASKNAME",
+        )
+
+    def test_try_variant_failse(self) -> None:
+        field = EnvironmentInput(try_variant=False)
+        with (
+            mock.patch.object(
+                self.task_database, "get_environment", return_value="foo"
+            ) as get_environment,
+            mock.patch.object(field, "check_category") as check_category,
+        ):
+            self.assertResolves(field)
+
+        check_category.assert_called()
+        get_environment.assert_called_once_with(
+            "LOOKUP",
+            architecture="BUILDARCH",
+            backend="BACKEND",
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant=None,
+        )
+
+    def test_image_category(self) -> None:
+        field = EnvironmentInput(image_category=ExecutorImageCategory.TARBALL)
+        with (
+            mock.patch.object(
+                self.task_database, "get_environment", return_value="foo"
+            ) as get_environment,
+            mock.patch.object(field, "check_category") as check_category,
+        ):
+            self.assertResolves(field)
+
+        check_category.assert_called()
+        get_environment.assert_called_once_with(
+            "LOOKUP",
+            architecture="BUILDARCH",
+            backend="BACKEND",
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=ExecutorImageCategory.TARBALL,
+            try_variant="TASKNAME",
+        )
+
+    def test_field_is_required(self) -> None:
+        field = EnvironmentInput(field="test")
+        self.task.data.test = None
+        with self.assertRaises(AssertionError):
+            (
+                field.resolve(
+                    cast(BaseTask[Any, Any], self.task), self.task_database
+                ),
+            )
+
+
+class OptionalEnvironmentInputTests(InputTests):
+    """Tests for :py:class:`OptionalEnvironmentInput`."""
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_database = FakeTaskDatabase()
+        self.task = mock.MagicMock(spec=BaseTaskWithExecutor)
+        self.task.name = "TASKNAME"
+        self.task.build_architecture = mock.Mock(return_value="BUILDARCH")
+        self.task.backend = "BACKEND"
+        self.task.data = {}
+
+    def test_defaults(self) -> None:
+        field = OptionalEnvironmentInput()
+        with (
+            mock.patch.object(field, "_resolve_field", return_value="LOOKUP"),
+            mock.patch.object(
+                self.task_database, "get_environment", return_value="foo"
+            ) as get_environment,
+            mock.patch.object(field, "check_category") as check_category,
+        ):
+            self.assertEqual(
+                field.resolve(
+                    cast(BaseTask[Any, Any], self.task), self.task_database
+                ),
+                "foo",
+            )
+
+        check_category.assert_called()
+        get_environment.assert_called_once_with(
+            "LOOKUP",
+            architecture="BUILDARCH",
+            backend="BACKEND",
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant="TASKNAME",
+        )
+
+    def test_missing(self) -> None:
+        field = OptionalEnvironmentInput()
+        with (
+            mock.patch.object(field, "_resolve_field", return_value=None),
+            mock.patch.object(
+                self.task_database, "get_environment", return_value="foo"
+            ) as get_environment,
+            mock.patch.object(field, "check_category") as check_category,
+        ):
+            self.assertIsNone(
+                field.resolve(
+                    cast(BaseTask[Any, Any], self.task), self.task_database
+                )
+            )
+
+        check_category.assert_not_called()
+        get_environment.assert_not_called()

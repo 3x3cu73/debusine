@@ -37,7 +37,6 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
-    EmptyArtifactData,
     TaskTypes,
     WorkRequestResults,
 )
@@ -73,7 +72,7 @@ from debusine.tasks.models import (
     ExtraRepository,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.server import CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -84,7 +83,6 @@ from debusine.tasks.tests.helper_mixin import (
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
-    create_system_tarball_data,
     preserve_task_registry,
 )
 
@@ -167,6 +165,12 @@ class SampleExtraRepositoryMixin(
     ],
 ):
     """Test ExtraRepositoryMixin."""
+
+    @override
+    def build_dynamic_data(self) -> BaseDynamicTaskDataWithExtraRepositories:
+        return BaseDynamicTaskDataWithExtraRepositories(
+            extra_repositories=self.extra_repositories
+        )
 
     @override
     def run(self, execute_directory: Path) -> WorkRequestResults:
@@ -747,10 +751,8 @@ class BaseTaskTests(TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         task_db = FakeTaskDatabase()
-
-        self.assertEqual(
-            self.task.compute_dynamic_data(task_db), BaseDynamicTaskData()
-        )
+        task_db.resolve_inputs(self.task)
+        self.assertEqual(self.task.build_dynamic_data(), BaseDynamicTaskData())
 
 
 class SampleBaseExternalTask1(
@@ -2092,187 +2094,6 @@ class BaseTaskWithExecutorTests(TestCase):
 
         self.assertEqual(self.task.backend, backend)
 
-    def test_get_environment_int(self) -> None:
-        """`get_environment` passes through integer lookups."""
-        artifact_info = ArtifactInfo(
-            id=1,
-            category=ArtifactCategory.TEST,
-            data=EmptyArtifactData(),
-        )
-        task_db = FakeTaskDatabase(single_lookups={(1, None): artifact_info})
-
-        self.assertEqual(self.task.get_environment(task_db, 1), artifact_info)
-
-    def test_get_environment_with_architecture_and_backend(self) -> None:
-        """`get_environment` fills in architecture/backend."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-                "build_architecture": "amd64",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-        artifact_info = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    None,
-                ): artifact_info
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_with_architecture_from_worker(self) -> None:
-        """`get_environment` falls back to the worker's native architecture."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            }
-        )
-        assert task.data.environment
-        task.worker_native_architecture = "amd64"
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
-        artifact_info = ArtifactInfo(
-            id=3,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=image:backend=unshare:variant=",
-                    None,
-                ): artifact_info
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_with_architecture_missing(self) -> None:
-        """`get_environment` skips architecture if it's missing."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
-        artifact_info = ArtifactInfo(
-            id=3,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:format=image:"
-                    "backend=unshare:variant=",
-                    None,
-                ): artifact_info
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_tries_variant(self) -> None:
-        """`get_environment` tries the task name as a variant first."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-                "build_architecture": "amd64",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-        artifact_info = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:"
-                    "variant=samplebasetaskwithexecutorandarchitecture",
-                    None,
-                ): artifact_info,
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    None,
-                ): None,
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-        task_db.single_lookups = {
-            (
-                "debian/match:codename=bookworm:architecture=amd64:"
-                "format=tarball:backend=unshare:variant=",
-                None,
-            ): artifact_info
-        }
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_without_try_variant(self) -> None:
-        """`get_environment` can be told not to try variants."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-                "build_architecture": "amd64",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-        artifact_info = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
-                    None,
-                ): artifact_info,
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(
-                task_db, task.data.environment, try_variant=False
-            ),
-            artifact_info,
-        )
-
     def test_prepare_executor(self) -> None:
         """BaseTask._prepare_executor() create an executor, download image."""
         executor_mocked = self.setup_task_with_mocked_executor(
@@ -2460,9 +2281,9 @@ class DefaultDynamicDataTests(TestCase):
     def test_dynamic_data(self) -> None:
         """Test build_dynamic_data."""
         task = SampleDefaultDynamicData({})
-        self.assertEqual(
-            task.compute_dynamic_data(FakeTaskDatabase()), BaseDynamicTaskData()
-        )
+        task_db = FakeTaskDatabase()
+        task_db.resolve_inputs(task)
+        self.assertEqual(task.build_dynamic_data(), BaseDynamicTaskData())
 
 
 class ExtraRepositoryMixinTests(TestCase):
@@ -2492,11 +2313,8 @@ class ExtraRepositoryMixinTests(TestCase):
         self.task.data.extra_repositories = parsed_extra_repositories
 
     def set_dynamic_data(self) -> None:
-        self.task.dynamic_data = BaseDynamicTaskDataWithExtraRepositories(
-            extra_repositories=self.task.resolve_extra_repositories(
-                self.task_db
-            )
-        )
+        self.task_db.resolve_inputs(self.task)
+        self.task.dynamic_data = self.task.build_dynamic_data()
 
     def test_supports_inline_signed_by(self) -> None:
         """Test supports_inline_signed_by with 4 sample distributions."""
@@ -2724,6 +2542,9 @@ class ExtraRepositoryMixinTests(TestCase):
     def test_write_extra_debusine_repository_missing_components(self) -> None:
         self.configure_extra_repositories(
             {"suite": "bookworm-local@debian:suite"}
+        )
+        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
+            "deb.example.com"
         )
         self.task_db.single_collection_lookups = {
             ("bookworm-local@debian:suite", None): CollectionInfo(
