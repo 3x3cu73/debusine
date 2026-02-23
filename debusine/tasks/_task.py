@@ -1407,7 +1407,7 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
                 self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
                 if capture_stdout_filename:
-                    self._write_utf8(cmd_log, capture_stdout.read_text())
+                    cmd_log.write(capture_stdout.read_bytes() + b"\n")
                     self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
 
                 out_file.close()
