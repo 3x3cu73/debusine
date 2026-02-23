@@ -11,7 +11,7 @@
 
 import re
 from types import SimpleNamespace
-from typing import Any, cast, override
+from typing import Any, override
 from unittest import mock
 
 from debusine.artifacts.models import (
@@ -20,7 +20,6 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebianUpload,
 )
-from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
@@ -36,15 +35,16 @@ from debusine.tasks.inputs import (
     MultiInputList,
     OptionalEnvironmentInput,
     OptionalSingleInput,
+    SingleInput,
     SingleInputList,
     SuiteArchiveInput,
+    TaskFieldContainer,
     TaskInput,
     UploadArtifactsInput,
 )
 from debusine.tasks.models import (
     ExtraDebusineRepository,
     ExtraExternalRepository,
-    ExtraRepository,
     LookupMultiple,
 )
 from debusine.tasks.server import (
@@ -55,6 +55,71 @@ from debusine.tasks.server import (
 )
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
+from debusine.utils import extract_generic_type_arguments
+
+
+class InputTests[TI: TaskInput[Any]](TestCase):
+    """Test case that can work as a container for task input fields."""
+
+    #: Field class to be tested, filled by __init_subclass__
+    field_class: type[TI]
+    #: Mock task type to use for self.task
+    mock_task_class = BaseTask[Any, Any]
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Fill lookup_type from typing information."""
+        super().__init_subclass__(**kwargs)
+        [cls.field_class] = extract_generic_type_arguments(cls, InputTests)
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        # self.field is typed here, but set later by test methods
+        self.field: TI
+        # Task database for resolving fields
+        self.task_database = FakeTaskDatabase()
+        self.lookup_single_artifact = self.enterContext(
+            mock.patch.object(self.task_database, "lookup_single_artifact")
+        )
+        self.lookup_multiple_artifacts = self.enterContext(
+            mock.patch.object(self.task_database, "lookup_multiple_artifacts")
+        )
+        self.lookup_single_collection = self.enterContext(
+            mock.patch.object(self.task_database, "lookup_single_collection")
+        )
+        self.lookup_singleton_collection = self.enterContext(
+            mock.patch.object(self.task_database, "lookup_singleton_collection")
+        )
+        self.lookup_environment = self.enterContext(
+            mock.patch.object(self.task_database, "lookup_environment")
+        )
+        self.get_server_setting = self.enterContext(
+            mock.patch.object(self.task_database, "get_server_setting")
+        )
+        self.export_suite_signing_keys = self.enterContext(
+            mock.patch.object(self.task_database, "export_suite_signing_keys")
+        )
+        self.find_related_artifacts = self.enterContext(
+            mock.patch.object(self.task_database, "find_related_artifacts")
+        )
+        # Mock task to use for tests
+        self.task = mock.MagicMock(spec=self.mock_task_class)
+        self.task.name = "TASKNAME"
+        self.task.data = SimpleNamespace()
+        # Mock check_category
+        self.check_category = self.enterContext(
+            mock.patch("debusine.tasks.inputs.ArtifactInput.check_category")
+        )
+
+    def set_task_data_field_value(self, value: Any) -> None:
+        """Mock self.field.get_field to return the given value."""
+        self.get_field = self.enterContext(
+            mock.patch.object(self.field, "get_field", return_value=value)
+        )
+
+    def resolve(self) -> Any:
+        """Call self.field.resolve and return its result."""
+        return self.field.resolve(self.task, self.task_database)
 
 
 class ConcreteTaskInput(TaskInput[str]):
@@ -71,43 +136,23 @@ class ConcreteTaskInput(TaskInput[str]):
         raise NotImplementedError()
 
 
-class InputTests(TestCase):
-    """Test case that can work as a container for task input fields."""
-
-    inputs: dict[str, TaskInput[Any]] = {}
-
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        # Restore the fields to unresolved state
-        for name in self.inputs:
-            self.__dict__.pop(name, None)
-        # Task database for resolving fields
-        self.task_database = FakeTaskDatabase()
-
-    def mock_task(
-        self, task_class: type[BaseTask[Any, Any]] = BaseTask[Any, Any]
-    ) -> BaseTask[Any, Any]:
-        """Instantiate a mock task."""
-        task = mock.MagicMock(spec=task_class)
-        task.data = SimpleNamespace()
-        return task
-
-
-class TaskInputTest(InputTests):
+class TaskInputTest(InputTests[ConcreteTaskInput]):
     """Tests for :py:class:`TaskInput`."""
 
-    field = ConcreteTaskInput("test")
+    def test_registered_in_inputs(self) -> None:
+        class A(TaskFieldContainer):
+            field = ConcreteTaskInput("test")
+
+        self.assertIn("field", A.inputs)
 
     def test_input_name(self) -> None:
-        self.assertEqual(self.inputs["field"].name, "field")
+        class A(TaskFieldContainer):
+            field = ConcreteTaskInput("test")
 
-    def test_registered_in_inputs(self) -> None:
-        self.assertIn("field", self.inputs)
+        self.assertEqual(A.inputs["field"].name, "field")
 
     def test_inputs_subclassing(self) -> None:
-        class A:
-            inputs: dict[str, TaskInput[Any]] = {}
+        class A(TaskFieldContainer):
             field1 = ConcreteTaskInput("one")
 
         class B(A):
@@ -119,10 +164,14 @@ class TaskInputTest(InputTests):
         self.assertIn("field2", B.inputs)
 
     def test_not_resolved(self) -> None:
+        class A(TaskFieldContainer):
+            field = ConcreteTaskInput("test")
+
+        a = A()
         with self.assertRaisesRegex(
             TaskConfigError, r"Cannot access unresolved input 'field'"
         ):
-            self.field  # type: ignore[arg-type]
+            a.field
 
 
 class ConcreteDataFieldInput(DataFieldInput[int, None]):
@@ -135,17 +184,22 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
         raise NotImplementedError()
 
 
-class DataFieldInputTest(InputTests):
+class DataFieldInputTest(InputTests[ConcreteDataFieldInput]):
     """Tests for :py:class:`DataFieldInput`."""
 
-    inputs: dict[str, TaskInput[Any]] = {}
-    field_default = ConcreteDataFieldInput()
-    field_test = ConcreteDataFieldInput(field="test")
-    field_test_nested = ConcreteDataFieldInput(field="test.nested")
+    def setUp(self) -> None:
+        super().setUp()
+
+        class Fields(TaskFieldContainer):
+            field_default = self.field_class()
+            field_test = self.field_class(field="test")
+            field_test_nested = self.field_class(field="test.nested")
+
+        self.fields = Fields()
 
     def test_field_default(self) -> None:
         self.assertEqual(
-            self.inputs["field_default"].field,  # type: ignore[attr-defined]
+            self.fields.inputs["field_default"].field,  # type: ignore[attr-defined]
             "field_default",
         )
 
@@ -208,18 +262,22 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
         raise NotImplementedError()
 
 
-class DataListFieldInputTest(InputTests):
+class DataListFieldInputTest(InputTests[ConcreteDataListFieldInput]):
     """Tests for :py:class:`DataListFieldInput`."""
 
-    inputs: dict[str, TaskInput[Any]] = {}
-    field_class = ConcreteDataListFieldInput
-    field_default = field_class()
-    field_test = field_class(field="test")
-    field_test_nested = field_class(field="test.nested")
+    def setUp(self) -> None:
+        super().setUp()
+
+        class Fields(TaskFieldContainer):
+            field_default = self.field_class()
+            field_test = self.field_class(field="test")
+            field_test_nested = self.field_class(field="test.nested")
+
+        self.fields = Fields()
 
     def test_field_default(self) -> None:
         self.assertEqual(
-            self.inputs["field_default"].field,  # type: ignore[attr-defined]
+            self.fields.inputs["field_default"].field,  # type: ignore[attr-defined]
             "field_default",
         )
 
@@ -291,119 +349,97 @@ class DataListFieldInputTest(InputTests):
                     f.get_field(data)
 
 
-class SingleInputListTests(InputTests):
-    """Tests for :py:class:`SingleInputList`."""
+class SingleInputTests(InputTests[SingleInput]):
+    """Tests for :py:class:`SingleInput`."""
 
-    def test_empty_categories(self) -> None:
-        field = SingleInputList()
-        task = self.mock_task()
-        with (
-            mock.patch.object(field, "get_field", return_value=[1, "two"]),
-            mock.patch.object(
-                self.task_database,
-                "lookup_single_artifact",
-                side_effect=["foo", "bar"],
-            ) as lookup_single_artifacts,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertEqual(
-                field.resolve(task, self.task_database),
-                ["foo", "bar"],
-            )
+    def setUp(self) -> None:
+        super().setUp()
+        self.field = self.field_class()
 
-        lookup_single_artifacts.assert_has_calls(
-            [mock.call(1), mock.call("two")]
+    def test_none(self) -> None:
+        self.set_task_data_field_value(None)
+        with self.assertRaises(AssertionError):
+            self.field.resolve(self.task, self.task_database)
+        self.lookup_single_artifact.assert_not_called()
+        self.check_category.assert_not_called()
+
+    def test_has_value(self) -> None:
+        self.set_task_data_field_value(1)
+        self.lookup_single_artifact.return_value = "RESULT"
+        self.assertEqual(
+            self.field.resolve(self.task, self.task_database), "RESULT"
         )
-        check_category.assert_has_calls([mock.call("foo"), mock.call("bar")])
+        self.check_category.assert_called_with("RESULT")
 
 
-class OptionalSingleInputTests(InputTests):
+class OptionalSingleInputTests(InputTests[OptionalSingleInput]):
     """Tests for :py:class:`OptioanlSingleInput`."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.field = OptionalSingleInput()
-        self.task = self.mock_task()
-        self.enterContext(
-            mock.patch.object(self.field, "get_field", return_value="LOOKUP")
-        )
-        self.check_category = self.enterContext(
-            mock.patch.object(self.field, "check_category")
-        )
-
-    def resolve(self, result: str | None) -> str | None:
-        with mock.patch.object(
-            self.task_database,
-            "lookup_single_artifact",
-            return_value=result,
-        ) as lookup_single_artifact:
-            resolved = cast(
-                str | None, self.field.resolve(self.task, self.task_database)
-            )
-        lookup_single_artifact.assert_called_with("LOOKUP")
-        return resolved
+        self.field = self.field_class()
 
     def test_none(self) -> None:
-        self.assertEqual(self.resolve(None), None)
+        self.set_task_data_field_value(None)
+        self.assertEqual(self.resolve(), None)
+        self.lookup_single_artifact.assert_not_called()
         self.check_category.assert_not_called()
 
     def test_has_value(self) -> None:
-        self.assertEqual(self.resolve("foo"), "foo")
-        self.check_category.assert_called_with("foo")
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_single_artifact.return_value = "RESULT"
+        self.assertEqual(self.resolve(), "RESULT")
+        self.lookup_single_artifact.assert_called_with("LOOKUP")
+        self.check_category.assert_called_with("RESULT")
 
 
-class MultiInputListTests(InputTests):
-    """Tests for :py:class:`MultiInputList`."""
+class SingleInputListTests(InputTests[SingleInputList]):
+    """Tests for :py:class:`SingleInputList`."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.task = self.mock_task()
-        self.check_category = self.enterContext(
-            mock.patch("debusine.tasks.inputs.ArtifactInput.check_category")
+        self.field = self.field_class()
+
+    def test_empty_list(self) -> None:
+        self.set_task_data_field_value([])
+        self.assertEqual(self.resolve(), [])
+        self.lookup_single_artifact.assert_not_called()
+        self.check_category.assert_not_called()
+
+    def test_multiple_results(self) -> None:
+        self.set_task_data_field_value([1, "two"])
+        self.lookup_single_artifact.side_effect = ["foo", "bar"]
+        self.assertEqual(self.resolve(), ["foo", "bar"])
+        self.lookup_single_artifact.assert_has_calls(
+            [mock.call(1), mock.call("two")]
+        )
+        self.check_category.assert_has_calls(
+            [mock.call("foo"), mock.call("bar")]
         )
 
-    def test_empty_categories(self) -> None:
-        self.field = MultiInputList()
-        with (
-            mock.patch.object(
-                self.field,
-                "get_field",
-                return_value=[LookupMultiple((1,))],
-            ),
-            mock.patch.object(
-                self.task_database,
-                "lookup_multiple_artifacts",
-                return_value="foo",
-            ),
-        ):
-            self.assertEqual(
-                self.field.resolve(self.task, self.task_database),
-                ["foo"],
-            )
 
+class MultiInputListTests(InputTests[MultiInputList]):
+    """Tests for :py:class:`MultiInputList`."""
+
+    def test_empty_categories(self) -> None:
+        self.field = self.field_class()
+        self.set_task_data_field_value([LookupMultiple((1,))])
+        self.lookup_multiple_artifacts.return_value = "foo"
+        self.assertEqual(self.resolve(), ["foo"])
         self.check_category.assert_not_called()
 
     def test_with_categories(self) -> None:
         self.field = MultiInputList(
             field="test", categories=[ArtifactCategory.BINARY_PACKAGE]
         )
-        with (
-            mock.patch.object(
-                self.field,
-                "get_field",
-                return_value=[LookupMultiple((1,)), LookupMultiple((2,))],
-            ),
-            mock.patch.object(
-                self.task_database,
-                "lookup_multiple_artifacts",
-                side_effect=[["foo"], ["bar", "baz"]],
-            ),
-        ):
-            self.assertEqual(
-                self.field.resolve(self.task, self.task_database),
-                [["foo"], ["bar", "baz"]],
-            )
-
+        self.set_task_data_field_value(
+            [
+                LookupMultiple((1,)),
+                LookupMultiple((2,)),
+            ]
+        )
+        self.lookup_multiple_artifacts.side_effect = [["foo"], ["bar", "baz"]]
+        self.assertEqual(self.resolve(), [["foo"], ["bar", "baz"]])
         self.check_category.assert_has_calls(
             [
                 mock.call("foo", "test[0][0]"),
@@ -413,145 +449,113 @@ class MultiInputListTests(InputTests):
         )
 
 
-class UploadArtifactsInputTests(InputTests):
+class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
     """Tests for :py:class:`UploadArtifactsInput`."""
 
-    @override
+    binary = ArtifactInfo(
+        id=1,
+        category=ArtifactCategory.BINARY_PACKAGE,
+        data=DebianBinaryPackage(
+            srcpkg_name="unsigned",
+            srcpkg_version="1.0",
+            deb_fields={
+                "Package": "hello",
+                "Version": "1.0-1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        ),
+    )
+    binary1 = ArtifactInfo(
+        id=1,
+        category=ArtifactCategory.BINARY_PACKAGE,
+        data=DebianBinaryPackage(
+            srcpkg_name="unsigned",
+            srcpkg_version="1.0",
+            deb_fields={
+                "Package": "hello",
+                "Version": "1.0-1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        ),
+    )
+    binary2 = ArtifactInfo(
+        id=2,
+        category=ArtifactCategory.BINARY_PACKAGE,
+        data=DebianBinaryPackage(
+            srcpkg_name="unsigned-doc",
+            srcpkg_version="1.0",
+            deb_fields={
+                "Package": "unsigned",
+                "Version": "1.0-1",
+                "Architecture": "all",
+            },
+            deb_control_files=[],
+        ),
+    )
+    upload = ArtifactInfo(
+        id=3,
+        category=ArtifactCategory.UPLOAD,
+        data=DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "all",
+                "Files": [{"name": "unsigned-doc_1.0_all.deb"}],
+            },
+        ),
+    )
+
     def setUp(self) -> None:
         super().setUp()
-        self.task_database = FakeTaskDatabase()
-
-    def resolve(
-        self,
-        value: list[ArtifactInfo],
-        categories: list[ArtifactCategory] | None = None,
-    ) -> MultipleArtifactInfo:
-        field = UploadArtifactsInput(
-            field="test",
-            categories=categories or [ArtifactCategory.BINARY_PACKAGE],
-        )
-        task = mock.MagicMock()
-        task.data = SimpleNamespace()
-        lookup = mock.MagicMock(spec=LookupMultiple)
-        with (
-            mock.patch.object(field, "get_field", return_value=lookup),
-            mock.patch.object(
-                self.task_database,
-                "lookup_multiple_artifacts",
-                return_value=MultipleArtifactInfo(tuple(value)),
-            ),
-        ):
-            return field.resolve(task, self.task_database)
+        self.field = self.field_class()
+        self.field.field = "field"
 
     def test_empty(self) -> None:
-        self.assertEqual(self.resolve([]), MultipleArtifactInfo())
+        self.set_task_data_field_value([])
+        self.assertEqual(self.resolve(), MultipleArtifactInfo())
+        self.find_related_artifacts.assert_not_called()
 
     def test_no_uploads(self) -> None:
-        binary = ArtifactInfo(
-            id=1,
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data=DebianBinaryPackage(
-                srcpkg_name="unsigned",
-                srcpkg_version="1.0",
-                deb_fields={
-                    "Package": "hello",
-                    "Version": "1.0-1",
-                    "Architecture": "amd64",
-                },
-                deb_control_files=[],
-            ),
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_multiple_artifacts.return_value = MultipleArtifactInfo(
+            (self.binary,)
         )
-        self.assertEqual(
-            self.resolve([binary]), MultipleArtifactInfo((binary,))
-        )
+        self.assertEqual(self.resolve(), MultipleArtifactInfo((self.binary,)))
 
     def test_expand_uploads(self) -> None:
-        binary1 = ArtifactInfo(
-            id=1,
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data=DebianBinaryPackage(
-                srcpkg_name="unsigned",
-                srcpkg_version="1.0",
-                deb_fields={
-                    "Package": "hello",
-                    "Version": "1.0-1",
-                    "Architecture": "amd64",
-                },
-                deb_control_files=[],
-            ),
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_multiple_artifacts.return_value = MultipleArtifactInfo(
+            (self.binary1, self.upload)
         )
-        binary2 = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data=DebianBinaryPackage(
-                srcpkg_name="unsigned-doc",
-                srcpkg_version="1.0",
-                deb_fields={
-                    "Package": "unsigned",
-                    "Version": "1.0-1",
-                    "Architecture": "all",
-                },
-                deb_control_files=[],
-            ),
+        self.find_related_artifacts.return_value = MultipleArtifactInfo(
+            (self.binary2,)
         )
-        upload = ArtifactInfo(
-            id=3,
-            category=ArtifactCategory.UPLOAD,
-            data=DebianUpload(
-                type="dpkg",
-                changes_fields={
-                    "Architecture": "all",
-                    "Files": [{"name": "unsigned-doc_1.0_all.deb"}],
-                },
-            ),
-        )
-        self.task_database.relations = {
-            (
-                (upload.id,),
-                ArtifactCategory.BINARY_PACKAGE,
-                RelationType.EXTENDS,
-            ): [binary2]
-        }
+        result = self.resolve()
         self.assertEqual(
-            [x.id for x in self.resolve([binary1, upload])],
-            [x.id for x in (binary1, binary2)],
+            [x.id for x in result],
+            [x.id for x in (self.binary1, self.binary2)],
         )
 
 
-class EnvironmentInputTests(InputTests):
+class EnvironmentInputTests(InputTests[EnvironmentInput]):
     """Tests for :py:class:`EnvironmentInput`."""
+
+    mock_task_class = BaseTaskWithExecutor
 
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_database = FakeTaskDatabase()
-        self.task = mock.MagicMock(spec=BaseTaskWithExecutor)
-        self.task.name = "TASKNAME"
         self.task.build_architecture = mock.Mock(return_value="BUILDARCH")
         self.task.backend = "BACKEND"
-        self.task.data = SimpleNamespace()
-
-    def assertResolves(self, field: EnvironmentInput) -> None:
-        with mock.patch.object(field, "get_field", return_value="LOOKUP"):
-            self.assertEqual(
-                field.resolve(
-                    cast(BaseTask[Any, Any], self.task), self.task_database
-                ),
-                "foo",
-            )
 
     def test_defaults(self) -> None:
-        field = EnvironmentInput()
-        with (
-            mock.patch.object(
-                self.task_database, "lookup_environment", return_value="foo"
-            ) as lookup_environment,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertResolves(field)
-
-        check_category.assert_called()
-        lookup_environment.assert_called_once_with(
+        self.field = EnvironmentInput()
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_environment.return_value = "foo"
+        self.assertEqual(self.resolve(), "foo")
+        self.check_category.assert_called_once_with("foo")
+        self.lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -561,17 +565,12 @@ class EnvironmentInputTests(InputTests):
         )
 
     def test_set_backend_false(self) -> None:
-        field = EnvironmentInput(set_backend=False)
-        with (
-            mock.patch.object(
-                self.task_database, "lookup_environment", return_value="foo"
-            ) as lookup_environment,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertResolves(field)
-
-        check_category.assert_called()
-        lookup_environment.assert_called_once_with(
+        self.field = EnvironmentInput(set_backend=False)
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_environment.return_value = "foo"
+        self.assertEqual(self.resolve(), "foo")
+        self.check_category.assert_called_once_with("foo")
+        self.lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend=None,
@@ -581,17 +580,12 @@ class EnvironmentInputTests(InputTests):
         )
 
     def test_try_variant_failse(self) -> None:
-        field = EnvironmentInput(try_variant=False)
-        with (
-            mock.patch.object(
-                self.task_database, "lookup_environment", return_value="foo"
-            ) as lookup_environment,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertResolves(field)
-
-        check_category.assert_called()
-        lookup_environment.assert_called_once_with(
+        self.field = EnvironmentInput(try_variant=False)
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_environment.return_value = "foo"
+        self.assertEqual(self.resolve(), "foo")
+        self.check_category.assert_called_once_with("foo")
+        self.lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -601,17 +595,14 @@ class EnvironmentInputTests(InputTests):
         )
 
     def test_image_category(self) -> None:
-        field = EnvironmentInput(image_category=ExecutorImageCategory.TARBALL)
-        with (
-            mock.patch.object(
-                self.task_database, "lookup_environment", return_value="foo"
-            ) as lookup_environment,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertResolves(field)
-
-        check_category.assert_called()
-        lookup_environment.assert_called_once_with(
+        self.field = EnvironmentInput(
+            image_category=ExecutorImageCategory.TARBALL
+        )
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_environment.return_value = "foo"
+        self.assertEqual(self.resolve(), "foo")
+        self.check_category.assert_called_once_with("foo")
+        self.lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -621,47 +612,30 @@ class EnvironmentInputTests(InputTests):
         )
 
     def test_field_is_required(self) -> None:
-        field = EnvironmentInput(field="test")
-        self.task.data.test = None
+        self.field = EnvironmentInput(field="test")
+        self.set_task_data_field_value(None)
         with self.assertRaises(AssertionError):
-            (
-                field.resolve(
-                    cast(BaseTask[Any, Any], self.task), self.task_database
-                ),
-            )
+            self.resolve()
 
 
-class OptionalEnvironmentInputTests(InputTests):
+class OptionalEnvironmentInputTests(InputTests[OptionalEnvironmentInput]):
     """Tests for :py:class:`OptionalEnvironmentInput`."""
+
+    mock_task_class = BaseTaskWithExecutor
 
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_database = FakeTaskDatabase()
-        self.task = mock.MagicMock(spec=BaseTaskWithExecutor)
-        self.task.name = "TASKNAME"
         self.task.build_architecture = mock.Mock(return_value="BUILDARCH")
         self.task.backend = "BACKEND"
-        self.task.data = {}
 
     def test_defaults(self) -> None:
-        field = OptionalEnvironmentInput()
-        with (
-            mock.patch.object(field, "get_field", return_value="LOOKUP"),
-            mock.patch.object(
-                self.task_database, "lookup_environment", return_value="foo"
-            ) as lookup_environment,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertEqual(
-                field.resolve(
-                    cast(BaseTask[Any, Any], self.task), self.task_database
-                ),
-                "foo",
-            )
-
-        check_category.assert_called()
-        lookup_environment.assert_called_once_with(
+        self.field = OptionalEnvironmentInput()
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_environment.return_value = "foo"
+        self.assertEqual(self.resolve(), "foo")
+        self.check_category.assert_called_once_with("foo")
+        self.lookup_environment.assert_called_once_with(
             "LOOKUP",
             architecture="BUILDARCH",
             backend="BACKEND",
@@ -671,31 +645,19 @@ class OptionalEnvironmentInputTests(InputTests):
         )
 
     def test_missing(self) -> None:
-        field = OptionalEnvironmentInput()
-        with (
-            mock.patch.object(field, "get_field", return_value=None),
-            mock.patch.object(
-                self.task_database, "lookup_environment", return_value="foo"
-            ) as lookup_environment,
-            mock.patch.object(field, "check_category") as check_category,
-        ):
-            self.assertIsNone(
-                field.resolve(
-                    cast(BaseTask[Any, Any], self.task), self.task_database
-                )
-            )
-
-        check_category.assert_not_called()
-        lookup_environment.assert_not_called()
+        self.field = OptionalEnvironmentInput()
+        self.set_task_data_field_value(None)
+        self.assertIsNone(self.resolve())
+        self.check_category.assert_not_called()
+        self.lookup_environment.assert_not_called()
 
 
-class SuiteArchiveInputTests(InputTests):
+class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
     """Tests for :py:class:`SuiteArchiveInput`."""
 
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_database = FakeTaskDatabase()
         self.suite = CollectionInfo(
             id=1,
             scope_name="scope",
@@ -712,43 +674,17 @@ class SuiteArchiveInputTests(InputTests):
             name="_",
             data={},
         )
-
-    def resolve(
-        self, suite: CollectionInfo, archive: CollectionInfo | None = None
-    ) -> tuple[CollectionInfo, CollectionInfo | None]:
-        field = SuiteArchiveInput(field="test")
-        task = mock.MagicMock()
-        task.data = SimpleNamespace()
-        lookup = "LOOKUP"
-        with (
-            mock.patch.object(field, "get_field", return_value=lookup),
-            mock.patch.object(
-                self.task_database,
-                "lookup_single_collection",
-                return_value=suite,
-            ) as lookup_single_collection,
-            mock.patch.object(
-                self.task_database,
-                "lookup_singleton_collection",
-                return_value=archive,
-            ) as lookup_singleton_collection,
-        ):
-            res = field.resolve(task, self.task_database)
-
-        lookup_single_collection.assert_called_once_with(lookup)
-        lookup_singleton_collection.assert_called_once_with(
-            CollectionCategory.ARCHIVE
-        )
-
-        return res
+        self.field = self.field_class(field="test")
+        self.set_task_data_field_value("LOOKUP")
+        self.lookup_single_collection.return_value = self.suite
+        self.lookup_singleton_collection.return_value = None
 
     def test_suite_only(self) -> None:
-        self.assertEqual(self.resolve(self.suite, None), (self.suite, None))
+        self.assertEqual(self.resolve(), (self.suite, None))
 
     def test_suite_archive(self) -> None:
-        self.assertEqual(
-            self.resolve(self.suite, self.archive), (self.suite, self.archive)
-        )
+        self.lookup_singleton_collection.return_value = self.archive
+        self.assertEqual(self.resolve(), (self.suite, self.archive))
 
     def test_wrong_suite_category(self) -> None:
         self.suite.category = CollectionCategory.TEST
@@ -758,11 +694,13 @@ class SuiteArchiveInputTests(InputTests):
             rf"'{CollectionCategory.TEST}'\. "
             rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
-            self.resolve(self.suite, self.archive), (self.suite, self.archive)
+            self.resolve()
 
 
-class ExtraRepositoriesInputTests(InputTests):
+class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
     """Tests for :py:class:`ExtraRepositoriesInput`."""
+
+    mock_task_class = ExtraRepositoryMixin
 
     def setUp(self) -> None:
         super().setUp()
@@ -782,40 +720,39 @@ class ExtraRepositoriesInputTests(InputTests):
                 "-----END PGP PUBLIC KEY BLOCK-----",
             )
         )
-        self.task_database.single_collection_lookups[
-            ("trixie-local@debian:suite", None)
-        ] = self.suite_trixie_local
-        self.task_database.suite_signing_keys[1] = self.signing_key
-        self.task_database.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
-            "deb.example.com"
-        )
-        self.task = self.mock_task(ExtraRepositoryMixin)  # type: ignore[type-abstract]
+        self.field = ExtraRepositoriesInput(field="test")
+        self.get_server_setting.return_value = "deb.example.com"
 
-    def resolve(
-        self, value: list[ExtraRepository] | None
-    ) -> list[ExtraExternalRepository] | None:
-        field = ExtraRepositoriesInput(field="test")
-        with mock.patch.object(field, "get_field", return_value=value):
-            return field.resolve(self.task, self.task_database)
+    def test_none(self) -> None:
+        self.set_task_data_field_value(None)
+        self.assertEqual(self.resolve(), None)
 
-    def test_empty(self) -> None:
-        self.assertEqual(self.resolve(None), None)
-        self.assertEqual(self.resolve([]), [])
+    def test_empty_list(self) -> None:
+        self.set_task_data_field_value([])
+        self.assertEqual(self.resolve(), [])
 
     def test_external(self) -> None:
         repo = ExtraExternalRepository(
             url="https://example.org", suite="sid", components=["main"]
         )
-        self.assertEqual(self.resolve([repo]), [repo])
+        self.set_task_data_field_value([repo])
+        self.assertEqual(self.resolve(), [repo])
+
+        self.lookup_single_collection.assert_not_called()
+        self.get_server_setting.assert_not_called()
+        self.export_suite_signing_keys.assert_not_called()
 
     def test_debusine(self) -> None:
-        resolved = self.resolve(
+        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.export_suite_signing_keys.return_value = self.signing_key
+        self.set_task_data_field_value(
             [
                 ExtraDebusineRepository(
                     suite="trixie-local@debian:suite", components=["main"]
                 )
             ]
         )
+        resolved = self.resolve()
         self.assertEqual(
             resolved,
             [
@@ -828,27 +765,48 @@ class ExtraRepositoriesInputTests(InputTests):
             ],
         )
 
+        self.lookup_single_collection.assert_called_with(
+            "trixie-local@debian:suite"
+        )
+        self.get_server_setting.assert_called_once_with(
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+        )
+        self.export_suite_signing_keys.assert_called_once_with(
+            self.suite_trixie_local.id
+        )
+
     def test_missing_components(self) -> None:
         self.suite_trixie_local.data = {}
-
+        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.export_suite_signing_keys.return_value = self.signing_key
+        self.set_task_data_field_value(
+            [
+                ExtraDebusineRepository(
+                    suite="trixie-local@debian:suite", components=None
+                )
+            ]
+        )
         with self.assertRaisesRegex(
             TaskConfigError,
             "'components' not set for trixie-local@debian:suite",
         ):
-            self.resolve(
-                [
-                    ExtraDebusineRepository(
-                        suite="trixie-local@debian:suite", components=None
-                    )
-                ]
-            )
+            self.resolve()
+
+        self.lookup_single_collection.assert_called_with(
+            "trixie-local@debian:suite"
+        )
+        self.get_server_setting.assert_called_once_with(
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+        )
+        self.export_suite_signing_keys.assert_not_called()
 
     def test_default_components(self) -> None:
         self.suite_trixie_local.data = {
             "components": ["main", "contrib", "non-free"]
         }
-
-        resolved = self.resolve(
+        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.export_suite_signing_keys.return_value = self.signing_key
+        self.set_task_data_field_value(
             [
                 ExtraDebusineRepository(
                     suite="trixie-local@debian:suite", components=None
@@ -856,6 +814,7 @@ class ExtraRepositoriesInputTests(InputTests):
             ]
         )
 
+        resolved = self.resolve()
         self.assertEqual(
             resolved,
             [
@@ -867,13 +826,23 @@ class ExtraRepositoriesInputTests(InputTests):
                 )
             ],
         )
+        self.lookup_single_collection.assert_called_with(
+            "trixie-local@debian:suite"
+        )
+        self.get_server_setting.assert_called_once_with(
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+        )
+        self.export_suite_signing_keys.assert_called_once_with(
+            self.suite_trixie_local.id
+        )
 
     def test_explicit_components(self) -> None:
         self.suite_trixie_local.data = {
             "components": ["main", "contrib", "non-free"]
         }
-
-        resolved = self.resolve(
+        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.export_suite_signing_keys.return_value = self.signing_key
+        self.set_task_data_field_value(
             [
                 ExtraDebusineRepository(
                     suite="trixie-local@debian:suite",
@@ -881,6 +850,7 @@ class ExtraRepositoriesInputTests(InputTests):
                 )
             ]
         )
+        resolved = self.resolve()
 
         self.assertEqual(
             resolved,
@@ -892,4 +862,13 @@ class ExtraRepositoriesInputTests(InputTests):
                     signing_key=self.signing_key,
                 )
             ],
+        )
+        self.lookup_single_collection.assert_called_with(
+            "trixie-local@debian:suite"
+        )
+        self.get_server_setting.assert_called_once_with(
+            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
+        )
+        self.export_suite_signing_keys.assert_called_once_with(
+            self.suite_trixie_local.id
         )

@@ -267,11 +267,7 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
     ) -> MultipleArtifactInfo:
-        return MultipleArtifactInfo(
-            self.relations[
-                (tuple(artifact_ids), target_category, relation_type)
-            ]
-        )
+        raise NotImplementedError("this method is not currently used by tests")
 
     @overload
     def lookup_single_collection(
@@ -285,25 +281,21 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         self, lookup: None, default_category: CollectionCategory | None = None
     ) -> None: ...
 
+    @override
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> CollectionInfo | None:
-        """Pretend to look up a single collection."""
-        return (
-            None
-            if lookup is None
-            else self.single_collection_lookups[(lookup, default_category)]
-        )
+        raise NotImplementedError("this method is not currently used by tests")
 
+    @override
     def get_server_setting(self, setting: str) -> str:
-        """Look up a Django setting (strings only)."""
-        return self.settings[setting]
+        raise NotImplementedError("this method is not currently used by tests")
 
+    @override
     def export_suite_signing_keys(self, suite_id: int) -> str:
-        """Export signing keys for a suite as an ASCII-armored keyring."""
-        return self.suite_signing_keys[suite_id]
+        raise NotImplementedError("this method is not currently used by tests")
 
 
 class FakeTaskDatabase(FakeTaskDatabaseBase):

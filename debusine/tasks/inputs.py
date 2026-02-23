@@ -53,6 +53,13 @@ class Stage(enum.IntEnum):
     ALL = 2
 
 
+class TaskFieldContainer:
+    """Class that can contain task fields."""
+
+    #: Inputs defined in this task class
+    inputs: dict[str, "TaskInput[Any]"] = {}
+
+
 class TaskInputKwargs(TypedDict):
     """Argument typing for TaskInput constructor."""
 
@@ -79,9 +86,7 @@ class TaskInput[ValueType](abc.ABC):
         """
         self.stage = stage
 
-    def __set_name__(
-        self, owner: type["BaseTask[Any, Any]"], name: str
-    ) -> None:
+    def __set_name__(self, owner: type[TaskFieldContainer], name: str) -> None:
         """Set the field name at class construction."""
         self.name = name
         # Avoid sharing the inputs definition across all subclasses of BaseTask
@@ -91,8 +96,8 @@ class TaskInput[ValueType](abc.ABC):
 
     def __get__(
         self,
-        obj: "BaseTask[Any, Any]",
-        _: type["BaseTask[Any, Any]"] | None = None,
+        obj: TaskFieldContainer,
+        _: type[TaskFieldContainer] | None = None,
     ) -> ValueType:
         """Look up this input in the task object."""
         from debusine.tasks import TaskConfigError
@@ -147,9 +152,7 @@ class DataFieldInput[LookupType, ValueType](TaskInput[ValueType]):
         if field is not None:
             self.field = field
 
-    def __set_name__(
-        self, owner: type["BaseTask[Any, Any]"], name: str
-    ) -> None:
+    def __set_name__(self, owner: type[TaskFieldContainer], name: str) -> None:
         """Set the field name at class construction."""
         super().__set_name__(owner, name)
         if not hasattr(self, "field"):
@@ -274,6 +277,21 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         return info
 
 
+class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
+    """One optional single input artifact specified in a task data field."""
+
+    @override
+    def resolve(
+        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
+    ) -> ArtifactInfo | None:
+        lookup = self.get_field(task.data)
+        if lookup is None:
+            return None
+        info = task_database.lookup_single_artifact(lookup)
+        self.check_category(info)
+        return info
+
+
 class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
     """A list of single input artifacts specified in a task data field."""
 
@@ -288,20 +306,6 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
             self.check_category(info)
             infos.append(info)
         return infos
-
-
-class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
-    """One optional single input artifact specified in a task data field."""
-
-    @override
-    def resolve(
-        self, task: "BaseTask[Any, Any]", task_database: TaskDatabaseInterface
-    ) -> ArtifactInfo | None:
-        lookup = self.get_field(task.data)
-        info = task_database.lookup_single_artifact(lookup)
-        if info is not None:
-            self.check_category(info)
-        return info
 
 
 class MultiInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
