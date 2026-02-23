@@ -38,12 +38,9 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
 )
-from debusine.tasks import AssembleSignedSource
+from debusine.tasks import assemble_signed_source
 from debusine.tasks.assemble_signed_source import AssembleError
-from debusine.tasks.models import (
-    AssembleSignedSourceDynamicData,
-    WorkerType,
-)
+from debusine.tasks.models import BackendType, WorkerType
 from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -58,8 +55,50 @@ from debusine.test.test_utils import (
 )
 
 
+class AssembleSignedSourceDataTests(TestCase):
+    """Tests for assemble_signed_source.Data."""
+
+    def test_backend_validation_succeeds(self) -> None:
+        """Test Data accepts no backend or backend=auto."""
+        assemble_signed_source.Data(environment=1, template=2, signed=[3])
+        assemble_signed_source.Data(
+            environment=1,
+            backend=BackendType.AUTO,
+            template=2,
+            signed=[3],
+        )
+
+    def test_backend_validation_fails(self) -> None:
+        """Test Data rejects backends other than auto."""
+        with self.assertRaisesRegex(
+            ValueError,
+            'AssembleSignedSource only accepts backend "auto", not "qemu"',
+        ):
+            assemble_signed_source.Data(
+                environment=1,
+                backend=BackendType.QEMU,
+                template=2,
+                signed=[3],
+            )
+
+
+class AssembleSignedSourceDynamicDataTests(TestCase):
+    """Tests for :py:class:`assemble_signed_source.DynamicData."""
+
+    def test_get_source_package_name(self) -> None:
+        d = assemble_signed_source.DynamicData(
+            environment_id=1,
+            template_id=1,
+            signed_ids=[1],
+            subject="foo",
+        )
+        # In this case, subject is a binary package name, not a source package
+        # name
+        self.assertIsNone(d.get_source_package_name())
+
+
 class AssembleSignedSourceTests(
-    ExternalTaskHelperMixin[AssembleSignedSource], TestCase
+    ExternalTaskHelperMixin[assemble_signed_source.Task], TestCase
 ):
     """Tests for AssembleSignedSource."""
 
@@ -181,7 +220,7 @@ class AssembleSignedSourceTests(
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
             self.compute_dynamic_data(self.task),
-            AssembleSignedSourceDynamicData(
+            assemble_signed_source.DynamicData(
                 environment_id=1,
                 template_id=11,
                 signed_ids=[12],
@@ -199,7 +238,7 @@ class AssembleSignedSourceTests(
 
     def test_acceptable_input_categories(self) -> None:
         self.assertEqual(
-            AssembleSignedSource.inputs["template"].categories,  # type: ignore[attr-defined]
+            assemble_signed_source.Task.inputs["template"].categories,  # type: ignore[attr-defined]
             (ArtifactCategory.BINARY_PACKAGE,),
         )
 
@@ -207,7 +246,7 @@ class AssembleSignedSourceTests(
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1,
             template_id=2,
             signed_ids=[3],
@@ -216,7 +255,7 @@ class AssembleSignedSourceTests(
 
     def test_fetch_input_template_wrong_category(self) -> None:
         """fetch_input checks the category of the template artifact."""
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1, template_id=11, signed_ids=[12]
         )
         debusine_mock = self.mock_debusine()
@@ -239,7 +278,7 @@ class AssembleSignedSourceTests(
 
     def test_fetch_input_template_no_files(self) -> None:
         """fetch_input fails if the template has no .deb files."""
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1, template_id=11, signed_ids=[12]
         )
         debusine_mock = self.mock_debusine()
@@ -263,7 +302,7 @@ class AssembleSignedSourceTests(
 
     def test_fetch_input_template_multiple_deb_files(self) -> None:
         """fetch_input fails if the template has multiple .deb files."""
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1, template_id=11, signed_ids=[12]
         )
         debusine_mock = self.mock_debusine()
@@ -306,7 +345,7 @@ class AssembleSignedSourceTests(
 
     def test_fetch_input_signed_wrong_category(self) -> None:
         """fetch_input checks the category of signed artifacts."""
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1, template_id=11, signed_ids=[12]
         )
         debusine_mock = self.mock_debusine()
@@ -330,7 +369,7 @@ class AssembleSignedSourceTests(
 
     def test_fetch_input_signed_gathers_files_and_built_using(self) -> None:
         """fetch_input gathers information from signed artifacts."""
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1, template_id=11, signed_ids=[12]
         )
         debusine_mock = self.mock_debusine()
@@ -1013,7 +1052,7 @@ class AssembleSignedSourceTests(
 
     def test_execute_end_to_end(self) -> None:
         """End-to-end execution works."""
-        self.task.dynamic_data = AssembleSignedSourceDynamicData(
+        self.task.dynamic_data = assemble_signed_source.DynamicData(
             environment_id=1, template_id=11, signed_ids=[12]
         )
 

@@ -945,50 +945,6 @@ class ExtractForSigningDynamicDataTests(TestCase):
         self.assertEqual(d.get_source_package_name(), None)
 
 
-class AssembleSignedSourceDataTests(TestCase):
-    """Tests for AssembleSignedSourceData."""
-
-    def test_backend_validation_succeeds(self) -> None:
-        """Test AssembleSignedSourceData accepts no backend or backend=auto."""
-        task_models.AssembleSignedSourceData(
-            environment=1, template=2, signed=[3]
-        )
-        task_models.AssembleSignedSourceData(
-            environment=1,
-            backend=task_models.BackendType.AUTO,
-            template=2,
-            signed=[3],
-        )
-
-    def test_backend_validation_fails(self) -> None:
-        """Test AssembleSignedSourceData rejects backends other than auto."""
-        with self.assertRaisesRegex(
-            ValueError,
-            'AssembleSignedSource only accepts backend "auto", not "qemu"',
-        ):
-            task_models.AssembleSignedSourceData(
-                environment=1,
-                backend=task_models.BackendType.QEMU,
-                template=2,
-                signed=[3],
-            )
-
-
-class AssembleSignedSourceDynamicDataTests(TestCase):
-    """Tests for :py:class:`AssembleSignedSourceDynamicData."""
-
-    def test_get_source_package_name(self) -> None:
-        d = task_models.AssembleSignedSourceDynamicData(
-            environment_id=1,
-            template_id=1,
-            signed_ids=[1],
-            subject="foo",
-        )
-        # In this case, subject is a binary package name, not a source package
-        # name
-        self.assertIsNone(d.get_source_package_name())
-
-
 class EventReactionsTests(TestCase):
     """Tests for EventReactions."""
 

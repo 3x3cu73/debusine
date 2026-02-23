@@ -25,9 +25,9 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import SignData
+from debusine.tasks import assemble_signed_source
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
-    AssembleSignedSourceData,
     BackendType,
     ExtractForSigningData,
     ExtractForSigningInput,
@@ -336,7 +336,7 @@ class MakeSignedSourceWorkflow(
         """
         wr = self.work_request_ensure_child_worker(
             task_name="assemblesignedsource",
-            task_data=AssembleSignedSourceData(
+            task_data=assemble_signed_source.Data(
                 environment=environment, template=template, signed=signed
             ),
             workflow_data=WorkRequestWorkflowData(

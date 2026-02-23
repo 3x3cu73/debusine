@@ -1431,43 +1431,6 @@ class ExtractForSigningDynamicData(BaseDynamicTaskDataWithExecutor):
         ]
 
 
-class AssembleSignedSourceData(BaseTaskDataWithExecutor):
-    """In-memory task data for the AssembleSignedSource task."""
-
-    # BaseTaskDataWithExecutor declares this as optional, but it's required
-    # here.
-    environment: LookupSingle
-
-    template: LookupSingle
-    signed: LookupMultiple
-
-    @pydantic.field_validator("backend", mode="after")
-    @classmethod
-    def backend_is_auto(cls, backend: str) -> str:
-        """Ensure that the backend is "auto"."""
-        if backend != BackendType.AUTO:
-            raise ValueError(
-                f'AssembleSignedSource only accepts backend '
-                f'"{BackendType.AUTO}", not "{backend}"'
-            )
-        return backend
-
-
-class AssembleSignedSourceDynamicData(BaseDynamicTaskDataWithExecutor):
-    """Dynamic data for the AssembleSignedSource task."""
-
-    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
-    # required here.
-    environment_id: int
-
-    template_id: int
-    signed_ids: list[int]
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        return [self.environment_id, self.template_id, *self.signed_ids]
-
-
 class MakeSourcePackageUploadInput(BaseTaskDataModel):
     """Input for a MakeSourcePackageUpload task."""
 

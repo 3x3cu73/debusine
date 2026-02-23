@@ -19,6 +19,7 @@ from collections.abc import Generator
 from pathlib import Path, PurePath
 from typing import Any, override
 
+import pydantic
 from debian.changelog import Changelog
 from debian.deb822 import Changes
 
@@ -47,12 +48,52 @@ from debusine.tasks.inputs import (
     Stage,
 )
 from debusine.tasks.models import (
-    AssembleSignedSourceData,
-    AssembleSignedSourceDynamicData,
+    BackendType,
+    BaseDynamicTaskDataWithExecutor,
+    BaseTaskDataWithExecutor,
+    LookupMultiple,
+    LookupSingle,
 )
 
 # https://www.debian.org/doc/debian-policy/ch-controlfields.html#s-f-source
 _re_package_name = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
+
+
+class Data(BaseTaskDataWithExecutor):
+    """In-memory task data for the AssembleSignedSource task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    template: LookupSingle
+    signed: LookupMultiple
+
+    @pydantic.field_validator("backend", mode="after")
+    @classmethod
+    def backend_is_auto(cls, backend: str) -> str:
+        """Ensure that the backend is "auto"."""
+        if backend != BackendType.AUTO:
+            raise ValueError(
+                f'AssembleSignedSource only accepts backend '
+                f'"{BackendType.AUTO}", not "{backend}"'
+            )
+        return backend
+
+
+class DynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the AssembleSignedSource task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    template_id: int
+    signed_ids: list[int]
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return [self.environment_id, self.template_id, *self.signed_ids]
 
 
 class AssembleError(Exception):
@@ -60,10 +101,8 @@ class AssembleError(Exception):
 
 
 class AssembleSignedSource(
-    RunCommandTask[AssembleSignedSourceData, AssembleSignedSourceDynamicData],
-    BaseTaskWithExecutor[
-        AssembleSignedSourceData, AssembleSignedSourceDynamicData
-    ],
+    RunCommandTask[Data, DynamicData],
+    BaseTaskWithExecutor[Data, DynamicData],
 ):
     """Task to assemble a signed source package."""
 
@@ -121,7 +160,7 @@ class AssembleSignedSource(
         return get_binary_package_name(self.template.data)
 
     @override
-    def compute_dynamic_data(self) -> AssembleSignedSourceDynamicData:
+    def compute_dynamic_data(self) -> DynamicData:
         """
         Resolve artifact lookups for this task.
 
@@ -136,7 +175,7 @@ class AssembleSignedSource(
         assert len(architectures) == 1
         package_architectures = architectures.pop()
 
-        return AssembleSignedSourceDynamicData(
+        return DynamicData(
             environment_id=self.environment.id,
             template_id=template.id,
             signed_ids=self.signed.get_ids(),
@@ -530,3 +569,7 @@ class AssembleSignedSource(
             shutil.rmtree(self._local_execute_directory)
 
         super().cleanup()
+
+
+#: Short alias for the task class
+Task = AssembleSignedSource

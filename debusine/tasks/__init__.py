@@ -36,7 +36,7 @@ from debusine.tasks._task import (  # isort: split
 # Sub-tasks need to be imported in order to be available to BaseTask
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
 # BaseTask.__init_subclass__.
-from debusine.tasks.assemble_signed_source import AssembleSignedSource
+from debusine.tasks import assemble_signed_source  # noqa: F401
 from debusine.tasks.autopkgtest import Autopkgtest
 from debusine.tasks.blhc import Blhc
 from debusine.tasks.debdiff import DebDiff
@@ -54,7 +54,6 @@ from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
-    "AssembleSignedSource",
     "Autopkgtest",
     "BaseExternalTask",
     "BaseTask",
