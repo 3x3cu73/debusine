@@ -1,0 +1,1 @@
+:workflow:`debdiff`: Handle packages transitioning from arch-dependent to arch-independent.
