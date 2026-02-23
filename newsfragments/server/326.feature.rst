@@ -10,4 +10,4 @@ no task could get scheduled except on workers that have been updated to provide
 worker tags.
 
 Scheduler tags now appear in work requests in ``debusine work-request-show`` and
-in the workspace detail in the web UI.
+in the work request detail in the web UI.
