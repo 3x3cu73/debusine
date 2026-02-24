@@ -1,0 +1,4 @@
+The command ``debusine-admin check_scheduler_tags`` can be used to detect
+potential problems with ``FEATURE_TAG_BASED_SCHEDULING`` for existing
+workers and work request that may need attention before turning the
+feature on.
