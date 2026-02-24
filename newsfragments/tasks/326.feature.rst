@@ -1,7 +1,0 @@
-Add initial set of task-provided scheduler tags.
-
-This introduces task-provided tags ``task:scope:*``, ``task:workspace:*``,
-``task:group:*``, ``task:source-package:*``.
-
-Using tags for scheduling is still temporarily disabled until all workers are
-updated to provide their scheduler tags.

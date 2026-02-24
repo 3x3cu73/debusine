@@ -1,1 +1,0 @@
-:task:`APTMirror`: Allow mirrored suites to reuse versions if ``may_reuse_versions`` is set on the suite or its parent archive.

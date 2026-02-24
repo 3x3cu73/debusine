@@ -1,1 +1,0 @@
-Workflow view: display input artifacts with their lookups and resolved artifacts.
