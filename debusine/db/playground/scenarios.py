@@ -355,15 +355,51 @@ class DebianWorkspace(DefaultContext):
     def build(self, playground: "Playground") -> None:
         """Build the scenario."""
         super().build(playground)
+        self.env_sid_amd64_unshare = playground.create_debian_environment(
+            codename="sid",
+            architecture="amd64",
+            workspace=self.workspace,
+        )
+        self.env_sid_i386_unshare = playground.create_debian_environment(
+            codename="sid",
+            architecture="i386",
+            workspace=self.workspace,
+        )
+        self.env_sid_sbuild_amd64 = playground.create_debian_environment(
+            codename="sid",
+            architecture="amd64",
+            variant="sbuild",
+            workspace=self.workspace,
+        )
+        self.env_sid_sbuild_i386 = playground.create_debian_environment(
+            codename="sid",
+            architecture="i386",
+            variant="sbuild",
+            workspace=self.workspace,
+        )
         self.env_sid_autopkgtest_amd64 = playground.create_debian_environment(
             codename="sid",
             architecture="amd64",
+            backend=BackendType.INCUS_LXC,
+            variant="autopkgtest",
+            workspace=self.workspace,
+        )
+        self.env_sid_autopkgtest_i386 = playground.create_debian_environment(
+            codename="sid",
+            architecture="i386",
+            backend=BackendType.INCUS_LXC,
             variant="autopkgtest",
             workspace=self.workspace,
         )
         self.env_sid_lintian_amd64 = playground.create_debian_environment(
             codename="sid",
             architecture="amd64",
+            variant="lintian",
+            workspace=self.workspace,
+        )
+        self.env_sid_lintian_amd64 = playground.create_debian_environment(
+            codename="sid",
+            architecture="i386",
             variant="lintian",
             workspace=self.workspace,
         )
@@ -1145,17 +1181,15 @@ class UIRegressionTesting(DebianWorkspace):
 
         # Simulate workflow results
         if self.simulate:
+            self.simulate_sbuild()
             self.simulate_autopkgtest()
             self.simulate_rev_dep_autopkgtest()
             self.simulate_lintian()
             self.simulate_piuparts()
 
-            # Simulate sbuild completion so that the blhc workflow can be
-            # populated.
-            self.simulate_sbuild()
+            # Sbuild has completed so blhc can be populated
             context.clear_lookup_cache()
             orchestrate_workflow(self.workflow_debian_pipeline)
-
             self.simulate_blhc()
 
 

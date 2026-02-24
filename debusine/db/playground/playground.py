@@ -1809,6 +1809,7 @@ class Playground(ArtifactPlayground):
         category: ArtifactCategory = ArtifactCategory.SYSTEM_TARBALL,
         codename: str = "bookworm",
         architecture: str = "amd64",
+        backend: BackendType = BackendType.UNSHARE,
         variant: str | None = None,
         collection: Collection | None = None,
         user: User | None = None,
@@ -1877,7 +1878,7 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
         if variables is None:
-            variables = {"backend": BackendType.UNSHARE, "variant": variant}
+            variables = {"backend": backend, "variant": variant}
 
         try:
             return collection.child_items.active().get(
