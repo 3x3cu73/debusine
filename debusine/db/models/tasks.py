@@ -40,7 +40,6 @@ from debusine.db.models import (
     ArtifactRelation,
     Collection,
     WorkRequest,
-    Worker,
     Workspace,
 )
 from debusine.tasks import BaseExternalTask, TaskConfigError, inputs
@@ -191,10 +190,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         This is a shortcut for ``self.work_request.workspace``.
         """
         return self.work_request.workspace
-
-    def set_worker(self, worker: Worker) -> None:
-        """Set the worker for this task."""
-        # Nothing to do by default
 
     def post_init(self) -> None:
         """Specific post-init code."""
