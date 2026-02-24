@@ -5117,9 +5117,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             (5, dt.timedelta(days=2)),
             (6, dt.timedelta(weeks=1)),
         ):
-            now = timezone.now()
-
-            with mock.patch("django.utils.timezone.now", return_value=now):
+            with self.freeze_time() as now:
                 wr.mark_completed(WorkRequest.Results.FAILURE)
 
             self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)

@@ -83,12 +83,8 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(Artifact.objects.count(), 2)
         self.assertEqual(ArtifactRelation.objects.count(), 1)
 
-        now = timezone.now()
-
         func_dfh = mock.Mock()
         func_dm = mock.Mock()
-        func_tzn = mock.Mock()
-        func_tzn.return_value = now
         with (
             mock.patch(
                 "debusine.db.models.collections"
@@ -100,7 +96,7 @@ class DeleteExpiredCommandTests(TestCase):
                 ".CollectionItemManager.drop_metadata",
                 func_dm,
             ),
-            mock.patch("django.utils.timezone.now", func_tzn),
+            self.freeze_time() as now,
         ):
             stdout, stderr, retval = call_command("delete_expired")
         func_dfh.assert_called_once_with(now)
