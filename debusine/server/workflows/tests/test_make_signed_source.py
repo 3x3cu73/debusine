@@ -518,7 +518,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             # Completing each work request adds items to the internal
             # collection that can be used by the next work request.
             self.simulate_sbuild_workflow_completion(
-                initial_sbuild_workflow, only_architecture=arch
+                initial_sbuild_workflow, only_architecture=arch, use_data=False
             )
             signing_input, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SIGNING_INPUT,
@@ -528,7 +528,9 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             )
             extract_for_signing.refresh_from_db()
             self.playground.advance_work_request(
-                extract_for_signing, result=WorkRequest.Results.SUCCESS
+                extract_for_signing,
+                result=WorkRequest.Results.SUCCESS,
+                use_data=False,
             )
             self.assertEqual(
                 [
@@ -575,7 +577,9 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             )
             assemble_signed_source.refresh_from_db()
             self.playground.advance_work_request(
-                assemble_signed_source, result=WorkRequest.Results.SUCCESS
+                assemble_signed_source,
+                result=WorkRequest.Results.SUCCESS,
+                use_data=False,
             )
             self.assertEqual(
                 sbuild_workflow.lookup_single(

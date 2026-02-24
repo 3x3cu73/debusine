@@ -1696,7 +1696,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         # Assembling the signed source package causes the remaining uploads
         # to be orchestrated.
-        self.simulate_sbuild_workflow_completion(initial_sbuild_workflow)
+        self.simulate_sbuild_workflow_completion(
+            initial_sbuild_workflow, use_data=False
+        )
         self.playground.create_signing_input_artifact(
             binary_package_name="hello-signed",
             workspace=extract_for_signing.workspace,
@@ -1704,7 +1706,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         extract_for_signing.refresh_from_db()
         self.playground.advance_work_request(
-            extract_for_signing, result=WorkRequest.Results.SUCCESS
+            extract_for_signing,
+            result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         self.playground.create_signing_output_artifact(
             purpose=KeyPurpose.UEFI,
@@ -1715,7 +1719,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         sign.refresh_from_db()
         self.playground.advance_work_request(
-            sign, result=WorkRequest.Results.SUCCESS
+            sign, result=WorkRequest.Results.SUCCESS, use_data=False
         )
         self.playground.create_upload_artifacts(
             src_name="hello-signed-template",
@@ -1726,7 +1730,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         assemble_signed_source.refresh_from_db()
         self.playground.advance_work_request(
-            assemble_signed_source, result=WorkRequest.Results.SUCCESS
+            assemble_signed_source,
+            result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         package_upload_signed_amd64.refresh_from_db()
         self.assertEqual(
@@ -2082,7 +2088,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
 
         # Completing the builds causes the publishing workflow to be
         # orchestrated.
-        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        binaries, _ = self.simulate_sbuild_workflow_completion(
+            sbuild_workflow, use_data=False
+        )
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
         self.schedule_and_run_workflow(workflow)
@@ -2220,7 +2228,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         # Completing the builds causes the publishing workflow to be
         # orchestrated.
         binaries, _ = self.simulate_sbuild_workflow_completion(
-            initial_sbuild_workflow
+            initial_sbuild_workflow, use_data=False
         )
         self.playground.create_signing_input_artifact(
             binary_package_name="hello-signed",
@@ -2339,7 +2347,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         # Assembling the signed source package makes progress.
         extract_for_signing.refresh_from_db()
         self.playground.advance_work_request(
-            extract_for_signing, result=WorkRequest.Results.SUCCESS
+            extract_for_signing,
+            result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         self.playground.create_signing_output_artifact(
             purpose=KeyPurpose.UEFI,
@@ -2350,7 +2360,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         sign.refresh_from_db()
         self.playground.advance_work_request(
-            sign, result=WorkRequest.Results.SUCCESS
+            sign, result=WorkRequest.Results.SUCCESS, use_data=False
         )
         signed_source = self.playground.create_upload_artifacts(
             src_name="hello-signed-template",
@@ -2362,7 +2372,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         ).source
         assemble_signed_source.refresh_from_db()
         self.playground.advance_work_request(
-            assemble_signed_source, result=WorkRequest.Results.SUCCESS
+            assemble_signed_source,
+            result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         package_publish_signed_amd64.refresh_from_db()
         self.assertEqual(
@@ -2389,7 +2401,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         # Completing the build causes the signed publishing workflow to be
         # orchestrated.
         signed_binaries, _ = self.simulate_sbuild_workflow_completion(
-            sbuild_signed_amd64, section="admin", priority="extra"
+            sbuild_signed_amd64,
+            section="admin",
+            priority="extra",
+            use_data=False,
         )
         package_publish_signed_amd64.refresh_from_db()
         self.assertEqual(
@@ -2472,7 +2487,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         sbuild_workflow = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        self.simulate_sbuild_workflow_completion(
+            sbuild_workflow, use_data=False
+        )
         self.schedule_and_run_workflow(workflow)
 
         copy_collection_items = package_publish.children.get(

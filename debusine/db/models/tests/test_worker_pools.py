@@ -319,15 +319,17 @@ class WorkerPoolTests(TestCase):
         """Terminate a worker deassigns a running work request, if possible."""
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        work_request_pending = self.playground.create_worker_task(
-            mark_pending=True, worker=worker
+        work_request_completed = self.playground.create_worker_task(
+            result=WorkRequest.Results.SUCCESS, worker=worker
         )
         work_request_running = self.playground.create_worker_task(
             mark_running=True, worker=worker
         )
-        work_request_completed = self.playground.create_worker_task(
-            result=WorkRequest.Results.SUCCESS, worker=worker
+        work_request_pending = self.playground.create_worker_task(
+            mark_pending=True
         )
+        work_request_pending.worker = worker
+        work_request_pending.save()
 
         with self.assertNoLogs(
             logger="debusine.db.models.worker_pools", level=logging.DEBUG

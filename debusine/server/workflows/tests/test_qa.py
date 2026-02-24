@@ -1457,7 +1457,8 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.simulate_sbuild_workflow_completion(
             workflow.parent.children.get(
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
-            )
+            ),
+            use_data=False,
         )
         blhc.refresh_from_db()
         self.assertEqual(blhc.status, WorkRequest.Statuses.PENDING)
@@ -1747,7 +1748,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
         # Create build artifacts and complete sbuild to unblock the debdiff
         # workflow.
-        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        binaries, _ = self.simulate_sbuild_workflow_completion(
+            sbuild_workflow, use_data=False
+        )
 
         debdiff_workflow.refresh_from_db()
         self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.PENDING)
@@ -1840,7 +1843,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         # Create build artifacts and complete sbuild to unblock the blhc
         # workflow.
         _, build_logs = self.simulate_sbuild_workflow_completion(
-            sbuild_workflow
+            sbuild_workflow, use_data=False
         )
 
         blhc_workflow.refresh_from_db()
@@ -1941,6 +1944,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             task_name="autopkgtest",
             result=WorkRequest.Results.SUCCESS,
             validate=False,
+            use_data=False,
         )
         reference_autopkgtest_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST,
@@ -2013,6 +2017,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.get(task_type=TaskTypes.WORKER, task_name="sbuild"),
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -2042,7 +2047,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             work_request=autopkgtest_task,
         )
         self.playground.advance_work_request(
-            autopkgtest_task, result=WorkRequest.Results.SUCCESS
+            autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
 
         self.schedule_and_run_workflow_callback(autopkgtest)
@@ -2096,6 +2101,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.get(task_type=TaskTypes.WORKER, task_name="sbuild"),
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -2125,7 +2131,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             work_request=autopkgtest_task,
         )
         self.playground.advance_work_request(
-            autopkgtest_task, result=WorkRequest.Results.SUCCESS
+            autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
 
         self.schedule_and_run_workflow_callback(autopkgtest)

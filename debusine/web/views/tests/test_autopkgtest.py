@@ -131,6 +131,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
             ),
             task_name="autopkgtest",
             workspace=workspace,
+            use_data=False,
         )
 
     def create_autopkgtest_artifact(
