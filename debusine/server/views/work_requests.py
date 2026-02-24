@@ -66,7 +66,7 @@ from debusine.server.views.base import (
 from debusine.server.views.rest import (
     IsGet,
     IsUserTokenAuthenticated,
-    IsWorkerAuthenticated,
+    IsWorkerTokenAuthenticated,
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import ActionTypes
@@ -86,7 +86,7 @@ class WorkRequestView(
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [
-        IsUserTokenAuthenticated | IsWorkerAuthenticated & IsGet
+        IsUserTokenAuthenticated | IsWorkerTokenAuthenticated & IsGet
     ]
     serializer_class = WorkRequestSerializerWithConfiguredTaskData
     filter_backends = [CanDisplayFilterBackend]

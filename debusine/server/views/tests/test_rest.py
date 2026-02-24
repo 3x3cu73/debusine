@@ -17,7 +17,7 @@ from debusine.server.views.rest import (
     IsGet,
     IsTokenAuthenticated,
     IsUserTokenAuthenticated,
-    IsWorkerAuthenticated,
+    IsWorkerTokenAuthenticated,
 )
 from debusine.test.django import TestCase
 
@@ -120,38 +120,36 @@ class IsUserTokenAuthenticatedTests(TestCase):
         self.assertTrue(self.permission.has_permission(self.request, APIView()))
 
 
-class IsWorkerAuthenticatedTests(TestCase):
-    """Tests for IsWorkerAuthenticated."""
+class IsWorkerTokenAuthenticatedTests(TestCase):
+    """Tests for IsWorkerTokenAuthenticated."""
 
     def setUp(self) -> None:
         """Set up common objects."""
         super().setUp()
-        self.is_worker_authenticated = IsWorkerAuthenticated()
+        self.permission = IsWorkerTokenAuthenticated()
         self.request = Request(HttpRequest())
 
     def test_request_with_valid_token_worker_yes_permission(self) -> None:
-        """IsWorkerAuthenticated.has_permission() return True: valid token."""
+        """IsWorkerTokenAuthenticated accepts valid token."""
         self.request.auth = self.playground.create_worker_token()
-        self.assertTrue(
-            self.is_worker_authenticated.has_permission(self.request, APIView())
-        )
+        self.assertTrue(self.permission.has_permission(self.request, APIView()))
 
     def test_request_with_non_existing_token_no_permission(self) -> None:
         """
-        IsWorkerAuthenticated.has_permission() return False.
+        IsWorkerTokenAuthenticated.has_permission() return False.
 
         request.auth is None.
         """
         self.request.auth = None
         self.assertFalse(
-            self.is_worker_authenticated.has_permission(self.request, APIView())
+            self.permission.has_permission(self.request, APIView())
         )
 
     def test_request_with_token_no_associated_worker_no_permission(
         self,
     ) -> None:
-        """IsWorkerAuthenticated.has_permission() return False: no worker."""
+        """IsWorkerTokenAuthenticated rejects token without linked worker."""
         self.request.auth = self.playground.create_bare_token()
         self.assertFalse(
-            self.is_worker_authenticated.has_permission(self.request, APIView())
+            self.permission.has_permission(self.request, APIView())
         )

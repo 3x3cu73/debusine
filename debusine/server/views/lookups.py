@@ -23,7 +23,7 @@ from debusine.server.serializers import (
     LookupSingleSerializer,
 )
 from debusine.server.views.base import BaseAPIView
-from debusine.server.views.rest import IsWorkerAuthenticated
+from debusine.server.views.rest import IsWorkerTokenAuthenticated
 from debusine.tasks.models import LookupMultiple
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 class LookupSingleView(BaseAPIView):
     """View used to look up a single collection item."""
 
-    permission_classes = [IsWorkerAuthenticated]
+    permission_classes = [IsWorkerTokenAuthenticated]
     parser_classes = [JSONParser]
 
     def post(self, request: Request) -> Response:
@@ -87,7 +87,7 @@ class LookupSingleView(BaseAPIView):
 class LookupMultipleView(BaseAPIView):
     """View used to look up multiple collection items."""
 
-    permission_classes = [IsWorkerAuthenticated]
+    permission_classes = [IsWorkerTokenAuthenticated]
     parser_classes = [JSONParser]
 
     def post(self, request: Request) -> Response:

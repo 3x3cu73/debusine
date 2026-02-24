@@ -29,7 +29,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
 )
 from debusine.server.views.base import BaseAPIView
-from debusine.server.views.rest import IsWorkerAuthenticated
+from debusine.server.views.rest import IsWorkerTokenAuthenticated
 from debusine.tasks.models import OutputData
 
 logger = logging.getLogger(__name__)
@@ -78,7 +78,7 @@ class RegisterView(BaseAPIView):
 class GetNextWorkRequestView(BaseAPIView):
     """View used by workers to request a task."""
 
-    permission_classes = [IsWorkerAuthenticated]
+    permission_classes = [IsWorkerTokenAuthenticated]
 
     def select_work_request(self, worker: Worker) -> WorkRequest | None:
         """Pick our work request from the assigned queue."""
@@ -152,7 +152,7 @@ class GetNextWorkRequestView(BaseAPIView):
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
-        # This can't be None at this point, since IsWorkerAuthenticated
+        # This can't be None at this point, since IsWorkerTokenAuthenticated
         # passed.
         assert worker is not None
 
@@ -176,7 +176,7 @@ class GetNextWorkRequestView(BaseAPIView):
 class UpdateWorkRequestAsCompletedView(BaseAPIView):
     """View used by the workers to mark a task as completed."""
 
-    permission_classes = [IsWorkerAuthenticated]
+    permission_classes = [IsWorkerTokenAuthenticated]
 
     def put(self, request: Request, work_request_id: int) -> Response:
         """Mark a work request as completed."""
@@ -228,13 +228,13 @@ class UpdateWorkRequestAsCompletedView(BaseAPIView):
 class UpdateWorkerDynamicMetadataView(BaseAPIView):
     """View used by the workers to post dynamic metadata."""
 
-    permission_classes = [IsWorkerAuthenticated]
+    permission_classes = [IsWorkerTokenAuthenticated]
 
     def put(self, request: Request) -> Response:
         """Update Worker dynamic metadata."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
-        # Checked by IsWorkerAuthenticated.
+        # Checked by IsWorkerTokenAuthenticated.
         assert worker is not None
 
         worker.set_dynamic_metadata(request.data)

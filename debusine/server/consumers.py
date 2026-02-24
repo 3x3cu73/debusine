@@ -28,7 +28,7 @@ from debusine.db.models import Token, WorkRequest, Worker, Workspace
 from debusine.server.serializers import OnWorkRequestCompleted
 from debusine.server.views.rest import (
     IsUserTokenAuthenticated,
-    IsWorkerAuthenticated,
+    IsWorkerTokenAuthenticated,
 )
 
 if TYPE_CHECKING:
@@ -182,7 +182,7 @@ class WorkerConsumer(DebusineAsyncWebsocketConsumer):
         """Worker client is connecting."""
         await super().connect()
 
-        if not await self.has_permission(IsWorkerAuthenticated):
+        if not await self.has_permission(IsWorkerTokenAuthenticated):
             await self.reject_connection(
                 "No token header, token not associated to a worker "
                 "or not enabled",
@@ -198,7 +198,7 @@ class WorkerConsumer(DebusineAsyncWebsocketConsumer):
         self._worker = await Worker.objects.select_related("token").aget(
             token__hash=token_hash
         )
-        # Must be true, since we already checked IsWorkerAuthenticated.
+        # Must be true, since we already checked IsWorkerTokenAuthenticated.
         assert self._worker is not None
         assert self._worker.token is not None
 

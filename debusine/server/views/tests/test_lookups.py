@@ -18,7 +18,7 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import CollectionItem, WorkRequest, Worker, Workspace
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
-from debusine.server.views.rest import IsWorkerAuthenticated
+from debusine.server.views.rest import IsWorkerTokenAuthenticated
 from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase, TestResponseType
 
@@ -49,7 +49,7 @@ class LookupSingleViewTests(TestCase):
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
         self.assertIn(
-            IsWorkerAuthenticated, LookupSingleView.permission_classes
+            IsWorkerTokenAuthenticated, LookupSingleView.permission_classes
         )
 
         response = self.client.post(
@@ -293,7 +293,7 @@ class LookupMultipleViewTests(TestCase):
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
         self.assertIn(
-            IsWorkerAuthenticated, LookupMultipleView.permission_classes
+            IsWorkerTokenAuthenticated, LookupMultipleView.permission_classes
         )
 
         response = self.client.post(
