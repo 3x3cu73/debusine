@@ -560,44 +560,82 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
     ) -> tuple[str | None, str | None]:
         """Get subject and configuration context task configuration lookups."""
 
-    def apply_task_configuration(self) -> None:
-        """Apply task configuration to this task and work request."""
+    def _lookup_task_configuration_collection(self) -> Collection | None:
+        """Lookup the task configuration collection to use for this task."""
+        if (task_configuration := self.data.task_configuration) is None:
+            return None
+
+        # Look up the debusine:task-configuration collection
+        try:
+            lookup_result = self.work_request.lookup_single(
+                lookup=task_configuration,
+                default_category=CollectionCategory.TASK_CONFIGURATION,
+                expect_type=LookupChildType.COLLECTION,
+            )
+        except KeyError:
+            if (
+                task_configuration
+                != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
+            ):
+                raise
+            else:
+                return None
+
+        return lookup_result.collection
+
+    def _make_scheduler_tags_provided(self) -> list[str]:
+        """Build the final list of task-provided tags."""
         import debusine.server.tags as tags
         import debusine.tasks.tags as ttags
+
+        tagset = tags.make_task_provided_tagset()
+        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
+        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
+        tagset.finalize()
+        return sorted(tagset.tags)
+
+    def _make_scheduler_tags_required(self) -> list[str]:
+        """Build the final list of task-required tags."""
+        import debusine.server.tags as tags
         import debusine.worker.tags as wtags
+
+        tagset = tags.make_task_required_tagset()
+        tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
+        tagset.finalize()
+        return sorted(tagset.tags)
+
+    def apply_task_configuration(self) -> None:
+        """
+        Apply task configuration to this task and work request.
+
+        Task scheduler tags are also computed.
+
+        Previously computed task configuration, scheduler tasks and dynamic
+        data are reset.
+        """
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
         )
 
         self.work_request.configured_task_data = None
         self.work_request.dynamic_task_data = None
+        self.work_request.scheduler_tags_provided = []
+        self.work_request.scheduler_tags_required = []
 
         self.prepare_for_configuration()
 
         # Lookup the task-configuration collection to use
-        config_collection: Collection | None = None
-        if (task_configuration := self.data.task_configuration) is not None:
-            # Look up the debusine:task-configuration collection
-            try:
-                lookup_result = self.work_request.lookup_single(
-                    lookup=task_configuration,
-                    default_category=CollectionCategory.TASK_CONFIGURATION,
-                    expect_type=LookupChildType.COLLECTION,
-                )
-            except KeyError:
-                if (
-                    task_configuration
-                    != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
-                ):
-                    raise
-            else:
-                config_collection = lookup_result.collection
+        config_collection: Collection | None = (
+            self._lookup_task_configuration_collection()
+        )
 
         # Compute the configured task data
+
+        # Start from the unconfigured task data
         self.work_request.configured_task_data = self.data.model_dump(
             mode="json", exclude_unset=True
         )
-
+        # Apply configuration if we have a config collection
         if config_collection is not None:
             subject, context = self.get_task_configuration_subject_context()
             apply_configuration(
@@ -609,19 +647,16 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
                 context,
             )
 
-        # Build the set of task-provided tags
-        tagset = tags.make_task_provided_tagset()
-        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
-        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
-        tagset.finalize()
-        self.work_request.scheduler_tags_provided = sorted(tagset.tags)
-        del tagset
-
-        # Build the set of task-required tags
-        tagset = tags.make_task_required_tagset()
-        tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
-        tagset.finalize()
-        self.work_request.scheduler_tags_required = sorted(tagset.tags)
+        # Compute scheduler tags
+        #
+        # Leave computing provided tags last, so that if anything else fails
+        # the work request does not accidentally become schedulable
+        self.work_request.scheduler_tags_required = (
+            self._make_scheduler_tags_required()
+        )
+        self.work_request.scheduler_tags_provided = (
+            self._make_scheduler_tags_provided()
+        )
 
 
 class DBWorkerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
