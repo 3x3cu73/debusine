@@ -56,7 +56,7 @@ from debusine.server.views.base import (
     RetrieveAPIViewBase,
 )
 from debusine.server.views.rest import (
-    IsTokenUserAuthenticated,
+    IsUserTokenAuthenticated,
     IsWorkerAuthenticated,
 )
 from debusine.utils import parse_content_range_header
@@ -361,7 +361,7 @@ class UploadFileView(BaseAPIView):
 
     parser_classes = [FileUploadParser]
     # TODO: This should be replaced by appropriate debusine permissions.
-    permission_classes = [IsTokenUserAuthenticated | IsWorkerAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated | IsWorkerAuthenticated]
 
     @staticmethod
     def _range_header(start: int, end: int) -> dict[str, str]:

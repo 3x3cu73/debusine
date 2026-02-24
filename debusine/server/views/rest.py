@@ -70,7 +70,7 @@ class IsTokenAuthenticated(BasePermission):
         return isinstance(request.auth, Token) and request.auth.enabled
 
 
-class IsTokenUserAuthenticated(IsTokenAuthenticated):
+class IsUserTokenAuthenticated(IsTokenAuthenticated):
     """Allow access if the request has an enabled Token with associated user."""
 
     def has_permission(

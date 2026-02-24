@@ -27,7 +27,7 @@ from rest_framework.renderers import JSONRenderer
 from debusine.db.models import Token, WorkRequest, Worker, Workspace
 from debusine.server.serializers import OnWorkRequestCompleted
 from debusine.server.views.rest import (
-    IsTokenUserAuthenticated,
+    IsUserTokenAuthenticated,
     IsWorkerAuthenticated,
 )
 
@@ -365,7 +365,7 @@ class OnWorkRequestCompletedConsumer(DebusineAsyncWebsocketConsumer):
 
         await super().connect()
 
-        if not await self.has_permission(IsTokenUserAuthenticated):
+        if not await self.has_permission(IsUserTokenAuthenticated):
             await self.reject_connection(
                 "No token header, token not associated to a user or not enabled"
             )

@@ -35,7 +35,7 @@ from debusine.server.views.base import (
     CanDisplayFilterBackend,
     GenericViewSetBase,
 )
-from debusine.server.views.rest import IsTokenUserAuthenticated
+from debusine.server.views.rest import IsUserTokenAuthenticated
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class WorkflowTemplateViewSet(
 ):
     """Return, create and delete workflow templates."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     serializer_class = WorkflowTemplateSerializer
     filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
@@ -233,7 +233,7 @@ class WorkflowView(BaseAPIView):
     """Create workflows from a template."""
 
     # TODO: This should be replaced by appropriate debusine permissions.
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     filter_backends = [CanDisplayFilterBackend]
 
     def post(self, request: Request) -> Response:

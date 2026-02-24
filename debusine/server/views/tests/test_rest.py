@@ -16,7 +16,7 @@ from debusine.db.models import Token
 from debusine.server.views.rest import (
     IsGet,
     IsTokenAuthenticated,
-    IsTokenUserAuthenticated,
+    IsUserTokenAuthenticated,
     IsWorkerAuthenticated,
 )
 from debusine.test.django import TestCase
@@ -83,13 +83,13 @@ class IsTokenAuthenticatedTests(TestCase):
         )
 
 
-class IsTokenUserAuthenticatedTests(TestCase):
-    """Tests for IsTokenUserAuthenticated class."""
+class IsUserTokenAuthenticatedTests(TestCase):
+    """Tests for IsUserTokenAuthenticated class."""
 
     def setUp(self) -> None:
         """Set up test."""
         super().setUp()
-        self.is_token_user_authenticated = IsTokenUserAuthenticated()
+        self.permission = IsUserTokenAuthenticated()
         self.request = Request(HttpRequest())
 
     def test_request_disabled_token(self) -> None:
@@ -97,37 +97,27 @@ class IsTokenUserAuthenticatedTests(TestCase):
         self.request.auth = Token.objects.create()
         self.assertFalse(self.request.auth.enabled)
         self.assertFalse(
-            self.is_token_user_authenticated.has_permission(
-                self.request, APIView()
-            )
+            self.permission.has_permission(self.request, APIView())
         )
 
     def test_request_non_existing_token(self) -> None:
         """Request without a token."""
         self.request.auth = None
         self.assertFalse(
-            self.is_token_user_authenticated.has_permission(
-                self.request, APIView()
-            )
+            self.permission.has_permission(self.request, APIView())
         )
 
     def test_request_enabled_token_without_user(self) -> None:
         """Request with a Token that does not have a user: permission denied."""
         self.request.auth = self.playground.create_bare_token()
         self.assertFalse(
-            self.is_token_user_authenticated.has_permission(
-                self.request, APIView()
-            )
+            self.permission.has_permission(self.request, APIView())
         )
 
     def test_request_enabled_token_with_user(self) -> None:
         """Request with a Token that does have a user: permission granted.."""
         self.request.auth = self.playground.create_user_token()
-        self.assertTrue(
-            self.is_token_user_authenticated.has_permission(
-                self.request, APIView()
-            )
-        )
+        self.assertTrue(self.permission.has_permission(self.request, APIView()))
 
 
 class IsWorkerAuthenticatedTests(TestCase):
