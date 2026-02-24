@@ -49,6 +49,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Sign
 from debusine.signing.tasks.models import SignDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import WorkerType
 from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
 from debusine.test import TestCase
@@ -164,6 +165,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:available:uefi": True,
                     "signing:sign:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
                 }
             )
         )
@@ -176,6 +178,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
                 }
             )
         )

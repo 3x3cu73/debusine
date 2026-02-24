@@ -81,6 +81,7 @@ from debusine.test.test_utils import (
     create_artifact_response,
     preserve_task_registry,
 )
+from debusine.worker.system_information import native_architecture
 
 
 class SampleBaseTask1(SampleBaseExternalTask[BaseTaskData]):
@@ -389,24 +390,18 @@ class BaseTaskTests(TestCase):
         # Assert that metadata contains data
         self.assertNotEqual(metadata, {})
 
-    def test_build_architecture_from_task(self) -> None:
-        """build_architecture() passes through a value from task data if set."""
+    def test_build_architecture_from_task_and_fallback(self) -> None:
+        self.enterContext(
+            mock.patch("debusine.tasks._task.FALLBACK_ARCHITECTURE", "risc64")
+        )
         self.task2.data.build_architecture = "i386"
-
         self.assertEqual(self.task2.build_architecture(), "i386")
 
-    def test_build_architecture_from_task_and_worker(self) -> None:
-        """build_architecture() prefers information from the task."""
-        self.task2.data.build_architecture = "i386"
-        self.task2.worker_native_architecture = "amd64"
-
-        self.assertEqual(self.task2.build_architecture(), "i386")
-
-    def test_build_architecture_from_worker(self) -> None:
-        """build_architecture() falls back to a value from the worker."""
-        self.task2.worker_native_architecture = "amd64"
-
-        self.assertEqual(self.task2.build_architecture(), "amd64")
+    def test_build_architecture_from_fallback(self) -> None:
+        self.enterContext(
+            mock.patch("debusine.tasks._task.FALLBACK_ARCHITECTURE", "risc64")
+        )
+        self.assertEqual(self.task2.build_architecture(), "risc64")
 
     def test_class_for_name_invalid_type(self) -> None:
         """class_from_name raises a ValueError exception."""
@@ -770,7 +765,10 @@ class BaseExternalTaskTests(TestCase):
         super().setUp()
         self.task = SampleBaseExternalTask1({})
         self.task2 = SampleBaseExternalTask2({"foo": "bar"})
-        self.worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
+        self.worker_metadata = {
+            "system:worker_type": WorkerType.EXTERNAL,
+            "system:architectures": native_architecture(),
+        }
 
     def tearDown(self) -> None:
         """Delete temporary directory, if it exists."""
@@ -780,6 +778,12 @@ class BaseExternalTaskTests(TestCase):
 
     def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""
+        self.enterContext(
+            mock.patch(
+                "debusine.tasks._task.FALLBACK_ARCHITECTURE",
+                native_architecture(),
+            )
+        )
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         self.assertTrue(self.task.can_run_on(metadata))

@@ -23,6 +23,7 @@ from debusine.tasks._task import (  # isort: split
     BaseExternalTask,
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
+    FALLBACK_ARCHITECTURE,
     RunCommandTask,
     TaskConfigError,
     analyze_external_worker_tasks,
@@ -52,6 +53,7 @@ from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 __doc__ = cast(str, sys.modules[BaseExternalTask.__module__].__doc__)
 
 __all__ = [
+    "FALLBACK_ARCHITECTURE",
     "AssembleSignedSource",
     "Autopkgtest",
     "BaseExternalTask",

@@ -37,7 +37,7 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
 )
-from debusine.tasks import AssembleSignedSource
+from debusine.tasks import AssembleSignedSource, FALLBACK_ARCHITECTURE
 from debusine.tasks.assemble_signed_source import AssembleError
 from debusine.tasks.models import (
     AssembleSignedSourceDynamicData,
@@ -136,6 +136,7 @@ class AssembleSignedSourceTests(
                     "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
                     "assemblesignedsource:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
                 }
             )
         )

@@ -2639,20 +2639,13 @@ class WorkRequestTests(TestCase):
         ):
             wr.get_task()
 
-    def test_get_task_worker_native_architecture(self) -> None:
-        """get_task() sets worker_native_architecture if it has a worker."""
-        wr = self.playground.create_worker_task(task_name="noop")
-        worker = self.playground.create_worker(
-            extra_dynamic_metadata={"system:native_architecture": "testarch"}
-        )
-        task = wr.get_task(worker=worker)
-        self.assertEqual(task.build_architecture(), "testarch")
-
-    def test_get_task_no_worker_native_architecture(self) -> None:
-        """get_task() skips worker_native_architecture if it has no worker."""
+    def test_get_task_fallback_architecture(self) -> None:
         wr = self.playground.create_worker_task(task_name="noop")
         task = wr.get_task()
-        self.assertIsNone(task.build_architecture())
+        with mock.patch(
+            "debusine.tasks._task.FALLBACK_ARCHITECTURE", "testarch"
+        ):
+            self.assertEqual(task.build_architecture(), "testarch")
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""

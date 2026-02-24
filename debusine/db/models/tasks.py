@@ -762,16 +762,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             return False
         return self.task.can_run_on(worker_metadata)
 
-    @override
-    def set_worker(self, worker: Worker) -> None:
-        worker_metadata = worker.metadata()
-        # TODO: Drop system:host_architecture fallback once all workers
-        # have been updated.
-        self.task.worker_native_architecture = worker_metadata.get(
-            "system:native_architecture",
-            worker_metadata.get("system:host_architecture"),
-        )
-
 
 class DBWorkerProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     DBWorkerTask[TD, DTD], DBProxyTask[TD, DTD], metaclass=ABCMeta
