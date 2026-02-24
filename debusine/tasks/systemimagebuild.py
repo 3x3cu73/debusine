@@ -12,15 +12,11 @@
 import abc
 from typing import override
 
-from debusine.tasks import DefaultDynamicData, RunCommandTask
+from debusine.tasks import RunCommandTask
 from debusine.tasks.models import BaseDynamicTaskData, SystemImageBuildData
 
 
-class SystemImageBuild(
-    abc.ABC,
-    RunCommandTask[SystemImageBuildData, BaseDynamicTaskData],
-    DefaultDynamicData[SystemImageBuildData],
-):
+class SystemImageBuild(abc.ABC, RunCommandTask[SystemImageBuildData]):
     """Implement ontology SystemImageBuild."""
 
     TASK_VERSION = 1

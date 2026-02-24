@@ -15,14 +15,9 @@ from typing import override
 from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SigningNoopData
-from debusine.tasks import DefaultDynamicData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
-class SigningNoop(
-    BaseSigningTask[SigningNoopData, BaseDynamicTaskData],
-    DefaultDynamicData[SigningNoopData],
-):
+class SigningNoop(BaseSigningTask[SigningNoopData]):
     """Task that runs on server-side Celery workers and returns a boolean."""
 
     TASK_NAME = "noop"

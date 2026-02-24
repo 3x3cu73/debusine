@@ -22,7 +22,6 @@ from typing import cast
 from debusine.tasks._task import (  # isort: split
     BaseExternalTask,
     BaseTaskWithExecutor,
-    DefaultDynamicData,
     ExtraRepositoryMixin,
     RunCommandTask,
     TaskConfigError,
@@ -59,7 +58,6 @@ __all__ = [
     "BaseTaskWithExecutor",
     "Blhc",
     "DebDiff",
-    "DefaultDynamicData",
     "ExtraRepositoryMixin",
     "ExtractForSigning",
     "Lintian",

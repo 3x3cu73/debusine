@@ -13,8 +13,7 @@ from pathlib import Path
 from typing import override
 
 from debusine.artifacts.models import WorkRequestResults
-from debusine.tasks import DefaultDynamicData
-from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
+from debusine.tasks.models import BaseTaskData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test import TestCase
@@ -22,9 +21,7 @@ from debusine.utils import calculate_hash
 
 
 class TaskWithSbuildValidatorMixin(
-    SbuildValidatorMixin,
-    SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-    DefaultDynamicData[BaseTaskData],
+    SbuildValidatorMixin, SampleBaseExternalTask[BaseTaskData]
 ):
     """Minimum class to test SbuildValidatorMixin."""
 

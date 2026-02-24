@@ -18,14 +18,9 @@ from debusine.assets import AssetCategory, SigningKeyData
 from debusine.signing.db.models import Key
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import GenerateKeyData
-from debusine.tasks import DefaultDynamicData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
-class GenerateKey(
-    BaseSigningTask[GenerateKeyData, BaseDynamicTaskData],
-    DefaultDynamicData[GenerateKeyData],
-):
+class GenerateKey(BaseSigningTask[GenerateKeyData]):
     """Task that generates a new key."""
 
     TASK_VERSION = 1

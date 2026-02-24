@@ -18,9 +18,10 @@ from debusine.db.models.tasks import DBTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 
 
-class BaseWaitTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    DBTask[TD, DTD], metaclass=ABCMeta
-):
+class BaseWaitTask[
+    TD: BaseTaskData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](DBTask[TD, DTD], metaclass=ABCMeta):
     """Base class for wait tasks."""
 
     TASK_TYPE = TaskTypes.WAIT

@@ -54,12 +54,10 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
 )
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import BaseDynamicTaskData
 from debusine.utils import calculate_hash
 from debusine.utils.urls import URLPath
 
@@ -162,10 +160,7 @@ def _run_and_log_errors(
         raise
 
 
-class APTMirror(
-    BaseServerTask[APTMirrorData, BaseDynamicTaskData],
-    DefaultDynamicData[APTMirrorData],
-):
+class APTMirror(BaseServerTask[APTMirrorData]):
     """Task that mirrors an external APT suite into a debusine collection."""
 
     TASK_VERSION = 1

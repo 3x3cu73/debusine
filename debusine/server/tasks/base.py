@@ -46,9 +46,10 @@ def analyze_celery_worker_tasks() -> dict[str, Any]:
     return metadata
 
 
-class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    DBTask[TD, DTD], metaclass=ABCMeta
-):
+class BaseServerTask[
+    TD: BaseTaskData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](DBTask[TD, DTD], metaclass=ABCMeta):
     """Base class for tasks that run on server-side Celery workers."""
 
     TASK_TYPE = TaskTypes.SERVER

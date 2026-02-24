@@ -11,19 +11,15 @@
 
 from typing import TYPE_CHECKING, assert_never, override
 
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import ConfirmData, DenyAction
-from debusine.tasks.models import BaseDynamicTaskData, Confirmation, OutputData
+from debusine.tasks.models import Confirmation, OutputData
 
 if TYPE_CHECKING:
     from debusine.db.models import User
 
 
-class Confirm(
-    BaseWaitTask[ConfirmData, BaseDynamicTaskData],
-    DefaultDynamicData[ConfirmData],
-):
+class Confirm(BaseWaitTask[ConfirmData]):
     """Task that waits for user confirmation."""
 
     TASK_VERSION = 1

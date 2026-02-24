@@ -30,7 +30,6 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.workflows import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     UpdateSuiteData,
@@ -38,15 +37,11 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import GenerateKeyData
-from debusine.tasks.models import BaseDynamicTaskData
 
 logger = logging.getLogger(__name__)
 
 
-class UpdateSuitesWorkflow(
-    Workflow[UpdateSuitesData, BaseDynamicTaskData],
-    DefaultDynamicData[UpdateSuitesData],
-):
+class UpdateSuitesWorkflow(Workflow[UpdateSuitesData]):
     """Coordinate metadata updates for all suites in the workspace."""
 
     TASK_NAME = "update_suites"

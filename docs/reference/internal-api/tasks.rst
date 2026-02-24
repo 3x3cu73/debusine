@@ -6,8 +6,6 @@ Tasks (internal API)
 
 .. autoclass:: debusine.tasks.BaseTaskWithExecutor
 
-.. autoclass:: debusine.tasks.DefaultDynamicData
-
 .. autoclass:: debusine.tasks.ExtraRepositoryMixin
 
 .. autoclass:: debusine.tasks.RunCommandTask

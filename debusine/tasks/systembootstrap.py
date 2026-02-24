@@ -23,7 +23,7 @@ from debian.deb822 import Deb822, Release
 
 from debusine.client.client_utils import get_url_contents_sha256sum
 from debusine.client.exceptions import ContentValidationError
-from debusine.tasks import DefaultDynamicData, RunCommandTask
+from debusine.tasks import RunCommandTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     SystemBootstrapData,
@@ -33,9 +33,7 @@ from debusine.tasks.models import (
 )
 
 
-class SystemBootstrap[SBD: SystemBootstrapData](
-    abc.ABC, RunCommandTask[SBD, BaseDynamicTaskData], DefaultDynamicData[SBD]
-):
+class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
     """Implement ontology SystemBootstrap."""
 
     TASK_VERSION = 1

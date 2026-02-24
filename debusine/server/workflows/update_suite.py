@@ -18,7 +18,6 @@ from django.db import connection
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, WorkRequest
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.models import GenerateSuiteIndexesData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -34,10 +33,7 @@ from debusine.tasks.models import (
 )
 
 
-class UpdateSuiteWorkflow(
-    Workflow[UpdateSuiteData, BaseDynamicTaskData],
-    DefaultDynamicData[UpdateSuiteData],
-):
+class UpdateSuiteWorkflow(Workflow[UpdateSuiteData]):
     """Update metadata for a single suite."""
 
     TASK_NAME = "update_suite"
