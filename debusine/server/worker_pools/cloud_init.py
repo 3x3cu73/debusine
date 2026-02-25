@@ -15,7 +15,7 @@ from textwrap import dedent
 import yaml
 from django.conf import settings
 
-from debusine.db.models import Token
+from debusine.db.models.auth import Token
 from debusine.server.worker_pools.models import (
     BaseWorkerPoolDataModel,
     DebianRelease,

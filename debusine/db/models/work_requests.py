@@ -74,15 +74,18 @@ from debusine.client.models import (
     RuntimeParameters,
 )
 from debusine.db.metrics import emit_metric
-from debusine.db.models import Collection, CollectionItem, Scope, permissions
+from debusine.db.models.collections import Collection, CollectionItem
 from debusine.db.models.permissions import (
     Allow,
     PermissionUser,
     Role,
+    RoleBase,
+    Roles,
     enforce,
     permission_check,
     permission_filter,
 )
+from debusine.db.models.scopes import Scope
 from debusine.db.models.worker_pools import WorkerPoolTaskExecutionStatistics
 from debusine.db.models.workspaces import Workspace
 from debusine.server import notifications
@@ -232,7 +235,7 @@ class _UnblockStrategy(models.TextChoices):
     MANUAL = "manual", "Manually unblocked"
 
 
-class WorkRequestRoleBase(permissions.RoleBase):
+class WorkRequestRoleBase(RoleBase):
     """WorkRequest role implementation."""
 
     implied_by_scope_roles: frozenset[Scope.Roles]
@@ -313,7 +316,7 @@ class WorkRequestRoleBase(permissions.RoleBase):
         )
 
 
-class WorkRequestRoles(permissions.Roles, WorkRequestRoleBase, enum.ReprEnum):
+class WorkRequestRoles(Roles, WorkRequestRoleBase, enum.ReprEnum):
     """Available roles for a Scope."""
 
     OWNER = Role("owner", implied_by=[Workspace.Roles.OWNER])
