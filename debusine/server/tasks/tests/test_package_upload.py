@@ -26,8 +26,6 @@ from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerThread
 from debusine.server.tasks.tests.sftp_server import FakeSFTPServerThread
-from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
@@ -116,26 +114,21 @@ class PackageUploadTests(TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # input.upload
-                ("internal@collections/name:upload-source", None): ArtifactInfo(
-                    id=10,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "source",
-                            "Files": [{"name": "hello_1.0.dsc"}],
-                        },
-                    ),
-                )
-            }
+        [artifact, _] = self.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "source",
+                    "Files": [{"name": "hello_1.0.dsc"}],
+                },
+            ),
         )
+        self.task.data.input.upload = f"{artifact.id}@artifacts"
 
         self.assertEqual(
-            self.task.compute_dynamic_data(task_db),
-            PackageUploadDynamicData(input_upload_id=10),
+            self.task.compute_dynamic_data(),
+            PackageUploadDynamicData(input_upload_id=artifact.id),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

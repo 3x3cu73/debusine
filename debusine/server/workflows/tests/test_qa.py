@@ -26,7 +26,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     TaskTypes,
 )
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.workflows import (
     QAWorkflow,
@@ -262,7 +262,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             QAWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -298,7 +298,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             QAWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-2",
@@ -361,7 +361,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             ],
         )
 
-        workflow.dynamic_data = workflow.build_dynamic_data(TaskDatabase(wr))
+        workflow.dynamic_data = workflow.compute_dynamic_data()
         self.assertIsNotNone(workflow.dynamic_data)
 
         self.assertEqual(

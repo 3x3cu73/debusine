@@ -33,7 +33,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
@@ -1399,7 +1398,7 @@ class AutopkgtestWorkflowTests(
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             AutopkgtestWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -1432,7 +1431,7 @@ class AutopkgtestWorkflowTests(
         )
         workflow = self.get_workflow(wr)
 
-        workflow.dynamic_data = workflow.compute_dynamic_data(TaskDatabase(wr))
+        workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),

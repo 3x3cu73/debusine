@@ -23,7 +23,7 @@ from debusine.artifacts.models import (
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, TaskDatabase
+from debusine.db.models import Artifact
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -42,7 +42,6 @@ from debusine.tasks.models import (
     SbuildBuildDepResolver,
     SbuildData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
@@ -57,10 +56,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             self.data.backend = BackendType.UNSHARE
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> SbuildWorkflowDynamicData:
+    def compute_dynamic_data(self) -> SbuildWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.
 
@@ -172,23 +168,19 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
         # set in BaseServerTask.__init__() along with work_request
         try:
-            env_id = (
-                TaskDatabase(self.work_request)
-                .get_environment(
-                    lookup,
-                    architecture=build_architecture,
-                    # TODO: This duplicates logic from
-                    # BaseTaskWithExecutor.backend.
-                    backend=(
-                        BackendType.UNSHARE
-                        if self.data.backend == BackendType.AUTO
-                        else self.data.backend
-                    ),
-                    default_category=CollectionCategory.ENVIRONMENTS,
-                    try_variant="sbuild",
-                )
-                .id
-            )
+            env_id = self.work_request.lookup_environment(
+                lookup,
+                architecture=build_architecture,
+                # TODO: This duplicates logic from
+                # BaseTaskWithExecutor.backend.
+                backend=(
+                    BackendType.UNSHARE
+                    if self.data.backend == BackendType.AUTO
+                    else self.data.backend
+                ),
+                default_category=CollectionCategory.ENVIRONMENTS,
+                try_variant="sbuild",
+            ).artifact.id
         except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"

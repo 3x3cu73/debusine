@@ -29,7 +29,6 @@ from debusine.db.models import (
     ArtifactRelation,
     Collection,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
 )
 from debusine.db.models.work_requests import SkipWorkRequest
@@ -1414,7 +1413,7 @@ class PiupartsWorkflowTests(
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             PiupartsWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello in debian:trixie",
@@ -1442,7 +1441,7 @@ class PiupartsWorkflowTests(
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             PiupartsWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello in debian:trixie",
@@ -1478,7 +1477,7 @@ class PiupartsWorkflowTests(
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             PiupartsWorkflowDynamicData(
                 subject="hello linux-base",
                 parameter_summary="hello linux-base in debian:trixie",
@@ -1596,9 +1595,7 @@ class PiupartsWorkflowTests(
                 task_name="piuparts",
             )
 
-            computed_data = self.get_workflow(piuparts).compute_dynamic_data(
-                TaskDatabase(piuparts)
-            )
+            computed_data = self.get_workflow(piuparts).compute_dynamic_data()
             self.assertEqual(
                 computed_data,
                 PiupartsWorkflowDynamicData(

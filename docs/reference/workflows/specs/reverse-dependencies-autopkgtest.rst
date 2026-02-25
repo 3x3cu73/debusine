@@ -61,7 +61,7 @@ package in a suite.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.reverse_dependencies_autopkgtest::ReverseDependenciesAutopkgtestWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.reverse_dependencies_autopkgtest::ReverseDependenciesAutopkgtestWorkflow.compute_dynamic_data
 
 The workflow searches the given suite collection for any source package
 where all the following conditions hold:

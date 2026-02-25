@@ -49,7 +49,6 @@ from debusine.tasks.models import (
     OutputData,
     RegressionAnalysis,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class BlhcWorkflow(
@@ -115,10 +114,7 @@ class BlhcWorkflow(
             )
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BlhcWorkflowDynamicData:
+    def compute_dynamic_data(self) -> BlhcWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

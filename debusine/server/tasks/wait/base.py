@@ -10,15 +10,35 @@
 """Base support for wait tasks."""
 
 from abc import ABCMeta
+from typing import override
 
-from debusine.artifacts.models import TaskTypes
-from debusine.server.tasks.base import BaseServerTask
+from debusine.artifacts.models import TaskTypes, WorkRequestResults
+from debusine.db.models import WorkRequest
+from debusine.db.models.tasks import DBTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 
 
 class BaseWaitTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseServerTask[TD, DTD], metaclass=ABCMeta
+    DBTask[TD, DTD], metaclass=ABCMeta
 ):
     """Base class for wait tasks."""
 
     TASK_TYPE = TaskTypes.WAIT
+
+    @override
+    def execute(self) -> WorkRequest.Results:
+        raise AssertionError("execute called on a Wait task")
+
+    @override
+    def _execute(self) -> WorkRequestResults:
+        raise AssertionError("_execute called on a Wait task")
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        return set()
+
+    @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        return None, None

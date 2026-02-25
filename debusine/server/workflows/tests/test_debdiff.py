@@ -24,7 +24,6 @@ from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     Collection,
-    TaskDatabase,
     WorkRequest,
     Workspace,
 )
@@ -881,7 +880,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         workflow = self.get_workflow(work_request)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(work_request)),
+            workflow.compute_dynamic_data(),
             DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: 1.0.0 → 2.0.0",
@@ -899,9 +898,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         work_request = self.create_debdiff_workflow()
         workflow = self.get_workflow(work_request)
 
-        workflow.dynamic_data = workflow.build_dynamic_data(
-            TaskDatabase(work_request)
-        )
+        workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(
             workflow.get_input_artifacts(),
@@ -954,7 +951,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         workflow = self.get_workflow(work_request)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(work_request)),
+            workflow.compute_dynamic_data(),
             DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: 1.0.0 → 2.0.0",
@@ -979,7 +976,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         workflow = self.get_workflow(work_request)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(work_request)),
+            workflow.compute_dynamic_data(),
             DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: missing → 2.0.0",

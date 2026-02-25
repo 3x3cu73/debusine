@@ -58,7 +58,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 _comma_sep_re = re.compile(r"\s*,\s*")
 
@@ -435,9 +434,8 @@ class ReverseDependenciesAutopkgtestWorkflow(
             self._populate_single(source, binaries)
 
     @override
-    def build_dynamic_data(
+    def compute_dynamic_data(
         self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> ReverseDependenciesAutopkgtestWorkflowDynamicData:
         r"""
         Compute dynamic data for this workflow.

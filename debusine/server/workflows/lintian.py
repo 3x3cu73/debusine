@@ -55,7 +55,6 @@ from debusine.tasks.models import (
     RegressionAnalysis,
     RegressionAnalysisStatus,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class LintianWorkflow(
@@ -314,10 +313,7 @@ class LintianWorkflow(
             self.orchestrate_child(regression_analysis)
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> LintianWorkflowDynamicData:
+    def compute_dynamic_data(self) -> LintianWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

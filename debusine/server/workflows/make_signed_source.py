@@ -38,7 +38,6 @@ from debusine.tasks.models import (
     LookupSingle,
     SbuildInput,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class MakeSignedSourceWorkflow(
@@ -49,10 +48,7 @@ class MakeSignedSourceWorkflow(
     TASK_NAME = "make_signed_source"
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> MakeSignedSourceWorkflowDynamicData:
+    def compute_dynamic_data(self) -> MakeSignedSourceWorkflowDynamicData:
         """
         Compute dynamic data.
 

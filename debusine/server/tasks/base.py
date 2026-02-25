@@ -57,7 +57,34 @@ class BaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     # automatically run within a single transaction.
     TASK_MANAGES_TRANSACTIONS = False
 
-    work_request: WorkRequest
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
+
+        # Compute dynamic task to extract source package
+        # TODO: this value can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        dynamic_data = self.compute_dynamic_data()
+
+        provided_tags: set[str] = set()
+        if package_name := dynamic_data.get_source_package_name():
+            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
+        return provided_tags
+
+    @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        # Compute dynamic task to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = self.compute_dynamic_data()
+        return (
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
+        )
 
     @override
     def execute(self) -> WorkRequest.Results:

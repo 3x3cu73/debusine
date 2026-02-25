@@ -24,20 +24,20 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     TaskTypes,
+    WorkRequestResults,
 )
 from debusine.client.models import LookupChildType, RuntimeParameter
 from debusine.db.models import (
     Collection,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.tasks import DBTask
 from debusine.db.models.work_requests import (
     InternalTaskError,
     StatusChangeError,
 )
-from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
@@ -54,7 +54,6 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +75,7 @@ class WorkflowRunError(Exception):
 
 
 class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
-    BaseServerTask[WD, DTD], metaclass=ABCMeta
+    DBTask[WD, DTD], metaclass=ABCMeta
 ):
     """
     Base class for workflow orchestrators.
@@ -135,10 +134,10 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         """
         # Do nothing by default
 
-    def ensure_dynamic_data(self, task_database: TaskDatabaseInterface) -> None:
+    def ensure_dynamic_data(self) -> None:
         """Ensure that this workflow's dynamic task data has been computed."""
         if self.work_request.dynamic_task_data is None:
-            dynamic_task_data = self.compute_dynamic_data(task_database)
+            dynamic_task_data = self.compute_dynamic_data()
             self.work_request.dynamic_task_data = dynamic_task_data.model_dump(
                 mode="json", exclude_unset=True
             )
@@ -585,9 +584,40 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         ]
 
     @override
-    def _execute(self) -> WorkRequest.Results:
-        """Unused abstract method from DBTask: populate() is used instead."""
-        raise NotImplementedError()
+    def get_user_provided_tags(self) -> set[str]:
+        # Prevent circular import
+        import debusine.tasks.tags as ttags
+
+        # Compute dynamic task to extract source package
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        dynamic_data = self.compute_dynamic_data()
+
+        provided_tags: set[str] = set()
+        if package_name := dynamic_data.get_source_package_name():
+            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
+        return provided_tags
+
+    @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        # Compute dynamic task to extract subject and configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = self.compute_dynamic_data()
+        return (
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
+        )
+
+    @override
+    def execute(self) -> WorkRequest.Results:
+        raise AssertionError("execute called on a Workflow task")
+
+    @override
+    def _execute(self) -> WorkRequestResults:
+        raise AssertionError("_execute called on a Workflow task")
 
 
 def describe_exc(exception: Exception) -> str:
@@ -660,9 +690,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
                 # log information about both the workflow callback and the
                 # workflow.
                 run_or_raise_workflow_run_error(
-                    partial(
-                        orchestrator.ensure_dynamic_data, TaskDatabase(parent)
-                    ),
+                    orchestrator.ensure_dynamic_data,
                     f"Failed to compute dynamic data for "
                     f"{parent.task_type}/{parent.task_name} ({parent.id}): "
                     f"{{message}}",
@@ -684,10 +712,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
             case (TaskTypes.WORKFLOW, _):
                 with work_request.running_workflow_orchestrator():
                     run_or_raise_workflow_run_error(
-                        partial(
-                            orchestrator.ensure_dynamic_data,
-                            TaskDatabase(orchestrator.work_request),
-                        ),
+                        orchestrator.ensure_dynamic_data,
                         "Failed to compute dynamic data: {message}",
                         "dynamic-data-failed",
                     )

@@ -46,7 +46,6 @@ from debusine.tasks.models import (
     InputArtifactSingle,
     LookupMultiple,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 logger = logging.getLogger(__name__)
 
@@ -400,10 +399,7 @@ class PackagePublishWorkflow(
         return True
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> PackagePublishWorkflowDynamicData:
+    def compute_dynamic_data(self) -> PackagePublishWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

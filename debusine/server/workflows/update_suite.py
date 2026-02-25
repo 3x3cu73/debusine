@@ -32,7 +32,6 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class UpdateSuiteWorkflow(
@@ -64,10 +63,7 @@ class UpdateSuiteWorkflow(
         return suite
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def compute_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data for this workflow.
 

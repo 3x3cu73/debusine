@@ -50,7 +50,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 PackageName = NewType("PackageName", str)
 Architecture = NewType("Architecture", str)
@@ -65,10 +64,7 @@ class DebDiffWorkflow(
     TASK_NAME = "debdiff"
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> DebDiffWorkflowDynamicData:
+    def compute_dynamic_data(self) -> DebDiffWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

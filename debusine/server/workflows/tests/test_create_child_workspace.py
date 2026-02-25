@@ -12,7 +12,7 @@
 from typing import Any
 
 import debusine.worker.tags as wtags
-from debusine.db.models import TaskDatabase, WorkRequest, Workspace
+from debusine.db.models import WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateChildWorkspaceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
@@ -48,7 +48,7 @@ class CreateChildWorkspaceWorkflowTests(TestCase):
         workflow = self.create_workflow({"suffix": "test"})
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
+            workflow.compute_dynamic_data(),
             BaseDynamicTaskData(subject="test", parameter_summary="test"),
         )
 

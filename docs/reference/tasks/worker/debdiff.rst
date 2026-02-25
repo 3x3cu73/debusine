@@ -22,7 +22,7 @@ The ``task_data`` associated to this task can contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.debdiff::DebDiff.build_dynamic_data
+  :method: debusine.tasks.debdiff::DebDiff.compute_dynamic_data
 
 
 .. note::

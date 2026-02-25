@@ -72,16 +72,14 @@ minimum, that class should look like this:
 
         TASK_NAME = "foo"
 
-        def build_dynamic_data(
-            self, task_database: TaskDatabaseInterface
-        ) -> BaseDynamicTaskData:
+        def compute_dynamic_data(self) -> BaseDynamicTaskData:
             """Compute dynamic data for this workflow."""
             return BaseDynamicTaskData(subject=...)
 
         def populate(self) -> None:
             """Create work requests."""
 
-The ``build_dynamic_data`` method is typically less complex for workflows
+The ``compute_dynamic_data`` method is typically less complex for workflows
 than for tasks.  In the workflow case, it usually just needs to compute a
 reasonable ``subject`` for a workflow instance based on ``self.data`` (see
 :ref:`task-configuration`) and perhaps also ``parameter_summary`` describing

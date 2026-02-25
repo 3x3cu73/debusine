@@ -25,7 +25,9 @@ from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseTask, inputs
+from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
+    BackendType,
     LookupMultiple,
     LookupSingle,
 )
@@ -191,3 +193,29 @@ class TaskDatabase(TaskDatabaseInterface):
             if inp.stage > stage:
                 continue
             inp.resolve_to_task(task, self)
+
+    @override
+    def lookup_environment(
+        self,
+        lookup: LookupSingle,
+        *,
+        architecture: str | None = None,
+        backend: BackendType | None = None,
+        default_category: CollectionCategory | None = None,
+        image_category: "ExecutorImageCategory | None" = None,
+        try_variant: str | None = None,
+    ) -> ArtifactInfo:
+        return (
+            None
+            if lookup is None
+            else self._make_artifact_info(
+                self.work_request.lookup_environment(
+                    lookup,
+                    architecture=architecture,
+                    backend=backend,
+                    default_category=default_category,
+                    image_category=image_category,
+                    try_variant=try_variant,
+                ).artifact
+            )
+        )

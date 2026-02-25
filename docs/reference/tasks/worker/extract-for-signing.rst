@@ -27,7 +27,7 @@ The ``task_data`` for this task may contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.extract_for_signing::ExtractForSigning.build_dynamic_data
+  :method: debusine.tasks.extract_for_signing::ExtractForSigning.compute_dynamic_data
 
 The task operates as follows:
 

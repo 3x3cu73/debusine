@@ -47,6 +47,6 @@ The ``task_data`` associated to this task can contain the following keys:
 The task computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.tasks.piuparts::Piuparts.build_dynamic_data
+  :method: debusine.tasks.piuparts::Piuparts.compute_dynamic_data
 
 The ``piuparts`` output will be provided as a new artifact.

@@ -22,7 +22,6 @@ from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     Artifact,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     default_workspace,
@@ -177,7 +176,7 @@ class SbuildWorkflowTests(
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             SbuildWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -212,7 +211,7 @@ class SbuildWorkflowTests(
             ],
         )
 
-        wf.dynamic_data = wf.build_dynamic_data(TaskDatabase(wr))
+        wf.dynamic_data = wf.compute_dynamic_data()
 
         self.assertIsNotNone(wf.dynamic_data)
         self.assertEqual(

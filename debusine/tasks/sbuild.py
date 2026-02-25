@@ -124,7 +124,7 @@ class Sbuild(
         return self.environment.data.codename
 
     @override
-    def build_dynamic_data(self) -> SbuildDynamicData:
+    def compute_dynamic_data(self) -> SbuildDynamicData:
         r"""
         Resolve artifact lookups for this task.
 

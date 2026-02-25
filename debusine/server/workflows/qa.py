@@ -46,7 +46,6 @@ from debusine.tasks.models import (
     RegressionAnalysis,
     RegressionAnalysisStatus,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class QAWorkflow(
@@ -57,10 +56,7 @@ class QAWorkflow(
     TASK_NAME = "qa"
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> QAWorkflowDynamicData:
+    def compute_dynamic_data(self) -> QAWorkflowDynamicData:
         """
         Compute dynamic data for this workflow.
 

@@ -10,9 +10,11 @@
 """Tests for base workflow code."""
 
 import logging
-from typing import ClassVar
+from typing import ClassVar, override
 from unittest import mock
 
+import debusine.tasks.tags as ttags
+from debusine.artifacts.models import WorkRequestResults
 from debusine.client.models import RuntimeParameter
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
@@ -32,8 +34,65 @@ from debusine.tasks.models import (
     OutputData,
     OutputDataError,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase, preserve_db_task_registry
+
+
+class WorkflowTests(TestCase):
+    """Test :py:class:`Workflow`."""
+
+    @preserve_db_task_registry()
+    def make_concrete_workflow(
+        self,
+    ) -> Workflow[BaseWorkflowData, BaseDynamicTaskData]:
+        """Instantiate a concrete instance of Workflow."""
+
+        class ConcreteWorkflow(Workflow[BaseWorkflowData, BaseDynamicTaskData]):
+            """Concrete implementation of Workflow."""
+
+            TASK_VERSION = 1
+
+            @override
+            def populate(self) -> None:
+                raise NotImplementedError()
+
+            @override
+            def compute_dynamic_data(self) -> BaseDynamicTaskData:
+                return BaseDynamicTaskData()
+
+            @override
+            def _execute(self) -> WorkRequestResults:
+                raise NotImplementedError()
+
+        work_request = self.playground.create_workflow(
+            task_name="concreteworkflow"
+        )
+        task = work_request.get_task()
+        assert isinstance(task, Workflow)
+        return task
+
+    def test_get_user_provided_tags_no_source_package_name(self) -> None:
+        task = self.make_concrete_workflow()
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value=None
+        )
+        with mock.patch.object(
+            task, "compute_dynamic_data", return_value=early_dynamic_task_data
+        ):
+            tags = task.get_user_provided_tags()
+        self.assertCountEqual(tags, [])
+
+    def test_get_user_provided_tags_with_source_package_name(self) -> None:
+        task = self.make_concrete_workflow()
+        early_dynamic_task_data = mock.Mock()
+        early_dynamic_task_data.get_source_package_name = mock.Mock(
+            return_value="foo"
+        )
+        with mock.patch.object(
+            task, "compute_dynamic_data", return_value=early_dynamic_task_data
+        ):
+            tags = task.get_user_provided_tags()
+        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
 
 
 class OrchestrateWorkflowTests(TestCase):
@@ -138,10 +197,8 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             TASK_NAME = "example"
 
-            def compute_dynamic_data(
-                self,
-                task_database: TaskDatabaseInterface,  # noqa: ARG002, U100
-            ) -> ExampleDynamicData:
+            @override
+            def compute_dynamic_data(self) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 
             def populate(self) -> None:
@@ -470,10 +527,8 @@ class OrchestrateWorkflowTests(TestCase):
         ):
             TASK_NAME = "example"
 
-            def compute_dynamic_data(
-                self,
-                task_database: TaskDatabaseInterface,  # noqa: ARG002, U100
-            ) -> ExampleDynamicData:
+            @override
+            def compute_dynamic_data(self) -> ExampleDynamicData:
                 return ExampleDynamicData(dynamic="foo")
 
             def populate(self) -> None:

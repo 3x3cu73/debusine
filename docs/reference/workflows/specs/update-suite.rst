@@ -16,7 +16,7 @@ files such as ``Contents-*``.
 The workflow computes dynamic metadata as:
 
 .. dynamic_data::
-  :method: debusine.server.workflows.update_suite::UpdateSuiteWorkflow.build_dynamic_data
+  :method: debusine.server.workflows.update_suite::UpdateSuiteWorkflow.compute_dynamic_data
 
 The workflow creates a :task:`GenerateSuiteIndexes` task, with task data as
 follows:

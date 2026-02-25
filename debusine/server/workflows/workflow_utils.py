@@ -33,7 +33,7 @@ from debusine.artifacts.models import (
     get_source_package_name,
 )
 from debusine.client.models import LookupChildType, LookupResultType
-from debusine.db.models import Artifact, ArtifactRelation, TaskDatabase
+from debusine.db.models import Artifact, ArtifactRelation
 from debusine.server.collections.lookup import LookupResult, reconstruct_lookup
 from debusine.tasks import TaskConfigError, ensure_artifact_categories
 from debusine.tasks.models import (
@@ -461,17 +461,16 @@ def configure_for_overlay_suite(
     if extra_repositories is None:
         extra_repositories = []
 
-    task_database = TaskDatabase(workflow.work_request)
-    environment_artifact = task_database.get_environment(
+    environment_artifact = workflow.work_request.lookup_environment(
         environment,
         architecture=architecture,
         backend=backend,
         default_category=CollectionCategory.ENVIRONMENTS,
         try_variant=try_variant,
-    )
-    assert isinstance(environment_artifact.data, DebianSystemTarball)
-    mirror = environment_artifact.data.mirror
-    components = environment_artifact.data.components
+    ).artifact.create_data()
+    assert isinstance(environment_artifact, DebianSystemTarball)
+    mirror = environment_artifact.mirror
+    components = environment_artifact.components
 
     return list(extra_repositories) + [
         ExtraExternalRepository(

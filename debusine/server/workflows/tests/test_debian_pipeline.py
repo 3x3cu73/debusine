@@ -20,7 +20,7 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, TaskDatabase, WorkRequest
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import (
     DebianPipelineWorkflow,
     WorkflowValidationError,
@@ -159,7 +159,7 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         workflow = self.get_workflow(wr)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            workflow.compute_dynamic_data(),
             DebianPipelineWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",

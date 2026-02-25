@@ -20,7 +20,6 @@ from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
 from debusine.test.test_utils import preserve_task_registry
@@ -42,10 +41,18 @@ class DBTaskTests(TestCase):
             TASK_VERSION = 1
 
             @override
-            def build_dynamic_data(
-                self, task_database: TaskDatabaseInterface
-            ) -> BaseDynamicTaskData:
-                return BaseDynamicTaskData()
+            def get_user_provided_tags(self) -> set[str]:
+                raise NotImplementedError()
+
+            @override
+            def get_task_configuration_subject_context(
+                self,
+            ) -> tuple[str | None, str | None]:
+                return None, None
+
+            @override
+            def compute_dynamic_data(self) -> BaseDynamicTaskData:
+                raise NotImplementedError()
 
             @override
             def _execute(self) -> WorkRequestResults:
@@ -137,30 +144,6 @@ class DBTaskTests(TestCase):
                 ttags.GROUP_PREFIX + f"{ws.scope.name}:{ws.name}:test",
             ],
         )
-
-    def test_get_user_provided_tags_no_source_package_name(self) -> None:
-        task = self.make_concrete_dbtask()
-        early_dynamic_task_data = mock.Mock()
-        early_dynamic_task_data.get_source_package_name = mock.Mock(
-            return_value=None
-        )
-        with mock.patch.object(
-            task, "compute_dynamic_data", return_value=early_dynamic_task_data
-        ):
-            tags = task.get_user_provided_tags()
-        self.assertCountEqual(tags, [])
-
-    def test_get_user_provided_tags_with_source_package_name(self) -> None:
-        task = self.make_concrete_dbtask()
-        early_dynamic_task_data = mock.Mock()
-        early_dynamic_task_data.get_source_package_name = mock.Mock(
-            return_value="foo"
-        )
-        with mock.patch.object(
-            task, "compute_dynamic_data", return_value=early_dynamic_task_data
-        ):
-            tags = task.get_user_provided_tags()
-        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
 
     def test_compute_tagsets(self) -> None:
         task = self.make_concrete_dbtask()

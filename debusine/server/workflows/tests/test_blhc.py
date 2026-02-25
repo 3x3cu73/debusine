@@ -30,7 +30,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    TaskDatabase,
     WorkRequest,
     Workspace,
 )
@@ -993,7 +992,7 @@ class BlhcWorkflowTests(
         )
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
+            workflow.compute_dynamic_data(),
             BlhcWorkflowDynamicData(
                 subject="hello",
                 source_artifact_id=self.source_artifact.id,
@@ -1025,7 +1024,7 @@ class BlhcWorkflowTests(
         )
 
         self.assertEqual(
-            workflow.compute_dynamic_data(TaskDatabase(workflow.work_request)),
+            workflow.compute_dynamic_data(),
             BlhcWorkflowDynamicData(
                 subject="hello hello-traditional",
                 source_artifact_id=self.source_artifact.id,
