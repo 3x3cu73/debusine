@@ -10,7 +10,7 @@
 """Unit tests for lookups of items in collections."""
 
 from collections.abc import Iterable, Sequence
-from typing import Any, ClassVar, assert_never
+from typing import Any, ClassVar, Literal, assert_never
 from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
@@ -23,6 +23,7 @@ from debusine.artifacts.models import (
     DebusinePromise,
 )
 from debusine.client.models import LookupChildType, LookupResultType
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -33,7 +34,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.lookups import LookupResult
+from debusine.db.models.lookups import LookupCacheGroup, LookupResult
 from debusine.server.collections.lookup import (
     artifact_ids,
     lookup_multiple,
@@ -41,7 +42,7 @@ from debusine.server.collections.lookup import (
     reconstruct_lookup,
 )
 from debusine.server.collections.tests.test_base import DebusineTestManager
-from debusine.tasks.models import LookupMultiple, LookupSingle
+from debusine.tasks.models import LookupDict, LookupMultiple, LookupSingle
 from debusine.test.django import TestCase
 
 
@@ -396,6 +397,7 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         # Inheritance chain is always followed for public datasets
         wstart.set_inheritance([wpublic])
+        context.clear_lookup_cache()
         self.assert_lookup_equal(
             lookup, cpublic, user=AnonymousUser(), workspace=wstart
         )
@@ -405,6 +407,7 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         # Inheritance chain on private datasets is followed only if logged in
         wstart.set_inheritance([wprivate])
+        context.clear_lookup_cache()
         self.assert_lookup_fails(lookup, user=AnonymousUser(), workspace=wstart)
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wstart
@@ -412,6 +415,7 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         # Inheritance chain skips private datasets but can see public ones
         wstart.set_inheritance([wprivate, wpublic])
+        context.clear_lookup_cache()
         self.assert_lookup_equal(
             lookup, cpublic, user=AnonymousUser(), workspace=wstart
         )
@@ -636,6 +640,95 @@ class LookupSingleTests(LookupMixin, TestCase):
                             expect_type=expect_type,
                         )
 
+    def test_caching(self) -> None:
+        this_workspace = default_workspace()
+        other_workspace = self.playground.create_workspace(name="other")
+        workflow = self.playground.create_workflow()
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
+        item = self.create_artifact_item(collection, "artifact")
+        lookup = f"{collection_lookup}/artifact"
+        expected_cache: LookupCacheGroup[LookupSingle, LookupResult] = (
+            LookupCacheGroup()
+        )
+
+        for (
+            workspace,
+            user,
+            default_category,
+            workflow_root,
+            expect_type,
+            expected_queries,
+            expected,
+        ) in (
+            (None, None, None, None, None, 3, item),
+            (other_workspace, None, None, None, None, 1, None),
+            (None, AnonymousUser(), None, None, None, 3, item),
+            (None, None, CollectionCategory.SUITE, None, None, 3, item),
+            (None, None, None, workflow, None, 3, item),
+            (None, None, None, None, LookupChildType.BARE, 3, None),
+        ):
+            lookup_workspace = workspace or this_workspace
+            lookup_user = user or self.user
+            lookup_expect_type = expect_type or LookupChildType.ANY
+            with (
+                self.subTest(
+                    workspace=repr(workspace),
+                    user=repr(user),
+                    default_category=str(default_category),
+                    workflow_root=repr(workflow_root),
+                    expect_type=str(expect_type),
+                ),
+                self.assertNumQueries(expected_queries),
+            ):
+                if expected is not None:
+                    self.assert_lookup_equal(
+                        lookup,
+                        expected,
+                        user=lookup_user,
+                        workspace=lookup_workspace,
+                        parent_collection_lookup=collection_lookup,
+                        default_category=default_category,
+                        workflow_root=workflow_root,
+                        expect_type=lookup_expect_type,
+                    )
+                    expected_cache[
+                        (
+                            lookup,
+                            lookup_workspace,
+                            lookup_user,
+                            default_category,
+                            workflow_root,
+                            lookup_expect_type,
+                        )
+                    ] = self.make_result(
+                        expected, parent_collection_lookup=collection_lookup
+                    )
+                else:
+                    with self.assertRaises(LookupError):
+                        lookup_single(
+                            lookup,
+                            lookup_workspace,
+                            user=lookup_user,
+                            default_category=default_category,
+                            workflow_root=workflow_root,
+                            expect_type=lookup_expect_type,
+                        )
+
+        self.assertEqual(context.lookup_cache.single, expected_cache)
+
+        with self.assertNumQueries(0):
+            self.assert_lookup_equal(
+                lookup,
+                item,
+                workspace=this_workspace,
+                parent_collection_lookup=collection_lookup,
+            )
+
+        self.assertEqual(context.lookup_cache.single, expected_cache)
+
 
 class LookupMultipleTests(LookupMixin, TestCase):
     """Tests for lookup_multiple."""
@@ -651,16 +744,20 @@ class LookupMultipleTests(LookupMixin, TestCase):
         lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
+        user: User | AnonymousUser | Literal[True] = True,
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup's result is as expected."""
+        if user is True:
+            user = self.user
+
         self.assertEqual(
             lookup_multiple(
                 self.parse_lookup(lookup),
                 workspace or default_workspace(),
-                user=self.user,
+                user=user,
                 **kwargs,
             ),
             tuple(
@@ -1215,6 +1312,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 artifact_items,
                 parent_collection_lookup=collection_lookup,
             )
+        context.clear_lookup_cache()
         with self.assertNumQueries(3):
             self.assert_lookup_equal(
                 {
@@ -1224,6 +1322,101 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 collection_items,
                 parent_collection_lookup=collection_lookup,
             )
+
+    def test_caching(self) -> None:
+        this_workspace = default_workspace()
+        other_workspace = self.playground.create_workspace(name="other")
+        workflow = self.playground.create_workflow()
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
+        items = [
+            self.create_artifact_item(collection, f"artifact{i}")
+            for i in range(10)
+        ]
+        lookup = {"collection": collection_lookup}
+        expected_cache: LookupCacheGroup[LookupDict, Sequence[LookupResult]] = (
+            LookupCacheGroup()
+        )
+
+        for (
+            workspace,
+            user,
+            default_category,
+            workflow_root,
+            expect_type,
+            expected_queries,
+            expected,
+        ) in (
+            (None, None, None, None, None, 2, items),
+            (other_workspace, None, None, None, None, 1, None),
+            (None, AnonymousUser(), None, None, None, 2, items),
+            (None, None, CollectionCategory.SUITE, None, None, 2, items),
+            (None, None, None, workflow, None, 2, items),
+            (None, None, None, None, LookupChildType.BARE, 1, None),
+        ):
+            lookup_workspace = workspace or this_workspace
+            lookup_user = user or self.user
+            lookup_expect_type = expect_type or LookupChildType.ANY
+            with (
+                self.subTest(
+                    workspace=repr(workspace),
+                    user=repr(user),
+                    default_category=str(default_category),
+                    workflow_root=repr(workflow_root),
+                    expect_type=str(expect_type),
+                ),
+                self.assertNumQueries(expected_queries),
+            ):
+                if expected is not None:
+                    self.assert_lookup_equal(
+                        lookup,
+                        expected,
+                        user=lookup_user,
+                        workspace=lookup_workspace,
+                        parent_collection_lookup=collection_lookup,
+                        default_category=default_category,
+                        workflow_root=workflow_root,
+                        expect_type=lookup_expect_type,
+                    )
+                    expected_cache[
+                        (
+                            LookupDict.model_validate(lookup),
+                            lookup_workspace,
+                            lookup_user,
+                            default_category,
+                            workflow_root,
+                            lookup_expect_type,
+                        )
+                    ] = tuple(
+                        self.make_result(
+                            item, parent_collection_lookup=collection_lookup
+                        )
+                        for item in expected
+                    )
+                else:
+                    with self.assertRaises(LookupError):
+                        lookup_multiple(
+                            self.parse_lookup(lookup),
+                            lookup_workspace,
+                            user=lookup_user,
+                            default_category=default_category,
+                            workflow_root=workflow_root,
+                            expect_type=lookup_expect_type,
+                        )
+
+        self.assertEqual(context.lookup_cache.dictionary, expected_cache)
+
+        with self.assertNumQueries(0):
+            self.assert_lookup_equal(
+                lookup,
+                items,
+                workspace=this_workspace,
+                parent_collection_lookup=collection_lookup,
+            )
+
+        self.assertEqual(context.lookup_cache.dictionary, expected_cache)
 
 
 class ReconstructLookupTests(LookupMixin, TestCase):

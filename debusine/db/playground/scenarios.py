@@ -1153,6 +1153,7 @@ class UIRegressionTesting(DebianWorkspace):
             # Simulate sbuild completion so that the blhc workflow can be
             # populated.
             self.simulate_sbuild()
+            context.clear_lookup_cache()
             orchestrate_workflow(self.workflow_debian_pipeline)
 
             self.simulate_blhc()

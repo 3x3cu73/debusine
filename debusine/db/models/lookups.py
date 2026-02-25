@@ -14,13 +14,20 @@ These are mainly used by :py:mod:`debusine.server.collections.lookup`, but
 are defined here to reduce import cycles.
 """
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Literal
 
-from debusine.client.models import LookupResultType
+from django.contrib.auth.models import AnonymousUser
+
+from debusine.artifacts.models import CollectionCategory
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models.artifacts import Artifact
+from debusine.db.models.auth import User
 from debusine.db.models.collections import Collection, CollectionItem
-from debusine.tasks.models import LookupSingle
+from debusine.db.models.work_requests import WorkRequest
+from debusine.db.models.workspaces import Workspace
+from debusine.tasks.models import LookupDict, LookupSingle
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -77,3 +84,31 @@ class LookupResultCollection(LookupResult):
 
     result_type: Literal[LookupResultType.COLLECTION]
     collection: Collection
+
+
+class LookupCacheGroup[Lookup, Result](
+    dict[
+        tuple[
+            Lookup,
+            Workspace,
+            User | AnonymousUser,
+            CollectionCategory | None,
+            WorkRequest | None,
+            LookupChildType,
+        ],
+        Result,
+    ]
+):
+    """A cache for a particular kind of lookup."""
+
+
+@dataclass(slots=True)
+class LookupCache:
+    """A cache of lookups that have been performed in the current context."""
+
+    single: LookupCacheGroup[LookupSingle, LookupResult] = field(
+        default_factory=LookupCacheGroup
+    )
+    dictionary: LookupCacheGroup[LookupDict, Sequence[LookupResult]] = field(
+        default_factory=LookupCacheGroup
+    )

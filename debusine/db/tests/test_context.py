@@ -16,8 +16,14 @@ from typing import Any, ClassVar
 
 from django.db import connection
 
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, Token, User, Workspace
+from debusine.db.models.lookups import (
+    LookupCache,
+    LookupCacheGroup,
+    LookupResult,
+)
 from debusine.db.playground import scenarios
 from debusine.test.django import (
     PlaygroundTestCase,
@@ -31,6 +37,21 @@ class TestContextBase(PlaygroundTestCase):
 
     scenario = scenarios.DefaultContext()
 
+    def setUp(self) -> None:
+        """Set up useful attributes."""
+        super().setUp()
+        self.lookup_cache_single_key = (
+            1,
+            self.scenario.workspace,
+            self.scenario.user,
+            None,
+            None,
+            LookupChildType.ANY,
+        )
+        self.lookup_cache_single_value = LookupResult(
+            result_type=LookupResultType.BARE
+        )
+
     def assert_context_initial(self) -> None:
         """Check that the context has initial values."""
         self.assertIsNone(context.worker_token)
@@ -40,6 +61,7 @@ class TestContextBase(PlaygroundTestCase):
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
+        self.assertEqual(context.lookup_cache, LookupCache())
         with self.assertRaisesRegex(
             ContextConsistencyError, r"scope is not set in context"
         ):
@@ -71,6 +93,18 @@ class TestContextBase(PlaygroundTestCase):
             self.scenario.workspace,
         )
         self.assertTrue(context.permission_checks_disabled)
+        self.assertEqual(
+            context.lookup_cache,
+            LookupCache(
+                single=LookupCacheGroup(
+                    {
+                        self.lookup_cache_single_key: (
+                            self.lookup_cache_single_value
+                        )
+                    }
+                )
+            ),
+        )
 
 
 class TestAppContext(TestContextBase, TestCase):
@@ -117,6 +151,9 @@ class TestAppContext(TestContextBase, TestCase):
             context.set_worker_token(self.worker_token)
             self.scenario.workspace.set_current()
             context._permission_checks_disabled.set(True)
+            context.lookup_cache.single[self.lookup_cache_single_key] = (
+                self.lookup_cache_single_value
+            )
             self.assert_context_all_set()
 
         self.assert_context_initial()
@@ -129,6 +166,9 @@ class TestAppContext(TestContextBase, TestCase):
             context.set_worker_token(self.worker_token)
             self.scenario.workspace.set_current()
             context._permission_checks_disabled.set(True)
+            context.lookup_cache.single[self.lookup_cache_single_key] = (
+                self.lookup_cache_single_value
+            )
 
             with context.local():
                 context.reset()
@@ -145,6 +185,9 @@ class TestAppContext(TestContextBase, TestCase):
         context.set_worker_token(self.worker_token)
         self.scenario.workspace.set_current()
         context._permission_checks_disabled.set(True)
+        context.lookup_cache.single[self.lookup_cache_single_key] = (
+            self.lookup_cache_single_value
+        )
         self.assert_context_all_set()
 
         context.reset()
@@ -157,6 +200,9 @@ class TestAppContext(TestContextBase, TestCase):
         context.set_worker_token(self.worker_token)
         self.scenario.workspace.set_current()
         context._permission_checks_disabled.set(True)
+        context.lookup_cache.single[self.lookup_cache_single_key] = (
+            self.lookup_cache_single_value
+        )
 
         def _test() -> None:
             # Application context is preserved when entering a Task
@@ -352,6 +398,9 @@ class TestThread(TestContextBase, TransactionTestCase):
         context.set_worker_token(self.worker_token)
         self.scenario.workspace.set_current()
         context._permission_checks_disabled.set(True)
+        context.lookup_cache.single[self.lookup_cache_single_key] = (
+            self.lookup_cache_single_value
+        )
 
         def _test() -> None:
             # Application context is cleared when changing Thread
@@ -362,6 +411,9 @@ class TestThread(TestContextBase, TransactionTestCase):
             context.set_worker_token(token1)
             workspace1.set_current()
             context._permission_checks_disabled.set(True)
+            context.lookup_cache.single[self.lookup_cache_single_key] = (
+                self.lookup_cache_single_value
+            )
 
             self.assertEqual(context.scope, scope1)
             self.assertIsNotNone(context._scope_roles.get())
