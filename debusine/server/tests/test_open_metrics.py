@@ -10,12 +10,8 @@
 """Tests for OpenMetrics statistics in Debusine."""
 
 import datetime as dt
-from collections.abc import Iterator
-from contextlib import contextmanager
-from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
-from django.utils import timezone
 from prometheus_client.core import Metric
 
 from debusine.artifacts import LocalArtifact
@@ -227,14 +223,8 @@ class DebusineCollectorTests(TestCase):
         self.assertMetricEquals(gauge, 1, active="1")
         self.assertMetricEquals(gauge, 1, active="0")
 
-    @contextmanager
-    def freeze_time(self) -> Iterator[None]:
-        frozen_time = timezone.now()
-        with mock.patch("django.utils.timezone.now", return_value=frozen_time):
-            yield
-
     def test_count_user_activity(self) -> None:
-        with self.freeze_time():
+        with self.freeze_time() as frozen_time:
             for username, ages in (
                 ("user1", (0, 365)),
                 ("user2", (4, 5)),
@@ -245,7 +235,7 @@ class DebusineCollectorTests(TestCase):
                 user = self.playground.create_user(username)
                 for days in ages:
                     wr = self.playground.create_workflow(created_by=user)
-                    wr.created_at = timezone.now() - dt.timedelta(days=days)
+                    wr.created_at = frozen_time - dt.timedelta(days=days)
                     wr.save()
 
             gauge = self.collector().count_user_activity()
@@ -263,7 +253,7 @@ class DebusineCollectorTests(TestCase):
 
     @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
     def test_count_user_identities_activity(self) -> None:
-        with self.freeze_time():
+        with self.freeze_time() as frozen_time:
             for username, issuer, ages in (
                 ("user1", "salsa", (0, 365)),
                 ("user2", None, (4, 5)),
@@ -282,7 +272,7 @@ class DebusineCollectorTests(TestCase):
                     )
                 for days in ages:
                     wr = self.playground.create_workflow(created_by=user)
-                    wr.created_at = timezone.now() - dt.timedelta(days=days)
+                    wr.created_at = frozen_time - dt.timedelta(days=days)
                     wr.save()
 
             gauge = self.collector().count_user_identities_activity()
@@ -470,25 +460,21 @@ class DebusineCollectorTests(TestCase):
         self.assertNoNullLabels(gauge)
 
     def test_count_worker_pool_runtime(self) -> None:
-        with self.freeze_time():
+        with self.freeze_time() as frozen_time:
             worker_pool = self.playground.create_worker_pool("test")
             worker_pool_2 = self.playground.create_worker_pool(
                 "test2", provider_account=worker_pool.provider_account
             )
 
             worker = self.playground.create_worker(worker_pool=worker_pool)
-            worker.instance_created_at = timezone.now() - dt.timedelta(
-                seconds=120
-            )
+            worker.instance_created_at = frozen_time - dt.timedelta(seconds=120)
             worker.save()
             worker2 = self.playground.create_worker(worker_pool=worker_pool)
-            worker2.instance_created_at = timezone.now() - dt.timedelta(
-                seconds=60
-            )
+            worker2.instance_created_at = frozen_time - dt.timedelta(seconds=60)
             worker2.save()
             # Not part of the pool:
             worker3 = self.playground.create_worker()
-            worker3.instance_created_at = timezone.now() - dt.timedelta(
+            worker3.instance_created_at = frozen_time - dt.timedelta(
                 seconds=9999
             )
             worker3.save()

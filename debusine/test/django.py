@@ -13,6 +13,7 @@ import abc
 import asyncio
 import contextlib
 import copy
+import datetime as dt
 import http.client
 import inspect
 import io
@@ -20,7 +21,7 @@ import itertools
 import json
 import traceback
 import unittest
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Iterator, Sequence
 from collections.abc import Collection as AbcCollection
 from operator import itemgetter
 from pathlib import Path
@@ -57,6 +58,7 @@ from django.http import HttpRequest
 from django.http.response import HttpResponseBase
 from django.template import engines
 from django.test.client import JSON_CONTENT_TYPE_RE
+from django.utils import timezone
 from rest_framework import status
 
 from debusine.db.context import ContextConsistencyError, context
@@ -909,6 +911,13 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         """Render a template from a string."""
         template = engines["django"].from_string(template_code)
         return template.render(context, request=request)
+
+    @contextlib.contextmanager
+    def freeze_time(self) -> Iterator[dt.datetime]:
+        """Freeze django.utils.timezone.now() timestamps."""
+        frozen_time = timezone.now()
+        with mock.patch("django.utils.timezone.now", return_value=frozen_time):
+            yield frozen_time
 
 
 class PlaygroundTestCase(BaseDjangoTestCase):
