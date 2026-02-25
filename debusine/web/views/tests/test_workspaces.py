@@ -642,6 +642,20 @@ class TaskConfigurationInspectorTests(ViewTestMixin, TestCase):
 
         self.assertFalse(tree.xpath("//div[@id='results']"))
 
+    def test_invalid_collection_parameter(self) -> None:
+        """Invalid collection parameter returns correct status codes."""
+        test_cases = [
+            ("nonexistent", 999999999, status.HTTP_404_NOT_FOUND),
+            ("non_numeric", "abc", status.HTTP_400_BAD_REQUEST),
+            ("empty", "", status.HTTP_400_BAD_REQUEST),
+            ("overflow", 10**100, status.HTTP_404_NOT_FOUND),
+        ]
+
+        for label, value, expected_status in test_cases:
+            with self.subTest(label=label, value=value):
+                response = self.get(collection=str(value))
+                self.assertEqual(response.status_code, expected_status)
+
 
 class WorkspaceUpdateInheritanceViewTests(ViewTestMixin, TestCase):
     """Tests for :py:class:`WorkspaceUpdateInheritanceView` class."""
