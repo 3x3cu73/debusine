@@ -232,7 +232,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
             parameter_summary = f"{suite_name} ({architecture}-{variant})"
 
         return BaseDynamicTaskData(
-            subject=self.get_subject(),
+            subject=suite_name,
             parameter_summary=parameter_summary,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
             configuration_context=architecture,
