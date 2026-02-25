@@ -11,7 +11,6 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Literal, assert_never, overload
 
 from django.contrib.auth.models import AnonymousUser
@@ -28,6 +27,12 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.lookups import (
+    LookupResult,
+    LookupResultArtifact,
+    LookupResultBare,
+    LookupResultCollection,
+)
 from debusine.tasks.models import (
     LookupDict,
     LookupMultiple,
@@ -35,62 +40,6 @@ from debusine.tasks.models import (
     build_lookup_string_segments,
     parse_lookup_string_segments,
 )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LookupResult:
-    """
-    The result of a collection item lookup.
-
-    None of :py:class:`Artifact`, :py:class:`Collection`, or
-    :py:class:`CollectionItem` are entirely suitable return types: a lookup
-    that returns a bare item needs to return the collection item, but in the
-    case of a single-segment lookup there's no collection item available,
-    only an artifact or collection.
-
-    The least bad option seems to be to define a custom return type
-    returning all the different things callers might need.
-    """
-
-    result_type: LookupResultType
-    parent_collection_lookup: LookupSingle | None = None
-    collection_item: CollectionItem | None = None
-    artifact: Artifact | None = None
-    collection: Collection | None = None
-
-
-class LookupResultBare(LookupResult):
-    """
-    A collection item lookup containing bare data.
-
-    Used to assist type annotations.
-    """
-
-    result_type: Literal[LookupResultType.BARE]
-    parent_collection_lookup: LookupSingle
-    collection_item: CollectionItem
-
-
-class LookupResultArtifact(LookupResult):
-    """
-    A collection item lookup containing an artifact.
-
-    Used to assist type annotations.
-    """
-
-    result_type: Literal[LookupResultType.ARTIFACT]
-    artifact: Artifact
-
-
-class LookupResultCollection(LookupResult):
-    """
-    A collection item lookup containing a collection.
-
-    Used to assist type annotations.
-    """
-
-    result_type: Literal[LookupResultType.COLLECTION]
-    collection: Collection
 
 
 def _lookup_result_expected(

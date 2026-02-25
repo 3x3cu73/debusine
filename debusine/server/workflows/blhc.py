@@ -23,11 +23,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
-from debusine.server.collections.lookup import (
-    LookupResult,
-    artifact_ids,
-    reconstruct_lookup,
-)
+from debusine.db.models.lookups import LookupResult
+from debusine.server.collections.lookup import artifact_ids, reconstruct_lookup
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
     BlhcWorkflowData,

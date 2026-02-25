@@ -33,8 +33,8 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.lookups import LookupResult
 from debusine.server.collections.lookup import (
-    LookupResult,
     artifact_ids,
     lookup_multiple,
     lookup_single,

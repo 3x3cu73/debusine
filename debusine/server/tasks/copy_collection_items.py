@@ -27,7 +27,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.server.collections.lookup import LookupResult
+from debusine.db.models.lookups import LookupResult
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CopyCollectionItemsData
 

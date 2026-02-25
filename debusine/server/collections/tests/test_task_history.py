@@ -26,9 +26,10 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Collection, CollectionItem, WorkRequest
+from debusine.db.models.lookups import LookupResult
 from debusine.db.playground import scenarios
 from debusine.server.collections.base import ItemAdditionError
-from debusine.server.collections.lookup import LookupResult, lookup_multiple
+from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.collections.task_history import TaskHistoryManager
 from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase

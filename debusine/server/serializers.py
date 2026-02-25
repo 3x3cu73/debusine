@@ -47,7 +47,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.collections import validate_collection_name
-from debusine.server.collections.lookup import LookupResult
+from debusine.db.models.lookups import LookupResult
 from debusine.server.exceptions import (
     DebusineAPIException,
     raise_workspace_not_found,

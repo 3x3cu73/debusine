@@ -114,14 +114,14 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
-    from debusine.db.models.tasks import DBTask
-    from debusine.db.models.workers import Worker
-    from debusine.server.collections.lookup import (
+    from debusine.db.models.lookups import (
         LookupResult,
         LookupResultArtifact,
         LookupResultBare,
         LookupResultCollection,
     )
+    from debusine.db.models.tasks import DBTask
+    from debusine.db.models.workers import Worker
     from debusine.server.workflows.models import (
         WorkRequestManualUnblockAction,
         WorkRequestWorkflowData,

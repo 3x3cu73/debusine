@@ -34,7 +34,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Artifact, ArtifactRelation
-from debusine.server.collections.lookup import LookupResult, reconstruct_lookup
+from debusine.db.models.lookups import LookupResult
+from debusine.server.collections.lookup import reconstruct_lookup
 from debusine.tasks import TaskConfigError, ensure_artifact_categories
 from debusine.tasks.models import (
     BackendType,
