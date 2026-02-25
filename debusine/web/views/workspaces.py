@@ -15,8 +15,10 @@ from functools import cached_property
 from typing import Any
 
 from django.contrib import messages
+from django.core.exceptions import BadRequest
 from django.db.models import Count, QuerySet
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
 from debusine.artifacts.models import (
@@ -189,10 +191,17 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
             if len(collections) == 1:
                 collection = collections[0]
         else:
-            collection = (
-                Collection.objects.can_display(self.request.user)
-                .select_related("workspace")
-                .get(pk=collection_id)
+            # Validate numeric input
+            try:
+                collection_id_int = int(collection_id)
+            except (TypeError, ValueError):
+                raise BadRequest("Invalid collection ID")
+
+            collection = get_object_or_404(
+                Collection.objects.can_display(
+                    self.request.user
+                ).select_related("workspace"),
+                pk=collection_id_int,
             )
 
         if collection is not None:
