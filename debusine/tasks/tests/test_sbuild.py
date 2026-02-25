@@ -17,6 +17,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock, call
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import (
@@ -157,6 +158,18 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 configuration_context="sid",
             ),
         )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
+        )
+
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "sid")
 
     def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [

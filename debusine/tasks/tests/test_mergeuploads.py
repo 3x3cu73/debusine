@@ -16,6 +16,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import call
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debian import deb822
 from debusine.artifacts import Upload
@@ -147,6 +148,56 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                 parameter_summary="hello (amd64, s390x)",
             ),
         )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
+        )
+
+    def test_get_user_provided_tags_multiple_packages(self) -> None:
+        self.task_db.field_values["uploads"] = MultipleArtifactInfo(
+            (
+                ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Files": [{"name": "hello_1.0_amd64.deb"}],
+                            "Source": "hello",
+                        },
+                    ),
+                ),
+                ArtifactInfo(
+                    id=666,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "s390x",
+                            "Files": [{"name": "bye_1.0-1_s390x.deb"}],
+                            "Source": "bye",
+                        },
+                    ),
+                ),
+            )
+        )
+
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [
+                ttags.SOURCE_PACKAGE_PREFIX + "hello",
+                ttags.SOURCE_PACKAGE_PREFIX + "bye",
+            ],
+        )
+
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context(self.task))
 
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

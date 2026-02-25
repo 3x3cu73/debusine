@@ -12,6 +12,7 @@
 from pathlib import Path
 from typing import override
 
+import debusine.tasks.tags as ttags
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
@@ -23,7 +24,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
-from debusine.tasks.inputs import EnvironmentInput, SingleInput
+from debusine.tasks.inputs import EnvironmentInput, SingleInput, Stage
 from debusine.tasks.models import (
     MakeSourcePackageUploadData,
     MakeSourcePackageUploadDynamicData,
@@ -45,6 +46,7 @@ class MakeSourcePackageUpload(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
+        stage=Stage.CONFIG,
     )
     environment = EnvironmentInput()
 
@@ -54,6 +56,21 @@ class MakeSourcePackageUpload(
         self._dsc_path: Path
         self._changes_path: Path
         self._shell_script: Path
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_source_package_name(self.input_source_artifact.data)
+        )
+        return tags
+
+    @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        return get_source_package_name(self.input_source_artifact.data)
 
     @override
     def build_dynamic_data(self) -> MakeSourcePackageUploadDynamicData:
@@ -70,7 +87,7 @@ class MakeSourcePackageUpload(
         return MakeSourcePackageUploadDynamicData(
             environment_id=self.environment.id,
             input_source_artifact_id=input_source_artifact.id,
-            subject=package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{package_name}_{version}",
         )
 

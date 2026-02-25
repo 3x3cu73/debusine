@@ -15,6 +15,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, override
 
+import debusine.tasks.tags as ttags
 from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
@@ -36,6 +37,7 @@ from debusine.tasks.inputs import (
     MultiInput,
     OptionalEnvironmentInput,
     OptionalSingleInput,
+    Stage,
 )
 from debusine.tasks.models import LintianData, LintianDynamicData
 
@@ -68,16 +70,19 @@ class Lintian(
     input_source_artifact = OptionalSingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
     input_binary_artifacts = MultiInput(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
     environment = OptionalEnvironmentInput(
         categories=[
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
-        ]
+        ],
+        stage=Stage.CONFIG,
     )
 
     @override
@@ -105,6 +110,47 @@ class Lintian(
             self._severities_to_level[severity] = ranking
 
     @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        if self.input_source_artifact is not None:
+            assert isinstance(
+                self.input_source_artifact.data,
+                (DebianSourcePackage, DebianUpload),
+            )
+            tags.add(
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(self.input_source_artifact.data)
+            )
+        return tags
+
+    @override
+    def get_subject(self) -> str | None:
+        if self.input_source_artifact is not None:
+            assert isinstance(
+                self.input_source_artifact.data,
+                (DebianSourcePackage, DebianUpload),
+            )
+            return get_source_package_name(self.input_source_artifact.data)
+
+        for binary_artifact in self.input_binary_artifacts:
+            assert isinstance(
+                binary_artifact.data,
+                (DebianBinaryPackage, DebianUpload),
+            )
+            return get_source_package_name(binary_artifact.data)
+
+        return None
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        if (environment := self.environment) is not None:
+            assert isinstance(
+                environment.data, (DebianSystemTarball, DebianSystemImage)
+            )
+            return environment.data.codename
+        return None
+
+    @override
     def build_dynamic_data(self) -> LintianDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -117,13 +163,12 @@ class Lintian(
           ``distribution`` is ``codename`` of ``environment``.
         :configuration_context: ``codename`` of ``environment``
         """
-        subject = None
+        version = None
         input_source_artifact = self.input_source_artifact
         if input_source_artifact is not None:
             assert isinstance(
                 input_source_artifact.data, (DebianSourcePackage, DebianUpload)
             )
-            subject = get_source_package_name(input_source_artifact.data)
             version = get_source_package_version(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
@@ -132,8 +177,7 @@ class Lintian(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
             )
-            if subject is None:
-                subject = get_source_package_name(binary_artifact.data)
+            if version is None:
                 version = get_source_package_version(binary_artifact.data)
 
         what = {"source", "binary-all", "binary-any"}
@@ -149,7 +193,6 @@ class Lintian(
         what_str = "+".join(sorted(what))
 
         runtime_context = None
-        configuration_context = None
         environment_id = None
         if (environment := self.environment) is not None:
             environment_id = environment.id
@@ -158,8 +201,8 @@ class Lintian(
             )
 
             runtime_context = f"{what_str}:{environment.data.codename}"
-            configuration_context = environment.data.codename
 
+        subject = self.get_subject()
         return LintianDynamicData(
             environment_id=environment_id,
             input_source_artifact_id=(
@@ -171,7 +214,7 @@ class Lintian(
             subject=subject,
             parameter_summary=f"{subject}_{version}",
             runtime_context=runtime_context,
-            configuration_context=configuration_context,
+            configuration_context=self.get_configuration_context(),
         )
 
     @classmethod

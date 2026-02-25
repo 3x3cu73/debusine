@@ -43,7 +43,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import BaseTask, TaskConfigError, inputs
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     BaseDynamicTaskData,
@@ -557,30 +557,56 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return provided_tags
 
-    def compute_user_provided_tags(
-        self, dynamic_data: BaseDynamicTaskData
-    ) -> set[str]:
+    def prepare_for_configuration(self) -> None:
+        """Prepare the task for applying task configuration."""
+
+    def get_user_provided_tags(self) -> set[str]:
         """Compute the user set of task-provided tags."""
         # Prevent circular import
         import debusine.tasks.tags as ttags
+        from debusine.db.models.task_database import TaskDatabase
+
+        # Compute dynamic task to extract source package
+        # TODO: this value can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        task_db = TaskDatabase(self.work_request)
+        dynamic_data = self.compute_dynamic_data(task_db)
 
         provided_tags: set[str] = set()
         if package_name := dynamic_data.get_source_package_name():
             provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
         return provided_tags
 
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        """Get subject and configuration context task configuration lookups."""
+        from debusine.db.models.task_database import TaskDatabase
+
+        # Compute dynamic task to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        task_db = TaskDatabase(self.work_request)
+        early_dynamic_task_data = self.compute_dynamic_data(task_db)
+        return (
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
+        )
+
     def apply_task_configuration(self) -> None:
         """Apply task configuration to this task and work request."""
         import debusine.server.tags as tags
         import debusine.tasks.tags as ttags
         import debusine.worker.tags as wtags
-        from debusine.db.models.task_database import TaskDatabase
         from debusine.server.collections.debusine_task_configuration import (
             apply_configuration,
         )
 
         self.work_request.configured_task_data = None
         self.work_request.dynamic_task_data = None
+
+        self.prepare_for_configuration()
 
         # Lookup the task-configuration collection to use
         config_collection: Collection | None = None
@@ -606,31 +632,21 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             mode="json", exclude_unset=True
         )
 
-        # Compute dynamic task data once to extract subject and
-        # configuration_context
-        # TODO: these values can be computed in a separate methods if the rest
-        # TODO: of compute_dynamic_data becomes too expensive to run twice
-        # TODO: this may be replaced with using tags computed as system tags
-        task_db = TaskDatabase(self.work_request)
-        early_dynamic_task_data = self.compute_dynamic_data(task_db)
-
         if config_collection is not None:
+            subject, context = self.get_task_configuration_subject_context()
             apply_configuration(
                 self.work_request.configured_task_data,
                 config_collection,
                 self.TASK_TYPE,
                 self.name,
-                early_dynamic_task_data.subject,
-                early_dynamic_task_data.configuration_context,
+                subject,
+                context,
             )
 
         # Build the set of task-provided tags
         tagset = tags.make_task_provided_tagset()
         tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
-        tagset.add(
-            ttags.PROVENANCE_USER,
-            self.compute_user_provided_tags(early_dynamic_task_data),
-        )
+        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
         tagset.finalize()
         self.work_request.scheduler_tags_provided = sorted(tagset.tags)
         del tagset
@@ -717,6 +733,25 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     @override
     def build_architecture(self) -> str | None:
         return self.task.build_architecture()
+
+    @override
+    def prepare_for_configuration(self) -> None:
+        from debusine.db.models.task_database import TaskDatabase
+
+        task_db = TaskDatabase(self.work_request)
+        task_db.resolve_inputs(self.task, stage=inputs.Stage.CONFIG)
+
+    @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        """Get subject and configuration context task configuration lookups."""
+        return self.task.get_subject(), self.task.get_configuration_context()
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        """Compute the user set of task-provided tags."""
+        return self.task.get_user_provided_tags()
 
     @override
     def compute_system_required_tags(self) -> set[str]:

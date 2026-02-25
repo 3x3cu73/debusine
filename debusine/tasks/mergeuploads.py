@@ -17,6 +17,7 @@ from typing import override
 
 from debian.deb822 import Changes
 
+import debusine.tasks.tags as ttags
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -27,7 +28,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseExternalTask
-from debusine.tasks.inputs import MultiInput
+from debusine.tasks.inputs import MultiInput, Stage
 from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
 from debusine.utils import find_files_suffixes
 
@@ -46,7 +47,9 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
     TASK_VERSION = 1
 
     uploads = MultiInput(
-        field="input.uploads", categories=[ArtifactCategory.UPLOAD]
+        field="input.uploads",
+        categories=[ArtifactCategory.UPLOAD],
+        stage=Stage.CONFIG,
     )
 
     @override
@@ -56,6 +59,33 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         self._upload_artifact: Upload | None = None
 
     @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        for upload_artifact in self.uploads:
+            assert isinstance(upload_artifact.data, DebianUpload)
+            tags.add(
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(upload_artifact.data)
+            )
+        return tags
+
+    @override
+    def get_subject(self) -> str | None:
+        source_package_names = set()
+        for upload_artifact in self.uploads:
+            assert isinstance(upload_artifact.data, DebianUpload)
+            source_package_names.add(
+                get_source_package_name(upload_artifact.data)
+            )
+        source_package_names_sorted = sorted(source_package_names)
+
+        return (
+            source_package_names_sorted[0]
+            if len(source_package_names_sorted) == 1
+            else None
+        )
+
+    @override
     def build_dynamic_data(self) -> MergeUploadsDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -63,25 +93,13 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         :subject: shared source package name across all uploads
         :parameter_summary: subject (list of architectures)
         """
-        source_package_names = set()
         architectures = set()
         for upload_artifact in self.uploads:
             assert isinstance(upload_artifact.data, DebianUpload)
-
-            source_package_names.add(
-                get_source_package_name(upload_artifact.data)
-            )
             architectures |= get_architectures(upload_artifact.data)
-
-        source_package_names_sorted = sorted(source_package_names)
         architectures_sorted = ", ".join(sorted(architectures))
 
-        subject = (
-            source_package_names_sorted[0]
-            if len(source_package_names_sorted) == 1
-            else None
-        )
-
+        subject = self.get_subject()
         if subject is not None:
             parameter_summary = f"{subject} ({architectures_sorted})"
         else:

@@ -29,6 +29,10 @@ class SigningNoop(
     TASK_VERSION = 1
 
     @override
+    def get_subject(self) -> str | None:
+        return None
+
+    @override
     def run(self, execute_directory: Path) -> WorkRequestResults:  # noqa: U100
         """Do nothing."""
         return self.data.result

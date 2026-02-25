@@ -138,22 +138,28 @@ class DBTaskTests(TestCase):
             ],
         )
 
-    def test_compute_user_provided_tags_no_source_package_name(self) -> None:
+    def test_get_user_provided_tags_no_source_package_name(self) -> None:
         task = self.make_concrete_dbtask()
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
             return_value=None
         )
-        tags = task.compute_user_provided_tags(early_dynamic_task_data)
+        with mock.patch.object(
+            task, "compute_dynamic_data", return_value=early_dynamic_task_data
+        ):
+            tags = task.get_user_provided_tags()
         self.assertCountEqual(tags, [])
 
-    def test_compute_user_provided_tags_with_source_package_name(self) -> None:
+    def test_get_user_provided_tags_with_source_package_name(self) -> None:
         task = self.make_concrete_dbtask()
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
             return_value="foo"
         )
-        tags = task.compute_user_provided_tags(early_dynamic_task_data)
+        with mock.patch.object(
+            task, "compute_dynamic_data", return_value=early_dynamic_task_data
+        ):
+            tags = task.get_user_provided_tags()
         self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
 
     def test_compute_tagsets(self) -> None:
@@ -213,7 +219,7 @@ class DBTaskTests(TestCase):
                 ),
                 mock.patch.object(
                     task,
-                    "compute_user_provided_tags",
+                    "get_user_provided_tags",
                     return_value=provided.get("user", set()),
                 ),
                 mock.patch.object(

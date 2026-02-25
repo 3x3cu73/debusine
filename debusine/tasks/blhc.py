@@ -14,6 +14,7 @@ from typing import override
 
 from debian.debian_support import Version
 
+import debusine.tasks.tags as ttags
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
@@ -26,7 +27,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
-from debusine.tasks.inputs import EnvironmentInput, SingleInput
+from debusine.tasks.inputs import EnvironmentInput, SingleInput, Stage
 from debusine.tasks.models import BlhcData, BlhcDynamicData
 
 
@@ -41,9 +42,11 @@ class Blhc(
     CAPTURE_OUTPUT_FILENAME = "blhc.txt"
 
     input_artifact = SingleInput(
-        field="input.artifact", categories=[ArtifactCategory.PACKAGE_BUILD_LOG]
+        field="input.artifact",
+        categories=[ArtifactCategory.PACKAGE_BUILD_LOG],
+        stage=Stage.CONFIG,
     )
-    environment = EnvironmentInput()
+    environment = EnvironmentInput(stage=Stage.CONFIG)
 
     @override
     def post_init(self) -> None:
@@ -51,6 +54,21 @@ class Blhc(
 
         # list of build logs to be checked
         self._blhc_target: Path | None = None
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        assert isinstance(self.input_artifact.data, DebianPackageBuildLog)
+        tags = super().get_user_provided_tags()
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX
+            + get_source_package_name(self.input_artifact.data)
+        )
+        return tags
+
+    @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.input_artifact.data, DebianPackageBuildLog)
+        return get_source_package_name(self.input_artifact.data)
 
     @override
     def build_dynamic_data(self) -> BlhcDynamicData:
@@ -74,7 +92,7 @@ class Blhc(
             input_artifact_data=input_artifact.data.model_copy(
                 update={"bd_uninstallable": None}
             ),
-            subject=package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{package_name}_{package_version} "
             f"({architectures})",
         )

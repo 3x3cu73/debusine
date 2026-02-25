@@ -12,7 +12,6 @@
 import base64
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
 from unittest import mock
 
 from cryptography.x509 import load_pem_x509_certificate
@@ -23,52 +22,49 @@ import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import EmptyArtifactData, WorkRequestResults
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
-from debusine.client.debusine import Debusine
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.tasks import GenerateKey
+from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.test import TestCase
 
 
-class GenerateKeyTests(TestCase, TransactionTestCase):
+class GenerateKeyTests(
+    TaskHelperMixin[GenerateKey], TestCase, TransactionTestCase
+):
     """Test the :py:class:`GenerateKey` task."""
 
-    def mock_debusine(self, task: GenerateKey) -> Any:
-        """Create a Debusine mock and configure a task for it."""
-        debusine_mock = mock.create_autospec(spec=Debusine)
-        task.configure_server_access(debusine_mock)
-        return debusine_mock
+    SAMPLE_TASK_DATA = {"purpose": "uefi", "description": "A UEFI key"}
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
+    def test_get_subject(self) -> None:
+        self.assertIsNone(self.get_subject())
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context())
 
     def test_get_provided_worker_tags(self) -> None:
-        task = GenerateKey(
-            task_data={"purpose": "uefi", "description": "A UEFI key"},
-            dynamic_task_data={},
-        )
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
-            [
-                wtags.TASK_PREFIX + "signing:generatekey:version:1",
-            ],
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:generatekey:version:1"],
         )
 
     def test_uefi(self) -> None:
         """Integration test: generate and store a real UEFI key."""
         service_private_key = PrivateKey.generate()
-        task = GenerateKey(
-            task_data={"purpose": "uefi", "description": "A UEFI key"},
-            dynamic_task_data={},
-        )
-        debusine_mock = self.mock_debusine(task)
-        task.work_request_id = 1
-        task.workspace_name = "System"
+        debusine_mock = self.mock_debusine(self.task)
+        self.task.work_request_id = 1
+        self.task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
+        self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct subject.
@@ -103,25 +99,22 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
 
     def test_openpgp_upload(self) -> None:
         """Integration test: generate and store a real OpenPGP upload key."""
+        self.task_data = {
+            "purpose": "openpgp",
+            "description": "An OpenPGP upload key",
+        }
         service_private_key = PrivateKey.generate()
-        task = GenerateKey(
-            task_data={
-                "purpose": "openpgp",
-                "description": "An OpenPGP upload key",
-            },
-            dynamic_task_data={},
-        )
-        debusine_mock = self.mock_debusine(task)
-        task.work_request_id = 1
-        task.workspace_name = "System"
+        debusine_mock = self.mock_debusine(self.task)
+        self.task.work_request_id = 1
+        self.task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
+        self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct UID.
@@ -158,25 +151,22 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
 
     def test_openpgp_repository(self) -> None:
         """Integration test: generate and store a real OpenPGP repo key."""
+        self.task_data = {
+            "purpose": "openpgp-repository",
+            "description": "An OpenPGP repository key",
+        }
         service_private_key = PrivateKey.generate()
-        task = GenerateKey(
-            task_data={
-                "purpose": "openpgp-repository",
-                "description": "An OpenPGP repository key",
-            },
-            dynamic_task_data={},
-        )
-        debusine_mock = self.mock_debusine(task)
-        task.work_request_id = 1
-        task.workspace_name = "System"
+        debusine_mock = self.mock_debusine(self.task)
+        self.task.work_request_id = 1
+        self.task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
+        self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         # The private key was encrypted using the configured service-wide
         # private key, and the public key has the correct UID.
@@ -213,23 +203,19 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
 
     def test_generate_failure(self) -> None:
         """If key generation fails, the task does not upload a signing key."""
-        task = GenerateKey(
-            task_data={"purpose": "uefi", "description": "A UEFI key"},
-            dynamic_task_data={},
-        )
-        debusine_mock = self.mock_debusine(task)
-        task.work_request_id = 1
-        task.workspace_name = "System"
+        debusine_mock = self.mock_debusine(self.task)
+        self.task.work_request_id = 1
+        self.task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
+        self.task._debug_log_files_directory = debug_log_files_directory
 
         with mock.patch.object(
             Key.objects,
             "generate",
             side_effect=Exception("Key generation failed"),
         ):
-            self.assertEqual(task.execute(), WorkRequestResults.FAILURE)
+            self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
 
         # No key was generated.
         self.assertQuerySetEqual(Key.objects.all(), [])

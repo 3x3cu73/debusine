@@ -22,6 +22,7 @@ from typing import Any, cast, override
 import pydantic
 import yaml
 
+import debusine.tasks.tags as ttags
 import debusine.utils
 import debusine.worker.tags as wtags
 from debusine.artifacts import (
@@ -50,6 +51,7 @@ from debusine.tasks.inputs import (
     ExtraRepositoriesInput,
     MultiInput,
     SingleInput,
+    Stage,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -74,6 +76,7 @@ class Sbuild(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
+        stage=Stage.CONFIG,
     )
     input_extra_binary_artifacts = MultiInput(
         field="input.extra_binary_artifacts"
@@ -82,7 +85,8 @@ class Sbuild(
         categories=[
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
-        ]
+        ],
+        stage=Stage.CONFIG,
     )
     extra_repositories = ExtraRepositoriesInput()
     debusine_fqdn = DebusineFQDNInput()
@@ -97,6 +101,27 @@ class Sbuild(
         # dsc_file Path. Set by self.fetch_input()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
+
+    @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        tags.add(
+            ttags.SOURCE_PACKAGE_PREFIX + self.input_source_artifact.data.name
+        )
+        return tags
+
+    @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
+        return self.input_source_artifact.data.name
+
+    @override
+    def get_configuration_context(self) -> str | None:
+        assert isinstance(
+            self.environment.data, (DebianSystemTarball, DebianSystemImage)
+        )
+        return self.environment.data.codename
 
     @override
     def build_dynamic_data(self) -> SbuildDynamicData:
@@ -142,11 +167,11 @@ class Sbuild(
                 self.input_extra_binary_artifacts.get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{self.debusine_fqdn}>",
-            subject=source_package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{source_package_name}_{source_version} "
             f"({self._host_architecture})",
             runtime_context=runtime_context,
-            configuration_context=environment.data.codename,
+            configuration_context=self.get_configuration_context(),
         )
 
     @property

@@ -19,6 +19,7 @@ from typing import Any, cast
 from unittest import mock
 from unittest.mock import MagicMock, call
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
@@ -761,6 +762,46 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 configuration_context="sid",
             ),
         )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
+        )
+
+    def test_get_user_provided_tags_no_source_artifact(self) -> None:
+        self.task_db.field_values["input_source_artifact"] = None
+        self.task_db.field_values["input_binary_artifacts"] = (
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=6,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=DebianBinaryPackage(
+                            srcpkg_name="hello-bin",
+                            srcpkg_version="1.0",
+                            deb_fields={
+                                "Package": "hello-bin",
+                                "Version": "1.0",
+                                "Architecture": "amd64",
+                            },
+                            deb_control_files=[],
+                        ),
+                    ),
+                )
+            )
+        )
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_subject_no_inputs(self) -> None:
+        self.task_db.field_values["input_source_artifact"] = None
+        self.assertIsNone(self.get_subject(self.task))
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "sid")
 
     def test_compute_dynamic_data_subject_debian_upload(self) -> None:
         """compute_dynamic_data subject is package name of source artifact."""

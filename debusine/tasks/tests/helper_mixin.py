@@ -32,7 +32,12 @@ from debusine.client.models import (
     FilesResponseType,
     RelationType,
 )
-from debusine.tasks import BaseExternalTask, BaseTask, BaseTaskWithExecutor
+from debusine.tasks import (
+    BaseExternalTask,
+    BaseTask,
+    BaseTaskWithExecutor,
+    inputs,
+)
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -140,8 +145,14 @@ class MockTaskDatabase(TaskDatabaseInterface):
         raise NotImplementedError("export_suite_signing_keys")
 
     @override
-    def resolve_inputs(self, task: "BaseTask[Any, Any]") -> None:
+    def resolve_inputs(
+        self, task: "BaseTask[Any, Any]", stage: inputs.Stage | None = None
+    ) -> None:
+        if stage is None:
+            stage = inputs.Stage.ALL
         for name, inp in task.inputs.items():
+            if inp.stage > stage:
+                continue
             assert name in self.field_values, (
                 f"Value for field {task.__class__.__name__}.{name}"
                 " was not provided"
@@ -360,6 +371,31 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         assert self.task_db is not None
         self.task_db.resolve_inputs(task)
         return task.build_dynamic_data()
+
+    def get_user_provided_tags(
+        self, task: BaseTask[Any, Any] | None = None
+    ) -> set[str]:
+        """Compute the user provided tags."""
+        task = task or self.task
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        return task.get_user_provided_tags()
+
+    def get_subject[DTD: BaseDynamicTaskData](
+        self, task: BaseTask[Any, DTD]
+    ) -> str | None:
+        """Compute the subject for this task."""
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        return task.get_subject()
+
+    def get_configuration_context[DTD: BaseDynamicTaskData](
+        self, task: BaseTask[Any, DTD]
+    ) -> str | None:
+        """Compute the configuration context for this task."""
+        assert self.task_db is not None
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        return task.get_configuration_context()
 
     def set_dynamic_data(self) -> None:
         """
@@ -671,6 +707,10 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     BaseTask[TD, DTD], metaclass=abc.ABCMeta
 ):
     """Common test implementation of abstract task methods."""
+
+    @override
+    def get_subject(self) -> str | None:
+        raise NotImplementedError()
 
     @override
     def build_dynamic_data(self) -> DTD:

@@ -14,13 +14,12 @@ import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, override
 from unittest import mock, skipUnless
 
 import gpg
 from django.test import TestCase as DjangoTestCase
 from django.test import TransactionTestCase, override_settings
-from django.utils import timezone
 from nacl.public import PrivateKey
 
 import debusine.worker.tags as wtags
@@ -39,28 +38,22 @@ from debusine.artifacts.models import (
     WorkRequestResults,
 )
 from debusine.assets import AssetCategory, KeyPurpose
-from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
     AssetPermissionCheckResponse,
-    FileResponse,
-    FilesResponseType,
     RemoteArtifact,
 )
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
-from debusine.signing.tasks import BaseSigningTask, Sign
+from debusine.signing.tasks import Sign
 from debusine.signing.tasks.models import SignDynamicData
+from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks.models import WorkerType
 from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
-from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
-from debusine.test.test_utils import (
-    create_artifact_response,
-    create_remote_artifact,
-)
-from debusine.utils import calculate_hash, is_command_available
+from debusine.test.test_utils import create_remote_artifact
+from debusine.utils import is_command_available
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
 # This is unlikely to work in any other context.
@@ -112,59 +105,32 @@ minimal_pecoff_image = (
 example_url = "http://example.org/"
 
 
-class SignTestMixin:
-    """Helpers for signing tests."""
-
-    def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> Any:
-        """Create a Debusine mock and configure a task for it."""
-        debusine_mock = mock.create_autospec(spec=Debusine)
-        task.configure_server_access(debusine_mock)
-        return debusine_mock
-
-    def make_files_response(self, files: dict[str, Path]) -> FilesResponseType:
-        """Make a fake files response."""
-        return FilesResponseType(
-            {
-                name: FileResponse(
-                    size=path.stat().st_size,
-                    checksums={"sha256": calculate_hash(path, "sha256").hex()},
-                    type="file",
-                    url=example_url,
-                )
-                for name, path in files.items()
-            }
-        )
-
-    def make_artifact_response(
-        self, artifact: LocalArtifact[Any], artifact_id: int
-    ) -> ArtifactResponse:
-        """Make a fake artifact response."""
-        return create_artifact_response(
-            id=artifact_id,
-            workspace="System",
-            category=artifact.category,
-            created_at=timezone.now(),
-            data=artifact.data.model_dump(),
-            download_tar_gz_url=example_url,
-            files_to_upload=[],
-            files=self.make_files_response(artifact.files),
-        )
-
-
-class SignTests(SignTestMixin, TestCase, DjangoTestCase):
+class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
+
+    SAMPLE_TASK_DATA = {
+        "purpose": KeyPurpose.UEFI,
+        "unsigned": [2],
+        "key": "ABC123",
+    }
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_db.field_values["unsigned"] = MultipleArtifactInfo(
+            (
+                ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.SIGNING_INPUT,
+                    data=DebusineSigningInput(),
+                ),
+            )
+        )
 
     def test_get_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"sbsign": True})
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
+            self.task.get_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "signing:sign:version:1",
                 wtags.CAP_PREFIX + "sbsign",
@@ -173,184 +139,109 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_get_provided_worker_tags_sbsign_not_available(self) -> None:
         self.mock_is_command_available({"sbsign": False})
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
+            self.task.get_provided_worker_tags(),
             [wtags.TASK_PREFIX + "signing:sign:version:1"],
         )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"sbsign": True})
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        metadata = task.analyze_worker()
+        metadata = self.task.analyze_worker()
         self.assertEqual(metadata["signing:sign:available:uefi"], True)
 
     def test_analyze_worker_sbsign_not_available(self) -> None:
         """analyze_worker() handles sbsign not being available."""
         self.mock_is_command_available({"sbsign": False})
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        metadata = task.analyze_worker()
+        metadata = self.task.analyze_worker()
         self.assertEqual(metadata["signing:sign:available:uefi"], False)
 
     def test_can_run_on_uefi(self) -> None:
         """can_run_on returns True for UEFI if sbsign is available."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
         self.assertTrue(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:available:uefi": True,
-                    "signing:sign:version": task.TASK_VERSION,
+                    "signing:sign:version": self.task.TASK_VERSION,
                 }
             )
         )
 
     def test_can_run_on_openpgp_upload(self) -> None:
         """can_run_on always returns True for OpenPGP upload keys."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.OPENPGP_UPLOAD,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
+        self.task_data["purpose"] = KeyPurpose.OPENPGP_UPLOAD
         self.assertTrue(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
-                    "signing:sign:version": task.TASK_VERSION,
+                    "signing:sign:version": self.task.TASK_VERSION,
                 }
             )
         )
 
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
         self.assertFalse(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:available:uefi": True,
-                    "signing:sign:version": task.TASK_VERSION + 1,
+                    "signing:sign:version": self.task.TASK_VERSION + 1,
                 }
             )
         )
 
     def test_can_run_on_uefi_missing_tool(self) -> None:
         """can_run_on returns False for UEFI if sbsign is not available."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
         self.assertFalse(
-            task.can_run_on(
+            self.task.can_run_on(
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:available:uefi": False,
-                    "signing:sign:version": task.TASK_VERSION,
+                    "signing:sign:version": self.task.TASK_VERSION,
                 }
             )
         )
 
     def test_compute_system_required_tags(self) -> None:
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
         self.assertCountEqual(
-            task.compute_system_required_tags(), [wtags.CAP_PREFIX + "sbsign"]
+            self.task.compute_system_required_tags(),
+            [wtags.CAP_PREFIX + "sbsign"],
         )
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = MockTaskDatabase(
-            unsigned=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=2,
-                        category=ArtifactCategory.SIGNING_INPUT,
-                        data=DebusineSigningInput(),
-                    ),
-                )
-            )
-        )
-
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.build_dynamic_data(),
+            self.compute_dynamic_data(),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=[None]
             ),
         )
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
+    def test_get_subject(self) -> None:
+        self.assertIsNone(self.get_subject())
+
+    def test_get_configuration_context(self) -> None:
+        self.assertIsNone(self.get_configuration_context())
+
     def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
         """Dynamic data copies `binary_package_name` from `unsigned`."""
-        task_db = MockTaskDatabase(
-            unsigned=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=2,
-                        category=ArtifactCategory.SIGNING_INPUT,
-                        data=DebusineSigningInput(binary_package_name="hello"),
-                    ),
-                )
+        self.task_db.field_values["unsigned"] = MultipleArtifactInfo(
+            (
+                ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.SIGNING_INPUT,
+                    data=DebusineSigningInput(binary_package_name="hello"),
+                ),
             )
         )
 
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.build_dynamic_data(),
+            self.compute_dynamic_data(),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=["hello"]
             ),
@@ -358,17 +249,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        self.assertEqual(task.get_input_artifacts_ids(), [])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
-        task.dynamic_data = SignDynamicData(unsigned_ids=[2])
-        self.assertEqual(task.get_input_artifacts_ids(), [2])
+        self.task.dynamic_data = SignDynamicData(unsigned_ids=[2])
+        self.assertEqual(self.task.get_input_artifacts_ids(), [2])
 
     def test_fetch_input_missing_trusted_cert(self) -> None:
         """fetch_input requires trusted_certs to match configuration."""
@@ -883,8 +767,12 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
 
 
-class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
+class SignIntegrationTests(
+    TaskHelperMixin[Sign], TestCase, TransactionTestCase
+):
     """Integration tests for the :py:class:`Sign` task."""
+
+    SAMPLE_TASK_DATA: dict[str, Any] = {}
 
     @skipUnless(is_command_available("sbsign"), "requires sbsign")
     def test_uefi(self) -> None:

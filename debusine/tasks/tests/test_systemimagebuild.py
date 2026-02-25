@@ -104,6 +104,15 @@ class SystemImageBuildTests(
             ),
         )
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "stable")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+
     def test_compute_dynamic_data_variant(self) -> None:
         task_data = self.SAMPLE_TASK_DATA.copy()
         task_data["bootstrap_options"]["variant"] = DebootstrapVariant.BUILDD

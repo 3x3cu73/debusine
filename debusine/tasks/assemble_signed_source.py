@@ -39,7 +39,12 @@ from debusine.artifacts.models import (
 from debusine.assets import KeyPurpose
 from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
-from debusine.tasks.inputs import EnvironmentInput, MultiInput, SingleInput
+from debusine.tasks.inputs import (
+    EnvironmentInput,
+    MultiInput,
+    SingleInput,
+    Stage,
+)
 from debusine.tasks.models import (
     AssembleSignedSourceData,
     AssembleSignedSourceDynamicData,
@@ -63,8 +68,10 @@ class AssembleSignedSource(
 
     TASK_VERSION = 1
 
-    template = SingleInput(categories=[ArtifactCategory.BINARY_PACKAGE])
-    environment = EnvironmentInput()
+    template = SingleInput(
+        categories=[ArtifactCategory.BINARY_PACKAGE], stage=Stage.CONFIG
+    )
+    environment = EnvironmentInput(stage=Stage.CONFIG)
     signed = MultiInput()
 
     @override
@@ -98,6 +105,11 @@ class AssembleSignedSource(
         return bool(worker_metadata.get(executor_available_key, False))
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.template.data, DebianBinaryPackage)
+        return get_binary_package_name(self.template.data)
+
+    @override
     def build_dynamic_data(self) -> AssembleSignedSourceDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -117,7 +129,7 @@ class AssembleSignedSource(
             environment_id=self.environment.id,
             template_id=template.id,
             signed_ids=self.signed.get_ids(),
-            subject=package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{package_name}_{package_version} "
             f"({package_architectures})",
         )

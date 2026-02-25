@@ -153,6 +153,9 @@ class SystemBootstrapTests(
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.get_user_provided_tags(), [])
+
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
             self.compute_dynamic_data(self.task),
@@ -163,6 +166,12 @@ class SystemBootstrapTests(
                 configuration_context="amd64",
             ),
         )
+
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "bookworm")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "amd64")
 
     @staticmethod
     def create_and_validate_repo(

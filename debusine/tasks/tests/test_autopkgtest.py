@@ -19,6 +19,7 @@ from unittest.mock import MagicMock, call, create_autospec, patch
 
 import pydantic
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
@@ -621,6 +622,18 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             runtime_context="amd64:unshare",
             configuration_context="sid",
         )
+
+    def test_get_user_provided_tags(self) -> None:
+        self.assertCountEqual(
+            self.get_user_provided_tags(),
+            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
+        )
+
+    def test_get_subject(self) -> None:
+        self.assertEqual(self.get_subject(self.task), "hello")
+
+    def test_get_configuration_context(self) -> None:
+        self.assertEqual(self.get_configuration_context(self.task), "sid")
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""

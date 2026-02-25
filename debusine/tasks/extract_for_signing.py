@@ -32,6 +32,7 @@ from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.inputs import (
     EnvironmentInput,
     SingleInput,
+    Stage,
     UploadArtifactsInput,
 )
 from debusine.tasks.models import (
@@ -58,6 +59,7 @@ class ExtractForSigning(
     template_artifact = SingleInput(
         field="input.template_artifact",
         categories=[ArtifactCategory.BINARY_PACKAGE],
+        stage=Stage.CONFIG,
     )
     binary_artifacts = UploadArtifactsInput(
         field="input.binary_artifacts",
@@ -97,6 +99,11 @@ class ExtractForSigning(
         return bool(worker_metadata.get(executor_available_key, False))
 
     @override
+    def get_subject(self) -> str | None:
+        assert isinstance(self.template_artifact.data, DebianBinaryPackage)
+        return get_binary_package_name(self.template_artifact.data)
+
+    @override
     def build_dynamic_data(self) -> ExtractForSigningDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -124,7 +131,7 @@ class ExtractForSigning(
             environment_id=self.environment.id,
             input_template_artifact_id=template_artifact.id,
             input_binary_artifacts_ids=individual_binary_artifact_ids,
-            subject=binary_package_name,
+            subject=self.get_subject(),
             parameter_summary=f"{binary_package_name}_{version} "
             f"({architectures_str})",
         )

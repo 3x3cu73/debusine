@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import override
 
+import debusine.tasks.tags as ttags
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import (
@@ -33,6 +34,7 @@ from debusine.tasks.inputs import (
     EnvironmentInput,
     MultiInputList,
     SingleInputList,
+    Stage,
 )
 from debusine.tasks.models import DebDiffData, DebDiffDynamicData
 
@@ -74,10 +76,12 @@ class DebDiff(
     source_artifacts = SingleInputList(
         field="input.source_artifacts",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
+        stage=Stage.CONFIG,
     )
     binary_artifacts = MultiInputList(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.UPLOAD, ArtifactCategory.BINARY_PACKAGE],
+        stage=Stage.CONFIG,
     )
 
     @override
@@ -214,6 +218,30 @@ class DebDiff(
         )
 
     @override
+    def get_user_provided_tags(self) -> set[str]:
+        tags = super().get_user_provided_tags()
+        if (
+            summary := self._summarize_source_artifacts()
+        ) and summary.package is not None:
+            tags.add(ttags.SOURCE_PACKAGE_PREFIX + summary.package)
+        return tags
+
+    @override
+    def get_subject(self) -> str | None:
+        source_summary = self._summarize_source_artifacts()
+        binary_summary = self._summarize_binary_artifacts()
+
+        relevant_summary = source_summary or binary_summary
+        assert relevant_summary is not None
+
+        if (package := relevant_summary.package) is not None:
+            if source_summary is not None:
+                return f"source:{package}"
+            else:
+                return f"binary:{package}"
+        return None
+
+    @override
     def build_dynamic_data(self) -> DebDiffDynamicData:
         """
         Resolve artifact lookups for this task.
@@ -232,15 +260,8 @@ class DebDiff(
         original_version = relevant_summary.original_version
         new_version = relevant_summary.new_version
 
-        subject = None
         parameter_summary = None
-
         if (package := relevant_summary.package) is not None:
-            if source_summary is not None:
-                subject = f"source:{package}"
-            else:
-                subject = f"binary:{package}"
-
             parameter_summary = f"{package}: {original_version} → {new_version}"
 
             if source_summary is not None:
@@ -258,7 +279,7 @@ class DebDiff(
             input_binary_artifacts_ids=(
                 binary_summary.ids if binary_summary else None
             ),
-            subject=subject,
+            subject=self.get_subject(),
             parameter_summary=parameter_summary,
         )
 

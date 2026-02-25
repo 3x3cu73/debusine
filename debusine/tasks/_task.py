@@ -513,6 +513,33 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """Compute the system set of task-required tags."""
         return set()
 
+    def get_user_provided_tags(self) -> set[str]:
+        """
+        Compute the user set of task-provided tags.
+
+        This method can only be called after all the task fields have been
+        resolved.
+        """
+        return set()
+
+    @abstractmethod
+    def get_subject(self) -> str | None:
+        """
+        Return the task subject used to look up task configuration.
+
+        This method can only be called after all the task fields have been
+        resolved.
+        """
+
+    def get_configuration_context(self) -> str | None:
+        """
+        Return the configuration context used to look up task configuration.
+
+        This method can only be called after all the task fields have been
+        resolved.
+        """
+        return None
+
     @abstractmethod
     def build_dynamic_data(self) -> DTD:
         """
