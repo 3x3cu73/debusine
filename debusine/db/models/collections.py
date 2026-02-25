@@ -45,7 +45,6 @@ from debusine.artifacts.models import (
     SINGLETON_COLLECTION_CATEGORIES,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
-from debusine.db.context import context
 from debusine.db.models.permissions import (
     Allow,
     PermissionUser,
@@ -96,10 +95,14 @@ class CollectionQuerySet[A](QuerySet["Collection", A]):
 
     def in_current_scope(self) -> Self:
         """Filter to collections in the current scope."""
+        from debusine.db.context import context
+
         return self.filter(workspace__scope=context.require_scope())
 
     def in_current_workspace(self) -> Self:
         """Filter to collections in the current workspace."""
+        from debusine.db.context import context
+
         return self.filter(workspace=context.require_workspace())
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)

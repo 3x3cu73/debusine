@@ -20,7 +20,6 @@ from django.db.models import JSONField, QuerySet
 from django.urls import reverse
 from django.utils import timezone
 
-from debusine.db.context import context
 from debusine.db.models.scopes import Scope
 from debusine.server.worker_pools import (
     ScopeWorkerPoolLimits,
@@ -163,6 +162,7 @@ class WorkerPool(models.Model):
     def terminate_worker(self, worker: "Worker") -> None:
         """Terminate the specified worker instance."""
         # Import here to prevent circular imports
+        from debusine.db.context import context
         from debusine.db.models.work_requests import (
             CannotRetry,
             WorkRequest,

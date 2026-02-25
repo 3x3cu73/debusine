@@ -73,7 +73,6 @@ from debusine.client.models import (
     RuntimeParameter,
     RuntimeParameters,
 )
-from debusine.db.context import context
 from debusine.db.metrics import emit_metric
 from debusine.db.models import Collection, CollectionItem, Scope, permissions
 from debusine.db.models.permissions import (
@@ -344,10 +343,14 @@ class WorkflowTemplateQuerySet[A](QuerySet["WorkflowTemplate", A]):
 
     def in_current_scope(self) -> "WorkflowTemplateQuerySet[A]":
         """Filter to work requests in the current scope."""
+        from debusine.db.context import context
+
         return self.filter(workspace__scope=context.require_scope())
 
     def in_current_workspace(self) -> "WorkflowTemplateQuerySet[A]":
         """Filter to work requests in the current workspace."""
+        from debusine.db.context import context
+
         return self.filter(workspace=context.require_workspace())
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
@@ -497,6 +500,8 @@ class WorkflowTemplate(models.Model):
 
     def completed_workflows(self) -> int:
         """Count completed workflows for this template in context.workspace."""
+        from debusine.db.context import context
+
         return (
             self.workrequest_set.filter(workspace=context.workspace)
             .filter(status=WorkRequest.Statuses.COMPLETED)
@@ -513,6 +518,8 @@ class WorkflowTemplate(models.Model):
 
     def needs_input_workflows(self) -> int:
         """Count completed workflows for this template in context.workspace."""
+        from debusine.db.context import context
+
         return (
             self.workrequest_set.filter(workspace=context.workspace)
             .filter(
@@ -536,10 +543,14 @@ class WorkRequestQuerySet[A](
 
     def in_current_scope(self) -> Self:
         """Filter to work requests in the current scope."""
+        from debusine.db.context import context
+
         return self.filter(workspace__scope=context.require_scope())
 
     def in_current_workspace(self) -> Self:
         """Filter to work requests in the current workspace."""
+        from debusine.db.context import context
+
         return self.filter(workspace=context.require_workspace())
 
     def with_role_annotations(self, user: PermissionUser) -> Self:
@@ -1163,6 +1174,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
+        from debusine.db.context import context
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
         enforce(template.can_run)
@@ -1619,6 +1631,8 @@ class WorkRequest(models.Model):
 
     def has_role(self, user: PermissionUser, role: WorkRequestRoles) -> bool:
         """Check if the user has the given role on this Workspace."""
+        from debusine.db.context import context
+
         # Honor implied_by_public immediately as it's independent from the user
         if role.implied_by_public and self.workspace.public:
             return True
@@ -1709,6 +1723,8 @@ class WorkRequest(models.Model):
 
     def set_current(self) -> None:
         """Set the execution context to this scope/user/workspace."""
+        from debusine.db.context import context
+
         context.set_scope(self.workspace.scope)
         context.set_user(self.created_by)
         self.workspace.set_current()
@@ -2282,6 +2298,8 @@ class WorkRequest(models.Model):
 
     def verify_retry(self) -> bool:
         """Check if this work request can be retried."""
+        from debusine.db.context import context
+
         if not self.can_retry(context.user):
             return False
         try:
@@ -2456,6 +2474,8 @@ class WorkRequest(models.Model):
 
     def verify_abort(self) -> bool:
         """Check if this work request can be aborted."""
+        from debusine.db.context import context
+
         if not self.can_abort(context.user):
             return False
         try:
@@ -2471,6 +2491,8 @@ class WorkRequest(models.Model):
         If the work request is a workflow, then recursively abort its child
         work requests too.
         """
+        from debusine.db.context import context
+
         enforce(self.can_abort)
         user = context.require_user()
         # Enforcing `can_abort` ensures that the user can't be anonymous by
@@ -3036,10 +3058,10 @@ class WorkRequest(models.Model):
                     self.pk,
                 )
 
-    @context.disable_permission_checks()
     def process_retry_with_delays(self, actions: list[EventReaction]) -> None:
         """Retry a work request with delays."""
         # Import here to prevent circular imports
+        from debusine.db.context import context
         from debusine.server.tasks.wait.models import DelayData
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
@@ -3076,7 +3098,8 @@ class WorkRequest(models.Model):
                 workflow_data=WorkRequestWorkflowData(needs_input=False),
             )
             wr_delay.mark_pending()
-            wr_retried = self.retry(reason=WorkRequestRetryReason.DELAY)
+            with context.disable_permission_checks():
+                wr_retried = self.retry(reason=WorkRequestRetryReason.DELAY)
             wr_retried.add_dependency(wr_delay)
 
     def process_record_in_task_history(
