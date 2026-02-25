@@ -147,6 +147,10 @@ class CollectionItemMatcherKind(StrEnum):
 class CollectionItemMatcher(BaseTaskDataModel):
     """A matcher for collection item name or per-item data fields."""
 
+    model_config = BaseTaskDataModel.model_config | pydantic.ConfigDict(
+        frozen=True
+    )
+
     kind: CollectionItemMatcherKind
     value: Any
 
