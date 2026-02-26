@@ -18,12 +18,15 @@ from django.contrib.postgres.functions import TransactionNow
 from django.db import connection
 from django.utils import timezone
 
+from debusine.db.context import context
 from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
+from debusine.db.models.lookups import LookupCache
 from debusine.db.models.worker_pools import (
     WorkerPoolStatistics,
     WorkerPoolTaskExecutionStatistics,
 )
 from debusine.db.playground import scenarios
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.provisioning import (
     ScopeWorkerAllocator,
     WorkerAllocator,
@@ -68,6 +71,34 @@ class ProvisionTests(TestCase):
             provision()
         ti.assert_called()
         cnw.assert_not_called()
+
+    def test_uses_local_context(self) -> None:
+        """
+        Provisioning uses a local context.
+
+        Terminating workers may need to retry running work requests, which
+        computes dynamic data, which may add entries to the lookup cache.
+        Those entries do not persist between provisioning runs.
+        """
+        artifact, _ = self.playground.create_artifact()
+
+        def fake_terminate_idle() -> None:
+            lookup_single(
+                f"{artifact.id}@artifacts",
+                artifact.workspace,
+                user=self.playground.get_default_user(),
+            )
+
+        with (
+            mock.patch(
+                "debusine.server.provisioning.terminate_idle",
+                side_effect=fake_terminate_idle,
+            ),
+            mock.patch("debusine.server.provisioning.create_new_workers"),
+        ):
+            provision()
+
+        self.assertEqual(context.lookup_cache, LookupCache())
 
 
 class TerminateIdleTests(TestCase):
@@ -989,6 +1020,34 @@ class ScrubTests(TestCase):
         ) as scrub_workers:
             scrub()
         scrub_workers.assert_called()
+
+    def test_uses_local_context(self) -> None:
+        """
+        Scrubbing uses a local context.
+
+        Terminating workers may need to retry running work requests, which
+        computes dynamic data, which may add entries to the lookup cache.
+        Those entries do not persist between provisioning runs.
+        """
+        artifact, _ = self.playground.create_artifact()
+
+        def fake_scrub_workers() -> None:
+            lookup_single(
+                f"{artifact.id}@artifacts",
+                artifact.workspace,
+                user=self.playground.get_default_user(),
+            )
+
+        with (
+            mock.patch(
+                "debusine.server.provisioning.scrub_workers",
+                side_effect=fake_scrub_workers,
+            ),
+            mock.patch("debusine.server.provisioning.create_new_workers"),
+        ):
+            scrub()
+
+        self.assertEqual(context.lookup_cache, LookupCache())
 
 
 class ScrubWorkersTests(TestCase):
