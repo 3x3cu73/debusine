@@ -27,21 +27,16 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CopyCollectionItemsData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
 class CannotCopy(Exception):
     """A given source item cannot be copied to a given target collection."""
 
 
-class CopyCollectionItems(
-    BaseServerTask[CopyCollectionItemsData, BaseDynamicTaskData],
-    DefaultDynamicData[CopyCollectionItemsData],
-):
+class CopyCollectionItems(BaseServerTask[CopyCollectionItemsData]):
     """Task that copies items into target collections."""
 
     TASK_VERSION = 1

@@ -709,7 +709,10 @@ class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
         )
 
 
-class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+class SampleBaseExternalTask[
+    TD: BaseTaskData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](
     BaseExternalTask[TD, DTD],
     metaclass=abc.ABCMeta,
 ):

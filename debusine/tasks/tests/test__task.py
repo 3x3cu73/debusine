@@ -43,7 +43,6 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.tasks import (
     BaseExternalTask,
-    DefaultDynamicData,
     ExtraRepositoryMixin,
     RunCommandTask,
     Sbuild,
@@ -84,9 +83,7 @@ from debusine.test.test_utils import (
 )
 
 
-class SampleBaseTask1(
-    SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-):
+class SampleBaseTask1(SampleBaseExternalTask[BaseTaskData]):
     """Sample class to test BaseExternalTask class."""
 
     @override
@@ -117,7 +114,7 @@ class SampleBaseTask2Data(BaseTaskData):
 
 
 class SampleBaseTask2(
-    SampleBaseExternalTask[SampleBaseTask2Data, BaseDynamicTaskData],
+    SampleBaseExternalTask[SampleBaseTask2Data],
 ):
     """Test BaseExternalTask class with data validation."""
 
@@ -172,23 +169,6 @@ class SampleExtraRepositoryMixin(
     @override
     def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
-        raise NotImplementedError()
-
-
-class SampleDefaultDynamicData(
-    DefaultDynamicData[BaseTaskData],
-    SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-):
-    """Test DefaultDynamicData."""
-
-    TASK_TYPE = TaskTypes.WORKER
-
-    @override
-    def _execute(self) -> WorkRequestResults:
-        raise NotImplementedError()
-
-    @override
-    def _upload_work_request_debug_logs(self) -> None:
         raise NotImplementedError()
 
 
@@ -2277,17 +2257,6 @@ class BaseTaskWithExecutorTests(TestCase):
         )
 
         self.assertEqual(log_file.read_text(), expected_log)
-
-
-class DefaultDynamicDataTests(TestCase):
-    """Test DefaultDynamicData."""
-
-    def test_dynamic_data(self) -> None:
-        """Test compute_dynamic_data."""
-        task = SampleDefaultDynamicData({})
-        task_db = MockTaskDatabase()
-        task_db.resolve_inputs(task)
-        self.assertEqual(task.compute_dynamic_data(), BaseDynamicTaskData())
 
 
 class ExtraRepositoryMixinTests(TestCase):

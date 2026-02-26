@@ -205,9 +205,10 @@ def get_provided_external_worker_tags() -> set[str]:
     return tags
 
 
-class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    TaskFieldContainer, metaclass=ABCMeta
-):
+class BaseExternalTask[
+    TD: BaseTaskData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](TaskFieldContainer, metaclass=ABCMeta):
     r"""
     Base class for external tasks.
 
@@ -568,7 +569,6 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """
         return None
 
-    @abstractmethod
     def compute_dynamic_data(self) -> DTD:
         """
         Build a dynamic task data structure for this task.
@@ -578,6 +578,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         :returns: the newly created dynamic task data
         """
+        return self.dynamic_task_data_type()
 
     def _configure(
         self,
@@ -1077,9 +1078,10 @@ class BaseTaskWithExecutor[
             self.executor_instance.stop()
 
 
-class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseExternalTask[TD, DTD], metaclass=ABCMeta
-):
+class RunCommandTask[
+    TD: BaseTaskData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](BaseExternalTask[TD, DTD], metaclass=ABCMeta):
     r"""
     A :py:class:`BaseExternalTask` that executes commands and uploads artifacts.
 
@@ -1475,14 +1477,3 @@ class ExtraRepositoryMixin[
                 extra_repo.as_deb822_source(signed_by_filename=signed_by)
             )
             self.extra_repository_sources.append(path)
-
-
-class DefaultDynamicData[TD: BaseTaskData](
-    BaseExternalTask[TD, BaseDynamicTaskData], metaclass=ABCMeta
-):
-    """Base class for tasks that do not add to dynamic task data."""
-
-    @override
-    def compute_dynamic_data(self) -> BaseDynamicTaskData:
-        """Return default dynamic data."""
-        return BaseDynamicTaskData()

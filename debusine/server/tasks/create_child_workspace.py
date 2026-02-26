@@ -22,20 +22,15 @@ from debusine.artifacts.models import (
 )
 from debusine.db.context import context
 from debusine.db.models import Collection, Group, WorkflowTemplate, Workspace
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import CreateChildWorkspaceData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
 class CannotCreate(Exception):
     """Creation of the new workspace failed."""
 
 
-class CreateChildWorkspace(
-    BaseServerTask[CreateChildWorkspaceData, BaseDynamicTaskData],
-    DefaultDynamicData[CreateChildWorkspaceData],
-):
+class CreateChildWorkspace(BaseServerTask[CreateChildWorkspaceData]):
     """Task that creates a workspace."""
 
     TASK_VERSION = 1

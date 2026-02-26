@@ -10,16 +10,11 @@
 
 from typing import override
 
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
-class NoopWorkflow(
-    Workflow[BaseWorkflowData, BaseDynamicTaskData],
-    DefaultDynamicData[BaseWorkflowData],
-):
+class NoopWorkflow(Workflow[BaseWorkflowData]):
     """Workflow that does nothing."""
 
     TASK_NAME = "noop"

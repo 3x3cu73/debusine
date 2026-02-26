@@ -58,7 +58,9 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 
-class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
+class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
+    metaclass=ABCMeta
+):
     """
     Base class for server-side task-specific logic.
 
@@ -309,13 +311,13 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return required_tags
 
-    @abstractmethod
     def compute_dynamic_data(self) -> DTD:
         """
         Compute dynamic data for this task.
 
         :returns: the newly created dynamic task data
         """
+        return self.dynamic_task_data_type()
 
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
@@ -620,17 +622,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
         tagset.finalize()
         self.work_request.scheduler_tags_required = sorted(tagset.tags)
-
-
-class DefaultDynamicData[TD: BaseTaskData](
-    DBTask[TD, BaseDynamicTaskData], metaclass=ABCMeta
-):
-    """Base class for tasks that do not add to dynamic task data."""
-
-    @override
-    def compute_dynamic_data(self) -> BaseDynamicTaskData:
-        """Return default dynamic data."""
-        return BaseDynamicTaskData()
 
 
 class DBWorkerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

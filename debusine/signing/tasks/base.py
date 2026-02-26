@@ -19,9 +19,10 @@ from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 
 
-class BaseSigningTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseExternalTask[TD, DTD], metaclass=ABCMeta
-):
+class BaseSigningTask[
+    TD: BaseTaskData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](BaseExternalTask[TD, DTD], metaclass=ABCMeta):
     """Base class for tasks that run on signing workers."""
 
     TASK_TYPE = TaskTypes.SIGNING

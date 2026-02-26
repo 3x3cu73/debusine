@@ -74,9 +74,10 @@ class WorkflowRunError(Exception):
         self.code = code
 
 
-class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
-    DBTask[WD, DTD], metaclass=ABCMeta
-):
+class Workflow[
+    WD: BaseWorkflowData,
+    DTD: BaseDynamicTaskData = BaseDynamicTaskData,
+](DBTask[WD, DTD], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.
 

@@ -11,15 +11,11 @@
 
 from typing import override
 
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import DelayData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
-class Delay(
-    BaseWaitTask[DelayData, BaseDynamicTaskData], DefaultDynamicData[DelayData]
-):
+class Delay(BaseWaitTask[DelayData]):
     """Task that delays until a given time is reached."""
 
     TASK_VERSION = 1

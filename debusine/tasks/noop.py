@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import override
 
 from debusine.artifacts.models import WorkRequestResults
-from debusine.tasks import DefaultDynamicData
+from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import NoopData
 
 
-class Noop(DefaultDynamicData[NoopData]):
+class Noop(BaseExternalTask[NoopData]):
     """
     Task that returns a boolean (execute() depending on the result field).
 

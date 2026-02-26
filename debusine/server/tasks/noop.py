@@ -12,16 +12,11 @@
 from typing import override
 
 from debusine.artifacts.models import WorkRequestResults
-from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import ServerNoopData
-from debusine.tasks.models import BaseDynamicTaskData
 
 
-class ServerNoop(
-    BaseServerTask[ServerNoopData, BaseDynamicTaskData],
-    DefaultDynamicData[ServerNoopData],
-):
+class ServerNoop(BaseServerTask[ServerNoopData]):
     """Task that runs on server-side Celery workers and returns a boolean."""
 
     TASK_VERSION = 1
