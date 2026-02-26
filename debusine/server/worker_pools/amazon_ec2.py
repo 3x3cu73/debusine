@@ -18,7 +18,7 @@ from botocore.exceptions import ClientError
 from django.utils import timezone
 
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
-from debusine.db.models import Token
+from debusine.db.models.auth import Token
 from debusine.server.worker_pools.base import WorkerPoolInterface
 from debusine.server.worker_pools.cloud_init import (
     CloudInitConfig,

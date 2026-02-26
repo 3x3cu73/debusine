@@ -37,6 +37,7 @@ from django_celery_results.models import TaskResult
 
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
+from debusine.db.context import context
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.celery import run_server_task
@@ -82,6 +83,8 @@ def _worker_changed(
 
 
 @transaction.atomic
+@context.local()
+@context.disable_permission_checks()
 def _assign_work_request_to_worker(
     work_request: WorkRequest, worker: Worker
 ) -> WorkRequest | None:

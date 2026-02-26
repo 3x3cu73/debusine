@@ -30,8 +30,6 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Model, QuerySet
 from django.utils.functional import classproperty
 
-from debusine.db.context import ContextConsistencyError, context
-
 if TYPE_CHECKING:
     from debusine.db.models import Scope, User, Workspace
 
@@ -221,6 +219,8 @@ def permission_check[M: Model](
     def wrap(f: P[M]) -> P[M]:
         @functools.wraps(f)
         def wrapper(self: M, user: PermissionUser) -> bool:
+            from debusine.db.context import ContextConsistencyError, context
+
             if context.permission_checks_disabled:
                 return True
 
@@ -276,6 +276,8 @@ def permission_filter[QS: QuerySet[Any, Any]](
     def wrap(f: PF[QS]) -> PF[QS]:
         @functools.wraps(f)
         def wrapper(self: QS, user: PermissionUser) -> QS:
+            from debusine.db.context import ContextConsistencyError, context
+
             if context.permission_checks_disabled:
                 return self
 
@@ -320,6 +322,8 @@ def format_permission_check_error(
 
 def enforce(predicate: Callable[[PermissionUser], bool]) -> None:
     """Enforce a permission predicate at the model level."""
+    from debusine.db.context import context
+
     if predicate(context.user):
         return
 

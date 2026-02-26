@@ -18,7 +18,6 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
 
-from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
@@ -208,6 +207,8 @@ class Scope(models.Model):
 
     def has_role(self, user: PermissionUser, role: ScopeRoles) -> bool:
         """Check if the user has the given role on this Scope."""
+        from debusine.db.context import context
+
         if not user or not user.is_authenticated:
             return False
         if context.user == user and context.scope == self:

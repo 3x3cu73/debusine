@@ -25,6 +25,7 @@ from django.db.models import Count, F, IntegerField, Q, Sum
 from django.db.models.functions import Cast, Coalesce, Extract, Greatest, Least
 from django.utils import timezone
 
+from debusine.db.context import context
 from debusine.db.models import (
     Scope,
     ScopeWorkerPool,
@@ -467,6 +468,8 @@ def scrub_workers() -> None:
 # can't fix that here.
 @shared_task()  # type: ignore[untyped-decorator]
 @transaction.atomic
+@context.local()
+@context.disable_permission_checks()
 def provision() -> None:
     """Provision or terminate workers from pools to handle pending tasks."""
     # NOTE: This is a minimum viable implementation of cloud compute
@@ -494,6 +497,8 @@ def provision() -> None:
 # can't fix that here.
 @shared_task()  # type: ignore[untyped-decorator]
 @transaction.atomic
+@context.local()
+@context.disable_permission_checks()
 def scrub() -> None:
     """
     Scan the worker pool for failed workers and clean them up.

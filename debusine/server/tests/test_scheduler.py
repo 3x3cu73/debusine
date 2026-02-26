@@ -33,12 +33,14 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
 )
 from debusine.assets import KeyPurpose
+from debusine.db.context import context
 from debusine.db.models import (
     CollectionItem,
     Token,
     WorkRequest,
     Worker,
 )
+from debusine.db.models.lookups import LookupCache
 from debusine.db.playground import scenarios
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
@@ -651,6 +653,9 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         # Assigning the work request does not cause another invocation of the
         # scheduler.
         self.assertEqual(on_commit, [])
+
+        # Lookups from computing dynamic data are not cached.
+        self.assertEqual(context.lookup_cache, LookupCache())
 
     def test_with_failing_configure_call(self) -> None:
         """schedule_for_worker() skips invalid data and marks it as an error."""

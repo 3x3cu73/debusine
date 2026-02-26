@@ -47,7 +47,6 @@ from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
-from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     Allow,
@@ -625,6 +624,8 @@ class Group(models.Model):
     @permission_check("{user} cannot manage {resource}")
     def can_manage(self, user: PermissionUser) -> bool:
         """Check if the group can be managed."""
+        from debusine.db.context import context
+
         assert user is not None  # enforced by decorator
         # Shortcut to avoid hitting the database for common cases
         if (
@@ -703,6 +704,8 @@ class Group(models.Model):
         self, changes: "GroupAuditLogEntry"
     ) -> Optional["GroupAuditLog"]:
         """Add an audit log entry."""
+        from debusine.db.context import ContextConsistencyError, context
+
         if context.user is None or not context.user.is_authenticated:
             if context.permission_checks_disabled:
                 return None

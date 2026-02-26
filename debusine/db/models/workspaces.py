@@ -42,7 +42,6 @@ from django.urls import reverse
 from django_cte import CTEQuerySet, With
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.files import File
 from debusine.db.models.permissions import (
@@ -229,6 +228,8 @@ class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
 
     def in_current_scope(self) -> Self:
         """Filter to workspaces in the current scope."""
+        from debusine.db.context import ContextConsistencyError, context
+
         if context.scope is None:
             raise ContextConsistencyError("scope is not set")
         return self.filter(scope=context.scope)
@@ -277,6 +278,8 @@ class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
         This defaults to context.scope as the scope, and prefetches roles for
         the current user
         """
+        from debusine.db.context import context
+
         # Note: user permissions are checked by Workspace.set_current
         scope = context.require_scope()
 
@@ -544,6 +547,8 @@ class Workspace(models.Model):
         This needs to be called after ``context.set_scope`` and
         ``context.set_user``.
         """
+        from debusine.db.context import ContextConsistencyError, context
+
         if (old_workspace := context.workspace) is not None:
             raise ContextConsistencyError(
                 f"Workspace was already set to {old_workspace}"
@@ -658,6 +663,8 @@ class Workspace(models.Model):
 
     def has_role(self, user: PermissionUser, role: WorkspaceRoles) -> bool:
         """Check if the user has the given role on this Workspace."""
+        from debusine.db.context import context
+
         # Honor implied_by_public immediately as it's independent from the user
         if role.implied_by_public and self.public:
             return True

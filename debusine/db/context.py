@@ -39,6 +39,7 @@ from django.contrib.auth.models import AnonymousUser
 
 if TYPE_CHECKING:
     from debusine.db.models import Scope, Token, User, Workspace
+    from debusine.db.models.lookups import LookupCache
     from debusine.db.models.scopes import ScopeRoles
     from debusine.db.models.workspaces import WorkspaceRoles
 
@@ -66,6 +67,7 @@ class Context:
 
     # Use slots to catch typos in functions that set context variables
     __slots__ = [
+        "_lookup_cache",
         "_permission_checks_disabled",
         "_scope",
         "_scope_roles",
@@ -78,6 +80,11 @@ class Context:
     def __init__(self) -> None:
         """Initialize the default values."""
         super().__init__()
+
+        self._lookup_cache: ContextVar[LookupCache | None] = ContextVar(
+            "lookup_cache", default=None
+        )
+
         self._permission_checks_disabled: ContextVar[bool] = ContextVar(
             "permission_checks_disabled", default=False
         )
@@ -244,6 +251,21 @@ class Context:
             return roles
         raise ContextConsistencyError("workspace is not set")
 
+    @property
+    def lookup_cache(self) -> "LookupCache":
+        """Get the current context's lookup cache."""
+        # Avoid circular import.
+        from debusine.db.models.lookups import LookupCache
+
+        if (lookup_cache := self._lookup_cache.get()) is not None:
+            return lookup_cache
+        self._lookup_cache.set(lookup_cache := LookupCache())
+        return lookup_cache
+
+    def clear_lookup_cache(self) -> None:
+        """Clear the current context's lookup cache."""
+        self._lookup_cache.set(None)
+
     def reset(self) -> None:
         """Reset the application context to default values."""
         self._user.set(None)
@@ -253,6 +275,7 @@ class Context:
         self._workspace.set(None)
         self._workspace_roles.set(None)
         self._permission_checks_disabled.set(False)
+        self._lookup_cache.set(None)
 
     @contextmanager
     def local(self) -> Generator[None]:
@@ -264,6 +287,8 @@ class Context:
         orig_workspace = self.workspace
         orig_workspace_roles = self._workspace_roles.get()
         orig_permission_checks_disabled = self.permission_checks_disabled
+        orig_lookup_cache = self.lookup_cache
+        self._lookup_cache.set(None)
         try:
             yield
         finally:
@@ -276,6 +301,7 @@ class Context:
             self._permission_checks_disabled.set(
                 orig_permission_checks_disabled
             )
+            self._lookup_cache.set(orig_lookup_cache)
 
 
 context = Context()

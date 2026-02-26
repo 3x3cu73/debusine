@@ -33,8 +33,8 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.lookups import LookupResult
 from debusine.db.models.work_requests import SkipWorkRequest
-from debusine.server.collections.lookup import LookupResult
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import BlhcWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow

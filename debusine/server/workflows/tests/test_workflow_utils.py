@@ -20,7 +20,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import ArtifactRelation, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import LookupResult
+from debusine.db.models.lookups import LookupResult
 from debusine.server.workflows import (
     LintianWorkflow,
     NoopWorkflow,

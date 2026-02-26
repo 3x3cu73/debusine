@@ -11,7 +11,6 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Literal, assert_never, overload
 
 from django.contrib.auth.models import AnonymousUser
@@ -20,6 +19,7 @@ from django.db.models.fields.json import KT
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -28,6 +28,12 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.lookups import (
+    LookupResult,
+    LookupResultArtifact,
+    LookupResultBare,
+    LookupResultCollection,
+)
 from debusine.tasks.models import (
     LookupDict,
     LookupMultiple,
@@ -35,62 +41,6 @@ from debusine.tasks.models import (
     build_lookup_string_segments,
     parse_lookup_string_segments,
 )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LookupResult:
-    """
-    The result of a collection item lookup.
-
-    None of :py:class:`Artifact`, :py:class:`Collection`, or
-    :py:class:`CollectionItem` are entirely suitable return types: a lookup
-    that returns a bare item needs to return the collection item, but in the
-    case of a single-segment lookup there's no collection item available,
-    only an artifact or collection.
-
-    The least bad option seems to be to define a custom return type
-    returning all the different things callers might need.
-    """
-
-    result_type: LookupResultType
-    parent_collection_lookup: LookupSingle | None = None
-    collection_item: CollectionItem | None = None
-    artifact: Artifact | None = None
-    collection: Collection | None = None
-
-
-class LookupResultBare(LookupResult):
-    """
-    A collection item lookup containing bare data.
-
-    Used to assist type annotations.
-    """
-
-    result_type: Literal[LookupResultType.BARE]
-    parent_collection_lookup: LookupSingle
-    collection_item: CollectionItem
-
-
-class LookupResultArtifact(LookupResult):
-    """
-    A collection item lookup containing an artifact.
-
-    Used to assist type annotations.
-    """
-
-    result_type: Literal[LookupResultType.ARTIFACT]
-    artifact: Artifact
-
-
-class LookupResultCollection(LookupResult):
-    """
-    A collection item lookup containing a collection.
-
-    Used to assist type annotations.
-    """
-
-    result_type: Literal[LookupResultType.COLLECTION]
-    collection: Collection
 
 
 def _lookup_result_expected(
@@ -275,6 +225,18 @@ def lookup_single(
     :raises LookupError: if the lookup is invalid in some way, or does not
       resolve to the expected collection item type.
     """
+    cache = context.lookup_cache.single
+    cache_key = (
+        lookup,
+        workspace,
+        user,
+        default_category,
+        workflow_root,
+        expect_type,
+    )
+    if (cached := cache.get(cache_key)) is not None:
+        return cached
+
     segments = _normalize_lookup_segments(
         lookup, default_category=default_category, expect_type=expect_type
     )
@@ -315,10 +277,11 @@ def lookup_single(
             f" instead of expected {expect_type.name.lower()!r}"
         )
 
+    cache[cache_key] = result
     return result
 
 
-def _lookup_dict(
+def _lookup_dict(  # noqa: C901
     lookup: LookupDict,
     workspace: Workspace,
     *,
@@ -326,7 +289,7 @@ def _lookup_dict(
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
-) -> list[LookupResult]:
+) -> Sequence[LookupResult]:
     """
     Look up collection items using the dictionary lookup syntax.
 
@@ -336,6 +299,18 @@ def _lookup_dict(
 
     See :ref:`lookup-dict`.
     """
+    cache = context.lookup_cache.dictionary
+    cache_key = (
+        lookup,
+        workspace,
+        user,
+        default_category,
+        workflow_root,
+        expect_type,
+    )
+    if (cached := cache.get(cache_key)) is not None:
+        return cached
+
     parent_collection_segments = _normalize_lookup_segments(
         lookup.collection,
         default_category=default_category,
@@ -418,7 +393,10 @@ def _lookup_dict(
                 f" {result.result_type.name.lower()!r} instead of expected"
                 f" {expect_type.name.lower()!r}"
             )
-    return results
+
+    frozen_results = tuple(results)
+    cache[cache_key] = frozen_results
+    return frozen_results
 
 
 @overload

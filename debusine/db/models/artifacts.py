@@ -24,7 +24,6 @@ from django_cte import CTEQuerySet, With
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory, ArtifactData
-from debusine.db.context import context
 from debusine.db.models.files import File
 from debusine.db.models.permissions import (
     Allow,
@@ -96,14 +95,20 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
 
     def in_current_scope(self) -> "ArtifactQuerySet[A]":
         """Filter to artifacts in the current scope."""
+        from debusine.db.context import context
+
         return self.filter(workspace__scope=context.require_scope())
 
     def in_current_workspace(self) -> "ArtifactQuerySet[A]":
         """Filter to artifacts in the current workspace."""
+        from debusine.db.context import context
+
         return self.filter(workspace=context.require_workspace())
 
     def visible_to_current_workspace(self) -> "ArtifactQuerySet[A]":
         """Filter to artifacts that the current workspace inherits from."""
+        from debusine.db.context import context
+
         visible = With(
             Workspace.objects.can_display(context.user), name="visible"
         )
@@ -588,6 +593,8 @@ class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
 
     def in_current_scope(self) -> "ArtifactRelationQuerySet[A]":
         """Filter to artifact relations in the current scope."""
+        from debusine.db.context import context
+
         scope = context.require_scope()
         return self.filter(
             artifact__workspace__scope=scope, target__workspace__scope=scope

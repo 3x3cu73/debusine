@@ -20,11 +20,12 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import CollectionItem, default_workspace
+from debusine.db.models.lookups import LookupResult
 from debusine.server.collections import (
     DebianPackageBuildLogsManager,
     ItemAdditionError,
 )
-from debusine.server.collections.lookup import LookupResult, lookup_multiple
+from debusine.server.collections.lookup import lookup_multiple
 from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase
 

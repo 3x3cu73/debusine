@@ -26,7 +26,6 @@ from debusine.assets import (
     asset_data_model,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
-from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     Allow,
@@ -154,6 +153,8 @@ class AssetQuerySet[A](models.QuerySet["Asset", A]):
 
     def in_current_scope(self) -> "AssetQuerySet[A]":
         """Filter to assets in the current scope."""
+        from debusine.db.context import context
+
         return self.filter(workspace__scope=context.require_scope())
 
     @permission_filter(workers=Allow.PASS, anonymous=Allow.PASS)
