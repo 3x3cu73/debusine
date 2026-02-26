@@ -10,7 +10,7 @@
 """Unit tests for lookups of items in collections."""
 
 from collections.abc import Iterable, Sequence
-from typing import Any, ClassVar, Literal, assert_never
+from typing import Any, ClassVar, assert_never
 from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
@@ -176,20 +176,18 @@ class LookupSingleTests(LookupMixin, TestCase):
         lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
-        user: User | bool | AnonymousUser = True,
+        user: User | AnonymousUser | None = None,
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup's result is as expected."""
-        if user is True:
-            user = self.user
-        elif user is False:
-            user = AnonymousUser()
-
         self.assertEqual(
             lookup_single(
-                lookup, workspace or default_workspace(), user=user, **kwargs
+                lookup,
+                workspace or default_workspace(),
+                user=user or self.user,
+                **kwargs,
             ),
             self.make_result(
                 expected, parent_collection_lookup=parent_collection_lookup
@@ -200,21 +198,19 @@ class LookupSingleTests(LookupMixin, TestCase):
         self,
         lookup: int | str,
         *,
-        user: User | bool | AnonymousUser = True,
+        user: User | AnonymousUser | None = None,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup fails."""
-        if user is True:
-            user = self.user
-        elif user is False:
-            user = AnonymousUser()
-
         with self.assertRaisesRegex(
             KeyError, f"'{lookup}' does not exist or is hidden"
         ):
             lookup_single(
-                lookup, workspace or default_workspace(), user=user, **kwargs
+                lookup,
+                workspace or default_workspace(),
+                user=user or self.user,
+                **kwargs,
             )
 
     def test_empty_lookup(self) -> None:
@@ -386,11 +382,15 @@ class LookupSingleTests(LookupMixin, TestCase):
         self.assert_lookup_fails(lookup, workspace=wstart)
 
         # Lookups in the workspace itself do check restrictions
-        self.assert_lookup_equal(lookup, cpublic, user=False, workspace=wpublic)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=AnonymousUser(), workspace=wpublic
+        )
         self.assert_lookup_equal(
             lookup, cpublic, user=self.user, workspace=wpublic
         )
-        self.assert_lookup_fails(lookup, user=False, workspace=wprivate)
+        self.assert_lookup_fails(
+            lookup, user=AnonymousUser(), workspace=wprivate
+        )
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wprivate
         )
@@ -744,20 +744,17 @@ class LookupMultipleTests(LookupMixin, TestCase):
         lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
-        user: User | AnonymousUser | Literal[True] = True,
+        user: User | AnonymousUser | None = None,
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
     ) -> None:
         """Assert that a lookup's result is as expected."""
-        if user is True:
-            user = self.user
-
         self.assertEqual(
             lookup_multiple(
                 self.parse_lookup(lookup),
                 workspace or default_workspace(),
-                user=user,
+                user=user or self.user,
                 **kwargs,
             ),
             tuple(
