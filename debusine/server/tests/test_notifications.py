@@ -68,7 +68,7 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
         workspace = cls.playground.create_workspace(name="Tests")
         token = cls.playground.create_user_token()
         cls.work_request = cls.playground.create_worker_task(
-            workspace=workspace, created_by=token.user
+            workspace=workspace, created_by=token.user, mark_pending=True
         )
 
     def test_message_is_not_sent(self) -> None:

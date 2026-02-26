@@ -266,8 +266,9 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_outside_workflow(self) -> None:
         """A workflow callback outside a workflow is skipped."""
-        wr = self.playground.create_internal_task(
-            task_name="workflow", mark_pending=True
+        wr = self.playground.create_internal_task(task_name="workflow")
+        self.playground.advance_work_request(
+            wr, mark_pending=True, use_data=False
         )
         expected_message = "Workflow callback is not contained in a workflow"
 

@@ -2393,8 +2393,7 @@ class WorkRequestTests(TestCase):
     def test_abort_non_workflow(self) -> None:
         """A non-workflow work request can be aborted."""
         wr = self.workflow.create_child_worker("noop")
-        worker = self.playground.create_worker()
-        wr.assign_worker(worker)
+        self.playground.advance_work_request(wr, assign_new_worker=True)
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 
@@ -2419,8 +2418,9 @@ class WorkRequestTests(TestCase):
         child3 = WorkRequest.objects.create_workflow_callback(
             parent=self.workflow, step="invisible", visible=False
         )
-        worker = self.playground.create_worker()
-        grandchild1.assign_worker(worker)
+        self.playground.advance_work_request(
+            grandchild1, assign_new_worker=True
+        )
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 

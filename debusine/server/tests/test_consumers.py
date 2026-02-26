@@ -477,8 +477,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         communicator, worker = await self.connect_to_new_worker()
 
         def assign_work_request(worker: Worker) -> None:
-            work_request = self.playground.create_worker_task()
-            work_request.assign_worker(worker)
+            self.playground.create_worker_task(worker=worker)
 
         await database_sync_to_async(assign_work_request)(worker)
 

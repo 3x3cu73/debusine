@@ -407,8 +407,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
     def test_work_requests_visible(self) -> None:
         """Check the list of assigned work requests."""
         worker = self.playground.create_worker()
-        work_request = self.playground.create_worker_task()
-        work_request.assign_worker(worker)
+        self.playground.create_worker_task(worker=worker)
 
         self.client.force_login(self.scenario.user)
         with override_permission(WorkRequest, "can_display", AllowAll):
@@ -422,8 +421,7 @@ class WorkerDetailViewTests(ViewTestMixin, TestCase):
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
         worker = self.playground.create_worker()
-        work_request = self.playground.create_worker_task()
-        work_request.assign_worker(worker)
+        self.playground.create_worker_task(worker=worker)
 
         self.client.force_login(self.scenario.user)
         with override_permission(WorkRequest, "can_display", DenyAll):
