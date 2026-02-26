@@ -15,9 +15,9 @@ The tasks in this package run in a signing worker.
 
 from debusine.signing.tasks.base import BaseSigningTask  # isort: split
 
-# Sub-tasks need to be imported in order to be available to BaseTask
-# (e.g. for BaseTask.is_valid_task_name). They are registered via
-# BaseTask.__init_subclass__.
+# Sub-tasks need to be imported in order to be available to BaseExternalTask
+# (e.g. for BaseExternalTask.is_valid_task_name). They are registered via
+# BaseExternalTask.__init_subclass__.
 from debusine.signing.tasks.debsign import Debsign
 from debusine.signing.tasks.generate_key import GenerateKey
 from debusine.signing.tasks.noop import SigningNoop

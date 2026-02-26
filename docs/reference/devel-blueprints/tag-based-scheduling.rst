@@ -69,11 +69,11 @@ other use cases, such as browsing tasks in the UI.
 Use cases
 =========
 
-Replace ``BaseTask.can_run_on``
--------------------------------
+Replace ``BaseExternalTask.can_run_on``
+---------------------------------------
 
-``BaseTask.can_run_on`` currently needs to execute code on every potential
-task/worker match, and makes the scheduler inefficient.
+``BaseExternalTask.can_run_on`` currently needs to execute code on every
+potential task/worker match, and makes the scheduler inefficient.
 
 Its current implementations ensure that:
 

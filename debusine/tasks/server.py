@@ -30,7 +30,7 @@ from debusine.client.models import RelationType
 from debusine.tasks.models import BackendType, LookupMultiple, LookupSingle
 
 if TYPE_CHECKING:
-    from debusine.tasks import BaseTask, inputs
+    from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
 
 
@@ -196,7 +196,9 @@ class TaskDatabaseInterface(ABC):
 
     @abstractmethod
     def resolve_inputs(
-        self, task: "BaseTask[Any, Any]", stage: "inputs.Stage | None" = None
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        stage: "inputs.Stage | None" = None,
     ) -> None:
         """
         Resolve inputs for this task.

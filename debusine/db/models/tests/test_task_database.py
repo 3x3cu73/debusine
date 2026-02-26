@@ -27,7 +27,7 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.playground import scenarios
-from debusine.tasks import BaseTask, inputs
+from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.models import LookupMultiple
 from debusine.tasks.server import (
     ArtifactInfo,
@@ -49,7 +49,7 @@ class MockResolveToTask(ExitStack):
     def __call__(
         self,
         inp: inputs.SingleInput,
-        task: BaseTask[Any, Any],  # noqa: ARG002
+        task: BaseExternalTask[Any, Any],  # noqa: ARG002
         task_db: TaskDatabaseInterface,  # noqa: ARG002
     ) -> None:
         """Replace TaskInput.resolve_to_task."""
@@ -372,7 +372,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_resolve_inputs_default(self) -> None:
         task_db = TaskDatabase(self.work_request)
-        task = mock.MagicMock(spec=BaseTask)
+        task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
@@ -386,7 +386,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_resolve_inputs_partial_stage(self) -> None:
         task_db = TaskDatabase(self.work_request)
-        task = mock.MagicMock(spec=BaseTask)
+        task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
@@ -400,7 +400,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_resolve_inputs_all(self) -> None:
         task_db = TaskDatabase(self.work_request)
-        task = mock.MagicMock(spec=BaseTask)
+        task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
@@ -414,7 +414,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_resolve_inputs_multiple_times(self) -> None:
         task_db = TaskDatabase(self.work_request)
-        task = mock.MagicMock(spec=BaseTask)
+        task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(

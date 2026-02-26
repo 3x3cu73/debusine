@@ -18,7 +18,7 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.db.playground import scenarios
-from debusine.tasks import BaseTask
+from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
@@ -226,13 +226,16 @@ class DBProxyTaskTests(TestCase):
     @preserve_task_registry()
     @preserve_db_task_registry()
     def test_populate_task_registry(self) -> None:
-        # samplebasetask does not exist
+        # samplebaseexternaltask does not exist
         self.assertNotIn(
-            "samplebasetask", BaseTask._sub_tasks[TaskTypes.WORKER]
+            "sampleexternaltask",
+            BaseExternalTask._sub_tasks[TaskTypes.WORKER],
         )
-        self.assertNotIn("samplebasetask", DBTask._sub_tasks[TaskTypes.WORKER])
+        self.assertNotIn(
+            "sampleexternaltask", DBTask._sub_tasks[TaskTypes.WORKER]
+        )
 
-        class SampleBaseTask(
+        class SampleExternalTask(
             SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
         ):
             """Sample class to test BaseExternalTask class."""
@@ -242,15 +245,23 @@ class DBProxyTaskTests(TestCase):
                 """Unused abstract method from BaseExternalTask."""
                 raise NotImplementedError()
 
-        # samplebasetask is registered with BaseTask only
-        self.assertIn("samplebasetask", BaseTask._sub_tasks[TaskTypes.WORKER])
-        self.assertNotIn("samplebasetask", DBTask._sub_tasks[TaskTypes.WORKER])
+        # samplebaseexternaltask is registered with BaseExternalTask only
+        self.assertIn(
+            "sampleexternaltask",
+            BaseExternalTask._sub_tasks[TaskTypes.WORKER],
+        )
+        self.assertNotIn(
+            "sampleexternaltask", DBTask._sub_tasks[TaskTypes.WORKER]
+        )
 
         DBWorkerProxyTask.populate_task_registry()
 
-        # samplebasetask is registered with BaseTask and DBTask
-        self.assertIn("samplebasetask", BaseTask._sub_tasks[TaskTypes.WORKER])
-        self.assertIn("samplebasetask", DBTask._sub_tasks[TaskTypes.WORKER])
+        # samplebaseexternaltask is registered with BaseExternalTask and DBTask
+        self.assertIn(
+            "sampleexternaltask",
+            BaseExternalTask._sub_tasks[TaskTypes.WORKER],
+        )
+        self.assertIn("sampleexternaltask", DBTask._sub_tasks[TaskTypes.WORKER])
 
     def test_compute_system_required_tags(self) -> None:
         work_request = self.playground.create_worker_task(task_name="noop")
@@ -261,7 +272,7 @@ class DBProxyTaskTests(TestCase):
                 return_value={"db"},
             ),
             mock.patch(
-                "debusine.tasks.BaseTask.compute_system_required_tags",
+                "debusine.tasks.BaseExternalTask.compute_system_required_tags",
                 return_value={"base"},
             ),
         ):

@@ -50,7 +50,7 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.tasks import (
-    BaseTask,
+    BaseExternalTask,
     BaseTaskWithExecutor,
     Noop,
     Sbuild,
@@ -65,10 +65,7 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import (
-    SampleBaseExternalTask,
-    SampleBaseTask,
-)
+from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -873,7 +870,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ] = WorkerType.EXTERNAL,
     ) -> None:
         """Worker fetches the task and validates submitted JSON."""
-        task_class = BaseTask.class_from_name(task_type, task_name)
+        task_class = BaseExternalTask.class_from_name(task_type, task_name)
 
         patcher_execute = mock.patch.object(
             task_class, 'execute', autospec=True
@@ -943,7 +940,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(task.workspace_name, "TestWorkspace")
         self.assertEqual(task.worker_native_architecture, native_architecture())
 
-        # BaseTask.configure_server_access was called
+        # BaseExternalTask.configure_server_access was called
         debusine_server = mocked_configure_server_access.mock_calls[0][1][1]
         self.assertIsInstance(debusine_server, Debusine)
         self.assertEqual(debusine_server.token, self.config.token)
@@ -1217,7 +1214,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class ServerTest(
-            SampleBaseTask[ServerTestData, task_models.BaseDynamicTaskData],
+            SampleBaseExternalTask[
+                ServerTestData, task_models.BaseDynamicTaskData
+            ],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
@@ -1231,7 +1230,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 raise NotImplementedError()
 
         self.addCleanup(
-            BaseTask._sub_tasks[TaskTypes.SERVER].__delitem__, "servertest"
+            BaseExternalTask._sub_tasks[TaskTypes.SERVER].__delitem__,
+            "servertest",
         )
 
         next_work_request = create_work_request_response(
@@ -1279,7 +1279,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 raise NotImplementedError()
 
         self.addCleanup(
-            BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
+            BaseExternalTask._sub_tasks[TaskTypes.SIGNING].__delitem__,
+            "signingtest",
         )
 
         next_work_request = create_work_request_response(
@@ -1358,7 +1359,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
                 raise NotImplementedError()
 
         self.addCleanup(
-            BaseTask._sub_tasks[TaskTypes.SIGNING].__delitem__, "signingtest"
+            BaseExternalTask._sub_tasks[TaskTypes.SIGNING].__delitem__,
+            "signingtest",
         )
 
         next_work_request = create_work_request_response(

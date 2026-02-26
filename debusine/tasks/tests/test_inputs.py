@@ -21,7 +21,7 @@ from debusine.artifacts.models import (
     DebianUpload,
 )
 from debusine.tasks import (
-    BaseTask,
+    BaseExternalTask,
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     TaskConfigError,
@@ -64,7 +64,7 @@ class InputTests[TI: TaskInput[Any]](TestCase):
     #: Field class to be tested, filled by __init_subclass__
     field_class: type[TI]
     #: Mock task type to use for self.task
-    mock_task_class = BaseTask[Any, Any]
+    mock_task_class = BaseExternalTask[Any, Any]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Fill lookup_type from typing information."""
@@ -131,7 +131,9 @@ class ConcreteTaskInput(TaskInput[str]):
 
     @override
     def resolve(
-        self, task: BaseTask[Any, Any], task_database: TaskDatabaseInterface
+        self,
+        task: BaseExternalTask[Any, Any],
+        task_database: TaskDatabaseInterface,
     ) -> str:
         raise NotImplementedError()
 
@@ -179,7 +181,9 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
 
     @override
     def resolve(
-        self, task: BaseTask[Any, Any], task_database: TaskDatabaseInterface
+        self,
+        task: BaseExternalTask[Any, Any],
+        task_database: TaskDatabaseInterface,
     ) -> None:
         raise NotImplementedError()
 
@@ -257,7 +261,9 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
 
     @override
     def resolve(
-        self, task: BaseTask[Any, Any], task_database: TaskDatabaseInterface
+        self,
+        task: BaseExternalTask[Any, Any],
+        task_database: TaskDatabaseInterface,
     ) -> None:
         raise NotImplementedError()
 

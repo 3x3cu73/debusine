@@ -24,7 +24,7 @@ from debusine.client.models import LookupChildType, RelationType
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
-from debusine.tasks import BaseTask, inputs
+from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
     BackendType,
@@ -185,7 +185,9 @@ class TaskDatabase(TaskDatabaseInterface):
 
     @override
     def resolve_inputs(
-        self, task: BaseTask[Any, Any], stage: inputs.Stage | None = None
+        self,
+        task: BaseExternalTask[Any, Any],
+        stage: inputs.Stage | None = None,
     ) -> None:
         if stage is None:
             stage = inputs.Stage.ALL

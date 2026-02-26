@@ -10,16 +10,16 @@ r"""
 Collection of tasks.
 
 The debusine.tasks module hierarchy hosts a collection of
-:py:class:`BaseTask` that are used by workers to fulfill
+:py:class:`BaseExternalTask` that are used by workers to fulfill
 :py:class:`debusine.db.models.WorkRequest`\ s sent by the debusine
 scheduler.
 
 Creating a new task requires adding a new file containing a class inheriting
-from the :py:class:`BaseTask` or :py:class:`RunCommandTask` base class. The
-name of the class must be unique among all child classes.
+from the :py:class:`BaseExternalTask` or :py:class:`RunCommandTask` base class.
+The name of the class must be unique among all child classes.
 
-A child class must, at the very least, override the :py:meth:`BaseTask.execute`
-method.
+A child class must, at the very least, override the
+:py:meth:`BaseExternalTask.execute` method.
 """
 
 import datetime as dt
@@ -171,17 +171,18 @@ def ensure_collection_category(
 
 def analyze_external_worker_tasks() -> dict[str, Any]:
     """
-    Return dictionary with metadata for each task in BaseTask._sub_tasks.
+    Return dictionary with metadata for each BaseExternalTask.
 
-    Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
-    a dictionary with the metadata of each of the subtasks.
+    Subclasses of BaseExternalTask get registered in
+    BaseExternalTask._sub_tasks. Return a dictionary with the metadata of each
+    of the subtasks.
 
     This method is executed in the worker when submitting the dynamic
     metadata.
     """
     metadata = {}
 
-    for registry in BaseTask._sub_tasks.values():
+    for registry in BaseExternalTask._sub_tasks.values():
         for task_class in registry.values():
             metadata.update(task_class.analyze_worker())
 
@@ -197,21 +198,21 @@ def get_provided_external_worker_tags() -> set[str]:
     """
     tags: set[str] = set()
 
-    for registry in BaseTask._sub_tasks.values():
+    for registry in BaseExternalTask._sub_tasks.values():
         for task_class in registry.values():
             tags |= task_class.get_provided_worker_tags()
 
     return tags
 
 
-class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     TaskFieldContainer, metaclass=ABCMeta
 ):
-    """
+    r"""
     Base class for external tasks.
 
-    A BaseTask object serves two purposes: encapsulating the logic of what needs
-    to be done to execute the task on an external worker (cf
+    A BaseExternalTask object serves two purposes: encapsulating the logic of
+    what needs to be done to execute the task on an external worker (cf
     :py:meth:`configure` and :py:meth:`execute`, that are run on the worker),
     and supporting the server's task-specific logic, such as scheduling and UI
     presentation.
@@ -224,6 +225,28 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     If tag-based scheduling is in use, that is replaced by
     :py:meth`get_provided_worker_tags`, which runs on the worker and reports
     provided worker tags that need to match what tasks require.
+
+    Concrete subclasses must implement:
+
+    * ``run(execute_directory: Path) -> bool``: Do the main work of the
+      task.
+
+    Most concrete subclasses should also implement:
+
+    * ``fetch_input(self, destination) -> bool``. Download the needed
+      artifacts into destination. Suggestion: can use
+      ``fetch_artifact(artifact, dir)`` to download them.
+      (default: return True)
+    * ``configure_for_execution(self, download_directory: Path) -> bool``
+      (default: return True)
+    * ``check_directory_for_consistency_errors(self, build_directory: Path)
+      -> list[str]``
+      (default: return an empty list, indicating no errors)
+    * ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
+      The member variable self._source_artifacts_ids is set by
+      ``fetch_input()`` and can be used to create the relations between
+      uploaded artifacts and downloaded artifacts.
+      (default: return True)
 
     Most concrete task implementations should inherit from
     :py:class:`RunCommandTask` instead.
@@ -245,18 +268,19 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     #: The worker type must be suitable for the task type.  TaskTypes.WORKER
     #: requires an external worker; TaskTypes.SERVER requires a Celery
     #: worker; TaskTypes.SIGNING requires a signing worker.
-    TASK_TYPE: TaskTypes
+    TASK_TYPE: TaskTypes = TaskTypes.WORKER
 
     name: ClassVar[str]
-    _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any', 'Any']"]]] = (
-        defaultdict(dict)
-    )
+    _sub_tasks: dict[
+        TaskTypes, dict[str, type["BaseExternalTask['Any', 'Any']"]]
+    ] = defaultdict(dict)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
-        Register the subclass into BaseTask._sub_tasks.
+        Register the subclass into BaseExternalTask._sub_tasks.
 
-        Used by BaseTask.class_from_name() to return the class given the name.
+        Used by BaseExternalTask.class_from_name() to return the class given
+        the name.
         """
         super().__init_subclass__(**kwargs)
 
@@ -269,7 +293,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         [
             cls.task_data_type,
             cls.dynamic_task_data_type,
-        ] = extract_generic_type_arguments(cls, BaseTask)
+        ] = extract_generic_type_arguments(cls, BaseExternalTask)
 
         if inspect.isabstract(cls):
             # Don't list abstract base classes as tasks.
@@ -309,7 +333,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.logger = logging.getLogger("debusine.tasks")
 
         #: Validated task data submitted through :py:meth:`configure` without
-        # BaseTask generic data
+        # BaseExternalTask generic data
         self._configure(task_data, dynamic_task_data)
 
         # Task is aborted: the task does not need to be executed, and can be
@@ -329,7 +353,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.worker_native_architecture: str | None = None
 
         # fetch_input() add the downloaded artifacts. Used by
-        # `BaseTask._upload_work_request_debug_logs()` and maybe by
+        # `BaseExternalTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
         #
         # This is distinct from get_input_artifacts_ids, which is used to
@@ -339,6 +363,11 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self._debug_log_files_directory: (
             None | (tempfile.TemporaryDirectory[str])
         ) = None
+
+        self.debusine: Debusine | None = None
+
+        self.executor: ExecutorInterface | None = None
+        self.executor_instance: InstanceInterface | None = None
 
         self.post_init()
 
@@ -598,25 +627,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         return result
 
-    @abstractmethod
-    def _execute(self) -> WorkRequestResults:
-        """
-        Execute the requested task.
-
-        The task must first have been configured. It is allowed to take
-        as much time as required. This method will only be run on a worker. It
-        is thus allowed to access resources local to the worker.
-
-        It is recommended to fail early by raising a :py:exc:TaskConfigError if
-        the parameters of the task let you anticipate that it has no chance of
-        completing successfully.
-
-        :return: SUCCESS to indicate success, FAILURE for a failure, ERROR for
-            an internal error, SKIPPED if the task turned out to be a noop.
-        :raises TaskConfigError: if the parameters of the work request are
-            incompatible with the worker.
-        """
-
     def abort(self) -> None:
         """Task does not need to be executed. Once aborted cannot be changed."""
         self._aborted = True
@@ -633,16 +643,16 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     @staticmethod
     def class_from_name(
         task_type: TaskTypes, task_name: str
-    ) -> type["BaseTask['Any', 'Any']"]:
+    ) -> type["BaseExternalTask['Any', 'Any']"]:
         """
         Return class for :param task_name (case-insensitive).
 
         :param task_type: type of task to look up
 
-        __init_subclass__() registers BaseTask subclasses' into
-        BaseTask._sub_tasks.
+        __init_subclass__() registers BaseExternalTask subclasses' into
+        BaseExternalTask._sub_tasks.
         """
-        if (registry := BaseTask._sub_tasks.get(task_type)) is None:
+        if (registry := BaseExternalTask._sub_tasks.get(task_type)) is None:
             raise ValueError(f"{task_type!r} is not a registered task type")
 
         task_name_lowercase = task_name.lower()
@@ -653,18 +663,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             )
 
         return cls
-
-    @abstractmethod
-    def _upload_work_request_debug_logs(self) -> None:
-        """
-        Create a WorkRequestDebugLogs artifact and upload the logs.
-
-        The logs might exist in self._debug_log_files_directory and were
-        added via self.open_debug_log_file() or self.create_debug_log_file().
-
-        For each self._source_artifacts_ids: create a relation from
-        WorkRequestDebugLogs to source_artifact_id.
-        """
 
     def get_input_artifacts_ids(self) -> list[int]:
         """
@@ -680,46 +678,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         if self.dynamic_data is None:
             return []
         return self.dynamic_data.get_input_artifacts_ids()
-
-
-class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseTask[TD, DTD], metaclass=ABCMeta
-):
-    r"""
-    A :py:class:`BaseTask` that runs on an external worker.
-
-    Concrete subclasses must implement:
-
-    * ``run(execute_directory: Path) -> bool``: Do the main work of the
-      task.
-
-    Most concrete subclasses should also implement:
-
-    * ``fetch_input(self, destination) -> bool``. Download the needed
-      artifacts into destination. Suggestion: can use
-      ``fetch_artifact(artifact, dir)`` to download them.
-      (default: return True)
-    * ``configure_for_execution(self, download_directory: Path) -> bool``
-      (default: return True)
-    * ``check_directory_for_consistency_errors(self, build_directory: Path)
-      -> list[str]``
-      (default: return an empty list, indicating no errors)
-    * ``upload_artifacts(self, directory: Path, \*, execution_success: bool)``.
-      The member variable self._source_artifacts_ids is set by
-      ``fetch_input()`` and can be used to create the relations between
-      uploaded artifacts and downloaded artifacts.
-      (default: return True)
-    """
-
-    TASK_TYPE = TaskTypes.WORKER
-
-    def post_init(self) -> None:
-        super().post_init()
-
-        self.debusine: Debusine | None = None
-
-        self.executor: ExecutorInterface | None = None
-        self.executor_instance: InstanceInterface | None = None
 
     def configure_server_access(self, debusine: Debusine) -> None:
         """Set the object to access the server."""
@@ -828,9 +786,18 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """Clean up after running the task."""
         # Do nothing by default.
 
-    @override
     def _execute(self) -> WorkRequestResults:  # noqa: C901
         """
+        Execute the requested task.
+
+        The task must first have been configured. It is allowed to take
+        as much time as required. This method will only be run on a worker. It
+        is thus allowed to access resources local to the worker.
+
+        It is recommended to fail early by raising a :py:exc:`TaskConfigError`
+        if the parameters of the task let you anticipate that it has no chance
+        of completing successfully.
+
         Fetch the required input, execute the command and upload artifacts.
 
         Flow is:
@@ -845,6 +812,11 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
           errors are returned save them into consistency.log.
         - Call ``self.upload_artifacts(exec_dir, execution_success=succeeded)``.
         - Return ``execution_result``  (the Worker will set the result)
+
+        :return: SUCCESS to indicate success, FAILURE for a failure, ERROR for
+            an internal error, SKIPPED if the task turned out to be a noop.
+        :raises TaskConfigError: if the parameters of the work request are
+            incompatible with the worker.
         """
         with (
             self._temporary_directory() as execute_directory,
@@ -1109,7 +1081,7 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     BaseExternalTask[TD, DTD], metaclass=ABCMeta
 ):
     r"""
-    A :py:class:`BaseTask` that can execute commands and upload artifacts.
+    A :py:class:`BaseExternalTask` that executes commands and uploads artifacts.
 
     Concrete subclasses must implement:
 
@@ -1129,12 +1101,12 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     Command execution uses process groups to make sure that the command and
     possible spawned commands are finished, and cancels the execution of the
-    command if ``BaseTask.aborted()`` is True.
+    command if ``BaseExternalTask.aborted()`` is True.
 
     Optionally: _cmdline_as_root() and _cmd_env() may be implemented, to
     customize behaviour.
 
-    See the main entry point ``BaseTask._execute()`` for details of the
+    See the main entry point ``BaseExternalTask._execute()`` for details of the
     flow.
     """
 
@@ -1225,7 +1197,7 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """
         Run cmd in working_directory. Create self.CMD_OUTPUT_FILE log file.
 
-        If BaseTask.aborted == True terminates the process.
+        If BaseExternalTask.aborted == True terminates the process.
 
         :param cmd: command to execute with its arguments.
         :param working_directory: working directory where the command
@@ -1506,7 +1478,7 @@ class ExtraRepositoryMixin[
 
 
 class DefaultDynamicData[TD: BaseTaskData](
-    BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta
+    BaseExternalTask[TD, BaseDynamicTaskData], metaclass=ABCMeta
 ):
     """Base class for tasks that do not add to dynamic task data."""
 

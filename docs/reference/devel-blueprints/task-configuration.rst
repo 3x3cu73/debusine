@@ -318,7 +318,7 @@ Implementation plan
   on ``compute_dynamic_data()`` and that computes the
   ``configured_task_data`` field::
 
-    def configure(task: BaseTask[Any, Any]):
+    def configure(task: BaseExternalTask[Any, Any]):
         # 1. Compute dynamic data (including the subject / context /
         # task_configuration_id values)
         dynamic_data = task.compute_dynamic_data(self)

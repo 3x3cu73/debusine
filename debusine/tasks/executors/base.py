@@ -579,8 +579,8 @@ def analyze_worker_all_executors() -> dict[str, Any]:
     dictionary.
 
     That information is then reused on the scheduler to be fed to
-    :py:meth:`debusine.tasks.BaseTask.can_run_on` and determine if a task is
-    suitable to be executed on the worker.
+    :py:meth:`debusine.tasks.BaseExternalTask.can_run_on` and determine if a
+    task is suitable to be executed on the worker.
     """
     return {
         f"executor:{backend}:available": executor_class.available()

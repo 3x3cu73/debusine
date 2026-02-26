@@ -21,7 +21,6 @@ from typing import cast
 
 from debusine.tasks._task import (  # isort: split
     BaseExternalTask,
-    BaseTask,
     BaseTaskWithExecutor,
     DefaultDynamicData,
     ExtraRepositoryMixin,
@@ -33,9 +32,9 @@ from debusine.tasks._task import (  # isort: split
     get_provided_external_worker_tags,
 )
 
-# Sub-tasks need to be imported in order to be available to BaseTask
-# (e.g. for BaseTask.is_valid_task_name). They are registered via
-# BaseTask.__init_subclass__.
+# Sub-tasks need to be imported in order to be available to BaseExternalTask
+# (e.g. for BaseExternalTask.is_valid_task_name). They are registered via
+# BaseExternalTask.__init_subclass__.
 from debusine.tasks.assemble_signed_source import AssembleSignedSource
 from debusine.tasks.autopkgtest import Autopkgtest
 from debusine.tasks.blhc import Blhc
@@ -51,13 +50,12 @@ from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 
 # Import the documentation from where the code lives
-__doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
+__doc__ = cast(str, sys.modules[BaseExternalTask.__module__].__doc__)
 
 __all__ = [
     "AssembleSignedSource",
     "Autopkgtest",
     "BaseExternalTask",
-    "BaseTask",
     "BaseTaskWithExecutor",
     "Blhc",
     "DebDiff",

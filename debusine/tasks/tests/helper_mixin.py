@@ -24,7 +24,11 @@ from typing import Any, Protocol, cast, overload, override
 from unittest import mock
 from unittest.mock import MagicMock
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    WorkRequestResults,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -34,7 +38,6 @@ from debusine.client.models import (
 )
 from debusine.tasks import (
     BaseExternalTask,
-    BaseTask,
     BaseTaskWithExecutor,
     inputs,
 )
@@ -63,7 +66,7 @@ from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
 
-class TaskTestProtocol[TaskClass: BaseTask[Any, Any]](Protocol):
+class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
     """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
 
     SAMPLE_TASK_DATA: dict[str, Any]
@@ -151,7 +154,9 @@ class MockTaskDatabase(TaskDatabaseInterface):
 
     @override
     def resolve_inputs(
-        self, task: "BaseTask[Any, Any]", stage: inputs.Stage | None = None
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        stage: inputs.Stage | None = None,
     ) -> None:
         if stage is None:
             stage = inputs.Stage.ALL
@@ -305,12 +310,12 @@ class FakeTaskDatabase(FakeTaskDatabaseBase):
     This is used for tests that do not perform database access
     """
 
-    def configure(self, task: "BaseTask[Any, Any]") -> None:
+    def configure(self, task: "BaseExternalTask[Any, Any]") -> None:
         """Perform server-side task configuration."""
         raise NotImplementedError()
 
 
-class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
+class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
     """Helper mixin for Task tests."""
 
     task_class: type[TaskClass]
@@ -366,7 +371,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         self.task = self._create_task(task_data)
 
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
-        self, task: BaseTask[Any, DTD]
+        self, task: BaseExternalTask[Any, DTD]
     ) -> DTD:
         """Compute dynamic data for this task."""
         assert self.task_db is not None
@@ -374,7 +379,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         return task.compute_dynamic_data()
 
     def get_user_provided_tags(
-        self, task: BaseTask[Any, Any] | None = None
+        self, task: BaseExternalTask[Any, Any] | None = None
     ) -> set[str]:
         """Compute the user provided tags."""
         task = task or self.task
@@ -383,7 +388,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         return task.get_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
-        self, task: BaseTask[Any, DTD]
+        self, task: BaseExternalTask[Any, DTD]
     ) -> str | None:
         """Compute the subject for this task."""
         assert self.task_db is not None
@@ -391,7 +396,7 @@ class TaskHelperMixin[TaskClass: BaseTask[Any, Any]]:
         return task.get_subject()
 
     def get_configuration_context[DTD: BaseDynamicTaskData](
-        self, task: BaseTask[Any, DTD]
+        self, task: BaseExternalTask[Any, DTD]
     ) -> str | None:
         """Compute the configuration context for this task."""
         assert self.task_db is not None
@@ -704,10 +709,11 @@ class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
         )
 
 
-class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    BaseTask[TD, DTD], metaclass=abc.ABCMeta
+class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    BaseExternalTask[TD, DTD],
+    metaclass=abc.ABCMeta,
 ):
-    """Common test implementation of abstract task methods."""
+    """Common test implementation of BaseExternalTask methods."""
 
     @override
     def get_subject(self) -> str | None:
@@ -718,15 +724,16 @@ class SampleBaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         """Resolve artifact lookups for this task."""
         return self.dynamic_task_data_type()
 
-
-class SampleBaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    SampleBaseTask[TD, DTD], BaseExternalTask[TD, DTD], metaclass=abc.ABCMeta
-):
-    """Common test implementation of BaseExternalTask methods."""
+    @override
+    def run(
+        self,
+        execute_directory: Path,  # noqa: ARG002, U100
+    ) -> WorkRequestResults:
+        raise NotImplementedError()
 
 
 class SampleBaseTaskWithExecutor[
     TDE: BaseTaskDataWithExecutor,
     DTDE: BaseDynamicTaskDataWithExecutor,
-](SampleBaseTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]):
+](SampleBaseExternalTask[TDE, DTDE], BaseTaskWithExecutor[TDE, DTDE]):
     """Common test implementation of BaseExternalTask methods."""
