@@ -1,0 +1,5 @@
+Use a default fallback architecture instead of the worker architecture in tasks.
+
+This may change some edge cases in which a task that could previously have been
+scheduled on any available worker now can only be scheduled on workers with the
+default architecture.
