@@ -276,6 +276,17 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
         # of signing_template_artifacts and binary_artifacts
         architectures = ["amd64", "i386"]
 
+        # Create artifacts needed to satisfy task data lookups
+        for arch in [*architectures, "arm64"]:
+            self.playground.create_debian_environment(
+                codename="bookworm", architecture=arch, variant="sbuild"
+            )
+            self.playground.create_debian_environment(
+                codename="bookworm",
+                architecture=arch,
+                variant="assemblesignedsource",
+            )
+
         root = self.orchestrate(
             task_data=MakeSignedSourceWorkflowData(
                 architectures=architectures,
@@ -517,7 +528,10 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             # Completing each work request adds items to the internal
             # collection that can be used by the next work request.
             self.simulate_sbuild_workflow_completion(
-                initial_sbuild_workflow, only_architecture=arch, use_data=False
+                initial_sbuild_workflow,
+                only_architecture=arch,
+                binary_names=[template_name],
+                use_data=False,
             )
             signing_input, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SIGNING_INPUT,
