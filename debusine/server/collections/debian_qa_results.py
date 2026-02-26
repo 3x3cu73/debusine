@@ -257,7 +257,9 @@ class DebianQAResultsManager(CollectionManagerInterface):
           the highest timestamp, tie-breaking on the one that was most
           recently added to the collection.
         """
-        query_filter = Q()
+        # parent_category is technically redundant, but helps PostgreSQL to
+        # use the correct index: db_ci_qa_results_latest_idx.
+        query_filter = Q(parent_category=CollectionCategory.QA_RESULTS)
         order_by = ["created_at"]
 
         if m := re.match(r"^latest:([^_]+)_([^_]+)_([^_]+)$", query):
