@@ -34,7 +34,13 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.lookups import LookupCacheGroup, LookupResult
+from debusine.db.models.lookups import (
+    LookupCacheGroup,
+    LookupResult,
+    LookupResultArtifact,
+    LookupResultBare,
+    LookupResultCollection,
+)
 from debusine.server.collections.lookup import (
     artifact_ids,
     lookup_multiple,
@@ -146,24 +152,46 @@ class LookupMixin(TestCase):
         """Make a LookupResult from an underlying object."""
         match obj:
             case Artifact():
-                return LookupResult(
+                return LookupResultArtifact(
                     result_type=LookupResultType.ARTIFACT, artifact=obj
                 )
             case Collection():
-                return LookupResult(
+                return LookupResultCollection(
                     result_type=LookupResultType.COLLECTION, collection=obj
                 )
             case CollectionItem():
-                return LookupResult(
-                    result_type=LookupResultType(obj.child_type),
-                    parent_collection_lookup=(
-                        parent_collection_lookup
-                        or f"{obj.parent_collection.id}@collections"
-                    ),
-                    collection_item=obj,
-                    artifact=obj.artifact,
-                    collection=obj.collection,
-                )
+                match CollectionItem.Types(obj.child_type):
+                    case CollectionItem.Types.ARTIFACT:
+                        return LookupResultArtifact(
+                            result_type=LookupResultType(obj.child_type),
+                            parent_collection_lookup=(
+                                parent_collection_lookup
+                                or f"{obj.parent_collection.id}@collections"
+                            ),
+                            collection_item=obj,
+                            artifact=obj.artifact,
+                        )
+                    case CollectionItem.Types.COLLECTION:
+                        return LookupResultCollection(
+                            result_type=LookupResultType(obj.child_type),
+                            parent_collection_lookup=(
+                                parent_collection_lookup
+                                or f"{obj.parent_collection.id}@collections"
+                            ),
+                            collection_item=obj,
+                            collection=obj.collection,
+                        )
+                    case CollectionItem.Types.BARE:
+                        return LookupResultBare(
+                            result_type=LookupResultType(obj.child_type),
+                            parent_collection_lookup=(
+                                parent_collection_lookup
+                                or f"{obj.parent_collection.id}@collections"
+                            ),
+                            collection_item=obj,
+                        )
+                    case _ as unreachable:
+                        assert_never(unreachable)
             case _ as unreachable:
                 assert_never(unreachable)
 
@@ -180,19 +208,22 @@ class LookupSingleTests(LookupMixin, TestCase):
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
-    ) -> None:
+    ) -> LookupResult:
         """Assert that a lookup's result is as expected."""
+        result = lookup_single(
+            lookup,
+            workspace or default_workspace(),
+            user=user or self.user,
+            **kwargs,
+        )
+        assert isinstance(result, LookupResult)
         self.assertEqual(
-            lookup_single(
-                lookup,
-                workspace or default_workspace(),
-                user=user or self.user,
-                **kwargs,
-            ),
+            result,
             self.make_result(
                 expected, parent_collection_lookup=parent_collection_lookup
             ),
         )
+        return result
 
     def assert_lookup_fails(
         self,
@@ -225,7 +256,8 @@ class LookupSingleTests(LookupMixin, TestCase):
         for i, artifact in enumerate(artifacts):
             lookup = f"{artifact.id}@artifacts"
             with self.subTest(lookup=lookup):
-                self.assert_lookup_equal(lookup, artifact)
+                result = self.assert_lookup_equal(lookup, artifact)
+                self.assertIsInstance(result, LookupResultArtifact)
 
     def test_specific_artifact_integer(self) -> None:
         """Integer lookups find a specific artifact."""
@@ -295,7 +327,8 @@ class LookupSingleTests(LookupMixin, TestCase):
         for i, collection in enumerate(collections):
             lookup = f"{collection.id}@collections"
             with self.subTest(lookup=lookup):
-                self.assert_lookup_equal(lookup, collection)
+                result = self.assert_lookup_equal(lookup, collection)
+                self.assertIsInstance(result, LookupResultCollection)
 
     def test_specific_collection_integer(self) -> None:
         """Integer lookups find a specific collection."""
@@ -684,7 +717,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                 self.assertNumQueries(expected_queries),
             ):
                 if expected is not None:
-                    self.assert_lookup_equal(
+                    result = self.assert_lookup_equal(
                         lookup,
                         expected,
                         user=lookup_user,
@@ -703,9 +736,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                             workflow_root,
                             lookup_expect_type,
                         )
-                    ] = self.make_result(
-                        expected, parent_collection_lookup=collection_lookup
-                    )
+                    ] = result
                 else:
                     with self.assertRaises(LookupError):
                         lookup_single(
@@ -717,7 +748,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                             expect_type=lookup_expect_type,
                         )
 
-        self.assertEqual(context.lookup_cache.single, expected_cache)
+        assert context.lookup_cache.single == expected_cache
 
         with self.assertNumQueries(0):
             self.assert_lookup_equal(
@@ -748,15 +779,16 @@ class LookupMultipleTests(LookupMixin, TestCase):
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
-    ) -> None:
+    ) -> Sequence[LookupResult]:
         """Assert that a lookup's result is as expected."""
+        result = lookup_multiple(
+            self.parse_lookup(lookup),
+            workspace or default_workspace(),
+            user=user or self.user,
+            **kwargs,
+        )
         self.assertEqual(
-            lookup_multiple(
-                self.parse_lookup(lookup),
-                workspace or default_workspace(),
-                user=user or self.user,
-                **kwargs,
-            ),
+            result,
             tuple(
                 self.make_result(
                     item, parent_collection_lookup=parent_collection_lookup
@@ -764,6 +796,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 for item in expected
             ),
         )
+        return result
 
     def assert_lookup_fails(
         self,
@@ -813,11 +846,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.create_collection_item(collection, "sub-collection")
         self.playground.create_bare_data_item(other_collection, "bare3")
 
-        self.assert_lookup_equal(
+        result = self.assert_lookup_equal(
             {"collection": collection_lookup, "child_type": "bare"},
             (bare1, bare2),
             parent_collection_lookup=collection_lookup,
         )
+        self.assertIsInstance(result[0], LookupResultBare)
+        self.assertIsInstance(result[1], LookupResultBare)
 
     def test_child_type_artifact(self) -> None:
         """Restrict to artifacts."""

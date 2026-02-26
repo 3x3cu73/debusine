@@ -20,7 +20,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import CollectionItem, default_workspace
-from debusine.db.models.lookups import LookupResult
+from debusine.db.models.lookups import LookupResultArtifact
 from debusine.server.collections import (
     DebianPackageBuildLogsManager,
     ItemAdditionError,
@@ -535,7 +535,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
                 expect_type=LookupChildType.ARTIFACT,
             ),
             [
-                LookupResult(
+                LookupResultArtifact(
                     result_type=LookupResultType.ARTIFACT,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=items[0],
@@ -612,7 +612,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
                 expect_type=LookupChildType.ARTIFACT,
             ),
             [
-                LookupResult(
+                LookupResultArtifact(
                     result_type=LookupResultType.ARTIFACT,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=item,

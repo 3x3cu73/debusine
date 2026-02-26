@@ -16,7 +16,7 @@ are defined here to reduce import cycles.
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, assert_never
 
 from django.contrib.auth.models import AnonymousUser
 
@@ -28,6 +28,7 @@ from debusine.db.models.collections import Collection, CollectionItem
 from debusine.db.models.work_requests import WorkRequest
 from debusine.db.models.workspaces import Workspace
 from debusine.tasks.models import LookupDict, LookupSingle
+from debusine.tasks.server import ArtifactInfo, CollectionInfo
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -51,6 +52,40 @@ class LookupResult:
     artifact: Artifact | None = None
     collection: Collection | None = None
 
+    @classmethod
+    def create(
+        cls,
+        result_type: LookupResultType,
+        parent_collection_lookup: LookupSingle | None = None,
+        collection_item: CollectionItem | None = None,
+        artifact: Artifact | None = None,
+        collection: Collection | None = None,
+    ) -> "LookupResult":
+        """Instantiate the right LookupResult subclass based on result type."""
+        match result_type:
+            case LookupResultType.ARTIFACT:
+                return LookupResultArtifact(
+                    result_type=result_type,
+                    parent_collection_lookup=parent_collection_lookup,
+                    collection_item=collection_item,
+                    artifact=artifact,
+                )
+            case LookupResultType.BARE:
+                return LookupResultBare(
+                    result_type=result_type,
+                    parent_collection_lookup=parent_collection_lookup,
+                    collection_item=collection_item,
+                )
+            case LookupResultType.COLLECTION:
+                return LookupResultCollection(
+                    result_type=result_type,
+                    parent_collection_lookup=parent_collection_lookup,
+                    collection_item=collection_item,
+                    collection=collection,
+                )
+            case _ as unreachable:
+                assert_never(unreachable)
+
 
 class LookupResultBare(LookupResult):
     """
@@ -62,6 +97,8 @@ class LookupResultBare(LookupResult):
     result_type: Literal[LookupResultType.BARE]
     parent_collection_lookup: LookupSingle
     collection_item: CollectionItem
+    artifact: None
+    collection: None
 
 
 class LookupResultArtifact(LookupResult):
@@ -73,6 +110,15 @@ class LookupResultArtifact(LookupResult):
 
     result_type: Literal[LookupResultType.ARTIFACT]
     artifact: Artifact
+    collection: None
+
+    def as_info(self) -> ArtifactInfo:
+        """Return a serializable summary of this result."""
+        return ArtifactInfo(
+            id=self.artifact.id,
+            category=self.artifact.category,
+            data=self.artifact.create_data(),
+        )
 
 
 class LookupResultCollection(LookupResult):
@@ -83,7 +129,19 @@ class LookupResultCollection(LookupResult):
     """
 
     result_type: Literal[LookupResultType.COLLECTION]
+    artifact: None
     collection: Collection
+
+    def as_info(self) -> CollectionInfo:
+        """Return a serializable summary of this result."""
+        return CollectionInfo(
+            id=self.collection.id,
+            scope_name=self.collection.workspace.scope.name,
+            workspace_name=self.collection.workspace.name,
+            category=self.collection.category,
+            name=self.collection.name,
+            data=self.collection.data,
+        )
 
 
 class LookupCacheGroup[Lookup, Result](
