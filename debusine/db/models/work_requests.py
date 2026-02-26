@@ -3199,8 +3199,7 @@ class WorkRequest(models.Model):
         self.pending_at = timezone.now()
         self.status = self.Statuses.PENDING
 
-        if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
-            # WORKER tasks require a worker to configure
+        if self.task_type != TaskTypes.INTERNAL:
             # INTERNAL tasks do not support configuration
             self.apply_task_configuration()
 
@@ -3469,7 +3468,7 @@ class WorkRequest(models.Model):
     # renamed in !2776
     def configure_for_worker(self, worker: "Worker") -> None:  # noqa: ARG002
         """Populate configured and dynamic task_data for this worker."""
-        self.apply_task_configuration()
+        assert self.configured_task_data is not None
         try:
             configured_task = self.get_task()
         except TaskConfigError as exc:

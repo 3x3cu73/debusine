@@ -247,6 +247,7 @@ class WorkerStatusTests(TestCase):
             task_data={"foo": "bar"},
             mark_pending=True,
             validate=False,
+            use_data=False,
         )
 
         status = WorkerStatus.get_status()

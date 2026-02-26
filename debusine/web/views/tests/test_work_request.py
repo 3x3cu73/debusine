@@ -1934,7 +1934,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         # Create a work request for which "WorkRequest.get_task()" raise
         # TaskConfigError.
         self.playground.create_worker_task(
-            mark_pending=True, task_name="sbuild", validate=False
+            mark_pending=True,
+            task_name="sbuild",
+            validate=False,
+            use_data=False,
         )
 
         response = self.client.get(

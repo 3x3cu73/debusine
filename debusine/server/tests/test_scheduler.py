@@ -166,6 +166,7 @@ class SchedulerTestCase(PlaygroundTestCase):
             task_name="sbuild",
             task_data=self.SAMPLE_TASK_DATA,
             mark_pending=True,
+            use_data=False,
         )
         if assign_to:
             work_request.assign_worker(assign_to)
@@ -660,7 +661,8 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     def test_with_failing_configure_call(self) -> None:
         """schedule_for_worker() skips invalid data and marks it as an error."""
         work_request = self.create_sample_sbuild_work_request()
-        work_request.task_data = {}  # invalid: it's missing required properties
+        # invalid: it's missing required properties
+        work_request.configured_task_data = {}
         work_request.save()
 
         with self.assertLogs(
@@ -750,17 +752,12 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "system:native_architecture": "i386",
                 "system:architectures": ["amd64", "i386"],
                 "lintian:version": Lintian.TASK_VERSION,
+                "provided_tags": [
+                    "worker:executor:unshare",
+                    "worker:task:worker:lintian:version:1",
+                    "worker:type:external",
+                ],
             }
-        )
-        # Lintian tasks don't care what architecture they run on, so they
-        # defer to the worker's native architecture.
-        work_request = self.playground.create_worker_task(
-            task_name="lintian",
-            task_data=LintianData(
-                input=LintianInput(source_artifact=1),
-                environment="debian/match:codename=bookworm",
-            ),
-            mark_pending=True,
         )
         self.field_values = {
             "environment": ArtifactInfo(
@@ -780,6 +777,17 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             ),
             "input_binary_artifacts": MultipleArtifactInfo(),
         }
+        # Lintian tasks don't care what architecture they run on, so they
+        # defer to the worker's native architecture.
+        work_request = self.playground.create_worker_task(
+            task_name="lintian",
+            task_data=LintianData(
+                input=LintianInput(source_artifact=1),
+                environment="debian/match:codename=bookworm",
+            ),
+            mark_pending=True,
+        )
+        work_request.save()
         task_config_collection = (
             self.scenario.default_task_configuration_collection
         )
@@ -1189,7 +1197,8 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_work_request_is_locked_on_error(self) -> None:
         work_request = self.create_sample_sbuild_work_request()
-        work_request.task_data = {}  # invalid: it's missing required properties
+        # invalid: it's missing required properties
+        work_request.configured_task_data = {}
         work_request.save()
 
         thread = RunInParallelTransaction(
