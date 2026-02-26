@@ -207,6 +207,18 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
             )
         )
 
+    def test_can_run_on_not_available(self) -> None:
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    # "signing:sign:available:uefi" is not set
+                    "system:worker_type": WorkerType.SIGNING,
+                    "signing:sign:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
+                }
+            )
+        )
+
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
             self.task.compute_system_required_tags(),

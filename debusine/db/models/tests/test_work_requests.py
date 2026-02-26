@@ -94,7 +94,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import SampleWorkflow
 from debusine.signing.tasks import SigningNoop
-from debusine.tasks import Noop
+from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.executors import ExecutorImageCategory, ExecutorInterface
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
@@ -3374,6 +3374,52 @@ class WorkRequestTests(TestCase):
         self.assertEqual(context.scope, scope)
         self.assertEqual(context.user, user)
         self.assertEqual(context.workspace, workspace)
+
+    def test_configure_for_worker(self) -> None:
+        worker = self.playground.create_worker()
+        work_request = self.playground.create_worker_task(
+            task_name="noop", mark_pending=True
+        )
+        self.assertIsNone(work_request.dynamic_task_data)
+        with mock.patch(
+            "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
+            return_value=BaseDynamicTaskData(subject="test"),
+        ):
+            work_request.configure_for_worker(worker)
+        assert work_request.dynamic_task_data is not None
+        self.assertEqual(work_request.dynamic_task_data["subject"], "test")
+
+    def test_configure_for_worker_introduces_errors(self) -> None:
+        worker = self.playground.create_worker()
+        work_request = self.playground.create_worker_task(
+            task_name="noop", mark_pending=True
+        )
+        self.assertIsNone(work_request.dynamic_task_data)
+
+        def set_invalid_task_config(wr: WorkRequest) -> None:
+            wr.configured_task_data = {"invalid": True}
+
+        with (
+            mock.patch(
+                "debusine.db.models.WorkRequest.apply_task_configuration",
+                side_effect=set_invalid_task_config,
+                autospec=True,
+            ),
+            self.assertRaisesRegex(
+                TaskConfigError, "Configured task data is invalid"
+            ),
+        ):
+            work_request.configure_for_worker(worker)
+
+    def test_apply_task_configuration(self) -> None:
+        work_request = self.playground.create_worker_task(
+            task_name="noop", mark_pending=True
+        )
+        with mock.patch(
+            "debusine.db.models.tasks.DBProxyTask.apply_task_configuration"
+        ) as apply_task_configuration:
+            work_request.apply_task_configuration()
+        apply_task_configuration.assert_called_once_with()
 
     def test_used_task_data(self) -> None:
         """Ensure used_task_data picks the right data."""

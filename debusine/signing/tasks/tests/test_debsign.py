@@ -139,6 +139,19 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
             )
         )
 
+    def test_can_run_on_not_available(self) -> None:
+        """can_run_on returns False if debsign is not available."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    # "signing:debsign:available" is not set
+                    "system:worker_type": WorkerType.SIGNING,
+                    "signing:debsign:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
+                }
+            )
+        )
+
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
             self.task.compute_system_required_tags(),
