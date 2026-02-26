@@ -3197,7 +3197,7 @@ class WorkRequest(models.Model):
             }
         ):
             self.status = WorkRequest.Statuses.BLOCKED
-        self.save()
+            self.save()
 
     def maybe_finish_workflow(self) -> bool:
         """Update workflow status if its children are no longer in progress."""
