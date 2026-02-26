@@ -55,6 +55,7 @@ from django.db.models import (
     UniqueConstraint,
     Value,
 )
+from django.db.models.fields.json import KT
 from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone
@@ -1541,6 +1542,14 @@ class WorkRequest(models.Model):
             models.Index(
                 "workflows_need_update",
                 name="%(app_label)s_%(class)s_wf_update_idx",
+            ),
+            # Handles Workflow.work_request_ensure_child_*.
+            models.Index(
+                "parent",
+                "task_type",
+                "task_name",
+                KT("workflow_data_json__step"),
+                name="%(app_label)s_%(class)s_wf_child_idx",
             ),
         ]
         permissions = [

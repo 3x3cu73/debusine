@@ -368,6 +368,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :return: new or existing :py:class:`WorkRequest`.
         """
         try:
+            # Index: db_workrequest_wf_child_idx.
             return self.work_request.children.get(
                 task_type=TaskTypes.WORKER,
                 task_name=task_name,
@@ -401,6 +402,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :return: new or existing :py:class:`WorkRequest`.
         """
         try:
+            # Index: db_workrequest_wf_child_idx.
             return self.work_request.children.get(
                 task_type=TaskTypes.SERVER,
                 task_name=task_name,
@@ -436,6 +438,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :return: new or existing :py:class:`WorkRequest`.
         """
         try:
+            # Index: db_workrequest_wf_child_idx.
             return self.work_request.children.get(
                 task_type=TaskTypes.INTERNAL,
                 task_name=task_name,
@@ -472,6 +475,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :return: new or existing :py:class:`WorkRequest`.
         """
         try:
+            # Index: db_workrequest_wf_child_idx.
             return self.work_request.children.get(
                 task_type=TaskTypes.WORKFLOW,
                 task_name=task_name,
@@ -508,6 +512,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :return: new or existing :py:class:`WorkRequest`.
         """
         try:
+            # Index: db_workrequest_wf_child_idx.
             return self.work_request.children.get(
                 task_type=TaskTypes.SIGNING,
                 task_name=task_name,
@@ -540,6 +545,7 @@ class Workflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
         :return: new or existing :py:class:`WorkRequest`.
         """
         try:
+            # Index: db_workrequest_wf_child_idx.
             return self.work_request.children.get(
                 task_type=TaskTypes.WAIT,
                 task_name=task_name,

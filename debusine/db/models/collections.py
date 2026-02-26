@@ -720,6 +720,19 @@ class CollectionItem(models.Model):
                     category=ArtifactCategory.BINARY_PACKAGE,
                 ),
             ),
+            # Optimize latest:TASKNAME_PACKAGE_ARCHITECTURE lookups in
+            # debian:qa-results collections.
+            models.Index(
+                F("parent_collection"),
+                KT("data__task_name"),
+                KT("data__package"),
+                KT("data__architecture"),
+                name="%(app_label)s_ci_qa_results_latest_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.QA_RESULTS,
+                    removed_at__isnull=True,
+                ),
+            ),
         ]
 
     def __str__(self) -> str:
