@@ -562,6 +562,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         *,
         workspace: Workspace | None = None,
         input_artifact_id: int | None = None,
+        configures_task: bool = True,
     ) -> None:
         """Client POST a WorkRequest and verifies it gets created."""
         work_request_serialized = {
@@ -590,13 +591,21 @@ class WorkRequestViewTests(WorkRequestTestCase):
             )
         work_request = WorkRequest.objects.latest('created_at')
 
-        # Response contains the serialized WorkRequest
-        with urlconf_scope(work_request.workspace.scope.name):
-            self.assertEqual(
-                response.json(), WorkRequestSerializer(work_request).data
+        added_task_configuration = {}
+        if configures_task:
+            added_task_configuration["task_configuration"] = (
+                self.scenario.default_task_configuration_collection.id
             )
 
+        # Response contains the serialized WorkRequest
+        with urlconf_scope(work_request.workspace.scope.name):
+            expected_data = WorkRequestSerializer(work_request).data.copy()
+            expected_data["task_data"].update(added_task_configuration)
+            assert response.json() == expected_data
+
         # Response contains fields that were posted
+        assert isinstance(work_request_serialized["task_data"], dict)
+        work_request_serialized["task_data"].update(added_task_configuration)
         self.assertDictContainsAll(response.json(), work_request_serialized)
 
         # The new work request is pending
@@ -671,7 +680,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
             self.playground.create_debian_environment(
                 codename="bookworm", workspace=workspace
             )
-            self.verify_post_success(workspace=workspace)
+            # These workspaces do not have a default task configuration
+            # collection, so configuration does not get apply
+            self.verify_post_success(workspace=workspace, configures_task=False)
 
         with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(
@@ -905,7 +916,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self,
     ) -> None:
         """
-        Post request with data which compute_dynamic_data_raise exception.
+        Post request with data which fails to lookup
 
         Returns HTTP 400 and error.
         """
@@ -926,6 +937,73 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
+            "Cannot create work request: error applying task configuration",
+            detail_pattern="^Task data: .*Error: .*",
+        )
+
+    def test_post_work_request_apply_task_configuration_assertion_failed(
+        self,
+    ) -> None:
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        work_request_serialized = {
+            'task_name': 'noop',
+            'task_data': {},
+        }
+        with (
+            self.assert_model_count_unchanged(WorkRequest),
+            mock.patch(
+                "debusine.db.models.tasks.DBProxyTask.apply_task_configuration",
+                side_effect=AssertionError,
+            ),
+            self.assertLogs(
+                logger=getLogger("debusine.server.views.work_requests"),
+            ) as logs,
+        ):
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertEqual(len(logs.records), 1)
+        record = logs.records[0]
+        self.assertEqual(
+            record.msg,
+            (
+                "Assertion failed applying task configuration for task %s with "
+                "data %s"
+            ),
+        )
+        self.assertIsNotNone(record.exc_info)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: error applying task configuration",
+            detail_pattern="^Task data: .*Error: .*",
+        )
+
+    def test_post_work_request_compute_dynamic_data_failed(
+        self,
+    ) -> None:
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        work_request_serialized = {
+            'task_name': 'noop',
+            'task_data': {},
+        }
+        with (
+            self.assert_model_count_unchanged(WorkRequest),
+            mock.patch(
+                "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
+                side_effect=KeyError,
+            ),
+            self.assertNoLogs(
+                logger=getLogger("debusine.server.views.work_requests"),
+            ),
+        ):
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
             "Cannot create work request: error computing dynamic data",
             detail_pattern="^Task data: .*Error: .*",
         )
@@ -933,18 +1011,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_post_work_request_compute_dynamic_data_assertion_failed(
         self,
     ) -> None:
-        """Trigger an AssertionError in compute_dynamic_data_raise."""
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
         work_request_serialized = {
-            "task_name": "sbuild",
-            "task_data": {
-                "build_components": ["any", "all"],
-                "build_architecture": "amd64",
-                "input": {"source_artifact": 536},
-                'environment': 'debian/match:codename=bookworm',
-            },
+            'task_name': 'noop',
+            'task_data': {},
         }
         with (
             self.assert_model_count_unchanged(WorkRequest),

@@ -173,7 +173,6 @@ class WorkRequestView(
         # If more checks are added here: they might need to be added as well
         # in the view WorkRequestCreateView.form_valid()
         w = work_request_deserialized.save(task_type=task_type)
-        w.mark_pending()
 
         try:
             task = w.get_task()
@@ -188,6 +187,26 @@ class WorkRequestView(
                 title='Cannot create task',
                 detail=f"Task data: {w.task_data} Error: {exception!r}",
                 pydantic_validation_errors=errors,
+            )
+
+        try:
+            task.apply_task_configuration()
+        except Exception as exc:
+            if isinstance(exc, AssertionError):
+                logger.exception(
+                    (
+                        "Assertion failed applying task configuration"
+                        " for task %s with data %s"
+                    ),
+                    task_name,
+                    w.task_data,
+                )
+            raise DebusineAPIException(
+                title=(
+                    "Cannot create work request:"
+                    " error applying task configuration"
+                ),
+                detail=f"Task data: {w.task_data} Error: {exc!r}",
             )
 
         try:
@@ -210,6 +229,7 @@ class WorkRequestView(
             )
 
         w.refresh_from_db()
+        w.mark_pending()
 
         return Response(
             self.serializer_class(w).data, status=status.HTTP_200_OK
