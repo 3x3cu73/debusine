@@ -20,9 +20,14 @@ from typing import Any, overload, override
 from django.conf import settings
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.client.models import LookupChildType, RelationType
+from debusine.client.models import (
+    LookupChildType,
+    LookupResultType,
+    RelationType,
+)
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
+from debusine.db.models.lookups import LookupResultArtifact
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
@@ -45,27 +50,6 @@ class TaskDatabase(TaskDatabaseInterface):
     def __init__(self, work_request: WorkRequest) -> None:
         """Construct a :py:class:`TaskDatabase`."""
         self.work_request = work_request
-
-    @staticmethod
-    def _make_artifact_info(artifact: "Artifact") -> ArtifactInfo:
-        """Extract basic information from an artifact."""
-        return ArtifactInfo(
-            id=artifact.id,
-            category=artifact.category,
-            data=artifact.create_data(),
-        )
-
-    @staticmethod
-    def _make_collection_info(collection: "Collection") -> CollectionInfo:
-        """Extract basic information from a collection."""
-        return CollectionInfo(
-            id=collection.id,
-            scope_name=collection.workspace.scope.name,
-            workspace_name=collection.workspace.name,
-            category=collection.category,
-            name=collection.name,
-            data=collection.data,
-        )
 
     @overload
     def lookup_single_artifact(
@@ -90,13 +74,11 @@ class TaskDatabase(TaskDatabaseInterface):
         return (
             None
             if lookup is None
-            else self._make_artifact_info(
-                self.work_request.lookup_single(
-                    lookup=lookup,
-                    default_category=default_category,
-                    expect_type=LookupChildType.ARTIFACT,
-                ).artifact
-            )
+            else self.work_request.lookup_single(
+                lookup=lookup,
+                default_category=default_category,
+                expect_type=LookupChildType.ARTIFACT,
+            ).as_info()
         )
 
     @override
@@ -109,7 +91,7 @@ class TaskDatabase(TaskDatabaseInterface):
             []
             if lookup is None
             else [
-                self._make_artifact_info(result.artifact)
+                result.as_info()
                 for result in self.work_request.lookup_multiple(
                     lookup=lookup,
                     default_category=default_category,
@@ -127,7 +109,9 @@ class TaskDatabase(TaskDatabaseInterface):
     ) -> MultipleArtifactInfo:
         return MultipleArtifactInfo(
             [
-                self._make_artifact_info(artifact)
+                LookupResultArtifact(
+                    result_type=LookupResultType.ARTIFACT, artifact=artifact
+                ).as_info()
                 for artifact in Artifact.objects.filter(
                     targeted_by__artifact__in=artifact_ids,
                     category=target_category,
@@ -159,13 +143,11 @@ class TaskDatabase(TaskDatabaseInterface):
         return (
             None
             if lookup is None
-            else self._make_collection_info(
-                self.work_request.lookup_single(
-                    lookup=lookup,
-                    default_category=default_category,
-                    expect_type=LookupChildType.COLLECTION,
-                ).collection
-            )
+            else self.work_request.lookup_single(
+                lookup=lookup,
+                default_category=default_category,
+                expect_type=LookupChildType.COLLECTION,
+            ).as_info()
         )
 
     @override
@@ -210,14 +192,12 @@ class TaskDatabase(TaskDatabaseInterface):
         return (
             None
             if lookup is None
-            else self._make_artifact_info(
-                self.work_request.lookup_environment(
-                    lookup,
-                    architecture=architecture,
-                    backend=backend,
-                    default_category=default_category,
-                    image_category=image_category,
-                    try_variant=try_variant,
-                ).artifact
-            )
+            else self.work_request.lookup_environment(
+                lookup,
+                architecture=architecture,
+                backend=backend,
+                default_category=default_category,
+                image_category=image_category,
+                try_variant=try_variant,
+            ).as_info()
         )
