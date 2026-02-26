@@ -121,7 +121,7 @@ def _lookup_single_first(
             workspaces = Workspace.objects.can_display(user)
             workspace_filter = Q(workspace__in=workspaces)
             visible_artifacts = Artifact.objects.filter(workspace_filter)
-            return LookupResult(
+            return LookupResultArtifact(
                 result_type=LookupResultType.ARTIFACT,
                 artifact=visible_artifacts.get(id=int(m.group(1))),
             )
@@ -132,7 +132,7 @@ def _lookup_single_first(
             workspaces = Workspace.objects.can_display(user)
             workspace_filter = Q(workspace__in=workspaces)
             visible_collections = Collection.objects.filter(workspace_filter)
-            return LookupResult(
+            return LookupResultCollection(
                 result_type=LookupResultType.COLLECTION,
                 collection=visible_collections.get(id=int(m.group(1))),
             )
@@ -149,7 +149,7 @@ def _lookup_single_first(
                 # Ensured by lookup_single.
                 assert "@" in lookup
                 name, category = lookup.rsplit("@", 1)
-            return LookupResult(
+            return LookupResultCollection(
                 result_type=LookupResultType.COLLECTION,
                 collection=workspace.get_collection(
                     user=user, category=category, name=name
@@ -263,7 +263,7 @@ def lookup_single(
         item = container.manager.lookup(segment)
         if item is None:
             raise KeyError(f"{container_name!r} has no item {segment!r}")
-        result = LookupResult(
+        result = LookupResult.create(
             result_type=LookupResultType(item.child_type),
             parent_collection_lookup=container_name,
             collection_item=item,
@@ -377,7 +377,7 @@ def _lookup_dict(  # noqa: C901
 
     # Execute the query.
     results = [
-        LookupResult(
+        LookupResult.create(
             result_type=LookupResultType(item.child_type),
             parent_collection_lookup=parent_collection_lookup,
             collection_item=item,

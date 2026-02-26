@@ -26,7 +26,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Collection, CollectionItem, WorkRequest
-from debusine.db.models.lookups import LookupResult
+from debusine.db.models.lookups import LookupResultBare
 from debusine.db.playground import scenarios
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.lookup import lookup_multiple
@@ -648,7 +648,7 @@ class TaskHistoryManagerTests(TestCase):
                 expect_type=LookupChildType.BARE,
             ),
             [
-                LookupResult(
+                LookupResultBare(
                     result_type=LookupResultType.BARE,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=items[0],
@@ -709,7 +709,7 @@ class TaskHistoryManagerTests(TestCase):
                 expect_type=LookupChildType.BARE,
             ),
             [
-                LookupResult(
+                LookupResultBare(
                     result_type=LookupResultType.BARE,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
@@ -762,7 +762,7 @@ class TaskHistoryManagerTests(TestCase):
                 expect_type=LookupChildType.BARE,
             ),
             [
-                LookupResult(
+                LookupResultBare(
                     result_type=LookupResultType.BARE,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
@@ -824,7 +824,7 @@ class TaskHistoryManagerTests(TestCase):
                 expect_type=LookupChildType.BARE,
             ),
             [
-                LookupResult(
+                LookupResultBare(
                     result_type=LookupResultType.BARE,
                     parent_collection_lookup=self.collection_lookup,
                     collection_item=item,
