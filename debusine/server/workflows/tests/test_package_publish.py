@@ -25,7 +25,6 @@ from debusine.db.models import (
 from debusine.db.playground import scenarios
 from debusine.server.celery import run_server_task
 from debusine.server.workflows import PackagePublishWorkflow
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     PackagePublishWorkflowData,
@@ -187,7 +186,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         )
         root = self.playground.create_workflow(task_name="examplepipeline")
         self.assertEqual(root.workspace, template.workspace)
-        self.assertTrue(orchestrate_workflow(root))
+        self.assertTrue(
+            self.playground.orchestrate_workflow(root, use_data=False)
+        )
 
         return root
 

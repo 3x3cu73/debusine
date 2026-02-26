@@ -635,6 +635,22 @@ def describe_exc(exception: Exception) -> str:
     return message
 
 
+def _log_workflow_run_error(exc: WorkflowRunError) -> None:
+    """
+    Log a WorkflowRunError.
+
+    This is in a separate function to make it easier to mock.
+    """
+    logger.warning(
+        "Error running work request %s/%s (%s): %s",
+        exc.work_request.task_type,
+        exc.work_request.task_name,
+        exc.work_request.id,
+        exc.message,
+        exc_info=True,
+    )
+
+
 def orchestrate_workflow(work_request: WorkRequest) -> bool:
     """
     Orchestrate a workflow in whatever way is appropriate.
@@ -748,14 +764,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
         return True
 
     except WorkflowRunError as exc:
-        logger.warning(
-            "Error running work request %s/%s (%s): %s",
-            exc.work_request.task_type,
-            exc.work_request.task_name,
-            exc.work_request.id,
-            exc.message,
-            exc_info=True,
-        )
+        _log_workflow_run_error(exc)
         try:
             work_request.mark_completed(
                 WorkRequest.Results.ERROR,

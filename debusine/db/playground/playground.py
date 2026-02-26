@@ -15,6 +15,7 @@ import datetime as dt
 import tempfile
 import textwrap
 import time as tm
+import traceback
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -102,6 +103,10 @@ from debusine.server.worker_pools import (
     HetznerCloudWorkerPoolSpecification,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
+)
+from debusine.server.workflows.base import (
+    WorkflowRunError,
+    orchestrate_workflow,
 )
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -617,6 +622,43 @@ class Playground(ArtifactPlayground):
                     f" a {work_request.task_type} work request"
                 )
 
+    @contextlib.contextmanager
+    def wrap_task_status_changes(
+        self, use_data: bool = True
+    ) -> Generator[None]:
+        """
+        Wrap code that changes task status, applying mocking if needed.
+
+        :param use_data: if True, change task status normally. If False, mock
+          functions that would use lookups in task data so that they succeed
+          eve if task_data contains invalid lookups
+        """
+        with contextlib.ExitStack() as stack:
+            if not use_data:
+
+                def mock_apply_task_configuration(self_: WorkRequest) -> None:
+                    self_.configured_task_data = self_.task_data
+
+                def mock_configure(self_: WorkRequest, _: Worker) -> None:
+                    self_.configured_task_data = self_.task_data
+
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest"
+                        ".apply_task_configuration",
+                        side_effect=mock_apply_task_configuration,
+                        autospec=True,
+                    )
+                )
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest.configure_for_worker",
+                        side_effect=mock_configure,
+                        autospec=True,
+                    )
+                )
+            yield
+
     # Complexity is too high, but postponing refactoring this for now, as it
     # can have a fallout in the entire test suite
     def advance_work_request(  # noqa: C901
@@ -664,19 +706,7 @@ class Playground(ArtifactPlayground):
         if worker:
             mark_pending = True
 
-        with contextlib.ExitStack() as stack:
-            if not use_data:
-
-                def mock_configure(self_: WorkRequest, _: Worker) -> None:
-                    self_.configured_task_data = self_.task_data
-
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest.configure_for_worker",
-                        side_effect=mock_configure,
-                        autospec=True,
-                    )
-                )
+        with self.wrap_task_status_changes(use_data=use_data):
             if (
                 mark_pending
                 and work_request.status == WorkRequest.Statuses.BLOCKED
@@ -701,6 +731,31 @@ class Playground(ArtifactPlayground):
             if completed_at is not None:
                 work_request.completed_at = completed_at
                 work_request.save()
+
+    def orchestrate_workflow(
+        self, work_request: WorkRequest, use_data: bool = True
+    ) -> bool:
+        """
+        Orchestrate a workflow.
+
+        Errors in work requests are printed instead of logged.
+
+        :param use_data: if False, mock things so that invalid lookups in task
+          data are tolerated.
+        """
+
+        def _log_workflow_run_error(exc: WorkflowRunError) -> None:
+            """Print WorkflowRunError exceptions instead of logging them."""
+            traceback.print_exception(exc)
+
+        with (
+            self.wrap_task_status_changes(use_data=use_data),
+            mock.patch(
+                "debusine.server.workflows.base._log_workflow_run_error",
+                side_effect=_log_workflow_run_error,
+            ),
+        ):
+            return orchestrate_workflow(work_request)
 
     @context.disable_permission_checks()
     def create_worker_task(
@@ -734,8 +789,8 @@ class Playground(ArtifactPlayground):
           the workspace to the creator of the work request
         :param completed_at: if present, set completed_at after creation
         :param use_data: by default, go through task configuration and dynamic
-          data. If set to False, mock them so the task data doesn't need to be
-          consistent with the database
+          data. If set to False, mock them so the task data so that invalid
+          lookups are tolerated
         :param kwargs: use them when creating the WorkRequest model
         """
         assert "task_type" not in kwargs

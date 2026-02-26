@@ -37,7 +37,6 @@ from debusine.db.models.lookups import LookupResult
 from debusine.db.models.work_requests import SkipWorkRequest
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import BlhcWorkflow, WorkflowValidationError
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     BlhcWorkflowData,
@@ -173,7 +172,9 @@ class BlhcWorkflowTests(
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-        self.assertTrue(orchestrate_workflow(root))
+        self.assertTrue(
+            self.playground.orchestrate_workflow(root, use_data=False)
+        )
 
         return root
 

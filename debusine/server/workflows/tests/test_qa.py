@@ -33,7 +33,6 @@ from debusine.server.workflows import (
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     QAWorkflowData,
@@ -194,7 +193,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 self_.orchestrate_child(qa)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-        self.assertTrue(orchestrate_workflow(root))
+        self.assertTrue(
+            self.playground.orchestrate_workflow(root, use_data=False)
+        )
 
         return root.children.get(task_name="qa")
 
