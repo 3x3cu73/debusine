@@ -1,0 +1,1 @@
+If the work request assigned to an external worker is locked when the worker tries to get its next work request, return HTTP 204 immediately rather than blocking.  The worker will try again, and this avoids filling up PostgreSQL connection slots if a large workflow is locked for some time.

@@ -23,6 +23,7 @@ from rest_framework import status
 from debusine.artifacts.models import RuntimeStatistics
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.models.work_requests import MAX_AUTOMATIC_RETRIES
+from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.views.rest import IsWorkerAuthenticated
 from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
 from debusine.server.views.workers import (
@@ -544,6 +545,50 @@ class GetNextWorkRequestViewTransactionTests(TransactionTestCase):
                     workflows[4],
                 ],
             )
+
+    def test_get_work_request_locked(self) -> None:
+        """If the workflow is already locked, return HTTP 204."""
+        with transaction.atomic():
+            workflow = self.playground.create_workflow(mark_running=True)
+            work_requests = [
+                workflow.create_child_worker("noop") for _ in range(2)
+            ]
+            self.playground.advance_work_request(
+                work_requests[0], mark_pending=True
+            )
+            self.playground.assign_worker(work_requests[0])
+            assert work_requests[0].worker is not None
+            assert work_requests[0].worker.token is not None
+
+        thread = RunInParallelTransaction(
+            lambda: WorkRequest.objects.select_for_update().get(
+                id=work_requests[1].id
+            )
+        )
+        thread.start_transaction()
+
+        try:
+            with transaction.atomic():
+                with self.assertLogsContains(
+                    f"Failed to lock work requests assigned to "
+                    f"{work_requests[0].worker.name}",
+                    logger="debusine.server.views.workers",
+                    level=logging.DEBUG,
+                ):
+                    response = self.client.get(
+                        reverse("api:work-request-get-next"),
+                        headers={"token": work_requests[0].worker.token.key},
+                    )
+
+                self.assertEqual(
+                    response.status_code, status.HTTP_204_NO_CONTENT
+                )
+                work_requests[0].refresh_from_db()
+                self.assertEqual(
+                    work_requests[0].status, WorkRequest.Statuses.PENDING
+                )
+        finally:
+            thread.stop_transaction()
 
 
 class UpdateWorkRequestAsCompletedTests(TestCase):

@@ -11,6 +11,7 @@
 
 import logging
 
+from django.db import OperationalError, transaction
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -108,9 +109,16 @@ class GetNextWorkRequestView(BaseAPIView):
         # Aborting running work requests may change the first pending work
         # request that we select later, but it will still be in one of these
         # workflows.
-        (
-            running_work_requests | pending_work_requests[:1]
-        ).lock_workflows_for_update()
+        try:
+            (
+                running_work_requests | pending_work_requests[:1]
+            ).lock_workflows_for_update(nowait=True)
+        except OperationalError:
+            logger.debug(
+                "Failed to lock work requests assigned to %s", worker.name
+            )
+            transaction.set_rollback(True)
+            return None
 
         # This view is normally only called when a worker is idle, but if
         # the worker was restarted then the server may still think it has a
