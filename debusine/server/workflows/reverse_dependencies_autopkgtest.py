@@ -29,6 +29,7 @@ from django.db.models import (
     Value,
 )
 from django.db.models.fields.json import KT
+from django.db.models.functions import JSONObject
 
 from debusine.artifacts import SourcePackage
 from debusine.artifacts.models import (
@@ -37,8 +38,9 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianUpload,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Collection, CollectionItem
+from debusine.db.models.lookups import LookupResultArtifact
 from debusine.server.collections.lookup import artifact_ids
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.models import (
@@ -252,7 +254,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             package=KT("data__package"),
             version=KT("data__version"),
             source_data=F("artifact__data"),
-            binary_data=ToJSONB(
+            binaries=ToJSONB(
                 ArraySubquery(
                     suite_artifacts(
                         category=ArtifactCategory.BINARY_PACKAGE,
@@ -268,7 +270,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
                         source_name=OuterRef("package"),
                         source_version=OuterRef("version"),
                     )
-                    .values("artifact__data")
+                    .values(
+                        json=JSONObject(id="id", artifact_data="artifact__data")
+                    )
                     .order_by("binary_name", "binary_version", "architecture")
                 ),
             ),
@@ -290,7 +294,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 package__in=self.data.packages_allowlist
             )
         # It has binary packages built from it.
-        candidates = candidates.exclude(binary_data=[])
+        candidates = candidates.exclude(binaries=[])
         # Either any of its binary packages depend on any of the given
         # binary package names, or any of the given binary package names are
         # in its Testsuite-Triggers field.
@@ -298,14 +302,14 @@ class ReverseDependenciesAutopkgtestWorkflow(
             # JSON path queries only have rather basic support in Django,
             # but they seem to be the easiest way to query for properties
             # that hold for any of the associated binary packages.
-            f'$[*].deb_fields ? ('
+            f'$[*].artifact_data.deb_fields ? ('
             f'@."Pre-Depends" like_regex {depends_pattern_json} '
             f'|| @."Depends" like_regex {depends_pattern_json}'
             f')'
         )
         candidates = candidates.annotate(
             any_binary_matches=JSONBPathExists(
-                "binary_data", Value(any_binary_matches_jsonpath)
+                "binaries", Value(any_binary_matches_jsonpath)
             )
         ).filter(
             Q(any_binary_matches=True)
@@ -321,9 +325,10 @@ class ReverseDependenciesAutopkgtestWorkflow(
         candidates = candidates.order_by("package", "version")
 
         revdeps: list[tuple[_SourcePackage, list[_BinaryPackage]]] = []
-        for source_data, binaries_data in candidates.values_list(
-            "source_data", "binary_data"
-        ).iterator():
+        for candidate in candidates.iterator():
+            source_data = candidate.source_data  # type: ignore[attr-defined]
+            binaries_data = candidate.binaries  # type: ignore[attr-defined]
+
             # Check that the Testsuite field is suitable.
             if not any(
                 testsuite == "autopkgtest"
@@ -341,7 +346,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             all_dependencies: list[list["PkgRelation.ParsedRelation"]] = []
             for binary_data in binaries_data:
                 # The query above ensures that this exists.
-                deb_fields = binary_data["deb_fields"]
+                deb_fields = binary_data["artifact_data"]["deb_fields"]
                 if "Pre-Depends" in deb_fields:
                     all_dependencies.extend(
                         PkgRelation.parse_relations(deb_fields["Pre-Depends"])
@@ -369,13 +374,46 @@ class ReverseDependenciesAutopkgtestWorkflow(
             source = _SourcePackage.from_artifact_data(
                 self.data.qa_suite, source_data
             )
-            binaries = [
-                _BinaryPackage.from_artifact_data(
-                    self.data.qa_suite, binary_data
+            binaries = {
+                binary_data["id"]: _BinaryPackage.from_artifact_data(
+                    self.data.qa_suite, binary_data["artifact_data"]
                 )
                 for binary_data in binaries_data
-            ]
-            revdeps.append((source, binaries))
+            }
+
+            # Pre-cache lookups so that the autopkgtest sub-workflows don't
+            # have to do so much work.  The parameters must match the
+            # lookups performed by autopkgtest sub-workflows.
+            binary_collection_items = {
+                item.id: item
+                for item in CollectionItem.objects.filter(
+                    id__in=binaries.keys()
+                ).select_related("artifact")
+            }
+            for lookup, collection_item, expect_type in (
+                (source.to_lookup(), candidate, LookupChildType.ARTIFACT),
+                *(
+                    (
+                        binary.to_lookup(),
+                        binary_collection_items[binary_id],
+                        LookupChildType.ARTIFACT_OR_PROMISE,
+                    )
+                    for binary_id, binary in binaries.items()
+                ),
+            ):
+                assert collection_item.artifact is not None
+                self.work_request.lookup_single(
+                    lookup,
+                    expect_type=expect_type,
+                    precache_result=LookupResultArtifact(
+                        result_type=LookupResultType.ARTIFACT,
+                        parent_collection_lookup=lookup.split("/", 1)[0],
+                        collection_item=collection_item,
+                        artifact=collection_item.artifact,
+                    ),
+                )
+
+            revdeps.append((source, list(binaries.values())))
 
         return revdeps
 

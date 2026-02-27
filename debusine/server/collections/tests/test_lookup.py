@@ -760,6 +760,37 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         self.assertEqual(context.lookup_cache.single, expected_cache)
 
+    def test_precache_result(self) -> None:
+        workspace = default_workspace()
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        collection_lookup = f"collection@{CollectionCategory.TEST}"
+        item = self.create_artifact_item(collection, "artifact")
+        lookup = f"{collection_lookup}/artifact"
+        result = LookupResultArtifact(
+            result_type=LookupResultType.ARTIFACT,
+            parent_collection_lookup=collection_lookup,
+            collection_item=item,
+            artifact=item.artifact,
+        )
+
+        with self.assertNumQueries(0):
+            self.assert_lookup_equal(
+                lookup,
+                item,
+                workspace=workspace,
+                parent_collection_lookup=collection_lookup,
+                precache_result=result,
+            )
+        with self.assertNumQueries(0):
+            self.assert_lookup_equal(
+                lookup,
+                item,
+                workspace=workspace,
+                parent_collection_lookup=collection_lookup,
+            )
+
 
 class LookupMultipleTests(LookupMixin, TestCase):
     """Tests for lookup_multiple."""
