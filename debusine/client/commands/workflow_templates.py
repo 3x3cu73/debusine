@@ -264,6 +264,26 @@ class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
         self.show(instance)
 
 
+class Delete(WorkflowTemplateCommand, group="workflow-template"):
+    """Delete an existing workflow template."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "name", type=str, default="_", help="workflow template name or id"
+        )
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            self.debusine.workflow_template_delete(
+                self.workspace, self.args.name
+            )
+        self.feedback("Workflow template deleted.")
+
+
 class Edit(WorkflowTemplateCommand, group="workflow-template"):
     """Edit a workflow template data in an editor."""
 

@@ -692,6 +692,18 @@ class DebusineTests(TestCase):
         )
         self.assert_token_key_included_in_all_requests("token")
 
+    @responses.activate
+    def test_workflow_template_delete(self) -> None:
+        workspace = "workspace"
+        responses.add(
+            responses.DELETE,
+            f"{self.debusine.api_url}/workflow-template/{workspace}/test/",
+            status=requests.codes.no_content,
+        )
+
+        self.debusine.workflow_template_delete(workspace, "test")
+        self.assert_token_key_included_in_all_requests("token")
+
     def verify_workflow_create_success(
         self, workspace: str | None = None
     ) -> None:
