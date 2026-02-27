@@ -4476,6 +4476,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             default_category=CollectionCategory.TEST,
             workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.ANY,
+            precache_result=None,
         )
 
     def test_lookup_multiple(self) -> None:

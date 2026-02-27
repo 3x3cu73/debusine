@@ -168,6 +168,7 @@ def lookup_single(
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.BARE],
+    precache_result: LookupResultBare | None = None,
 ) -> LookupResultBare: ...
 
 
@@ -180,6 +181,7 @@ def lookup_single(
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.ARTIFACT],
+    precache_result: LookupResultArtifact | None = None,
 ) -> LookupResultArtifact: ...
 
 
@@ -192,6 +194,7 @@ def lookup_single(
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.COLLECTION],
+    precache_result: LookupResultCollection | None = None,
 ) -> LookupResultCollection: ...
 
 
@@ -204,6 +207,7 @@ def lookup_single(
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
+    precache_result: LookupResult | None = None,
 ) -> LookupResult: ...
 
 
@@ -215,12 +219,18 @@ def lookup_single(
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
+    precache_result: LookupResult | None = None,
 ) -> LookupResult:
     """
     Look up a collection item using a single lookup syntax.
 
     See :ref:`lookup-single`.
 
+    :param precache_result: Rather than doing a normal lookup, insert this
+      result into the lookup cache and return it.  This is useful to improve
+      workflow performance in some situations, such as workflows that do
+      bulk database lookups and then reconstruct lookups to pass down to
+      their children.
     :raises KeyError: if the lookup does not resolve to an item.
     :raises LookupError: if the lookup is invalid in some way, or does not
       resolve to the expected collection item type.
@@ -234,6 +244,9 @@ def lookup_single(
         workflow_root,
         expect_type,
     )
+    if precache_result is not None:
+        cache[cache_key] = precache_result
+        return precache_result
     if (cached := cache.get(cache_key)) is not None:
         return cached
 

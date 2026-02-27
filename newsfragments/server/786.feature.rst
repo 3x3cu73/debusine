@@ -1,1 +1,3 @@
 Cache positive lookup results in the context, so that we don't need to repeat the same lookup-related queries many times while orchestrating workflows.
+
+:workflow:`reverse_dependencies_autopkgtest`: Pre-cache source and binary lookups for reverse-dependencies so that child :workflow:`autopkgtest` workflows don't need to spend time looking them up again.

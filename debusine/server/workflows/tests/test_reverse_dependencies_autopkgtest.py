@@ -388,10 +388,26 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     ),
                 )
             )
+
+        rdeps = workflow.get_reverse_dependencies()
+
         self.assertEqual(
-            workflow.get_reverse_dependencies(),
+            rdeps,
             sorted(expected, key=lambda rdep: (rdep[0].name, rdep[0].version)),
         )
+        # The lookups are all cached.
+        for source_package, binary_packages in rdeps:
+            with self.assertNumQueries(0):
+                workflow.work_request.lookup_single(
+                    source_package.to_lookup(),
+                    expect_type=LookupChildType.ARTIFACT,
+                )
+            for binary_package in binary_packages:
+                with self.assertNumQueries(0):
+                    workflow.work_request.lookup_single(
+                        binary_package.to_lookup(),
+                        expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+                    )
 
     def test_get_reverse_dependencies(self) -> None:
         """Get reverse dependencies of a source package and its binaries."""

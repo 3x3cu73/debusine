@@ -2032,6 +2032,7 @@ class WorkRequest(models.Model):
         workspace: Workspace | None = None,
         default_category: CollectionCategory | None = None,
         expect_type: Literal[LookupChildType.BARE],
+        precache_result: "LookupResultBare | None" = None,
     ) -> "LookupResultBare": ...
 
     @overload
@@ -2042,6 +2043,7 @@ class WorkRequest(models.Model):
         workspace: Workspace | None = None,
         default_category: CollectionCategory | None = None,
         expect_type: Literal[LookupChildType.ARTIFACT],
+        precache_result: "LookupResultArtifact | None" = None,
     ) -> "LookupResultArtifact": ...
 
     @overload
@@ -2052,6 +2054,7 @@ class WorkRequest(models.Model):
         workspace: Workspace | None = None,
         default_category: CollectionCategory | None = None,
         expect_type: Literal[LookupChildType.COLLECTION],
+        precache_result: "LookupResultCollection | None" = None,
     ) -> "LookupResultCollection": ...
 
     @overload
@@ -2062,6 +2065,7 @@ class WorkRequest(models.Model):
         workspace: Workspace | None = None,
         default_category: CollectionCategory | None = None,
         expect_type: LookupChildType = LookupChildType.ANY,
+        precache_result: "LookupResult | None" = None,
     ) -> "LookupResult": ...
 
     def lookup_single(
@@ -2071,12 +2075,18 @@ class WorkRequest(models.Model):
         workspace: Workspace | None = None,
         default_category: CollectionCategory | None = None,
         expect_type: LookupChildType = LookupChildType.ANY,
+        precache_result: "LookupResult | None" = None,
     ) -> "LookupResult":
         """
         Look up a collection item for this work request using a single lookup.
 
         See :ref:`lookup-single`.
 
+        :param precache_result: Rather than doing a normal lookup, insert
+          this result into the lookup cache and return it.  This is useful
+          to improve workflow performance in some situations, such as
+          workflows that do bulk database lookups and then reconstruct
+          lookups to pass down to their children.
         :raises KeyError: if the lookup does not resolve to an item.
         :raises LookupError: if the lookup is invalid in some way, or does
           not resolve to the expected collection item type.
@@ -2091,6 +2101,7 @@ class WorkRequest(models.Model):
             default_category=default_category,
             workflow_root=self.workflow_root,
             expect_type=expect_type,
+            precache_result=precache_result,
         )
 
     @overload
