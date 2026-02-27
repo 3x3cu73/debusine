@@ -13,7 +13,6 @@ import textwrap
 from collections.abc import Generator
 from functools import cached_property
 from typing import Any, TYPE_CHECKING
-from unittest import mock
 
 from django.db.models import Model
 
@@ -599,10 +598,9 @@ class UIRegressionTesting(DebianWorkspace):
         """Simulate that the work request completed with the given result."""
         work_request.configured_task_data = work_request.task_data
         work_request.save()
-        with mock.patch("debusine.db.models.WorkRequest.configure_for_worker"):
-            self.playground.advance_work_request(
-                work_request, mark_running=True, result=result
-            )
+        self.playground.advance_work_request(
+            work_request, result=result, use_data=False
+        )
 
     def simulate_work_request_result(
         self,

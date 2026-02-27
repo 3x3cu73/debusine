@@ -3379,8 +3379,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(context.user, user)
         self.assertEqual(context.workspace, workspace)
 
-    def test_configure_for_worker(self) -> None:
-        worker = self.playground.create_worker()
+    def test_compute_dynamic_data(self) -> None:
         work_request = self.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
@@ -3389,12 +3388,11 @@ class WorkRequestTests(TestCase):
             "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
             return_value=BaseDynamicTaskData(subject="test"),
         ):
-            work_request.configure_for_worker(worker)
+            work_request.compute_dynamic_data()
         assert work_request.dynamic_task_data is not None
         self.assertEqual(work_request.dynamic_task_data["subject"], "test")
 
     def test_configuring_task_introduces_errors(self) -> None:
-        worker = self.playground.create_worker()
         work_request = self.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
@@ -3405,7 +3403,7 @@ class WorkRequestTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError, "Configured task data is invalid"
         ):
-            work_request.configure_for_worker(worker)
+            work_request.compute_dynamic_data()
 
     def test_apply_task_configuration(self) -> None:
         work_request = self.playground.create_worker_task(

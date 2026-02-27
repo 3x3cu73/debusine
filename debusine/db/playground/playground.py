@@ -639,8 +639,8 @@ class Playground(ArtifactPlayground):
                 def mock_apply_task_configuration(self_: WorkRequest) -> None:
                     self_.configured_task_data = self_.task_data
 
-                def mock_configure(self_: WorkRequest, _: Worker) -> None:
-                    self_.configured_task_data = self_.task_data
+                def mock_compute_dynamic_data(self_: WorkRequest) -> None:
+                    pass
 
                 stack.enter_context(
                     mock.patch(
@@ -652,8 +652,8 @@ class Playground(ArtifactPlayground):
                 )
                 stack.enter_context(
                     mock.patch(
-                        "debusine.db.models.WorkRequest.configure_for_worker",
-                        side_effect=mock_configure,
+                        "debusine.db.models.WorkRequest.compute_dynamic_data",
+                        side_effect=mock_compute_dynamic_data,
                         autospec=True,
                     )
                 )
