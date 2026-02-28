@@ -25,7 +25,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    Scope,
     User,
     WorkRequest,
     Workspace,
