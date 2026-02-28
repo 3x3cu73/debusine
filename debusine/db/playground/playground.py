@@ -428,6 +428,27 @@ class Playground(ArtifactPlayground):
         return workspace
 
     @context.disable_permission_checks()
+    def create_parent_workspace(
+        self, *, child: Workspace | None = None, **kwargs: Any
+    ) -> Workspace:
+        """
+        Create a new workspace as parent of an existing workspace.
+
+        If the child workspace is not specified, then add it to the
+        inheritance chain of the default workspace.
+        """
+        if child is None:
+            child = self.get_default_workspace()
+        assert "name" in kwargs
+
+        parent = self.create_workspace(**kwargs)
+        child.inherits.add(
+            parent, through_defaults={"order": child.inherits.count() + 1}
+        )
+
+        return parent
+
+    @context.disable_permission_checks()
     def create_collection(
         self,
         name: str,

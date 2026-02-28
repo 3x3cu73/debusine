@@ -106,33 +106,56 @@ def require_unique(v: list[Any]) -> list[Any]:
 LookupSingle: TypeAlias = int | str
 
 
-def build_lookup_string_segments(*segments: str) -> str:
-    """Build a string lookup from segments."""
-    return "/".join(segments)
+def _build_key_value_string(data: dict[str, Any]) -> str:
+    # TODO: Implement URL-quoting to support special characters
+    return ":".join(f"{key}={value}" for key, value in data.items())
 
 
-def parse_lookup_string_segments(lookup: str) -> list[str]:
-    """Parse a string lookup into segments."""
-    return lookup.split("/")
+def build_lookup_string(
+    *segments: str, options: dict[str, Any] | None = None
+) -> str:
+    """Build a string lookup from segments and options."""
+    options_prefix = ""
+    if options:
+        inside = _build_key_value_string(options)
+        options_prefix = f"//{inside}/"
+    return f"{options_prefix}{"/".join(segments)}"
+
+
+def _parse_key_value_string(input_string: str) -> dict[str, str]:
+    data = {}
+    for item in input_string.split(":"):
+        # TODO: Implement URL-unquoting to support special characters
+        name, value = item.split("=", 1)
+        data[name] = value
+    return data
+
+
+def parse_lookup_string(lookup: str) -> tuple[list[str], dict[str, str] | None]:
+    """Parse a string lookup into options and segments."""
+    options = None
+
+    # Extract and parse options
+    if m := re.match(r"//([^/]*)/", lookup):
+        lookup_options = m.group(1)
+        lookup = lookup[len(lookup_options) + 3 :]
+        options = _parse_key_value_string(lookup_options)
+
+    return (lookup.split("/"), options)
 
 
 def build_key_value_lookup_segment(
     lookup_type: str, filters: dict[str, str]
 ) -> str:
     """Build a lookup segment consisting of a series of `key=value` filters."""
-    filters_string = ":".join(
-        f"{key}={value}" for key, value in filters.items()
-    )
+    filters_string = _build_key_value_string(filters)
     return f"{lookup_type}:{filters_string}"
 
 
 def parse_key_value_lookup_segment(segment: str) -> tuple[str, dict[str, str]]:
     """Parse a lookup segment consisting of a series of `key=value` filters."""
-    # TODO: This is currently only used by the debian:environments
-    # collection.  If we generalize this, then we should consider whether we
-    # need to add some kind of quoting capability.
-    lookup_type, *filters_segments = segment.split(":")
-    return lookup_type, dict(item.split("=", 1) for item in filters_segments)
+    lookup_type, remaining = segment.split(":", 1)
+    return lookup_type, _parse_key_value_string(remaining)
 
 
 class CollectionItemMatcherKind(StrEnum):

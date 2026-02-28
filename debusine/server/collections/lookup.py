@@ -11,11 +11,12 @@
 
 import re
 from collections.abc import Sequence
-from typing import Literal, assert_never, overload
+from typing import Any, Literal, assert_never, overload
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.db.models.fields.json import KT
+from django_cte import CTEQuerySet, With
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
@@ -38,8 +39,8 @@ from debusine.tasks.models import (
     LookupDict,
     LookupMultiple,
     LookupSingle,
-    build_lookup_string_segments,
-    parse_lookup_string_segments,
+    build_lookup_string,
+    parse_lookup_string,
 )
 
 
@@ -66,7 +67,7 @@ def _normalize_lookup_segments(
     lookup: LookupSingle,
     default_category: CollectionCategory | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
-) -> list[str]:
+) -> tuple[list[str], dict[str, Any] | None]:
     """Normalize a single lookup into a list of segments."""
     if isinstance(lookup, int):
         if expect_type in (
@@ -85,7 +86,12 @@ def _normalize_lookup_segments(
     if not lookup:
         raise LookupError("Empty lookup")
 
-    segments = parse_lookup_string_segments(lookup)
+    try:
+        segments, options = parse_lookup_string(lookup)
+    except ValueError:
+        raise LookupError(
+            f"Invalid syntax in lookup options part of {lookup!r}"
+        )
 
     first_segment = segments[0]
     if "@" not in first_segment:
@@ -97,7 +103,7 @@ def _normalize_lookup_segments(
                 f"context does not supply a default"
             )
 
-    return [first_segment, *segments[1:]]
+    return ([first_segment, *segments[1:]], options)
 
 
 def _lookup_single_first(
@@ -157,6 +163,46 @@ def _lookup_single_first(
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):
         raise KeyError(f"{lookup!r} does not exist or is hidden")
+
+
+def _process_lookup_options(
+    options: dict[str, Any], workspace: Workspace, user: User | AnonymousUser
+) -> None:
+    for name, value in options.items():
+        match name:
+            case "scope":
+                if "workspace" not in options:
+                    raise LookupError(
+                        "The 'scope' lookup option requires the 'workspace' one"
+                    )
+            case "workspace":
+                scope_name = options.get("scope", workspace.scope.name)
+                try:
+                    visible = With(Workspace.objects.can_display(user=user))
+                    chain = With.recursive(
+                        workspace.make_inheritance_chain_cte(visible),
+                        name="chain",
+                    )
+                    requested_workspace = Workspace.objects.filter(
+                        id__in=(
+                            chain.join(
+                                CTEQuerySet(
+                                    Workspace, using=Workspace.objects._db
+                                ),
+                                pk=chain.col.chain_parent,
+                            )
+                            .with_cte(visible)
+                            .with_cte(chain)
+                        )
+                    ).get(name=value, scope__name=scope_name)
+                    options["workspace"] = requested_workspace
+                except Workspace.DoesNotExist:
+                    raise LookupError(
+                        f"Invalid or hidden workspace in lookup options: "
+                        f"scope={scope_name!r} workspace={value!r}"
+                    )
+            case _:
+                raise LookupError(f"Unknown lookup option: {name!r}")
 
 
 @overload
@@ -250,9 +296,13 @@ def lookup_single(
     if (cached := cache.get(cache_key)) is not None:
         return cached
 
-    segments = _normalize_lookup_segments(
+    segments, options = _normalize_lookup_segments(
         lookup, default_category=default_category, expect_type=expect_type
     )
+
+    if options:
+        _process_lookup_options(options, workspace=workspace, user=user)
+        workspace = options.get("workspace", workspace)
 
     # Look up the first segment as a collection by name and category.
     result = _lookup_single_first(
@@ -262,7 +312,7 @@ def lookup_single(
 
     # Resolve each subsequent segment by calling `lookup`.
     for i, segment in enumerate(segments[1:], start=1):
-        container_name = build_lookup_string_segments(*segments[:i])
+        container_name = build_lookup_string(*segments[:i])
         if result.result_type != LookupResultType.COLLECTION:
             raise LookupError(
                 f"{container_name!r} is of type"
@@ -324,13 +374,14 @@ def _lookup_dict(  # noqa: C901
     if (cached := cache.get(cache_key)) is not None:
         return cached
 
-    parent_collection_segments = _normalize_lookup_segments(
+    parent_collection_segments, options = _normalize_lookup_segments(
         lookup.collection,
         default_category=default_category,
         expect_type=LookupChildType.COLLECTION,
     )
-    parent_collection_lookup = build_lookup_string_segments(
-        *parent_collection_segments
+
+    parent_collection_lookup = build_lookup_string(
+        *parent_collection_segments, options=options
     )
 
     # Find the containing collection.

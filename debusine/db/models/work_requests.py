@@ -108,9 +108,9 @@ from debusine.tasks.models import (
     NotificationDataEmail,
     OutputData,
     build_key_value_lookup_segment,
-    build_lookup_string_segments,
+    build_lookup_string,
     parse_key_value_lookup_segment,
-    parse_lookup_string_segments,
+    parse_lookup_string,
 )
 
 if TYPE_CHECKING:
@@ -2204,7 +2204,7 @@ class WorkRequest(models.Model):
 
         if (
             isinstance(lookup, str)
-            and len(segments := parse_lookup_string_segments(lookup)) == 2
+            and len(segments := parse_lookup_string(lookup)[0]) == 2
             and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
             == "match"
         ):
@@ -2237,7 +2237,7 @@ class WorkRequest(models.Model):
             if try_variant is not None and "variant" not in filters:
                 for variant in (try_variant, ""):
                     lookups.append(
-                        build_lookup_string_segments(
+                        build_lookup_string(
                             segments[0],
                             build_key_value_lookup_segment(
                                 lookup_type, {**filters, "variant": variant}
@@ -2246,7 +2246,7 @@ class WorkRequest(models.Model):
                     )
             else:
                 lookups.append(
-                    build_lookup_string_segments(
+                    build_lookup_string(
                         segments[0],
                         build_key_value_lookup_segment(lookup_type, filters),
                     )
