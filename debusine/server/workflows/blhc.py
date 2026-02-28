@@ -144,7 +144,7 @@ class BlhcWorkflow(
                     )
                 )
             ),
-            package_build_logs_ids=artifact_ids(package_build_logs),
+            package_build_logs_ids=sorted(artifact_ids(package_build_logs)),
         )
 
     def _has_current_reference_qa_result(

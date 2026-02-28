@@ -1276,6 +1276,15 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ],
         )
 
+    def test_get_provided_worker_tags_without_sbuild(self) -> None:
+        self.mock_is_command_available({"sbuild": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+            ],
+        )
+
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"sbuild": True})
