@@ -105,7 +105,7 @@ def _assign_work_request_to_worker(
     )
 
     try:
-        task = work_request.get_task(worker=worker)
+        task = work_request.get_task()
     except TaskConfigError as exc:
         raise AssignToWorkerError(
             f"Failed to configure: {exc}", "configure-failed"

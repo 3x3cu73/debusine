@@ -2643,13 +2643,10 @@ class WorkRequest(models.Model):
         # Thorough input validation
         orchestrator.validate_input()
 
-    def get_task(self, worker: "Worker | None" = None) -> "DBTask[Any, Any]":
+    def get_task(self) -> "DBTask[Any, Any]":
         """
         Instantiate the Task for this work request.
 
-        :param worker: if set, the worker that this work request is intended
-          to run on; `worker_native_architecture` will be set to its native
-          architecture
         :raise InternalTaskError: if the work request is for an internal
           task other than a workflow callback
         """
@@ -2690,9 +2687,6 @@ class WorkRequest(models.Model):
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
                 )
-
-        if worker is not None:
-            task.set_worker(worker)
 
         return task
 
@@ -3446,18 +3440,18 @@ class WorkRequest(models.Model):
             previous_status,
         )
 
-    def apply_task_configuration(
-        self, worker: Optional["Worker"] = None
-    ) -> None:
+    def apply_task_configuration(self) -> None:
         """Apply task configuration, filling configured_task_data."""
-        task = self.get_task(worker=worker)
+        task = self.get_task()
         task.apply_task_configuration()
 
-    def configure_for_worker(self, worker: "Worker") -> None:
+    # TODO: this method's name and signature are now obsolete, and will be
+    # renamed in !2776
+    def configure_for_worker(self, worker: "Worker") -> None:  # noqa: ARG002
         """Populate configured and dynamic task_data for this worker."""
-        self.apply_task_configuration(worker)
+        self.apply_task_configuration()
         try:
-            configured_task = self.get_task(worker=worker)
+            configured_task = self.get_task()
         except TaskConfigError as exc:
             exc.add_parent_message("Configured task data is invalid")
             raise

@@ -19,6 +19,7 @@ from django.test import TestCase, TransactionTestCase
 
 from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
+from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 
@@ -70,7 +71,10 @@ class BaseSigningTaskTests(TestCase):
         super().setUp()
         self.task = SampleBaseSigningTask({})
         self.task2 = SampleBaseSigningTask2({"foo": "bar"})
-        self.worker_metadata = {"system:worker_type": WorkerType.SIGNING}
+        self.worker_metadata = {
+            "system:worker_type": WorkerType.SIGNING,
+            "system:architectures": [FALLBACK_ARCHITECTURE],
+        }
 
     def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""

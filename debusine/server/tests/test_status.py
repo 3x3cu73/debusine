@@ -9,6 +9,8 @@
 
 """Tests for queue and worker pool summaries."""
 
+from unittest import mock
+
 from django.test import override_settings
 
 from debusine.artifacts.models import TaskTypes
@@ -213,13 +215,18 @@ class WorkerStatusTests(TestCase):
         Work request without "build_architecture" in task_data and
         build_architecture() returns None.
         """
+        self.enterContext(
+            mock.patch("debusine.tasks._task.FALLBACK_ARCHITECTURE", "risc64")
+        )
         self.playground.create_worker_task(task_name="noop", mark_pending=True)
         self.playground.create_worker_task(task_name="noop", mark_running=True)
 
         status = WorkerStatus.get_status()
 
         actual = status.worker_tasks_arch
-        expected = {None: TaskQueueSummary(pending=1, running=1)}
+        # There are no architecture unconstrained tasks anymore, as we have a
+        # fallback architecture
+        expected = {"risc64": TaskQueueSummary(pending=1, running=1)}
         self.assertEqual(actual, expected)
 
         # Counts by type too:

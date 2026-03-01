@@ -27,7 +27,7 @@ from debusine.artifacts.models import (
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import ArtifactResponse, RemoteArtifact
-from debusine.tasks import ExtractForSigning
+from debusine.tasks import ExtractForSigning, FALLBACK_ARCHITECTURE
 from debusine.tasks.extract_for_signing import ExtractError
 from debusine.tasks.models import (
     ExtractForSigningDynamicData,
@@ -151,6 +151,7 @@ class ExtractForSigningTests(
                     "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
                     "extractforsigning:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
                 }
             )
         )

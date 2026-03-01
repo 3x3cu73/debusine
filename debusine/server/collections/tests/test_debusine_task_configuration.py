@@ -515,3 +515,23 @@ class ApplyConfigurationTests(TaskConfigTestCase):
             task_data,
             {"default": "added", "task_configuration": self.collection.pk},
         )
+
+    def test_defaults_preserves_existing_value(self) -> None:
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            default_values={"default": "added"},
+        )
+        self._add_config(entry)
+
+        task_data: dict[str, Any] = {"default": "already set"}
+        apply_configuration(
+            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
+        )
+        self.assertEqual(
+            task_data,
+            {
+                "default": "already set",
+                "task_configuration": self.collection.pk,
+            },
+        )

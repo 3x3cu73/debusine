@@ -84,6 +84,9 @@ from debusine.tasks.models import (
 )
 from debusine.utils import extract_generic_type_arguments
 
+#: Fallback arhitecturer to use when a task doesn't explicitly specify one
+FALLBACK_ARCHITECTURE = "amd64"
+
 
 class TaskConfigError(Exception):
     """Exception raised when there is an issue with a task configuration."""
@@ -348,11 +351,6 @@ class BaseExternalTask[
         # self.workspace_name (see issue #186).
         self.workspace_name: str | None = None
 
-        # The worker's native architecture.  If set, this is used as a
-        # fallback for tasks that do not specify their own host
-        # architecture.
-        self.worker_native_architecture: str | None = None
-
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseExternalTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
@@ -482,7 +480,7 @@ class BaseExternalTask[
         if task_architecture is not None:
             assert isinstance(task_architecture, str)
             return task_architecture
-        return self.worker_native_architecture
+        return FALLBACK_ARCHITECTURE
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """

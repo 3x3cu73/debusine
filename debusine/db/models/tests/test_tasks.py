@@ -10,15 +10,17 @@
 """Unit tests for the base DBTask classes."""
 
 from pathlib import Path
-from typing import cast, override
+from types import SimpleNamespace
+from typing import Any, ClassVar, cast, override
 from unittest import mock
 
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
+from debusine.db.models import WorkRequest
 from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.db.playground import scenarios
-from debusine.tasks import BaseExternalTask
+from debusine.tasks import BaseExternalTask, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
@@ -279,3 +281,264 @@ class DBProxyTaskTests(TestCase):
             self.assertCountEqual(
                 task.compute_system_required_tags(), {"db", "base"}
             )
+
+
+class ApplyTaskConfigurationTests(TestCase):
+    """test :py:meth:`DBTask.apply_task_configuration`."""
+
+    scenario = scenarios.DefaultContext()
+
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        environment_item = cls.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        environment = environment_item.artifact
+        source = cls.playground.create_source_artifact()
+        cls.work_request = cls.playground.create_sbuild_work_request(
+            source=source, environment=environment, architecture="amd64"
+        )
+        cls.work_request.task_data["task_configuration"] = (
+            "test@debusine:task-configuration"
+        )
+        cls.work_request.save()
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.apply_configuration = self.enterContext(
+            mock.patch(
+                "debusine.server.collections.debusine_task_configuration"
+                ".apply_configuration"
+            )
+        )
+        self.sample_task_data = self.work_request.task_data.copy()
+        self.sample_dynamic_data = {
+            "input_source_artifact_id": 1,
+            "input_extra_binary_artifacts_ids": [],
+            "binnmu_maintainer": None,
+        }
+
+    def patch_task[T: DBTask[Any, Any]](self, task: T) -> T:
+        """Mock relevant methods called by apply_task_configuration."""
+        self.prepare_for_configuration = self.enterContext(
+            mock.patch.object(task, "prepare_for_configuration")
+        )
+        self.lookup_task_configuration_collection = self.enterContext(
+            mock.patch.object(
+                task,
+                "_lookup_task_configuration_collection",
+                return_value="COLLECTION PLACEHOLDER",
+            )
+        )
+        self.get_task_configuration_subject_context = self.enterContext(
+            mock.patch.object(
+                task,
+                "get_task_configuration_subject_context",
+                return_value=("subject", "context"),
+            )
+        )
+        self.make_scheduler_tags_provided = self.enterContext(
+            mock.patch.object(
+                task,
+                "_make_scheduler_tags_provided",
+                return_value=["provided"],
+            )
+        )
+        self.make_scheduler_tags_required = self.enterContext(
+            mock.patch.object(
+                task,
+                "_make_scheduler_tags_required",
+                return_value=["required"],
+            )
+        )
+        return task
+
+    def get_task(self) -> DBTask[Any, Any]:
+        return self.patch_task(self.work_request.get_task())
+
+    def assertConfigured(self, with_task_config: bool = True) -> None:
+        """The task has been configured."""
+        self.prepare_for_configuration.assert_called_once()
+        self.lookup_task_configuration_collection.assert_called_once()
+        if with_task_config:
+            self.apply_configuration.assert_called_once_with(
+                self.work_request.task_data,
+                self.lookup_task_configuration_collection.return_value,
+                self.work_request.task_type,
+                self.work_request.task_name,
+                *self.get_task_configuration_subject_context.return_value,
+            )
+        else:
+            self.apply_configuration.assert_not_called()
+        self.make_scheduler_tags_provided.assert_called_once()
+        self.make_scheduler_tags_required.assert_called_once()
+
+        self.assertIsNotNone(self.work_request.configured_task_data)
+        self.assertEqual(
+            self.work_request.scheduler_tags_provided,
+            self.make_scheduler_tags_provided.return_value,
+        )
+        self.assertEqual(
+            self.work_request.scheduler_tags_required,
+            self.make_scheduler_tags_required.return_value,
+        )
+        self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def assertNotConfigured(self) -> None:
+        """The task is fully unconfigured."""
+        self.assertIsNone(self.work_request.configured_task_data)
+        self.assertEqual(self.work_request.scheduler_tags_provided, [])
+        self.assertEqual(self.work_request.scheduler_tags_required, [])
+        self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def test_lookup_task_configuration_collection_explicit_none(
+        self,
+    ) -> None:
+        self.work_request.task_data["task_configuration"] = None
+        task = self.work_request.get_task()
+        self.assertIsNone(task.data.task_configuration)
+        self.assertIsNone(task._lookup_task_configuration_collection())
+
+    def test_lookup_task_configuration_collection_failed_default(self) -> None:
+        del self.work_request.task_data["task_configuration"]
+        task = self.work_request.get_task()
+        self.assertEqual(
+            task.data.task_configuration,
+            task.data.DEFAULT_TASK_CONFIGURATION_LOOKUP,
+        )
+        self.enterContext(
+            mock.patch.object(
+                self.work_request, "lookup_single", side_effect=KeyError()
+            )
+        )
+        self.assertIsNone(task._lookup_task_configuration_collection())
+
+    def test_lookup_task_configuration_collection_failed_custom(self) -> None:
+        self.work_request.task_data["task_configuration"] = "custom"
+        task = self.work_request.get_task()
+        self.assertEqual(task.data.task_configuration, "custom")
+        self.enterContext(
+            mock.patch.object(
+                self.work_request,
+                "lookup_single",
+                side_effect=KeyError("expected error"),
+            )
+        )
+        with self.assertRaisesRegex(KeyError, r"expected error"):
+            task._lookup_task_configuration_collection()
+
+    def test_lookup_task_configuration_collection_success(self) -> None:
+        PLACEHOLDER = "COLLECTION_PLACEHOLDER"
+        result = SimpleNamespace()
+        result.collection = PLACEHOLDER
+        self.enterContext(
+            mock.patch.object(
+                self.work_request,
+                "lookup_single",
+                return_value=result,
+            )
+        )
+        task = self.work_request.get_task()
+        self.assertEqual(
+            task._lookup_task_configuration_collection(), PLACEHOLDER
+        )
+
+    def test_errors_unset_configured_values(self) -> None:
+        self.work_request.configured_task_data = {
+            **self.sample_task_data,
+            "build_architecture": "arm64",
+        }
+        self.work_request.dynamic_task_data = {
+            **self.sample_dynamic_data,
+            "input_source_artifact_id": 1001,
+        }
+        self.work_request.scheduler_tags_provided = ["provided"]
+        self.work_request.scheduler_tags_required = ["required"]
+
+        task = self.get_task()
+        self.prepare_for_configuration.side_effect = RuntimeError(
+            "expected error"
+        )
+        with self.assertRaisesRegex(RuntimeError, "expected error"):
+            task.apply_task_configuration()
+
+        self.lookup_task_configuration_collection.assert_not_called()
+        self.apply_configuration.assert_not_called()
+        self.make_scheduler_tags_provided.assert_not_called()
+        self.make_scheduler_tags_required.assert_not_called()
+        self.assertNotConfigured()
+
+    def test_config_collection_lookup_raises(self) -> None:
+        task = self.get_task()
+        self.lookup_task_configuration_collection.side_effect = KeyError(
+            "expected error"
+        )
+
+        with self.assertRaisesRegex(KeyError, "expected error"):
+            task.apply_task_configuration()
+
+        self.assertNotConfigured()
+
+    def test_config_collection_lookup_none(self) -> None:
+        task = self.get_task()
+        self.lookup_task_configuration_collection.return_value = None
+
+        task.apply_task_configuration()
+        self.assertConfigured(with_task_config=False)
+
+    def test_config_collection_lookup_succeeds(self) -> None:
+        task = self.get_task()
+        task.apply_task_configuration()
+        self.assertConfigured()
+
+    def test_apply_configuration_fails(self) -> None:
+        task = self.get_task()
+        self.apply_configuration.side_effect = TaskConfigError("expected error")
+        with self.assertRaisesRegex(TaskConfigError, "expected error"):
+            task.apply_task_configuration()
+
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            self.work_request.task_data,
+        )
+        self.assertIsNone(self.work_request.dynamic_task_data)
+        self.assertEqual(self.work_request.scheduler_tags_provided, [])
+        self.assertEqual(self.work_request.scheduler_tags_required, [])
+
+    def test_make_scheduler_tags_required_fails(self) -> None:
+        task = self.get_task()
+        self.make_scheduler_tags_required.side_effect = TaskConfigError(
+            "expected error"
+        )
+        with self.assertRaisesRegex(TaskConfigError, "expected error"):
+            task.apply_task_configuration()
+
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            self.work_request.task_data,
+        )
+        self.assertEqual(self.work_request.scheduler_tags_required, [])
+        self.assertEqual(self.work_request.scheduler_tags_provided, [])
+        self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def test_make_scheduler_tags_provided_fails(self) -> None:
+        task = self.get_task()
+        self.make_scheduler_tags_provided.side_effect = TaskConfigError(
+            "expected error"
+        )
+        with self.assertRaisesRegex(TaskConfigError, "expected error"):
+            task.apply_task_configuration()
+
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            self.work_request.task_data,
+        )
+        self.assertEqual(
+            self.work_request.scheduler_tags_required, ["required"]
+        )
+        self.assertEqual(self.work_request.scheduler_tags_provided, [])
+        self.assertIsNone(self.work_request.dynamic_task_data)

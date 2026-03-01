@@ -127,7 +127,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
         self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>2</td>")
 
         # Second row: architecture i386, 1 connected worker, 0 work requests
         row = arch_table.tbody.xpath("tr[@id='arch-i386']")[0]
@@ -147,7 +147,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
         self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[6], "<td>2</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
 
         # Three rows for two architectures: amd64 and i386, then None
         self.assertEqual(len(arch_table.tbody.tr), 3)

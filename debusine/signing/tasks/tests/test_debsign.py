@@ -46,6 +46,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Debsign
 from debusine.signing.tasks.models import DebsignDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import WorkerType
 from debusine.tasks.server import ArtifactInfo
 from debusine.test import TestCase
@@ -109,6 +110,7 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:debsign:available": True,
                     "signing:debsign:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
                 }
             )
         )
@@ -133,6 +135,19 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:debsign:available": False,
                     "signing:debsign:version": self.task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_not_available(self) -> None:
+        """can_run_on returns False if debsign is not available."""
+        self.assertFalse(
+            self.task.can_run_on(
+                {
+                    # "signing:debsign:available" is not set
+                    "system:worker_type": WorkerType.SIGNING,
+                    "signing:debsign:version": self.task.TASK_VERSION,
+                    "system:architectures": [FALLBACK_ARCHITECTURE],
                 }
             )
         )

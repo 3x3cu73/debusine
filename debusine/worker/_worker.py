@@ -84,7 +84,6 @@ from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
 from debusine.worker.system_information import (
     cpu_time,
-    native_architecture,
     system_metadata,
     system_provided_tags,
 )
@@ -697,7 +696,6 @@ class Worker:
         self._task_running.configure_server_access(client)
         self._task_running.work_request_id = work_request.id
         self._task_running.workspace_name = work_request.workspace
-        self._task_running.worker_native_architecture = native_architecture()
         self._initialize_statistics()
 
         self._task_name = self._task_running.name
