@@ -1931,10 +1931,10 @@ class WorkspaceDeleteTests(TestCase):
             ordered=False,
         )
         self.assertEqual(operation.artifact_relations.count(), 38)
-        self.assertEqual(operation.artifacts.count(), 65)
+        self.assertEqual(operation.artifacts.count(), 71)
         self.assertEqual(operation.assets.count(), 1)
         self.assertEqual(operation.asset_usages.count(), 1)
-        self.assertEqual(operation.collection_items.count(), 78)
+        self.assertEqual(operation.collection_items.count(), 84)
         self.assertEqual(operation.collections.count(), 17)
         self.assertEqual(operation.file_in_artifacts.count(), 39)
         self.assertEqual(operation.groups.count(), 1)

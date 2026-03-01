@@ -101,6 +101,7 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
         only_architecture: str | None = None,
         section: str = "misc",
         priority: str = "optional",
+        use_data: bool = True,
     ) -> tuple[dict[str, list[Artifact]], dict[str, Artifact]]:
         """
         Simulate completion of an sbuild workflow.
@@ -155,6 +156,6 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
                 artifact=build_logs[arch], target=upload.upload
             )
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild, result=WorkRequest.Results.SUCCESS, use_data=use_data
             )
         return binaries, build_logs

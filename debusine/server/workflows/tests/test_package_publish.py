@@ -221,7 +221,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         copy_collection_items = package_publish.children.get(
             task_type=TaskTypes.SERVER, task_name="copycollectionitems"
         )
-        self.playground.assign_worker(copy_collection_items)
+        self.playground.advance_work_request(
+            copy_collection_items, assign_new_worker=True
+        )
         trigger_update_suites = package_publish.children.get(
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
@@ -297,7 +299,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         sbuild_workflow = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        binaries, _ = self.simulate_sbuild_workflow_completion(
+            sbuild_workflow, use_data=False
+        )
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
@@ -643,7 +647,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         sbuild_workflow = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        binaries, _ = self.simulate_sbuild_workflow_completion(
+            sbuild_workflow, use_data=False
+        )
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)
@@ -752,7 +758,9 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         sbuild_workflow = root.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
-        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
+        binaries, _ = self.simulate_sbuild_workflow_completion(
+            sbuild_workflow, use_data=False
+        )
 
         package_publish.refresh_from_db()
         self.assertEqual(package_publish.status, WorkRequest.Statuses.PENDING)

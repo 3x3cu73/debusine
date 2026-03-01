@@ -513,10 +513,9 @@ class GetNextWorkRequestViewTransactionTests(TransactionTestCase):
             work_requests[4].save()
             for work_request in (work_requests[4], work_requests[5]):
                 self.playground.advance_work_request(
-                    work_request, mark_pending=True
-                )
-                self.playground.assign_worker(
-                    work_request, worker=work_requests[0].worker
+                    work_request,
+                    mark_pending=True,
+                    worker=work_requests[0].worker,
                 )
 
         with transaction.atomic():
@@ -554,9 +553,8 @@ class GetNextWorkRequestViewTransactionTests(TransactionTestCase):
                 workflow.create_child_worker("noop") for _ in range(2)
             ]
             self.playground.advance_work_request(
-                work_requests[0], mark_pending=True
+                work_requests[0], mark_pending=True, assign_new_worker=True
             )
-            self.playground.assign_worker(work_requests[0])
             assert work_requests[0].worker is not None
             assert work_requests[0].worker.token is not None
 

@@ -600,34 +600,26 @@ class Playground(ArtifactPlayground):
             )
             return work_request
 
-    def assign_worker(
-        self,
-        work_request: WorkRequest,
-        worker: Worker | None = None,
-    ) -> None:
-        """
-        Assign a worker to a WorkRequest.
+    def _create_worker_for_work_request(
+        self, work_request: WorkRequest
+    ) -> Worker:
+        """Create a new worker that can run the given work request."""
+        match work_request.task_type:
+            case TaskTypes.WORKER:
+                return self.create_worker()
+            case TaskTypes.SERVER:
+                return self.create_worker(worker_type=WorkerType.CELERY)
+            case TaskTypes.SIGNING:
+                return self.create_worker(worker_type=WorkerType.SIGNING)
+            case _:
+                raise NotImplementedError(
+                    "Cannot create a worker that can run"
+                    f" a {work_request.task_type} work request"
+                )
 
-        :param worker: the worker to assign. If None, a new worker will be
-          created.
-        """
-        if worker is None:
-            match work_request.task_type:
-                case TaskTypes.WORKER:
-                    worker = self.create_worker()
-                case TaskTypes.SERVER:
-                    worker = self.create_worker(worker_type=WorkerType.CELERY)
-                case TaskTypes.SIGNING:
-                    worker = self.create_worker(worker_type=WorkerType.SIGNING)
-                case _:
-                    raise NotImplementedError(
-                        f"Cannot assign a worker to a {work_request.task_type}"
-                        " work request"
-                    )
-
-        work_request.assign_worker(worker)
-
-    def advance_work_request(
+    # Complexity is too high, but postponing refactoring this for now, as it
+    # can have a fallout in the entire test suite
+    def advance_work_request(  # noqa: C901
         self,
         work_request: WorkRequest,
         *,
@@ -636,34 +628,79 @@ class Playground(ArtifactPlayground):
         mark_aborted: bool = False,
         result: WorkRequest.Results | None = None,
         completed_at: dt.datetime | None = None,
+        worker: Worker | None = None,
+        assign_new_worker: bool = False,
+        use_data: bool = True,
     ) -> None:
         """
-        Postprocess a newly created WorkRequest.
+        Postprocess a newly created WorkRequest, simulating its lifetime.
 
-        :param mark_running: if True call mark_running() method
+        :param mark_pending: if True call mark_pending() method
+        :param mark_running: if True call mark_running() method (it implies
+          mark_pending and assign_new_worker)
         :param mark_aborted: if True call mark_aborted() method
         :param result: if not None call mark_completed(result)
+        :param completed_at: if not None, time of completion
+        :param assign_new_worker: if True assign worker to the work request (it
+          implies mark_pending)
+        :param use_data: by default, go through task configuration and dynamic
+          data. If set to False, mock them so the task data doesn't need to be
+          consistent with the database
         """
-        if mark_pending or (
-            work_request.status == WorkRequest.Statuses.BLOCKED
-            and (mark_running or result is not None)
-        ):
-            work_request.mark_pending()
+        assert not (worker and assign_new_worker)
+        if worker is None and assign_new_worker:
+            worker = self._create_worker_for_work_request(work_request)
+        del assign_new_worker
+
+        if result is not None:
+            mark_running = True
         if mark_running:
-            if (
+            mark_pending = True
+            if not worker and (
                 work_request.task_type
                 in (TaskTypes.WORKER, TaskTypes.SERVER, TaskTypes.SIGNING)
-                and work_request.worker is None
             ):
-                self.assign_worker(work_request)
-            work_request.mark_running()
-        if mark_aborted:
-            work_request.mark_aborted()
-        if result is not None:
-            work_request.mark_completed(result)
-        if completed_at is not None:
-            work_request.completed_at = completed_at
-            work_request.save()
+                worker = self._create_worker_for_work_request(work_request)
+        if worker:
+            mark_pending = True
+
+        with contextlib.ExitStack() as stack:
+            if not use_data:
+
+                def mock_configure(self_: WorkRequest, _: Worker) -> None:
+                    self_.configured_task_data = self_.task_data
+
+                stack.enter_context(
+                    mock.patch(
+                        "debusine.db.models.WorkRequest.configure_for_worker",
+                        side_effect=mock_configure,
+                        autospec=True,
+                    )
+                )
+            if (
+                mark_pending
+                and work_request.status == WorkRequest.Statuses.BLOCKED
+            ):
+                work_request.mark_pending()
+
+            if worker and work_request.worker is None:
+                work_request.assign_worker(worker)
+
+            if (
+                mark_running
+                and work_request.status == WorkRequest.Statuses.PENDING
+            ):
+                work_request.mark_running()
+
+            if mark_aborted:
+                work_request.mark_aborted()
+
+            if result is not None:
+                work_request.mark_completed(result)
+
+            if completed_at is not None:
+                work_request.completed_at = completed_at
+                work_request.save()
 
     @context.disable_permission_checks()
     def create_worker_task(
@@ -681,6 +718,7 @@ class Playground(ArtifactPlayground):
         completed_at: dt.datetime | None = None,
         validate: bool = True,
         worker: Worker | None = None,
+        use_data: bool = True,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -695,6 +733,9 @@ class Playground(ArtifactPlayground):
         :param assign_contributor_role: assign the ``CONTRIBUTOR`` role on
           the workspace to the creator of the work request
         :param completed_at: if present, set completed_at after creation
+        :param use_data: by default, go through task configuration and dynamic
+          data. If set to False, mock them so the task data doesn't need to be
+          consistent with the database
         :param kwargs: use them when creating the WorkRequest model
         """
         assert "task_type" not in kwargs
@@ -745,10 +786,6 @@ class Playground(ArtifactPlayground):
                 users=[work_request.created_by],
             )
 
-        assert not (worker and assign_new_worker)
-        if worker or assign_new_worker:
-            self.assign_worker(work_request, worker)
-
         self.advance_work_request(
             work_request,
             mark_pending=mark_pending,
@@ -756,6 +793,9 @@ class Playground(ArtifactPlayground):
             mark_aborted=mark_aborted,
             result=result,
             completed_at=completed_at,
+            worker=worker,
+            assign_new_worker=assign_new_worker,
+            use_data=use_data,
         )
 
         return work_request
@@ -768,6 +808,7 @@ class Playground(ArtifactPlayground):
         mark_pending: bool = False,
         mark_running: bool = False,
         mark_aborted: bool = False,
+        worker: Worker | None = None,
         result: WorkRequest.Results | None = None,
     ) -> WorkRequest:
         """Return a new instance of WorkRequest, for a server task."""
@@ -783,6 +824,7 @@ class Playground(ArtifactPlayground):
             mark_running=mark_running,
             mark_aborted=mark_aborted,
             result=result,
+            worker=worker,
         )
         return work_request
 
@@ -933,8 +975,13 @@ class Playground(ArtifactPlayground):
         extra_dynamic_metadata: dict[str, Any] | None = None,
         worker_pool: WorkerPool | None = None,
         fqdn: str = "computer.lan",
+        token: Token | None = None,
     ) -> Worker:
-        """Return a new Worker."""
+        """
+        Return a new Worker.
+
+        :param concurrency: if set, set the worker concurrency
+        """
         if worker_pool is not None:
             Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
             worker = Worker.objects.filter(
@@ -945,7 +992,7 @@ class Playground(ArtifactPlayground):
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
                 worker_type=worker_type,
-                token=self.create_bare_token(),
+                token=token or self.create_bare_token(),
             )
 
         dynamic_metadata = {
@@ -1762,6 +1809,7 @@ class Playground(ArtifactPlayground):
         category: ArtifactCategory = ArtifactCategory.SYSTEM_TARBALL,
         codename: str = "bookworm",
         architecture: str = "amd64",
+        backend: BackendType = BackendType.UNSHARE,
         variant: str | None = None,
         collection: Collection | None = None,
         user: User | None = None,
@@ -1830,7 +1878,7 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
         if variables is None:
-            variables = {"backend": BackendType.UNSHARE, "variant": variant}
+            variables = {"backend": backend, "variant": variant}
 
         try:
             return collection.child_items.active().get(

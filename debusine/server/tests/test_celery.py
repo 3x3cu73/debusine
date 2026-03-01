@@ -80,9 +80,8 @@ class RunServerTaskTests(TestCase):
     ) -> WorkRequest:
         """Create a work request and assign it to self.worker."""
         work_request = self.playground.create_server_task(
-            task_name=task_name, mark_pending=True, **kwargs
+            task_name=task_name, mark_pending=True, worker=self.worker, **kwargs
         )
-        work_request.assign_worker(self.worker)
         return work_request
 
     def test_no_work_request(self) -> None:
@@ -317,8 +316,8 @@ class RunServerTaskTransactionTests(TransactionTestCase):
             task_name="sampletasknotmanagingtransactions",
             task_data={},
             mark_pending=True,
+            worker=worker,
         )
-        work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
         self.assertEqual(result.get(), WorkRequest.Results.SUCCESS)
 
@@ -329,8 +328,8 @@ class RunServerTaskTransactionTests(TransactionTestCase):
             task_name="sampletaskmanagingtransactions",
             task_data={},
             mark_pending=True,
+            worker=worker,
         )
-        work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
         self.assertEqual(result.get(), WorkRequest.Results.SUCCESS)
 
@@ -341,8 +340,9 @@ class RunServerTaskTransactionTests(TransactionTestCase):
             task_data=ServerNoopData(result=WorkRequest.Results.SUCCESS),
         )
         noop = workflow.create_child_worker(task_name="noop")
-        self.playground.advance_work_request(server_noop, mark_pending=True)
-        self.playground.assign_worker(server_noop)
+        self.playground.advance_work_request(
+            server_noop, mark_pending=True, assign_new_worker=True
+        )
         unrelated = self.playground.create_worker_task()
 
         with mock.patch.object(
@@ -364,8 +364,9 @@ class RunServerTaskTransactionTests(TransactionTestCase):
             task_name="servernoop", task_data=ServerNoopData(exception=True)
         )
         noop = workflow.create_child_worker(task_name="noop")
-        self.playground.advance_work_request(server_noop, mark_pending=True)
-        self.playground.assign_worker(server_noop)
+        self.playground.advance_work_request(
+            server_noop, mark_pending=True, assign_new_worker=True
+        )
         unrelated = self.playground.create_worker_task()
 
         with mock.patch.object(

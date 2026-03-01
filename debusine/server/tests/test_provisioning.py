@@ -740,7 +740,7 @@ class ScopeWorkerAllocatorTests(TestCase):
     def test_pending_task_count(self) -> None:
         other_scope = self.playground.get_or_create_scope(name="other")
         other_workspace = self.playground.create_workspace(
-            name="other", scope=other_scope
+            name="other", scope=other_scope, public=True
         )
         other_workspace_artifact = self.playground.create_source_artifact(
             workspace=other_workspace

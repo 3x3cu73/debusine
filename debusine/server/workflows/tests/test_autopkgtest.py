@@ -161,6 +161,7 @@ class AutopkgtestWorkflowTests(
             task_name="autopkgtest",
             result=WorkRequest.Results.SUCCESS,
             validate=False,
+            use_data=False,
         )
         return qa_results.manager.add_artifact(
             self.playground.create_artifact(
@@ -993,7 +994,7 @@ class AutopkgtestWorkflowTests(
             category=ArtifactCategory.AUTOPKGTEST, work_request=child
         )
         self.playground.advance_work_request(
-            child, result=WorkRequest.Results.SUCCESS
+            child, result=WorkRequest.Results.SUCCESS, use_data=False
         )
         self.assertEqual(
             child.lookup_single(
@@ -1139,13 +1140,13 @@ class AutopkgtestWorkflowTests(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild, result=WorkRequest.Results.SUCCESS, use_data=False
             )
         for sbuild in new.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         ).children.filter(task_type=TaskTypes.WORKER, task_name="sbuild"):
             self.playground.advance_work_request(
-                sbuild, result=WorkRequest.Results.SUCCESS
+                sbuild, result=WorkRequest.Results.SUCCESS, use_data=False
             )
 
         DARS: TypeAlias = DebianAutopkgtestResultStatus
@@ -1231,11 +1232,15 @@ class AutopkgtestWorkflowTests(
         self.assertIsNone(new_autopkgtest_workflow.output_data)
         self.assertEqual(schedule(), [])
         self.playground.advance_work_request(
-            reference_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+            reference_tasks["amd64"],
+            result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         self.assertEqual(schedule(), [])
         self.playground.advance_work_request(
-            new_tasks["amd64"], result=WorkRequest.Results.SUCCESS
+            new_tasks["amd64"],
+            result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
 
         self.schedule_and_run_workflow_callback(new_autopkgtest_workflow)
@@ -1310,10 +1315,12 @@ class AutopkgtestWorkflowTests(
         ):
             if reference_result is not None:
                 self.playground.advance_work_request(
-                    reference_tasks[architecture], result=reference_result
+                    reference_tasks[architecture],
+                    result=reference_result,
+                    use_data=False,
                 )
             self.playground.advance_work_request(
-                new_tasks[architecture], result=new_result
+                new_tasks[architecture], result=new_result, use_data=False
             )
             expected_analysis.append((architecture, status, details))
             expected_callback_statuses[architecture] = (

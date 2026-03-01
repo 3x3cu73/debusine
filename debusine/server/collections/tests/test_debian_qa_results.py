@@ -187,6 +187,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="piuparts",
             task_data=self.piuparts_data,
             result=WorkRequest.Results.FAILURE,
+            use_data=False,
         )
         data = {
             "package": "hello",
@@ -248,6 +249,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="piuparts",
             task_data=self.piuparts_data,
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         data = {
             "package": "hello",
@@ -372,6 +374,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="autopkgtest",
             task_data=self.autopkgtest_data,
             result=WorkRequest.Results.FAILURE,
+            use_data=False,
         )
         artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -410,6 +413,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="autopkgtest",
             task_data=self.autopkgtest_data,
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -418,6 +422,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="autopkgtest",
             task_data=self.autopkgtest_data,
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         artifact_2, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -456,6 +461,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="autopkgtest",
             task_data=self.autopkgtest_data,
             result=WorkRequest.Results.FAILURE,
+            use_data=False,
         )
         data = {
             "package": "hello",
@@ -520,6 +526,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="autopkgtest",
             task_data=self.autopkgtest_data,
             result=WorkRequest.Results.FAILURE,
+            use_data=False,
         )
         artifact_old, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -587,6 +594,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="autopkgtest",
             task_data=self.autopkgtest_data,
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.AUTOPKGTEST
@@ -629,6 +637,7 @@ class DebianQAResultsManagerTests(TestCase):
                 task_name="autopkgtest",
                 task_data=self.autopkgtest_data,
                 result=WorkRequest.Results.SUCCESS,
+                use_data=False,
             )
             for _ in range(6)
         ]
@@ -681,6 +690,7 @@ class DebianQAResultsManagerTests(TestCase):
             task_name="piuparts",
             task_data=self.piuparts_data,
             result=WorkRequest.Results.SUCCESS,
+            use_data=False,
         )
         data = {
             "package": "hello",
@@ -792,6 +802,7 @@ class DebianQAResultsManagerTests(TestCase):
                     task_name=task_name,
                     task_data=task_data,
                     result=WorkRequest.Results.SUCCESS,
+                    use_data=False,
                 )
                 for _ in range(2)
             ]
@@ -821,6 +832,7 @@ class DebianQAResultsManagerTests(TestCase):
                 task_name="piuparts",
                 task_data=self.piuparts_data,
                 result=WorkRequest.Results.SUCCESS,
+                use_data=False,
             )
             for _ in range(2)
         ]

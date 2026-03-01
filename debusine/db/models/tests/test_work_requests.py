@@ -795,20 +795,22 @@ class WorkRequestManagerTests(TestCase):
     def test_reassignable(self) -> None:
         """WorkRequestManager.reassignable()"""
         worker = self.playground.create_worker()
-        work_request_pending = self.playground.create_worker_task(
-            mark_pending=True, worker=worker
+        self.playground.create_worker_task(
+            result=WorkRequest.Results.SUCCESS, worker=worker
         )
         work_request_running = self.playground.create_worker_task(
             mark_running=True, worker=worker
         )
-        self.playground.create_worker_task(
-            result=WorkRequest.Results.SUCCESS, worker=worker
+        work_request_pending = self.playground.create_worker_task(
+            mark_pending=True
         )
+        work_request_pending.worker = worker
+        work_request_pending.save()
 
         with self.subTest(with_output=False):
             self.assertQuerySetEqual(
                 WorkRequest.objects.reassignable(worker=worker),
-                [work_request_pending, work_request_running],
+                [work_request_running, work_request_pending],
             )
 
         with self.subTest(with_output=True):
@@ -3029,7 +3031,7 @@ class WorkRequestTests(TestCase):
             self.captureOnCommitCallbacks(execute=True),
         ):
             wr = self.playground.create_worker_task(
-                assign_new_worker=True, parent=self.workflow, task_name="noop"
+                parent=self.workflow, task_name="noop"
             )
 
             wr.mark_pending()

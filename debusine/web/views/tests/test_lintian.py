@@ -86,6 +86,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
             ),
             task_name="lintian",
             workspace=cls.workspace,
+            use_data=False,
         )
         cls.package_name = "hello"
 

@@ -1438,7 +1438,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             self.assertEqual(playground.scenarios, {"test": scenario})
             self.assertIsNone(context.scope)
 
-    def test_assign_worker_invalid_type(self) -> None:
+    def test_create_worker_for_work_request_invalid_type(self) -> None:
         playground = Playground()
         package = playground.create_upload_artifacts().upload
         for wr in (
@@ -1454,7 +1454,8 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 self.subTest(task_type=str(wr.task_type)),
                 self.assertRaisesRegex(
                     NotImplementedError,
-                    f"Cannot assign a worker to a {wr.task_type} work request",
+                    "Cannot create a worker that can run"
+                    f" a {wr.task_type} work request",
                 ),
             ):
-                playground.assign_worker(wr)
+                playground._create_worker_for_work_request(wr)

@@ -31,7 +31,9 @@ class ManageWorkerCommandTests(TestCase):
         super().setUpTestData()
         cls.token = Token.objects.create()
         cls.worker = Worker.objects.create(
-            name='worker-a', token=cls.token, registered_at=timezone.now()
+            name='worker-a',
+            token=cls.token,
+            registered_at=timezone.now(),
         )
 
     def test_enable_forwards_with_deprecation_warning(self) -> None:
@@ -53,17 +55,19 @@ class ManageWorkerCommandTests(TestCase):
         self.token.enable()
         self.token.refresh_from_db()
 
-        work_request_running = self.playground.create_worker_task(
-            worker=self.worker, mark_running=True, started_at=timezone.now()
-        )
-        work_request_pending = self.playground.create_worker_task(
-            worker=self.worker, mark_pending=True, started_at=timezone.now()
-        )
         work_request_finished = self.playground.create_worker_task(
             worker=self.worker,
             started_at=timezone.now(),
             result=WorkRequest.Results.SUCCESS,
         )
+        work_request_running = self.playground.create_worker_task(
+            worker=self.worker, mark_running=True, started_at=timezone.now()
+        )
+        work_request_pending = self.playground.create_worker_task(
+            mark_pending=True, started_at=timezone.now()
+        )
+        work_request_pending.worker = self.worker
+        work_request_pending.save()
 
         self.assertTrue(self.token.enabled)
 
