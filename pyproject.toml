@@ -67,7 +67,7 @@ server = [
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
   "Django >= 4.2,<5.3",             # deb: python3-django (>= 3:4.2)
   "django-celery-results",          # deb: python3-django-celery-results
-  "django-cte",                     # deb: python3-django-cte
+  "django-cte >= 2.0.0",            # deb: python3-django-cte (>= 2.0.0)
   "django-pglocks",                 # deb: python3-django-pglocks
   "django-pgtransaction",           # deb: python3-django-pgtransaction
   "django-pgtrigger",               # deb: python3-django-pgtrigger
@@ -160,6 +160,7 @@ addopts = "-n auto --dist=loadgroup"
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
+    "always::ResourceWarning",
     # Ignore warnings in our dependencies that we can't do anything about.
     "ignore:The asyncore module is deprecated and will be removed:DeprecationWarning:asynchat",
     "ignore:datetime.datetime.utcnow\\(\\) is deprecated and scheduled for removal:DeprecationWarning:botocore.auth",
@@ -174,6 +175,9 @@ filterwarnings = [
     "ignore:asynchat was removed:DeprecationWarning:pyftpdlib.handlers",
     "ignore:'cgi' is deprecated and slated for removal:DeprecationWarning:twisted.web.http",
     "ignore:The --rsyncdir command line argument and rsyncdirs config variable are deprecated:DeprecationWarning:xdist.plugin",
+    "ignore:builtin type SwigPyObject has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type SwigPyPacked has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type swigvarlink has no __module__ attribute:DeprecationWarning",
 ]
 python_files = ["test_*.py"]
 

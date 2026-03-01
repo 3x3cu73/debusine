@@ -20,7 +20,7 @@ from django.db import models, transaction
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
 from django.urls import reverse
-from django_cte import CTEQuerySet, With
+from django_cte import CTE, with_cte
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory, ArtifactData
@@ -109,21 +109,18 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
         """Filter to artifacts that the current workspace inherits from."""
         from debusine.db.context import context
 
-        visible = With(
+        visible = CTE(
             Workspace.objects.can_display(context.user), name="visible"
         )
-        chain = With.recursive(
+        chain = CTE.recursive(
             context.require_workspace().make_inheritance_chain_cte(visible),
             name="chain",
         )
         return self.filter(
-            workspace__in=(
-                chain.join(
-                    CTEQuerySet(Workspace, using=Workspace.objects._db),
-                    pk=chain.col.chain_parent,
-                )
-                .with_cte(visible)
-                .with_cte(chain)
+            workspace__in=with_cte(
+                visible,
+                chain,
+                select=chain.join(Workspace, pk=chain.col.chain_parent),
             )
         )
 

@@ -1,7 +1,7 @@
 # PYTHONDEVMODE to enable PYTHONASYNCIODEBUG=1 and other flags.
 # PYTHONTRACEMALLOC=1 is helpful when debugging ResourceWarnings, but is too
 # slow to leave enabled all the time.
-PYTHON_ENVIRONMENT := PYTHONASYNCIODEBUG=1 PYTHONDEBUG=1 PYTHONWARNINGS=always::ResourceWarning
+PYTHON_ENVIRONMENT := PYTHONASYNCIODEBUG=1 PYTHONDEBUG=1
 
 ifeq ($(VERBOSE),1)
     VERBOSE_OPTION_TESTS := -v

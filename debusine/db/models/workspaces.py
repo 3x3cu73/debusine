@@ -39,7 +39,7 @@ from django.db.models import (
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Greatest
 from django.urls import reverse
-from django_cte import CTEQuerySet, With
+from django_cte import CTE, with_cte
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import permissions
@@ -803,8 +803,8 @@ class Workspace(models.Model):
             )
 
     def make_inheritance_chain_cte(
-        self, visible: With
-    ) -> Callable[[With], "WorkspaceQuerySet[Workspace]"]:
+        self, visible: CTE
+    ) -> Callable[[CTE], "WorkspaceQuerySet[Workspace]"]:
         """
         Make a recursive CTE factory to follow a workspace's inheritance chain.
 
@@ -812,12 +812,12 @@ class Workspace(models.Model):
           ``Workspace.objects.can_display(user)``, which will be used by
           this CTE.
         :return: a function that can be passed as the first argument to
-          ``With.recursive``.  The ``path_order`` field in the ``QuerySet``
+          ``CTE.recursive``.  The ``path_order`` field in the ``QuerySet``
           it returns allows ordering the results as for a depth-first
           search.
         """
 
-        def chain_cte(cte: With) -> WorkspaceQuerySet[Workspace]:
+        def chain_cte(cte: CTE) -> WorkspaceQuerySet[Workspace]:
             path_order_field: ArrayField[int, int] = ArrayField(
                 IntegerField(), name="path_order"
             )
@@ -900,18 +900,18 @@ class Workspace(models.Model):
         """
         from debusine.db.models import Collection
 
-        visible = With(Workspace.objects.can_display(user), name="visible")
-        chain = With.recursive(
+        visible = CTE(Workspace.objects.can_display(user), name="visible")
+        chain = CTE.recursive(
             self.make_inheritance_chain_cte(visible), name="chain"
         )
         collection = (
-            chain.join(
-                CTEQuerySet(Collection, using=Collection.objects._db),
-                workspace=chain.col.chain_parent,
+            with_cte(
+                visible,
+                chain,
+                select=chain.join(
+                    Collection, workspace=chain.col.chain_parent
+                ).filter(category=category, name=name),
             )
-            .with_cte(visible)
-            .with_cte(chain)
-            .filter(category=category, name=name)
             # Select the first matching collection in depth-first search
             # order.  This raises Collection.DoesNotExist if there is none.
             .earliest(chain.col.path_order)

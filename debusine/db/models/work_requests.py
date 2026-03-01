@@ -26,6 +26,7 @@ from typing import (
     Self,
     TYPE_CHECKING,
     TypeAlias,
+    TypedDict,
     assert_never,
     cast,
     overload,
@@ -59,7 +60,7 @@ from django.db.models.fields.json import KT
 from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone
-from django_cte import CTEQuerySet, With
+from django_cte import CTE, with_cte
 from prometheus_client import Histogram
 
 from debusine.artifacts.models import (
@@ -115,6 +116,7 @@ from debusine.tasks.models import (
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
+    from django_stubs_ext import WithAnnotations
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
@@ -539,10 +541,13 @@ class WorkflowTemplate(models.Model):
         return WorkflowTemplateUI.get(request, self)
 
 
-class WorkRequestQuerySet[A](
-    CTEQuerySet,  # type: ignore[misc]
-    QuerySet["WorkRequest", A],
-):
+class VisibleDict(TypedDict):
+    """Additional fields returned by WorkRequestQuerySet.visible_in_workflow."""
+
+    visible: bool
+
+
+class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
     """Custom QuerySet for WorkRequest."""
 
     def in_current_scope(self) -> Self:
@@ -694,24 +699,33 @@ class WorkRequestQuerySet[A](
         if worker is not None:
             qs = qs.filter(worker=worker)
 
-        return qs
+        return cast(WorkRequestQuerySet[WorkRequest], qs)
 
     def completed(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks in completed status."""
-        return self.filter(status=WorkRequest.Statuses.COMPLETED)
+        return cast(
+            WorkRequestQuerySet[WorkRequest],
+            self.filter(status=WorkRequest.Statuses.COMPLETED),
+        )
 
     def aborted(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks in aborted status."""
-        return self.filter(status=WorkRequest.Statuses.ABORTED)
+        return cast(
+            WorkRequestQuerySet[WorkRequest],
+            self.filter(status=WorkRequest.Statuses.ABORTED),
+        )
 
     def aborted_or_failed(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Return a QuerySet of tasks that aborted or failed."""
-        return self.filter(
-            Q(status=WorkRequest.Statuses.ABORTED)
-            | Q(
-                status=WorkRequest.Statuses.COMPLETED,
-                result=WorkRequest.Results.FAILURE,
-            )
+        return cast(
+            WorkRequestQuerySet[WorkRequest],
+            self.filter(
+                Q(status=WorkRequest.Statuses.ABORTED)
+                | Q(
+                    status=WorkRequest.Statuses.COMPLETED,
+                    result=WorkRequest.Results.FAILURE,
+                )
+            ),
         )
 
     def expired(self, at: dt.datetime) -> "WorkRequestQuerySet[Any]":
@@ -746,13 +760,16 @@ class WorkRequestQuerySet[A](
         Assuming the worker is dead, if the task hasn't produced any output
         yet, it can safely be reassigned to a different worker.
         """
-        return self.filter(
-            status__in=(
-                WorkRequest.Statuses.RUNNING,
-                WorkRequest.Statuses.PENDING,
+        return cast(
+            WorkRequestQuerySet[WorkRequest],
+            self.filter(
+                status__in=(
+                    WorkRequest.Statuses.RUNNING,
+                    WorkRequest.Statuses.PENDING,
+                ),
+                worker=worker,
+                artifact__id__isnull=True,
             ),
-            worker=worker,
-            artifact__id__isnull=True,
         )
 
     def workflows(self) -> "WorkRequestQuerySet[A]":
@@ -765,7 +782,9 @@ class WorkRequestQuerySet[A](
             workflow_runtime_status=WorkRequest.RuntimeStatuses.NEEDS_INPUT
         )
 
-    def visible_in_workflow(self) -> "WorkRequestQuerySet[A]":
+    def visible_in_workflow(
+        self,
+    ) -> "WorkRequestQuerySet[WithAnnotations[WorkRequest, VisibleDict]]":
         """Keep only work requests that should be shown in workflow views."""
         return self.annotate(
             visible=Coalesce(
@@ -872,7 +891,7 @@ class WorkRequestQuerySet[A](
         )
 
         def workflow_flattened_cte(
-            cte: With,
+            cte: CTE,
         ) -> WorkRequestQuerySet[WorkRequest]:
             recursive = self.values(
                 rec_ancestor=F("id"),
@@ -888,11 +907,12 @@ class WorkRequestQuerySet[A](
             assert isinstance(recursive, WorkRequestQuerySet)
             return recursive
 
-        cte = With.recursive(workflow_flattened_cte)
-        flattened = (
-            cte.join(work_request_queryset, id=cte.col.rec_child)
-            .with_cte(cte)
-            .annotate(ancestor_id=cte.col.rec_ancestor)
+        cte = CTE.recursive(workflow_flattened_cte)
+        flattened = with_cte(
+            cte,
+            select=cte.join(
+                work_request_queryset, id=cte.col.rec_child
+            ).annotate(ancestor_id=cte.col.rec_ancestor),
         )
         if not include_workflows:
             flattened = flattened.exclude(task_type=TaskTypes.WORKFLOW)
@@ -3788,13 +3808,10 @@ def workflow_ancestors(
     This returns any workflows that are one of the given work requests, or
     direct or indirect ancestors.
     """
-    work_request_queryset = CTEQuerySet(
-        WorkRequest, using=WorkRequest.objects._db
-    )
 
-    def workflow_ancestors_cte(cte: With) -> QuerySet[WorkRequest]:
+    def workflow_ancestors_cte(cte: CTE) -> WorkRequestQuerySet[WorkRequest]:
         recursive = (
-            work_request_queryset.filter(id__in=work_requests)
+            WorkRequest.objects.filter(id__in=work_requests)
             .values(rec_parent=F("parent"), rec_child=F("id"))
             .union(
                 cte.join(WorkRequest, id=cte.col.rec_parent).values(
@@ -3802,15 +3819,17 @@ def workflow_ancestors(
                 )
             )
         )
-        assert isinstance(recursive, QuerySet)
+        assert isinstance(recursive, WorkRequestQuerySet)
         return recursive
 
-    cte = With.recursive(workflow_ancestors_cte)
-    ancestors = (
-        cte.join(work_request_queryset, id=cte.col.rec_child)
-        .with_cte(cte)
-        .distinct("id")
-        .filter(task_type=TaskTypes.WORKFLOW)
+    cte = CTE.recursive(workflow_ancestors_cte)
+    ancestors = with_cte(
+        cte,
+        select=(
+            cte.join(WorkRequest, id=cte.col.rec_child)
+            .distinct("id")
+            .filter(task_type=TaskTypes.WORKFLOW)
+        ),
     )
     assert isinstance(ancestors, QuerySet)
     return ancestors
