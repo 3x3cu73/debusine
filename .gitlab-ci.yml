@@ -250,6 +250,66 @@ aptly:
   variables:
     RELEASE: 'trixie'
 
+build source:
+  extends: .build-source-only
+  variables:
+    DB_BUILD_TYPE: source
+    SALSA_CI_DISABLE_VERSION_BUMP: 0
+
+upload-to-debusine:
+  stage: publish
+  needs:
+    - job: build source
+      artifacts: true
+  variables:
+    GIT_STRATEGY: none
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $DEBUSINE_UPLOAD_TOKEN == ""
+      when: never
+    - if: $CI_COMMIT_BRANCH == "devel"
+      when: always
+  script:
+    - apt-get update
+    - apt-get -y install debusine-client/trixie-backports dput-ng
+    - mkdir -p ~/.config/debusine/client
+    - |
+      cat > /etc/dput.d/profiles/debusine.freexian.com.json <<EOF
+      {
+          "allow_unsigned_uploads": true,
+          "debusine_scope": "freexian",
+          "debusine_workflows_by_distribution": {
+              "*": "publish-to-trixie-devel"
+          },
+          "debusine_workflow_data": {
+              "source_artifact": "@UPLOAD@"
+          },
+          "debusine_workspace": "debusine",
+          "fqdn": "debusine.freexian.com",
+          "incoming": "/",
+          "meta": "debusine",
+          "method": "debusine"
+      }
+      EOF
+    - |
+      cat > ~/.config/debusine/client/config.ini <<EOF
+      [General]
+      default-server = freexian
+      [server:freexian]
+      api-url = https://debusine.freexian.com/api/
+      scope = freexian
+      token = $DEBUSINE_UPLOAD_TOKEN
+      default-workspace = debusine
+      EOF
+    # We don't have a usable .changes file, so generate one:
+    - cd debian/output
+    - dpkg-source -x debusine_*.dsc
+    - cd debusine-*
+    - changes=../debusine_$(dpkg-parsechangelog -Sversion)_source.changes
+    - dpkg-genchanges --build=source -O$changes
+    - dput debusine.freexian.com $changes
+
 pages:
   stage: deploy
   dependencies:
