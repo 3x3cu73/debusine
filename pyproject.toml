@@ -175,6 +175,9 @@ filterwarnings = [
     "ignore:asynchat was removed:DeprecationWarning:pyftpdlib.handlers",
     "ignore:'cgi' is deprecated and slated for removal:DeprecationWarning:twisted.web.http",
     "ignore:The --rsyncdir command line argument and rsyncdirs config variable are deprecated:DeprecationWarning:xdist.plugin",
+    "ignore:builtin type SwigPyObject has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type SwigPyPacked has no __module__ attribute:DeprecationWarning",
+    "ignore:builtin type swigvarlink has no __module__ attribute:DeprecationWarning",
 ]
 python_files = ["test_*.py"]
 
