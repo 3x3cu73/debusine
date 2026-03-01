@@ -74,7 +74,7 @@ class WorkflowTemplateCommand(
         rich.print(table)
 
     def _show_rich(self, instance: WorkflowTemplateData) -> None:
-        """Show a collection for humans."""
+        """Show a workflow template for humans."""
         url = self._url(instance)
         table = Table(box=rich.box.SIMPLE, show_header=False)
         table.add_column("Name", justify="right")
@@ -227,7 +227,7 @@ class Show(WorkflowTemplateCommand, group="workflow-template"):
 
 
 class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
-    """Configure an existing collection."""
+    """Configure an existing workflow template."""
 
     @classmethod
     def configure(cls, parser: argparse.ArgumentParser) -> None:
@@ -236,7 +236,9 @@ class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
         parser.add_argument(
             "name", type=str, default="_", help="workflow template name or id"
         )
-        parser.add_argument("--rename", type=str, help="rename collection")
+        parser.add_argument(
+            "--rename", type=str, help="rename workflow template"
+        )
 
     def run(self) -> None:
         """Run the command."""
@@ -260,6 +262,26 @@ class Manage(OptionalInputDataCommand, InputBase, group="workflow-template"):
             )
 
         self.show(instance)
+
+
+class Delete(WorkflowTemplateCommand, group="workflow-template"):
+    """Delete an existing workflow template."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        super().configure(parser)
+        parser.add_argument(
+            "name", type=str, default="_", help="workflow template name or id"
+        )
+
+    def run(self) -> None:
+        """Run the command."""
+        with self._api_call_or_fail():
+            self.debusine.workflow_template_delete(
+                self.workspace, self.args.name
+            )
+        self.feedback("Workflow template deleted.")
 
 
 class Edit(WorkflowTemplateCommand, group="workflow-template"):

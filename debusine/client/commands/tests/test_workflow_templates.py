@@ -520,6 +520,36 @@ class ManageTests(BaseCliTests):
         )
 
 
+class DeleteTests(BaseCliTests):
+    """Tests for the :py:class:`workflow_templates.Delete` class."""
+
+    def test_delete(self) -> None:
+        """Call workflow_template_delete"""
+        command = self.create_command(
+            [
+                "workflow-template",
+                "delete",
+                "--workspace=workspace",
+                "sample",
+            ]
+        )
+        assert isinstance(command, DebusineCommand)
+
+        with (
+            mock.patch.object(
+                command.debusine,
+                "workflow_template_delete",
+            ) as workflow_template_delete,
+            mock.patch.object(command, "feedback") as feedback,
+        ):
+            stderr, stdout = self.capture_output(command.run)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        workflow_template_delete.assert_called_once_with("workspace", "sample")
+        feedback.assert_called_once_with("Workflow template deleted.")
+
+
 class EditTests(BaseCliTests):
     """Tests for the :py:class:`workflow_templates.Edit` class."""
 

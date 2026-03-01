@@ -377,6 +377,16 @@ class Debusine:
             expected_class=WorkflowTemplateData,
         )
 
+    def workflow_template_delete(
+        self, workspace: str, workflow_template: int | str
+    ) -> None:
+        """Set information for a workflow template."""
+        name = str(workflow_template)
+        return self._debusine_http_client.delete(
+            f"/workflow-template/{quote(workspace)}/{quote(name)}/",
+            expected_statuses=[requests.codes.no_content],
+        )
+
     def workflow_create(
         self, create_workflow: CreateWorkflowRequest
     ) -> WorkRequestResponse:

@@ -67,10 +67,13 @@ from debusine.client.models import (
     RelationResponse,
     RelationType,
     RelationsResponse,
+    RuntimeParameter,
     TaskConfigurationCollection,
     TaskConfigurationCollectionUpdateResults,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
+    WorkflowTemplateData,
+    WorkflowTemplateDataNew,
     WorkspaceInheritanceChain,
     WorkspaceInheritanceChainElement,
 )
@@ -583,6 +586,123 @@ class DebusineTests(TestCase):
             work_request_response,
         )
         self.assert_token_key_included_in_all_requests('token')
+
+    def create_workflow_template_data(
+        self,
+        id: int = 42,  # noqa: A002
+    ) -> WorkflowTemplateData:
+        return WorkflowTemplateData(
+            id=id,
+            name=f"pipeline{id}",
+            task_name="debian_pipeline",
+            static_parameters={
+                "qa_suite": "sid@debian:suite",
+            },
+            runtime_parameters={
+                "qa_suite": RuntimeParameter.ANY,
+            },
+        )
+
+    @responses.activate
+    def test_workflow_template_create(self) -> None:
+        workspace = "workspace"
+        workflow_template_response = self.create_workflow_template_data()
+        workflow_template_body = dict(workflow_template_response)
+        workflow_template_body.pop("id")
+        workflow_template = WorkflowTemplateDataNew(**workflow_template_body)
+
+        responses.add(
+            responses.POST,
+            f'{self.debusine.api_url}/workflow-template/{workspace}/',
+            status=requests.codes.created,
+            json=workflow_template_response.model_dump(mode="json"),
+        )
+
+        self.assertEqual(
+            self.debusine.workflow_template_create(
+                workspace, workflow_template
+            ),
+            workflow_template_response,
+        )
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
+    def test_workflow_template_iter(self) -> None:
+        workspace = "workspace"
+        workflow_templates = [
+            self.create_workflow_template_data(id=1),
+            self.create_workflow_template_data(id=2),
+        ]
+        listing_response = create_listing_response(*workflow_templates)
+
+        responses.add(
+            responses.GET,
+            f'{self.debusine.api_url}/workflow-template/{workspace}/',
+            json=listing_response.model_dump(mode="json"),
+        )
+
+        self.assertEqual(
+            list(self.debusine.workflow_template_iter(workspace)),
+            workflow_templates,
+        )
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
+    def test_workflow_template_get(self) -> None:
+        workspace = "workspace"
+        workflow_template_response = self.create_workflow_template_data()
+
+        responses.add(
+            responses.GET,
+            (
+                f'{self.debusine.api_url}/workflow-template/{workspace}/'
+                f'{workflow_template_response.id}/'
+            ),
+            json=workflow_template_response.model_dump(mode="json"),
+        )
+
+        self.assertEqual(
+            self.debusine.workflow_template_get(
+                workspace, workflow_template_response.id
+            ),
+            workflow_template_response,
+        )
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
+    def test_workflow_template_update(self) -> None:
+        workspace = "workspace"
+        workflow_template_response = self.create_workflow_template_data()
+
+        responses.add(
+            responses.PATCH,
+            (
+                f"{self.debusine.api_url}/workflow-template/{workspace}/"
+                f"{workflow_template_response.id}/"
+            ),
+            json=workflow_template_response.model_dump(mode="json"),
+        )
+
+        self.assertEqual(
+            self.debusine.workflow_template_update(
+                workspace,
+                workflow_template_response,
+            ),
+            workflow_template_response,
+        )
+        self.assert_token_key_included_in_all_requests("token")
+
+    @responses.activate
+    def test_workflow_template_delete(self) -> None:
+        workspace = "workspace"
+        responses.add(
+            responses.DELETE,
+            f"{self.debusine.api_url}/workflow-template/{workspace}/test/",
+            status=requests.codes.no_content,
+        )
+
+        self.debusine.workflow_template_delete(workspace, "test")
+        self.assert_token_key_included_in_all_requests("token")
 
     def verify_workflow_create_success(
         self, workspace: str | None = None

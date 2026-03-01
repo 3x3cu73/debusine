@@ -1,0 +1,1 @@
+Add workflow template deletion to the client with ``debusine workflow-template delete``.
