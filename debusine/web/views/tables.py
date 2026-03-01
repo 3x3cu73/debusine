@@ -13,7 +13,7 @@ from collections import defaultdict
 from typing import Any
 
 from django.db.models import Model, Q, QuerySet
-from django_cte import With
+from django_cte import CTE, with_cte
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import (
@@ -225,11 +225,10 @@ class FilterFailedWorkRequests(FilterToggle):
         # this can only be used to filter top-level workflows.
         assert not queryset.filter(parent__isnull=False).exists()
 
-        workflows = With(queryset, name="workflows")
-        filtered = (
-            workflows.join(WorkRequest, id=workflows.col.id)
-            .with_cte(workflows)
-            .filter(
+        workflows = CTE(queryset, name="workflows")
+        filtered = with_cte(
+            workflows,
+            select=workflows.join(WorkRequest, id=workflows.col.id).filter(
                 id__in=(
                     workflows.join(
                         WorkRequest, workflow_root_id=workflows.col.id
@@ -239,7 +238,7 @@ class FilterFailedWorkRequests(FilterToggle):
                     .filter(result=WorkRequest.Results.FAILURE)
                     .values("workflow_root_id")
                 )
-            )
+            ),
         )
         assert isinstance(filtered, QuerySet)
         return filtered

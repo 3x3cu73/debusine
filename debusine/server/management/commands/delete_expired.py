@@ -22,7 +22,7 @@ from django.db.backends.utils import CursorWrapper
 from django.db.models import F, ProtectedError, Q, QuerySet
 from django.template.defaultfilters import pluralize
 from django.utils import timezone
-from django_cte import CTEQuerySet, With
+from django_cte import CTE, with_cte
 
 from debusine.db.models import (
     Artifact,
@@ -224,7 +224,7 @@ class DeleteExpiredArtifacts:
         target=non_expired_artifact, artifact=expired_artifact.
         """
 
-        def keep_cte(cte: With) -> QuerySet[Artifact, Any]:
+        def keep_cte(cte: CTE) -> QuerySet[Artifact, Any]:
             not_expired = Artifact.objects.not_expired(
                 self.operation.initial_time
             )
@@ -243,11 +243,8 @@ class DeleteExpiredArtifacts:
             assert isinstance(recursive, QuerySet)
             return recursive
 
-        cte = With.recursive(keep_cte)
-        keep = cte.join(
-            CTEQuerySet(Artifact, using=Artifact.objects._db),
-            id=cte.col.keep_id,
-        ).with_cte(cte)
+        cte = CTE.recursive(keep_cte)
+        keep = with_cte(cte, select=cte.join(Artifact, id=cte.col.keep_id))
         assert isinstance(keep, QuerySet)
         return keep
 

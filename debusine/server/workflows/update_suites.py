@@ -14,7 +14,7 @@ from typing import override
 
 from django.db.models import Exists, F, Max, Q, QuerySet
 from django.db.models.sql.constants import LOUTER
-from django_cte import CTEQuerySet, With
+from django_cte import CTE, with_cte
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -84,11 +84,9 @@ class UpdateSuitesWorkflow(Workflow[UpdateSuitesData]):
             # reasonable index to find index:Release items, and that it only
             # does the work of figuring out the latest Release creation time
             # once.
-            collection_queryset = CTEQuerySet(
-                Collection, using=Collection.objects._db
-            )
+
             # Build a virtual table of previously-generated Release indexes.
-            release_item = With(
+            release_item = CTE(
                 CollectionItem.objects.filter(
                     parent_category=CollectionCategory.SUITE,
                     child_type=CollectionItem.Types.ARTIFACT,
@@ -99,9 +97,9 @@ class UpdateSuitesWorkflow(Workflow[UpdateSuitesData]):
             )
             # Annotate collections with the most recent Release index
             # creation time in each one.
-            collection_generated = With(
+            collection_generated = CTE(
                 release_item.join(
-                    collection_queryset,
+                    Collection,
                     id=release_item.col.parent_collection_id,
                     _join_type=LOUTER,
                 )
@@ -111,30 +109,32 @@ class UpdateSuitesWorkflow(Workflow[UpdateSuitesData]):
             )
             # Find suite names where collection items have been created or
             # removed more recently than their most recent Release index.
-            suites = (
-                collection_generated.join(
-                    collection_queryset, id=collection_generated.col.id
-                )
-                .with_cte(release_item)
-                .with_cte(collection_generated)
-                .annotate(
-                    changed=Exists(
-                        CollectionItem.objects.filter(
-                            parent_collection=collection_generated.col.id
-                        )
-                        .annotate(
-                            latest_created=(
-                                collection_generated.col.latest_created
+            suites = with_cte(
+                release_item,
+                collection_generated,
+                select=(
+                    collection_generated.join(
+                        Collection, id=collection_generated.col.id
+                    )
+                    .annotate(
+                        changed=Exists(
+                            CollectionItem.objects.filter(
+                                parent_collection=collection_generated.col.id
                             )
-                        )
-                        .filter(
-                            Q(latest_created__isnull=True)
-                            | Q(created_at__gt=F("latest_created"))
-                            | Q(removed_at__gt=F("latest_created"))
-                        )
-                    ),
-                )
-                .filter(changed=True)
+                            .annotate(
+                                latest_created=(
+                                    collection_generated.col.latest_created
+                                )
+                            )
+                            .filter(
+                                Q(latest_created__isnull=True)
+                                | Q(created_at__gt=F("latest_created"))
+                                | Q(removed_at__gt=F("latest_created"))
+                            )
+                        ),
+                    )
+                    .filter(changed=True)
+                ),
             )
 
         if self.data.only_suites is not None:

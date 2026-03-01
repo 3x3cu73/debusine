@@ -1013,7 +1013,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
         self.assertQuerySetEqual(
             reference_grandchild.dependencies.all(),
-            reference.parent.children.get(
+            # https://github.com/typeddjango/django-stubs/pull/3087
+            reference.parent.children.get(  # type: ignore[arg-type]
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.filter(
                 task_data__build_architecture__in={"all", "amd64"}
@@ -1109,7 +1110,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
         self.assertQuerySetEqual(
             new_grandchild.dependencies.all(),
-            reference.parent.children.get(
+            # https://github.com/typeddjango/django-stubs/pull/3087
+            reference.parent.children.get(  # type: ignore[arg-type]
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.filter(
                 task_data__build_architecture__in={"all", "amd64"}

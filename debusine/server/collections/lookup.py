@@ -16,7 +16,7 @@ from typing import Any, Literal, assert_never, overload
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.db.models.fields.json import KT
-from django_cte import CTEQuerySet, With
+from django_cte import CTE, with_cte
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
@@ -178,21 +178,18 @@ def _process_lookup_options(
             case "workspace":
                 scope_name = options.get("scope", workspace.scope.name)
                 try:
-                    visible = With(Workspace.objects.can_display(user=user))
-                    chain = With.recursive(
+                    visible = CTE(Workspace.objects.can_display(user=user))
+                    chain = CTE.recursive(
                         workspace.make_inheritance_chain_cte(visible),
                         name="chain",
                     )
                     requested_workspace = Workspace.objects.filter(
-                        id__in=(
-                            chain.join(
-                                CTEQuerySet(
-                                    Workspace, using=Workspace.objects._db
-                                ),
-                                pk=chain.col.chain_parent,
-                            )
-                            .with_cte(visible)
-                            .with_cte(chain)
+                        id__in=with_cte(
+                            visible,
+                            chain,
+                            select=chain.join(
+                                Workspace, pk=chain.col.chain_parent
+                            ),
                         )
                     ).get(name=value, scope__name=scope_name)
                     options["workspace"] = requested_workspace

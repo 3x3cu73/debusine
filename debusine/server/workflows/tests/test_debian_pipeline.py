@@ -2082,7 +2082,9 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         # been built.
         self.assertEqual(package_publish.status, WorkRequest.Statuses.BLOCKED)
         self.assertQuerySetEqual(
-            package_publish.dependencies.all(), sbuild_workflow.children.all()
+            package_publish.dependencies.all(),
+            # https://github.com/typeddjango/django-stubs/pull/3087
+            sbuild_workflow.children.all(),  # type: ignore[arg-type]
         )
         self.assertQuerySetEqual(package_publish.children.all(), [])
 
@@ -2221,7 +2223,8 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
         )
         self.assertQuerySetEqual(
             package_publish_source.dependencies.all(),
-            initial_sbuild_workflow.children.all(),
+            # https://github.com/typeddjango/django-stubs/pull/3087
+            initial_sbuild_workflow.children.all(),  # type: ignore[arg-type]
         )
         self.assertQuerySetEqual(package_publish_source.children.all(), [])
 
