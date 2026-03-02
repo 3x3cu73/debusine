@@ -415,7 +415,7 @@ class AutopkgtestWorkflow(
                     else None
                 ),
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 lookup=self.data.binary_artifacts,
                 label="binary_artifacts",
                 artifact_ids=(
@@ -424,7 +424,7 @@ class AutopkgtestWorkflow(
                     else None
                 ),
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 lookup=self.data.context_artifacts,
                 label="context_artifacts",
                 artifact_ids=(

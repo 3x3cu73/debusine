@@ -91,7 +91,7 @@ class MakeSignedSourceWorkflow(
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return input artifacts."""
         return [
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 lookup=self.data.binary_artifacts,
                 label="binary_artifacts",
                 artifact_ids=(
@@ -100,7 +100,7 @@ class MakeSignedSourceWorkflow(
                     else None
                 ),
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 lookup=self.data.signing_template_artifacts,
                 label="signing_template_artifacts",
                 artifact_ids=(

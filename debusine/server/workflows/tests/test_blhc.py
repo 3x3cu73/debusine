@@ -1073,7 +1073,7 @@ class BlhcWorkflowTests(
                     label="source_artifact",
                     artifact_id=self.source_artifact.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[
@@ -1111,7 +1111,7 @@ class BlhcWorkflowTests(
                     label="source_artifact",
                     artifact_id=self.source_artifact.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.package_build_logs,
                     label="package_build_logs",
                     artifact_ids=[
@@ -1145,7 +1145,7 @@ class BlhcWorkflowTests(
         self.assertEqual(
             workflow.get_input_artifacts(),
             [
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.package_build_logs,
                     label="package_build_logs",
                     artifact_ids=[

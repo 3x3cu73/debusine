@@ -256,12 +256,12 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
         self.assertEqual(
             workflow.get_input_artifacts(),
             [
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[binary_artifact.id],
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.signing_template_artifacts,
                     label="signing_template_artifacts",
                     artifact_ids=[signing_artifact.id],

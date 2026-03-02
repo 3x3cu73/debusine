@@ -368,7 +368,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     label="source_artifact",
                     artifact_id=None,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=None,
@@ -387,7 +387,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     label="source_artifact",
                     artifact_id=upload_artifacts.source.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[self.binary_artifact.id],
@@ -435,7 +435,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                     label="source_artifact",
                     artifact_id=upload_artifacts.source.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=workflow.dynamic_data.binary_artifacts_ids,

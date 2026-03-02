@@ -1449,12 +1449,12 @@ class AutopkgtestWorkflowTests(
                     label="source_artifact",
                     artifact_id=source_artifact.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[binary_artifact.id],
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.context_artifacts,
                     label="context_artifacts",
                     artifact_ids=[context_artifact.id],
