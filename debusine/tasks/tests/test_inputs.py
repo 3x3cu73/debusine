@@ -775,7 +775,9 @@ class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
         self.assertEqual(self.resolve(), (self.suite, self.archive))
 
     def test_wrong_suite_category(self) -> None:
-        self.suite.category = CollectionCategory.TEST
+        self.lookup_single_collection.return_value = self.suite.model_copy(
+            update={"category": CollectionCategory.TEST}
+        )
         with self.assertRaisesRegex(
             TaskConfigError,
             rf"^test: unexpected collection category: "
@@ -866,8 +868,9 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
         )
 
     def test_missing_components(self) -> None:
-        self.suite_trixie_local.data = {}
-        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.lookup_single_collection.return_value = (
+            self.suite_trixie_local.model_copy(update={"data": {}})
+        )
         self.export_suite_signing_keys.return_value = self.signing_key
         self.set_task_data_field_value(
             [
@@ -891,10 +894,11 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
         self.export_suite_signing_keys.assert_not_called()
 
     def test_default_components(self) -> None:
-        self.suite_trixie_local.data = {
-            "components": ["main", "contrib", "non-free"]
-        }
-        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.lookup_single_collection.return_value = (
+            self.suite_trixie_local.model_copy(
+                update={"data": {"components": ["main", "contrib", "non-free"]}}
+            )
+        )
         self.export_suite_signing_keys.return_value = self.signing_key
         self.set_task_data_field_value(
             [
@@ -927,10 +931,11 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
         )
 
     def test_explicit_components(self) -> None:
-        self.suite_trixie_local.data = {
-            "components": ["main", "contrib", "non-free"]
-        }
-        self.lookup_single_collection.return_value = self.suite_trixie_local
+        self.lookup_single_collection.return_value = (
+            self.suite_trixie_local.model_copy(
+                update={"data": {"components": ["main", "contrib", "non-free"]}}
+            )
+        )
         self.export_suite_signing_keys.return_value = self.signing_key
         self.set_task_data_field_value(
             [

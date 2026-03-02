@@ -18,7 +18,12 @@ from unittest import TestCase
 from pydantic import ValidationError
 
 import debusine.tasks.models as task_models
-from debusine.artifacts.models import ArtifactCategory, RuntimeStatistics
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianBinaryPackage,
+    RuntimeStatistics,
+)
 from debusine.tasks.models import build_lookup_string, parse_lookup_string
 
 
@@ -1157,3 +1162,122 @@ class DebDiffDynamicDataTests(TestCase):
                     subject=subject,
                 )
                 self.assertEqual(d.get_source_package_name(), expected)
+
+
+class ArtifactInfoTests(TestCase):
+    """Tests for :py:class:`ArtifactInfo`."""
+
+    value = task_models.ArtifactInfo(
+        lookup="test",
+        label="field",
+        artifact_id=1,
+        category=ArtifactCategory.BINARY_PACKAGE,
+        data=DebianBinaryPackage(
+            srcpkg_name="unsigned",
+            srcpkg_version="1.0",
+            deb_fields={
+                "Package": "hello",
+                "Version": "1.0-1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        ),
+    )
+
+    def test_serialize(self) -> None:
+        self.assertEqual(
+            self.value.model_dump(),
+            {
+                "lookup": "test",
+                "label": "field",
+                "artifact_id": 1,
+                "category": "debian:binary-package",
+                "data": self.value.data.model_dump(),
+            },
+        )
+
+    def test_deserialize(self) -> None:
+        serialized = self.value.model_dump()
+        deserialized = task_models.ArtifactInfo.model_validate(serialized)
+        self.assertEqual(deserialized, self.value)
+
+
+class InputArtifactMultiple(TestCase):
+    """Tests for :py:class:`InputArtifactMultiple`."""
+
+    value = task_models.InputArtifactMultiple(
+        lookup=["test"],
+        label="field",
+        artifacts=[
+            task_models.BaseTaskInputArtifact(
+                artifact_id=1,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="unsigned",
+                    srcpkg_version="1.0",
+                    deb_fields={
+                        "Package": "hello",
+                        "Version": "1.0-1",
+                        "Architecture": "amd64",
+                    },
+                    deb_control_files=[],
+                ),
+            )
+        ],
+    )
+
+    def test_serialize(self) -> None:
+        self.assertEqual(
+            self.value.model_dump(mode="json"),
+            {
+                "lookup": ["test"],
+                "label": "field",
+                "artifacts": [
+                    self.value.artifacts[0].model_dump(),
+                ],
+            },
+        )
+
+    def test_deserialize(self) -> None:
+        serialized = self.value.model_dump()
+        deserialized = task_models.InputArtifactMultiple.model_validate(
+            serialized
+        )
+        self.assertEqual(deserialized, self.value)
+
+
+class InputCollectionSingleTests(TestCase):
+    """Tests for :py:class:`InputCollectionSingle`."""
+
+    value = task_models.InputCollectionSingle(
+        lookup="test",
+        label="field",
+        collection_id=1,
+        scope_name="scope",
+        workspace_name="workspace",
+        category=CollectionCategory.SUITE,
+        name="name",
+        data={"present": True},
+    )
+
+    def test_serialize(self) -> None:
+        self.assertEqual(
+            self.value.model_dump(mode="json"),
+            {
+                "lookup": "test",
+                "label": "field",
+                "collection_id": 1,
+                "category": "debian:suite",
+                "scope_name": "scope",
+                "workspace_name": "workspace",
+                "name": "name",
+                "data": {"present": True},
+            },
+        )
+
+    def test_deserialize(self) -> None:
+        serialized = self.value.model_dump()
+        deserialized = task_models.InputCollectionSingle.model_validate(
+            serialized
+        )
+        self.assertEqual(deserialized, self.value)

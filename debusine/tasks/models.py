@@ -32,6 +32,7 @@ import debian.deb822 as deb822
 import pydantic
 
 from debusine.artifacts.models import (
+    ARTIFACT_DATA_MODELS_BY_CATEGORY,
     ArtifactCategory,
     ArtifactData,
     BareDataCategory,
@@ -1570,7 +1571,9 @@ class MergeUploadsDynamicData(BaseDynamicTaskData):
 class BaseTaskInput(pydantic.BaseModel):
     """Base for structures defining task input artifacts and collections."""
 
-    model_config = pydantic.ConfigDict(validate_assignment=True, extra="forbid")
+    model_config = pydantic.ConfigDict(
+        validate_assignment=True, extra="forbid", frozen=True
+    )
 
 
 class BaseLabeledTaskInput(BaseTaskInput):
@@ -1589,6 +1592,33 @@ class BaseTaskInputArtifact(BaseTaskInput):
     category: ArtifactCategory | None = None
     #: Artifact data
     data: ArtifactData | None = None
+
+    @pydantic.field_serializer("data")
+    def serialize_data(
+        self, data: ArtifactData | None
+    ) -> dict[str, Any] | None:
+        """Serialize the data field."""
+        if data is None:
+            return None
+        return data.model_dump()
+
+    @pydantic.field_validator("category", mode="before")
+    @classmethod
+    def _validate_category(cls, category: Any) -> Any:
+        """Validate the category field."""
+        if category not in ARTIFACT_DATA_MODELS_BY_CATEGORY:
+            raise ValueError(f"Category {category!r} is not supported")
+        return category
+
+    @pydantic.field_validator("data", mode="before")
+    @classmethod
+    def _validate_data(cls, data: Any, info: pydantic.ValidationInfo) -> Any:
+        """Validate and deserialize the data field."""
+        if data is None:
+            return None
+        category = info.data["category"]
+        artifact_cls = ARTIFACT_DATA_MODELS_BY_CATEGORY[category]
+        return artifact_cls.model_validate(data)
 
 
 class BaseInputArtifactSingle(BaseTaskInputArtifact, BaseLabeledTaskInput):
@@ -1660,6 +1690,7 @@ class InputArtifactMultiple(BaseLabeledTaskInput):
         )
 
 
+# TODO: serialize collection_id as id for shorter JSON in the database?
 class InputCollectionSingle(BaseLabeledTaskInput):
     """Information about a collection."""
 

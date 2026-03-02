@@ -793,6 +793,28 @@ class DebianRepositoryIndex(ArtifactData):
         return self.path
 
 
+#: Index ArtifactData model classes by category
+ARTIFACT_DATA_MODELS_BY_CATEGORY: dict[ArtifactCategory, type[ArtifactData]] = {
+    ArtifactCategory.AUTOPKGTEST: DebianAutopkgtest,
+    ArtifactCategory.BINARY_PACKAGE: DebianBinaryPackage,
+    ArtifactCategory.BINARY_PACKAGES: DebianBinaryPackages,
+    ArtifactCategory.BLHC: DebianBlhc,
+    ArtifactCategory.DEBDIFF: DebDiff,
+    ArtifactCategory.LINTIAN: DebianLintian,
+    ArtifactCategory.PACKAGE_BUILD_LOG: DebianPackageBuildLog,
+    ArtifactCategory.PIUPARTS: DebianPiuparts,
+    ArtifactCategory.REPOSITORY_INDEX: DebianRepositoryIndex,
+    ArtifactCategory.SIGNING_INPUT: DebusineSigningInput,
+    ArtifactCategory.SIGNING_OUTPUT: DebusineSigningOutput,
+    ArtifactCategory.SOURCE_PACKAGE: DebianSourcePackage,
+    ArtifactCategory.SYSTEM_IMAGE: DebianSystemImage,
+    ArtifactCategory.SYSTEM_TARBALL: DebianSystemTarball,
+    ArtifactCategory.TEST: EmptyArtifactData,
+    ArtifactCategory.UPLOAD: DebianUpload,
+    ArtifactCategory.WORK_REQUEST_DEBUG_LOGS: EmptyArtifactData,
+}
+
+
 def get_source_package_name(
     artifact_data: (
         DebianSourcePackage
