@@ -3,28 +3,13 @@
 Category ``debian:package-build-log``
 =====================================
 
-This artifact contains a package's build log and some associated
-information about the corresponding package build. It is kept around
-for traceability and for diagnostic purposes.
+This bare data item contains information about a package build. It is kept
+around for traceability and for diagnostic purposes, including visibility of
+scheduled or incomplete builds before a corresponding artifact is created.
 
 * Data:
 
   * ``source``: name of the source package built
   * ``version``: version of the source package built
   * ``architecture`` (optional): architecture of the package built
-  * ``filename``: name of the log file
   * ``bd_uninstallable`` (optional): reason why the package is not installable
-
-  * maybe other information extracted out of the build log (build time,
-    disk space used, etc.)
-
-* Files:
-
-  * a single file ``.build`` file
-
-* Relationships:
-
-  * relates-to: the corresponding :artifact:`debian:source-package` (if
-    built from a source package)
-  * relates-to: one (or more) :artifact:`debian:binary-package` built
-  * relates-to: the corresponding binary :artifact:`debian:upload`, if any
