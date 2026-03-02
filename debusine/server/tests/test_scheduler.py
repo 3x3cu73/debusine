@@ -73,7 +73,6 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test.django import (
     PlaygroundTestCase,
@@ -107,7 +106,6 @@ class SchedulerTestCase(PlaygroundTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.task_db = MockTaskDatabase(
-            input_extra_binary_artifacts=MultipleArtifactInfo(),
             extra_repositories=None,
             debusine_fqdn="debusine.example.net",
         )
@@ -128,6 +126,7 @@ class SchedulerTestCase(PlaygroundTestCase):
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
         )
+        self.task_db.set_field_artifacts("input_extra_binary_artifacts")
 
     def patch_task_database(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
@@ -780,9 +779,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
         )
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo()
-        )
+        self.task_db.set_field_artifacts("input_binary_artifacts")
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's native architecture.
         work_request = self.playground.create_worker_task(

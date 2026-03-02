@@ -34,12 +34,11 @@ from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import (
-    ArtifactInfo,
     BackendType,
+    BaseTaskInputArtifact,
     LintianDynamicData,
     LintianFailOnSeverity,
 )
-from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -89,9 +88,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockTaskDatabase(
-            input_binary_artifacts=MultipleArtifactInfo(),
-        )
+        self.task_db = MockTaskDatabase()
         self.task_db.set_field_artifact(
             "environment",
             id=1,
@@ -109,6 +106,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 dsc_fields={},
             ),
         )
+        self.task_db.set_field_artifacts("input_binary_artifacts")
 
     def assert_parse_output(
         self, output: str, expected: list[dict[str, str]]
@@ -774,25 +772,22 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def test_get_user_provided_tags_no_source_artifact(self) -> None:
         self.task_db.field_values["input_source_artifact"] = None
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=6,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="hello-bin",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": "hello-bin",
-                                "Version": "1.0",
-                                "Architecture": "amd64",
-                            },
-                            deb_control_files=[],
-                        ),
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=6,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="hello-bin",
+                    srcpkg_version="1.0",
+                    deb_fields={
+                        "Package": "hello-bin",
+                        "Version": "1.0",
+                        "Architecture": "amd64",
+                    },
+                    deb_control_files=[],
+                ),
+            ),
         )
         self.assertCountEqual(self.get_user_provided_tags(), [])
 
@@ -882,25 +877,22 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 },
             ),
         )
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=6,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="hello-bin",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": "hello-bin",
-                                "Version": "1.0",
-                                "Architecture": "amd64",
-                            },
-                            deb_control_files=[],
-                        ),
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=6,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="hello-bin",
+                    srcpkg_version="1.0",
+                    deb_fields={
+                        "Package": "hello-bin",
+                        "Version": "1.0",
+                        "Architecture": "amd64",
+                    },
+                    deb_control_files=[],
+                ),
+            ),
         )
 
         dynamic_data = self.compute_dynamic_data(self.task)
@@ -943,25 +935,22 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """
         self.configure_task(override={"input": {"binary_artifacts": [6]}})
         self.task_db.field_values["input_source_artifact"] = None
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=6,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="hello",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": "hello",
-                                "Version": "1.0",
-                                "Architecture": "amd64",
-                            },
-                            deb_control_files=[],
-                        ),
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=6,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="hello",
+                    srcpkg_version="1.0",
+                    deb_fields={
+                        "Package": "hello",
+                        "Version": "1.0",
+                        "Architecture": "amd64",
+                    },
+                    deb_control_files=[],
+                ),
+            ),
         )
 
         self.assertEqual(self.compute_dynamic_data(self.task).subject, "hello")

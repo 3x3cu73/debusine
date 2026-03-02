@@ -40,12 +40,11 @@ from debusine.client.models import (
 )
 from debusine.tasks import Piuparts, TaskConfigError
 from debusine.tasks.models import (
-    ArtifactInfo,
     BackendType,
+    BaseTaskInputArtifact,
     ExtraExternalRepository,
     PiupartsDynamicData,
 )
-from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -98,15 +97,6 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         super().configure_task(task_data, override, remove)
 
         self.task_db = MockTaskDatabase(
-            input_binary_artifacts=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self._binary_upload_data,
-                    ),
-                )
-            ),
             extra_repositories=None,
         )
         self.task_db.set_field_artifact(
@@ -120,6 +110,14 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=self._binary_upload_data,
+            ),
         )
 
     def test_configure_fails_with_missing_required_data(
@@ -359,29 +357,26 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(codename="bookworm"),
         )
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self._binary_upload_data,
-                    ),
-                    ArtifactInfo(
-                        artifact_id=422,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Version": "2.0",
-                                "Files": [{"name": "bye_1.0-1_amd64.deb"}],
-                                "Source": "bye",
-                            },
-                        ),
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=self._binary_upload_data,
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=422,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "amd64",
+                        "Version": "2.0",
+                        "Files": [{"name": "bye_1.0-1_amd64.deb"}],
+                        "Source": "bye",
+                    },
+                ),
+            ),
         )
         dynamic_data = self.compute_dynamic_data(self.task)
 

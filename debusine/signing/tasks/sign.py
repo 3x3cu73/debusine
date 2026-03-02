@@ -101,11 +101,15 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         """Resolve artifact lookups for this task."""
         unsigned = self.unsigned
         return SignDynamicData(
-            unsigned_ids=unsigned.get_ids(),
-            unsigned_binary_package_names=[
-                getattr(item.data, "binary_package_name", None)
-                for item in unsigned
-            ],
+            unsigned_ids=unsigned.resolved_ids(),
+            unsigned_binary_package_names=(
+                [
+                    getattr(item.data, "binary_package_name", None)
+                    for item in unsigned.artifacts
+                ]
+                if unsigned.artifacts
+                else []
+            ),
         )
 
     @override

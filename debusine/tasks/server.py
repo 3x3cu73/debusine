@@ -29,6 +29,7 @@ from debusine.client.models import RelationType
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
+    InputArtifactMultiple,
     LookupMultiple,
     LookupSingle,
 )
@@ -36,14 +37,6 @@ from debusine.tasks.models import (
 if TYPE_CHECKING:
     from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
-
-
-class MultipleArtifactInfo(tuple[ArtifactInfo, ...]):
-    """Information about multiple artifacts."""
-
-    def get_ids(self) -> list[int]:
-        """Return the ID of each artifact."""
-        return [item.artifact_id for item in self]
 
 
 @dataclass
@@ -66,7 +59,9 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo: ...
 
     @overload
@@ -74,14 +69,18 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_artifact(
         self,
         lookup: None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @abstractmethod
     def lookup_single_artifact(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo | None:
         """
         Look up a single artifact.
@@ -100,9 +99,11 @@ class TaskDatabaseInterface(ABC):
     @abstractmethod
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple | None,
+        lookup: LookupMultiple,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         """
         Look up multiple artifacts.
 
@@ -120,9 +121,11 @@ class TaskDatabaseInterface(ABC):
     def find_related_artifacts(
         self,
         artifact_ids: AbcCollection[int],
+        *,
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         """
         Find artifacts via relations.
 
@@ -212,6 +215,7 @@ class TaskDatabaseInterface(ABC):
         default_category: CollectionCategory | None = None,
         image_category: "ExecutorImageCategory | None" = None,
         try_variant: str | None = None,
+        label: str,
     ) -> ArtifactInfo:
         """
         Lookup an environment.

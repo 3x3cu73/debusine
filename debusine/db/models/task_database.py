@@ -22,26 +22,22 @@ from django.conf import settings
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import (
     LookupChildType,
-    LookupResultType,
     RelationType,
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
-from debusine.db.models.lookups import LookupResultArtifact
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
+    BaseTaskInputArtifact,
+    InputArtifactMultiple,
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import (
-    CollectionInfo,
-    MultipleArtifactInfo,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.server import CollectionInfo, TaskDatabaseInterface
 
 
 class TaskDatabase(TaskDatabaseInterface):
@@ -51,25 +47,53 @@ class TaskDatabase(TaskDatabaseInterface):
         """Construct a :py:class:`TaskDatabase`."""
         self.work_request = work_request
 
+    def artifact_as_artifactinfo(
+        self, artifact: Artifact, *, label: str, lookup: LookupSingle
+    ) -> ArtifactInfo:
+        """Return an ArtifactInfo for this artifact."""
+        return ArtifactInfo(
+            label=label,
+            lookup=lookup,
+            artifact_id=artifact.id,
+            category=artifact.category,
+            data=artifact.create_data(),
+        )
+
+    def artifact_as_basetaskinputartifact(
+        self, artifact: Artifact
+    ) -> BaseTaskInputArtifact:
+        """Return a BaseTaskInputArtifact for this artifact."""
+        return BaseTaskInputArtifact(
+            artifact_id=artifact.id,
+            category=artifact.category,
+            data=artifact.create_data(),
+        )
+
     @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo: ...
 
     @overload
     def lookup_single_artifact(
         self,
         lookup: None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @override
     def lookup_single_artifact(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo | None:
         return (
             None
@@ -78,46 +102,53 @@ class TaskDatabase(TaskDatabaseInterface):
                 lookup=lookup,
                 default_category=default_category,
                 expect_type=LookupChildType.ARTIFACT,
-            ).as_info()
+            ).as_info(label=label, lookup=lookup)
         )
 
     @override
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple | None,
+        lookup: LookupMultiple,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> MultipleArtifactInfo:
-        return MultipleArtifactInfo(
-            []
-            if lookup is None
-            else [
-                result.as_info()
-                for result in self.work_request.lookup_multiple(
-                    lookup=lookup,
-                    default_category=default_category,
-                    expect_type=LookupChildType.ARTIFACT,
+        label: str,
+    ) -> InputArtifactMultiple:
+        artifacts: list[BaseTaskInputArtifact] = []
+        for result in self.work_request.lookup_multiple(
+            lookup=lookup,
+            default_category=default_category,
+            expect_type=LookupChildType.ARTIFACT,
+        ):
+            artifacts.append(
+                BaseTaskInputArtifact(
+                    artifact_id=result.artifact.id,
+                    category=result.artifact.category,
+                    data=result.artifact.create_data(),
                 )
-            ]
+            )
+        return InputArtifactMultiple(
+            lookup=lookup, label=label, artifacts=artifacts
         )
 
     @override
     def find_related_artifacts(
         self,
         artifact_ids: AbcCollection[int],
+        *,
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
-    ) -> MultipleArtifactInfo:
-        return MultipleArtifactInfo(
-            [
-                LookupResultArtifact(
-                    result_type=LookupResultType.ARTIFACT, artifact=artifact
-                ).as_info()
-                for artifact in Artifact.objects.filter(
-                    targeted_by__artifact__in=artifact_ids,
-                    category=target_category,
-                    targeted_by__type=relation_type,
-                )
-            ]
+        label: str,
+    ) -> InputArtifactMultiple:
+        artifacts: list[BaseTaskInputArtifact] = []
+        for artifact in Artifact.objects.filter(
+            targeted_by__artifact__in=artifact_ids,
+            category=target_category,
+            targeted_by__type=relation_type,
+        ):
+            artifacts.append(self.artifact_as_basetaskinputartifact(artifact))
+        # TODO: can we do better for a lookup value here?
+        return InputArtifactMultiple(
+            lookup=[], label=label, artifacts=artifacts
         )
 
     @overload
@@ -188,6 +219,7 @@ class TaskDatabase(TaskDatabaseInterface):
         default_category: CollectionCategory | None = None,
         image_category: "ExecutorImageCategory | None" = None,
         try_variant: str | None = None,
+        label: str,
     ) -> ArtifactInfo:
         return (
             None
@@ -199,5 +231,5 @@ class TaskDatabase(TaskDatabaseInterface):
                 default_category=default_category,
                 image_category=image_category,
                 try_variant=try_variant,
-            ).as_info()
+            ).as_info(lookup=lookup, label=label)
         )

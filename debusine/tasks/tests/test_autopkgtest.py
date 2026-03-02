@@ -38,17 +38,14 @@ from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.models import (
-    ArtifactInfo,
     AutopkgtestDynamicData,
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
     BackendType,
+    BaseTaskInputArtifact,
     ExtraExternalRepository,
     LookupMultiple,
     WorkerType,
-)
-from debusine.tasks.server import (
-    MultipleArtifactInfo,
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -99,21 +96,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         self.task.work_request_id = 170
 
         self.task_db = MockTaskDatabase(
-            input_binary_artifacts=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=10,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=self.create_binary_package_data("hello"),
-                    ),
-                    ArtifactInfo(
-                        artifact_id=11,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("hello"),
-                    ),
-                )
-            ),
-            input_context_artifacts=MultipleArtifactInfo(),
             extra_repositories=None,
         )
         self.task_db.set_field_artifact(
@@ -130,6 +112,20 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
         )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=10,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=self.create_binary_package_data("hello"),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=11,
+                category=ArtifactCategory.UPLOAD,
+                data=self.create_upload_data("hello"),
+            ),
+        )
+        self.task_db.set_field_artifacts("input_context_artifacts")
 
     def mock_executor(self) -> None:
         """Set up a fake unshare executor."""
@@ -639,39 +635,31 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=10,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=self.create_binary_package_data("hello"),
-                    ),
-                    ArtifactInfo(
-                        artifact_id=12,
-                        category=ArtifactCategory.UPLOAD,
-                        data=self.create_upload_data("hello"),
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=10,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=self.create_binary_package_data("hello"),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=12,
+                category=ArtifactCategory.UPLOAD,
+                data=self.create_upload_data("hello"),
+            ),
         )
-        self.task_db.field_values["input_context_artifacts"] = (
-            MultipleArtifactInfo(
-                MultipleArtifactInfo(
-                    (
-                        ArtifactInfo(
-                            artifact_id=2,
-                            category=ArtifactCategory.BINARY_PACKAGE,
-                            data=self.create_binary_package_data("context"),
-                        ),
-                        ArtifactInfo(
-                            artifact_id=4,
-                            category=ArtifactCategory.UPLOAD,
-                            data=self.create_upload_data("context"),
-                        ),
-                    )
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_context_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=2,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=self.create_binary_package_data("context"),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=4,
+                category=ArtifactCategory.UPLOAD,
+                data=self.create_upload_data("context"),
+            ),
         )
         self.assertEqual(
             self.compute_dynamic_data(self.task),

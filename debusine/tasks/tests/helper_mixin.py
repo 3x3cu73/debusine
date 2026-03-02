@@ -54,14 +54,12 @@ from debusine.tasks.models import (
     BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    BaseTaskInputArtifact,
+    InputArtifactMultiple,
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import (
-    CollectionInfo,
-    MultipleArtifactInfo,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.server import CollectionInfo, TaskDatabaseInterface
 from debusine.test.base import TestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
@@ -98,44 +96,85 @@ class MockTaskDatabase(TaskDatabaseInterface):
     ) -> None:
         """Set the value of an input field for an artifact lookup."""
         self.field_values[name] = ArtifactInfo(
-            artifact_id=id, category=category, data=data
+            artifact_id=id, category=category, data=data, label=name, lookup=id
         )
+
+    def set_field_artifacts(
+        self,
+        name: str,
+        *artifacts: BaseTaskInputArtifact,
+    ) -> None:
+        """Set the value of an input field for a multiple artifact lookup."""
+        self.field_values[name] = InputArtifactMultiple(
+            label=name, lookup=["test"], artifacts=artifacts
+        )
+
+    def set_field_artifact_list(
+        self,
+        name: str,
+        *artifacts: BaseTaskInputArtifact,
+    ) -> None:
+        """Set the value for a list of single artifact lookups."""
+        self.field_values[name] = list(artifacts)
+
+    def set_field_artifact_difflist(
+        self,
+        name: str,
+        *lists: list[BaseTaskInputArtifact],
+    ) -> None:
+        """Set a list of two multiple lookups for debdiff."""
+        self.field_values[name] = [
+            InputArtifactMultiple(label=name, lookup=["test"], artifacts=lst)
+            for lst in lists
+        ]
 
     @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo: ...
 
     @overload
     def lookup_single_artifact(
-        self, lookup: None, default_category: CollectionCategory | None = None
+        self,
+        lookup: None,
+        *,
+        default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @override
     def lookup_single_artifact(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo | None:
         raise NotImplementedError("lookup_single_artifact")
 
     @override
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple | None,
+        lookup: LookupMultiple,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         raise NotImplementedError("lookup_multiple_artifact")
 
     @override
     def find_related_artifacts(
         self,
         artifact_ids: AbcCollection[int],
+        *,
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         raise NotImplementedError("find_related_artifacts")
 
     @overload
@@ -193,6 +232,7 @@ class MockTaskDatabase(TaskDatabaseInterface):
         default_category: CollectionCategory | None = None,
         image_category: "ExecutorImageCategory | None" = None,
         try_variant: str | None = None,
+        label: str,
     ) -> ArtifactInfo:
         raise NotImplementedError("this method is not currently used by tests")
 
@@ -255,19 +295,27 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo: ...
 
     @overload
     def lookup_single_artifact(
-        self, lookup: None, default_category: CollectionCategory | None = None
+        self,
+        lookup: None,
+        *,
+        default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @override
     def lookup_single_artifact(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo | None:
         raise NotImplementedError("this method is not currently used by tests")
 
@@ -275,17 +323,21 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
     def lookup_multiple_artifacts(
         self,
         lookup: LookupMultiple | None,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         raise NotImplementedError("this method is not currently used by tests")
 
     @override
     def find_related_artifacts(
         self,
         artifact_ids: AbcCollection[int],
+        *,
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         raise NotImplementedError("this method is not currently used by tests")
 
     @overload

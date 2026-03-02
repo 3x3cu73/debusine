@@ -44,9 +44,6 @@ from debusine.tasks.models import (
     SbuildDynamicData,
     WorkerType,
 )
-from debusine.tasks.server import (
-    MultipleArtifactInfo,
-)
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -102,7 +99,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task.workspace_name = "testing"
 
         self.task_db = MockTaskDatabase(
-            input_extra_binary_artifacts=MultipleArtifactInfo(),
             extra_repositories=None,
             debusine_fqdn="debusine.example.com",
         )
@@ -120,6 +116,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
         )
+        self.task_db.set_field_artifacts("input_extra_binary_artifacts")
 
         self.task.logger.disabled = True
         self.addCleanup(setattr, self.task.logger, "disabled", False)

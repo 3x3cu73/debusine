@@ -40,11 +40,10 @@ from debusine.client.models import (
 from debusine.tasks import AssembleSignedSource, FALLBACK_ARCHITECTURE
 from debusine.tasks.assemble_signed_source import AssembleError
 from debusine.tasks.models import (
-    ArtifactInfo,
     AssembleSignedSourceDynamicData,
+    BaseTaskInputArtifact,
     WorkerType,
 )
-from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -96,19 +95,7 @@ class AssembleSignedSourceTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.task_db = MockTaskDatabase(
-            signed=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=12,
-                        category=ArtifactCategory.SIGNING_OUTPUT,
-                        data=DebusineSigningOutput(
-                            purpose=KeyPurpose.UEFI, fingerprint="", results=[]
-                        ),
-                    ),
-                )
-            ),
-        )
+        self.task_db = MockTaskDatabase()
         self.task_db.set_field_artifact(
             "environment",
             id=1,
@@ -128,6 +115,16 @@ class AssembleSignedSourceTests(
                     "Architecture": "amd64",
                 },
                 deb_control_files=[],
+            ),
+        )
+        self.task_db.set_field_artifacts(
+            "signed",
+            BaseTaskInputArtifact(
+                artifact_id=12,
+                category=ArtifactCategory.SIGNING_OUTPUT,
+                data=DebusineSigningOutput(
+                    purpose=KeyPurpose.UEFI, fingerprint="", results=[]
+                ),
             ),
         )
 

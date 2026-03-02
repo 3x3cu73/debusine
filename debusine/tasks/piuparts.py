@@ -98,7 +98,7 @@ class Piuparts(
     @override
     def get_subject(self) -> str:
         package_names = set()
-        for i, binary_artifact in enumerate(self.input_binary_artifacts):
+        for binary_artifact in self.input_binary_artifacts.artifacts:
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
@@ -130,7 +130,7 @@ class Piuparts(
 
         source_package_names = set()
         source_versions = set()
-        for binary_artifact in self.input_binary_artifacts:
+        for binary_artifact in self.input_binary_artifacts.artifacts:
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
@@ -161,7 +161,7 @@ class Piuparts(
         return PiupartsDynamicData(
             environment_id=self.environment.id,
             extra_repositories=self.extra_repositories,
-            input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
+            input_binary_artifacts_ids=self.input_binary_artifacts.resolved_ids(),
             base_tgz_id=base_tgz.id,
             subject=subject,
             parameter_summary=parameter_summary,

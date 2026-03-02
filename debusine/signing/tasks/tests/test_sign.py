@@ -50,8 +50,10 @@ from debusine.signing.tasks import Sign
 from debusine.signing.tasks.models import SignDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks import FALLBACK_ARCHITECTURE
-from debusine.tasks.models import ArtifactInfo, WorkerType
-from debusine.tasks.server import MultipleArtifactInfo
+from debusine.tasks.models import (
+    BaseTaskInputArtifact,
+    WorkerType,
+)
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 from debusine.utils import is_command_available
@@ -118,14 +120,13 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.field_values["unsigned"] = MultipleArtifactInfo(
-            (
-                ArtifactInfo(
-                    artifact_id=2,
-                    category=ArtifactCategory.SIGNING_INPUT,
-                    data=DebusineSigningInput(),
-                ),
-            )
+        self.task_db.set_field_artifacts(
+            "unsigned",
+            BaseTaskInputArtifact(
+                artifact_id=2,
+                category=ArtifactCategory.SIGNING_INPUT,
+                data=DebusineSigningInput(),
+            ),
         )
 
     def test_get_provided_worker_tags(self) -> None:
@@ -245,14 +246,13 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
         """Dynamic data copies `binary_package_name` from `unsigned`."""
-        self.task_db.field_values["unsigned"] = MultipleArtifactInfo(
-            (
-                ArtifactInfo(
-                    artifact_id=2,
-                    category=ArtifactCategory.SIGNING_INPUT,
-                    data=DebusineSigningInput(binary_package_name="hello"),
-                ),
-            )
+        self.task_db.set_field_artifacts(
+            "unsigned",
+            BaseTaskInputArtifact(
+                artifact_id=2,
+                category=ArtifactCategory.SIGNING_INPUT,
+                data=DebusineSigningInput(binary_package_name="hello"),
+            ),
         )
 
         self.assertEqual(

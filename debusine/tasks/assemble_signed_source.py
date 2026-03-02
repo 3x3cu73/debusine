@@ -128,7 +128,7 @@ class AssembleSignedSource(
         return AssembleSignedSourceDynamicData(
             environment_id=self.environment.id,
             template_id=template.id,
-            signed_ids=self.signed.get_ids(),
+            signed_ids=self.signed.resolved_ids(),
             subject=self.get_subject(),
             parameter_summary=f"{package_name}_{package_version} "
             f"({package_architectures})",

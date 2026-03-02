@@ -132,7 +132,7 @@ class Lintian(
             )
             return get_source_package_name(self.input_source_artifact.data)
 
-        for binary_artifact in self.input_binary_artifacts:
+        for binary_artifact in self.input_binary_artifacts.artifacts:
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
@@ -172,7 +172,7 @@ class Lintian(
             version = get_source_package_version(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
-        for binary_artifact in self.input_binary_artifacts:
+        for binary_artifact in self.input_binary_artifacts.artifacts:
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
@@ -210,7 +210,7 @@ class Lintian(
                 if input_source_artifact is None
                 else input_source_artifact.id
             ),
-            input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
+            input_binary_artifacts_ids=self.input_binary_artifacts.resolved_ids(),
             subject=subject,
             parameter_summary=f"{subject}_{version}",
             runtime_context=runtime_context,

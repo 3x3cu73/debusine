@@ -30,11 +30,10 @@ from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import ExtractForSigning, FALLBACK_ARCHITECTURE
 from debusine.tasks.extract_for_signing import ExtractError
 from debusine.tasks.models import (
-    ArtifactInfo,
+    BaseTaskInputArtifact,
     ExtractForSigningDynamicData,
     WorkerType,
 )
-from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -94,53 +93,53 @@ class ExtractForSigningTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                artifact_id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
+        self.task_db = MockTaskDatabase()
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "template_artifact",
+            id=2,
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data=DebianBinaryPackage(
+                srcpkg_name="template",
+                srcpkg_version="1.0",
+                deb_fields={"Package": "hello", "Version": "1.0-1"},
+                deb_control_files=[],
             ),
-            template_artifact=ArtifactInfo(
-                artifact_id=2,
+        )
+        self.task_db.set_field_artifacts(
+            "binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=3,
                 category=ArtifactCategory.BINARY_PACKAGE,
                 data=DebianBinaryPackage(
-                    srcpkg_name="template",
+                    srcpkg_name="unsigned",
                     srcpkg_version="1.0",
-                    deb_fields={"Package": "hello", "Version": "1.0-1"},
+                    deb_fields={
+                        "Package": "unsigned-1",
+                        "Version": "2.0-1",
+                        "Architecture": "amd64",
+                    },
                     deb_control_files=[],
                 ),
             ),
-            binary_artifacts=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        artifact_id=3,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": "unsigned-1",
-                                "Version": "2.0-1",
-                                "Architecture": "amd64",
-                            },
-                            deb_control_files=[],
-                        ),
-                    ),
-                    ArtifactInfo(
-                        artifact_id=4,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="unsigned",
-                            srcpkg_version="1.0",
-                            deb_fields={
-                                "Package": "unsigned-2",
-                                "Version": "3.0-1",
-                                "Architecture": "arm64",
-                            },
-                            deb_control_files=[],
-                        ),
-                    ),
-                )
+            BaseTaskInputArtifact(
+                artifact_id=4,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="unsigned",
+                    srcpkg_version="1.0",
+                    deb_fields={
+                        "Package": "unsigned-2",
+                        "Version": "3.0-1",
+                        "Architecture": "arm64",
+                    },
+                    deb_control_files=[],
+                ),
             ),
         )
 
