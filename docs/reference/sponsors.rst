@@ -33,7 +33,7 @@ Sovereign Tech Agency
 
 Between September 2023 and February 2025, most of Debusine's development
 work was funded through the “Sovereign Tech Fund”, a program of the
-`Sovereign Tech Agency <https://www.sovereign.tech/>`. The `STF milestones
+`Sovereign Tech Agency <https://www.sovereign.tech/>`_. The `STF milestones
 <https://salsa.debian.org/freexian-team/debusine/-/milestones?search_title=STF&state=closed&sort=due_date_desc>`_
 funded by this project enabled us to build all the important Debusine
 building blocks.
