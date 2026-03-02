@@ -1,0 +1,1 @@
+Piuparts: fix label (avoid duplicates) if multiple binary packages are build from the same source.

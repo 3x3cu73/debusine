@@ -178,6 +178,76 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "hello")
 
+    def test_get_subject_multiple_binaries_same_source(self) -> None:
+        self.configure_task(
+            override={"input": {"binary_artifacts": [421, 422, 423]}}
+        )
+        self.task_db.field_values["environment"] = ArtifactInfo(
+            id=44,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+
+        self.task_db.field_values["base_tgz"] = ArtifactInfo(
+            id=45,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(codename="bookworm"),
+        )
+
+        binary_1 = DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "amd64",
+                "Version": "1.0",
+                "Files": [{"name": "linux-cpupower_1.0_amd64.deb"}],
+                "Source": "linux",
+            },
+        )
+
+        binary_2 = DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "amd64",
+                "Version": "1.0",
+                "Files": [{"name": "linux-image-1.0_amd64.deb"}],
+                "Source": "linux",
+            },
+        )
+
+        binary_3 = DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "amd64",
+                "Version": "1.0",
+                "Files": [{"name": "hello-1.0.0_amd64.deb"}],
+                "Source": "hello",
+            },
+        )
+
+        self.task_db.field_values["input_binary_artifacts"] = (
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=binary_1,
+                    ),
+                    ArtifactInfo(
+                        id=422,
+                        category=ArtifactCategory.UPLOAD,
+                        data=binary_2,
+                    ),
+                    ArtifactInfo(
+                        id=423,
+                        category=ArtifactCategory.UPLOAD,
+                        data=binary_3,
+                    ),
+                )
+            )
+        )
+
+        self.assertEqual(self.get_subject(self.task), "hello linux")
+
     def test_get_configuration_context(self) -> None:
         self.assertEqual(self.get_configuration_context(self.task), "sid")
 
@@ -209,6 +279,66 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 configuration_context="bookworm",
             ),
         )
+
+    def test_compute_subject_parameter_summary_multiple_binaries_same_source(
+        self,
+    ) -> None:
+        self.configure_task(
+            override={"input": {"binary_artifacts": [421, 422]}}
+        )
+        self.task_db.field_values["environment"] = ArtifactInfo(
+            id=44,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+
+        self.task_db.field_values["base_tgz"] = ArtifactInfo(
+            id=45,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(codename="bookworm"),
+        )
+
+        binary_1 = DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "amd64",
+                "Version": "1.0",
+                "Files": [{"name": "linux-cpupower_1.0_amd64.deb"}],
+                "Source": "linux",
+            },
+        )
+
+        binary_2 = DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "amd64",
+                "Version": "1.0",
+                "Files": [{"name": "linux-image-1.0_amd64.deb"}],
+                "Source": "linux",
+            },
+        )
+
+        self.task_db.field_values["input_binary_artifacts"] = (
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=binary_1,
+                    ),
+                    ArtifactInfo(
+                        id=422,
+                        category=ArtifactCategory.UPLOAD,
+                        data=binary_2,
+                    ),
+                )
+            )
+        )
+
+        dynamic_data = self.compute_dynamic_data(self.task)
+
+        self.assertEqual(dynamic_data.subject, "linux")
+        self.assertEqual(dynamic_data.parameter_summary, "linux_1.0 (amd64)")
 
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
         self.configure_task(
