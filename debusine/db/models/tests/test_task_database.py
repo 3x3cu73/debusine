@@ -28,7 +28,7 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseExternalTask, inputs
-from debusine.tasks.models import CollectionInfo, LookupMultiple
+from debusine.tasks.models import InputCollectionSingle, LookupMultiple
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
@@ -277,7 +277,7 @@ class TaskDatabaseTests(TestCase):
         lookup = "debian@debian:environments"
         self.assertEqual(
             task_db.lookup_single_collection(lookup, label="test"),
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=collection.id,
                 scope_name=self.scenario.workspace.scope.name,
                 workspace_name=self.scenario.workspace.name,
@@ -294,7 +294,7 @@ class TaskDatabaseTests(TestCase):
                 default_category=CollectionCategory.ENVIRONMENTS,
                 label="test",
             ),
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=collection.id,
                 scope_name=self.scenario.workspace.scope.name,
                 workspace_name=self.scenario.workspace.name,
@@ -327,7 +327,7 @@ class TaskDatabaseTests(TestCase):
             task_db.lookup_singleton_collection(
                 CollectionCategory.PACKAGE_BUILD_LOGS, label="test"
             ),
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=collection.id,
                 scope_name=workspace.scope.name,
                 workspace_name=workspace.name,

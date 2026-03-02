@@ -28,11 +28,11 @@ from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
     ArtifactInfo,
     BaseTaskInputArtifact,
-    CollectionInfo,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
     InputArtifactMultiple,
+    InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
 )
@@ -521,7 +521,9 @@ class OptionalEnvironmentInput(
 
 
 class SuiteArchiveInput(
-    DataFieldInput[LookupSingle, tuple[CollectionInfo, CollectionInfo | None]]
+    DataFieldInput[
+        LookupSingle, tuple[InputCollectionSingle, InputCollectionSingle | None]
+    ]
 ):
     """Look up a suite and an archive based on a task data field."""
 
@@ -530,7 +532,7 @@ class SuiteArchiveInput(
         self,
         task: "BaseExternalTask[Any, Any]",
         task_database: TaskDatabaseInterface,
-    ) -> tuple[CollectionInfo, CollectionInfo | None]:
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
 

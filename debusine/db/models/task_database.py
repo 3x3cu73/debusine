@@ -33,8 +33,8 @@ from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
     BaseTaskInputArtifact,
-    CollectionInfo,
     InputArtifactMultiple,
+    InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
 )
@@ -159,7 +159,7 @@ class TaskDatabase(TaskDatabaseInterface):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo: ...
+    ) -> InputCollectionSingle: ...
 
     @overload
     def lookup_single_collection(
@@ -177,7 +177,7 @@ class TaskDatabase(TaskDatabaseInterface):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo | None:
+    ) -> InputCollectionSingle | None:
         return (
             None
             if lookup is None

@@ -28,8 +28,8 @@ from debusine.client.models import RelationType
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
-    CollectionInfo,
     InputArtifactMultiple,
+    InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
 )
@@ -135,7 +135,7 @@ class TaskDatabaseInterface(ABC):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo: ...
+    ) -> InputCollectionSingle: ...
 
     @overload
     @abstractmethod
@@ -154,7 +154,7 @@ class TaskDatabaseInterface(ABC):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo | None:
+    ) -> InputCollectionSingle | None:
         """
         Look up a single collection.
 
@@ -173,7 +173,7 @@ class TaskDatabaseInterface(ABC):
         self,
         category: CollectionCategory,
         label: str,
-    ) -> CollectionInfo | None:
+    ) -> InputCollectionSingle | None:
         """Look up a singleton collection for `category`, if it exists."""
         try:
             return self.lookup_single_collection(f"_@{category}", label=label)

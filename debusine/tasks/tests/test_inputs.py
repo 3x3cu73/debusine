@@ -45,10 +45,10 @@ from debusine.tasks.inputs import (
 )
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
-    CollectionInfo,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     InputArtifactMultiple,
+    InputCollectionSingle,
     LookupMultiple,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -736,7 +736,7 @@ class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.suite = CollectionInfo(
+        self.suite = InputCollectionSingle(
             collection_id=1,
             scope_name="scope",
             workspace_name="workspace",
@@ -746,7 +746,7 @@ class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
             lookup="TODO",
             label="test",
         )
-        self.archive = CollectionInfo(
+        self.archive = InputCollectionSingle(
             collection_id=2,
             scope_name="scope",
             workspace_name="workspace",
@@ -792,7 +792,7 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
 
     def setUp(self) -> None:
         super().setUp()
-        self.suite_trixie_local = CollectionInfo(
+        self.suite_trixie_local = InputCollectionSingle(
             collection_id=1,
             scope_name="scope",
             workspace_name="workspace",

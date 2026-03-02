@@ -45,7 +45,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
-from debusine.tasks.models import CollectionInfo
+from debusine.tasks.models import InputCollectionSingle
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
@@ -74,7 +74,7 @@ class SignRepositoryIndexTests(
             data=EmptyArtifactData(),
         )
         self.task_db.field_values["suite_archive"] = [
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=2,
                 scope_name="scope",
                 workspace_name="workspace",
@@ -84,7 +84,7 @@ class SignRepositoryIndexTests(
                 lookup="TODO",
                 label="test",
             ),
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=1,
                 scope_name="scope",
                 workspace_name="workspace",
@@ -116,7 +116,7 @@ class SignRepositoryIndexTests(
 
     def test_compute_dynamic_data_signing_keys_from_suite(self) -> None:
         self.task_db.field_values["suite_archive"] = [
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=2,
                 scope_name="scope",
                 workspace_name="workspace",
@@ -126,7 +126,7 @@ class SignRepositoryIndexTests(
                 lookup="TODO",
                 label="test",
             ),
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=1,
                 scope_name="scope",
                 workspace_name="workspace",
@@ -155,7 +155,7 @@ class SignRepositoryIndexTests(
 
     def test_compute_dynamic_data_no_archive_or_signing_keys(self) -> None:
         self.task_db.field_values["suite_archive"] = [
-            CollectionInfo(
+            InputCollectionSingle(
                 collection_id=1,
                 scope_name="scope",
                 workspace_name="workspace",

@@ -29,7 +29,7 @@ from debusine.db.models.work_requests import WorkRequest
 from debusine.db.models.workspaces import Workspace
 from debusine.tasks.models import (
     ArtifactInfo,
-    CollectionInfo,
+    InputCollectionSingle,
     LookupDict,
     LookupSingle,
 )
@@ -138,9 +138,11 @@ class LookupResultCollection(LookupResult):
     artifact: None
     collection: Collection
 
-    def as_info(self, lookup: LookupSingle, label: str) -> CollectionInfo:
+    def as_info(
+        self, lookup: LookupSingle, label: str
+    ) -> InputCollectionSingle:
         """Return a serializable summary of this result."""
-        return CollectionInfo(
+        return InputCollectionSingle(
             lookup=lookup,
             label=label,
             collection_id=self.collection.id,

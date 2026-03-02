@@ -55,8 +55,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskInputArtifact,
-    CollectionInfo,
     InputArtifactMultiple,
+    InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
 )
@@ -185,7 +185,7 @@ class MockTaskDatabase(TaskDatabaseInterface):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo: ...
+    ) -> InputCollectionSingle: ...
 
     @overload
     def lookup_single_collection(
@@ -203,7 +203,7 @@ class MockTaskDatabase(TaskDatabaseInterface):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo | None:
+    ) -> InputCollectionSingle | None:
         raise NotImplementedError("lookup_single_collection")
 
     @override
@@ -283,7 +283,7 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         single_collection_lookups: (
             Mapping[
                 tuple[LookupSingle, CollectionCategory | None],
-                CollectionInfo | None,
+                InputCollectionSingle | None,
             ]
             | None
         ) = None,
@@ -356,7 +356,7 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo: ...
+    ) -> InputCollectionSingle: ...
 
     @overload
     def lookup_single_collection(
@@ -374,7 +374,7 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> CollectionInfo | None:
+    ) -> InputCollectionSingle | None:
         raise NotImplementedError("this method is not currently used by tests")
 
     @override

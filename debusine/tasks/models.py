@@ -1661,7 +1661,7 @@ class InputArtifactMultiple(BaseLabeledTaskInput):
         )
 
 
-class CollectionInfo(BaseLabeledTaskInput):
+class InputCollectionSingle(BaseLabeledTaskInput):
     """Information about a collection."""
 
     #: Lookup used to obtain the collection
