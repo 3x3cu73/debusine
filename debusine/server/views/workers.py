@@ -11,7 +11,7 @@
 
 import logging
 
-from django.db import OperationalError, transaction
+from django.db import OperationalError
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -117,8 +117,14 @@ class GetNextWorkRequestView(BaseAPIView):
             logger.debug(
                 "Failed to lock work requests assigned to %s", worker.name
             )
-            transaction.set_rollback(True)
-            return None
+            raise DebusineAPIException(
+                title="Retry",
+                detail="Could not acquire workflow locks; retry later",
+                # While 503 normally indicates some lower-level problem, it
+                # still seems like the most semantically-appropriate status
+                # code here.
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         # This view is normally only called when a worker is idle, but if
         # the worker was restarted then the server may still think it has a

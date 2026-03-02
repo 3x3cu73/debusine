@@ -546,7 +546,7 @@ class GetNextWorkRequestViewTransactionTests(TransactionTestCase):
             )
 
     def test_get_work_request_locked(self) -> None:
-        """If the workflow is already locked, return HTTP 204."""
+        """If the workflow is already locked, return HTTP 503."""
         with transaction.atomic():
             workflow = self.playground.create_workflow(mark_running=True)
             work_requests = [
@@ -578,8 +578,13 @@ class GetNextWorkRequestViewTransactionTests(TransactionTestCase):
                         headers={"token": work_requests[0].worker.token.key},
                     )
 
-                self.assertEqual(
-                    response.status_code, status.HTTP_204_NO_CONTENT
+                self.assertResponseProblem(
+                    response,
+                    title="Retry",
+                    detail_pattern=(
+                        "Could not acquire workflow locks; retry later"
+                    ),
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
                 work_requests[0].refresh_from_db()
                 self.assertEqual(
