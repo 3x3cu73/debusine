@@ -55,11 +55,12 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskInputArtifact,
+    CollectionInfo,
     InputArtifactMultiple,
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import CollectionInfo, TaskDatabaseInterface
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.base import TestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
@@ -181,19 +182,27 @@ class MockTaskDatabase(TaskDatabaseInterface):
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> CollectionInfo: ...
 
     @overload
     def lookup_single_collection(
-        self, lookup: None, default_category: CollectionCategory | None = None
+        self,
+        lookup: None,
+        *,
+        default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @override
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> CollectionInfo | None:
         raise NotImplementedError("lookup_single_collection")
 
@@ -344,19 +353,27 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> CollectionInfo: ...
 
     @overload
     def lookup_single_collection(
-        self, lookup: None, default_category: CollectionCategory | None = None
+        self,
+        lookup: None,
+        *,
+        default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @override
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> CollectionInfo | None:
         raise NotImplementedError("this method is not currently used by tests")
 

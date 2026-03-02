@@ -18,7 +18,6 @@ interface that is implemented by server code.
 
 from abc import ABC, abstractmethod
 from collections.abc import Collection as AbcCollection
-from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING, overload
 
 from debusine.artifacts.models import (
@@ -29,6 +28,7 @@ from debusine.client.models import RelationType
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
+    CollectionInfo,
     InputArtifactMultiple,
     LookupMultiple,
     LookupSingle,
@@ -37,18 +37,6 @@ from debusine.tasks.models import (
 if TYPE_CHECKING:
     from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
-
-
-@dataclass
-class CollectionInfo:
-    """Information about a collection."""
-
-    id: int
-    scope_name: str
-    workspace_name: str
-    category: str
-    name: str
-    data: dict[str, Any]
 
 
 class TaskDatabaseInterface(ABC):
@@ -144,7 +132,9 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> CollectionInfo: ...
 
     @overload
@@ -152,14 +142,18 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_collection(
         self,
         lookup: None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @abstractmethod
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> CollectionInfo | None:
         """
         Look up a single collection.
@@ -176,11 +170,13 @@ class TaskDatabaseInterface(ABC):
         """
 
     def lookup_singleton_collection(
-        self, category: CollectionCategory
+        self,
+        category: CollectionCategory,
+        label: str,
     ) -> CollectionInfo | None:
         """Look up a singleton collection for `category`, if it exists."""
         try:
-            return self.lookup_single_collection(f"_@{category}")
+            return self.lookup_single_collection(f"_@{category}", label=label)
         except KeyError:
             return None
 

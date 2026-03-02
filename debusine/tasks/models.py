@@ -35,6 +35,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     ArtifactData,
     BareDataCategory,
+    CollectionCategory,
     DebianPackageBuildLog,
     RuntimeStatistics,
     WorkRequestResults,
@@ -1658,6 +1659,31 @@ class InputArtifactMultiple(BaseLabeledTaskInput):
                 ]
             ),
         )
+
+
+class CollectionInfo(BaseLabeledTaskInput):
+    """Information about a collection."""
+
+    #: Lookup used to obtain the collection
+    lookup: LookupSingle
+
+    #: Collection ID
+    collection_id: int
+
+    #: Name of the scope that contains the collection
+    scope_name: str
+
+    #: Name of the workspace that contains the collection
+    workspace_name: str
+
+    #: Category of the collection
+    category: CollectionCategory
+
+    #: Collection name
+    name: str
+
+    #: Collection data
+    data: dict[str, Any]
 
 
 InputArtifact: TypeAlias = InputArtifactSingle | InputArtifactMultiple

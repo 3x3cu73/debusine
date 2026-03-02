@@ -28,11 +28,8 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseExternalTask, inputs
-from debusine.tasks.models import LookupMultiple
-from debusine.tasks.server import (
-    CollectionInfo,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.models import CollectionInfo, LookupMultiple
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 
@@ -277,29 +274,35 @@ class TaskDatabaseTests(TestCase):
         )
         task_db = TaskDatabase(self.work_request)
 
+        lookup = "debian@debian:environments"
         self.assertEqual(
-            task_db.lookup_single_collection("debian@debian:environments"),
+            task_db.lookup_single_collection(lookup, label="test"),
             CollectionInfo(
-                id=collection.id,
+                collection_id=collection.id,
                 scope_name=self.scenario.workspace.scope.name,
                 workspace_name=self.scenario.workspace.name,
                 category=collection.category,
                 name=collection.name,
                 data=collection.data,
+                lookup=lookup,
+                label="test",
             ),
         )
         self.assertEqual(
             task_db.lookup_single_collection(
                 "debian",
                 default_category=CollectionCategory.ENVIRONMENTS,
+                label="test",
             ),
             CollectionInfo(
-                id=collection.id,
+                collection_id=collection.id,
                 scope_name=self.scenario.workspace.scope.name,
                 workspace_name=self.scenario.workspace.name,
                 category=collection.category,
                 name=collection.name,
                 data=collection.data,
+                lookup="debian",
+                label="test",
             ),
         )
         with self.assertRaisesRegex(
@@ -307,7 +310,7 @@ class TaskDatabaseTests(TestCase):
             "'debian' does not specify a category and the context does not "
             "supply a default",
         ):
-            task_db.lookup_single_collection("debian")
+            task_db.lookup_single_collection("debian", label="test")
 
     def test_lookup_singleton_collection(self) -> None:
         """Look up a singleton collection."""
@@ -322,22 +325,28 @@ class TaskDatabaseTests(TestCase):
 
         self.assertEqual(
             task_db.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS
+                CollectionCategory.PACKAGE_BUILD_LOGS, label="test"
             ),
             CollectionInfo(
-                id=collection.id,
+                collection_id=collection.id,
                 scope_name=workspace.scope.name,
                 workspace_name=workspace.name,
                 category=collection.category,
                 name=collection.name,
                 data=collection.data,
+                lookup="_@debian:package-build-logs",
+                label="test",
             ),
         )
         self.assertIsNone(
-            task_db.lookup_singleton_collection(CollectionCategory.TASK_HISTORY)
+            task_db.lookup_singleton_collection(
+                CollectionCategory.TASK_HISTORY, label="test"
+            )
         )
         self.assertIsNone(
-            task_db.lookup_singleton_collection(CollectionCategory.ARCHIVE)
+            task_db.lookup_singleton_collection(
+                CollectionCategory.ARCHIVE, label="test"
+            )
         )
 
     def test_export_suite_signing_keys_none(self) -> None:

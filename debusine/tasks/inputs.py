@@ -28,6 +28,7 @@ from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
     ArtifactInfo,
     BaseTaskInputArtifact,
+    CollectionInfo,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
@@ -35,7 +36,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import CollectionInfo, TaskDatabaseInterface
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 if TYPE_CHECKING:
@@ -536,7 +537,7 @@ class SuiteArchiveInput(
         lookup = self.get_field(task.data)
         assert lookup is not None
 
-        suite = task_database.lookup_single_collection(lookup)
+        suite = task_database.lookup_single_collection(lookup, label=self.field)
         ensure_collection_category(
             configuration_key=self.field,
             category=suite.category,
@@ -544,7 +545,7 @@ class SuiteArchiveInput(
         )
 
         archive = task_database.lookup_singleton_collection(
-            CollectionCategory.ARCHIVE
+            CollectionCategory.ARCHIVE, label=self.field
         )
         return suite, archive
 
@@ -569,7 +570,7 @@ class ExtraRepositoriesInput(
                     "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
                 )
                 suite = task_database.lookup_single_collection(
-                    extra_repository.suite
+                    extra_repository.suite, label=self.field
                 )
                 components = extra_repository.components
                 if components is None:
@@ -590,7 +591,7 @@ class ExtraRepositoriesInput(
                     suite=suite.name,
                     components=components,
                     signing_key=task_database.export_suite_signing_keys(
-                        suite.id
+                        suite.collection_id
                     ),
                 )
             case ExtraExternalRepository():

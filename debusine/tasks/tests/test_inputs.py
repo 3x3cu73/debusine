@@ -45,12 +45,13 @@ from debusine.tasks.inputs import (
 )
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
+    CollectionInfo,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     InputArtifactMultiple,
     LookupMultiple,
 )
-from debusine.tasks.server import CollectionInfo, TaskDatabaseInterface
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
 from debusine.utils import extract_generic_type_arguments
@@ -736,20 +737,24 @@ class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
     def setUp(self) -> None:
         super().setUp()
         self.suite = CollectionInfo(
-            id=1,
+            collection_id=1,
             scope_name="scope",
             workspace_name="workspace",
             category=CollectionCategory.SUITE,
             name="sid",
             data={},
+            lookup="TODO",
+            label="test",
         )
         self.archive = CollectionInfo(
-            id=2,
+            collection_id=2,
             scope_name="scope",
             workspace_name="workspace",
             category=CollectionCategory.ARCHIVE,
             name="_",
             data={},
+            lookup="TODO",
+            label="test",
         )
         self.field = self.field_class(field="test")
         self.set_task_data_field_value("LOOKUP")
@@ -758,6 +763,12 @@ class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
 
     def test_suite_only(self) -> None:
         self.assertEqual(self.resolve(), (self.suite, None))
+        self.lookup_single_collection.assert_called_once_with(
+            "LOOKUP", label="test"
+        )
+        self.lookup_singleton_collection.assert_called_once_with(
+            CollectionCategory.ARCHIVE, label="test"
+        )
 
     def test_suite_archive(self) -> None:
         self.lookup_singleton_collection.return_value = self.archive
@@ -782,12 +793,14 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
     def setUp(self) -> None:
         super().setUp()
         self.suite_trixie_local = CollectionInfo(
-            id=1,
+            collection_id=1,
             scope_name="scope",
             workspace_name="workspace",
             category=CollectionCategory.SUITE,
             name="trixie-local",
             data={"components": ["main"]},
+            lookup="TODO",
+            label="test",
         )
         self.signing_key = "\n".join(
             (
@@ -843,13 +856,13 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
         )
 
         self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite"
+            "trixie-local@debian:suite", label="test"
         )
         self.get_server_setting.assert_called_once_with(
             "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
         )
         self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.id
+            self.suite_trixie_local.collection_id
         )
 
     def test_missing_components(self) -> None:
@@ -870,7 +883,7 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
             self.resolve()
 
         self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite"
+            "trixie-local@debian:suite", label="test"
         )
         self.get_server_setting.assert_called_once_with(
             "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
@@ -904,13 +917,13 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
             ],
         )
         self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite"
+            "trixie-local@debian:suite", label="test"
         )
         self.get_server_setting.assert_called_once_with(
             "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
         )
         self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.id
+            self.suite_trixie_local.collection_id
         )
 
     def test_explicit_components(self) -> None:
@@ -941,11 +954,11 @@ class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
             ],
         )
         self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite"
+            "trixie-local@debian:suite", label="test"
         )
         self.get_server_setting.assert_called_once_with(
             "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
         )
         self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.id
+            self.suite_trixie_local.collection_id
         )
