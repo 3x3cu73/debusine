@@ -425,6 +425,54 @@ class EnumTests(TestCase):
                         self.assertEqual(str(el), el.value)
 
 
+class BaseDynamicTaskDataTests(TestCase):
+    """Tests for ``BaseDynamicTaskData``."""
+
+    sample = task_models.BaseDynamicTaskData(
+        parameter_summary="ps",
+        subject="s",
+        runtime_context="rc",
+        configuration_context="cc",
+        task_input_fields={"field1": "value1"},
+    )
+
+    def test_serialize(self) -> None:
+        serialized = self.sample.model_dump(mode="json")
+        self.assertEqual(
+            serialized,
+            {
+                "parameter_summary": "ps",
+                "subject": "s",
+                "runtime_context": "rc",
+                "configuration_context": "cc",
+                "task_input_fields": {"field1": "value1"},
+            },
+        )
+
+        deserialized = task_models.BaseDynamicTaskData.model_validate(
+            serialized
+        )
+        self.assertEqual(deserialized, self.sample)
+
+    def test_serialize_exclude_unset(self) -> None:
+        serialized = self.sample.model_dump(mode="json", exclude_unset=True)
+        self.assertEqual(
+            serialized,
+            {
+                "parameter_summary": "ps",
+                "subject": "s",
+                "runtime_context": "rc",
+                "configuration_context": "cc",
+                "task_input_fields": {"field1": "value1"},
+            },
+        )
+
+        deserialized = task_models.BaseDynamicTaskData.model_validate(
+            serialized
+        )
+        self.assertEqual(deserialized, self.sample)
+
+
 class OutputDataTests(TestCase):
     """Tests for ``OutputData``."""
 
@@ -1162,6 +1210,102 @@ class DebDiffDynamicDataTests(TestCase):
                     subject=subject,
                 )
                 self.assertEqual(d.get_source_package_name(), expected)
+
+
+class BaseTaskInputArtifactTests(TestCase):
+    """Tests for :py:class:`BaseTaskInputArtifact`."""
+
+    data = DebianBinaryPackage(
+        srcpkg_name="unsigned",
+        srcpkg_version="1.0",
+        deb_fields={
+            "Package": "hello",
+            "Version": "1.0-1",
+            "Architecture": "amd64",
+        },
+        deb_control_files=[],
+    )
+
+    def test_serialize_data_none(self) -> None:
+        value = task_models.BaseTaskInputArtifact(
+            artifact_id=1, category=ArtifactCategory.BINARY_PACKAGE, data=None
+        )
+        self.assertEqual(
+            value.model_dump(),
+            {
+                "artifact_id": 1,
+                "category": "debian:binary-package",
+                "data": None,
+            },
+        )
+
+    def test_serialize_category_none(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError, "Category must be present if data is supplied"
+        ):
+            task_models.BaseTaskInputArtifact(
+                artifact_id=1, category=None, data=self.data
+            )
+
+    def test_serialize_invalid_category(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError, "Category 'foo' is not supported"
+        ):
+            task_models.BaseTaskInputArtifact(
+                artifact_id=1, category="foo", data=self.data
+            )
+
+    def test_serialize_category_data_none(self) -> None:
+        value = task_models.BaseTaskInputArtifact(
+            artifact_id=1, category=None, data=None
+        )
+        self.assertEqual(
+            value.model_dump(),
+            {"artifact_id": 1, "category": None, "data": None},
+        )
+
+    def test_deserialize_data_none(self) -> None:
+        serialized = {
+            "artifact_id": 1,
+            "category": "debian:binary-package",
+            "data": None,
+        }
+        deserialized = task_models.BaseTaskInputArtifact.model_validate(
+            serialized
+        )
+        self.assertEqual(
+            deserialized,
+            task_models.BaseTaskInputArtifact(
+                artifact_id=1,
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=None,
+            ),
+        )
+
+    def test_deserialize_category_none(self) -> None:
+        serialized = {
+            "artifact_id": 1,
+            "category": None,
+            "data": self.data,
+        }
+        with self.assertRaisesRegex(
+            ValueError, "Category must be present if data is supplied"
+        ):
+            task_models.BaseTaskInputArtifact.model_validate(serialized)
+
+    def test_deserialize_category_data_none(self) -> None:
+        serialized = {"artifact_id": 1, "category": None, "data": None}
+        deserialized = task_models.BaseTaskInputArtifact.model_validate(
+            serialized
+        )
+        self.assertEqual(
+            deserialized,
+            task_models.BaseTaskInputArtifact(
+                artifact_id=1,
+                category=None,
+                data=None,
+            ),
+        )
 
 
 class ArtifactInfoTests(TestCase):

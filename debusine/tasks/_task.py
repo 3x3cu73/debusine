@@ -368,6 +368,13 @@ class BaseExternalTask[
         self.executor: ExecutorInterface | None = None
         self.executor_instance: InstanceInterface | None = None
 
+        # Restore values of task input fields stored in dynamic data
+        if self.dynamic_data is not None:
+            for name, value in self.dynamic_data.task_input_fields.items():
+                if (field := self.inputs.get(name)) is None:
+                    continue
+                setattr(self, name, field.deserialize_value(value))
+
         self.post_init()
 
     def post_init(self) -> None:

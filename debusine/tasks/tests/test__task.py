@@ -51,6 +51,7 @@ from debusine.tasks import (
     ensure_artifact_categories,
     ensure_collection_category,
     get_provided_external_worker_tags,
+    inputs,
 )
 from debusine.tasks.executors import (
     ExecutorImageCategory,
@@ -733,6 +734,37 @@ class BaseTaskTests(TestCase):
         self.assertEqual(
             self.task.compute_dynamic_data(), BaseDynamicTaskData()
         )
+
+    @preserve_task_registry()
+    def test_input_field_values_from_task_data(self) -> None:
+        class TaskWithInputs(SampleBaseExternalTask[BaseTaskData]):
+            """Concrete task class with an input field."""
+
+            test_field = inputs.DebusineFQDNInput()
+
+        test_value = "test_restore_inputs.example.org"
+        task_data = BaseTaskData()
+        dynamic_data = BaseDynamicTaskData()
+        dynamic_data.task_input_fields["test_field"] = test_value
+
+        with self.spy(
+            "debusine.tasks.inputs.DebusineFQDNInput.deserialize_value"
+        ) as deserialize_method:
+            task = TaskWithInputs(
+                task_data.model_dump(), dynamic_data.model_dump()
+            )
+        self.assertEqual(task.test_field, test_value)
+        deserialize_method.assert_called_once()
+        self.assertEqual(deserialize_method.call_args.args[1], test_value)
+
+    def test_input_field_values_from_task_data_ignore_spurious(self) -> None:
+        task_data = BaseTaskData()
+        dynamic_data = BaseDynamicTaskData()
+        dynamic_data.task_input_fields["test_field"] = "test"
+        task = SampleBaseTask1(
+            task_data.model_dump(), dynamic_data.model_dump()
+        )
+        self.assertFalse(hasattr(task, "test_field"))
 
 
 class SampleBaseExternalTask1(

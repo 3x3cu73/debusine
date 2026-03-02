@@ -805,8 +805,11 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             work_request.task_data
             | {"task_configuration": task_config_collection.pk},
         )
+        assert result.dynamic_task_data is not None
+        dynamic_data = result.dynamic_task_data.copy()
+        task_input_fields = dynamic_data.pop("task_input_fields")
         self.assertEqual(
-            result.dynamic_task_data,
+            dynamic_data,
             {
                 "input_source_artifact_id": 1,
                 "input_binary_artifacts_ids": [],
@@ -816,6 +819,14 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "runtime_context": "binary-all+binary-any+source:sid",
                 "configuration_context": "sid",
             },
+        )
+        self.assertCountEqual(
+            task_input_fields.keys(),
+            [
+                "environment",
+                "input_binary_artifacts",
+                "input_source_artifact",
+            ],
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)

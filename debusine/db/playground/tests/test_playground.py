@@ -888,8 +888,11 @@ class PlaygroundTests(django.test.TestCase, TestCase):
             wr.configured_task_data,
             task_data | {"task_configuration": task_config_collection.id},
         )
+        assert wr.dynamic_task_data is not None
+        dynamic_data = wr.dynamic_task_data.copy()
+        task_input_fields = dynamic_data.pop("task_input_fields")
         self.assertEqual(
-            SbuildDynamicData.model_validate(wr.dynamic_task_data),
+            SbuildDynamicData.model_validate(dynamic_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
@@ -901,6 +904,16 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
             ),
+        )
+        self.assertCountEqual(
+            task_input_fields.keys(),
+            [
+                "debusine_fqdn",
+                "environment",
+                "extra_repositories",
+                "input_extra_binary_artifacts",
+                "input_source_artifact",
+            ],
         )
         self.assertCountEqual(
             wr.scheduler_tags_required,
@@ -1050,8 +1063,11 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 'input': {'source_artifact': source.pk},
             },
         )
+        assert wr.dynamic_task_data is not None
+        dynamic_data = wr.dynamic_task_data.copy()
+        task_input_fields = dynamic_data.pop("task_input_fields")
         self.assertEqual(
-            SbuildDynamicData.model_validate(wr.dynamic_task_data),
+            SbuildDynamicData.model_validate(dynamic_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
@@ -1063,6 +1079,16 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
             ),
+        )
+        self.assertCountEqual(
+            task_input_fields.keys(),
+            [
+                "debusine_fqdn",
+                "environment",
+                "extra_repositories",
+                "input_extra_binary_artifacts",
+                "input_source_artifact",
+            ],
         )
         self.assertCountEqual(
             wr.scheduler_tags_required,

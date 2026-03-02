@@ -149,7 +149,9 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         ):
             return
         if not hasattr(self.field_class, "serializer"):
-            self.fail(f"{self.field_class} has no serializer defined")
+            self.fail(
+                f"{self.field_class} has no serializer defined"
+            )  # pragma: no cover
 
 
 class SerializerTestCase(TestCase):
@@ -163,9 +165,7 @@ class SerializerTestCase(TestCase):
     ) -> InputArtifactMultiple:
         """Create an InputArtifactMultiple instance."""
         return InputArtifactMultiple(
-            label=label,
-            lookup=lookup,
-            artifacts=list(artifacts)
+            label=label, lookup=lookup, artifacts=list(artifacts)
         )
 
 
@@ -1119,6 +1119,13 @@ class PydanticListSerializerTests(SerializerTestCase):
         deserialized = serializer.deserialize(serialized)
         self.assertEqual(deserialized, [self.sample])
 
+    def test_deserialize_invalid_type(self) -> None:
+        serializer = PydanticListSerializer(DebianBinaryPackage)
+        with self.assertRaisesRegex(
+            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
+        ):
+            serializer.deserialize("foo")
+
 
 class MultiInputListSerializerTests(SerializerTestCase):
     """Tests for :py:class:`MultiInputListSerializer`."""
@@ -1167,8 +1174,8 @@ class MultiInputListSerializerTests(SerializerTestCase):
             serializer.deserialize(["foo"])
 
 
-class SuiteArchiveInfoSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`SuiteArchiveInfoSerializer`."""
+class SuiteArchiveInputSerializerTests(SerializerTestCase):
+    """Tests for :py:class:`SuiteArchiveInputSerializer`."""
 
     suite = InputCollectionSingle(
         label="field",
@@ -1213,6 +1220,13 @@ class SuiteArchiveInfoSerializerTests(SerializerTestCase):
             ValueError, r"Value 'foo' is not an instance of <class 'list'>"
         ):
             serializer.deserialize("foo")
+
+    def test_deserialize_invalid_length(self) -> None:
+        serializer = SuiteArchiveInputSerializer()
+        with self.assertRaisesRegex(
+            ValueError, r"Value \[\] should be a list of exactly two items"
+        ):
+            serializer.deserialize([])
 
 
 class ExtraRepositoriesSerializerTests(SerializerTestCase):

@@ -673,6 +673,9 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     # same task, and is used to look up configuration parameters.
     configuration_context: str | None = None
 
+    #: Storage for resolved task input fields
+    task_input_fields: dict[str, Any] = pydantic.Field(default_factory=dict)
+
     def get_source_package_name(self) -> str | None:
         """
         Extract the source package name.
@@ -1606,6 +1609,8 @@ class BaseTaskInputArtifact(BaseTaskInput):
     @classmethod
     def _validate_category(cls, category: Any) -> Any:
         """Validate the category field."""
+        if category is None:
+            return None
         if category not in ARTIFACT_DATA_MODELS_BY_CATEGORY:
             raise ValueError(f"Category {category!r} is not supported")
         return category
@@ -1616,7 +1621,8 @@ class BaseTaskInputArtifact(BaseTaskInput):
         """Validate and deserialize the data field."""
         if data is None:
             return None
-        category = info.data["category"]
+        if (category := info.data.get("category")) is None:
+            raise ValueError("Category must be present if data is supplied")
         artifact_cls = ARTIFACT_DATA_MODELS_BY_CATEGORY[category]
         return artifact_cls.model_validate(data)
 
