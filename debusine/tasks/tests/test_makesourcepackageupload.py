@@ -25,7 +25,6 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MakeSourcePackageUpload, TaskConfigError
 from debusine.tasks.models import MakeSourcePackageUploadDynamicData
-from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -67,18 +66,19 @@ class MakeSourcePackageUploadTests(
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            input_source_artifact=ArtifactInfo(
-                id=421,
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name="hello", version="1.0", type="dpkg", dsc_fields={}
-                ),
+        self.task_db = MockTaskDatabase()
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
+            id=421,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
         )
 

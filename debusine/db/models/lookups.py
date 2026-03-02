@@ -27,8 +27,8 @@ from debusine.db.models.auth import User
 from debusine.db.models.collections import Collection, CollectionItem
 from debusine.db.models.work_requests import WorkRequest
 from debusine.db.models.workspaces import Workspace
-from debusine.tasks.models import LookupDict, LookupSingle
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.models import ArtifactInfo, LookupDict, LookupSingle
+from debusine.tasks.server import CollectionInfo
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -115,7 +115,7 @@ class LookupResultArtifact(LookupResult):
     def as_info(self) -> ArtifactInfo:
         """Return a serializable summary of this result."""
         return ArtifactInfo(
-            id=self.artifact.id,
+            artifact_id=self.artifact.id,
             category=self.artifact.category,
             data=self.artifact.create_data(),
         )

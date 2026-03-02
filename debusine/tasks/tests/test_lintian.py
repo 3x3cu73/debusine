@@ -34,11 +34,12 @@ from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.models import (
+    ArtifactInfo,
     BackendType,
     LintianDynamicData,
     LintianFailOnSeverity,
 )
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -89,22 +90,24 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         super().configure_task(task_data, override, remove)
 
         self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            input_source_artifact=ArtifactInfo(
-                id=5,
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name="hello",
-                    version="1.0",
-                    type="dpkg",
-                    dsc_fields={},
-                ),
-            ),
             input_binary_artifacts=MultipleArtifactInfo(),
+        )
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
+            id=5,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello",
+                version="1.0",
+                type="dpkg",
+                dsc_fields={},
+            ),
         )
 
     def assert_parse_output(
@@ -775,7 +778,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=6,
+                        artifact_id=6,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=DebianBinaryPackage(
                             srcpkg_name="hello-bin",
@@ -805,7 +808,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def test_compute_dynamic_data_subject_debian_upload(self) -> None:
         """compute_dynamic_data subject is package name of source artifact."""
-        self.task_db.field_values["input_source_artifact"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
             data=DebianUpload(
@@ -832,7 +836,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 }
             }
         )
-        self.task_db.field_values["input_source_artifact"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
             data=DebianUpload(
@@ -863,7 +868,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 "output": {"source_analysis": False},
             }
         )
-        self.task_db.field_values["input_source_artifact"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
             data=DebianUpload(
@@ -880,7 +886,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=6,
+                        artifact_id=6,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=DebianBinaryPackage(
                             srcpkg_name="hello-bin",
@@ -910,7 +916,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """compute_dynamic_data set to source artifact without binaries."""
         self.configure_task(remove=["environment"])
         self.task_db.field_values["environment"] = None
-        self.task_db.field_values["input_source_artifact"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
             data=DebianUpload(
@@ -940,7 +947,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=6,
+                        artifact_id=6,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=DebianBinaryPackage(
                             srcpkg_name="hello",

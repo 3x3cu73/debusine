@@ -40,14 +40,12 @@ from debusine.client.models import (
 )
 from debusine.tasks import Piuparts, TaskConfigError
 from debusine.tasks.models import (
+    ArtifactInfo,
     BackendType,
     ExtraExternalRepository,
     PiupartsDynamicData,
 )
-from debusine.tasks.server import (
-    ArtifactInfo,
-    MultipleArtifactInfo,
-)
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -100,26 +98,28 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         super().configure_task(task_data, override, remove)
 
         self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            base_tgz=ArtifactInfo(
-                id=44,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
             input_binary_artifacts=MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=421,
+                        artifact_id=421,
                         category=ArtifactCategory.UPLOAD,
                         data=self._binary_upload_data,
                     ),
                 )
             ),
             extra_repositories=None,
+        )
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "base_tgz",
+            id=44,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
         )
 
     def test_configure_fails_with_missing_required_data(
@@ -256,12 +256,14 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.configure_task(
             override={"base_tgz": "debian/match:codename=bookworm"}
         )
-        self.task_db.field_values["environment"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.field_values["base_tgz"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "base_tgz",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(codename="bookworm"),
@@ -345,12 +347,14 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             override={"input": {"binary_artifacts": [421, 422]}}
         )
 
-        self.task_db.field_values["environment"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "environment",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.field_values["base_tgz"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "base_tgz",
             id=45,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(codename="bookworm"),
@@ -359,12 +363,12 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=421,
+                        artifact_id=421,
                         category=ArtifactCategory.UPLOAD,
                         data=self._binary_upload_data,
                     ),
                     ArtifactInfo(
-                        id=422,
+                        artifact_id=422,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",

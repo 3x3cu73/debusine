@@ -23,24 +23,19 @@ from typing import Any, TYPE_CHECKING, overload
 
 from debusine.artifacts.models import (
     ArtifactCategory,
-    ArtifactData,
     CollectionCategory,
 )
 from debusine.client.models import RelationType
-from debusine.tasks.models import BackendType, LookupMultiple, LookupSingle
+from debusine.tasks.models import (
+    ArtifactInfo,
+    BackendType,
+    LookupMultiple,
+    LookupSingle,
+)
 
 if TYPE_CHECKING:
     from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
-
-
-@dataclass
-class ArtifactInfo:
-    """Information about an artifact."""
-
-    id: int
-    category: str
-    data: ArtifactData
 
 
 class MultipleArtifactInfo(tuple[ArtifactInfo, ...]):
@@ -48,7 +43,7 @@ class MultipleArtifactInfo(tuple[ArtifactInfo, ...]):
 
     def get_ids(self) -> list[int]:
         """Return the ID of each artifact."""
-        return [item.id for item in self]
+        return [item.artifact_id for item in self]
 
 
 @dataclass

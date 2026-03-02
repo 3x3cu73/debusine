@@ -45,7 +45,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.server import CollectionInfo
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
@@ -67,7 +67,8 @@ class SignRepositoryIndexTests(
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.field_values["unsigned"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "unsigned",
             id=2,
             category=ArtifactCategory.REPOSITORY_INDEX,
             data=EmptyArtifactData(),

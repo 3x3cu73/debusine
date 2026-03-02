@@ -32,12 +32,12 @@ from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
+    ArtifactInfo,
     BackendType,
     LookupMultiple,
     LookupSingle,
 )
 from debusine.tasks.server import (
-    ArtifactInfo,
     CollectionInfo,
     MultipleArtifactInfo,
     TaskDatabaseInterface,

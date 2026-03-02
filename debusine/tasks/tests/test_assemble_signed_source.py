@@ -40,10 +40,11 @@ from debusine.client.models import (
 from debusine.tasks import AssembleSignedSource, FALLBACK_ARCHITECTURE
 from debusine.tasks.assemble_signed_source import AssembleError
 from debusine.tasks.models import (
+    ArtifactInfo,
     AssembleSignedSourceDynamicData,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -96,35 +97,37 @@ class AssembleSignedSourceTests(
         self.task.workspace_name = "testing"
 
         self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            template=ArtifactInfo(
-                id=11,
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data=DebianBinaryPackage(
-                    srcpkg_name="template",
-                    srcpkg_version="1.0-1",
-                    deb_fields={
-                        "Package": "hello",
-                        "Version": "1.0-1",
-                        "Architecture": "amd64",
-                    },
-                    deb_control_files=[],
-                ),
-            ),
             signed=MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=12,
+                        artifact_id=12,
                         category=ArtifactCategory.SIGNING_OUTPUT,
                         data=DebusineSigningOutput(
                             purpose=KeyPurpose.UEFI, fingerprint="", results=[]
                         ),
                     ),
                 )
+            ),
+        )
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "template",
+            id=11,
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data=DebianBinaryPackage(
+                srcpkg_name="template",
+                srcpkg_version="1.0-1",
+                deb_fields={
+                    "Package": "hello",
+                    "Version": "1.0-1",
+                    "Architecture": "amd64",
+                },
+                deb_control_files=[],
             ),
         )
 

@@ -43,12 +43,12 @@ from debusine.tasks.inputs import (
     UploadArtifactsInput,
 )
 from debusine.tasks.models import (
+    ArtifactInfo,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     LookupMultiple,
 )
 from debusine.tasks.server import (
-    ArtifactInfo,
     CollectionInfo,
     MultipleArtifactInfo,
     TaskDatabaseInterface,
@@ -459,7 +459,7 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
     """Tests for :py:class:`UploadArtifactsInput`."""
 
     binary = ArtifactInfo(
-        id=1,
+        artifact_id=1,
         category=ArtifactCategory.BINARY_PACKAGE,
         data=DebianBinaryPackage(
             srcpkg_name="unsigned",
@@ -473,7 +473,7 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
         ),
     )
     binary1 = ArtifactInfo(
-        id=1,
+        artifact_id=1,
         category=ArtifactCategory.BINARY_PACKAGE,
         data=DebianBinaryPackage(
             srcpkg_name="unsigned",
@@ -487,7 +487,7 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
         ),
     )
     binary2 = ArtifactInfo(
-        id=2,
+        artifact_id=2,
         category=ArtifactCategory.BINARY_PACKAGE,
         data=DebianBinaryPackage(
             srcpkg_name="unsigned-doc",
@@ -501,7 +501,7 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
         ),
     )
     upload = ArtifactInfo(
-        id=3,
+        artifact_id=3,
         category=ArtifactCategory.UPLOAD,
         data=DebianUpload(
             type="dpkg",

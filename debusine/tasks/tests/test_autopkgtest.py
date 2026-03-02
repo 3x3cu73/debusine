@@ -38,6 +38,7 @@ from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.models import (
+    ArtifactInfo,
     AutopkgtestDynamicData,
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
@@ -47,7 +48,6 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.server import (
-    ArtifactInfo,
     MultipleArtifactInfo,
 )
 from debusine.tasks.tests.helper_mixin import (
@@ -99,27 +99,15 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         self.task.work_request_id = 170
 
         self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            input_source_artifact=ArtifactInfo(
-                id=5,
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name="hello", version="1.0", type="dpkg", dsc_fields={}
-                ),
-            ),
             input_binary_artifacts=MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=10,
+                        artifact_id=10,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=self.create_binary_package_data("hello"),
                     ),
                     ArtifactInfo(
-                        id=11,
+                        artifact_id=11,
                         category=ArtifactCategory.UPLOAD,
                         data=self.create_upload_data("hello"),
                     ),
@@ -127,6 +115,20 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             ),
             input_context_artifacts=MultipleArtifactInfo(),
             extra_repositories=None,
+        )
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
+            id=5,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello", version="1.0", type="dpkg", dsc_fields={}
+            ),
         )
 
     def mock_executor(self) -> None:
@@ -641,12 +643,12 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=10,
+                        artifact_id=10,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=self.create_binary_package_data("hello"),
                     ),
                     ArtifactInfo(
-                        id=12,
+                        artifact_id=12,
                         category=ArtifactCategory.UPLOAD,
                         data=self.create_upload_data("hello"),
                     ),
@@ -658,12 +660,12 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 MultipleArtifactInfo(
                     (
                         ArtifactInfo(
-                            id=2,
+                            artifact_id=2,
                             category=ArtifactCategory.BINARY_PACKAGE,
                             data=self.create_binary_package_data("context"),
                         ),
                         ArtifactInfo(
-                            id=4,
+                            artifact_id=4,
                             category=ArtifactCategory.UPLOAD,
                             data=self.create_upload_data("context"),
                         ),

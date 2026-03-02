@@ -73,7 +73,7 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test.django import (
     PlaygroundTestCase,
@@ -102,13 +102,23 @@ class SchedulerTestCase(PlaygroundTestCase):
         ],
     )
 
-    field_values = {
-        "environment": ArtifactInfo(
+    playground: "Playground"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_db = MockTaskDatabase(
+            input_extra_binary_artifacts=MultipleArtifactInfo(),
+            extra_repositories=None,
+            debusine_fqdn="debusine.example.net",
+        )
+        self.task_db.set_field_artifact(
+            "environment",
             id=2,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
-        ),
-        "input_source_artifact": ArtifactInfo(
+        )
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
             id=10,
             category=ArtifactCategory.SOURCE_PACKAGE,
             data=DebianSourcePackage(
@@ -117,19 +127,13 @@ class SchedulerTestCase(PlaygroundTestCase):
                 type="dpkg",
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
-        ),
-        "input_extra_binary_artifacts": MultipleArtifactInfo(),
-        "extra_repositories": None,
-        "debusine_fqdn": "debusine.example.net",
-    }
-
-    playground: "Playground"
+        )
 
     def patch_task_database(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.db.models.task_database.TaskDatabase",
-            side_effect=lambda _: MockTaskDatabase(**self.field_values),
+            side_effect=lambda _: self.task_db,
         )
         task_database_patcher.start()
         self.addCleanup(task_database_patcher.stop)
@@ -759,24 +763,26 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 ],
             }
         )
-        self.field_values = {
-            "environment": ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
+        self.task_db.set_field_artifact(
+            "environment",
+            id=2,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
+            id=1,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello",
+                version="1.0-1",
+                type="dpkg",
+                dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
-            "input_source_artifact": ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name="hello",
-                    version="1.0-1",
-                    type="dpkg",
-                    dsc_fields={"Package": "hello", "Version": "1.0-1"},
-                ),
-            ),
-            "input_binary_artifacts": MultipleArtifactInfo(),
-        }
+        )
+        self.task_db.field_values["input_binary_artifacts"] = (
+            MultipleArtifactInfo()
+        )
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's native architecture.
         work_request = self.playground.create_worker_task(

@@ -32,6 +32,7 @@ from debusine.db.models.permissions import (
     permission_filter,
 )
 from debusine.db.models.workspaces import Workspace
+from debusine.tasks.models import ArtifactInfo
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
@@ -385,6 +386,14 @@ class Artifact(models.Model):
         if label := data.get_label():
             return label
         return str(self.category)
+
+    def as_info(self) -> ArtifactInfo:
+        """Return an ArtifactInfo for this artifact."""
+        return ArtifactInfo(
+            artifact_id=self.id,
+            category=self.category,
+            data=self.create_data(),
+        )
 
     def effective_expiration_delay(self) -> dt.timedelta:
         """Return expiration_delay, inherited if None."""

@@ -50,8 +50,8 @@ from debusine.signing.tasks import Sign
 from debusine.signing.tasks.models import SignDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks import FALLBACK_ARCHITECTURE
-from debusine.tasks.models import WorkerType
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.models import ArtifactInfo, WorkerType
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 from debusine.utils import is_command_available
@@ -121,7 +121,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
         self.task_db.field_values["unsigned"] = MultipleArtifactInfo(
             (
                 ArtifactInfo(
-                    id=2,
+                    artifact_id=2,
                     category=ArtifactCategory.SIGNING_INPUT,
                     data=DebusineSigningInput(),
                 ),
@@ -248,7 +248,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
         self.task_db.field_values["unsigned"] = MultipleArtifactInfo(
             (
                 ArtifactInfo(
-                    id=2,
+                    artifact_id=2,
                     category=ArtifactCategory.SIGNING_INPUT,
                     data=DebusineSigningInput(binary_package_name="hello"),
                 ),

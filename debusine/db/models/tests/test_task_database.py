@@ -30,7 +30,6 @@ from debusine.db.playground import scenarios
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.models import LookupMultiple
 from debusine.tasks.server import (
-    ArtifactInfo,
     CollectionInfo,
     TaskDatabaseInterface,
 )
@@ -105,22 +104,14 @@ class TaskDatabaseTests(TestCase):
             task_db.lookup_single_artifact(
                 "debian@debian:environments/match:codename=bookworm"
             ),
-            ArtifactInfo(
-                id=artifact.id,
-                category=artifact.category,
-                data=artifact.create_data(),
-            ),
+            artifact.as_info(),
         )
         self.assertEqual(
             task_db.lookup_single_artifact(
                 "debian/match:codename=bookworm",
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
-            ArtifactInfo(
-                id=artifact.id,
-                category=artifact.category,
-                data=artifact.create_data(),
-            ),
+            artifact.as_info(),
         )
         with self.assertRaisesRegex(
             LookupError,
@@ -156,28 +147,14 @@ class TaskDatabaseTests(TestCase):
                     {"collection": "debian@debian:environments"}
                 )
             ),
-            [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.create_data(),
-                )
-                for artifact in artifacts
-            ],
+            [artifact.as_info() for artifact in artifacts],
         )
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
                 LookupMultiple.model_validate({"collection": "debian"}),
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
-            [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.create_data(),
-                )
-                for artifact in artifacts
-            ],
+            [artifact.as_info() for artifact in artifacts],
         )
         with self.assertRaisesRegex(
             LookupError,
@@ -207,13 +184,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactCategory.SOURCE_PACKAGE,
                 relation_type=RelationType.EXTENDS,
             ),
-            [
-                ArtifactInfo(
-                    id=upload_artifacts.source.id,
-                    category=upload_artifacts.source.category,
-                    data=upload_artifacts.source.create_data(),
-                )
-            ],
+            [upload_artifacts.source.as_info()],
         )
         self.assertCountEqual(
             task_db.find_related_artifacts(
@@ -227,14 +198,7 @@ class TaskDatabaseTests(TestCase):
                 ArtifactCategory.BINARY_PACKAGE,
                 relation_type=RelationType.EXTENDS,
             ),
-            [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.create_data(),
-                )
-                for artifact in upload_artifacts.binaries
-            ],
+            [artifact.as_info() for artifact in upload_artifacts.binaries],
         )
 
         self.playground.create_artifact_relation(
@@ -246,13 +210,7 @@ class TaskDatabaseTests(TestCase):
             task_db.find_related_artifacts(
                 [upload_artifacts.upload.id], ArtifactCategory.SOURCE_PACKAGE
             ),
-            [
-                ArtifactInfo(
-                    id=upload_artifacts.source.id,
-                    category=upload_artifacts.source.category,
-                    data=upload_artifacts.source.create_data(),
-                )
-            ],
+            [upload_artifacts.source.as_info()],
         )
 
     def test_lookup_single_collection(self) -> None:

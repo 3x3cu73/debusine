@@ -26,8 +26,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import DebDiff, TaskConfigError
-from debusine.tasks.models import DebDiffDynamicData
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.models import ArtifactInfo, DebDiffDynamicData
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -62,21 +62,16 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         super().configure_task(task_data, override, remove)
 
         self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
             source_artifacts=[
                 ArtifactInfo(
-                    id=421,
+                    artifact_id=421,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=DebianSourcePackage(
                         name="hello", version="1.0", type="dpkg", dsc_fields={}
                     ),
                 ),
                 ArtifactInfo(
-                    id=123,
+                    artifact_id=123,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=DebianSourcePackage(
                         name="hello", version="1.1", type="dpkg", dsc_fields={}
@@ -84,6 +79,12 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 ),
             ],
             binary_artifacts=[],
+        )
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
         )
 
     def test_configure_fails_with_missing_required_data(
@@ -159,7 +160,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=500,
+                        artifact_id=500,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -176,7 +177,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=501,
+                        artifact_id=501,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -205,7 +206,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=500,
+                        artifact_id=500,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -222,7 +223,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=501,
+                        artifact_id=501,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -260,7 +261,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=500,
+                        artifact_id=500,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -277,7 +278,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=501,
+                        artifact_id=501,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -325,7 +326,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=500,
+                        artifact_id=500,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -341,7 +342,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=501,
+                        artifact_id=501,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=DebianBinaryPackage(
                             srcpkg_name="linux-base",
@@ -368,7 +369,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=500,
+                        artifact_id=500,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -380,7 +381,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                         ),
                     ),
                     ArtifactInfo(
-                        id=501,
+                        artifact_id=501,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -396,7 +397,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=502,
+                        artifact_id=502,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -408,7 +409,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                         ),
                     ),
                     ArtifactInfo(
-                        id=503,
+                        artifact_id=503,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",

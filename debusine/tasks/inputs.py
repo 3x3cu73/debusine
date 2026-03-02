@@ -26,6 +26,7 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
+    ArtifactInfo,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
@@ -33,7 +34,6 @@ from debusine.tasks.models import (
     LookupSingle,
 )
 from debusine.tasks.server import (
-    ArtifactInfo,
     CollectionInfo,
     MultipleArtifactInfo,
     TaskDatabaseInterface,
@@ -388,7 +388,7 @@ class UploadArtifactsInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
         for i, info in enumerate(infos):
             if info.category == ArtifactCategory.UPLOAD:
                 # File uploads for later expansion
-                upload_ids.append(info.id)
+                upload_ids.append(info.artifact_id)
             else:
                 self.check_category(info, f"{self.field}[{i}]")
                 result.append(info)

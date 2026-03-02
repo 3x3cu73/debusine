@@ -45,7 +45,6 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.server import (
-    ArtifactInfo,
     MultipleArtifactInfo,
 )
 from debusine.tasks.tests.helper_mixin import (
@@ -103,21 +102,23 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task.workspace_name = "testing"
 
         self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            input_source_artifact=ArtifactInfo(
-                id=5,
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                data=DebianSourcePackage(
-                    name="hello", version="1.0", type="dpkg", dsc_fields={}
-                ),
-            ),
             input_extra_binary_artifacts=MultipleArtifactInfo(),
             extra_repositories=None,
             debusine_fqdn="debusine.example.com",
+        )
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
+        self.task_db.set_field_artifact(
+            "input_source_artifact",
+            id=5,
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello", version="1.0", type="dpkg", dsc_fields={}
+            ),
         )
 
         self.task.logger.disabled = True
@@ -526,7 +527,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
         self.configure_task(override={"build_architecture": "mipsel"})
-        self.task_db.field_values["environment"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
@@ -881,7 +883,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         data = self.configuration("amd64", ["any"])
         data["backend"] = BackendType.INCUS_LXC
         self.configure_task(data)
-        self.task_db.field_values["environment"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),

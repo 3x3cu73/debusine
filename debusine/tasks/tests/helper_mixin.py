@@ -26,6 +26,7 @@ from unittest.mock import MagicMock
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    ArtifactData,
     CollectionCategory,
     WorkRequestResults,
 )
@@ -47,6 +48,7 @@ from debusine.tasks.executors import (
     UnshareInstance,
 )
 from debusine.tasks.models import (
+    ArtifactInfo,
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
@@ -56,7 +58,6 @@ from debusine.tasks.models import (
     LookupSingle,
 )
 from debusine.tasks.server import (
-    ArtifactInfo,
     CollectionInfo,
     MultipleArtifactInfo,
     TaskDatabaseInterface,
@@ -86,6 +87,19 @@ class MockTaskDatabase(TaskDatabaseInterface):
     def __init__(self, **field_values: Any) -> None:
         """Construct a :py:class:`MockTaskDatabase`."""
         self.field_values: dict[str, Any] = {**field_values}
+
+    def set_field_artifact(
+        self,
+        name: str,
+        *,
+        id: int,  # noqa: A002
+        category: ArtifactCategory,
+        data: ArtifactData,
+    ) -> None:
+        """Set the value of an input field for an artifact lookup."""
+        self.field_values[name] = ArtifactInfo(
+            artifact_id=id, category=category, data=data
+        )
 
     @overload
     def lookup_single_artifact(

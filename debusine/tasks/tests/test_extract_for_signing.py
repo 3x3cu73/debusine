@@ -30,10 +30,11 @@ from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import ExtractForSigning, FALLBACK_ARCHITECTURE
 from debusine.tasks.extract_for_signing import ExtractError
 from debusine.tasks.models import (
+    ArtifactInfo,
     ExtractForSigningDynamicData,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -95,12 +96,12 @@ class ExtractForSigningTests(
 
         self.task_db = MockTaskDatabase(
             environment=ArtifactInfo(
-                id=1,
+                artifact_id=1,
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data=create_system_tarball_data(),
             ),
             template_artifact=ArtifactInfo(
-                id=2,
+                artifact_id=2,
                 category=ArtifactCategory.BINARY_PACKAGE,
                 data=DebianBinaryPackage(
                     srcpkg_name="template",
@@ -112,7 +113,7 @@ class ExtractForSigningTests(
             binary_artifacts=MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=3,
+                        artifact_id=3,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=DebianBinaryPackage(
                             srcpkg_name="unsigned",
@@ -126,7 +127,7 @@ class ExtractForSigningTests(
                         ),
                     ),
                     ArtifactInfo(
-                        id=4,
+                        artifact_id=4,
                         category=ArtifactCategory.BINARY_PACKAGE,
                         data=DebianBinaryPackage(
                             srcpkg_name="unsigned",

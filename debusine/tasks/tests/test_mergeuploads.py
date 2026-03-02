@@ -29,8 +29,8 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MergeUploads, TaskConfigError
 from debusine.tasks.mergeuploads import MergeUploadsError
-from debusine.tasks.models import MergeUploadsDynamicData
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.models import ArtifactInfo, MergeUploadsDynamicData
+from debusine.tasks.server import MultipleArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -70,7 +70,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             uploads=MultipleArtifactInfo(
                 (
                     ArtifactInfo(
-                        id=421,
+                        artifact_id=421,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -82,7 +82,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                         ),
                     ),
                     ArtifactInfo(
-                        id=666,
+                        artifact_id=666,
                         category=ArtifactCategory.UPLOAD,
                         data=DebianUpload(
                             type="dpkg",
@@ -159,7 +159,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         self.task_db.field_values["uploads"] = MultipleArtifactInfo(
             (
                 ArtifactInfo(
-                    id=421,
+                    artifact_id=421,
                     category=ArtifactCategory.UPLOAD,
                     data=DebianUpload(
                         type="dpkg",
@@ -171,7 +171,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                     ),
                 ),
                 ArtifactInfo(
-                    id=666,
+                    artifact_id=666,
                     category=ArtifactCategory.UPLOAD,
                     data=DebianUpload(
                         type="dpkg",
@@ -204,7 +204,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         self.task_db.field_values["uploads"] = MultipleArtifactInfo(
             (
                 ArtifactInfo(
-                    id=421,
+                    artifact_id=421,
                     category=ArtifactCategory.UPLOAD,
                     data=DebianUpload(
                         type="dpkg",
@@ -216,7 +216,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                     ),
                 ),
                 ArtifactInfo(
-                    id=666,
+                    artifact_id=666,
                     category=ArtifactCategory.UPLOAD,
                     data=DebianUpload(
                         type="dpkg",
