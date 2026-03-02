@@ -96,14 +96,15 @@ class Piuparts(
         self._scripts_dir: Path | None = None
 
     @override
-    def get_subject(self) -> str | None:
-        package_names = []
+    def get_subject(self) -> str:
+        package_names = set()
         for i, binary_artifact in enumerate(self.input_binary_artifacts):
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
             )
-            package_names.append(get_source_package_name(binary_artifact.data))
+            package_names.add(get_source_package_name(binary_artifact.data))
+
         package_names_sorted = sorted(package_names)
         return " ".join(package_names_sorted)
 
@@ -127,14 +128,16 @@ class Piuparts(
         base_tgz = self.base_tgz
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
-        package_names = []
+        source_package_names = set()
         source_versions = set()
-        for i, binary_artifact in enumerate(self.input_binary_artifacts):
+        for binary_artifact in self.input_binary_artifacts:
             assert isinstance(
                 binary_artifact.data,
                 (DebianBinaryPackage, DebianUpload),
             )
-            package_names.append(get_source_package_name(binary_artifact.data))
+            source_package_names.add(
+                get_source_package_name(binary_artifact.data)
+            )
             source_versions.add(
                 get_source_package_version(binary_artifact.data)
             )
@@ -142,13 +145,14 @@ class Piuparts(
         runtime_context = (
             f"{base_tgz.data.codename}:{self.build_architecture()}"
         )
-        package_names_sorted = sorted(package_names)
 
-        if len(package_names_sorted) == 1 and len(source_versions) == 1:
-            source_version = next(iter(source_versions))
-            parameter_summary = f"{package_names_sorted[0]}_{source_version}"
+        subject = self.get_subject()
+        if len(source_package_names) == 1 and len(source_versions) == 1:
+            (source_version,) = source_versions
+            (source_package_name,) = source_package_names
+            parameter_summary = f"{source_package_name}_{source_version}"
         else:
-            parameter_summary = " ".join(package_names_sorted)
+            parameter_summary = subject
 
         # TODO: It would probably be better to get the architecture of the
         # input binary artifacts and use that.
@@ -159,7 +163,7 @@ class Piuparts(
             extra_repositories=self.extra_repositories,
             input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
-            subject=self.get_subject(),
+            subject=subject,
             parameter_summary=parameter_summary,
             runtime_context=runtime_context,
             configuration_context=self.get_configuration_context(),
