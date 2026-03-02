@@ -1599,7 +1599,17 @@ class BaseInputArtifactSingle(BaseTaskInputArtifact, BaseLabeledTaskInput):
     lookup: LookupSingle
 
 
-class ArtifactInfo(BaseInputArtifactSingle):
+class InputArtifactSingle(BaseInputArtifactSingle):
+    """Represent a declared single input artifact for a task."""
+
+    def resolved_ids(self) -> list[int]:
+        """Return [artifact_id] or []."""
+        return [] if self.artifact_id is None else [self.artifact_id]
+
+
+# TODO: merge into InputArtifactSingle when we have a better way to fill the
+# required fields of ArtifactInfo also for workflows
+class ArtifactInfo(InputArtifactSingle):
     """Information about an artifact."""
 
     # Redefined as not None
@@ -1611,17 +1621,6 @@ class ArtifactInfo(BaseInputArtifactSingle):
     def id(self) -> int:
         """Compatibility alias for artifact_id."""
         return self.artifact_id
-
-
-class InputArtifactSingle(BaseInputArtifactSingle):
-    """Represent a declared single input artifact for a task."""
-
-    # Redefined as not None
-    lookup: LookupSingle
-
-    def resolved_ids(self) -> list[int]:
-        """Return [artifact_id] or []."""
-        return [] if self.artifact_id is None else [self.artifact_id]
 
 
 class InputArtifactMultiple(BaseLabeledTaskInput):
