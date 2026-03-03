@@ -195,6 +195,10 @@ class TaskDatabase(TaskDatabaseInterface):
         return value
 
     @override
+    def get_fallback_architecture(self) -> str:
+        return self.work_request.get_fallback_architecture()
+
+    @override
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
         # Import here to prevent circular imports
         from debusine.server.collections import DebianSuiteManager

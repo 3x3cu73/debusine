@@ -3708,6 +3708,14 @@ class WorkRequest(models.Model):
 
         return f"{name}: {dynamic_task_data.parameter_summary}"
 
+    def get_fallback_architecture(self) -> str:
+        """
+        Return the fallback build architecture.
+
+        This is used as build architecture for tasks that do not specify one.
+        """
+        return "amd64"
+
 
 #: Regexp matching the structure of notification channel names
 notification_channel_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")

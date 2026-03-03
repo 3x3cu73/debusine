@@ -30,6 +30,7 @@ from debusine.tasks import (
 )
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import (
+    BuildArchitectureInput,
     DataFieldInput,
     DataListFieldInput,
     DebusineFQDNInput,
@@ -103,6 +104,9 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         )
         self.get_server_setting = self.enterContext(
             mock.patch.object(self.task_database, "get_server_setting")
+        )
+        self.get_fallback_architecture = self.enterContext(
+            mock.patch.object(self.task_database, "get_fallback_architecture")
         )
         self.export_suite_signing_keys = self.enterContext(
             mock.patch.object(self.task_database, "export_suite_signing_keys")
@@ -223,6 +227,16 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
             TaskConfigError, r"Cannot access unresolved input 'field'"
         ):
             a.field
+
+    def test_field_is_resolved(self) -> None:
+        class A(TaskFieldContainer):
+            field = ConcreteTaskInput("test")
+
+        a = A()
+
+        self.assertFalse(a.field_is_resolved("field"))
+        a.field = "foo"
+        self.assertTrue(a.field_is_resolved("field"))
 
 
 class ConcreteDataFieldInput(DataFieldInput[int, None]):
@@ -1026,6 +1040,27 @@ class DebusineFQDNInputTests(InputTests[DebusineFQDNInput]):
         self.get_server_setting.return_value = "FQDN"
         self.assertEqual(self.resolve(), "FQDN")
         self.get_server_setting.assert_called_once_with("DEBUSINE_FQDN")
+
+
+class BuildArchitectureInputTests(InputTests[BuildArchitectureInput]):
+    """Tests for :py:class:`BuildArchitectureInput`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.field = self.field_class()
+
+    def test_with_value(self) -> None:
+        self.set_task_data_field_value("arm64")
+        self.assertEqual(self.resolve(), "arm64")
+        self.get_fallback_architecture.assert_not_called()
+
+    def test_with_fallback(self) -> None:
+        self.set_task_data_field_value(None)
+        self.get_fallback_architecture.return_value = (
+            mock.sentinel.build_architecture
+        )
+        self.assertEqual(self.resolve(), mock.sentinel.build_architecture)
+        self.get_fallback_architecture.assert_called_once_with()
 
 
 class ScalarSerializerTests(SerializerTestCase):

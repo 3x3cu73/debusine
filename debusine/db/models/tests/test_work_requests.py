@@ -3500,6 +3500,12 @@ class WorkRequestTests(TestCase):
         work_request.configured_task_data = {"test": 2}
         self.assertEqual(work_request.used_task_data, {"test": 2})
 
+    def test_get_fallback_architecture(self) -> None:
+        work_request = self.playground.create_worker_task(
+            task_name="noop", mark_pending=True
+        )
+        self.assertEqual(work_request.get_fallback_architecture(), "amd64")
+
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     """Tests for the WorkRequest class scheduling."""

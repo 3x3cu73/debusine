@@ -185,6 +185,10 @@ class TaskDatabaseInterface(ABC):
         """Look up a Django setting (strings only)."""
 
     @abstractmethod
+    def get_fallback_architecture(self) -> str:
+        """Look up the fallback architecture."""
+
+    @abstractmethod
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
         """Export signing keys for a suite as an ASCII-armored keyring."""
 

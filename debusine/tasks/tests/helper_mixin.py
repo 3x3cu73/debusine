@@ -211,6 +211,10 @@ class MockTaskDatabase(TaskDatabaseInterface):
         raise NotImplementedError("get_server_setting")
 
     @override
+    def get_fallback_architecture(self) -> str:
+        raise NotImplementedError("get_fallback_architecture")
+
+    @override
     def export_suite_signing_keys(self, suite_id: int) -> str:
         raise NotImplementedError("export_suite_signing_keys")
 
@@ -379,6 +383,10 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
 
     @override
     def get_server_setting(self, setting: str) -> str:
+        raise NotImplementedError("this method is not currently used by tests")
+
+    @override
+    def get_fallback_architecture(self) -> str:
         raise NotImplementedError("this method is not currently used by tests")
 
     @override

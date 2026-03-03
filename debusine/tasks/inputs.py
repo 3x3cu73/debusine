@@ -61,6 +61,10 @@ class TaskFieldContainer:
     #: Inputs defined in this task class
     inputs: dict[str, "TaskInput[Any]"] = {}
 
+    def field_is_resolved(self, name: str) -> bool:
+        """Return True if the field has been resolved."""
+        return name in self.__dict__
+
 
 class TaskInputKwargs(TypedDict):
     """Argument typing for TaskInput constructor."""
@@ -837,3 +841,24 @@ class DebusineFQDNInput(TaskInput[str]):
         task_database: TaskDatabaseInterface,
     ) -> str:
         return task_database.get_server_setting("DEBUSINE_FQDN")
+
+
+class BuildArchitectureInput(DataFieldInput[str, str]):
+    """
+    Build architecture for the task.
+
+    This currently looks up a value in the task data, and uses a fallback value
+    if it is not set.
+    """
+
+    serializer = ScalarSerializer(str)
+
+    @override
+    def resolve(
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
+    ) -> str:
+        if arch := self.get_field(task.data):
+            return arch
+        return task_database.get_fallback_architecture()
