@@ -1,0 +1,13 @@
+Use a task input field for task build_architecture, and use a Django setting for the fallback value.
+
+You can now set the ``DEBUSINE_FALLBACK_ARCHITECTURE`` Django setting, to set
+the architecture to use for tasks that require one but do not specify one. It
+defaults to ``amd64``.
+
+``build_architecture`` is now resolved via a task input field, which means it
+is automatically saved in dynamic task data and is available for inspection,
+and its lookup logic can make use of the database in the future.
+
+Tasks that do not need a build architecture now again do not require potential
+workers to have a specific one.
+
