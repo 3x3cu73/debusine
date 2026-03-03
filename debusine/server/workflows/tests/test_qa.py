@@ -23,6 +23,9 @@ from debusine.artifacts.models import (
     DebianAutopkgtestResultStatus,
     DebianAutopkgtestSource,
     DebianBinaryPackage,
+    DebianLintian,
+    DebianLintianSeverity,
+    DebianLintianSummary,
     DebianSourcePackage,
     TaskTypes,
 )
@@ -44,6 +47,9 @@ from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
     WorkflowTestBase,
 )
+from debusine.server.workflows.tests.test_regression_tracking import (
+    RegressionTrackingWorkflowTestMixin,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
@@ -52,7 +58,6 @@ from debusine.tasks.models import (
     InputArtifactSingle,
     LintianFailOnSeverity,
     LookupMultiple,
-    RegressionAnalysis,
     RegressionAnalysisStatus,
     SbuildData,
     SbuildInput,
@@ -60,7 +65,9 @@ from debusine.tasks.models import (
 from debusine.test.django import preserve_db_task_registry
 
 
-class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
+class QAWorkflowTests(
+    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[QAWorkflow]
+):
     """Unit tests for :py:class:`QAWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
@@ -124,6 +131,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         *,
         architectures: Sequence[str] | None = None,
         sbuild_workflow_source_artifact: Artifact,
+        internal_collection_artifacts: (
+            list[tuple[Artifact, dict[str, Any]]] | None
+        ) = None,
     ) -> WorkRequest:
         """Create a QAWorkflow and call orchestrate_workflow."""
 
@@ -206,7 +216,10 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 )
                 self_.orchestrate_child(qa)
 
-        root = self.playground.create_workflow(task_name="examplepipeline")
+        root = self.playground.create_workflow(
+            task_name="examplepipeline",
+            internal_collection_artifacts=internal_collection_artifacts,
+        )
         self.assertTrue(
             self.playground.orchestrate_workflow(root, use_data=False)
         )
@@ -1487,7 +1500,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             workflow_data_json__step="regression-analysis",
         )
         self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.BLOCKED
+            regression_analysis.status, WorkRequest.Statuses.PENDING
         )
         self.assertEqual(
             regression_analysis.workflow_data_json,
@@ -1945,7 +1958,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
     def _prepare_test_callback_regression_analysis(
         self,
-    ) -> tuple[WorkRequest, Artifact, Artifact]:
+    ) -> tuple[WorkRequest, dict[str, Artifact], Artifact]:
         reference_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
@@ -1955,6 +1968,13 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )
+        [new_binary_upload_artifact] = self.playground.create_upload_artifacts(
+            source=False,
+            src_name="hello",
+            version="1.0-1",
+            binary=True,
+            binaries=[("hello", "amd64")],
+        ).binaries
         self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
@@ -1998,42 +2018,114 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
             },
         )
 
+        reference_lintian_task = self.playground.create_worker_task(
+            task_name="lintian",
+            result=WorkRequest.Results.SUCCESS,
+            validate=False,
+            use_data=False,
+        )
+        reference_lintian_artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.LINTIAN,
+            data=DebianLintian(
+                architecture="amd64",
+                summary=DebianLintianSummary(
+                    tags_count_by_severity={},
+                    package_filename={},
+                    tags_found=[],
+                    overridden_tags_found=[],
+                    lintian_version="0",
+                    distribution="sid",
+                ),
+            ),
+            workspace=reference_lintian_task.workspace,
+            work_request=reference_lintian_task,
+        )
+        self.playground.create_artifact_relation(
+            reference_lintian_artifact, reference_source_artifact
+        )
+        sid_qa_results.manager.add_artifact(
+            reference_lintian_artifact,
+            user=self.playground.get_default_user(),
+            variables={
+                "package": "hello",
+                "version": "1.0-1",
+                "architecture": "amd64",
+                "timestamp": int(timezone.now().timestamp()),
+                "work_request_id": reference_lintian_task.id,
+            },
+        )
+
         workflow = self.orchestrate(
             extra_data={
                 "reference_prefix": "reference-qa-result|",
                 "source_artifact": new_source_artifact.id,
-                # This would normally be the corresponding binary artifacts
-                # in qa_suite, but that doesn't really matter for testing
-                # purposes.
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "reference_source_artifact": reference_source_artifact.id,
                 "architectures": ["amd64"],
                 "qa_suite": f"sid@{CollectionCategory.SUITE}",
                 "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
                 "enable_regression_tracking": True,
-                # Simplify this test by only enabling autopkgtests.
+                # Simplify this test by only enabling autopkgtest and lintian.
                 "enable_autopkgtest": True,
-                "enable_lintian": False,
+                "enable_lintian": True,
                 "enable_piuparts": False,
                 "enable_blhc": False,
             },
             architectures=["amd64"],
             sbuild_workflow_source_artifact=new_source_artifact,
+            internal_collection_artifacts=[
+                (new_binary_upload_artifact, {"name": "build-amd64"})
+            ],
         )
-        return workflow, reference_autopkgtest_artifact, new_source_artifact
+        return (
+            workflow,
+            {
+                "autopkgtest:hello:amd64": reference_autopkgtest_artifact,
+                "lintian:hello:amd64": reference_lintian_artifact,
+            },
+            new_source_artifact,
+        )
 
     @preserve_db_task_registry()
     def test_callback_regression_analysis_success(self) -> None:
         """The collation callback succeeds if there were no regressions."""
-        workflow, reference_autopkgtest_artifact, new_source_artifact = (
+        (workflow, reference_results, new_source_artifact) = (
             self._prepare_test_callback_regression_analysis()
         )
         assert workflow.parent is not None
+        new_source_url = (
+            f"http://example.com/{new_source_artifact.get_absolute_url()}"
+        )
+        new_results: dict[str, Artifact] = {}
+        expected_analysis: list[
+            tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
+        ] = [("", RegressionAnalysisStatus.NO_RESULT, None)]
 
         # Add an extra sub-workflow with no regression-analysis callbacks,
         # to make sure that doesn't cause a problem.
-        workflow.create_child_workflow(task_name="noop")
+        noop = workflow.create_child_workflow(task_name="noop")
 
+        self.schedule_and_run_workflow_callback(workflow)
+
+        regression_analysis = workflow.children.get(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="regression-analysis",
+        )
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.BLOCKED
+        )
+        workflow.refresh_from_db()
+        self.assert_regression_analysis(
+            workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
+        )
+
+        # Complete sbuild and autopkgtest.  The top-level analysis is updated.
         self.playground.advance_work_request(
             workflow.parent.children.get(
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
@@ -2046,77 +2138,159 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest_task = autopkgtest.children.get(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
-        new_source_url = (
-            f"http://example.com/{new_source_artifact.get_absolute_url()}"
-        )
-        new_autopkgtest_artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.AUTOPKGTEST,
-            data=DebianAutopkgtest(
-                results={
-                    "upstream": DebianAutopkgtestResult(
-                        status=DebianAutopkgtestResultStatus.PASS
-                    )
-                },
-                cmdline="unused",
-                source_package=DebianAutopkgtestSource(
-                    name="hello", version="1.0-2", url=new_source_url
+        new_results["autopkgtest:hello:amd64"] = (
+            self.playground.create_artifact(
+                category=ArtifactCategory.AUTOPKGTEST,
+                data=DebianAutopkgtest(
+                    results={
+                        "upstream": DebianAutopkgtestResult(
+                            status=DebianAutopkgtestResultStatus.PASS
+                        )
+                    },
+                    cmdline="unused",
+                    source_package=DebianAutopkgtestSource(
+                        name="hello", version="1.0-2", url=new_source_url
+                    ),
+                    architecture="amd64",
+                    distribution="sid",
                 ),
-                architecture="amd64",
-                distribution="sid",
-            ),
-            workspace=autopkgtest_task.workspace,
-            work_request=autopkgtest_task,
+                workspace=autopkgtest_task.workspace,
+                work_request=autopkgtest_task,
+            )[0]
         )
         self.playground.advance_work_request(
             autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
+        expected_analysis = [
+            ("", RegressionAnalysisStatus.STABLE, None),
+            (
+                "autopkgtest:hello:amd64",
+                RegressionAnalysisStatus.STABLE,
+                {"upstream": "stable"},
+            ),
+        ]
 
         self.schedule_and_run_workflow_callback(autopkgtest)
         self.schedule_and_run_workflow_callback(workflow)
 
-        regression_analysis = workflow.children.get(
-            task_type=TaskTypes.INTERNAL,
-            task_name="workflow",
-            workflow_data_json__step="regression-analysis",
+        autopkgtest.refresh_from_db()
+        self.assertEqual(autopkgtest.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(autopkgtest.result, WorkRequest.Results.SUCCESS)
+        regression_analysis.refresh_from_db()
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.BLOCKED
         )
+        workflow.refresh_from_db()
+        self.assert_regression_analysis(
+            workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
+        )
+
+        # Complete lintian.  The top-level analysis is updated, and we're done.
+        lintian = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="lintian"
+        )
+        lintian_task = lintian.children.get(
+            task_type=TaskTypes.WORKER, task_name="lintian"
+        )
+        new_results["lintian:hello:amd64"] = self.playground.create_artifact(
+            category=ArtifactCategory.LINTIAN,
+            data=DebianLintian(
+                architecture="amd64",
+                summary=DebianLintianSummary(
+                    tags_count_by_severity={},
+                    package_filename={},
+                    tags_found=[],
+                    overridden_tags_found=[],
+                    lintian_version="0",
+                    distribution="sid",
+                ),
+            ),
+            workspace=lintian_task.workspace,
+            work_request=lintian_task,
+        )[0]
+        self.playground.create_artifact_relation(
+            new_results["lintian:hello:amd64"], new_source_artifact
+        )
+        self.playground.advance_work_request(
+            lintian_task, result=WorkRequest.Results.SUCCESS, use_data=False
+        )
+        expected_analysis.append(
+            (
+                "lintian:hello:amd64",
+                RegressionAnalysisStatus.STABLE,
+                {"added_tags": [], "removed_tags": []},
+            )
+        )
+        self.playground.advance_work_request(
+            noop, result=WorkRequest.Results.SUCCESS
+        )
+
+        self.schedule_and_run_workflow_callback(lintian)
+        self.schedule_and_run_workflow_callback(workflow)
+
+        lintian.refresh_from_db()
+        self.assertEqual(lintian.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(lintian.result, WorkRequest.Results.SUCCESS)
+        regression_analysis.refresh_from_db()
         self.assertEqual(
             regression_analysis.status, WorkRequest.Statuses.COMPLETED
         )
         self.assertEqual(
             regression_analysis.result, WorkRequest.Results.SUCCESS
         )
-        autopkgtest.refresh_from_db()
-        self.assertEqual(autopkgtest.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(autopkgtest.result, WorkRequest.Results.SUCCESS)
         workflow.refresh_from_db()
-        assert workflow.output_data is not None
-        self.assertEqual(
-            workflow.output_data.regression_analysis,
-            {
-                "": RegressionAnalysis(
-                    original_source_version="1.0-1",
-                    new_source_version="1.0-2",
-                    status=RegressionAnalysisStatus.STABLE,
-                ),
-                "autopkgtest:hello:amd64": RegressionAnalysis(
-                    original_source_version="1.0-1",
-                    original_artifact_id=reference_autopkgtest_artifact.id,
-                    new_source_version="1.0-2",
-                    new_artifact_id=new_autopkgtest_artifact.id,
-                    status=RegressionAnalysisStatus.STABLE,
-                    details={"upstream": "stable"},
-                ),
-            },
+        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(workflow.result, WorkRequest.Results.SUCCESS)
+        self.assert_regression_analysis(
+            workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
         )
 
     @preserve_db_task_registry()
     def test_callback_regression_analysis_failure(self) -> None:
         """The collation callback fails if there were regressions."""
-        workflow, reference_autopkgtest_artifact, new_source_artifact = (
+        (workflow, reference_results, new_source_artifact) = (
             self._prepare_test_callback_regression_analysis()
         )
         assert workflow.parent is not None
+        new_source_url = (
+            f"http://example.com/{new_source_artifact.get_absolute_url()}"
+        )
+        new_results: dict[str, Artifact] = {}
+        expected_analysis: list[
+            tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
+        ] = [("", RegressionAnalysisStatus.NO_RESULT, None)]
 
+        self.schedule_and_run_workflow_callback(workflow)
+
+        regression_analysis = workflow.children.get(
+            task_type=TaskTypes.INTERNAL,
+            task_name="workflow",
+            workflow_data_json__step="regression-analysis",
+        )
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.BLOCKED
+        )
+        workflow.refresh_from_db()
+        self.assert_regression_analysis(
+            workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
+        )
+
+        # Complete sbuild and autopkgtest.  The top-level analysis is updated.
         self.playground.advance_work_request(
             workflow.parent.children.get(
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
@@ -2129,39 +2303,97 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         autopkgtest_task = autopkgtest.children.get(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
-        new_source_url = (
-            f"http://example.com/{new_source_artifact.get_absolute_url()}"
-        )
-        new_autopkgtest_artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.AUTOPKGTEST,
-            data=DebianAutopkgtest(
-                results={
-                    "upstream": DebianAutopkgtestResult(
-                        status=DebianAutopkgtestResultStatus.FAIL
-                    )
-                },
-                cmdline="unused",
-                source_package=DebianAutopkgtestSource(
-                    name="hello", version="1.0-2", url=new_source_url
+        new_results["autopkgtest:hello:amd64"] = (
+            self.playground.create_artifact(
+                category=ArtifactCategory.AUTOPKGTEST,
+                data=DebianAutopkgtest(
+                    results={
+                        "upstream": DebianAutopkgtestResult(
+                            status=DebianAutopkgtestResultStatus.FAIL
+                        )
+                    },
+                    cmdline="unused",
+                    source_package=DebianAutopkgtestSource(
+                        name="hello", version="1.0-2", url=new_source_url
+                    ),
+                    architecture="amd64",
+                    distribution="sid",
                 ),
-                architecture="amd64",
-                distribution="sid",
-            ),
-            workspace=autopkgtest_task.workspace,
-            work_request=autopkgtest_task,
+                workspace=autopkgtest_task.workspace,
+                work_request=autopkgtest_task,
+            )[0]
         )
         self.playground.advance_work_request(
             autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
+        expected_analysis = [
+            ("", RegressionAnalysisStatus.REGRESSION, None),
+            (
+                "autopkgtest:hello:amd64",
+                RegressionAnalysisStatus.REGRESSION,
+                {"upstream": "regression"},
+            ),
+        ]
 
         self.schedule_and_run_workflow_callback(autopkgtest)
         self.schedule_and_run_workflow_callback(workflow)
 
-        regression_analysis = workflow.children.get(
-            task_type=TaskTypes.INTERNAL,
-            task_name="workflow",
-            workflow_data_json__step="regression-analysis",
+        regression_analysis.refresh_from_db()
+        self.assertEqual(
+            regression_analysis.status, WorkRequest.Statuses.BLOCKED
         )
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assert_regression_analysis(
+            workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
+        )
+
+        # Complete lintian.  The top-level analysis is updated, and we're done.
+        lintian = workflow.children.get(
+            task_type=TaskTypes.WORKFLOW, task_name="lintian"
+        )
+        lintian_task = lintian.children.get(
+            task_type=TaskTypes.WORKER, task_name="lintian"
+        )
+        new_results["lintian:hello:amd64"] = self.playground.create_artifact(
+            category=ArtifactCategory.LINTIAN,
+            data=DebianLintian(
+                architecture="amd64",
+                summary=DebianLintianSummary(
+                    tags_count_by_severity={DebianLintianSeverity.ERROR: 1},
+                    package_filename={},
+                    tags_found=["test"],
+                    overridden_tags_found=[],
+                    lintian_version="0",
+                    distribution="sid",
+                ),
+            ),
+            workspace=lintian_task.workspace,
+            work_request=lintian_task,
+        )[0]
+        self.playground.create_artifact_relation(
+            new_results["lintian:hello:amd64"], new_source_artifact
+        )
+        self.playground.advance_work_request(
+            lintian_task, result=WorkRequest.Results.SUCCESS, use_data=False
+        )
+        expected_analysis.append(
+            (
+                "lintian:hello:amd64",
+                RegressionAnalysisStatus.REGRESSION,
+                {"added_tags": ["test"], "removed_tags": []},
+            )
+        )
+
+        self.schedule_and_run_workflow_callback(lintian)
+        self.schedule_and_run_workflow_callback(workflow)
+
+        regression_analysis.refresh_from_db()
         self.assertEqual(
             regression_analysis.status, WorkRequest.Statuses.COMPLETED
         )
@@ -2171,22 +2403,11 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(workflow.result, WorkRequest.Results.FAILURE)
-        assert workflow.output_data is not None
-        self.assertEqual(
-            workflow.output_data.regression_analysis,
-            {
-                "": RegressionAnalysis(
-                    original_source_version="1.0-1",
-                    new_source_version="1.0-2",
-                    status=RegressionAnalysisStatus.REGRESSION,
-                ),
-                "autopkgtest:hello:amd64": RegressionAnalysis(
-                    original_source_version="1.0-1",
-                    original_artifact_id=reference_autopkgtest_artifact.id,
-                    new_source_version="1.0-2",
-                    new_artifact_id=new_autopkgtest_artifact.id,
-                    status=RegressionAnalysisStatus.REGRESSION,
-                    details={"upstream": "regression"},
-                ),
-            },
+        self.assert_regression_analysis(
+            workflow,
+            "1.0-1",
+            reference_results,
+            "1.0-2",
+            new_results,
+            expected_analysis,
         )

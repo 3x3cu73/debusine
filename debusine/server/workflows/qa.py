@@ -592,6 +592,7 @@ class QAWorkflow(
                 step="regression-analysis",
                 visible=True,
             ),
+            unblock_strategy=WorkRequest.UnblockStrategy.INCREMENTAL,
         )
         for callback in WorkRequest.objects.filter(
             task_type=TaskTypes.INTERNAL,

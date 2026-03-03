@@ -52,6 +52,9 @@ Work Requests have the following important properties:
     work requests have finished (usually completed, but they may also be
     aborted if the dependency allows failure)
   * ``manual``: the work request must be manually unblocked
+  * ``incremental``: the work request can be unblocked at any time to make
+    incremental progress, either on creation or when a dependency has
+    completed; this is only relevant to workflow callbacks
 
 * parent: workflow hierarchy tree (optional, NULL when scheduled
   outside of a workflow); foreign key to the containing

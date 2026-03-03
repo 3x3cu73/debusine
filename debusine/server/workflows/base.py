@@ -421,6 +421,9 @@ class Workflow[
         *,
         task_name: str,
         workflow_data: WorkRequestWorkflowData,
+        unblock_strategy: WorkRequest.UnblockStrategy = (
+            WorkRequest.UnblockStrategy.DEPS
+        ),
         relative_priority: int = 0,
     ) -> WorkRequest:
         """
@@ -433,6 +436,8 @@ class Workflow[
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
         :param workflow_data: the workflow data for the child work request.
+        :param unblock_strategy: the unblock strategy for the child work
+          request.
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
           workflow plus this relative priority.
@@ -449,6 +454,7 @@ class Workflow[
             return self.work_request.create_child_internal(
                 task_name=task_name,
                 workflow_data=workflow_data,
+                unblock_strategy=unblock_strategy,
                 relative_priority=relative_priority,
             )
 
@@ -651,6 +657,31 @@ def _log_workflow_run_error(exc: WorkflowRunError) -> None:
     )
 
 
+def _finish_workflow_callback(
+    work_request: WorkRequest, succeeded: bool
+) -> None:
+    """
+    Handle the results of a workflow callback.
+
+    Incremental workflow callbacks are set back to ``BLOCKED``.  Others are
+    completed with a result depending on the value of ``succeeded``.
+    """
+    if (
+        work_request.unblock_strategy == WorkRequest.UnblockStrategy.INCREMENTAL
+        and work_request.dependencies.unterminated().exists()
+    ):
+        work_request.pending_at = None
+        work_request.started_at = None
+        work_request.status = WorkRequest.Statuses.BLOCKED
+        work_request.save()
+    else:
+        work_request.mark_completed(
+            WorkRequest.Results.SUCCESS
+            if succeeded
+            else WorkRequest.Results.FAILURE
+        )
+
+
 def orchestrate_workflow(work_request: WorkRequest) -> bool:
     """
     Orchestrate a workflow in whatever way is appropriate.
@@ -726,11 +757,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> bool:
                     "orchestrator-failed",
                 )
 
-                work_request.mark_completed(
-                    WorkRequest.Results.SUCCESS
-                    if succeeded
-                    else WorkRequest.Results.FAILURE
-                )
+                _finish_workflow_callback(work_request, succeeded)
 
             case (TaskTypes.WORKFLOW, _):
                 with work_request.running_workflow_orchestrator():
