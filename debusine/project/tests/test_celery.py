@@ -22,8 +22,17 @@ from django.conf import settings
 from django.test import override_settings
 from django_celery_results.models import TaskResult
 
+import debusine.worker.tags as wtags
 from debusine.db.models import Token, Worker
-from debusine.project.celery import CeleryToken, app, get_celery_token, make_app
+from debusine.project.celery import (
+    CeleryToken,
+    app,
+    get_celery_token,
+    get_celery_worker_metadata,
+    get_celery_worker_provided_tags,
+    get_scheduler_worker_metadata,
+    make_app,
+)
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase, TransactionTestCase
 
@@ -169,6 +178,68 @@ class TestCeleryToken(TestCase):
         self.assertIsNone(celery_token.client.scope)
 
 
+class TestWorkerMetadata(TestCase):
+    """Test for worker metadata generation functions."""
+
+    def test_celery_tags(self) -> None:
+        system_provided_tags = self.enterContext(
+            self.spy("debusine.worker.system_information.system_provided_tags")
+        )
+        get_provided_celery_worker_tags = self.enterContext(
+            mock.patch(
+                "debusine.server.tasks.get_provided_celery_worker_tags",
+                return_value={"servertasks"},
+            )
+        )
+        executor_provided_tags = self.enterContext(
+            mock.patch(
+                "debusine.tasks.executors.executor_provided_tags",
+                return_value={"executor"},
+            )
+        )
+        tags = get_celery_worker_provided_tags()
+        self.assertIn(wtags.WORKER_TYPE_CELERY, tags)
+        self.assertIn("executor", tags)
+        self.assertIn("servertasks", tags)
+
+        system_provided_tags.assert_called_once_with(WorkerType.CELERY)
+        executor_provided_tags.assert_called_once_with()
+        get_provided_celery_worker_tags.assert_called_once_with()
+
+    def test_celery(self) -> None:
+        system_metadata = self.enterContext(
+            self.spy("debusine.worker.system_information.system_metadata")
+        )
+        analyze_celery_worker_tasks = self.enterContext(
+            self.spy("debusine.server.tasks.analyze_celery_worker_tasks")
+        )
+        analyze_worker_all_executors = self.enterContext(
+            self.spy("debusine.tasks.executors.analyze_worker_all_executors")
+        )
+        get_celery_worker_provided_tags = self.enterContext(
+            self.spy("debusine.project.celery.get_celery_worker_provided_tags")
+        )
+
+        md = get_celery_worker_metadata()
+        self.assertEqual(md["system:worker_type"], WorkerType.CELERY)
+        self.assertIn("provided_tags", md)
+
+        system_metadata.assert_called_once_with(WorkerType.CELERY)
+        analyze_celery_worker_tasks.assert_called_once_with()
+        analyze_worker_all_executors.assert_called_once_with()
+        get_celery_worker_provided_tags.assert_called_once_with()
+
+    def test_scheduler(self) -> None:
+        system_metadata = self.enterContext(
+            self.spy("debusine.worker.system_information.system_metadata")
+        )
+        md = get_scheduler_worker_metadata()
+        self.assertEqual(md["system:worker_type"], WorkerType.SCHEDULER)
+        self.assertNotIn("provided_tags", md)
+
+        system_metadata.assert_called_once_with(WorkerType.SCHEDULER)
+
+
 @override_settings(CELERY_BROKER_URL="memory://")
 class TestConnectWorker(TransactionTestCase):
     """Tests for :py:func:`connect_worker`."""
@@ -198,6 +269,7 @@ class TestConnectWorker(TransactionTestCase):
             self.assertEqual(
                 worker.dynamic_metadata["system:worker_type"], WorkerType.CELERY
             )
+            self.assertIn("provided_tags", worker.dynamic_metadata)
             self.assertIsNotNone(worker.connected_at)
             self.assertFalse(
                 Worker.objects.filter(worker_type=WorkerType.SCHEDULER).exists()

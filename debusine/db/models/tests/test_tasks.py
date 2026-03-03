@@ -265,6 +265,21 @@ class DBProxyTaskTests(TestCase):
         )
         self.assertIn("sampleexternaltask", DBTask._sub_tasks[TaskTypes.WORKER])
 
+    def test_get_provided_worker_tags(self) -> None:
+        external_worker_get_tags = self.enterContext(
+            self.spy("debusine.tasks.sbuild.Sbuild.get_provided_worker_tags")
+        )
+        sbuild_task_cls = DBTask.class_from_name(TaskTypes.WORKER, "sbuild")
+        self.assertEqual(
+            sbuild_task_cls.get_provided_worker_tags(),
+            {
+                wtags.TASK_PREFIX
+                + f"{sbuild_task_cls.TASK_TYPE.lower()}:{sbuild_task_cls.name}"
+                f":version:{sbuild_task_cls.TASK_VERSION}",
+            },
+        )
+        external_worker_get_tags.assert_called_once_with()
+
     def test_compute_system_required_tags(self) -> None:
         work_request = self.playground.create_worker_task(task_name="noop")
         task = work_request.get_task()

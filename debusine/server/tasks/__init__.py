@@ -22,6 +22,7 @@ from debusine.server.tasks.aptmirror import APTMirror
 from debusine.server.tasks.base import (
     ServerTaskPermissionDenied,
     analyze_celery_worker_tasks,
+    get_provided_celery_worker_tags,
 )
 from debusine.server.tasks.copy_collection_items import CopyCollectionItems
 from debusine.server.tasks.create_child_workspace import CreateChildWorkspace
@@ -39,4 +40,5 @@ __all__ = [
     "ServerNoop",
     "ServerTaskPermissionDenied",
     "analyze_celery_worker_tasks",
+    "get_provided_celery_worker_tags",
 ]

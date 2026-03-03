@@ -46,6 +46,20 @@ def analyze_celery_worker_tasks() -> dict[str, Any]:
     return metadata
 
 
+def get_provided_celery_worker_tags() -> set[str]:
+    """
+    Return the set of worker tags provided by all available server tasks.
+
+    This method is called on the Celery worker to collect information about
+    what it can run.
+    """
+    tags: set[str] = set()
+    registry = DBTask._sub_tasks.get(TaskTypes.SERVER, {})
+    for task_class in registry.values():
+        tags |= task_class.get_provided_worker_tags()
+    return tags
+
+
 class BaseServerTask[
     TD: BaseTaskData,
     DTD: BaseDynamicTaskData = BaseDynamicTaskData,

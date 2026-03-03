@@ -274,6 +274,22 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         return True
 
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        """
+        Return the set of worker tags provided by this task class.
+
+        This method is called on the worker to collect information about the
+        worker.
+        """
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        return {
+            wtags.TASK_PREFIX
+            + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
+        }
+
     def compute_system_required_tags(self) -> set[str]:
         """Compute the system set of task-required tags."""
         # Prevent circular import
@@ -713,6 +729,13 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             task_data=self.work_request.used_task_data,
             dynamic_task_data=self.work_request.dynamic_task_data,
         )
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        tags |= cls.task_class.get_provided_worker_tags()
+        return tags
 
     @override
     def build_architecture(self) -> str | None:
