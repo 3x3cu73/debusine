@@ -127,13 +127,11 @@ def get_celery_token() -> CeleryToken | None:
 def get_celery_worker_provided_tags() -> set[str]:
     """Return a set with tags provided by the Celery worker."""
     from debusine.server.tasks import get_provided_celery_worker_tags
-    from debusine.tasks.executors import executor_provided_tags
     from debusine.tasks.models import WorkerType
     from debusine.worker.system_information import system_provided_tags
 
     tags: set[str] = set()
     tags |= system_provided_tags(WorkerType.CELERY)
-    tags |= executor_provided_tags()
     tags |= get_provided_celery_worker_tags()
     return tags
 
@@ -141,13 +139,11 @@ def get_celery_worker_provided_tags() -> set[str]:
 def get_celery_worker_metadata() -> dict[str, Any]:
     """Compute the dynamic metadata sent by the Celery worker."""
     from debusine.server.tasks import analyze_celery_worker_tasks
-    from debusine.tasks.executors import analyze_worker_all_executors
     from debusine.tasks.models import WorkerType
     from debusine.worker.system_information import system_metadata
 
     return {
         **system_metadata(WorkerType.CELERY),
-        **analyze_worker_all_executors(),
         **analyze_celery_worker_tasks(),
         "provided_tags": sorted(get_celery_worker_provided_tags()),
     }

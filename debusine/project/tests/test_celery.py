@@ -199,11 +199,11 @@ class TestWorkerMetadata(TestCase):
         )
         tags = get_celery_worker_provided_tags()
         self.assertIn(wtags.WORKER_TYPE_CELERY, tags)
-        self.assertIn("executor", tags)
+        self.assertNotIn("executor", tags)
         self.assertIn("servertasks", tags)
 
         system_provided_tags.assert_called_once_with(WorkerType.CELERY)
-        executor_provided_tags.assert_called_once_with()
+        executor_provided_tags.assert_not_called()
         get_provided_celery_worker_tags.assert_called_once_with()
 
     def test_celery(self) -> None:
@@ -226,7 +226,7 @@ class TestWorkerMetadata(TestCase):
 
         system_metadata.assert_called_once_with(WorkerType.CELERY)
         analyze_celery_worker_tasks.assert_called_once_with()
-        analyze_worker_all_executors.assert_called_once_with()
+        analyze_worker_all_executors.assert_not_called()
         get_celery_worker_provided_tags.assert_called_once_with()
 
     def test_scheduler(self) -> None:
