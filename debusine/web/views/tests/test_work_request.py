@@ -622,6 +622,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                     + self.scenario.workspace.name,
                 ],
                 "required": [
+                    wtags.BUILD_ARCH_PREFIX + "amd64",
                     wtags.CAP_PREFIX + "sbuild",
                     wtags.EXECUTOR_PREFIX + "unshare",
                     wtags.TASK_PREFIX + 'worker:sbuild:version:1',
@@ -1891,7 +1892,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         """Test filtering by architecture."""
         # Create two amd64 work requests
         environment = self.playground.create_debian_environment().artifact
-        assert environment.artifact is not None
+        assert environment is not None
         source = self.playground.create_minimal_source_package_artifact()
         work_request_amd64_1 = self.playground.create_sbuild_work_request(
             source=source, architecture="amd64", environment=environment

@@ -104,7 +104,12 @@ class SignRepositoryIndexTests(
         )
 
     def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(self.task.compute_system_required_tags(), [])
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.BUILD_ARCH_PREFIX + "amd64",
+            ],
+        )
 
     def test_get_user_provided_tags(self) -> None:
         self.assertCountEqual(self.get_user_provided_tags(), [])

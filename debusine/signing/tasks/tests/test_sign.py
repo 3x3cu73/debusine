@@ -223,7 +223,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
             self.task.compute_system_required_tags(),
-            [wtags.CAP_PREFIX + "sbsign"],
+            [wtags.BUILD_ARCH_PREFIX + "amd64", wtags.CAP_PREFIX + "sbsign"],
         )
 
     def test_compute_dynamic_data(self) -> None:

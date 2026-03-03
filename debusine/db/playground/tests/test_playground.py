@@ -922,6 +922,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.EXECUTOR_PREFIX + "unshare",
                 wtags.CAP_PREFIX + "sbuild",
+                wtags.BUILD_ARCH_PREFIX + "amd64",
             ],
         )
         self.assertIsNone(wr.parent)
@@ -1097,6 +1098,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 wtags.WORKER_TYPE_EXTERNAL,
                 wtags.EXECUTOR_PREFIX + "unshare",
                 wtags.CAP_PREFIX + "sbuild",
+                wtags.BUILD_ARCH_PREFIX + "amd64",
             ],
         )
         self.assertIsNone(wr.parent)

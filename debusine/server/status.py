@@ -16,9 +16,9 @@ from collections import defaultdict
 import pydantic
 from django.db.models import Count
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest, Worker
-from debusine.tasks import TaskConfigError
 from debusine.tasks.models import WorkerType
 
 log = logging.getLogger(__name__)
@@ -153,71 +153,33 @@ class WorkerStatus:
         Categorize all WORKER tasks that don't have a specified archiceture as
         None.
         """
-        pending_work_requests = (
-            WorkRequest.objects.pending()
-            .filter(
-                task_data__build_architecture__isnull=False,
-                task_type=TaskTypes.WORKER,
-            )
-            .values("task_data__build_architecture")
+        # TODO: this query can probably be optimized to directly aggregate on
+        # the presence of tags by prefix
+        pending_tagsets = (
+            (WorkRequest.objects.pending() | WorkRequest.objects.running())
+            .filter(task_type=TaskTypes.WORKER)
+            .values("status", "scheduler_tags_required")
             .annotate(count=Count("id"))
             .order_by()
         )
-
         result: defaultdict[str | None, TaskQueueSummary] = defaultdict(
             TaskQueueSummary
         )
-
-        # Add architectures with pending work requests if their
-        # "task_data" contains "build_architecture"
-
-        # TODO: count work requests by architecture using WorkRequest tags
-        # (when tags are implemented in Debusine) instead of using
-        # task_data__build_architecture or instantiating Tasks and calling
-        # build_architecture() method
-
-        for pending_build_architecture in pending_work_requests:
-            result[
-                pending_build_architecture["task_data__build_architecture"]
-            ].pending = pending_build_architecture["count"]
-
-        # Add architectures with pending work requests if their
-        # "task_data" does not contain "build_architecture".
-        pending_work_requests_no_build_architecture = (
-            WorkRequest.objects.pending()
-            .filter(
-                task_data__build_architecture__isnull=True,
-                task_type=TaskTypes.WORKER,
-            )
-            .order_by()
-        )
-
-        for work_request in pending_work_requests_no_build_architecture:
-            build_architecture = cls._task_build_architecture(work_request)
-            result[build_architecture].pending += 1
-
-        for work_request in WorkRequest.objects.running().filter(
-            task_type=TaskTypes.WORKER
-        ):
-            build_architecture = cls._task_build_architecture(work_request)
-            result[build_architecture].running += 1
+        for entry in pending_tagsets:
+            for arch in (
+                tag.removeprefix(wtags.BUILD_ARCH_PREFIX)
+                for tag in entry["scheduler_tags_required"]
+                if tag.startswith(wtags.BUILD_ARCH_PREFIX)
+            ):
+                # This may count some work requests multiple times, but work
+                # requests currently only declare 0 or 1 required
+                # BUILD_ARCH_PREFIX tags
+                if entry["status"] == WorkRequest.Statuses.PENDING:
+                    result[arch].pending = entry["count"]
+                else:
+                    result[arch].running = entry["count"]
 
         return dict(result)
-
-    @staticmethod
-    def _task_build_architecture(work_request: WorkRequest) -> str | None:
-        """Determine the build_architecture of work_request."""
-        if "build_architecture" in work_request.task_data:
-            build_architecture = work_request.task_data["build_architecture"]
-            assert isinstance(build_architecture, str)
-            return build_architecture
-        try:
-            task = work_request.get_task()
-        except TaskConfigError:
-            # When the scheduler picks this work request: will mark it
-            # as aborted
-            return None
-        return task.build_architecture()
 
     @staticmethod
     def _count_workers_by_type() -> dict[WorkerType, WorkerSummary]:
