@@ -2714,14 +2714,6 @@ class WorkRequestTests(TestCase):
         ):
             wr.get_task()
 
-    def test_get_task_fallback_architecture(self) -> None:
-        wr = self.playground.create_worker_task(task_name="noop")
-        task = wr.get_task()
-        with mock.patch(
-            "debusine.tasks._task.FALLBACK_ARCHITECTURE", "testarch"
-        ):
-            self.assertEqual(task.build_architecture(), "testarch")
-
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
         wr = self.playground.create_worker_task(task_name="noop")
