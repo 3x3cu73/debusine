@@ -180,13 +180,16 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.configure_task(
             override={"input": {"binary_artifacts": [421, 422, 423]}}
         )
-        self.task_db.field_values["environment"] = ArtifactInfo(
+
+        self.task_db.set_field_artifact(
+            "environment",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
 
-        self.task_db.field_values["base_tgz"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "base_tgz",
             id=45,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(codename="bookworm"),
@@ -222,26 +225,23 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             },
         )
 
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=binary_1,
-                    ),
-                    ArtifactInfo(
-                        id=422,
-                        category=ArtifactCategory.UPLOAD,
-                        data=binary_2,
-                    ),
-                    ArtifactInfo(
-                        id=423,
-                        category=ArtifactCategory.UPLOAD,
-                        data=binary_3,
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=binary_1,
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=422,
+                category=ArtifactCategory.UPLOAD,
+                data=binary_2,
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=423,
+                category=ArtifactCategory.UPLOAD,
+                data=binary_3,
+            ),
         )
 
         self.assertEqual(self.get_subject(self.task), "hello linux")
@@ -286,13 +286,15 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.configure_task(
             override={"input": {"binary_artifacts": [421, 422]}}
         )
-        self.task_db.field_values["environment"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "environment",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
 
-        self.task_db.field_values["base_tgz"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "base_tgz",
             id=45,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(codename="bookworm"),
@@ -318,21 +320,18 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             },
         )
 
-        self.task_db.field_values["input_binary_artifacts"] = (
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=binary_1,
-                    ),
-                    ArtifactInfo(
-                        id=422,
-                        category=ArtifactCategory.UPLOAD,
-                        data=binary_2,
-                    ),
-                )
-            )
+        self.task_db.set_field_artifacts(
+            "input_binary_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=binary_1,
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=422,
+                category=ArtifactCategory.UPLOAD,
+                data=binary_2,
+            ),
         )
 
         dynamic_data = self.compute_dynamic_data(self.task)
