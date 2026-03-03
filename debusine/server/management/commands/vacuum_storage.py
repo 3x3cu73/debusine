@@ -109,8 +109,10 @@ class Command(DebusineBaseCommand):
 
     @staticmethod
     def _path_older_than_one_day(path: Path) -> bool:
-        one_day_ago = dt.datetime.now() - dt.timedelta(days=1)
-        file_modification_time = dt.datetime.fromtimestamp(path.stat().st_mtime)
+        one_day_ago = dt.datetime.now(tz=dt.UTC) - dt.timedelta(days=1)
+        file_modification_time = dt.datetime.fromtimestamp(
+            path.stat().st_mtime, tz=dt.UTC
+        )
         return file_modification_time < one_day_ago
 
     def _delete_empty_directories_in_the_store_directory(

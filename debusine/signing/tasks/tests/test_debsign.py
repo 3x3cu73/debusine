@@ -21,6 +21,7 @@ from django.test import TestCase as DjangoTestCase
 from django.test import TransactionTestCase, override_settings
 from nacl.public import PrivateKey
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     LocalArtifact,
     SourcePackage,
@@ -31,6 +32,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
     EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.assets.models import AssetCategory
 from debusine.client.models import (
@@ -46,13 +48,32 @@ from debusine.signing.tasks.models import DebsignDynamicData
 from debusine.signing.tasks.tests.test_sign import SignTestMixin
 from debusine.tasks.models import WorkerType
 from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
 
 class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Debsign` task."""
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"debsign": True})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:debsign:version:1",
+                wtags.CAP_PREFIX + "debsign",
+            ],
+        )
+
+    def test_get_provided_worker_tags_debsign_not_available(self) -> None:
+        self.mock_is_command_available({"debsign": False})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:debsign:version:1"],
+        )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
@@ -107,28 +128,32 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             )
         )
 
+    def test_compute_system_required_tags(self) -> None:
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        self.assertCountEqual(
+            task.compute_system_required_tags(), [wtags.CAP_PREFIX + "debsign"]
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (2, None): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "source",
-                            "Files": [{"name": "hello_1.0.dsc"}],
-                        },
-                    ),
+        task_db = MockTaskDatabase(
+            unsigned=ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "source",
+                        "Files": [{"name": "hello_1.0.dsc"}],
+                    },
                 ),
-            }
+            )
         )
 
         task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
-            DebsignDynamicData(unsigned_id=2),
+            task.build_dynamic_data(), DebsignDynamicData(unsigned_id=2)
         )
 
     def test_get_input_artifacts_ids(self) -> None:
@@ -325,7 +350,9 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.debsign.sign") as mock_sign:
-            self.assertTrue(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.SUCCESS
+            )
 
         self.assertEqual(
             task._signed_changes_path,
@@ -438,7 +465,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         debusine_mock.asset_permission_check.assert_called_once_with(
             asset_category=AssetCategory.SIGNING_KEY,
@@ -535,7 +562,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             "debusine.signing.tasks.debsign.sign",
             side_effect=Exception("Signing failed"),
         ):
-            self.assertFalse(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.FAILURE)
 
         # Only a debug logs artifact was uploaded, not any signing output
         debusine_mock.upload_artifact.assert_called_once_with(
@@ -562,8 +589,3 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             workspace="System",
             work_request=1,
         )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
-        self.assertEqual(task.get_label(), "sign upload")

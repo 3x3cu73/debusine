@@ -43,6 +43,7 @@ if ! incus profile list -f csv | grep -q ^debusine,; then
     echo "Creating debusine profile..."
     incus profile create debusine
     incus profile set debusine raw.lxc=lxc.mount.auto=sys
+    incus profile set debusine security.nesting=true
     incus profile set debusine security.secureboot=false
     incus profile device add debusine host0 nic network=debusinebr0 name=host0
     incus profile device add debusine root disk pool=default path=/

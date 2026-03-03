@@ -16,7 +16,9 @@ from typing import Any, cast
 from unittest import mock
 from unittest.mock import call
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import MmDebstrap
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -26,7 +28,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 
@@ -77,12 +79,18 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = FakeTaskDatabase()
+        self.task_db = MockTaskDatabase()
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [wtags.CAP_PREFIX + "mmdebstrap"],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         """Test compute_dynamic_data."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(
                 subject="bookworm",
                 parameter_summary="bookworm (amd64)",
@@ -106,6 +114,23 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         self.configure_task(override={"bootstrap_options": bootstrap_options})
 
         self.assertTrue(self.task.data.bootstrap_options.use_signed_by)
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:mmdebstrap:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
+            ],
+        )
+
+    def test_get_provided_worker_tags_mmdebstrap_not_available(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "worker:mmdebstrap:version:1"],
+        )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
@@ -358,7 +383,9 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
             self.SAMPLE_TASK_DATA["bootstrap_options"]
         )
 
-        self.task.upload_artifacts(directory, execution_success=True)
+        self.task.upload_artifacts(
+            directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 
@@ -416,7 +443,9 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         )
         self.task.data.bootstrap_repositories[0].suite = "unstable"
 
-        self.task.upload_artifacts(directory, execution_success=True)
+        self.task.upload_artifacts(
+            directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 
@@ -446,9 +475,11 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
     def test_upload_artifacts_do_nothing(self) -> None:
-        """Test upload_artifacts() doing nothing: execution_success=False."""
+        """Test upload_artifacts() doing nothing: execution_result=FAILURE."""
         self.mock_debusine()
-        self.task.upload_artifacts(Path(), execution_success=False)
+        self.task.upload_artifacts(
+            Path(), execution_result=WorkRequestResults.FAILURE
+        )
 
     def test_upload_no_components_specified(self) -> None:
         """Test upload_artifacts() falls back to sources_file's components."""
@@ -484,7 +515,9 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
 
         packages = self.patch_subprocess_run_pkglist()
 
-        self.task.upload_artifacts(directory, execution_success=True)
+        self.task.upload_artifacts(
+            directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 

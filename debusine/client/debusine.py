@@ -39,7 +39,11 @@ import tenacity
 from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
-from debusine.artifacts.models import ArtifactData, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactData,
+    CollectionCategory,
+    WorkRequestResults,
+)
 from debusine.assets import AssetCategory, BaseAssetDataModel
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
@@ -266,13 +270,16 @@ class Debusine:
         return f"/work-request/{work_request_id}/completed/"
 
     def work_request_completed_update(
-        self, work_request_id: int, result: str, output_data: "OutputData"
+        self,
+        work_request_id: int,
+        result: WorkRequestResults,
+        output_data: "OutputData",
     ) -> None:
         """Update work_request_id as completed with result."""
         return self._debusine_http_client.put(
             path=self.work_request_completed_path(work_request_id),
             data={
-                "result": result,
+                "result": str(result),
                 "output_data": output_data.model_dump(
                     mode="json", exclude_unset=True
                 ),

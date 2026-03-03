@@ -9,12 +9,11 @@
 
 """Unit tests for the Delay task."""
 
-from unittest import TestCase
-
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from debusine.server.tasks.wait import Delay
-from debusine.tasks import TaskConfigError
+from debusine.server.workflows.models import WorkRequestWorkflowData
+from debusine.test.django import TestCase
 
 
 class DelayTaskTests(TestCase):
@@ -22,19 +21,34 @@ class DelayTaskTests(TestCase):
 
     def test_missing_delay_until(self) -> None:
         """The `delay_until` field is required."""
-        error_msg = r"delay_until\s+Field required.*type=missing"
-        with self.assertRaisesRegex(TaskConfigError, error_msg):
-            Delay({})
+        error_msg = r"delay_until\\n\s+Field required.*type=missing"
+        with self.assertRaisesRegex(ValidationError, error_msg):
+            self.playground.create_wait_task(
+                task_name="delay",
+                task_data={},
+                workflow_data=WorkRequestWorkflowData(needs_input=False),
+            )
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
         error_msg = "Extra inputs are not permitted"
-        with self.assertRaisesRegex(TaskConfigError, error_msg):
-            Delay({"delay_until": timezone.now().isoformat(), "input": {}})
+        with self.assertRaisesRegex(ValidationError, error_msg):
+            self.playground.create_wait_task(
+                task_name="delay",
+                task_data={
+                    "delay_until": timezone.now().isoformat(),
+                    "input": {},
+                },
+                workflow_data=WorkRequestWorkflowData(needs_input=False),
+            )
 
     def test_label(self) -> None:
         """Test get_label."""
-        task = Delay({"delay_until": "2024-01-01T12:00:00+00:00"})
+        task = self.playground.create_wait_task(
+            task_name="delay",
+            task_data={"delay_until": "2024-01-01T12:00:00+00:00"},
+            workflow_data=WorkRequestWorkflowData(needs_input=False),
+        ).get_task()
         self.assertEqual(
             task.get_label(), "delay until 2024-01-01 12:00:00+00:00"
         )

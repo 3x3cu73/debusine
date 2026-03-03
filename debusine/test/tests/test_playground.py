@@ -60,7 +60,7 @@ class ScenarioTestCase(PlaygroundTestCase):
         self.int_scenario.value = 1
 
 
-class MemoryPlaygroundTestCaseTest(ScenarioTestCase, TestCase):
+class MemoryPlaygroundTestCaseTests(ScenarioTestCase, TestCase):
     """Test instantiation of playground in normal test case."""
 
     def test_instantiated(self) -> None:
@@ -71,7 +71,7 @@ class MemoryPlaygroundTestCaseTest(ScenarioTestCase, TestCase):
         )
 
 
-class LocalPlaygroundTestCaseTest(ScenarioTestCase, TestCase):
+class LocalPlaygroundTestCaseTests(ScenarioTestCase, TestCase):
     """Test instantiation of playground in normal test case."""
 
     playground_memory_file_store = False
@@ -85,7 +85,7 @@ class LocalPlaygroundTestCaseTest(ScenarioTestCase, TestCase):
         )
 
 
-class NoPlaygroundTestCaseTest(TestCase):
+class NoPlaygroundTestCaseTests(TestCase):
     """Test instantiation of playground in normal test case."""
 
     playground_needed = False
@@ -101,7 +101,7 @@ class NoPlaygroundTestCaseTest(TestCase):
         self.assertIsNone(context.scope)
 
 
-class MemoryPlaygroundTransactionTestCaseTest(
+class MemoryPlaygroundTransactionTestCaseTests(
     ScenarioTestCase, TransactionTestCase
 ):
     """Test instantiation of playground in normal test case."""
@@ -116,7 +116,7 @@ class MemoryPlaygroundTransactionTestCaseTest(
         )
 
 
-class LocalPlaygroundTransactionTestCaseTest(
+class LocalPlaygroundTransactionTestCaseTests(
     ScenarioTestCase, TransactionTestCase
 ):
     """Test instantiation of playground in normal test case."""
@@ -132,7 +132,7 @@ class LocalPlaygroundTransactionTestCaseTest(
         )
 
 
-class NoPlaygroundTransactionTestCaseTest(TransactionTestCase):
+class NoPlaygroundTransactionTestCaseTests(TransactionTestCase):
     """Test instantiation of playground in normal test case."""
 
     playground_needed = False
@@ -152,7 +152,7 @@ class _InheritedScenarioTestBase(TestCase):
     scenario1 = scenarios.DefaultContext()
 
 
-class InheritedScenarioTest(_InheritedScenarioTestBase):
+class InheritedScenarioTests(_InheritedScenarioTestBase):
     """Test inheritance of scenario definitions."""
 
     scenario2 = scenarios.DefaultContext()
@@ -178,7 +178,7 @@ class InheritedScenarioTest(_InheritedScenarioTestBase):
         self.assertIsNone(context.scope)
 
 
-class SetCurrentScenarioTestCaseTest(TestCase):
+class SetCurrentScenarioTestCaseTests(TestCase):
     """Test scenario annotations."""
 
     scenario = scenarios.DefaultContext(set_current=True)
@@ -188,7 +188,7 @@ class SetCurrentScenarioTestCaseTest(TestCase):
         self.assertEqual(context.scope, self.scenario.scope)
 
 
-class SetCurrentScenarioTransactionTestCaseTest(TransactionTestCase):
+class SetCurrentScenarioTransactionTestCaseTests(TransactionTestCase):
     """Test scenario annotations."""
 
     scenario = scenarios.DefaultContext(set_current=True)

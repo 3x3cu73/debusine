@@ -19,16 +19,17 @@ from unittest.mock import MagicMock, call, create_autospec, patch
 
 import pydantic
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResult,
     DebianAutopkgtestSource,
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
+    WorkRequestResults,
 )
 from debusine.artifacts.models import DebianAutopkgtestResultStatus as rs
 from debusine.client.debusine import Debusine
@@ -40,13 +41,17 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
     BackendType,
+    ExtraExternalRepository,
     LookupMultiple,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.server import (
+    ArtifactInfo,
+    MultipleArtifactInfo,
+)
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -92,30 +97,21 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         self.task.workspace_name = "testing"
         self.task.work_request_id = 170
 
-        self.task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
+        self.task_db = MockTaskDatabase(
+            environment=ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            input_source_artifact=ArtifactInfo(
+                id=5,
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data=DebianSourcePackage(
+                    name="hello", version="1.0", type="dpkg", dsc_fields={}
+                ),
+            ),
+            input_binary_artifacts=MultipleArtifactInfo(
                 (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=autopkgtest",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.source_artifact
-                (5, None): ArtifactInfo(
-                    id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
-                    ),
-                ),
-            },
-            multiple_lookups={
-                # input.binary_artifacts
-                (LookupMultiple((10, 11)), None): [
                     ArtifactInfo(
                         id=10,
                         category=ArtifactCategory.BINARY_PACKAGE,
@@ -126,8 +122,10 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                         category=ArtifactCategory.UPLOAD,
                         data=self.create_upload_data("hello"),
                     ),
-                ],
-            },
+                )
+            ),
+            input_context_artifacts=MultipleArtifactInfo(),
+            extra_repositories=None,
         )
 
     def mock_executor(self) -> None:
@@ -494,6 +492,23 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"timeout": "something"})
 
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"autopkgtest": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:autopkgtest:version:1",
+                wtags.CAP_PREFIX + "autopkgtest",
+            ],
+        )
+
+    def test_get_provided_worker_tags_autopkgtest_not_available(self) -> None:
+        self.mock_is_command_available({"autopkgtest": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "worker:autopkgtest:version:1"],
+        )
+
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"autopkgtest": True})
@@ -585,57 +600,66 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             },
         )
 
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "autopkgtest",
+            ],
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
-            AutopkgtestDynamicData(
-                environment_id=1,
-                input_source_artifact_id=5,
-                input_binary_artifacts_ids=[10, 11],
-                input_context_artifacts_ids=[],
-                subject="hello",
-                parameter_summary="hello_1.0 (amd64)",
-                runtime_context="amd64:unshare",
-                configuration_context="sid",
-            ),
+        assert self.compute_dynamic_data(self.task) == AutopkgtestDynamicData(
+            environment_id=1,
+            input_source_artifact_id=5,
+            input_binary_artifacts_ids=[10, 11],
+            input_context_artifacts_ids=[],
+            subject="hello",
+            parameter_summary="hello_1.0 (amd64)",
+            runtime_context="amd64:unshare",
+            configuration_context="sid",
         )
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""
-        binary_artifacts_lookup = LookupMultiple((10, 11))
-        self.task.data.input.context_artifacts = LookupMultiple.model_validate(
-            {"collection": "bookworm@debian:suite"}
+        self.task_db.field_values["input_binary_artifacts"] = (
+            MultipleArtifactInfo(
+                (
+                    ArtifactInfo(
+                        id=10,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=self.create_binary_package_data("hello"),
+                    ),
+                    ArtifactInfo(
+                        id=12,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("hello"),
+                    ),
+                )
+            )
         )
-        self.task_db.multiple_lookups[(binary_artifacts_lookup, None)] = [
-            ArtifactInfo(
-                id=10,
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data=self.create_binary_package_data("hello"),
-            ),
-            ArtifactInfo(
-                id=12,
-                category=ArtifactCategory.UPLOAD,
-                data=self.create_upload_data("hello"),
-            ),
-        ]
-        self.task_db.multiple_lookups[
-            (self.task.data.input.context_artifacts, None)
-        ] = [
-            ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data=self.create_binary_package_data("context"),
-            ),
-            ArtifactInfo(
-                id=4,
-                category=ArtifactCategory.UPLOAD,
-                data=self.create_upload_data("context"),
-            ),
-        ]
-
+        self.task_db.field_values["input_context_artifacts"] = (
+            MultipleArtifactInfo(
+                MultipleArtifactInfo(
+                    (
+                        ArtifactInfo(
+                            id=2,
+                            category=ArtifactCategory.BINARY_PACKAGE,
+                            data=self.create_binary_package_data("context"),
+                        ),
+                        ArtifactInfo(
+                            id=4,
+                            category=ArtifactCategory.UPLOAD,
+                            data=self.create_upload_data("context"),
+                        ),
+                    )
+                )
+            )
+        )
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             AutopkgtestDynamicData(
                 environment_id=1,
                 input_source_artifact_id=5,
@@ -648,47 +672,19 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
-        """
-        Test compute_dynamic_data raise TaskConfigError.
-
-        source_artifact's category is unexpected.
-        """
-        self.task.data.input.context_artifacts = LookupMultiple.model_validate(
-            {"collection": "bookworm@debian:suite"}
+    def test_acceptable_input_categories(self) -> None:
+        self.assertEqual(
+            Autopkgtest.inputs["input_source_artifact"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD),
         )
-        self.task_db.single_lookups[(5, None)] = ArtifactInfo(
-            id=5,
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data=DebianBinaryPackage(
-                srcpkg_name="hello",
-                srcpkg_version="1.0",
-                deb_fields={},
-                deb_control_files=[],
-            ),
+        self.assertEqual(
+            Autopkgtest.inputs["input_binary_artifacts"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD),
         )
-        self.task_db.multiple_lookups[
-            (self.task.data.input.context_artifacts, None)
-        ] = [
-            ArtifactInfo(
-                id=2,
-                category=ArtifactCategory.BINARY_PACKAGE,
-                data=self.create_binary_package_data("context"),
-            ),
-            ArtifactInfo(
-                id=3,
-                category=ArtifactCategory.UPLOAD,
-                data=self.create_upload_data("context"),
-            ),
-        ]
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            "^input.source_artifact: unexpected artifact "
-            "category: 'debian:binary-package'. Valid categories: "
-            r"\['debian:source-package', 'debian:upload'\]$",
-        ):
-            self.task.compute_dynamic_data(self.task_db)
+        self.assertEqual(
+            Autopkgtest.inputs["input_context_artifacts"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD),
+        )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -782,25 +778,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
     def test_cmdline_extra_debusine_repositories(self) -> None:
         """Extra repositories can be hosted by Debusine."""
-        self.configure_task(
-            override={
-                "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
-            }
-        )
-        self.task_db.single_collection_lookups[
-            ("trixie-local@debian:suite", None)
-        ] = CollectionInfo(
-            id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="trixie-local",
-            data={"components": ["main"]},
-        )
-        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
-            "deb.example.com"
-        )
-        self.task_db.suite_signing_keys[1] = "\n".join(
+        signing_key = "\n".join(
             (
                 "-----BEGIN PGP PUBLIC KEY BLOCK-----",
                 "",
@@ -808,7 +786,16 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 "-----END PGP PUBLIC KEY BLOCK-----",
             )
         )
+        self.task_db.field_values["extra_repositories"] = [
+            ExtraExternalRepository(
+                url="http://deb.example.com/scope/workspace",
+                suite="trixie-local",
+                components=["main"],
+                signing_key=signing_key,
+            )
+        ]
         self.set_dynamic_data()
+
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)
         self.task._prepare_executor()
@@ -1017,7 +1004,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             id=10,
             workspace=workspace,
             category="Test",
-            created_at=dt.datetime.now(),
+            created_at=dt.datetime.now(tz=dt.UTC),
             data={},
             download_tar_gz_url="https://example.com/not-used",
             files=FilesResponseType({}),
@@ -1045,7 +1032,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             id=10,
             workspace=workspace,
             category="Test",
-            created_at=dt.datetime.now(),
+            created_at=dt.datetime.now(tz=dt.UTC),
             data={},
             download_tar_gz_url="https://example.com/not-used",
             files=FilesResponseType(files),
@@ -1143,7 +1130,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             log_file_contents, "hello.dsc is not a valid .dsc file\n"
         )
 
-    def setup_task_succeeded(
+    def setup_task_result(
         self, test_result: str, fail_on_config: dict[str, bool]
     ) -> Path:
         """
@@ -1162,78 +1149,105 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         return directory
 
-    def test_task_succeeded_failed_test_fail_on_failed(self) -> None:
+    def test_task_result_failed_test_fail_on_failed(self) -> None:
         """Test failed, fail on failed_test=True. Failure."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "test_name\tFAIL", {"failed_test": True}
         )
-        self.assertFalse(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_failed_test_do_not_fail_on_failed(self) -> None:
+    def test_task_result_failed_test_do_not_fail_on_failed(self) -> None:
         """Test failed, fail on failed_test=False. Success."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "test_name\tFAIL", {"failed_test": False}
         )
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
-    def test_task_succeed_flaky_test_fail_on_flaky_failure(self) -> None:
+    def test_task_result_flaky_test_fail_on_flaky_failure(self) -> None:
         """Test is flaky, fail on flaky_test=True. Failure."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "test_name\tFLAKY", {"flaky_test": True}
         )
-        self.assertFalse(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeed_flaky_test_do_not_fail_on_flaky_success(self) -> None:
+    def test_task_result_flaky_test_do_not_fail_on_flaky_success(self) -> None:
         """Test is flaky, fail on flaky_test=False. Success."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "test_name\tFLAKY", {"flaky_test": False}
         )
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
-    def test_task_succeeded_skipped_test_fail_on_skipped_success(self) -> None:
+    def test_task_result_skipped_test_fail_on_skipped_success(self) -> None:
         """Test is skipped, fail on skipped_test=True. Failure."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "test_name\tSKIP", {"skipped_test": True}
         )
-        self.assertFalse(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(8, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_skipped_test_do_not_fail_on_skipped_failure(
-        self,
-    ) -> None:
-        """Test is skipped, fail on skipped_test=False. Success."""
-        directory = self.setup_task_succeeded(
+    def test_task_result_all_skipped(self) -> None:
+        """Tests are skipped. Skipped."""
+        directory = self.setup_task_result(
             "test_name\tSKIP", {"skipped_test": False}
         )
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(8, directory), WorkRequestResults.SKIPPED
+        )
 
-    def test_task_succeeded_ignore_return_code(self) -> None:
+    def test_task_result_skipped_test_do_not_fail_on_skipped_failure(
+        self,
+    ) -> None:
+        """A test is skipped, fail on skipped_test=False. Success."""
+        directory = self.setup_task_result(
+            "test_name\tSKIP\ntest_2\tPASS", {"skipped_test": False}
+        )
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
+
+    def test_task_result_ignore_return_code(self) -> None:
         """Summary file is inconclusive and ignore return value."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "foo: nothing", {"failed_test": False}
         )
-        self.assertTrue(self.task.task_succeeded(4, directory))
-
-    def test_task_succeeded_flaky_return_code(self) -> None:
-        """Summary file is inconclusive and return value 2."""
-        directory = self.setup_task_succeeded(
-            "foo: nothing", {"flaky_test": True}
+        self.assertEqual(
+            self.task.task_result(4, directory), WorkRequestResults.SUCCESS
         )
-        self.assertFalse(self.task.task_succeeded(2, directory))
 
-    def test_task_succeeded_skip_return_code(self) -> None:
+    def test_task_result_flaky_return_code(self) -> None:
+        """Summary file is inconclusive and return value 2."""
+        directory = self.setup_task_result("foo: nothing", {"flaky_test": True})
+        self.assertEqual(
+            self.task.task_result(2, directory), WorkRequestResults.FAILURE
+        )
+
+    def test_task_result_skip_return_code(self) -> None:
         """Summary file is inconclusive and return value 8."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "foo: nothing", {"skipped_test": True}
         )
-        self.assertFalse(self.task.task_succeeded(8, directory))
+        self.assertEqual(
+            self.task.task_result(8, directory), WorkRequestResults.FAILURE
+        )
 
-    def test_task_succeeded_fail_on_return_code(self) -> None:
+    def test_task_result_fail_on_return_code(self) -> None:
         """Summary file is inconclusive fail on return value."""
-        directory = self.setup_task_succeeded(
+        directory = self.setup_task_result(
             "erroneous package: Test dependencies are unsatisfiable.",
             {"failed_test": True},
         )
-        self.assertFalse(self.task.task_succeeded(12, directory))
+        self.assertEqual(
+            self.task.task_result(12, directory), WorkRequestResults.FAILURE
+        )
 
     def test_upload_artifacts(self) -> None:
         """Upload the AutopkgtestArtifact."""
@@ -1258,7 +1272,9 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             "https://some-url.com/test"
         )
 
-        self.task.upload_artifacts(exec_dir, execution_success=True)
+        self.task.upload_artifacts(
+            exec_dir, execution_result=WorkRequestResults.SUCCESS
+        )
 
         calls = []
 
@@ -1294,7 +1310,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             r"^self\.debusine not set",
             self.task.upload_artifacts,
             self.create_temporary_directory(),
-            execution_success=True,
+            execution_result=WorkRequestResults.SUCCESS,
         )
 
     def test_upload_artifacts_without_executor(self) -> None:
@@ -1310,7 +1326,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             msg,
             self.task.upload_artifacts,
             self.create_temporary_directory(),
-            execution_success=True,
+            execution_result=WorkRequestResults.SUCCESS,
         )
 
     def test_check_directory_for_consistency_missing_summary(self) -> None:

@@ -11,8 +11,8 @@
 
 import itertools
 import re
-from enum import Enum
-from typing import Any, Optional, assert_never, override
+from enum import StrEnum
+from typing import Any, Optional, TypeAlias, assert_never, override
 
 import pydantic
 from more_itertools import peekable
@@ -20,16 +20,20 @@ from more_itertools import peekable
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
-from debusine.tasks import Autopkgtest
+from debusine.db.models.tasks import DBTask
+from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
+from debusine.web.views import view_utils
 from debusine.web.views.artifacts import ArtifactPlugin
 from debusine.web.views.files import LogFileWidget
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
+
+DBAutopkgtest: TypeAlias = DBTask[AutopkgtestData, AutopkgtestDynamicData]
 
 
 class AutopkgtestTab(Tab):
     """Autopkgtest specialized tab."""
 
-    def __init__(self, work_request: WorkRequest, task: Autopkgtest) -> None:
+    def __init__(self, work_request: WorkRequest, task: DBAutopkgtest) -> None:
         """Define this tab."""
         super().__init__(name="autopkgtest", label="Autopkgtest")
         self.work_request = work_request
@@ -232,7 +236,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
 
     task_type = TaskTypes.WORKER
     task_name = "autopkgtest"
-    task: Autopkgtest
+    task: DBAutopkgtest
 
     @override
     def add_tabs(self, tabs: list[Tab]) -> None:
@@ -246,7 +250,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
 class AutopkgtestLogParser:
     """Parse Autopkgtest logs."""
 
-    class Result(str, Enum):
+    class Result(StrEnum):
         PASS = "PASS"
         FAIL = "FAIL"
         SKIP = "SKIP"
@@ -430,7 +434,16 @@ class AutopkgtestArtifactPlugin(ArtifactPlugin):
                 "autopkgtest_artifact_error": "Artifact does not contain log",
             }
 
-        autopkgtest_contents = self.read_file(log_file_in_artifact)
+        try:
+            autopkgtest_contents = view_utils.read_file(
+                log_file_in_artifact, max_file_size=50 * 1024 * 1024
+            )
+        except view_utils.FileInArtifactError as exc:
+            return {
+                **specialized_tab,
+                "autopkgtest_artifact_error": exc.to_html(),
+            }
+
         sections, total_lines = AutopkgtestLogParser(
             autopkgtest_contents
         ).parse()
@@ -468,6 +481,7 @@ class AutopkgtestArtifactPlugin(ArtifactPlugin):
         log_widget = LogFileWidget(
             log_file_in_artifact,
             sections=file_sections,
+            file_contents=autopkgtest_contents,
         )
 
         return {

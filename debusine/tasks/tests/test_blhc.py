@@ -16,12 +16,12 @@ from unittest.mock import call, patch
 
 from debian.debian_support import Version
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianPackageBuildLog,
-    EmptyArtifactData,
+    WorkRequestResults,
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import Blhc, TaskConfigError
@@ -29,7 +29,7 @@ from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -73,25 +73,17 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = FakeTaskDatabase(
-            single_lookups={
-                # environment
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-                # input.artifact
-                (421, None): ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    data=self.build_log,
-                ),
-            }
+        self.task_db = MockTaskDatabase(
+            environment=ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+            input_artifact=ArtifactInfo(
+                id=421,
+                category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                data=self.build_log,
+            ),
         )
 
     def test_configure_fails_with_missing_required_data(
@@ -138,10 +130,24 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                 }
             )
 
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:blhc:version:1",
+            ],
+        )
+
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [wtags.EXECUTOR_PREFIX + "unshare"],
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BlhcDynamicData(
                 environment_id=1,
                 input_artifact_id=421,
@@ -152,21 +158,11 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
-        """Artifact input.artifact has unexpected category."""
-        self.task_db.single_lookups[(421, None)] = ArtifactInfo(
-            id=421,
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data=EmptyArtifactData(),
+    def test_acceptable_input_categories(self) -> None:
+        self.assertEqual(
+            Blhc.inputs["input_artifact"].categories,  # type: ignore[attr-defined]
+            (ArtifactCategory.PACKAGE_BUILD_LOG,),
         )
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            r"^input.artifact: unexpected artifact category: "
-            r"'debian:source-package'. "
-            r"Valid categories: \['debian:package-build-log'\]$",
-        ):
-            self.task.compute_dynamic_data(self.task_db)
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
@@ -260,13 +256,25 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         self.assertIn(extra_flags[0], cmdline)
         self.assertEqual(cmdline[-1], str(self.task._blhc_target))
 
-    def test_task_succeeded_empty_file_return_true(self) -> None:
-        """task_succeeded() for an empty file return True."""
+    def test_task_result_empty_file_success(self) -> None:
+        """task_result() for an empty file return SUCCESS."""
         directory = self.create_temporary_directory()
         (directory / Blhc.CAPTURE_OUTPUT_FILENAME).write_text("")
 
         self.configure_task()
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
+
+    def test_task_result_failure_exit_code(self) -> None:
+        """task_result() for an exit code of 8 return FAILURE."""
+        directory = self.create_temporary_directory()
+        (directory / Blhc.CAPTURE_OUTPUT_FILENAME).write_text("")
+
+        self.configure_task()
+        self.assertEqual(
+            self.task.task_result(8, directory), WorkRequestResults.FAILURE
+        )
 
     def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
@@ -304,7 +312,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         work_request_id = 147
         self.task.work_request_id = work_request_id
 
-        self.task.upload_artifacts(exec_dir, execution_success=True)
+        self.task.upload_artifacts(
+            exec_dir, execution_result=WorkRequestResults.SUCCESS
+        )
 
         # Debusine Mock upload_artifact expected calls
         upload_artifact_calls = []
@@ -393,7 +403,9 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
             "NONVERBOSE BUILD:    Compiling gkrust v0.1.0 (/build/rust)\n"
         )
 
-        self.task.upload_artifacts(download_directory, execution_success=True)
+        self.task.upload_artifacts(
+            download_directory, execution_result=WorkRequestResults.SUCCESS
+        )
 
         debusine_mock.upload_artifact.assert_called_once_with(
             BlhcArtifact.create(

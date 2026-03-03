@@ -14,12 +14,11 @@ from functools import cached_property
 from typing import override
 
 from django.db import connection
-from django.db.models import Q
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, WorkRequest
-from debusine.server.collections.lookup import lookup_single
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.models import GenerateSuiteIndexesData
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import (
@@ -28,7 +27,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks.models import SignRepositoryIndexData
-from debusine.tasks import DefaultDynamicData
+from debusine.tasks import ensure_collection_category
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
@@ -54,14 +53,10 @@ class UpdateSuiteWorkflow(
     @cached_property
     def suite_collection(self) -> Collection:
         """The suite whose indexes should be generated."""
-        suite = lookup_single(
-            self.data.suite_collection,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.COLLECTION,
+        suite = self.work_request.lookup_single(
+            self.data.suite_collection, expect_type=LookupChildType.COLLECTION
         ).collection
-        self.ensure_collection_category(
+        ensure_collection_category(
             configuration_key="suite_collection",
             category=suite.category,
             expected=CollectionCategory.SUITE,
@@ -96,9 +91,6 @@ class UpdateSuiteWorkflow(
                     f"Generate indexes for {self.suite_collection.name}"
                 ),
                 step=f"generate-suite-indexes-{self.suite_collection.name}",
-            ),
-            task_data_filter=Q(
-                task_data__suite_collection=self.data.suite_collection
             ),
         )
         generated_release_name = (

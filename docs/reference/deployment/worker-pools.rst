@@ -223,9 +223,13 @@ Exactly one of ``InstanceType`` and ``InstanceRequirements`` must be
 specified.
 
 * ``ImageId`` (string):
-  The EC2 Image ID. Official Debian Cloud images can be found `here
-  <https://wiki.debian.org/Cloud/AmazonEC2Image>`_.
-  To optimize worker startup time, you can use a image with
+  The EC2 Image ID. Official Debian Cloud images can be found using
+  `image-finder.debian.net <https://image-finder.debian.net>`_, which
+  provides a searchable and up-to-date interface.
+  The Debian wiki page
+  `Cloud/AmazonEC2Image <https://wiki.debian.org/Cloud/AmazonEC2Image>`_
+  is available for additional background information.
+  To optimize worker startup time, you can use an image with
   ``debusine-worker`` pre-installed.
 
 * ``InstanceType`` (string, optional):

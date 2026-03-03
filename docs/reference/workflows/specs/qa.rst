@@ -19,10 +19,6 @@ Workflow ``qa``
     :artifact:`debian:binary-package` or :artifact:`debian:upload`
     artifacts representing the binary packages to test
 
-  * ``package_build_logs`` (:ref:`lookup-multiple`, optional): the
-    :artifact:`debian:package-build-log` artifacts representing the build logs.
-    Required if ``enable_blhc`` is True
-
   * ``qa_suite`` (:ref:`lookup-single`, optional unless
     ``enable_regression_tracking``,
     ``enable_reverse_dependencies_autopkgtest``, ``update_qa_results``,
@@ -239,7 +235,8 @@ The ``workflow_data`` field for those workflow callbacks have:
 
 * ``visible`` set to False so that they do not show up in the workflow
   hierarchy (new feature to implement)
-* ``step`` set to ``regression-analysis``
+* ``step`` set to unique values starting with ``regression-analysis``
+  (typically ``regression-analysis-{architecture}``)
 
 As part of the callback, the analysis is performed and the result
 of the analysis is stored in the ``output_data`` field of the workflow.

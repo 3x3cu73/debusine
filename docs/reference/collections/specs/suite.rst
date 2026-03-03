@@ -27,11 +27,12 @@ archive. Its ``name`` is the name of the suite.
     be reused provided that the previous packages with that version have
     been removed; this should be false for typical user-facing suites to
     avoid confusing behaviour from apt, but it may be useful to set it to
-    true for experimental suites
+    true for experimental suites or for suites mirrored from elsewhere
   * ``may_rewind_versions``: if true, package versions added to this suite
     may be earlier than versions already active in the suite; this should be
     false for typical user-facing suites to avoid confusing behaviour from
-    apt, but it may be useful to set it to true for experimental suites
+    apt, but it may be useful to set it to true for experimental suites or
+    for suites mirrored from elsewhere
   * ``duplicate_architecture_all``: if true, include ``Architecture: all``
     packages in architecture-specific ``Packages`` indexes, and set
     `No-Support-for-Architecture-all: Packages

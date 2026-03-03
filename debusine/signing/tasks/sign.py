@@ -17,9 +17,10 @@ from typing import Any, assert_never, override
 
 from django.conf import settings
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
-from debusine.artifacts.models import SigningResult
+from debusine.artifacts.models import SigningResult, WorkRequestResults
 from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.models import (
     AssetPermissionCheckResponse,
@@ -30,7 +31,7 @@ from debusine.signing.db.models import Key, sign
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SignData, SignDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.inputs import MultiInput
 
 
 class Sign(BaseSigningTask[SignData, SignDynamicData]):
@@ -38,15 +39,11 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
     TASK_VERSION = 1
 
-    @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    unsigned = MultiInput()
 
+    @override
+    def post_init(self) -> None:
+        super().post_init()
         self._files: dict[int, FilesResponseType] | None = None
         self._key: Key | None = None
         self._permission_checks: dict[int, AssetPermissionCheckResponse] = {}
@@ -63,6 +60,20 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         )
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("sbsign"):
+            tags.add(wtags.CAP_PREFIX + "sbsign")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "sbsign")
+        return tags
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
@@ -82,11 +93,9 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         return True
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> SignDynamicData:
+    def build_dynamic_data(self) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
-        unsigned = task_database.lookup_multiple_artifacts(self.data.unsigned)
+        unsigned = self.unsigned
         return SignDynamicData(
             unsigned_ids=unsigned.get_ids(),
             unsigned_binary_package_names=[
@@ -94,13 +103,6 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 for item in unsigned
             ],
         )
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return self.dynamic_data.unsigned_ids
 
     @override
     def fetch_input(self, destination: Path) -> bool:
@@ -178,7 +180,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         shutil.copytree(download_directory, execute_directory / "input")
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Sign all the requested files."""
         assert self.work_request_id is not None
         assert self._files is not None
@@ -246,14 +248,16 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                             )
                         )
 
-        return signed_any and not failed
+        if signed_any and not failed:
+            return WorkRequestResults.SUCCESS
+        return WorkRequestResults.FAILURE
 
     @override
     def upload_artifacts(
         self,
         execute_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload artifacts for the task."""
         assert self.dynamic_data is not None
@@ -287,8 +291,3 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 unsigned_id,
                 RelationType.RELATES_TO,
             )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"sign data for {self.data.purpose}"

@@ -10,3 +10,4 @@ workings of Debusine.
    work-requests
    permissions
    signing-service
+   scheduler-tags

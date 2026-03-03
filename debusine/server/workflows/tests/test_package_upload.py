@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 from unittest.mock import call, patch
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -168,7 +169,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
         wr = self.playground.create_workflow(
             template,
-            task_data={**{"target": "sftp://upload.example.org/queue"}, **data},
+            task_data={"target": "sftp://upload.example.org/queue", **data},
         )
         self.assertTrue(orchestrate_workflow(wr))
 
@@ -775,6 +776,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
 
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
+        self.playground.create_collection(
+            "test", CollectionCategory.TASK_CONFIGURATION
+        )
         source, _, binaries_collection = self.create_source_binary_artifacts(
             architectures=("amd64", "i386")
         )
@@ -786,6 +790,9 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
         ):
             wr = self.orchestrate(
                 data={
+                    "task_configuration": (
+                        f"test@{CollectionCategory.TASK_CONFIGURATION}"
+                    ),
                     "source_artifact": source.id,
                     "binary_artifacts": {
                         "collection": binaries_collection.id,
@@ -807,6 +814,27 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
             self.get_workflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
+
+    def test_compute_system_required_tags(self) -> None:
+        source_artifact = (
+            self.playground.create_minimal_source_package_artifact()
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="package_upload",
+            task_data=PackageUploadWorkflowData(
+                source_artifact=source_artifact.id,
+                target="sftp://example.org",
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = self.get_workflow(wr)
+
+        self.assertCountEqual(
+            workflow.compute_system_required_tags(),
+            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
+        )
 
     def test_compute_dynamic_data_source_artifact(self) -> None:
         source_artifact = (
@@ -849,7 +877,7 @@ class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
                 promise_work_request_id=signing.id,
                 promise_workflow_id=parent.id,
                 promise_category=ArtifactCategory.SOURCE_PACKAGE,
-                **{"source_package_name": "hello"},
+                **{"source_package_name": "hello"},  # noqa: PIE804
             ),
         )
 

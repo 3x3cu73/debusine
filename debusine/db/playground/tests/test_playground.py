@@ -14,6 +14,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -70,7 +71,7 @@ from debusine.test import TestCase
 from debusine.test.playground import Playground
 
 
-class PlaygroundTest(django.test.TestCase, TestCase):
+class PlaygroundTests(django.test.TestCase, TestCase):
     """Test playground functions."""
 
     def assert_artifact_relations(
@@ -893,6 +894,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 configuration_context="bookworm",
             ),
         )
+        self.assertCountEqual(
+            wr.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
+        )
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.event_reactions_json, {})
 
@@ -954,6 +964,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             [
                 (source, ArtifactRelation.Relations.RELATES_TO),
                 (binary, ArtifactRelation.Relations.RELATES_TO),
+                (upload, ArtifactRelation.Relations.RELATES_TO),
             ],
         )
         self.assert_artifact_relations(source, [])
@@ -1045,6 +1056,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 configuration_context="bookworm",
             ),
         )
+        self.assertCountEqual(
+            wr.scheduler_tags_required,
+            [
+                wtags.TASK_PREFIX + "worker:sbuild:version:1",
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.EXECUTOR_PREFIX + "unshare",
+                wtags.CAP_PREFIX + "sbuild",
+            ],
+        )
         self.assertIsNone(wr.parent)
         self.assertEqual(wr.event_reactions_json, {})
 
@@ -1100,6 +1120,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             [
                 (source, ArtifactRelation.Relations.RELATES_TO),
                 (binary, ArtifactRelation.Relations.RELATES_TO),
+                (upload, ArtifactRelation.Relations.RELATES_TO),
             ],
         )
         self.assert_artifact_relations(source, [])

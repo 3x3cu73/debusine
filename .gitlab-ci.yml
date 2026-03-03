@@ -20,7 +20,7 @@ variables:
   SALSA_CI_DISABLE_CROSSBUILD_ARM64: 1
   SALSA_CI_DISABLE_APTLY: 0
   SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
-  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:trixie
+  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:forky
   XDG_CACHE_HOME: "$CI_PROJECT_DIR/.cache"
 
 ## Traditional upstream tests on top of salsa-ci
@@ -52,6 +52,11 @@ documentation-linting:
   stage: upstream-tests
   script:
     - *before-test
+    # Speculatively update towncrier.  This requires complete history.
+    - apt-get -y install python3-hatch-vcs python3-hatchling towncrier
+    - $DROP_PRIVS git fetch --unshallow
+    - $DROP_PRIVS git fetch --tags https://salsa.debian.org/freexian-team/debusine
+    - $DROP_PRIVS towncrier build --version "$(hatchling version)" --yes
     # Generate documentation
     - $DROP_PRIVS make -C docs html O="-w _build/warnings.txt"
     - rm -rf docs/_build/doctrees  # Save space in generated artifact
@@ -198,6 +203,9 @@ lintian:
     - if: $CI_COMMIT_BRANCH !~ /^debian\/.*-backports$/
       variables:
         SALSA_CI_LINTIAN_SUPPRESS_TAGS: "backports-upload-has-incorrect-version-number,distribution-and-changes-mismatch"
+    - if: $CI_COMMIT_BRANCH =~ /^debian\/.*-backports$/
+      variables:
+        SALSA_CI_LINTIAN_SUPPRESS_TAGS: "built-using-field-on-arch-all-package"
 
 autopkgtest:
   extends: .test-autopkgtest

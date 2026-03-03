@@ -238,7 +238,6 @@ class UnshareInstance(InstanceInterface):
 
     def do_restart(self) -> None:
         """Restart the environment (noop for unshare)."""
-        pass
 
     def do_file_push(
         self, source: Path, target: PurePath, uid: int, gid: int, mode: int

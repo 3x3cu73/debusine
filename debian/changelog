@@ -1,3 +1,20 @@
+debusine (0.14.5) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Really fix a timeout in SFTP tests (closes: #1126585).
+    - APT Mirroring supports: partial mirrors, translation indices, and
+      authentication.
+
+ -- Stefano Rivera <stefanor@debian.org>  Tue, 24 Feb 2026 08:43:21 -0400
+
+debusine (0.14.4) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - DebDiff improvements.
+    - Hopefully fix a timeout in SFTP tests (closes: #1126585).
+
+ -- Stefano Rivera <stefanor@debian.org>  Fri, 30 Jan 2026 11:20:29 -0400
+
 debusine (0.14.3~bpo13+1) trixie-backports; urgency=medium
 
   * Rebuild for trixie-backports.

@@ -10,10 +10,12 @@
 """Models used by debusine server-side tasks."""
 
 import datetime as dt
-from typing import Annotated, Any, Self
+import re
+from typing import Annotated, Any, Self, override
 
 import pydantic
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.db.models.workspaces import workspace_name_regex
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -27,7 +29,18 @@ class ServerNoopData(BaseTaskData):
     """In-memory task data for the ServerNoop task."""
 
     exception: bool = False
-    result: bool = False
+    result: WorkRequestResults = WorkRequestResults.FAILURE
+
+
+class APTMirrorFilter(BaseTaskData):
+    """A filter for APT repository mirroring."""
+
+    binary_name: re.Pattern[str] | None = None
+    priority: str | None = None
+    section: str | None = None
+    source_name: re.Pattern[str] | None = None
+
+    ignore_unauthorized: bool = False
 
 
 class APTMirrorData(BaseTaskData):
@@ -37,10 +50,10 @@ class APTMirrorData(BaseTaskData):
     url: pydantic.AnyUrl
     suite: str
     components: list[str] | None = None
-    # TODO: This should ideally be optional, but discovery is harder than it
-    # ought to be.  See https://bugs.debian.org/848194#49.
-    architectures: list[str]
+    architectures: list[str] | None = None
     signing_key: str | None = None
+    filters: list[APTMirrorFilter] | None = None
+    authentication: str | None = None
 
     @pydantic.model_validator(mode="after")
     def check_suite_components_consistency(self) -> Self:
@@ -89,6 +102,10 @@ class PackageUploadDynamicData(BaseDynamicTaskData):
     """Dynamic data for the PackageUpload task."""
 
     input_upload_id: int
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return [self.input_upload_id]
 
 
 class CopyCollectionItemsCopies(BaseTaskData):

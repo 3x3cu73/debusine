@@ -1,7 +1,7 @@
 #!/bin/sh
 # Source: https://github.com/lxc/distrobuilder/blob/main/generators/incus-agent.go
-# @ 06a0fa20a06548b590fb9247e535eb93f3dc2c58
-# Copyright: 2020-2024, The distrobuilder authors
+# @ 57091a0e63ce657964c4c878f070f8a4a010b4bc
+# Copyright: 2020-2025, The distrobuilder authors
 # License: Apache 2.0
 
 set -eu
@@ -60,11 +60,6 @@ eject "${CDROM}" >/dev/null 2>&1 || true
 
 # Fix up permissions.
 chown -R root:root "${PREFIX}"
-
-# Legacy.
-if [ ! -e "${PREFIX}/incus-agent" ] && [ -e "${PREFIX}/lxd-agent" ]; then
-    ln -s lxd-agent "${PREFIX}"/incus-agent
-fi
 
 # Attempt to restore SELinux labels.
 restorecon -R "${PREFIX}" >/dev/null 2>&1 || true

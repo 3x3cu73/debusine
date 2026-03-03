@@ -21,9 +21,10 @@ import shutil
 from pathlib import Path
 from typing import Any, override
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import Upload
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
 from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.models import (
     AssetPermissionCheckResponse,
@@ -34,7 +35,7 @@ from debusine.signing.db.models import Key, sign
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import DebsignData, DebsignDynamicData
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.inputs import SingleInput
 
 
 class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
@@ -42,15 +43,11 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
 
     TASK_VERSION = 1
 
-    @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    unsigned = SingleInput()
 
+    @override
+    def post_init(self) -> None:
+        super().post_init()
         self._files: FilesResponseType | None = None
         self._key: Key | None = None
         self._signed_changes_path: Path | None = None
@@ -69,6 +66,20 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         return metadata
 
     @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("debsign"):
+            tags.add(wtags.CAP_PREFIX + "debsign")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "debsign")
+        return tags
+
+    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -81,24 +92,9 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         return True
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> DebsignDynamicData:
+    def build_dynamic_data(self) -> DebsignDynamicData:
         """Resolve artifact lookups for this task."""
-        return DebsignDynamicData(
-            unsigned_id=task_database.lookup_single_artifact(
-                self.data.unsigned
-            ).id,
-        )
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return [
-            self.dynamic_data.unsigned_id,
-        ]
+        return DebsignDynamicData(unsigned_id=self.unsigned.id)
 
     @override
     def fetch_input(self, destination: Path) -> bool:
@@ -178,7 +174,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         )
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Sign all the requested files."""
         assert self.work_request_id is not None
         assert self._files is not None
@@ -212,20 +208,23 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
             else:
                 self._signed_changes_path = signature_path
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
+        self,
+        execute_directory: Path,
+        *,
+        execution_result: WorkRequestResults,
     ) -> None:
         """Upload artifacts for the task."""
         assert self.dynamic_data is not None
         assert self.work_request_id is not None
         assert self.debusine is not None
         assert self._signed_changes_path is not None
-        # run() always either returns True or raises an exception; in the
+        # run() always either returns SUCCESS or raises an exception; in the
         # latter case we won't get here.
-        assert execution_success
+        assert execution_result == WorkRequestResults.SUCCESS
 
         upload_artifact = Upload.create(changes_file=self._signed_changes_path)
         uploaded_upload_artifact = self.debusine.upload_artifact(
@@ -238,8 +237,3 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
             self.dynamic_data.unsigned_id,
             RelationType.RELATES_TO,
         )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return "sign upload"

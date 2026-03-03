@@ -28,11 +28,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.server.collections.lookup import (
-    artifact_ids,
-    lookup_multiple,
-    lookup_single,
-)
+from debusine.server.collections.lookup import artifact_ids
 from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
@@ -65,11 +61,8 @@ class PackagePublishWorkflow(
     @property
     def target_suite(self) -> Collection:
         """Look up the target suite."""
-        return lookup_single(
+        return self.work_request.lookup_single(
             lookup=self.data.target_suite,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
             expect_type=LookupChildType.COLLECTION,
         ).collection
 
@@ -96,12 +89,8 @@ class PackagePublishWorkflow(
         if self.data.source_artifact is None:
             return
 
-        original_source_artifact = lookup_single(
-            self.data.source_artifact,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.ARTIFACT,
+        original_source_artifact = self.work_request.lookup_single(
+            self.data.source_artifact, expect_type=LookupChildType.ARTIFACT
         ).artifact
         source_artifact = workflow_utils.locate_debian_source_package(
             "source_artifact", original_source_artifact
@@ -351,11 +340,8 @@ class PackagePublishWorkflow(
             "binary_artifacts",
             [
                 result.artifact
-                for result in lookup_multiple(
+                for result in self.work_request.lookup_multiple(
                     self.data.binary_artifacts,
-                    self.workspace,
-                    user=self.work_request.created_by,
-                    workflow_root=self.work_request.workflow_root,
                     expect_type=LookupChildType.ARTIFACT,
                 )
             ],
@@ -429,11 +415,8 @@ class PackagePublishWorkflow(
         :binary_artifacts_ids: ids of the binary artifacts
         :target_suite_id: collection id of the target_suite
         """
-        binaries = lookup_multiple(
+        binaries = self.work_request.lookup_multiple(
             self.data.binary_artifacts,
-            workflow_root=self.work_request.workflow_root,
-            workspace=self.workspace,
-            user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
@@ -448,12 +431,8 @@ class PackagePublishWorkflow(
             )
         )
 
-        target_suite_id = lookup_single(
-            self.data.target_suite,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.COLLECTION,
+        target_suite_id = self.work_request.lookup_single(
+            self.data.target_suite, expect_type=LookupChildType.COLLECTION
         ).collection.id
 
         try:

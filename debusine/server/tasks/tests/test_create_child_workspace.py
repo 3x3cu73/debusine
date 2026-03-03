@@ -14,7 +14,10 @@ from typing import Any, ClassVar
 
 from django.utils import timezone
 
-from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
+from debusine.artifacts.models import (
+    SINGLETON_COLLECTION_CATEGORIES,
+    WorkRequestResults,
+)
 from debusine.db.models import Group, WorkflowTemplate, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.tasks import (
@@ -56,8 +59,8 @@ class CreateChildWorkspaceTests(TestCase):
             task_name="create_child_workspace",
             task_data=data,
         )
-        task = CreateChildWorkspace(work_request.task_data)
-        task.set_work_request(work_request)
+        task = work_request.get_task()
+        assert isinstance(task, CreateChildWorkspace)
         return task
 
     def test_get_label(self) -> None:
@@ -112,7 +115,7 @@ class CreateChildWorkspaceTests(TestCase):
         """Test running the task with default arguments."""
         test_start = timezone.now()
         task = self._task(prefix="System", suffix="test")
-        self.assertTrue(task.execute())
+        self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         new_workspace = Workspace.objects.get(
             scope=self.scenario.scope, name="System-test"
@@ -159,7 +162,7 @@ class CreateChildWorkspaceTests(TestCase):
             workflow_template_names=["workflow_template_1"],
             expiration_delay=7,
         )
-        self.assertTrue(task.execute())
+        self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         new_workspace = Workspace.objects.get(
             scope=self.scenario.scope, name="System-test"

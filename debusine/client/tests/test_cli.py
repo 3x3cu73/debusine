@@ -26,10 +26,9 @@ class CliTests(BaseCliTests):
         cli = self.create_cli(["does-not-exist"], create_config=False)
         stderr = io.StringIO()
 
-        with contextlib.redirect_stderr(stderr):
-            with self.assertRaisesSystemExit(2):
-                # Argparse prints help and exits with exit_code=2
-                cli.execute()
+        with contextlib.redirect_stderr(stderr), self.assertRaisesSystemExit(2):
+            # Argparse prints help and exits with exit_code=2
+            cli.execute()
 
         self.assertRegex(
             stderr.getvalue(),
@@ -44,11 +43,11 @@ class CliTests(BaseCliTests):
                 "debusine.client.commands.base.Command.create",
                 return_value=None,
             ),
-        ):
-            with self.assertRaisesRegex(
+            self.assertRaisesRegex(
                 AssertionError, "Unexpected sub-command name: artifact"
-            ):
-                cli.execute()
+            ),
+        ):
+            cli.execute()
 
     def test_client_without_parameters(self) -> None:
         """
@@ -60,10 +59,9 @@ class CliTests(BaseCliTests):
         cli = self.create_cli([], create_config=False)
         stderr = io.StringIO()
 
-        with contextlib.redirect_stderr(stderr):
-            with self.assertRaisesSystemExit(2):
-                # Argparse prints help and exits with exit_code=2
-                cli.execute()
+        with contextlib.redirect_stderr(stderr), self.assertRaisesSystemExit(2):
+            # Argparse prints help and exits with exit_code=2
+            cli.execute()
 
         self.assertGreater(len(stderr.getvalue()), 80)
 
@@ -73,10 +71,9 @@ class CliTests(BaseCliTests):
 
         cli = self.create_cli(['--help'], create_config=False)
 
-        with contextlib.redirect_stdout(stdout):
-            with self.assertRaisesSystemExit(0):
-                # Argparse prints help and exits with exit_code=0
-                cli.execute()
+        with contextlib.redirect_stdout(stdout), self.assertRaisesSystemExit(0):
+            # Argparse prints help and exits with exit_code=0
+            cli.execute()
 
         # argparse might add \n and spaces (for indentation) in the
         # output to align the text. In this case

@@ -14,7 +14,7 @@ import enum
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from enum import Enum, auto
 from itertools import chain
@@ -28,9 +28,11 @@ from typing import (
     TypeAlias,
     assert_never,
     cast,
+    overload,
 )
 
 import pydantic
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import (
     FieldError,
     ImproperlyConfigured,
@@ -85,7 +87,7 @@ from debusine.db.models.permissions import (
 from debusine.db.models.worker_pools import WorkerPoolTaskExecutionStatistics
 from debusine.db.models.workspaces import Workspace
 from debusine.server import notifications
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
@@ -97,6 +99,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     EventReaction,
     EventReactions,
+    LookupMultiple,
+    LookupSingle,
     NotificationDataEmail,
     OutputData,
 )
@@ -106,7 +110,14 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
+    from debusine.db.models.tasks import DBTask
     from debusine.db.models.workers import Worker
+    from debusine.server.collections.lookup import (
+        LookupResult,
+        LookupResultArtifact,
+        LookupResultBare,
+        LookupResultCollection,
+    )
     from debusine.server.workflows.models import (
         WorkRequestManualUnblockAction,
         WorkRequestWorkflowData,
@@ -691,16 +702,16 @@ class WorkRequestQuerySet[A](
         """
         return (
             self.annotate(
-                effective_expiration_delay=Coalesce(
+                _effective_expiration_delay=Coalesce(
                     "expiration_delay",
                     "workspace__default_expiration_delay",
                 )
             )
-            .exclude(effective_expiration_delay=dt.timedelta(0))
+            .exclude(_effective_expiration_delay=dt.timedelta(0))
             .filter(
                 # https://github.com/typeddjango/django-stubs/issues/1548
                 created_at__lte=(
-                    at - F("effective_expiration_delay")  # type: ignore[operator] # noqa: E501
+                    at - F("_effective_expiration_delay")  # type: ignore[operator] # noqa: E501
                 )
             )
         )
@@ -1477,6 +1488,18 @@ class WorkRequest(models.Model):
         default=0,
         help_text="version of the code that computed the dynamic task data",
     )
+    scheduler_tags_provided = ArrayField(
+        models.CharField(max_length=255),
+        default=list,
+        blank=True,
+        help_text="final set of task-provided tags used for scheduling",
+    )
+    scheduler_tags_required = ArrayField(
+        models.CharField(max_length=255),
+        default=list,
+        blank=True,
+        help_text="final set of task-required tags used for scheduling",
+    )
 
     objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
 
@@ -1967,6 +1990,134 @@ class WorkRequest(models.Model):
 
         return child
 
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.BARE],
+    ) -> "LookupResultBare": ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.ARTIFACT],
+    ) -> "LookupResultArtifact": ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.COLLECTION],
+    ) -> "LookupResultCollection": ...
+
+    @overload
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> "LookupResult": ...
+
+    def lookup_single(
+        self,
+        lookup: "LookupSingle",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> "LookupResult":
+        """
+        Look up a collection item for this work request using a single lookup.
+
+        See :ref:`lookup-single`.
+
+        :raises KeyError: if the lookup does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way, or does
+          not resolve to the expected collection item type.
+        """
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_single
+
+        return lookup_single(
+            lookup,
+            workspace=workspace or self.workspace,
+            user=self.created_by,
+            default_category=default_category,
+            workflow_root=self.workflow_root,
+            expect_type=expect_type,
+        )
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.ARTIFACT],
+    ) -> Sequence["LookupResultArtifact"]: ...
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: Literal[LookupChildType.COLLECTION],
+    ) -> Sequence["LookupResultCollection"]: ...
+
+    @overload
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> Sequence["LookupResult"]: ...
+
+    def lookup_multiple(
+        self,
+        lookup: "LookupMultiple",
+        *,
+        workspace: Workspace | None = None,
+        default_category: CollectionCategory | None = None,
+        expect_type: LookupChildType = LookupChildType.ANY,
+    ) -> Sequence["LookupResult"]:
+        """
+        Look up collection items for this work request using a multiple lookup.
+
+        See :ref:`lookup-multiple`.
+
+        :raises KeyError: if any of the lookups does not resolve to an item.
+        :raises LookupError: if any of the lookups is invalid in some way,
+          or does not resolve to the expected collection item type.
+        """
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_multiple
+
+        return lookup_multiple(
+            lookup,
+            workspace=workspace or self.workspace,
+            user=self.created_by,
+            default_category=default_category,
+            workflow_root=self.workflow_root,
+            expect_type=expect_type,
+        )
+
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
         # Import here to prevent an import loop
@@ -2243,6 +2394,8 @@ class WorkRequest(models.Model):
 
         :raise ValidationError: for invalid data.
         """
+        from debusine.db.models.tasks import DBTask
+
         if not isinstance(self.task_data, dict):
             raise ValidationError(
                 {"task_data": "task data must be a dictionary"}
@@ -2256,9 +2409,7 @@ class WorkRequest(models.Model):
                 | TaskTypes.WAIT
             ):
                 try:
-                    task_cls = BaseTask.class_from_name(
-                        self.task_type, self.task_name
-                    )
+                    DBTask.class_from_name(self.task_type, self.task_name)
                 except (KeyError, ValueError) as e:
                     raise ValidationError(
                         {
@@ -2268,7 +2419,7 @@ class WorkRequest(models.Model):
                     ) from e
 
                 try:
-                    task_cls(task_data=self.task_data)
+                    self.get_task()
                 except TaskConfigError as e:
                     raise ValidationError(
                         {
@@ -2308,9 +2459,6 @@ class WorkRequest(models.Model):
                             " invalid task name for internal task"
                         }
                     )
-                # Without this pass, python coverage is currently unable to
-                # detect that code does flow through here
-                pass
             case _:
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
@@ -2320,9 +2468,6 @@ class WorkRequest(models.Model):
             case TaskTypes.WAIT:
                 if self.workflow_data.needs_input is None:
                     raise ValidationError("WAIT tasks must specify needs_input")
-                # Without this pass, python coverage is currently unable to
-                # detect that code does flow through here
-                pass
 
     def _validate_workflow(self) -> None:
         """Perform validation of workflow data."""
@@ -2338,15 +2483,12 @@ class WorkRequest(models.Model):
         workflow_cls = Workflow.from_name(self.workflow_template.task_name)
 
         # Instantiate the orchestrator
-        orchestrator = workflow_cls(
-            task_data=self.task_data, dynamic_task_data=self.dynamic_task_data
-        )
-        orchestrator.set_work_request(self)
+        orchestrator = workflow_cls(self)
 
         # Thorough input validation
         orchestrator.validate_input()
 
-    def get_task(self, worker: "Worker | None" = None) -> BaseTask[Any, Any]:
+    def get_task(self, worker: "Worker | None" = None) -> "DBTask[Any, Any]":
         """
         Instantiate the Task for this work request.
 
@@ -2357,6 +2499,7 @@ class WorkRequest(models.Model):
           task other than a workflow callback
         """
         # Import here to prevent circular imports
+        from debusine.db.models.tasks import DBTask
         from debusine.server.workflows import Workflow
 
         match (self.task_type, self.task_name):
@@ -2366,22 +2509,14 @@ class WorkRequest(models.Model):
                 | (TaskTypes.SIGNING, _)
                 | (TaskTypes.WAIT, _)
             ):
-                task_cls = BaseTask.class_from_name(
+                task_cls = DBTask.class_from_name(
                     TaskTypes(self.task_type), self.task_name
                 )
-                task = task_cls(
-                    task_data=self.used_task_data,
-                    dynamic_task_data=self.dynamic_task_data,
-                )
-                task.set_work_request(self)
+                task = task_cls(work_request=self)
 
             case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
-                task = workflow_cls(
-                    task_data=self.used_task_data,
-                    dynamic_task_data=self.dynamic_task_data,
-                )
-                task.set_work_request(self)
+                task = workflow_cls(work_request=self)
 
             case (TaskTypes.INTERNAL, "workflow"):
                 if (workflow := self.parent) is None:
@@ -2390,8 +2525,6 @@ class WorkRequest(models.Model):
                     )
                 assert workflow.task_type == TaskTypes.WORKFLOW
                 task = workflow.get_task()
-                # No need to call task.set_work_request(self) because
-                # it is not a new instantiated task
 
             case (TaskTypes.INTERNAL, _):
                 raise InternalTaskError(
@@ -2404,13 +2537,7 @@ class WorkRequest(models.Model):
                 )
 
         if worker is not None:
-            worker_metadata = worker.metadata()
-            # TODO: Drop system:host_architecture fallback once all workers
-            # have been updated.
-            task.worker_native_architecture = worker_metadata.get(
-                "system:native_architecture",
-                worker_metadata.get("system:host_architecture"),
-            )
+            task.set_worker(worker)
 
         return task
 
@@ -2615,20 +2742,12 @@ class WorkRequest(models.Model):
         self, actions: list[EventReaction]
     ) -> None:
         """Skip this work request if the result of a lookup has changed."""
-        # Import here to prevent circular imports.
-        from debusine.server.collections.lookup import lookup_single
-
         workflow_root = self.workflow_root
         should_skip = False
         for skip in actions:
             assert isinstance(skip, ActionSkipIfLookupResultChanged)
             try:
-                result = lookup_single(
-                    skip.lookup,
-                    self.workspace,
-                    user=self.created_by,
-                    workflow_root=self.workflow_root,
-                )
+                result = self.lookup_single(skip.lookup)
             except KeyError:
                 result = None
             except LookupError as e:
@@ -2693,17 +2812,12 @@ class WorkRequest(models.Model):
             ItemAdditionError,
             ItemRemovalError,
         )
-        from debusine.server.collections.lookup import lookup_single
 
         for update in actions:
             assert isinstance(update, ActionUpdateCollectionWithArtifacts)
             try:
-                collection = lookup_single(
-                    update.collection,
-                    self.workspace,
-                    user=self.created_by,
-                    workflow_root=self.workflow_root,
-                    expect_type=LookupChildType.COLLECTION,
+                collection = self.lookup_single(
+                    update.collection, expect_type=LookupChildType.COLLECTION
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -2772,17 +2886,12 @@ class WorkRequest(models.Model):
             ItemAdditionError,
             ItemRemovalError,
         )
-        from debusine.server.collections.lookup import lookup_single
 
         for update in actions:
             assert isinstance(update, ActionUpdateCollectionWithData)
             try:
-                collection = lookup_single(
-                    update.collection,
-                    self.workspace,
-                    user=self.created_by,
-                    workflow_root=self.workflow_root,
-                    expect_type=LookupChildType.COLLECTION,
+                collection = self.lookup_single(
+                    update.collection, expect_type=LookupChildType.COLLECTION
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -3185,62 +3294,8 @@ class WorkRequest(models.Model):
         self, worker: Optional["Worker"] = None
     ) -> None:
         """Apply task configuration, filling configured_task_data."""
-        from debusine.db.models.task_database import TaskDatabase
-        from debusine.server.collections.debusine_task_configuration import (
-            apply_configuration,
-        )
-
-        # Import here to prevent circular import
-        from debusine.server.collections.lookup import lookup_single
-
-        self.configured_task_data = None
-        self.dynamic_task_data = None
-
-        # Instantiate the unconfigured task
         task = self.get_task(worker=worker)
-
-        # Lookup the task-configuration collection to use
-        config_collection: Collection | None = None
-        if (task_configuration := task.data.task_configuration) is not None:
-            # Look up the debusine:task-configuration collection
-            try:
-                lookup_result = lookup_single(
-                    lookup=task_configuration,
-                    workspace=self.workspace,
-                    user=self.created_by,
-                    default_category=CollectionCategory.TASK_CONFIGURATION,
-                    workflow_root=self.workflow_root,
-                    expect_type=LookupChildType.COLLECTION,
-                )
-            except KeyError:
-                if (
-                    task_configuration
-                    != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
-                ):
-                    raise
-            else:
-                config_collection = lookup_result.collection
-
-        # Compute the configured task data
-        self.configured_task_data = task.data.model_dump(
-            mode="json", exclude_unset=True
-        )
-
-        # Compute dynamic task data once to extract subject and
-        # configuration_context
-        # TODO: these values can be computed in a separate methods if the rest
-        # of compute_dynamic_data becomes too expensive to run twice
-        early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
-
-        if config_collection is not None:
-            apply_configuration(
-                self.configured_task_data,
-                config_collection,
-                task.TASK_TYPE,
-                task.name,
-                early_dynamic_task_data.subject,
-                early_dynamic_task_data.configuration_context,
-            )
+        task.apply_task_configuration()
 
     def configure_for_worker(self, worker: "Worker") -> None:
         """Populate configured and dynamic task_data for this worker."""

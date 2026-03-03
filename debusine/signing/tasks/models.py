@@ -9,10 +9,11 @@
 
 """Models used by debusine signing tasks."""
 
-from typing import Annotated
+from typing import Annotated, override
 
 import pydantic
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.assets import KeyPurpose
 from debusine.signing.models import SigningMode
 from debusine.tasks.models import (
@@ -26,7 +27,7 @@ from debusine.tasks.models import (
 class SigningNoopData(BaseTaskData):
     """In-memory task data for the SigningNoop task."""
 
-    result: bool = False
+    result: WorkRequestResults = WorkRequestResults.FAILURE
 
 
 class GenerateKeyData(BaseTaskData):
@@ -61,6 +62,10 @@ class SignDynamicData(BaseDynamicTaskData):
     unsigned_ids: list[int]
     unsigned_binary_package_names: list[str | None] = []
 
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return self.unsigned_ids
+
 
 class DebsignData(BaseTaskData):
     """In-memory task data for the Debsign task."""
@@ -73,6 +78,10 @@ class DebsignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the Debsign task."""
 
     unsigned_id: int
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return [self.unsigned_id]
 
 
 class SignRepositoryIndexData(BaseTaskData):
@@ -99,3 +108,7 @@ class SignRepositoryIndexDynamicData(BaseDynamicTaskData):
 
     signing_keys: list[str]
     unsigned_id: int
+
+    @override
+    def get_input_artifacts_ids(self) -> list[int]:
+        return [self.unsigned_id]

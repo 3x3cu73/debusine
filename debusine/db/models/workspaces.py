@@ -13,7 +13,7 @@ import datetime as dt
 import enum
 import re
 from collections.abc import Callable, Generator, Sequence
-from typing import Any, Self, TYPE_CHECKING, TypeAlias, Union, cast
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, TypedDict, Union, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -58,6 +58,7 @@ from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
+    from django_stubs_ext import WithAnnotations
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models import Collection, User
@@ -174,10 +175,18 @@ class WorkspaceRoles(permissions.Roles, WorkspaceRoleBase, enum.ReprEnum):
 WorkspaceRoles.setup()
 
 
+class ExpirationTimeDict(TypedDict):
+    """Additional fields returned by WorkspaceQuerySet.with_expiration_time."""
+
+    expiration_time: dt.datetime
+
+
 class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
     """Custom QuerySet for Workspace."""
 
-    def with_expiration_time(self) -> "WorkspaceQuerySet[Any]":
+    def with_expiration_time(
+        self,
+    ) -> "WorkspaceQuerySet[WithAnnotations[Workspace, ExpirationTimeDict]]":
         """Annotate the queryset with expiration times."""
         return self.annotate(
             expiration_time=F("expiration_delay")
@@ -359,7 +368,7 @@ class WorkspaceManager(models.Manager["Workspace"]):
 class DeleteWorkspaces:
     """Delete all workspaces in a queryset."""
 
-    def __init__(self, workspaces: WorkspaceQuerySet["Workspace"]) -> None:
+    def __init__(self, workspaces: WorkspaceQuerySet["Any"]) -> None:
         """Store workspaces to delete and compute affected objects."""
         # Import here to prevent circular dependencies
         from debusine.db import models as dmodels
@@ -728,10 +737,11 @@ class Workspace(models.Model):
         # otherwise, compute it and set it
 
         if not hasattr(self, "expiration_time"):
-            query = Workspace.objects.with_expiration_time().filter(pk=self.pk)
-            # expiration_time is introduced by with_expiration_time but it's
-            # currently hard to explain to the type system
-            (expiration_time,) = query.values_list("expiration_time", flat=True)  # type: ignore[misc]
+            expiration_time = (
+                Workspace.objects.with_expiration_time()
+                .values_list("expiration_time", flat=True)
+                .get(pk=self.pk)
+            )
             setattr(self, "expiration_time", expiration_time)
 
         return cast(

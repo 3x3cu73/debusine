@@ -19,7 +19,7 @@ import re
 from collections.abc import Iterable, Sequence
 from json import JSONDecodeError
 from pathlib import Path, PurePath
-from typing import Any, ClassVar, Self, assert_never, cast, overload
+from typing import Any, ClassVar, Self, assert_never, overload
 
 import pydantic
 
@@ -199,7 +199,7 @@ class LocalArtifact[AD: data_models.ArtifactData](pydantic.BaseModel, abc.ABC):
     @classmethod
     def create_data(cls, data_dict: dict[str, Any]) -> AD:
         """Instantiate a data model from a dict."""
-        return cast(AD, cls._data_type(**data_dict))
+        return cls._data_type(**data_dict)
 
     @classmethod
     def _create(
@@ -805,10 +805,17 @@ class DebDiffArtifact(LocalArtifact[data_models.DebDiff]):
     _category = data_models.ArtifactCategory.DEBDIFF
 
     @classmethod
-    def create(cls, debdiff_output: Path, original: str, new: str) -> Self:
+    def create(
+        cls,
+        debdiff_output: Path,
+        original: str,
+        new: str,
+        *,
+        label: str | None = None,
+    ) -> Self:
         """Return a DebDiffArtifact with the files set."""
         return cls._create(
-            data=data_models.DebDiff(original=original, new=new),
+            data=data_models.DebDiff(original=original, new=new, label=label),
             files=[
                 NewLocalFile(file=debdiff_output, override_name="debdiff.txt")
             ],

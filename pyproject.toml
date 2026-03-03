@@ -37,6 +37,7 @@ dependencies = [
   "email_validator",                # deb: python3-email-validator
   "pgpy",                           # deb: python3-pgpy
   "prometheus-client",              # deb: python3-prometheus-client
+  "pyparsing",                      # deb: python3-pyparsing
   "python-dateutil",                # deb: python3-dateutil
   "python_debian >= 1.0.0",         # deb: python3-debian (>= 1.0.0)
   "python-magic",                   # deb: python3-magic
@@ -191,6 +192,9 @@ modules = [
     "integration-tests-task-simplesystemimagebuild",
     "integration-tests-workflow-debian-pipeline",
 ]
+# `exclude_gitignore = true` would be better, but it currently mishandles
+# .gitignore files in parent directories outside the repository:
+# https://github.com/python/mypy/pull/20775
 exclude = [
     '^debusine/project/settings/local\.py$',
     '^debusine/signing/settings/local\.py$',
@@ -341,13 +345,18 @@ select = [
     "COM818",   # flake8-commas: trailing-comma-on-bare-tuple
     "D",        # pydocstyle
     "DJ",       # flake8-django
+    "DTZ",      # flake8-datetimez
     "E",        # pycodestyle: Error
     "F",        # pyflakes
     "FURB",     # refurb
     "G",        # flake8-logging-format
     "I",        # isort
     "ICN",      # flake8-import-conventions
+    "PGH",      # pygrep-hooks
+    "PIE",      # flake8-pie
     "RUF",      # Ruff-specific rules
+    "SIM115",   # flake8-simplify: open-file-with-context-handler
+    "SIM117",   # flake8-simplify: multiple-with-statements
     "T10",      # flake8-debugger
     "TID",      # flake8-tidy-imports
     "UP",       # pyupgrade
@@ -505,3 +514,9 @@ showcontent = true
 directory = "misc"
 name = "Miscellaneous"
 showcontent = false
+
+# Configuration for tools not used by Debusine's CI but occasionally used by Debusine's developers
+
+[tool.black]
+line-length=80
+skip-string-normalization = true

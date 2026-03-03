@@ -17,7 +17,9 @@ from unittest.mock import call, patch
 
 import pydantic
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import SimpleSystemImageBuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -28,7 +30,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
 )
 from debusine.test import TestCase
 
@@ -128,7 +130,7 @@ class SimpleSystemImageBuildTests(
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = FakeTaskDatabase()
+        self.task_db = MockTaskDatabase()
 
     def tearDown(self) -> None:
         """Delete objects."""
@@ -189,15 +191,38 @@ class SimpleSystemImageBuildTests(
             },
         )
 
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [wtags.CAP_PREFIX + "mmdebstrap"],
+        )
+
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
-            self.task.compute_dynamic_data(self.task_db),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(
                 subject="stable",
                 parameter_summary="stable (amd64)",
                 runtime_context="amd64:None:hello",
                 configuration_context="amd64",
             ),
+        )
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": True})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1",
+                wtags.CAP_PREFIX + "mmdebstrap",
+            ],
+        )
+
+    def test_get_provided_worker_tags_mmdebstrap_not_available(self) -> None:
+        self.mock_is_command_available({"mmdebstrap": False})
+        self.assertCountEqual(
+            self.task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1"],
         )
 
     def test_analyze_worker(self) -> None:
@@ -503,7 +528,9 @@ class SimpleSystemImageBuildTests(
             return 0
 
         with patch('subprocess.check_call', mock_tar):
-            self.task.upload_artifacts(directory, execution_success=True)
+            self.task.upload_artifacts(
+                directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         calls = []
 
@@ -568,7 +595,9 @@ class SimpleSystemImageBuildTests(
             return 0
 
         with patch('subprocess.check_call', mock_qemu_img):
-            self.task.upload_artifacts(directory, execution_success=True)
+            self.task.upload_artifacts(
+                directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         calls = []
 
@@ -647,7 +676,9 @@ class SimpleSystemImageBuildTests(
             return 0
 
         with patch('subprocess.check_call', mock_tar):
-            self.task.upload_artifacts(directory, execution_success=True)
+            self.task.upload_artifacts(
+                directory, execution_result=WorkRequestResults.SUCCESS
+            )
 
         calls = []
 
@@ -687,7 +718,9 @@ class SimpleSystemImageBuildTests(
     def test_upload_artifacts_do_nothing(self) -> None:
         """Test upload_artifacts() doing nothing: execution_success=False."""
         self.mock_debusine()
-        self.task.upload_artifacts(Path(), execution_success=False)
+        self.task.upload_artifacts(
+            Path(), execution_result=WorkRequestResults.FAILURE
+        )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""

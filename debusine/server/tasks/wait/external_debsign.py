@@ -9,6 +9,9 @@
 
 """Wait task to block until a user provides a signature for an upload."""
 
+from typing import override
+
+from debusine.artifacts.models import WorkRequestResults
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import (
     ExternalDebsignData,
@@ -24,6 +27,7 @@ class ExternalDebsign(
 
     TASK_VERSION = 1
 
+    @override
     def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> ExternalDebsignDynamicData:
@@ -34,16 +38,12 @@ class ExternalDebsign(
             ).id,
         )
 
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return [self.dynamic_data.unsigned_id]
-
-    def _execute(self) -> bool:
+    @override
+    def _execute(self) -> WorkRequestResults:
         """Do nothing, successfully."""
-        return True
+        return WorkRequestResults.SUCCESS
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"wait for external debsign for {self.data.unsigned}"

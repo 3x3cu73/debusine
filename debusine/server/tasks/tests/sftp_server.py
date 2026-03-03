@@ -84,7 +84,8 @@ class FakeSFTPServer(SFTPServerInterface):
         assert flags & os.O_CREAT
         assert attr is not None
         SFTPServer.set_file_attr(path, attr)
-        f = open(path, "wb")  # will be closed by SFTPHandle.close
+        # This will be closed by SFTPHandle.close.
+        f = open(path, "wb")  # noqa: SIM115
         handle = SFTPHandle(flags)
         handle.writefile = f  # type: ignore[attr-defined]
         return handle
@@ -171,10 +172,13 @@ class FakeSFTPServerThread(Thread):
 
     def run(self) -> None:
         """Run the server."""
-        while True:
-            if self.stop_event.is_set():
-                break
-            conn, _ = self.socket.accept()
+        while not self.stop_event.is_set():
+            self.socket.settimeout(1)
+            try:
+                conn, _ = self.socket.accept()
+            except TimeoutError:  # pragma: no cover
+                continue
+            self.socket.settimeout(None)
             transport = Transport(conn)
             transport.add_server_key(self.host_key.public_paramiko)
             transport.set_subsystem_handler("sftp", SFTPServer, FakeSFTPServer)
@@ -186,6 +190,7 @@ class FakeSFTPServerThread(Thread):
                     while transport.is_active():
                         tm.sleep(0.1)
                 finally:
+                    transport.close()
                     channel.close()
 
     def stop(self) -> None:

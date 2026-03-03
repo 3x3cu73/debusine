@@ -16,7 +16,6 @@ from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     LookupMultipleSerializer,
@@ -47,7 +46,6 @@ class LookupSingleView(BaseAPIView):
         work_request = lookup_deserialized.validated_data["work_request"]
 
         if (worker := getattr(request.auth, "worker", None)) is None:
-            # lookup_user = request.require_user
             raise NotImplementedError(
                 "this function is only tested when called from workers"
             )
@@ -59,18 +57,13 @@ class LookupSingleView(BaseAPIView):
                 ),
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
-        else:
-            lookup_user = work_request.created_by
 
         try:
-            result = lookup_single(
+            result = work_request.lookup_single(
                 lookup_deserialized.validated_data["lookup"],
-                work_request.workspace,
-                user=lookup_user,
                 default_category=lookup_deserialized.validated_data.get(
                     "default_category"
                 ),
-                workflow_root=work_request.workflow_root,
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
         except KeyError as e:
@@ -108,7 +101,6 @@ class LookupMultipleView(BaseAPIView):
         work_request = lookup_deserialized.validated_data["work_request"]
 
         if (worker := getattr(request.auth, "worker", None)) is None:
-            # lookup_user = request.require_user
             raise NotImplementedError(
                 "this function is only tested when called from workers"
             )
@@ -120,8 +112,6 @@ class LookupMultipleView(BaseAPIView):
                 ),
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
-        else:
-            lookup_user = work_request.created_by
 
         try:
             lookup = LookupMultiple.model_validate(
@@ -134,14 +124,11 @@ class LookupMultipleView(BaseAPIView):
             )
 
         try:
-            result = lookup_multiple(
+            result = work_request.lookup_multiple(
                 lookup,
-                work_request.workspace,
-                user=lookup_user,
                 default_category=lookup_deserialized.validated_data.get(
                     "default_category"
                 ),
-                workflow_root=work_request.workflow_root,
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
         except KeyError as e:
@@ -158,10 +145,6 @@ class LookupMultipleView(BaseAPIView):
             )
 
         return Response(
-            # https://github.com/typeddjango/djangorestframework-stubs/issues/260
-            LookupResponseSerializer(
-                result,  # type: ignore[arg-type]
-                many=True,
-            ).data,
+            LookupResponseSerializer(result, many=True).data,
             status=status.HTTP_200_OK,
         )

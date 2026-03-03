@@ -15,8 +15,10 @@ import subprocess
 from pathlib import Path
 from typing import Any, override
 
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks.models import DiskImageFormat, SystemImageBuildData
 from debusine.tasks.systembootstrap import SystemBootstrap
 
@@ -28,15 +30,6 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
     _VAR_LIB_DPKG = "var_lib_dpkg"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize SimpleSystemImageBuild."""
-        super().__init__(task_data, dynamic_task_data)
-
-    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -46,6 +39,20 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         metadata[available_key] = utils.is_command_available("mmdebstrap")
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if utils.is_command_available("mmdebstrap"):
+            tags.add(wtags.CAP_PREFIX + "mmdebstrap")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "mmdebstrap")
+        return tags
 
     @override
     def build_architecture(self) -> str:
@@ -206,13 +213,13 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
 
     @override
     def upload_artifacts(
-        self, execute_dir: Path, *, execution_success: bool
+        self, execute_dir: Path, *, execution_result: WorkRequestResults
     ) -> None:
         """Upload generated artifacts."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
-        if not execution_success:
+        if execution_result != WorkRequestResults.SUCCESS:
             return
 
         if self.data.disk_image.format == DiskImageFormat.QCOW2:
@@ -289,8 +296,8 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
                 # the devices in /dev are always created
                 "with_dev": True,
                 "with_init": True,
-                # TODO / XXX: is "mirror" meant to be the first repository?
-                # or "mirrors" and list all of them?
+                # TODO: Is "mirror" meant to be the first repository?
+                # Or "mirrors" and list all of them?
                 # Or we could duplicate all the bootstrap_repositories...
                 "mirror": main_bootstrap_repository.mirror,
                 "image_format": self.data.disk_image.format,

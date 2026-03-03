@@ -234,8 +234,6 @@ class BreadcrumbPlace(Place, abc.ABC):
 class ResourcePlaceKwargs(BreadcrumbPlaceKwargs):
     """Argument typing for ResourcePlace constructor."""
 
-    pass
-
 
 class ResourcePlace(BreadcrumbPlace, PlaceWithPageTitle):
     """Place showing details about a resource."""
@@ -261,8 +259,6 @@ class ResourcePlace(BreadcrumbPlace, PlaceWithPageTitle):
 
 class ContainerPlaceKwargs(BreadcrumbPlaceKwargs):
     """Argument typing for ContainerPlace constructor."""
-
-    pass
 
 
 class ContainerPlace(BreadcrumbPlace, PlaceWithoutPageTitle):

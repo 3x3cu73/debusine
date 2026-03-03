@@ -13,7 +13,7 @@ The ``task_data`` for this task may contain the following keys:
 The ``workflow_data`` for this task contains ``needs_input: True``.
 
 Running this task does not do anything. In order to complete it,
-the user needs to execute ``debusine provide-signature
+the user needs to execute ``debusine work-request sign
 <work-request-id>`` to download the files to sign, sign them locally
 with ``debsign``, upload them back as part of a new
 :artifact:`debian:upload` artifact, and finally record that artifact as an

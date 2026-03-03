@@ -23,6 +23,7 @@ import pydantic
 import yaml
 
 import debusine.utils
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     BinaryPackage,
     PackageBuildLog,
@@ -31,17 +32,24 @@ from debusine.artifacts import (
 )
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianSourcePackage,
     DebianSystemImage,
     DebianSystemTarball,
     DoseDistCheck,
+    WorkRequestResults,
 )
 from debusine.client.models import RelationType, RemoteArtifact
 from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
+)
+from debusine.tasks.inputs import (
+    DebusineFQDNInput,
+    EnvironmentInput,
+    ExtraRepositoriesInput,
+    MultiInput,
+    SingleInput,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -50,7 +58,6 @@ from debusine.tasks.models import (
     SbuildDynamicData,
 )
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import read_dsc
 
 
@@ -64,14 +71,26 @@ class Sbuild(
 
     TASK_VERSION = 1
 
+    input_source_artifact = SingleInput(
+        field="input.source_artifact",
+        categories=[ArtifactCategory.SOURCE_PACKAGE],
+    )
+    input_extra_binary_artifacts = MultiInput(
+        field="input.extra_binary_artifacts"
+    )
+    environment = EnvironmentInput(
+        categories=[
+            ArtifactCategory.SYSTEM_TARBALL,
+            ArtifactCategory.SYSTEM_IMAGE,
+        ]
+    )
+    extra_repositories = ExtraRepositoriesInput()
+    debusine_fqdn = DebusineFQDNInput()
+
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize the sbuild task."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
+
         self.chroots: list[str] | None = None
         self.builder = "sbuild"
 
@@ -80,9 +99,7 @@ class Sbuild(
         self._extra_packages: list[Path] = []
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> SbuildDynamicData:
+    def build_dynamic_data(self) -> SbuildDynamicData:
         r"""
         Resolve artifact lookups for this task.
 
@@ -94,34 +111,13 @@ class Sbuild(
           None if ``build_options`` is provided
         :configuration_context: codename of ``environment``
         """
-        input_source_artifact = task_database.lookup_single_artifact(
-            self.data.input.source_artifact
-        )
-        self.ensure_artifact_categories(
-            configuration_key="input.source_artifact",
-            category=input_source_artifact.category,
-            expected=(ArtifactCategory.SOURCE_PACKAGE,),
-        )
+        input_source_artifact = self.input_source_artifact
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
 
-        environment = self.get_environment(
-            task_database,
-            self.data.environment,
-            default_category=CollectionCategory.ENVIRONMENTS,
-        )
-        self.ensure_artifact_categories(
-            configuration_key="environment",
-            category=environment.category,
-            expected=(
-                ArtifactCategory.SYSTEM_TARBALL,
-                ArtifactCategory.SYSTEM_IMAGE,
-            ),
-        )
+        environment = self.environment
         assert isinstance(
             environment.data, (DebianSystemTarball, DebianSystemImage)
         )
-
-        DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
         if self._build_options():
             # Do not record stats for non-standard builds
@@ -140,14 +136,12 @@ class Sbuild(
 
         return SbuildDynamicData(
             environment_id=environment.id,
-            extra_repositories=self.resolve_extra_repositories(task_database),
+            extra_repositories=self.extra_repositories,
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
-                task_database.lookup_multiple_artifacts(
-                    self.data.input.extra_binary_artifacts
-                ).get_ids()
+                self.input_extra_binary_artifacts.get_ids()
             ),
-            binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
+            binnmu_maintainer=f"Debusine <noreply@{self.debusine_fqdn}>",
             subject=source_package_name,
             parameter_summary=f"{source_package_name}_{source_version} "
             f"({self._host_architecture})",
@@ -168,23 +162,6 @@ class Sbuild(
                 return self.data.build_architecture
 
     @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """
-        Return the list of input artifact IDs used by this task.
-
-        This refers to the artifacts actually used by the task. If
-        dynamic_data is empty, this returns the empty list.
-        """
-        if not self.dynamic_data:
-            return []
-        result: list[int] = []
-        if val := self.dynamic_data.environment_id:
-            result.append(val)
-        result.append(self.dynamic_data.input_source_artifact_id)
-        result.extend(self.dynamic_data.input_extra_binary_artifacts_ids)
-        return result
-
-    @override
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -194,6 +171,20 @@ class Sbuild(
         metadata[available_key] = debusine.utils.is_command_available("sbuild")
 
         return metadata
+
+    @override
+    @classmethod
+    def get_provided_worker_tags(cls) -> set[str]:
+        tags = super().get_provided_worker_tags()
+        if debusine.utils.is_command_available("sbuild"):
+            tags.add(wtags.CAP_PREFIX + "sbuild")
+        return tags
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.CAP_PREFIX + "sbuild")
+        return tags
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
@@ -428,23 +419,24 @@ class Sbuild(
         return None
 
     @override
-    def task_succeeded(
+    def task_result(
         self, returncode: int | None, execute_directory: Path
-    ) -> bool:
+    ) -> WorkRequestResults:
         """
         Check whether the task succeeded.
 
         `sbuild` returns 0 for "Status: skipped" (i.e. host architecture not
         supported by source package); we consider that a failure.
         """
-        if not super().task_succeeded(returncode, execute_directory):
-            return False
+        super_result = super().task_result(returncode, execute_directory)
+        if super_result != WorkRequestResults.SUCCESS:
+            return super_result
 
         build_log_path = debusine.utils.find_file_suffixes(
             execute_directory, [".build"]
         )
         if build_log_path is None:
-            return False
+            return WorkRequestResults.ERROR
 
         status = ""
         # Reading the whole build log is inefficient, but shouldn't usually
@@ -453,7 +445,9 @@ class Sbuild(
             for line in f:
                 if line.startswith("Status: "):
                     status = line[len("Status: ") :].rstrip("\n")
-        return status == "successful"
+        if status == "successful":
+            return WorkRequestResults.SUCCESS
+        return WorkRequestResults.FAILURE
 
     @staticmethod
     def _extract_dose3_explanation(
@@ -494,7 +488,7 @@ class Sbuild(
         source: str,
         version: str,
         architecture: str,
-        execution_success: bool,
+        execution_result: WorkRequestResults,
     ) -> RemoteArtifact | None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -506,7 +500,7 @@ class Sbuild(
             return None
 
         explanation = None
-        if not execution_success:
+        if execution_result != WorkRequestResults.SUCCESS:
             # BD-Uninstallable: look for the dose3 output
             explanation = self._extract_dose3_explanation(build_log_path)
 
@@ -658,6 +652,12 @@ class Sbuild(
                     remote_binary_package.id,
                     RelationType.RELATES_TO,
                 )
+                if remote_build_log is not None:
+                    self.debusine.relation_create(
+                        remote_build_log.id,
+                        remote_binary_upload.id,
+                        RelationType.RELATES_TO,
+                    )
 
         if (
             remote_binary_upload is not None
@@ -690,15 +690,14 @@ class Sbuild(
 
     @override
     def upload_artifacts(
-        self, directory: Path, *, execution_success: bool
+        self, directory: Path, *, execution_result: WorkRequestResults
     ) -> None:
-        """
-        Upload the artifacts from directory.
+        """Upload artifacts for the task.
 
         :param directory: directory containing the files that
           will be uploaded.
-        :param execution_success: if False skip uploading .changes and
-          *.deb/*.udeb
+        :param execution_result: if this is not ``WorkRequestResults.SUCCESS``,
+          skip uploading ``.changes`` and ``*.deb``/``*.udeb``.
         """
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -712,7 +711,7 @@ class Sbuild(
                 dsc["source"],
                 dsc["version"],
                 self._host_architecture,
-                execution_success,
+                execution_result,
             )
 
             if remote_build_log is not None:
@@ -723,7 +722,7 @@ class Sbuild(
                         RelationType.RELATES_TO,
                     )
 
-            if execution_success:
+            if execution_result == WorkRequestResults.SUCCESS:
                 # Upload the *.deb/*.udeb files (BinaryPackages)
                 remote_binary_packages = self._upload_binary_packages(directory)
 

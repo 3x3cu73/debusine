@@ -9,11 +9,12 @@
 
 """Wait task to ask a user for confirmation."""
 
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, assert_never, override
 
+from debusine.artifacts.models import WorkRequestResults
+from debusine.db.models.tasks import DefaultDynamicData
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import ConfirmData, DenyAction
-from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData, Confirmation, OutputData
 
 if TYPE_CHECKING:
@@ -28,10 +29,12 @@ class Confirm(
 
     TASK_VERSION = 1
 
-    def _execute(self) -> bool:
+    @override
+    def _execute(self) -> WorkRequestResults:
         """Never called; the scheduler completes these tasks directly."""
         raise NotImplementedError()
 
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return "wait for confirmation"
@@ -45,8 +48,6 @@ class Confirm(
         This is called on the server, either from the API or the web UI.
         """
         from debusine.db.models import WorkRequest
-
-        assert self.work_request is not None
 
         output_data = OutputData(
             confirmation=Confirmation(confirmed=confirm, comment=comment)

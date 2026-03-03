@@ -152,7 +152,7 @@ If the ``enable_upload`` parameter is true (as in the ``upload-to-unstable``
 workflow on debusine.debian.net), then you will need to provide a signature
 for the package if you're happy with its QA results.  Select the "Wait for
 signature" work request in your workflow, and run the ``debusine
-provide-signature`` command it shows you.  After that, Debusine will upload
+work-request sign`` command it shows you.  After that, Debusine will upload
 the package to Debian for you.
 
 You can explore the available :workflow:`debian_pipeline` parameters and try

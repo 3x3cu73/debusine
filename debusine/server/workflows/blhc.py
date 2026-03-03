@@ -9,7 +9,7 @@
 
 """blhc workflow."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from operator import itemgetter
 from typing import Any, override
 
@@ -21,12 +21,11 @@ from debusine.artifacts.models import (
     DebianBlhc,
     DebianPackageBuildLog,
 )
-from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, WorkRequest
+from debusine.client.models import LookupChildType, LookupResultType
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.collections.lookup import (
     LookupResult,
     artifact_ids,
-    lookup_multiple,
     reconstruct_lookup,
 )
 from debusine.server.workflows import workflow_utils
@@ -61,13 +60,35 @@ class BlhcWorkflow(
     TASK_NAME = "blhc"
 
     def _lookup_package_build_logs(self) -> Sequence[LookupResult]:
-        return lookup_multiple(
-            self.data.package_build_logs,
-            workflow_root=self.work_request.workflow_root,
-            workspace=self.workspace,
-            user=self.work_request.created_by,
-            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
-        )
+        if self.data.binary_artifacts is not None:
+            binary_artifacts = [
+                result.artifact
+                for result in self.work_request.lookup_multiple(
+                    self.data.binary_artifacts,
+                    expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+                )
+                if result.artifact is not None
+            ]
+            # Ideally we'd have a way to express this sort of following of
+            # relations in the lookup syntax.  In the meantime, synthesize
+            # basic lookup results.
+            return [
+                LookupResult(
+                    result_type=LookupResultType.ARTIFACT, artifact=artifact
+                )
+                for artifact in Artifact.objects.filter(
+                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                    relations__target__in=binary_artifacts,
+                    relations__type=ArtifactRelation.Relations.RELATES_TO,
+                )
+            ]
+        else:
+            # Checked by a model validator.
+            assert self.data.package_build_logs is not None
+            return self.work_request.lookup_multiple(
+                self.data.package_build_logs,
+                expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+            )
 
     def _get_source_package_name_and_version(
         self, result: LookupResult
@@ -106,8 +127,9 @@ class BlhcWorkflow(
         :source_artifact_id: id of the source_artifact or None
         :package_build_logs_ids: ids of the package_build_logs
         """
+        package_build_logs = self._lookup_package_build_logs()
         source_package_names = workflow_utils.get_source_package_names(
-            self._lookup_package_build_logs(),
+            package_build_logs,
             configuration_key="package_build_logs",
             artifact_expected_categories=(ArtifactCategory.PACKAGE_BUILD_LOG,),
         )
@@ -116,18 +138,20 @@ class BlhcWorkflow(
         if self.data.source_artifact is not None:
             source_artifact_id = workflow_utils.source_package(self).id
 
-        package_build_logs_results = lookup_multiple(
-            self.data.package_build_logs,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
-        )
-
         return BlhcWorkflowDynamicData(
             subject=" ".join(source_package_names),
             source_artifact_id=source_artifact_id,
-            package_build_logs_ids=artifact_ids(package_build_logs_results),
+            binary_artifacts_ids=(
+                None
+                if self.data.binary_artifacts is None
+                else artifact_ids(
+                    self.work_request.lookup_multiple(
+                        self.data.binary_artifacts,
+                        expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+                    )
+                )
+            ),
+            package_build_logs_ids=artifact_ids(package_build_logs),
         )
 
     def _has_current_reference_qa_result(
@@ -263,7 +287,7 @@ class BlhcWorkflow(
                 task_name="workflow",
                 workflow_data=WorkRequestWorkflowData(
                     allow_dependency_failures=True,
-                    step="regression-analysis",
+                    step=f"regression-analysis-{architecture}",
                     display_name=f"Regression analysis for {architecture}",
                     visible=False,
                 ),
@@ -340,6 +364,14 @@ class BlhcWorkflow(
         return True
 
     @override
+    def get_callback(self, step: str) -> Callable[[], bool]:
+        if not step.startswith("regression-analysis"):
+            raise NotImplementedError(
+                f"Unhandled workflow callback step: {step}"
+            )
+        return self.callback_regression_analysis
+
+    @override
     def get_input_artifacts(self) -> list[InputArtifact]:
         """Return the list of input artifacts."""
         artifacts: list[InputArtifact] = []
@@ -357,16 +389,30 @@ class BlhcWorkflow(
                 )
             )
 
-        artifacts.append(
-            InputArtifactMultiple(
-                lookup=self.data.package_build_logs,
-                label="package_build_logs",
-                artifact_ids=(
-                    self.dynamic_data.package_build_logs_ids
-                    if self.dynamic_data is not None
-                    else None
-                ),
+        if self.data.binary_artifacts is not None:
+            artifacts.append(
+                InputArtifactMultiple(
+                    lookup=self.data.binary_artifacts,
+                    label="binary_artifacts",
+                    artifact_ids=(
+                        self.dynamic_data.binary_artifacts_ids
+                        if self.dynamic_data is not None
+                        else None
+                    ),
+                )
             )
-        )
+
+        if self.data.package_build_logs is not None:
+            artifacts.append(
+                InputArtifactMultiple(
+                    lookup=self.data.package_build_logs,
+                    label="package_build_logs",
+                    artifact_ids=(
+                        self.dynamic_data.package_build_logs_ids
+                        if self.dynamic_data is not None
+                        else None
+                    ),
+                )
+            )
 
         return artifacts

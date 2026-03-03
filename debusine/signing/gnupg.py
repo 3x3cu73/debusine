@@ -16,7 +16,7 @@ from collections.abc import Generator, Iterable
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import BinaryIO
+from typing import BinaryIO, TYPE_CHECKING
 
 import gpg
 
@@ -26,6 +26,11 @@ from debusine.signing.models import (
     SigningMode,
 )
 from debusine.signing.signing_utils import SensitiveTemporaryDirectory
+
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer
+
+    ReadableBuffer  # fake usage for vulture
 
 
 class GnuPGError(Exception):
@@ -85,7 +90,7 @@ def gpg_generate(description: str) -> tuple[bytes, bytes]:
         return secret, public
 
 
-def gpg_fingerprint(public_key: bytes) -> str:
+def gpg_fingerprint(public_key: "ReadableBuffer") -> str:
     """Get the fingerprint of a GnuPG public key."""
     with (
         TemporaryDirectory("debusine-gnupg-import-") as tmp,
@@ -99,7 +104,7 @@ def gpg_fingerprint(public_key: bytes) -> str:
 
 
 def gpg_sign(
-    keys: Iterable[tuple[ProtectedKey, bytes]],
+    keys: Iterable[tuple[ProtectedKey, "ReadableBuffer"]],
     data_path: Path,
     signature_path: Path,
     mode: SigningMode = SigningMode.CLEAR,
@@ -152,7 +157,7 @@ def gpg_sign(
 
 def gpg_debsign(
     private_key: ProtectedKey,
-    public_key: bytes,
+    public_key: "ReadableBuffer",
     fingerprint: str,
     data_path: Path,
     signature_path: Path,

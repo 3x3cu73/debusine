@@ -11,10 +11,13 @@
 
 import shutil
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 from debusine.artifacts import RepositoryIndex
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    WorkRequestResults,
+)
 from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.models import AssetPermissionCheckResponse, RelationType
 from debusine.signing.db.models import Key, sign
@@ -24,7 +27,7 @@ from debusine.signing.tasks.models import (
     SignRepositoryIndexData,
     SignRepositoryIndexDynamicData,
 )
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.inputs import SingleInput, SuiteArchiveInput
 
 
 class SignRepositoryIndex(
@@ -34,63 +37,31 @@ class SignRepositoryIndex(
 
     TASK_VERSION = 1
 
-    @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
+    unsigned = SingleInput(categories=[ArtifactCategory.REPOSITORY_INDEX])
+    suite_archive = SuiteArchiveInput(field="suite_collection")
 
+    @override
+    def post_init(self) -> None:
+        super().post_init()
         self._file_path: str | None = None
         self._keys: list[Key] = []
         self._permission_check: AssetPermissionCheckResponse | None = None
         self._signed_path: Path | None = None
 
     @override
-    def build_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> SignRepositoryIndexDynamicData:
+    def build_dynamic_data(self) -> SignRepositoryIndexDynamicData:
         """Resolve lookups for this task."""
-        suite = task_database.lookup_single_collection(
-            self.data.suite_collection
-        )
-        self.ensure_collection_category(
-            configuration_key="suite_collection",
-            category=suite.category,
-            expected=CollectionCategory.SUITE,
-        )
+        suite, archive = self.suite_archive
         signing_keys: list[str] | None = None
         if suite.data.get("signing_keys") is not None:
             signing_keys = suite.data["signing_keys"]
         else:
-            # TODO: This doesn't check whether the suite is actually a child
-            # of the archive, although this isn't too bad in practice since
-            # we won't normally end up signing suites that aren't.
-            archive = task_database.lookup_singleton_collection(
-                CollectionCategory.ARCHIVE
-            )
             if archive is not None:
                 signing_keys = archive.data.get("signing_keys")
 
-        unsigned = task_database.lookup_single_artifact(self.data.unsigned)
-        self.ensure_artifact_categories(
-            configuration_key="unsigned",
-            category=unsigned.category,
-            expected=(ArtifactCategory.REPOSITORY_INDEX,),
-        )
-
         return SignRepositoryIndexDynamicData(
-            signing_keys=signing_keys or [], unsigned_id=unsigned.id
+            signing_keys=signing_keys or [], unsigned_id=self.unsigned.id
         )
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of input artifact IDs used by this task."""
-        if not self.dynamic_data:
-            return []
-        return [self.dynamic_data.unsigned_id]
 
     @override
     def fetch_input(self, destination: Path) -> bool:
@@ -185,7 +156,7 @@ class SignRepositoryIndex(
         shutil.copytree(download_directory, execute_directory / "input")
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Sign the requested file."""
         assert self.work_request_id is not None
         assert self._file_path is not None
@@ -213,20 +184,23 @@ class SignRepositoryIndex(
             else:
                 self._signed_path = signed_path
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
+        self,
+        execute_directory: Path,
+        *,
+        execution_result: WorkRequestResults,
     ) -> None:
         """Upload artifacts for the task."""
         assert self.dynamic_data is not None
         assert self.work_request_id is not None
         assert self.debusine is not None
         assert self._signed_path is not None
-        # run() always either returns True or raises an exception; in the
+        # run() always either returns SUCCESS or raises an exception; in the
         # latter case we won't get here.
-        assert execution_success
+        assert execution_result == WorkRequestResults.SUCCESS
 
         content_type: str | None
         match self.data.mode:
@@ -256,8 +230,3 @@ class SignRepositoryIndex(
             self.dynamic_data.unsigned_id,
             RelationType.RELATES_TO,
         )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"sign {self.data.signed_name} for {self.data.suite_collection}"

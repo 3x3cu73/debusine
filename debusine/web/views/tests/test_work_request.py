@@ -28,6 +28,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.base import Message
 from django.core.validators import ProhibitNullCharactersValidator
 from django.db import transaction
+from django.template import Context
 from django.template.response import SimpleTemplateResponse
 from django.test import RequestFactory
 from django.urls import reverse
@@ -36,8 +37,11 @@ from django.utils.timesince import timesince
 from lxml import etree, html
 from rest_framework import status
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
+    ArtifactCategory,
     CollectionCategory,
     RuntimeStatistics,
     TaskTypes,
@@ -50,6 +54,8 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.artifacts import ARTIFACT_CATEGORY_SHORT_NAMES
+from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait import Confirm
 from debusine.server.tasks.wait.models import (
@@ -57,16 +63,21 @@ from debusine.server.tasks.wait.models import (
     DenyAction,
     ExternalDebsignData,
 )
+from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
+    DebianPipelineWorkflowData,
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
     WorkRequestManualUnblockLog,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import Lintian, Noop
+from debusine.tasks import Lintian
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     Confirmation,
+    InputArtifactMultiple,
+    InputArtifactSingle,
+    LookupMultiple,
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
     NoopData,
@@ -87,6 +98,7 @@ from debusine.web.templatetags.artifacts import artifact_category_label
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.places import ResourcePlace
 from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.view_utils import highlight_as_yaml, syntax_highlight
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
     WorkRequestPlugin,
@@ -208,6 +220,59 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             place.parent.url, self.scenario.workspace.get_absolute_url()
         )
 
+    def test_get_workflow_list_input_artifacts(self) -> None:
+        """View detail return workflow with the list_artifacts information."""
+        workflow = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=self.source.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+
+        response = self.client.get(workflow.get_absolute_url())
+        self.assertResponseHTML(response)
+
+        assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
+
+        input_artifacts_list = response.context_data["input_artifacts_list"]
+
+        self.assertEqual(len(input_artifacts_list), 1)
+
+        # Not resolved yet
+        self.assertEqual(
+            input_artifacts_list[0].input_label,
+            "source_artifact",
+        )
+        self.assertEqual(input_artifacts_list[0].artifacts, [])
+
+        # Dynamic data is computed
+        task = workflow.get_task()
+        workflow.dynamic_task_data = task.compute_dynamic_data(
+            TaskDatabase(workflow)
+        ).model_dump()
+        workflow.save()
+
+        response = self.client.get(workflow.get_absolute_url())
+        self.assertResponseHTML(response)
+
+        assert isinstance(response, SimpleTemplateResponse)
+        assert response.context_data is not None
+
+        input_artifacts_list = response.context_data["input_artifacts_list"]
+
+        # Now is resolved
+        self.assertEqual(
+            input_artifacts_list[0].input_label,
+            "source_artifact",
+        )
+        self.assertEqual(
+            input_artifacts_list[0].artifacts,
+            [self.source],
+        )
+
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
         artifact, _ = self.playground.create_artifact(
@@ -274,6 +339,254 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             "No artifacts produced.",
         )
 
+    def test_workflow_orchestrating_message_is_shown(self) -> None:
+        work_request = self.playground.create_workflow(mark_running=True)
+
+        response = self.client.get(work_request.get_absolute_url())
+        tree = self.assertResponseHTML(response)
+
+        self.assertTextContentEqual(
+            self.assertHasElement(
+                tree,
+                "//div[@id='workflow-orchestrating-message']",
+            ),
+            "Workflow is being orchestrated\n"
+            "This workflow is still being populated. Large workflows may "
+            "take a significant amount of time.",
+        )
+
+    def test_get_work_request_workflow_input_artifacts(self) -> None:
+        work_request = self.playground.create_workflow()
+        workflow = work_request.get_task()
+        assert isinstance(workflow, Workflow)
+
+        source_artifact = self.playground.create_source_artifact()
+        binary_artifact_1 = (
+            self.playground.create_minimal_binary_package_artifact(
+                package="hello"
+            )
+        )
+        binary_artifact_2 = (
+            self.playground.create_minimal_binary_package_artifact(
+                package="bye"
+            )
+        )
+        environment_artifact = (
+            self.playground.create_debian_environment().artifact
+        )
+        assert environment_artifact is not None
+
+        mocked_input_artifacts = [
+            InputArtifactSingle(
+                lookup=source_artifact.id,
+                label="source_artifact",
+                artifact_id=source_artifact.id,
+            ),
+            InputArtifactMultiple(
+                lookup=LookupMultiple(("internal@collections/name:build-",)),
+                label="binary_artifacts",
+                artifact_ids=[binary_artifact_1.id, binary_artifact_2.id],
+            ),
+            InputArtifactSingle(
+                lookup=f"{environment_artifact.id}@artifacts",
+                label="environment",
+                artifact_id=environment_artifact.id,
+            ),
+        ]
+
+        with mock.patch.object(
+            Workflow,
+            "get_input_artifacts",
+            return_value=mocked_input_artifacts,
+            autospec=True,
+        ) as m:
+            response = self.client.get(work_request.get_absolute_url())
+
+        m.assert_called_once()
+
+        tree = self.assertResponseHTML(response)
+
+        # Assert context
+        [
+            input_source_artifact_ctx,
+            input_binary_artifacts_ctx,
+            input_environment_artifact_ctx,
+        ] = response.context["input_artifacts_list"]
+
+        # Assert input_source_artifact context values
+        self.assertEqual(input_source_artifact_ctx.artifacts, [source_artifact])
+        self.assertEqual(
+            input_source_artifact_ctx.input_label, "source_artifact"
+        )
+        self.assertEqual(
+            syntax_highlight("text", str(source_artifact.id)),
+            input_source_artifact_ctx.lookup_display,
+        )
+
+        source_artifact_ctx = input_source_artifact_ctx.artifacts[0]
+
+        # Assert complete: was annotated correctly
+        self.assertTrue(source_artifact_ctx.complete)
+
+        # Assert shortcuts
+        self.assertEqual(
+            source_artifact_ctx._ui_shortcuts,
+            [
+                ui_shortcuts.create_artifact_view(source_artifact_ctx),
+                ui_shortcuts.create_artifact_download(source_artifact_ctx),
+            ],
+        )
+
+        # Assert input_binary_artifacts_ctx context values
+        self.assertQuerySetEqual(
+            input_binary_artifacts_ctx.artifacts,
+            [binary_artifact_1, binary_artifact_2],
+        )
+        self.assertEqual(
+            input_binary_artifacts_ctx.input_label, "binary_artifacts"
+        )
+        self.assertEqual(
+            highlight_as_yaml(["internal@collections/name:build-"]),
+            input_binary_artifacts_ctx.lookup_display,
+        )
+
+        binary_artifact_1_ctx = input_binary_artifacts_ctx.artifacts[0]
+        binary_artifact_2_ctx = input_binary_artifacts_ctx.artifacts[1]
+
+        self.assertTrue(binary_artifact_1_ctx.complete)
+        self.assertTrue(binary_artifact_2_ctx.complete)
+
+        self.assertEqual(
+            binary_artifact_1_ctx._ui_shortcuts,
+            [
+                ui_shortcuts.create_artifact_view(binary_artifact_1_ctx),
+                ui_shortcuts.create_artifact_download(binary_artifact_1_ctx),
+            ],
+        )
+        self.assertEqual(
+            binary_artifact_2_ctx._ui_shortcuts,
+            [
+                ui_shortcuts.create_artifact_view(binary_artifact_2_ctx),
+                ui_shortcuts.create_artifact_download(binary_artifact_2_ctx),
+            ],
+        )
+
+        # Assert input_environment_artifact_ctx context values
+        self.assertQuerySetEqual(
+            input_environment_artifact_ctx.artifacts,
+            [environment_artifact],
+        )
+        [environment_artifact_ctx] = input_environment_artifact_ctx.artifacts
+
+        self.assertEqual(
+            input_environment_artifact_ctx.input_label, "environment"
+        )
+        self.assertEqual(
+            syntax_highlight("text", f"{environment_artifact.id}@artifacts"),
+            input_environment_artifact_ctx.lookup_display,
+        )
+
+        self.assertTrue(environment_artifact_ctx.complete)
+
+        self.assertEqual(
+            environment_artifact_ctx._ui_shortcuts,
+            [
+                ui_shortcuts.create_artifact_view(
+                    input_environment_artifact_ctx.artifacts[0]
+                ),
+                ui_shortcuts.create_artifact_download(
+                    input_environment_artifact_ctx.artifacts[0]
+                ),
+            ],
+        )
+
+        # Assert HTML table
+        table = self.assertHasElement(
+            tree, "//table[@id='input-artifact-list']"
+        )
+        rows = table.xpath(".//tbody//tr")
+
+        # Source artifact row
+        input_source_artifact_row = rows[0].xpath("./td")
+
+        input_artifact_label = self.assertHasElement(
+            input_source_artifact_row[0],
+            ".//span[@class='input-artifact-label flex-grow-1']",
+        )
+        self.assertTextContentEqual(input_artifact_label, "source_artifact")
+
+        self.assertTextContentEqual(
+            input_source_artifact_row[1],
+            ARTIFACT_CATEGORY_SHORT_NAMES[
+                ArtifactCategory.SOURCE_PACKAGE
+            ].capitalize(),
+        )
+        self.assertTextContentEqual(
+            input_source_artifact_row[2], source_artifact.get_label()
+        )
+
+        modal_dialogue_title = self.assertHasElement(
+            tree, "//h5[@id='lookup-modal-1-label']"
+        )
+        self.assertTextContentEqual(
+            modal_dialogue_title, "Lookup: source_artifact"
+        )
+
+        # First binary artifact row
+        input_binary_artifacts_1_row = rows[1].xpath("./td")
+
+        input_artifact_label = self.assertHasElement(
+            input_binary_artifacts_1_row[0],
+            ".//span[@class='input-artifact-label flex-grow-1']",
+        )
+
+        self.assertTextContentEqual(input_artifact_label, "binary_artifacts")
+
+        self.assertTextContentEqual(
+            input_binary_artifacts_1_row[1],
+            ARTIFACT_CATEGORY_SHORT_NAMES[
+                ArtifactCategory.BINARY_PACKAGE
+            ].capitalize(),
+        )
+
+        modal_dialogue_title = self.assertHasElement(
+            tree, "//h5[@id='lookup-modal-2-label']"
+        )
+        self.assertTextContentEqual(
+            modal_dialogue_title, "Lookup: binary_artifacts"
+        )
+
+        # Second binary artifact row
+        input_binary_artifacts_2_row = rows[2].xpath("./td")
+
+        self.assertTextContentEqual(
+            input_binary_artifacts_2_row[0],
+            ARTIFACT_CATEGORY_SHORT_NAMES[
+                ArtifactCategory.BINARY_PACKAGE
+            ].capitalize(),
+        )
+        self.assertTextContentEqual(
+            input_binary_artifacts_2_row[1], binary_artifact_2.get_label()
+        )
+
+        modal_dialogue_title = self.assertHasElement(
+            tree, "//h5[@id='lookup-modal-3-label']"
+        )
+        self.assertTextContentEqual(modal_dialogue_title, "Lookup: environment")
+
+        # Assert UI shortcuts for the three artifacts are in the HTML
+        ctx = Context()
+        for artifact in [source_artifact, binary_artifact_1, binary_artifact_2]:
+            html = response.content.decode()
+            self.assertInHTML(
+                ui_shortcuts.create_artifact_download(artifact).render(ctx),
+                html,
+            )
+            self.assertInHTML(
+                ui_shortcuts.create_artifact_view(artifact).render(ctx),
+                html,
+            )
+
     def test_get_configured_work_request(self) -> None:
         """View detail return work request information."""
         # Simulate a configuration step
@@ -296,6 +609,29 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(orig["build_architecture"], "amd64")
         self.assertEqual(configured["build_architecture"], "arm64")
         self.assertEqual(orig["build_architecture"], "amd64")
+
+        scheduler_tags = self.assertHasCardYaml(
+            tree, div_id="card-scheduler-tags"
+        )
+        self.assertEqual(
+            scheduler_tags,
+            {
+                "provided": [
+                    ttags.SCOPE_PREFIX + self.scenario.scope.name,
+                    ttags.SOURCE_PACKAGE_PREFIX + "hello",
+                    ttags.WORKSPACE_PREFIX
+                    + self.scenario.scope.name
+                    + ":"
+                    + self.scenario.workspace.name,
+                ],
+                "required": [
+                    wtags.CAP_PREFIX + "sbuild",
+                    wtags.EXECUTOR_PREFIX + "unshare",
+                    wtags.TASK_PREFIX + 'worker:sbuild:version:1',
+                    wtags.WORKER_TYPE_EXTERNAL,
+                ],
+            },
+        )
 
         dynamic_data = self.assertHasCardYaml(tree, div_id="card-dynamic_data")
         configured_task_data = self.assertHasCardYaml(
@@ -736,6 +1072,60 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
+    def test_workflow_root_aborted_by_query_count(self) -> None:
+        """
+        Rendering aborted workflow children with aborted_by does not add
+        N+1 queries.
+        """
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=self.scenario.workspace,
+            task_name="noop",
+            static_parameters={},
+        )
+        root = self.playground.create_workflow(template, task_data={})
+
+        child_template = WorkflowTemplate.objects.create(
+            name="child",
+            workspace=self.scenario.workspace,
+            task_name="noop",
+            static_parameters={},
+        )
+        child = self.playground.create_workflow(
+            child_template, task_data={}, parent=root
+        )
+
+        user = self.playground.get_default_user()
+
+        aborted_children: list[WorkRequest] = []
+        for i in range(5):
+            wr = self.playground.create_worker_task(
+                parent=child,
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Aborted {i + 1}",
+                    step=f"aborted{i + 1}",
+                ),
+            )
+            wr.status = WorkRequest.Statuses.ABORTED
+            wr.aborted_by = user
+            wr.save()
+            aborted_children.append(wr)
+
+        # The important thing is that this does not make a query per
+        # aborted child.
+        # Django >= 5.2 makes an extra two queries to put a savepoint around
+        # constraint checks.
+        with self.assertNumQueries(28 if django.VERSION >= (5, 2) else 26):
+            response = self.client.get(root.get_absolute_url())
+
+        self.assertResponseHTML(response)
+
+        # Sanity check: ensure aborted_by information is actually rendered
+        self.assertContains(
+            response,
+            f'title="Aborted by {user}"',
+        )
+
     def test_workflow_child(self) -> None:
         """A workflow child shows information on its root/parent/descendants."""
         template = WorkflowTemplate.objects.create(
@@ -947,13 +1337,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         ].getchildren()
         self.assertElementHasClass(copy_button, "debusine-clipboard-copy")
         self.assertEqual(
-            copy_button.get("data-copy-target"), "#provide-signature-command"
+            copy_button.get("data-copy-target"), "#work-request-sign-command"
         )
         self.assertHTMLContentsEquivalent(
             prompt,
-            f'<span>Run <code id="provide-signature-command">debusine --server '
+            f'<span>Run <code id="work-request-sign-command">debusine --server '
             f'{settings.DEBUSINE_FQDN}/{work_request.workspace.scope.name} '
-            f'provide-signature {work_request.id}</code> '
+            f'work-request sign {work_request.id}</code> '
             f'to sign this request.</span>',
         )
         self.assertHTMLContentsEquivalent(
@@ -2288,7 +2678,7 @@ class WorkRequestPluginTests(TestCase):
 
             task_type = TaskTypes.WORKER
             task_name = "noop"
-            task: Noop
+            task: DBTask[NoopData, BaseDynamicTaskData]
 
         self.plugin_class = NoopPlugin
 
@@ -2302,7 +2692,7 @@ class WorkRequestPluginTests(TestCase):
         assert plugin is not None
         self.assertIsInstance(plugin, self.plugin_class)
         self.assertEqual(plugin.work_request, self.work_request)
-        self.assertIsInstance(plugin.task, Noop)
+        self.assertEqual(plugin.task.name, "noop")
 
     def test_plugin_for_not_enabled(self) -> None:
         with mock.patch.object(
@@ -2340,4 +2730,4 @@ class WorkRequestPluginTests(TestCase):
     def test_task(self) -> None:
         """WorkRequestPlugin.task return the Task."""
         plugin = self.plugin_class(self.work_request)
-        self.assertIsInstance(plugin.task, Noop)
+        self.assertEqual(plugin.task.name, "noop")

@@ -25,7 +25,6 @@ import time as tm
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
@@ -33,12 +32,13 @@ from unittest.mock import MagicMock
 import psutil
 from debian.debian_support import Version
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
-    EmptyArtifactData,
     TaskTypes,
+    WorkRequestResults,
 )
 from debusine.client.debusine import Debusine
 from debusine.tasks import (
@@ -49,6 +49,10 @@ from debusine.tasks import (
     RunCommandTask,
     Sbuild,
     TaskConfigError,
+    analyze_external_worker_tasks,
+    ensure_artifact_categories,
+    ensure_collection_category,
+    get_provided_external_worker_tags,
 )
 from debusine.tasks.executors import (
     ExecutorImageCategory,
@@ -68,10 +72,9 @@ from debusine.tasks.models import (
     ExtraRepository,
     WorkerType,
 )
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    FakeTaskDatabase,
+    MockTaskDatabase,
     SampleBaseExternalTask,
     SampleBaseTask,
     SampleBaseTaskWithExecutor,
@@ -79,7 +82,6 @@ from debusine.tasks.tests.helper_mixin import (
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
-    create_system_tarball_data,
     preserve_task_registry,
 )
 
@@ -89,7 +91,8 @@ class SampleBaseTask1(
 ):
     """Sample class to test BaseExternalTask class."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -101,7 +104,8 @@ class SampleBaseTaskWithExecutor1(
 ):
     """Sample class to test BaseTaskWithExecutor class."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -121,7 +125,8 @@ class SampleBaseTask2(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -142,7 +147,8 @@ class SampleBaseTaskWithExecutorAndArchitecture(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -159,7 +165,14 @@ class SampleExtraRepositoryMixin(
 ):
     """Test ExtraRepositoryMixin."""
 
-    def run(self, execute_directory: Path) -> bool:
+    @override
+    def build_dynamic_data(self) -> BaseDynamicTaskDataWithExtraRepositories:
+        return BaseDynamicTaskDataWithExtraRepositories(
+            extra_repositories=self.extra_repositories
+        )
+
+    @override
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -172,14 +185,12 @@ class SampleDefaultDynamicData(
 
     TASK_TYPE = TaskTypes.WORKER
 
-    def _execute(self) -> bool:
+    @override
+    def _execute(self) -> WorkRequestResults:
         raise NotImplementedError()
 
+    @override
     def _upload_work_request_debug_logs(self) -> None:
-        raise NotImplementedError()
-
-    def run(self, execute_directory: Path) -> bool:
-        """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
 
@@ -213,19 +224,6 @@ class BaseTaskTests(TestCase):
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
 
-    def test_set_work_request(self) -> None:
-        # The test runs without the django test runner: avoid importing
-        # the real WorkRequest model
-        work_request = SimpleNamespace(
-            id=123,
-            workspace=SimpleNamespace(name="workspace-name"),
-        )
-
-        self.task.set_work_request(work_request)  # type: ignore[arg-type]
-
-        self.assertEqual(self.task.work_request_id, 123)
-        self.assertEqual(self.task.workspace_name, "workspace-name")
-
     @preserve_task_registry()
     def test_prefix_with_task_name(self) -> None:
         """task.prefix_with_task_name does what it says."""
@@ -240,7 +238,7 @@ class BaseTaskTests(TestCase):
         class SampleServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SERVER
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -253,7 +251,7 @@ class BaseTaskTests(TestCase):
         class SampleInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.INTERNAL
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -267,7 +265,7 @@ class BaseTaskTests(TestCase):
         class SampleWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WORKFLOW
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -281,7 +279,7 @@ class BaseTaskTests(TestCase):
         class SampleSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.SIGNING
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -295,7 +293,7 @@ class BaseTaskTests(TestCase):
         class SampleWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
             TASK_TYPE = TaskTypes.WAIT
 
-            def _execute(self) -> bool:
+            def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
             def _upload_work_request_debug_logs(self) -> None:
@@ -304,18 +302,6 @@ class BaseTaskTests(TestCase):
         self.assertEqual(
             SampleWait.prefix_with_task_name("foo"), "wait:samplewait:foo"
         )
-
-    def test_get_subject(self) -> None:
-        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
-            subject="hello"
-        )
-
-        self.assertEqual(self.task.get_subject(), "hello")
-
-    def test_get_subject_dynamic_task_data_is_none(self) -> None:
-        self.task.dynamic_data = None
-
-        self.assertIsNone(self.task.get_subject())
 
     def test_configure_sets_data_attribute(self) -> None:
         """task.data is set with configure."""
@@ -359,6 +345,33 @@ class BaseTaskTests(TestCase):
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)
 
+    def test_get_provided_worker_tags(self) -> None:
+        self.assertEqual(
+            self.task2.get_provided_worker_tags(),
+            {wtags.TASK_PREFIX + "worker:samplebasetask2:version:1"},
+        )
+
+    def test_get_provided_external_worker_tags(self) -> None:
+        self.enterContext(
+            mock.patch.object(
+                BaseTask,
+                "_sub_tasks",
+                new={
+                    TaskTypes.WORKER: {
+                        "task": SampleBaseTask1,
+                        "task2": SampleBaseTask2,
+                    }
+                },
+            )
+        )
+        self.assertEqual(
+            get_provided_external_worker_tags(),
+            {
+                wtags.TASK_PREFIX + "worker:samplebasetask1:version:None",
+                wtags.TASK_PREFIX + "worker:samplebasetask2:version:1",
+            },
+        )
+
     def test_analyze_worker_without_task_version(self) -> None:
         """analyze_worker() reports an unknown task version."""
         metadata = self.task.analyze_worker()
@@ -369,8 +382,7 @@ class BaseTaskTests(TestCase):
         metadata = self.task2.analyze_worker()
         self.assertEqual(metadata["samplebasetask2:version"], 1)
 
-    def test_analyze_worker_all_tasks(self) -> None:
-        """analyze_worker_all_tasks() reports results for each task."""
+    def test_analyze_external_worker(self) -> None:
         patcher = mock.patch.object(
             BaseTask,
             "_sub_tasks",
@@ -384,8 +396,7 @@ class BaseTaskTests(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-        metadata = self.task.analyze_worker_all_tasks()
-
+        metadata = analyze_external_worker_tasks()
         self.assertEqual(
             metadata,
             self.task2.analyze_worker() | self.task.analyze_worker(),
@@ -450,13 +461,21 @@ class BaseTaskTests(TestCase):
             class Somesubclassname(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
             class SomeSubclassName(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
     @preserve_task_registry()
@@ -470,16 +489,22 @@ class BaseTaskTests(TestCase):
             ):
                 TASK_TYPE = TaskTypes.SERVER
 
-                def _execute(self) -> bool:
+                @override
+                def _execute(self) -> WorkRequestResults:
                     raise NotImplementedError()
 
+                @override
                 def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
             class SomeSubclassName(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
         msg = "'somesubclassname1' already registered as a Worker task"
@@ -488,7 +513,11 @@ class BaseTaskTests(TestCase):
             class SomeSubclassName1(
                 SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
             ):
-                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                @override
+                def run(
+                    self,
+                    execute_directory: Path,  # noqa: U100
+                ) -> WorkRequestResults:
                     raise NotImplementedError()
 
             class Somesubclassname1(
@@ -496,7 +525,8 @@ class BaseTaskTests(TestCase):
             ):
                 TASK_TYPE = TaskTypes.SERVER
 
-                def _execute(self) -> bool:
+                @override
+                def _execute(self) -> WorkRequestResults:
                     raise NotImplementedError()
 
                 @override
@@ -641,7 +671,9 @@ class BaseTaskTests(TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def task_execute_and_assert(self, expected_value: bool) -> None:
+    def task_execute_and_assert(
+        self, expected_value: WorkRequestResults
+    ) -> None:
         """
         Call task.execute() and assert return value is expected_value.
 
@@ -658,13 +690,13 @@ class BaseTaskTests(TestCase):
         _execute_mocked.assert_called_with()
         upload_work_request_debug_logs.assert_called_with()
 
-    def test_execute_return_true(self) -> None:
-        """BaseTask.execute() returns True and calls method upload logs."""
-        self.task_execute_and_assert(True)
+    def test_execute_return_success(self) -> None:
+        """BaseTask.execute() returns SUCCESS and uploads logs."""
+        self.task_execute_and_assert(WorkRequestResults.SUCCESS)
 
-    def test_execute_return_false(self) -> None:
-        """BaseTask.execute() returns False and calls method upload logs."""
-        self.task_execute_and_assert(False)
+    def test_execute_return_failure(self) -> None:
+        """BaseTask.execute() returns FAILURE and uploads logs."""
+        self.task_execute_and_assert(WorkRequestResults.FAILURE)
 
     def test_abortion_flag(self) -> None:
         """BaseTask.abort() sets the aborted flag."""
@@ -672,54 +704,8 @@ class BaseTaskTests(TestCase):
         self.task.abort()
         self.assertTrue(self.task.aborted)
 
-    def test_is_valid_task_name(self) -> None:
-        """BaseTask.is_valid_task_name() with a valid name."""
-        self.assertTrue(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "sbuild")
-        )
-
-    def test_is_valid_task_name_lowercases(self) -> None:
-        """BaseTask.is_valid_task_name() with a valid name with upper case."""
-        self.assertTrue(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "Sbuild")
-        )
-
-    def test_is_valid_task_name_invalid_type(self) -> None:
-        """BaseTask.is_valid_task_name() with an invalid type."""
-        self.assertFalse(
-            self.task.is_valid_task_name(
-                cast(TaskTypes, "does-not-exist"), "sbuild"
-            )
-        )
-
-    def test_is_valid_task_name_invalid(self) -> None:
-        """BaseTask.is_valid_task_name() with an invalid name."""
-        self.assertFalse(
-            self.task.is_valid_task_name(TaskTypes.WORKER, "not_a_real_task")
-        )
-
-    def test_task_names_worker(self) -> None:
-        """BaseTask.task_names() returns all available worker tasks."""
-        task_names = self.task.task_names(TaskTypes.WORKER)
-        self.assertGreater(len(task_names), 0)
-        self.assertIn("noop", task_names)
-
-    def test_worker_task_names(self) -> None:
-        """BaseTask.worker_task_names() returns all available worker tasks."""
-        task_names = self.task.worker_task_names()
-        self.assertGreater(len(task_names), 0)
-        self.assertIn("noop", task_names)
-
-    def test_is_worker_task(self) -> None:
-        """BaseTask.is_worker_task() knows that noop is a WORKER task."""
-        self.assertTrue(self.task.is_worker_task("noop"))
-
-    def test_is_worker_task_false(self) -> None:
-        """BaseTask.is_worker_task(): nonexistent isn't a WORKER task."""
-        self.assertFalse(self.task.is_worker_task("nonexistent"))
-
     def test_ensure_artifact_categories_artifact(self) -> None:
-        BaseTask.ensure_artifact_categories(
+        ensure_artifact_categories(
             configuration_key="source_artifact",
             category=ArtifactCategory.TEST,
             expected=[ArtifactCategory.TEST, ArtifactCategory.SOURCE_PACKAGE],
@@ -731,7 +717,7 @@ class BaseTaskTests(TestCase):
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:binary-package'\]$",
         ):
-            BaseTask.ensure_artifact_categories(
+            ensure_artifact_categories(
                 configuration_key="source_artifact",
                 category=ArtifactCategory.TEST,
                 expected=[
@@ -740,7 +726,7 @@ class BaseTaskTests(TestCase):
             )
 
     def test_ensure_collection_category_ok(self) -> None:
-        BaseTask.ensure_collection_category(
+        ensure_collection_category(
             configuration_key="source_collection",
             category=CollectionCategory.TEST,
             expected=CollectionCategory.TEST,
@@ -753,46 +739,19 @@ class BaseTaskTests(TestCase):
             rf"'{CollectionCategory.TEST}'\. "
             rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
-            BaseTask.ensure_collection_category(
+            ensure_collection_category(
                 configuration_key="source_collection",
                 category=CollectionCategory.TEST,
                 expected=CollectionCategory.SUITE,
             )
 
-    def test_instantiate_with_new_data(self) -> None:
-        task = self.task2.instantiate_with_new_data({"foo": "baz"})
-        self.assertEqual(self.task2.data.foo, "bar")
-        self.assertEqual(task.data.foo, "baz")
-
-        self.assertIsNone(task.work_request_id)
-        self.assertIsNone(task.workspace_name)
-        self.assertIsNone(task.worker_native_architecture)
-
-    def test_instantiate_with_new_data_copy_attrs(self) -> None:
-        """instantiate_with_new_data copies extra attributes."""
-        self.task2.work_request_id = 42
-        self.task2.workspace_name = "test_workspace"
-        self.task2.worker_native_architecture = "arm64"
-
-        task = self.task2.instantiate_with_new_data({"foo": "bar"})
-
-        self.assertEqual(task.work_request_id, 42)
-        self.assertEqual(task.workspace_name, "test_workspace")
-        self.assertEqual(task.worker_native_architecture, "arm64")
-
-    def test_instantiate_with_new_data_ignores_old_data(self) -> None:
-        """instantiate_with_new_data ignores existing task data."""
-        self.task2.data.bar = 1
-        task = self.task2.instantiate_with_new_data({"foo": "bar"})
-        self.assertEqual(task.data.foo, "bar")
-        self.assertIsNone(task.data.bar)
+    def test_compute_system_required_tags(self) -> None:
+        self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
-        task_db = FakeTaskDatabase()
-
-        self.assertEqual(
-            self.task.compute_dynamic_data(task_db), BaseDynamicTaskData()
-        )
+        task_db = MockTaskDatabase()
+        task_db.resolve_inputs(self.task)
+        self.assertEqual(self.task.build_dynamic_data(), BaseDynamicTaskData())
 
 
 class SampleBaseExternalTask1(
@@ -800,7 +759,7 @@ class SampleBaseExternalTask1(
 ):
     """Sample class to test BaseExternalTask class."""
 
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -812,7 +771,7 @@ class SampleBaseExternalTask2(
 
     TASK_VERSION = 1
 
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """Unused abstract method from BaseExternalTask."""
         raise NotImplementedError()
 
@@ -892,7 +851,7 @@ class BaseExternalTaskTests(TestCase):
             workspace=self.task.workspace_name,
             id=5,
             category=ArtifactCategory.TEST,
-            created_at=dt.datetime.now(),
+            created_at=dt.datetime.now(tz=dt.UTC),
             data={},
             download_tar_gz_url="https://example.com",
             files_to_upload=[],
@@ -936,7 +895,8 @@ class BaseExternalTaskTests(TestCase):
     def test_upload_artifacts_default_returns(self) -> None:
         """Default implementation returns without raising an exception."""
         self.task.upload_artifacts(
-            self.create_temporary_directory(), execution_success=True
+            self.create_temporary_directory(),
+            execution_result=WorkRequestResults.SUCCESS,
         )
 
     def test_execute_fetch_input_logs(self) -> None:
@@ -947,7 +907,7 @@ class BaseExternalTaskTests(TestCase):
         with mock.patch.object(
             self.task, "fetch_input", autospec=True, side_effect=exc
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -974,7 +934,7 @@ class BaseExternalTaskTests(TestCase):
                 side_effect=exc,
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1000,7 +960,7 @@ class BaseExternalTaskTests(TestCase):
             ),
             mock.patch.object(self.task, "run", autospec=True, side_effect=exc),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1031,7 +991,7 @@ class BaseExternalTaskTests(TestCase):
                 side_effect=exc,
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1063,7 +1023,7 @@ class BaseExternalTaskTests(TestCase):
                 return_value=[msg],
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1088,7 +1048,7 @@ class BaseExternalTaskTests(TestCase):
                 self.task, "upload_artifacts", autospec=True, side_effect=exc
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1118,7 +1078,7 @@ class BaseExternalTaskTests(TestCase):
                 self.task, "cleanup", autospec=True, side_effect=exc
             ),
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1144,12 +1104,17 @@ class BaseExternalTaskTests(TestCase):
             mock.patch.object(
                 self.task, "configure_for_execution", autospec=True
             ),
-            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task,
+                "run",
+                autospec=True,
+                return_value=WorkRequestResults.SUCCESS,
+            ),
             mock.patch.object(self.task, "upload_artifacts", autospec=True),
             mock.patch.object(self.task, "cleanup", autospec=True),
             self.assertLogs(self.task.logger) as log,
         ):
-            self.assertTrue(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.SUCCESS)
 
         self.assertEqual(
             log.output,
@@ -1183,13 +1148,16 @@ class BaseExternalTaskTests(TestCase):
                 self.task, "configure_for_execution", autospec=True
             ),
             mock.patch.object(
-                self.task, "run", autospec=True, return_value=False
+                self.task,
+                "run",
+                autospec=True,
+                return_value=WorkRequestResults.FAILURE,
             ),
             mock.patch.object(self.task, "upload_artifacts", autospec=True),
             mock.patch.object(self.task, "cleanup", autospec=True),
             self.assertLogs(self.task.logger) as log,
         ):
-            self.assertFalse(self.task._execute())
+            self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         self.assertEqual(
             log.output,
@@ -1539,10 +1507,12 @@ class RunCommandTaskTests(
         """_cmd_env defaults to None."""
         self.assertIsNone(self.task._cmd_env())
 
-    def test_task_succeeded(self) -> None:
-        """task_succeeded() in the Mixin return True by default."""
+    def test_task_result(self) -> None:
+        """task_result() in the Mixin return SUCCESS by default."""
         directory = self.create_temporary_directory()
-        self.assertTrue(self.task.task_succeeded(0, directory))
+        self.assertEqual(
+            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+        )
 
     def test_cmdline_raise_not_implemented(self) -> None:
         """Mixin raise NotImplementedError."""
@@ -1578,7 +1548,7 @@ class RunCommandTaskTests(
         self.patch_task("configure_for_execution")
         self.patch_task("_cmdline").side_effect = exc
 
-        self.assertFalse(self.task._execute())
+        self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
         assert self.task._debug_log_files_directory
         log = (
@@ -1980,6 +1950,21 @@ class RunCommandTaskTests(
         )
         self.assertGreater(log_file.stat().st_size, max_bytes * 2)
 
+    def test_run_cmd_invalid_utf8(self) -> None:
+        """Ensure that binary output is handled correctly."""
+        command = ["printf", r"\xFF\xFF"]
+        self.task = RunCommandTaskForTesting()
+        returncode = self.task.run_cmd(
+            command, self.temp_directory, capture_stdout_filename="stdout.txt"
+        )
+        self.assertEqual(returncode, 0)
+        assert self.task._debug_log_files_directory
+        log_file = (
+            Path(self.task._debug_log_files_directory.name)
+            / self.task.CMD_LOG_FILENAME
+        )
+        self.assertIn(b"\xff\xff", log_file.read_bytes())
+
     def test_run_cmd_output_appended(self) -> None:
         """If two run commands are used: output log is appended."""
         self.task = RunCommandTaskForTesting()
@@ -2107,187 +2092,6 @@ class BaseTaskWithExecutorTests(TestCase):
         self.task.data.backend = backend
 
         self.assertEqual(self.task.backend, backend)
-
-    def test_get_environment_int(self) -> None:
-        """`get_environment` passes through integer lookups."""
-        artifact_info = ArtifactInfo(
-            id=1,
-            category=ArtifactCategory.TEST,
-            data=EmptyArtifactData(),
-        )
-        task_db = FakeTaskDatabase(single_lookups={(1, None): artifact_info})
-
-        self.assertEqual(self.task.get_environment(task_db, 1), artifact_info)
-
-    def test_get_environment_with_architecture_and_backend(self) -> None:
-        """`get_environment` fills in architecture/backend."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-                "build_architecture": "amd64",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-        artifact_info = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    None,
-                ): artifact_info
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_with_architecture_from_worker(self) -> None:
-        """`get_environment` falls back to the worker's native architecture."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            }
-        )
-        assert task.data.environment
-        task.worker_native_architecture = "amd64"
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
-        artifact_info = ArtifactInfo(
-            id=3,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=image:backend=unshare:variant=",
-                    None,
-                ): artifact_info
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_with_architecture_missing(self) -> None:
-        """`get_environment` skips architecture if it's missing."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
-        artifact_info = ArtifactInfo(
-            id=3,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:format=image:"
-                    "backend=unshare:variant=",
-                    None,
-                ): artifact_info
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_tries_variant(self) -> None:
-        """`get_environment` tries the task name as a variant first."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-                "build_architecture": "amd64",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-        artifact_info = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:"
-                    "variant=samplebasetaskwithexecutorandarchitecture",
-                    None,
-                ): artifact_info,
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare:variant=",
-                    None,
-                ): None,
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-        task_db.single_lookups = {
-            (
-                "debian/match:codename=bookworm:architecture=amd64:"
-                "format=tarball:backend=unshare:variant=",
-                None,
-            ): artifact_info
-        }
-
-        self.assertEqual(
-            task.get_environment(task_db, task.data.environment), artifact_info
-        )
-
-    def test_get_environment_without_try_variant(self) -> None:
-        """`get_environment` can be told not to try variants."""
-        task = SampleBaseTaskWithExecutorAndArchitecture(
-            {
-                "backend": BackendType.UNSHARE,
-                "environment": "debian/match:codename=bookworm",
-                "build_architecture": "amd64",
-            }
-        )
-        assert task.data.environment
-        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-        artifact_info = ArtifactInfo(
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (
-                    "debian/match:codename=bookworm:architecture=amd64:"
-                    "format=tarball:backend=unshare",
-                    None,
-                ): artifact_info,
-            }
-        )
-
-        self.assertEqual(
-            task.get_environment(
-                task_db, task.data.environment, try_variant=False
-            ),
-            artifact_info,
-        )
 
     def test_prepare_executor(self) -> None:
         """BaseTask._prepare_executor() create an executor, download image."""
@@ -2470,15 +2274,15 @@ class BaseTaskWithExecutorTests(TestCase):
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class DefaultDynamicDataTest(TestCase):
+class DefaultDynamicDataTests(TestCase):
     """Test DefaultDynamicData."""
 
     def test_dynamic_data(self) -> None:
         """Test build_dynamic_data."""
         task = SampleDefaultDynamicData({})
-        self.assertEqual(
-            task.compute_dynamic_data(FakeTaskDatabase()), BaseDynamicTaskData()
-        )
+        task_db = MockTaskDatabase()
+        task_db.resolve_inputs(task)
+        self.assertEqual(task.build_dynamic_data(), BaseDynamicTaskData())
 
 
 class ExtraRepositoryMixinTests(TestCase):
@@ -2488,7 +2292,7 @@ class ExtraRepositoryMixinTests(TestCase):
         """Create the shared attributes."""
         super().setUp()
         self.task = SampleExtraRepositoryMixin({})
-        self.task_db = FakeTaskDatabase()
+        self.task_db = MockTaskDatabase()
         self.directory = self.create_temporary_directory()
 
     def configure_extra_repositories(
@@ -2506,13 +2310,13 @@ class ExtraRepositoryMixinTests(TestCase):
                     ExtraDebusineRepository.model_validate(repo)
                 )
         self.task.data.extra_repositories = parsed_extra_repositories
+        self.task_db.field_values["extra_repositories"] = (
+            parsed_extra_repositories
+        )
 
     def set_dynamic_data(self) -> None:
-        self.task.dynamic_data = BaseDynamicTaskDataWithExtraRepositories(
-            extra_repositories=self.task.resolve_extra_repositories(
-                self.task_db
-            )
-        )
+        self.task_db.resolve_inputs(self.task)
+        self.task.dynamic_data = self.task.build_dynamic_data()
 
     def test_supports_inline_signed_by(self) -> None:
         """Test supports_inline_signed_by with 4 sample distributions."""
@@ -2691,23 +2495,7 @@ class ExtraRepositoryMixinTests(TestCase):
         )
 
     def test_write_extra_debusine_repository_default_components(self) -> None:
-        self.configure_extra_repositories(
-            {"suite": "bookworm-local@debian:suite"}
-        )
-        self.task_db.single_collection_lookups[
-            ("bookworm-local@debian:suite", None)
-        ] = CollectionInfo(
-            id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="bookworm-local",
-            data={"components": ["main"]},
-        )
-        self.task_db.settings["DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"] = (
-            "deb.example.com"
-        )
-        self.task_db.suite_signing_keys[1] = "\n".join(
+        signing_key = "\n".join(
             (
                 "-----BEGIN PGP PUBLIC KEY BLOCK-----",
                 "",
@@ -2715,6 +2503,17 @@ class ExtraRepositoryMixinTests(TestCase):
                 "-----END PGP PUBLIC KEY BLOCK-----",
             )
         )
+        self.configure_extra_repositories(
+            {"suite": "bookworm-local@debian:suite"}
+        )
+        self.task_db.field_values["extra_repositories"] = [
+            ExtraExternalRepository(
+                url="http://deb.example.com/scope/workspace",
+                suite="bookworm-local",
+                components=["main"],
+                signing_key=signing_key,
+            )
+        ]
         self.set_dynamic_data()
 
         self.task.write_extra_repository_config("bookworm", self.directory)
@@ -2737,57 +2536,29 @@ class ExtraRepositoryMixinTests(TestCase):
             ),
         )
 
-    def test_write_extra_debusine_repository_missing_components(self) -> None:
-        self.configure_extra_repositories(
-            {"suite": "bookworm-local@debian:suite"}
-        )
-        self.task_db.single_collection_lookups = {
-            ("bookworm-local@debian:suite", None): CollectionInfo(
-                id=1,
-                scope_name="scope",
-                workspace_name="workspace",
-                category=CollectionCategory.SUITE,
-                name="bookworm-local",
-                data={},
-            )
-        }
-
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            "'components' not set for bookworm-local@debian:suite",
-        ):
-            self.set_dynamic_data()
-
     def test_write_extra_debusine_repository_explicit_components(self) -> None:
+        signing_key = "\n".join(
+            (
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                "",
+                "ABCDEFGHI",
+                "-----END PGP PUBLIC KEY BLOCK-----",
+            )
+        )
         self.configure_extra_repositories(
             {
                 "suite": "bookworm-local@debian:suite",
                 "components": ["main", "contrib"],
             }
         )
-        self.task_db.single_collection_lookups = {
-            ("bookworm-local@debian:suite", None): CollectionInfo(
-                id=1,
-                scope_name="scope",
-                workspace_name="workspace",
-                category=CollectionCategory.SUITE,
-                name="bookworm-local",
-                data={"components": ["main", "contrib", "non-free"]},
+        self.task_db.field_values["extra_repositories"] = [
+            ExtraExternalRepository(
+                url="http://deb.example.com/scope/workspace",
+                suite="bookworm-local",
+                components=["main", "contrib"],
+                signing_key=signing_key,
             )
-        }
-        self.task_db.settings = {
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN": "deb.example.com"
-        }
-        self.task_db.suite_signing_keys = {
-            1: "\n".join(
-                (
-                    "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                    "",
-                    "ABCDEFGHI",
-                    "-----END PGP PUBLIC KEY BLOCK-----",
-                )
-            )
-        }
+        ]
         self.set_dynamic_data()
 
         self.task.write_extra_repository_config("bookworm", self.directory)

@@ -772,9 +772,13 @@ class DebDiff(ArtifactData):
 
     original: str
     new: str
+    label: str | None = None
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
+        if self.label is not None:
+            return self.label
+
         return f"debdiff {self.original} {self.new}"
 
 

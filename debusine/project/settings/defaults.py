@@ -525,16 +525,18 @@ DEBUSINE_SIGNING_TRUSTED_CERTS: list[str] = []
 _COMPUTE_DEFAULT_SETTINGS = (
     (
         'ALLOWED_HOSTS',
-        lambda t: [t['DEBUSINE_FQDN']]
-        + (
-            t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']
-            if isinstance(t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'], list)
-            else [t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']]
-        )
-        + [
-            'localhost',
-            '127.0.0.1',
-        ],
+        lambda t: (
+            [t['DEBUSINE_FQDN']]
+            + (
+                t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']
+                if isinstance(t['DEBUSINE_DEBIAN_ARCHIVE_FQDN'], list)
+                else [t['DEBUSINE_DEBIAN_ARCHIVE_FQDN']]
+            )
+            + [
+                'localhost',
+                '127.0.0.1',
+            ]
+        ),
     ),
     (
         'DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN',

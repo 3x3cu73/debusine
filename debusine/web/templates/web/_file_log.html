@@ -1,5 +1,5 @@
 {% extends "web/_file_base.html" %}
-{% block file_contents %}
+{% block formatted_content %}
     {% for section in sections %}
         {% if section.title %}
             {#This section has a title: can be collapsed#}
@@ -8,19 +8,22 @@
                          class="d-flex flex-nowrap align-items-start"
                          style="cursor:pointer;
                                 font-family:monospace">
-                    <span class="me-2 file-contents-lineno m-0 p-0 ms-4"
+                    <span class="me-2 formatted-content-lineno m-0 p-0 ms-4"
                           style="display:inline-block;
                                  white-space:pre"></span>
-                    <span class="me-2 file-contents-lineno"
+                    <span class="me-2 formatted-content-lineno"
                           style="display:inline-block;
                                  vertical-align:top"></span>
-                    <span class="log-section-title">{{ section.title }}</span>
+                    <span class="log-section-title">
+                        <span class="log-section-label">{{ section.title }}</span>
+                    </span>
                 </summary>
-                <pre class="file-contents"
+                <pre class="formatted-content"
                      style="--file-lineno-width: {{ file_lineno_width }}em">{{ section.content }}</pre>
             </details>
         {% else %}
-            <pre class="file-contents">{{ section.content }} style="--file-lineno-width: {{ file_lineno_width }}em;"</pre>
+            <pre class="formatted-content"
+                 style="--file-lineno-width: {{ file_lineno_width }}em">{{ section.content }}</pre>
         {% endif %}
     {% endfor %}
     <script>

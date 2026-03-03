@@ -612,7 +612,6 @@ class Filters[M: Model](Widget):
 
                 def validate_unique(self) -> None:
                     """Disable unique validation."""
-                    pass
 
             # Infer the list of fields from the list of FilterField entries
             field_names: list[str] = []

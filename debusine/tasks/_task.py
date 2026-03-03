@@ -35,7 +35,6 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
-from functools import cache
 from pathlib import Path
 from typing import (
     Any,
@@ -43,20 +42,15 @@ from typing import (
     BinaryIO,
     ClassVar,
     IO,
-    Literal,
-    Self,
     TYPE_CHECKING,
     TextIO,
     Union,
-    assert_never,
     overload,
     override,
 )
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-
-    from debusine.db.models import WorkRequest
 
 from debian.debian_support import Version
 
@@ -65,17 +59,20 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     TaskTypes,
+    WorkRequestResults,
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks.executors import (
-    ExecutorImageCategory,
     ExecutorInterface,
     InstanceInterface,
     executor_class,
 )
+from debusine.tasks.inputs import (
+    ExtraRepositoriesInput,
+    TaskInput,
+)
 from debusine.tasks.models import (
-    ActionRecordInTaskHistory,
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
@@ -83,18 +80,8 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
-    EventReaction,
-    ExtraDebusineRepository,
-    ExtraExternalRepository,
-    ExtraRepository,
-    LookupSingle,
     WorkerType,
-    build_key_value_lookup_segment,
-    build_lookup_string_segments,
-    parse_key_value_lookup_segment,
-    parse_lookup_string_segments,
 )
-from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -141,18 +128,100 @@ class TaskConfigError(Exception):
             return str(self.args[0])
 
 
+def ensure_artifact_categories(
+    *,
+    configuration_key: str,
+    category: str,
+    expected: Collection[ArtifactCategory],
+) -> None:
+    """
+    Validate that the artifact's category is one of the expected categories.
+
+    :param configuration_key: Optional key to identify the source of the
+      artifact. Provides additional context in error messages.
+    :param category: The category to validate.
+    :param expected: A collection of valid artifact categories.
+    """
+    valid_categories = [cat.value for cat in sorted(expected)]
+    if category not in valid_categories:
+        raise TaskConfigError(
+            f"{configuration_key}: unexpected artifact "
+            f"category: '{category}'. "
+            f"Valid categories: {valid_categories}"
+        )
+
+
+def ensure_collection_category(
+    *, configuration_key: str, category: str, expected: CollectionCategory
+) -> None:
+    """
+    Validate that the collection's category is as expected.
+
+    :param configuration_key: Optional key to identify the source of the
+      artifact. Provides additional context in error messages.
+    :param category: The category to validate.
+    :param expected: The expected collection category.
+    """
+    if category != expected:
+        raise TaskConfigError(
+            f"{configuration_key}: unexpected collection category: "
+            f"'{category}'. Expected: '{expected}'"
+        )
+
+
+def analyze_external_worker_tasks() -> dict[str, Any]:
+    """
+    Return dictionary with metadata for each task in BaseTask._sub_tasks.
+
+    Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
+    a dictionary with the metadata of each of the subtasks.
+
+    This method is executed in the worker when submitting the dynamic
+    metadata.
+    """
+    metadata = {}
+
+    for registry in BaseTask._sub_tasks.values():
+        for task_class in registry.values():
+            metadata.update(task_class.analyze_worker())
+
+    return metadata
+
+
+def get_provided_external_worker_tags() -> set[str]:
+    """
+    Return the set of worker tags provided by all available tasks.
+
+    This method is called on the worker to collect information about the
+    worker.
+    """
+    tags: set[str] = set()
+
+    for registry in BaseTask._sub_tasks.values():
+        for task_class in registry.values():
+            tags |= task_class.get_provided_worker_tags()
+
+    return tags
+
+
 class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     """
-    Base class for tasks.
+    Base class for external tasks.
 
-    A BaseTask object serves two purpose: encapsulating the logic of what
-    needs to be done to execute the task (cf :py:meth:`configure`
-    and :py:meth:`execute` that are run on a worker), and supporting the
-    scheduler by determining if a task is suitable for a given worker. That is
-    done in a two-step process, collating metadata from each worker (with the
-    :py:meth:`analyze_worker` method that is run on a worker) and then,
-    based on this metadata, see if a task is suitable (with
+    A BaseTask object serves two purposes: encapsulating the logic of what needs
+    to be done to execute the task on an external worker (cf
+    :py:meth:`configure` and :py:meth:`execute`, that are run on the worker),
+    and supporting the server's task-specific logic, such as scheduling and UI
+    presentation.
+
+    Scheduling support is done in a two-step process: collating metadata from
+    each worker (with the :py:meth:`analyze_worker` method that is run on a
+    worker) and then, based on this metadata, see if a task is suitable (with
     :py:meth:`can_run_on` that is executed on the scheduler).
+
+    If tag-based scheduling is in use, that is replaced by
+    :py:meth`get_provided_worker_tags`, which runs on the worker and reports
+    provided worker tags that need to match what tasks require.
 
     Most concrete task implementations should inherit from
     :py:class:`RunCommandTask` instead.
@@ -180,6 +249,9 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
     _sub_tasks: dict[TaskTypes, dict[str, type["BaseTask['Any', 'Any']"]]] = (
         defaultdict(dict)
     )
+
+    #: Inputs defined in this task class
+    inputs: dict[str, TaskInput[Any]] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
@@ -269,22 +341,10 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
-    def set_work_request(self, work_request: "WorkRequest") -> None:
-        """Set this task's work_request_id and workspace_name."""
-        self.work_request_id = work_request.id
-        self.workspace_name = work_request.workspace.name
+        self.post_init()
 
-    def instantiate_with_new_data(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> Self:
-        """Create a new task like this one, with different data."""
-        new_task = self.__class__(task_data, dynamic_task_data)
-        new_task.work_request_id = self.work_request_id
-        new_task.workspace_name = self.workspace_name
-        new_task.worker_native_architecture = self.worker_native_architecture
-        return new_task
+    def post_init(self) -> None:
+        """Specific post-init code."""
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -295,47 +355,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         """
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
-
-    @staticmethod
-    def ensure_artifact_categories(
-        *,
-        configuration_key: str,
-        category: str,
-        expected: Collection[ArtifactCategory],
-    ) -> None:
-        """
-        Validate that the artifact's category is one of the expected categories.
-
-        :param configuration_key: Optional key to identify the source of the
-          artifact. Provides additional context in error messages.
-        :param category: The category to validate.
-        :param expected: A collection of valid artifact categories.
-        """
-        valid_categories = [cat.value for cat in sorted(expected)]
-        if category not in valid_categories:
-            raise TaskConfigError(
-                f"{configuration_key}: unexpected artifact "
-                f"category: '{category}'. "
-                f"Valid categories: {valid_categories}"
-            )
-
-    @staticmethod
-    def ensure_collection_category(
-        *, configuration_key: str, category: str, expected: CollectionCategory
-    ) -> None:
-        """
-        Validate that the collection's category is as expected.
-
-        :param configuration_key: Optional key to identify the source of the
-          artifact. Provides additional context in error messages.
-        :param category: The category to validate.
-        :param expected: The expected collection category.
-        """
-        if category != expected:
-            raise TaskConfigError(
-                f"{configuration_key}: unexpected collection category: "
-                f"'{category}'. Expected: '{expected}'"
-            )
 
     @overload
     def open_debug_log_file(
@@ -408,23 +427,20 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         }
 
     @classmethod
-    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
+    def get_provided_worker_tags(cls) -> set[str]:
         """
-        Return dictionary with metadata for each task in BaseTask._sub_tasks.
+        Return the set of worker tags provided by this task class.
 
-        Subclasses of BaseTask get registered in BaseTask._sub_tasks. Return
-        a dictionary with the metadata of each of the subtasks.
-
-        This method is executed in the worker when submitting the dynamic
-        metadata.
+        This method is called on the worker to collect information about the
+        worker.
         """
-        metadata = {}
+        # Prevent circular import
+        import debusine.worker.tags as wtags
 
-        for registry in cls._sub_tasks.values():
-            for task_class in registry.values():
-                metadata.update(task_class.analyze_worker())
-
-        return metadata
+        return {
+            wtags.TASK_PREFIX
+            + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
+        }
 
     def build_architecture(self) -> str | None:
         """
@@ -493,22 +509,20 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return True
 
+    def compute_system_required_tags(self) -> set[str]:
+        """Compute the system set of task-required tags."""
+        return set()
+
     @abstractmethod
-    def build_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
+    def build_dynamic_data(self) -> DTD:
         """
         Build a dynamic task data structure for this task.
 
-        :param task_database: TaskDatabaseInterface to use for lookups
+        This method can only be called after all the task fields have been
+        resolved.
+
         :returns: the newly created dynamic task data
         """
-
-    def compute_dynamic_data(self, task_database: TaskDatabaseInterface) -> DTD:
-        """
-        Compute dynamic data for this task.
-
-        This may involve resolving artifact lookups.
-        """
-        return self.build_dynamic_data(task_database)
 
     def _configure(
         self,
@@ -536,7 +550,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         except ValueError as exc:
             raise TaskConfigError(None, original_exception=exc)
 
-    def execute_logging_exceptions(self) -> bool:
+    def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
         try:
             return self.execute()
@@ -544,7 +558,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
             self.logger.info("Exception in Task %s", self.name, exc_info=True)
             raise exc
 
-    def execute(self) -> bool:
+    def execute(self) -> WorkRequestResults:
         """
         Call the _execute() method, upload debug artifacts.
 
@@ -559,7 +573,7 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         return result
 
     @abstractmethod
-    def _execute(self) -> bool:
+    def _execute(self) -> WorkRequestResults:
         """
         Execute the requested task.
 
@@ -571,8 +585,8 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         the parameters of the task let you anticipate that it has no chance of
         completing successfully.
 
-        :return: True to indicate success, False for a failure.
-        :rtype: bool.
+        :return: SUCCESS to indicate success, FAILURE for a failure, ERROR for
+            an internal error, SKIPPED if the task turned out to be a noop.
         :raises TaskConfigError: if the parameters of the work request are
             incompatible with the worker.
         """
@@ -614,28 +628,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
 
         return cls
 
-    @staticmethod
-    def is_valid_task_name(task_type: TaskTypes, task_name: str) -> bool:
-        """Return True if task_name is registered (its class is imported)."""
-        if (registry := BaseTask._sub_tasks.get(task_type)) is None:
-            return False
-        return task_name.lower() in registry
-
-    @staticmethod
-    def task_names(task_type: TaskTypes) -> list[str]:
-        """Return list of sub-task names."""
-        return sorted(BaseTask._sub_tasks[task_type])
-
-    @staticmethod
-    def is_worker_task(task_name: str) -> bool:
-        """Check if task_name is a task that can run on external workers."""
-        return task_name.lower() in BaseTask._sub_tasks[TaskTypes.WORKER]
-
-    @staticmethod
-    def worker_task_names() -> list[str]:
-        """Return list of sub-task names not of type TaskTypes.SERVER."""
-        return sorted(BaseTask._sub_tasks[TaskTypes.WORKER].keys())
-
     @abstractmethod
     def _upload_work_request_debug_logs(self) -> None:
         """
@@ -648,7 +640,6 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         WorkRequestDebugLogs to source_artifact_id.
         """
 
-    @abstractmethod
     def get_input_artifacts_ids(self) -> list[int]:
         """
         Return the list of input artifact IDs used by this task.
@@ -660,40 +651,9 @@ class BaseTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](metaclass=ABCMeta):
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
-
-    def get_label(self) -> str:
-        """Return a short human-readable label for the task."""
-        from debusine.db.models import WorkRequest
-
-        return WorkRequest.objects.get(id=self.work_request_id).get_label()
-
-    def get_subject(self) -> str | None:
-        """Return the subject if known or None."""
-        if self.dynamic_data is not None:
-            return self.dynamic_data.subject
-
-        return None
-
-    def get_event_reactions(
-        self,
-        event_name: Literal[
-            "on_creation",
-            "on_unblock",
-            "on_assignment",
-            "on_success",
-            "on_failure",
-        ],
-    ) -> list[EventReaction]:
-        """
-        Return event reactions for this task.
-
-        This allows tasks to provide actions that are processed by the
-        server at various points in the lifecycle of the work request.
-        """
-        event_reactions: list[EventReaction] = []
-        if event_name in {"on_success", "on_failure"}:
-            event_reactions.append(ActionRecordInTaskHistory())
-        return event_reactions
+        if self.dynamic_data is None:
+            return []
+        return self.dynamic_data.get_input_artifacts_ids()
 
 
 class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
@@ -727,13 +687,8 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     TASK_TYPE = TaskTypes.WORKER
 
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize the task."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
 
         self.debusine: Debusine | None = None
 
@@ -821,7 +776,10 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         # Do nothing by default.
 
     @abstractmethod
-    def run(self, execute_directory: Path) -> bool:  # noqa: ARG002, U100
+    def run(
+        self,
+        execute_directory: Path,  # noqa: ARG002, U100
+    ) -> WorkRequestResults:
         """Do the main work of the task."""
 
     def check_directory_for_consistency_errors(
@@ -835,7 +793,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self,
         execute_directory: Path,
         *,
-        execution_success: bool,  # noqa: U100
+        execution_result: WorkRequestResults,  # noqa: U100
     ) -> None:
         """Upload the artifacts for the task."""
         # Do nothing by default.
@@ -845,7 +803,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         # Do nothing by default.
 
     @override
-    def _execute(self) -> bool:  # noqa: C901
+    def _execute(self) -> WorkRequestResults:  # noqa: C901
         """
         Fetch the required input, execute the command and upload artifacts.
 
@@ -860,8 +818,7 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         - Call ``self.check_directory_for_consistency_errors()``. If any
           errors are returned save them into consistency.log.
         - Call ``self.upload_artifacts(exec_dir, execution_success=succeeded)``.
-        - Return ``execution_succeeded`` (the Worker will set the result as
-          "Success" or "Failure")
+        - Return ``execution_result``  (the Worker will set the result)
         """
         with (
             self._temporary_directory() as execute_directory,
@@ -882,18 +839,18 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
             try:
                 log_stage("Fetching input")
                 if not self.fetch_input(download_directory):
-                    return False
+                    return WorkRequestResults.FAILURE
             except Exception as exc:
                 self._log_exception(exc, stage="fetch_input")
-                return False
+                return WorkRequestResults.FAILURE
 
             try:
                 log_stage("Configuring for execution")
                 if not self.configure_for_execution(download_directory):
-                    return False
+                    return WorkRequestResults.FAILURE
             except Exception as exc:
                 self._log_exception(exc, stage="configure_for_execution")
-                return False
+                return WorkRequestResults.FAILURE
 
             try:
                 try:
@@ -902,10 +859,10 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
                     log_stage("Running")
 
-                    execution_succeeded = self.run(execute_directory)
+                    execution_result = self.run(execute_directory)
                 except Exception as exc:
                     self._log_exception(exc, stage="execution")
-                    return False
+                    return WorkRequestResults.FAILURE
 
                 try:
                     log_stage("Checking output")
@@ -915,30 +872,30 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                         self.append_to_log_file(
                             "consistency.log", sorted(errors)
                         )
-                        return False
+                        return WorkRequestResults.FAILURE
 
                     log_stage("Uploading artifacts")
                     self.upload_artifacts(
-                        execute_directory, execution_success=execution_succeeded
+                        execute_directory, execution_result=execution_result
                     )
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
-                    return False
+                    return WorkRequestResults.FAILURE
             finally:
                 try:
                     log_stage("Cleaning up")
                     self.cleanup()
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
-                    execution_succeeded = False
+                    execution_result = WorkRequestResults.FAILURE
 
-        if execution_succeeded:
+        if execution_result == WorkRequestResults.SUCCESS:
             # We mainly care about stages.log for failures.  It's rather
             # boring for successes.
             assert self._debug_log_files_directory is not None
             (Path(self._debug_log_files_directory.name) / "stages.log").unlink()
 
-        return execution_succeeded
+        return execution_result
 
     def _upload_work_request_debug_logs(self) -> None:
         """
@@ -975,111 +932,10 @@ class BaseExternalTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self._debug_log_files_directory = None
 
 
-def get_environment(
-    task_database: TaskDatabaseInterface,
-    lookup: LookupSingle,
-    *,
-    architecture: str | None = None,
-    backend: BackendType | None = None,
-    default_category: CollectionCategory | None = None,
-    image_category: ExecutorImageCategory | None = None,
-    try_variant: str | None = None,
-) -> ArtifactInfo:
-    """
-    Get an environment.
-
-    This automatically fills in some additional constraints if needed.
-
-    :param task_database: the :py:class:`TaskDatabaseInterface` used to
-      perform the lookup
-    :param lookup: the base lookup provided by the task data
-    :param architecture: the task's build architecture, if available
-    :param backend: the task's backend, or None if the environment lookup
-      does not need to be constrained to a particular backend
-    :param default_category: the default category to use for the first
-      segment of the lookup
-    :param image_category: try to use an environment with this image
-      category; defaults to the image category needed by the executor for
-      `self.backend`
-    :param try_variant: None if the environment lookup does not need to be
-      constrained to a particular variant; otherwise, and if `lookup` does
-      not already specify a variant, then try looking up an environment with
-      this variant first, and fall back to looking for an environment with
-      no variant
-    :return: the ArtifactInfo of a suitable environment artifact
-    """
-    lookups: list[LookupSingle] = []
-
-    if (
-        isinstance(lookup, str)
-        and len(segments := parse_lookup_string_segments(lookup)) == 2
-        and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
-        == "match"
-    ):
-        # Supplement the environment lookup with the task architecture,
-        # if required.
-        lookup_type, filters = parsed
-        assert lookup_type == "match"
-
-        # TODO: If filters already have values for architecture/format, then
-        # check their consistency.
-
-        if architecture is not None:
-            filters.setdefault("architecture", architecture)
-
-        if image_category is None and backend is not None:
-            image_category = executor_class(backend).image_category
-        match image_category:
-            case ExecutorImageCategory.TARBALL:
-                filters.setdefault("format", "tarball")
-            case ExecutorImageCategory.IMAGE:
-                filters.setdefault("format", "image")
-            case _ as unreachable:
-                raise AssertionError(
-                    f"Unexpected image category: {unreachable}"
-                )
-
-        if backend is not None:
-            filters.setdefault("backend", backend)
-
-        if try_variant is not None and "variant" not in filters:
-            for variant in (try_variant, ""):
-                lookups.append(
-                    build_lookup_string_segments(
-                        segments[0],
-                        build_key_value_lookup_segment(
-                            lookup_type, {**filters, "variant": variant}
-                        ),
-                    )
-                )
-        else:
-            lookups.append(
-                build_lookup_string_segments(
-                    segments[0],
-                    build_key_value_lookup_segment(lookup_type, filters),
-                )
-            )
-    else:
-        lookups.append(lookup)
-
-    for try_lookup in lookups[:-1]:
-        try:
-            return task_database.lookup_single_artifact(
-                try_lookup, default_category=default_category
-            )
-        except KeyError:
-            pass
-
-    return task_database.lookup_single_artifact(
-        lookups[-1], default_category=default_category
-    )
-
-
-# TODO: This should be an ABC.
 class BaseTaskWithExecutor[
     TDE: BaseTaskDataWithExecutor,
     DTDE: BaseDynamicTaskDataWithExecutor,
-](BaseExternalTask[TDE, DTDE]):
+](BaseExternalTask[TDE, DTDE], metaclass=ABCMeta):
     r"""
     Base for tasks with executor capabilities.
 
@@ -1090,46 +946,6 @@ class BaseTaskWithExecutor[
     """
 
     DEFAULT_BACKEND = BackendType.UNSHARE
-
-    def get_environment(
-        self,
-        task_database: TaskDatabaseInterface,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-        image_category: ExecutorImageCategory | None = None,
-        set_backend: bool = True,
-        try_variant: bool = True,
-    ) -> ArtifactInfo:
-        """
-        Get an environment for an executor-capable task.
-
-        This automatically fills in some additional constraints from the task
-        data if needed.
-
-        :param task_database: the :py:class:`TaskDatabaseInterface` used to
-          perform the lookup
-        :param lookup: the base lookup provided by the task data
-        :param default_category: the default category to use for the first
-          segment of the lookup
-        :param image_category: try to use an environment with this image
-          category; defaults to the image category needed by the executor
-          for `self.backend`
-        :param set_backend: if True (default), try to use an environment
-          matching `self.backend`
-        :param try_variant: if True (default), try to use an environment
-          whose variant is `self.name`, but fall back to looking up an
-          environment without a variant if the first lookup fails
-        :return: the ArtifactInfo of a suitable environment artifact
-        """
-        return get_environment(
-            task_database=task_database,
-            lookup=lookup,
-            architecture=self.build_architecture(),
-            backend=self.backend if set_backend else None,
-            default_category=default_category,
-            image_category=image_category,
-            try_variant=self.name if try_variant else None,
-        )
 
     def _prepare_executor(self) -> None:
         """
@@ -1174,6 +990,15 @@ class BaseTaskWithExecutor[
         if backend == BackendType.AUTO:
             backend = self.DEFAULT_BACKEND
         return backend
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.EXECUTOR_PREFIX + self.backend)
+        return tags
 
     def get_package_version(self, package_name: str) -> Version:
         """
@@ -1263,8 +1088,8 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     Concrete subclasses must implement:
 
     * ``_cmdline(self) -> list[str]``
-    * ``task_succeeded(self, returncode: Optional[int], execute_directory: Path)
-      -> bool`` (defaults to True)
+    * ``task_result(self, returncode: Optional[int], execute_directory: Path)
+      -> WorkRequestResults`` (defaults to SUCCESS)
 
     They must also implement ``configure_for_execution()``,
     ``fetch_input()``, ``check_directory_for_consistency_errors()``, and
@@ -1296,7 +1121,7 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     CMD_LOG_FILENAME = "cmd-output.log"
 
     @override
-    def run(self, execute_directory: Path) -> bool:
+    def run(self, execute_directory: Path) -> WorkRequestResults:
         """
         Run a single command via the executor.
 
@@ -1319,13 +1144,13 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         self.logger.info("%s exited with code %s", cmd[0], returncode)
 
-        return self.task_succeeded(returncode, execute_directory)
+        return self.task_result(returncode, execute_directory)
 
-    def task_succeeded(
+    def task_result(
         self,
         returncode: int | None,
         execute_directory: Path,  # noqa: ARG002, U100
-    ) -> bool:
+    ) -> WorkRequestResults:
         """
         Sub-tasks can evaluate if the task was a success or failure.
 
@@ -1333,9 +1158,11 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         :param returncode: return code of the command, or None if aborted
         :param execute_directory: directory with the output of the task
-        :return: True (if success) or False (if failure).
+        :return: WorkRequestResults.
         """
-        return returncode == 0
+        if returncode == 0:
+            return WorkRequestResults.SUCCESS
+        return WorkRequestResults.FAILURE
 
     @abstractmethod
     def _cmdline(self) -> list[str]:
@@ -1424,7 +1251,7 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
                 self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
                 if capture_stdout_filename:
-                    self._write_utf8(cmd_log, capture_stdout.read_text())
+                    cmd_log.write(capture_stdout.read_bytes() + b"\n")
                     self._write_utf8(cmd_log, self.CMD_LOG_SEPARATOR)
 
                 out_file.close()
@@ -1512,7 +1339,6 @@ class RunCommandTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
                 self.logger.debug(
                     "Task PID %s not finished after SIGTERM", p.pid
                 )
-                pass
 
             # debusine sends a SIGKILL if:
             # - SIGTERM was sent to cmd AND cmd was running 5 seconds later:
@@ -1592,6 +1418,9 @@ class ExtraRepositoryMixin[
 
     data: TDER
 
+    #: Extra repositories configured in task data
+    extra_repositories = ExtraRepositoriesInput()
+
     # Deb822 style sources:
     extra_repository_sources: list[Path]
     # One-line sources:
@@ -1599,68 +1428,11 @@ class ExtraRepositoryMixin[
     # GPG keys (for apt < 2.3.10):
     extra_repository_keys: list[Path]
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Initialize class variables."""
-        super().__init__(*args, **kwargs)
+    def post_init(self) -> None:
+        super().post_init()
         self.extra_repository_sources = []
         self.extra_repository_lists = []
         self.extra_repository_keys = []
-
-    @cache
-    def _get_archive_fqdn(self, task_database: TaskDatabaseInterface) -> str:
-        """Return the primary Debusine archive FQDN."""
-        return task_database.get_server_setting(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-
-    def _resolve_extra_repository(
-        self,
-        task_database: TaskDatabaseInterface,
-        extra_repository: ExtraRepository,
-    ) -> ExtraExternalRepository:
-        """Resolve a single extra repository into the external form."""
-        match extra_repository:
-            case ExtraDebusineRepository():
-                suite = task_database.lookup_single_collection(
-                    extra_repository.suite
-                )
-                components = extra_repository.components
-                if components is None:
-                    if "components" not in suite.data:
-                        raise TaskConfigError(
-                            f"'components' not set for {extra_repository.suite}"
-                        )
-                    components = suite.data["components"]
-                return ExtraExternalRepository(
-                    # Ideally we'd use HTTPS, but that might require
-                    # certificate setup within environments, and we know that
-                    # our own repositories are signed, so HTTP should be good
-                    # enough to use from workers for now.
-                    url=(
-                        f"http://{self._get_archive_fqdn(task_database)}"
-                        f"/{suite.scope_name}/{suite.workspace_name}"
-                    ),
-                    suite=suite.name,
-                    components=components,
-                    signing_key=task_database.export_suite_signing_keys(
-                        suite.id
-                    ),
-                )
-            case ExtraExternalRepository():
-                return extra_repository
-            case _ as unreachable:
-                assert_never(unreachable)
-
-    def resolve_extra_repositories(
-        self, task_database: TaskDatabaseInterface
-    ) -> list[ExtraExternalRepository] | None:
-        """Resolve Debusine repositories so that the worker can handle them."""
-        if self.data.extra_repositories is None:
-            return None
-        return [
-            self._resolve_extra_repository(task_database, extra_repository)
-            for extra_repository in self.data.extra_repositories
-        ]
 
     def supports_inline_signed_by(self, codename: str) -> bool:
         """Determine if codename supports inline signatures."""
@@ -1713,14 +1485,6 @@ class DefaultDynamicData[TD: BaseTaskData](
     """Base class for tasks that do not add to dynamic task data."""
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         """Return default dynamic data."""
         return BaseDynamicTaskData()
-
-    @override
-    def get_input_artifacts_ids(self) -> list[int]:
-        """Return the list of source artifact IDs used by this task."""
-        return []

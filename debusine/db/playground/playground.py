@@ -51,6 +51,8 @@ from debusine.assets import (
     AWSProviderAccountData,
     AssetCategory,
     BaseAssetDataModel,
+    BasicAPTAuthenticationData,
+    BasicAPTCredentials,
     CloudProviderAccountData,
     CloudProvidersType,
     DummyProviderAccountData,
@@ -1680,6 +1682,32 @@ class Playground(ArtifactPlayground):
             created_by_work_request=created_by_work_request,
         )
 
+    def create_apt_authentication_asset(
+        self,
+        name: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
+    ) -> Asset:
+        """Create a debusine:signing-key asset."""
+        if workspace is None:
+            workspace = self.get_default_workspace()
+        return self.create_asset(
+            category=AssetCategory.APT_AUTHENTICATION,
+            data=BasicAPTAuthenticationData(
+                name=name or "test",
+                credentials=BasicAPTCredentials(
+                    username=username or "test-username",
+                    password=password or "test-password",
+                ),
+            ),
+            workspace=workspace,
+            created_by=created_by,
+            created_by_work_request=created_by_work_request,
+        )
+
     @context.disable_permission_checks()
     def create_asset_usage(
         self,
@@ -1921,6 +1949,11 @@ class Playground(ArtifactPlayground):
                 binary,
                 ArtifactRelation.Relations.RELATES_TO,
             )
+        self.create_artifact_relation(
+            buildlog_artifact,
+            upload_artifacts.upload,
+            ArtifactRelation.Relations.RELATES_TO,
+        )
 
         if workflow is not None:
             work_request.add_event_reaction(

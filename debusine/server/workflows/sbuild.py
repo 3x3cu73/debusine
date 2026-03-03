@@ -24,7 +24,6 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase
-from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import workflow_utils
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -32,7 +31,6 @@ from debusine.server.workflows.models import (
     SbuildWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import get_environment
 from debusine.tasks.models import (
     ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
@@ -54,7 +52,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
     @override
     def post_init(self) -> None:
-        """Initialize."""
+        super().post_init()
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
 
@@ -173,23 +171,24 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         build_architecture = self._get_build_architecture(architecture)
 
         # set in BaseServerTask.__init__() along with work_request
-        assert self.workspace is not None
-        assert self.work_request is not None
         try:
-            env_id = get_environment(
-                TaskDatabase(self.work_request),
-                lookup,
-                architecture=build_architecture,
-                # TODO: This duplicates logic from
-                # BaseTaskWithExecutor.backend.
-                backend=(
-                    BackendType.UNSHARE
-                    if self.data.backend == BackendType.AUTO
-                    else self.data.backend
-                ),
-                default_category=CollectionCategory.ENVIRONMENTS,
-                try_variant="sbuild",
-            ).id
+            env_id = (
+                TaskDatabase(self.work_request)
+                .get_environment(
+                    lookup,
+                    architecture=build_architecture,
+                    # TODO: This duplicates logic from
+                    # BaseTaskWithExecutor.backend.
+                    backend=(
+                        BackendType.UNSHARE
+                        if self.data.backend == BackendType.AUTO
+                        else self.data.backend
+                    ),
+                    default_category=CollectionCategory.ENVIRONMENTS,
+                    try_variant="sbuild",
+                )
+                .id
+            )
         except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"
@@ -221,34 +220,13 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
     @override
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
-        assert self.work_request is not None
-        children = self.work_request.children.all()
-        existing_arches: set[str] = set()
-        for child in children:
-            if child.task_data["build_components"] == [
-                SbuildBuildComponent.ALL
-            ]:
-                existing_arches.add("all")
-            else:
-                existing_arches.add(child.task_data["build_architecture"])
-
-        # Idempotence
-        # It is unlikely that there are workrequests already created that we do
-        # not need anymore, and I cannot think of a scenario when that may
-        # happen. Still, I'm leaving an assertion to catch it, so that if it
-        # happens it can be detected and studied to figure out what corner case
-        # has been hit and how to handle it
-        assert not existing_arches - self.architectures
-
-        if arches := self.architectures - existing_arches:
-            for architecture in sorted(arches):
-                self._populate_single(
-                    architecture, environment=self._get_environment_lookup()
-                )
+        for architecture in sorted(self.architectures):
+            self._populate_single(
+                architecture, environment=self._get_environment_lookup()
+            )
 
     def _populate_single(self, architecture: str, *, environment: str) -> None:
         """Create a single sbuild WorkRequest."""
-        assert self.work_request is not None
         build_architecture = self._get_build_architecture(architecture)
         input_ = self.data.input.model_copy()
 
@@ -258,12 +236,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             )
         )
 
-        source_artifact = lookup_single(
-            input_.source_artifact,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.workflow_root,
-            expect_type=LookupChildType.ARTIFACT,
+        source_artifact = self.work_request.lookup_single(
+            input_.source_artifact, expect_type=LookupChildType.ARTIFACT
         ).artifact
         assert source_artifact.category == ArtifactCategory.SOURCE_PACKAGE
         debian_source_package = DebianSourcePackage(**source_artifact.data)

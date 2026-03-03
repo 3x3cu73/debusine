@@ -18,6 +18,7 @@ from typing import Any, Never, override
 from django import template
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.messages.storage.base import Message
 from django.db.models import Model
 from django.template import Context, Node, NodeList, TemplateSyntaxError
 from django.template.base import FilterExpression, Parser, Token
@@ -311,10 +312,12 @@ def roles(resource: Model, user: PermissionUser = None) -> list[str]:
 
 
 @register.filter
-def format_yaml(value: Any, flags: str = "") -> str:
-    """Format a data structure as YAML."""
+def as_yaml(value: Any, flags: str = "") -> SafeString:
+    """Return syntax-highlighted HTML for value serialized as YAML."""
     sort_keys = "unsorted" not in flags.split(",")
-    return debusine.web.views.view_utils.format_yaml(value, sort_keys=sort_keys)
+    return debusine.web.views.view_utils.highlight_as_yaml(
+        value, sort_keys=sort_keys
+    )
 
 
 @register.simple_tag
@@ -572,7 +575,7 @@ def place(parser: Parser, token: Token) -> PlaceNode:
 
 
 @register.filter
-def message_toast_color_class(message: messages.storage.base.Message) -> str:
+def message_toast_color_class(message: Message) -> str:
     """Get the bootstrap color class to use for showing Django messages."""
     match message.level:
         case messages.SUCCESS:
@@ -586,7 +589,7 @@ def message_toast_color_class(message: messages.storage.base.Message) -> str:
 
 
 @register.filter
-def message_toast_header_icon(message: messages.storage.base.Message) -> str:
+def message_toast_header_icon(message: Message) -> str:
     """Get toast header classes to use for showing Django messages."""
     match message.level:
         case messages.WARNING | messages.ERROR:

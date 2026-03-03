@@ -13,7 +13,7 @@ from debusine.server.worker_pools import DummyWorkerPool
 from debusine.test.django import TestCase
 
 
-class DumyWorkerPoolTest(TestCase):
+class DummyWorkerPoolTests(TestCase):
     """Tests for DummyWorkerPool."""
 
     def test_launch_worker(self) -> None:

@@ -9,19 +9,44 @@
 
 """Common test-helper code involving server tasks."""
 
+from typing import Any, Protocol, override
+
+from debusine.db.models.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.tests.helper_mixin import SampleBaseTask
+from debusine.tasks.server import TaskDatabaseInterface
+
+
+class DBTaskTestProtocol[TaskClass: DBTask[Any, Any]](Protocol):
+    """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
+
+    SAMPLE_TASK_DATA: dict[str, Any]
+    task_class: type[TaskClass]
+    task: TaskClass
+
+
+class SampleBaseDBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
+    DBTask[TD, DTD]
+):
+    """Common test implementation of abstract task methods."""
+
+    @override
+    def build_dynamic_data(
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
+    ) -> DTD:
+        """Resolve artifact lookups for this task."""
+        return self.dynamic_task_data_type()
 
 
 class SampleBaseServerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    SampleBaseTask[TD, DTD], BaseServerTask[TD, DTD]
+    SampleBaseDBTask[TD, DTD], BaseServerTask[TD, DTD]
 ):
     """Common test implementation of BaseServerTask methods."""
 
 
 class SampleBaseWaitTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
-    SampleBaseTask[TD, DTD], BaseWaitTask[TD, DTD]
+    SampleBaseDBTask[TD, DTD], BaseWaitTask[TD, DTD]
 ):
     """Common test implementation of BaseWaitTask methods."""

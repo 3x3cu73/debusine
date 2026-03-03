@@ -244,7 +244,7 @@
                                     <span class="bi bi-heart-pulse"></span> Status and result
                                 </th>
                                 <td>
-                                    {% include "web/_work_request-status.html" with status=work_request.status only %}
+                                    {% include "web/_work_request-status.html" with status=work_request.status aborted_by=work_request.aborted_by only %}
                                     {% include "web/_work_request-result.html" with result=work_request.result only %}
                                 </td>
                             </tr>

@@ -327,8 +327,6 @@ class DjangoChoicesEnum(StrEnum):
 class NotSupportedError(Exception):
     """The requested function is not supported."""
 
-    pass
-
 
 @overload
 @contextmanager

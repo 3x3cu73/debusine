@@ -12,14 +12,19 @@
 import os
 import subprocess
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, TYPE_CHECKING
 
 from debusine.signing.models import ProtectedKey
+
+if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer
+
+    ReadableBuffer  # fake usage for vulture
 
 
 def sbsign(
     private_key: ProtectedKey,
-    public_key: bytes,
+    public_key: "ReadableBuffer",
     data_path: Path,
     signature_path: Path,
     detached: bool = False,

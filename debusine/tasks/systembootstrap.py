@@ -15,7 +15,7 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, cast, override
+from typing import cast, override
 from urllib.parse import urljoin
 
 import requests
@@ -31,7 +31,6 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SystemBootstrap[SBD: SystemBootstrapData](
@@ -44,13 +43,9 @@ class SystemBootstrap[SBD: SystemBootstrapData](
     _OS_RELEASE_FILE = "os-release"
 
     @override
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize SystemBootstrap."""
-        super().__init__(task_data, dynamic_task_data)
+    def post_init(self) -> None:
+        super().post_init()
+
         # keyrings that will be uploaded into the chroot
         self._upload_keyrings: list[Path] = []
 
@@ -88,7 +83,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
 
         # Disable auto-deletion: the file will be deleted together
         # with keyring_directory when the RunCommandTask finishes
-        file = tempfile.NamedTemporaryFile(
+        file = tempfile.NamedTemporaryFile(  # noqa: SIM115
             dir=keyring_directory,
             prefix="keyring-repo-",
             # Detect ASCII armoring:
@@ -206,10 +201,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](
         return components
 
     @override
-    def build_dynamic_data(
-        self,
-        task_database: TaskDatabaseInterface,  # noqa: U100
-    ) -> BaseDynamicTaskData:
+    def build_dynamic_data(self) -> BaseDynamicTaskData:
         """
         Compute dynamic data.
 

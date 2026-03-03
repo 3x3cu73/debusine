@@ -19,7 +19,7 @@ from django.db.models import Q
 from django.db.models.fields.json import KT
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -37,7 +37,7 @@ from debusine.tasks.models import (
 )
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class LookupResult:
     """
     The result of a collection item lookup.
@@ -52,7 +52,7 @@ class LookupResult:
     returning all the different things callers might need.
     """
 
-    result_type: CollectionItem.Types
+    result_type: LookupResultType
     parent_collection_lookup: LookupSingle | None = None
     collection_item: CollectionItem | None = None
     artifact: Artifact | None = None
@@ -66,7 +66,7 @@ class LookupResultBare(LookupResult):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItem.Types.BARE]
+    result_type: Literal[LookupResultType.BARE]
     parent_collection_lookup: LookupSingle
     collection_item: CollectionItem
 
@@ -78,7 +78,7 @@ class LookupResultArtifact(LookupResult):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItem.Types.ARTIFACT]
+    result_type: Literal[LookupResultType.ARTIFACT]
     artifact: Artifact
 
 
@@ -89,7 +89,7 @@ class LookupResultCollection(LookupResult):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItem.Types.COLLECTION]
+    result_type: Literal[LookupResultType.COLLECTION]
     collection: Collection
 
 
@@ -99,13 +99,13 @@ def _lookup_result_expected(
     """Check whether a lookup result is of the expected type."""
     if expect_type != LookupChildType.ANY:
         expected_result_types = {
-            LookupChildType.BARE: [CollectionItem.Types.BARE],
-            LookupChildType.ARTIFACT: [CollectionItem.Types.ARTIFACT],
+            LookupChildType.BARE: [LookupResultType.BARE],
+            LookupChildType.ARTIFACT: [LookupResultType.ARTIFACT],
             LookupChildType.ARTIFACT_OR_PROMISE: [
-                CollectionItem.Types.ARTIFACT,
-                CollectionItem.Types.BARE,
+                LookupResultType.ARTIFACT,
+                LookupResultType.BARE,
             ],
-            LookupChildType.COLLECTION: [CollectionItem.Types.COLLECTION],
+            LookupChildType.COLLECTION: [LookupResultType.COLLECTION],
         }[expect_type]
         if result.result_type not in expected_result_types:
             return False
@@ -172,7 +172,7 @@ def _lookup_single_first(
             workspace_filter = Q(workspace__in=workspaces)
             visible_artifacts = Artifact.objects.filter(workspace_filter)
             return LookupResult(
-                result_type=CollectionItem.Types.ARTIFACT,
+                result_type=LookupResultType.ARTIFACT,
                 artifact=visible_artifacts.get(id=int(m.group(1))),
             )
         elif m := re.match(r"^([0-9]+)@collections$", lookup):
@@ -183,7 +183,7 @@ def _lookup_single_first(
             workspace_filter = Q(workspace__in=workspaces)
             visible_collections = Collection.objects.filter(workspace_filter)
             return LookupResult(
-                result_type=CollectionItem.Types.COLLECTION,
+                result_type=LookupResultType.COLLECTION,
                 collection=visible_collections.get(id=int(m.group(1))),
             )
         else:
@@ -200,7 +200,7 @@ def _lookup_single_first(
                 assert "@" in lookup
                 name, category = lookup.rsplit("@", 1)
             return LookupResult(
-                result_type=CollectionItem.Types.COLLECTION,
+                result_type=LookupResultType.COLLECTION,
                 collection=workspace.get_collection(
                     user=user, category=category, name=name
                 ),
@@ -288,7 +288,7 @@ def lookup_single(
     # Resolve each subsequent segment by calling `lookup`.
     for i, segment in enumerate(segments[1:], start=1):
         container_name = build_lookup_string_segments(*segments[:i])
-        if result.result_type != CollectionItem.Types.COLLECTION:
+        if result.result_type != LookupResultType.COLLECTION:
             raise LookupError(
                 f"{container_name!r} is of type"
                 f" {result.result_type.name.lower()!r}"
@@ -302,7 +302,7 @@ def lookup_single(
         if item is None:
             raise KeyError(f"{container_name!r} has no item {segment!r}")
         result = LookupResult(
-            result_type=CollectionItem.Types(item.child_type),
+            result_type=LookupResultType(item.child_type),
             parent_collection_lookup=container_name,
             collection_item=item,
             artifact=item.artifact,
@@ -403,7 +403,7 @@ def _lookup_dict(
     # Execute the query.
     results = [
         LookupResult(
-            result_type=CollectionItem.Types(item.child_type),
+            result_type=LookupResultType(item.child_type),
             parent_collection_lookup=parent_collection_lookup,
             collection_item=item,
             artifact=item.artifact,

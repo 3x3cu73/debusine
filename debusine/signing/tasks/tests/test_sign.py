@@ -23,6 +23,7 @@ from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from nacl.public import PrivateKey
 
+import debusine.worker.tags as wtags
 from debusine.artifacts import (
     LocalArtifact,
     SigningInputArtifact,
@@ -35,6 +36,7 @@ from debusine.artifacts.models import (
     DebusineSigningOutput,
     EmptyArtifactData,
     SigningResult,
+    WorkRequestResults,
 )
 from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.debusine import Debusine
@@ -50,9 +52,9 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask, Sign
 from debusine.signing.tasks.models import SignDynamicData
-from debusine.tasks.models import LookupMultiple, WorkerType
-from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.tasks.models import WorkerType
+from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -151,6 +153,37 @@ class SignTestMixin:
 
 class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
+
+    def test_get_provided_worker_tags(self) -> None:
+        self.mock_is_command_available({"sbsign": True})
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [
+                wtags.TASK_PREFIX + "signing:sign:version:1",
+                wtags.CAP_PREFIX + "sbsign",
+            ],
+        )
+
+    def test_get_provided_worker_tags_sbsign_not_available(self) -> None:
+        self.mock_is_command_available({"sbsign": False})
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertCountEqual(
+            task.get_provided_worker_tags(),
+            [wtags.TASK_PREFIX + "signing:sign:version:1"],
+        )
 
     def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
@@ -253,19 +286,30 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             )
         )
 
+    def test_compute_system_required_tags(self) -> None:
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertCountEqual(
+            task.compute_system_required_tags(), [wtags.CAP_PREFIX + "sbsign"]
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                # unsigned
-                (LookupMultiple((2,)), None): [
+        task_db = MockTaskDatabase(
+            unsigned=MultipleArtifactInfo(
+                (
                     ArtifactInfo(
                         id=2,
                         category=ArtifactCategory.SIGNING_INPUT,
                         data=DebusineSigningInput(),
-                    )
-                ]
-            },
+                    ),
+                )
+            )
         )
 
         task = Sign(
@@ -275,8 +319,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "key": "ABC123",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=[None]
             ),
@@ -284,17 +329,16 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
         """Dynamic data copies `binary_package_name` from `unsigned`."""
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                # unsigned
-                (LookupMultiple((2,)), None): [
+        task_db = MockTaskDatabase(
+            unsigned=MultipleArtifactInfo(
+                (
                     ArtifactInfo(
                         id=2,
                         category=ArtifactCategory.SIGNING_INPUT,
                         data=DebusineSigningInput(binary_package_name="hello"),
-                    )
-                ]
-            },
+                    ),
+                )
+            )
         )
 
         task = Sign(
@@ -304,8 +348,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "key": "ABC123",
             }
         )
+        task_db.resolve_inputs(task)
         self.assertEqual(
-            task.compute_dynamic_data(task_db),
+            task.build_dynamic_data(),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=["hello"]
             ),
@@ -671,7 +716,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         with mock.patch(
             "debusine.signing.tasks.sign.sign", side_effect=Exception("Boom")
         ):
-            self.assertFalse(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.FAILURE
+            )
 
         self.assertEqual(
             task._results,
@@ -713,7 +760,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign") as mock_sign:
-            self.assertTrue(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.SUCCESS
+            )
 
         self.assertEqual(
             task._results,
@@ -769,7 +818,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign"):
-            self.assertTrue(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.SUCCESS
+            )
 
         self.assertEqual(
             task._results,
@@ -813,7 +864,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign"):
-            self.assertFalse(task.run(execute_directory))
+            self.assertEqual(
+                task.run(execute_directory), WorkRequestResults.FAILURE
+            )
 
         self.assertEqual(
             task._results,
@@ -928,7 +981,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         # The task uploaded an artifact with the expected properties.
         self.assertEqual(len(uploaded_paths), 3)
@@ -1093,7 +1146,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
-            self.assertTrue(task.execute())
+            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
 
         debusine_mock.asset_permission_check.assert_called_once_with(
             asset_category=AssetCategory.SIGNING_KEY,
@@ -1171,14 +1224,3 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             self.assertEqual(
                 result.signatures[0].hash_algo, gpg.constants.MD_SHA512
             )
-
-    def test_label(self) -> None:
-        """Test get_label."""
-        task = Sign(
-            task_data={
-                "purpose": KeyPurpose.UEFI,
-                "unsigned": [2],
-                "key": "ABC123",
-            }
-        )
-        self.assertEqual(task.get_label(), "sign data for uefi")

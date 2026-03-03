@@ -3,13 +3,29 @@
 <h2>Description</h2>
 {% include description_template with data=description_data only %}
 <h2>Input artifacts</h2>
-{% if not input_artifacts_table %}
-    <p id="no-input-artifacts">No input artifacts.</p>
-{% else %}
+{% if input_artifacts_table %}
     {% widget input_artifacts_table %}
+{% elif input_artifacts_list %}
+    {% include "web/_input-artifact-list.html" with input_artifacts=input_artifacts_list %}
+{% else %}
+    <p id="no-input-artifacts">No input artifacts.</p>
 {% endif %}
 {% if work_request.is_workflow or work_request.is_part_of_workflow %}
     <h2>Workflow information</h2>
+    {% with children=work_request_ui.workflow_children|lookup:work_request.id %}
+        {# Use 'not children' because the defaultdict returns [] when empty #}
+        {% if work_request.is_workflow and work_request.status == "running" %}
+            {% if not children %}
+                <div class="alert alert-info mb-2" id="workflow-orchestrating-message">
+                    <h6 class="mb-1">Workflow is being orchestrated</h6>
+                    <p class="mb-0">
+                        This workflow is still being populated. Large workflows may take a
+                        significant amount of time.
+                    </p>
+                </div>
+            {% endif %}
+        {% endif %}
+    {% endwith %}
     <ul>
         {% for workflow in workflow_parents %}
             {% if workflow.is_workflow_root %}
@@ -63,11 +79,11 @@
         <div class="card-body">
             <button class="btn btn-secondary btn-sm position-absolute top-0 end-0 m-1 debusine-clipboard-copy"
                     type="button"
-                    aria-label="Copy provide-signature command to clipboard"
-                    data-copy-target="#provide-signature-command">
+                    aria-label="Copy work-request sign command to clipboard"
+                    data-copy-target="#work-request-sign-command">
                 <i class="bi bi-clipboard-plus" title="Copy to clipboard"></i>
             </button>
-            <span>Run <code id="provide-signature-command">debusine --server {{ DEBUSINE_FQDN }}/{{ scope }} provide-signature {{ work_request.id }}</code> to sign this request.</span>
+            <span>Run <code id="work-request-sign-command">debusine --server {{ DEBUSINE_FQDN }}/{{ scope }} work-request sign {{ work_request.id }}</code> to sign this request.</span>
             <form method="post" action="{{ work_request.get_absolute_url_abort }}">
                 {% csrf_token %}
                 If you do not want to sign it, you can

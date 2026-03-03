@@ -118,9 +118,7 @@ class WorkRequestTestCase(TestCase):
                 'worker': work_request.worker_id,
                 'task_type': work_request.task_type,
                 'task_data': (
-                    work_request.configured_task_data
-                    if work_request.configured_task_data
-                    else work_request.task_data
+                    work_request.configured_task_data or work_request.task_data
                 ),
                 'dynamic_task_data': (
                     dynamic_task_data
@@ -148,6 +146,8 @@ class WorkRequestTestCase(TestCase):
                     else work_request.aborted_by.id
                 ),
                 "links": self.get_links(work_request),
+                "scheduler_tags_provided": work_request.scheduler_tags_provided,
+                "scheduler_tags_required": work_request.scheduler_tags_required,
             },
         )
 
@@ -246,6 +246,12 @@ class WorkRequestTestCase(TestCase):
                         else work_request.aborted_by.id
                     ),
                     "links": self.get_links(work_request),
+                    "scheduler_tags_provided": (
+                        work_request.scheduler_tags_provided
+                    ),
+                    "scheduler_tags_required": (
+                        work_request.scheduler_tags_required
+                    ),
                 }
             )
 
@@ -943,7 +949,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with (
             self.assert_model_count_unchanged(WorkRequest),
             mock.patch(
-                "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
+                "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
                 side_effect=AssertionError,
             ),
             self.assertLogs(

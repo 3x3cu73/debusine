@@ -60,7 +60,11 @@ import tenacity
 from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent, HTTPOk
 from pydantic import ValidationError
 
-from debusine.artifacts.models import RuntimeStatistics, TaskTypes
+from debusine.artifacts.models import (
+    RuntimeStatistics,
+    TaskTypes,
+    WorkRequestResults,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.models import WorkRequestResponse
@@ -69,8 +73,13 @@ from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
     TaskConfigError,
+    analyze_external_worker_tasks,
+    get_provided_external_worker_tags,
 )
-from debusine.tasks.executors import analyze_worker_all_executors
+from debusine.tasks.executors import (
+    analyze_worker_all_executors,
+    executor_provided_tags,
+)
 from debusine.tasks.models import OutputData, OutputDataError, WorkerType
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
@@ -78,6 +87,7 @@ from debusine.worker.system_information import (
     cpu_time,
     native_architecture,
     system_metadata,
+    system_provided_tags,
 )
 
 
@@ -153,7 +163,7 @@ class Worker:
 
         # BaseTask.execute (e.g. Sbuild.exec) future is stored here (avoids
         # garbage collection deletion)
-        self._task_exec_future: Future[bool] | None = None
+        self._task_exec_future: Future[WorkRequestResults] | None = None
 
         # Used by ThreadPoolExecutor to submit tasks to the main event loop
         self._main_event_loop: asyncio.AbstractEventLoop | None = None
@@ -493,17 +503,30 @@ class Worker:
 
         return await inner()
 
+    def _get_provided_tags(self) -> set[str]:
+        """Return a set with tags provided by this worker."""
+        tags: set[str] = set()
+        tags |= system_provided_tags(self._worker_type)
+        tags |= executor_provided_tags()
+        tags |= get_provided_external_worker_tags()
+        return tags
+
+    def _get_worker_metadata(self) -> dict[str, Any]:
+        """Compute the worker metadata."""
+        return {
+            **system_metadata(self._worker_type),
+            **analyze_worker_all_executors(),
+            **analyze_external_worker_tasks(),
+            "provided_tags": sorted(self._get_provided_tags()),
+        }
+
     async def _send_dynamic_metadata(
         self,
         msg_content: dict[Any, Any],  # noqa: ARG002, U100
     ) -> None:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
-        metadata = {
-            **system_metadata(self._worker_type),
-            **analyze_worker_all_executors(),
-            **BaseTask.analyze_worker_all_tasks(),
-        }
+        metadata = self._get_worker_metadata()
 
         response = await self._async_http_client.put(
             dynamic_metadata_path, json=metadata
@@ -608,7 +631,7 @@ class Worker:
             await asyncio.to_thread(
                 client.work_request_completed_update,
                 work_request.id,
-                "error",
+                WorkRequestResults.ERROR,
                 OutputData(
                     errors=[
                         OutputDataError(
@@ -632,7 +655,7 @@ class Worker:
             await asyncio.to_thread(
                 client.work_request_completed_update,
                 work_request.id,
-                "error",
+                WorkRequestResults.ERROR,
                 OutputData(
                     errors=[
                         OutputDataError(
@@ -656,7 +679,7 @@ class Worker:
             await asyncio.to_thread(
                 client.work_request_completed_update,
                 work_request.id,
-                "error",
+                WorkRequestResults.ERROR,
                 OutputData(
                     errors=[
                         OutputDataError(
@@ -684,7 +707,9 @@ class Worker:
             self._task_running.execute_logging_exceptions
         )
 
-        def send_task_result(task_exec_future: Future[bool]) -> None:
+        def send_task_result(
+            task_exec_future: Future[WorkRequestResults],
+        ) -> None:
             assert self._main_event_loop is not None
             asyncio.run_coroutine_threadsafe(
                 self._send_task_result(
@@ -720,7 +745,7 @@ class Worker:
     async def _send_task_result(
         self,
         work_request_id: int,
-        task_exec_future: Future[bool],
+        task_exec_future: Future[WorkRequestResults],
         client: Debusine,
     ) -> None:
         """
@@ -758,7 +783,7 @@ class Worker:
                 error_message = "Task: %s Error execute: %s"
                 error_args = (self._task_name, task_exec_future.exception())
                 logging.error(error_message, *error_args)
-                result = 'error'
+                result = WorkRequestResults.ERROR
                 output_data.errors = [
                     OutputDataError(
                         message=error_message % error_args,
@@ -766,7 +791,7 @@ class Worker:
                     )
                 ]
             else:
-                result = 'success' if task_exec_future.result() else 'failure'
+                result = task_exec_future.result()
 
             try:
                 await asyncio.to_thread(

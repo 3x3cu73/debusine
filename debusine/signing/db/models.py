@@ -23,7 +23,10 @@ from debusine.signing.sbsign import sbsign
 from debusine.utils import calculate_hash
 
 if TYPE_CHECKING:
+    from _typeshed import ReadableBuffer
     from django_stubs_ext.db.models import TypedModelMeta
+
+    ReadableBuffer  # fake usage for vulture
 else:
     TypedModelMeta = object
 
@@ -67,7 +70,7 @@ class KeyManager(models.Manager["Key"]):
         self,
         *,
         purpose: KeyPurpose,
-        public_key: bytes,
+        public_key: "ReadableBuffer",
         log_file: BinaryIO | None = None,
     ) -> str:
         """Get the fingerprint for a public key."""

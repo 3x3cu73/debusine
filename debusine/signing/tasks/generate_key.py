@@ -13,6 +13,7 @@ import base64
 from pathlib import Path
 from typing import override
 
+from debusine.artifacts.models import WorkRequestResults
 from debusine.assets import AssetCategory, SigningKeyData
 from debusine.signing.db.models import Key
 from debusine.signing.tasks import BaseSigningTask
@@ -27,10 +28,12 @@ class GenerateKey(
 ):
     """Task that generates a new key."""
 
+    TASK_VERSION = 1
+
     _key: Key | None = None
 
     @override
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def run(self, execute_directory: Path) -> WorkRequestResults:  # noqa: U100
         """Execute the task."""
         assert self.work_request_id is not None
         assert self.debusine is not None
@@ -43,18 +46,21 @@ class GenerateKey(
                 log_file=log_file,
             )
 
-        return True
+        return WorkRequestResults.SUCCESS
 
     @override
     def upload_artifacts(
-        self, execute_directory: Path, *, execution_success: bool
+        self,
+        execute_directory: Path,
+        *,
+        execution_result: WorkRequestResults,
     ) -> None:
         """Create a signing key asset."""
         assert self.debusine is not None
         assert self.workspace_name is not None
-        # run() always either returns True or raises an exception; in the
+        # run() always either returns SUCCESS or raises an exception; in the
         # latter case we won't get here.
-        assert execution_success
+        assert execution_result == WorkRequestResults.SUCCESS
         assert self._key is not None
 
         self.debusine.asset_create(
@@ -68,8 +74,3 @@ class GenerateKey(
             workspace=self.workspace_name,
             work_request=self.work_request_id,
         )
-
-    @override
-    def get_label(self) -> str:
-        """Return the task label."""
-        return f"generate {self.data.purpose} key"

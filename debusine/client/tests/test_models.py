@@ -164,7 +164,7 @@ class ArtifactCreateRequestTests(TestCase):
             }
         )
         self.data: dict[str, Any] = {}
-        self.expire_at = dt.datetime.now() + dt.timedelta(days=1)
+        self.expire_at = dt.datetime.now(tz=dt.UTC) + dt.timedelta(days=1)
 
         self.artifact = ArtifactCreateRequest(
             category=self.category,
@@ -335,7 +335,7 @@ class StrictBaseModelTests(TestCase):
             StrictBaseClass(does_not_exist=20)  # type: ignore[call-arg]
 
 
-class AssetResponseTest(TestCase):
+class AssetResponseTests(TestCase):
     """Tests for the AssetResponse model."""
 
     def test_parse(self) -> None:
@@ -367,7 +367,7 @@ class AssetResponseTest(TestCase):
             AssetResponse(**body)
 
 
-class AssetsResponsesTest(TestCase):
+class AssetsResponsesTests(TestCase):
     """Tests for the AssetsResponses model."""
 
     def test_iter(self) -> None:
@@ -390,7 +390,7 @@ class AssetsResponsesTest(TestCase):
         self.assertEqual(len(list(responses)), 1)
 
 
-class EnrollPayloadTest(TestCase):
+class EnrollPayloadTests(TestCase):
     """Test for :py:class:`EnrollPayload`."""
 
     def test_invalid_nonces(self) -> None:
@@ -510,7 +510,7 @@ class EnrollPayloadTest(TestCase):
                 self.assertEqual(payload.challenge, challenge)
 
 
-class EnrollConfirmPayloadTest(TestCase):
+class EnrollConfirmPayloadTests(TestCase):
     """Test for :py:class:`EnrollConfirmPayload`."""
 
     def test_invalid_tokens(self) -> None:
