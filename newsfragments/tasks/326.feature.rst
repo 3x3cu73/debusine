@@ -1,0 +1,5 @@
+Tasks now require architecture tags from workers.
+
+This is rather too strict, in that some tasks that are not architecture
+specific now require the fallback architecture due to its introduction in
+#1345. It should relax again after #1347.
