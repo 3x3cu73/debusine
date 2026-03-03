@@ -135,7 +135,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
-            self.task.compute_system_required_tags(),
+            self.compute_system_required_tags(),
             [
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",
@@ -1329,7 +1329,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         worker_metadata["sbuild:available"] = False
         self.configure_task()
 
-        self.assertFalse(self.task.can_run_on(worker_metadata))
+        self.assertFalse(self.can_run_on(worker_metadata))
 
     def test_can_run_return_true_unshare(self) -> None:
         """can_run_on returns True: using unshare."""
@@ -1339,7 +1339,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             override={"backend": BackendType.UNSHARE, "environment": 42}
         )
 
-        self.assertTrue(self.task.can_run_on(worker_metadata))
+        self.assertTrue(self.can_run_on(worker_metadata))
 
     def test_can_run_on_unshare_requires_unshare(self) -> None:
         """can_run_on returns False: missing unshare executor."""
@@ -1348,7 +1348,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             override={"backend": BackendType.UNSHARE, "environment": 42}
         )
 
-        self.assertFalse(self.task.can_run_on(worker_metadata))
+        self.assertFalse(self.can_run_on(worker_metadata))
 
     def test_can_run_on_incus(self) -> None:
         """can_run_on returns True: with incus and autopkgtest."""
@@ -1359,7 +1359,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             override={"backend": BackendType.INCUS_LXC, "environment": 42}
         )
 
-        self.assertTrue(self.task.can_run_on(worker_metadata))
+        self.assertTrue(self.can_run_on(worker_metadata))
 
     def test_can_run_on_incus_requires_autopkgtest(self) -> None:
         """can_run_on returns False: without autopkgtest."""
@@ -1369,7 +1369,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             override={"backend": BackendType.INCUS_LXC, "environment": 42}
         )
 
-        self.assertFalse(self.task.can_run_on(worker_metadata))
+        self.assertFalse(self.can_run_on(worker_metadata))
 
     def test_task_result_returncode_aborted(self) -> None:
         """task_result returns FAILURE if sbuild was aborted."""

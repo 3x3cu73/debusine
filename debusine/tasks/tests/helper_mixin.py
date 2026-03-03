@@ -461,6 +461,16 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
 
         self.task = self._create_task(task_data)
 
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
+        """Invoke can_run_on."""
+        self.task_db.resolve_inputs(self.task)
+        return self.task.can_run_on(worker_metadata)
+
+    def compute_system_required_tags(self) -> set[str]:
+        """Invoke compute_system_required_tags."""
+        self.task_db.resolve_inputs(self.task)
+        return self.task.compute_system_required_tags()
+
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
     ) -> DTD:

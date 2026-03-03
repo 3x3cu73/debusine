@@ -193,7 +193,7 @@ class SimpleSystemImageBuildTests(
 
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
-            self.task.compute_system_required_tags(),
+            self.compute_system_required_tags(),
             [
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.CAP_PREFIX + "mmdebstrap",
@@ -252,7 +252,7 @@ class SimpleSystemImageBuildTests(
     def test_can_run_on(self) -> None:
         """can_run_on returns True if debefivm-create is available."""
         self.assertTrue(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -265,7 +265,7 @@ class SimpleSystemImageBuildTests(
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -280,7 +280,7 @@ class SimpleSystemImageBuildTests(
     def test_can_run_on_missing_tool(self) -> None:
         """can_run_on returns False if debefivm-create is not available."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -293,7 +293,7 @@ class SimpleSystemImageBuildTests(
     def test_can_run_different_architecture(self) -> None:
         """can_run_on returns False if the architecture is different."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["alpha"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -309,7 +309,7 @@ class SimpleSystemImageBuildTests(
 
         self.configure_task(override={"bootstrap_options": bootstrap_options})
         self.assertTrue(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64", "i386"],
                     "system:worker_type": WorkerType.EXTERNAL,

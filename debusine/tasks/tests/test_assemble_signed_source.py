@@ -131,7 +131,7 @@ class AssembleSignedSourceTests(
     def test_can_run_on(self) -> None:
         """can_run_on returns True if unshare is available."""
         self.assertTrue(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
@@ -144,7 +144,7 @@ class AssembleSignedSourceTests(
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": True,
@@ -156,7 +156,7 @@ class AssembleSignedSourceTests(
     def test_can_run_on_unshare_not_available(self) -> None:
         """can_run_on returns False if unshare is not available."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:worker_type": WorkerType.EXTERNAL,
                     "executor:unshare:available": False,
@@ -167,7 +167,7 @@ class AssembleSignedSourceTests(
 
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
-            self.task.compute_system_required_tags(),
+            self.compute_system_required_tags(),
             [
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",
