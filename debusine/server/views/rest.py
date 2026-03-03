@@ -10,7 +10,7 @@
 """Views for the server application: rest framework extensions."""
 
 from collections.abc import Iterable
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, override
 
 from django.http import JsonResponse
 from rest_framework import status
@@ -59,6 +59,7 @@ class ProblemResponse(JsonResponse):
 class IsTokenAuthenticated(BasePermission):
     """Allow access to requests with a valid token."""
 
+    @override
     def has_permission(
         self,
         request: Request,
@@ -73,6 +74,7 @@ class IsTokenAuthenticated(BasePermission):
 class IsUserTokenAuthenticated(IsTokenAuthenticated):
     """Allow access if the request has an enabled Token with associated user."""
 
+    @override
     def has_permission(
         self,
         request: Request,
@@ -111,6 +113,7 @@ class IsWorkerTokenAuthenticated(IsTokenAuthenticated):
 class IsGet(BasePermission):
     """Allow access if the request's method is GET."""
 
+    @override
     def has_permission(
         self,
         request: Request,
