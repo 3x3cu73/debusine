@@ -9,17 +9,20 @@
 
 """Tests for the workflow views."""
 
+import math
 from typing import ClassVar
 from unittest.mock import patch
 
 import lxml
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework import status
 
 from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.workflows import WorkflowsListView
 
 
 class WorkflowListViewTests(ViewTestMixin, TestCase):
@@ -167,3 +170,21 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             expected_success=1,
             expected_pending=1,
         )
+
+    def test_status_beyond_last_page(self) -> None:
+        """200, even if page number exceeds number of pages"""
+        num_objects = WorkRequest.objects.count()
+        paginate_by = WorkflowsListView.paginate_by
+        num_pages = math.ceil(num_objects / paginate_by)
+        page_num = num_pages + 1
+
+        response = self.client.get(
+            reverse(
+                "workspaces:workflows:list",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                },
+            ),
+            {"page": page_num},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)

@@ -10,7 +10,7 @@
 """Pagination support widgets."""
 
 from functools import cached_property
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, override
 
 from django.core import paginator as django_paginator
 from django.core.exceptions import ImproperlyConfigured
@@ -167,3 +167,18 @@ class Paginator[M: Model](Widget, PaginatorBase[M]):
         )
         with context.update(self.get_context_data()):
             return template.render(context)
+
+    @override
+    def validate_number(self, number: Any) -> int:
+        """Validate a 1-based page number, clamping values above last page."""
+        try:
+            if isinstance(number, float) and not number.is_integer():
+                raise ValueError
+            number = int(number)
+        except (TypeError, ValueError):
+            pass
+        else:
+            if number > self.num_pages:
+                return self.num_pages
+
+        return super().validate_number(number)
