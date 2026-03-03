@@ -266,7 +266,9 @@ upload-to-debusine:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
-    - if: $DEBUSINE_UPLOAD_TOKEN == ""
+    - if: $CI_PROJECT_PATH != "freexian-team/debusine"
+      when: never
+    - if: $DEBUSINE_UPLOAD_TOKEN == null
       when: never
     - if: $CI_COMMIT_BRANCH == "devel"
       when: always
