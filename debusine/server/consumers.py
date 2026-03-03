@@ -30,6 +30,7 @@ from debusine.server.views.rest import (
     IsUserTokenAuthenticated,
     IsWorkerTokenAuthenticated,
 )
+from debusine.tasks.models import WorkerType
 
 if TYPE_CHECKING:
     from channels.consumer import _ChannelScope
@@ -198,6 +199,15 @@ class WorkerConsumer(DebusineAsyncWebsocketConsumer):
         self._worker = await Worker.objects.select_related("token").aget(
             token__hash=token_hash
         )
+        if self._worker.worker_type not in (
+            WorkerType.EXTERNAL,
+            WorkerType.SIGNING,
+        ):
+            await self.reject_connection(
+                'Unexpected worker type, only EXTERNAL and SIGNING supported'
+            )
+            return
+
         # Must be true, since we already checked IsWorkerTokenAuthenticated.
         assert self._worker is not None
         assert self._worker.token is not None

@@ -31,6 +31,7 @@ from debusine.server.middlewares.token_last_seen_at import (
     TokenLastSeenAtMiddlewareChannels,
 )
 from debusine.server.routing import websocket_urlpatterns
+from debusine.tasks.models import WorkerType
 from debusine.test.django import (
     BaseDjangoTestCase,
     TestCase,
@@ -67,15 +68,24 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
     }
 
     @database_sync_to_async
-    def acreate_worker(self, fqdn: str | None = None) -> Worker:
+    def acreate_worker(
+        self,
+        fqdn: str | None = None,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+    ) -> Worker:
         """Async version to return a new Worker."""
-        return self._create_worker(fqdn=fqdn)
+        return self._create_worker(fqdn=fqdn, worker_type=worker_type)
 
-    def _create_worker(self, fqdn: str | None = None) -> Worker:
+    def _create_worker(
+        self,
+        fqdn: str | None = None,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+    ) -> Worker:
         """Return a new Worker."""
         worker = Worker.objects.create_with_fqdn(
             fqdn or "computer.lan",
             token=cast(TestCase, self).playground.create_bare_token(),
+            worker_type=worker_type,
         )
         worker.set_dynamic_metadata(
             {
@@ -255,11 +265,21 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
     async def test_connect_valid_token(self) -> None:
         """Connect succeeds and a request for dynamic metadata is received."""
-        worker = await self.acreate_worker()
-        assert worker.token is not None
+        for worker_type in (WorkerType.EXTERNAL, WorkerType.SIGNING):
+            with self.subTest(worker_type=str(worker_type)):
+                worker = await self.acreate_worker(worker_type=worker_type)
+                assert worker.token is not None
 
-        await self.assert_messages_send_on_connect(
-            worker.token.key, [self.REQUEST_DYNAMIC_METADATA_PAYLOAD]
+                await self.assert_messages_send_on_connect(
+                    worker.token.key, [self.REQUEST_DYNAMIC_METADATA_PAYLOAD]
+                )
+
+    async def test_connect_with_celery_token(self) -> None:
+        worker = await self.acreate_worker(worker_type=WorkerType.CELERY)
+        assert worker.token is not None
+        await self.assert_client_rejected(
+            worker.token.key,
+            "Unexpected worker type, only EXTERNAL and SIGNING supported",
         )
 
     async def test_connected_send_work_request_available_running(self) -> None:
