@@ -1,0 +1,1 @@
+Display the last page in workflow lists when a requested page number exceeds the total number of pages, instead of returning a plain 404 error page.

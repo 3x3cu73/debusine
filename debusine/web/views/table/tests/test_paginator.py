@@ -10,6 +10,7 @@
 """Tests for the paginator extensions."""
 
 from django.core.exceptions import ImproperlyConfigured
+from django.core.paginator import PageNotAnInteger
 from django.template import engines
 from django.test import override_settings
 
@@ -212,3 +213,29 @@ class PaginatorTests(TableTestCase):
             override_settings(DEBUG=True),
         ):
             template.render({"widget": p})
+
+    def test_validate_number(self) -> None:
+        """Test clamping behaviour of validate_number override."""
+        table = self._table()
+        paginator = table.get_paginator(per_page=50)
+        num_pages = paginator.num_pages
+
+        with self.subTest(case="valid_page"):
+            self.assertEqual(paginator.validate_number(num_pages), num_pages)
+
+        with self.subTest(case="overflow_clamped_to_last"):
+            self.assertEqual(
+                paginator.validate_number(num_pages + 1), num_pages
+            )
+
+        with (
+            self.subTest(case="float_input_raises"),
+            self.assertRaises(PageNotAnInteger),
+        ):
+            paginator.validate_number(num_pages + 1.5)
+
+        with (
+            self.subTest(case="non_numeric_string_raises"),
+            self.assertRaises(PageNotAnInteger),
+        ):
+            paginator.validate_number("Invalid page number")
