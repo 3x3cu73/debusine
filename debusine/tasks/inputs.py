@@ -61,6 +61,17 @@ class TaskFieldContainer:
     #: Inputs defined in this task class
     inputs: dict[str, "TaskInput[Any]"] = {}
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Merge input field definitions from multiple parents."""
+        super().__init_subclass__()
+        inputs: dict[str, "TaskInput[Any]"] = {}
+        for parent in reversed(cls.__mro__):
+            if not issubclass(parent, TaskFieldContainer):
+                continue
+            inputs.update(parent.inputs)
+        inputs.update(cls.inputs)
+        cls.inputs = inputs
+
     def field_is_resolved(self, name: str) -> bool:
         """Return True if the field has been resolved."""
         return name in self.__dict__

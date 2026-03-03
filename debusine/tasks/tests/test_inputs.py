@@ -218,6 +218,26 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
         self.assertIn("field1", B.inputs)
         self.assertIn("field2", B.inputs)
 
+    def test_inputs_subclassing_multiple_inheritance(self) -> None:
+        class A(TaskFieldContainer):
+            field1 = ConcreteTaskInput("one")
+
+        class B(A):
+            field2 = ConcreteTaskInput("two")
+
+        class C(A):
+            field3 = ConcreteTaskInput("three")
+
+        class D(C, B):
+            field4 = ConcreteTaskInput("four")
+
+        self.assertEqual(list(A.inputs), ["field1"])
+        self.assertEqual(list(B.inputs), ["field1", "field2"])
+        self.assertEqual(list(C.inputs), ["field1", "field3"])
+        self.assertEqual(
+            list(D.inputs), ["field1", "field2", "field3", "field4"]
+        )
+
     def test_not_resolved(self) -> None:
         class A(TaskFieldContainer):
             field = ConcreteTaskInput("test")
