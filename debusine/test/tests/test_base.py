@@ -15,6 +15,7 @@ import io
 import logging
 import re
 from configparser import ConfigParser
+from pathlib import Path
 from unittest import mock
 
 import lxml
@@ -505,3 +506,31 @@ class TestCaseTests(TestCase):
                     r"node text .+ does not parse as YAML",
                 ):
                     self.assertYAMLContentEqual(tree, {})
+
+    def test_spy(self) -> None:
+        with self.spy(
+            "debusine.test.base.TestCase.create_temporary_file"
+        ) as meth:
+            path = self.create_temporary_file(suffix=".test")
+            self.assertIsInstance(path, Path)
+            self.assertEqual(path.name[-5:], ".test")
+            meth.assert_called_once_with(self, suffix=".test")
+
+    def test_spy_invalid_name(self) -> None:
+        target = "invalid_method_name"
+        with (
+            self.assertRaisesRegex(
+                TypeError,
+                r"Need a valid target to patch\. You supplied:"
+                f" {re.escape(repr(target))}",
+            ),
+            self.spy(target),
+        ):
+            self.fail("This should never be reached")  # pragma: no cover
+
+    def test_spy_object(self) -> None:
+        with self.spy_object(self, "create_temporary_file") as meth:
+            path = self.create_temporary_file(suffix=".test")
+            self.assertIsInstance(path, Path)
+            self.assertEqual(path.name[-5:], ".test")
+            meth.assert_called_once_with(suffix=".test")
