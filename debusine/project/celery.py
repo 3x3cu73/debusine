@@ -124,16 +124,45 @@ def get_celery_token() -> CeleryToken | None:
     return _celery_token
 
 
+def get_celery_worker_provided_tags() -> set[str]:
+    """Return a set with tags provided by the Celery worker."""
+    from debusine.server.tasks import get_provided_celery_worker_tags
+    from debusine.tasks.models import WorkerType
+    from debusine.worker.system_information import system_provided_tags
+
+    tags: set[str] = set()
+    tags |= system_provided_tags(WorkerType.CELERY)
+    tags |= get_provided_celery_worker_tags()
+    return tags
+
+
+def get_celery_worker_metadata() -> dict[str, Any]:
+    """Compute the dynamic metadata sent by the Celery worker."""
+    from debusine.server.tasks import analyze_celery_worker_tasks
+    from debusine.tasks.models import WorkerType
+    from debusine.worker.system_information import system_metadata
+
+    return {
+        **system_metadata(WorkerType.CELERY),
+        **analyze_celery_worker_tasks(),
+        "provided_tags": sorted(get_celery_worker_provided_tags()),
+    }
+
+
+def get_scheduler_worker_metadata() -> dict[str, Any]:
+    """Compute the dynamic metadata sent by the scheduler worker."""
+    from debusine.tasks.models import WorkerType
+    from debusine.worker.system_information import system_metadata
+
+    return {**system_metadata(WorkerType.SCHEDULER)}
+
+
 # mypy complains that worker_init.connect is untyped, which is true, but we
 # can't fix that here.
 @worker_init.connect  # type: ignore[untyped-decorator]
 def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     """Set up and connect a :py:class:`Worker` when Celery starts."""
     from debusine.db.models import Worker
-    from debusine.server.tasks import analyze_celery_worker_tasks
-    from debusine.tasks.executors import analyze_worker_all_executors
-    from debusine.tasks.models import WorkerType
-    from debusine.worker.system_information import system_metadata
 
     worker: Worker | None = None
 
@@ -141,14 +170,10 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = sender.concurrency
         worker.save()
-        metadata = {
-            **system_metadata(WorkerType.CELERY),
-            **analyze_worker_all_executors(),
-            **analyze_celery_worker_tasks(),
-        }
+        metadata = get_celery_worker_metadata()
     elif sender.hostname.startswith("scheduler@"):
         worker = Worker.objects.get_or_create_scheduler()
-        metadata = {**system_metadata(WorkerType.SCHEDULER)}
+        metadata = get_scheduler_worker_metadata()
 
     if worker is not None:
         global _celery_token

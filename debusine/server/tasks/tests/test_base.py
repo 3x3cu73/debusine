@@ -15,11 +15,15 @@ from typing import ClassVar, override
 from unittest import mock
 
 import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.db.models.permissions import format_permission_check_error
-from debusine.server.tasks.base import ServerTaskPermissionDenied
+from debusine.server.tasks.base import (
+    ServerTaskPermissionDenied,
+    get_provided_celery_worker_tags,
+)
 from debusine.server.tasks.tests.helpers import SampleBaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.test.django import TestCase
@@ -93,6 +97,31 @@ class BaseServerTaskTests(TestCase):
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["server:samplebaseservertask1:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
+
+    def test_get_provided_celery_worker_tags(self) -> None:
+        tags = get_provided_celery_worker_tags()
+        self.assertIn(
+            "worker:task:server:servernoop:version:1",
+            tags,
+        )
+
+        # Ensure only server tasks are included
+        for worker_type in (
+            "worker",
+            "internal",
+            "workflow",
+            "signing",
+            "wait",
+        ):
+            with self.subTest(worker_type=worker_type):
+                self.assertEqual(
+                    [
+                        tag
+                        for tag in tags
+                        if tag.startswith(wtags.TASK_PREFIX + worker_type + ":")
+                    ],
+                    [],
+                )
 
     def test_get_user_provided_tags_no_source_package_name(self) -> None:
         early_dynamic_task_data = mock.Mock()

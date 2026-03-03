@@ -15,6 +15,7 @@ import hashlib
 import inspect
 import io
 import os
+import pkgutil
 import re
 import shutil
 import tempfile
@@ -710,3 +711,37 @@ class TestCase(unittest.TestCase):
         except yaml.parser.ParserError as e:
             self.fail(f"node text {encoded!r} does not parse as YAML: {e}")
         self.assertEqual(actual, data)
+
+    @contextlib.contextmanager
+    def spy(self, target: str) -> Generator[mock.MagicMock]:
+        """
+        Wrap the given function with a mock object.
+
+        Calling the function will work as usual, but the mock object can be
+        used to inspect its calls.
+        """
+        # From mock._get_target
+        try:
+            target_obj_name, attribute = target.rsplit('.', 1)
+        except (TypeError, ValueError, AttributeError):
+            raise TypeError(
+                f"Need a valid target to patch. You supplied: {target!r}"
+            )
+        target_obj = pkgutil.resolve_name(target_obj_name)
+        wrapped = getattr(target_obj, attribute)
+
+        with mock.patch(target, autospec=True, wraps=wrapped) as mocked:
+            yield mocked
+
+    @contextlib.contextmanager
+    def spy_object(self, obj: Any, name: str) -> Generator[mock.MagicMock]:
+        """
+        Wrap an object member with a mock object.
+
+        Calling the member will work as usual, but the mock object can be used
+        to inspect its calls.
+        """
+        with mock.patch.object(
+            obj, name, autospec=True, wraps=getattr(obj, name)
+        ) as mocked:
+            yield mocked
