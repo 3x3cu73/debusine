@@ -95,7 +95,10 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         unassigned_wr.save()
         self.playground.create_worker_task(task_name="noop", mark_pending=True)
         self.playground.create_worker_task(
-            task_name="sbuild", mark_pending=True, validate=False
+            task_name="sbuild",
+            mark_pending=True,
+            validate=False,
+            use_data=False,
         )
 
         response = self.client.get(reverse("task-status"))

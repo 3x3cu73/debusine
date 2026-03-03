@@ -23,7 +23,6 @@ from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import MakeSignedSourceWorkflow
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     MakeSignedSourceWorkflowData,
@@ -152,7 +151,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 self.orchestrate_child(make_signed_source)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-        self.assertTrue(orchestrate_workflow(root))
+        self.assertTrue(self.playground.orchestrate_workflow(root))
 
         return root
 
@@ -276,6 +275,17 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
         # Expected architectures as per intersection of architectures
         # of signing_template_artifacts and binary_artifacts
         architectures = ["amd64", "i386"]
+
+        # Create artifacts needed to satisfy task data lookups
+        for arch in [*architectures, "arm64"]:
+            self.playground.create_debian_environment(
+                codename="bookworm", architecture=arch, variant="sbuild"
+            )
+            self.playground.create_debian_environment(
+                codename="bookworm",
+                architecture=arch,
+                variant="assemblesignedsource",
+            )
 
         root = self.orchestrate(
             task_data=MakeSignedSourceWorkflowData(
@@ -518,7 +528,10 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             # Completing each work request adds items to the internal
             # collection that can be used by the next work request.
             self.simulate_sbuild_workflow_completion(
-                initial_sbuild_workflow, only_architecture=arch, use_data=False
+                initial_sbuild_workflow,
+                only_architecture=arch,
+                binary_names=[template_name],
+                use_data=False,
             )
             signing_input, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SIGNING_INPUT,

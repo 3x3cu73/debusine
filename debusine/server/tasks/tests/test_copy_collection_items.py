@@ -39,7 +39,7 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
-from debusine.tasks.models import LookupMultiple, WorkerType
+from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase
 
 
@@ -663,8 +663,9 @@ class CopyCollectionItemsTests(TestCase):
             Workspace.Roles.CONTRIBUTOR,
             users=[copy_collection_items.created_by],
         )
-        worker = self.playground.create_worker(worker_type=WorkerType.CELERY)
-        copy_collection_items.assign_worker(worker)
+        self.playground.advance_work_request(
+            copy_collection_items, assign_new_worker=True
+        )
         task = copy_collection_items.get_task()
 
         with self.playground.assign_role(
@@ -751,8 +752,9 @@ class CopyCollectionItemsTests(TestCase):
             Workspace.Roles.CONTRIBUTOR,
             users=[copy_collection_items.created_by],
         )
-        worker = self.playground.create_worker(worker_type=WorkerType.CELERY)
-        copy_collection_items.assign_worker(worker)
+        self.playground.advance_work_request(
+            copy_collection_items, assign_new_worker=True
+        )
         task = copy_collection_items.get_task()
         self.addCleanup(cleanup_task, task)
 

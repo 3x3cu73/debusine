@@ -36,7 +36,7 @@ from debusine.server.tasks.models import (
     GenerateSuiteIndexesDynamicData,
 )
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import LookupSingle, WorkerType
+from debusine.tasks.models import LookupSingle
 from debusine.test.django import TestCase
 
 
@@ -72,10 +72,9 @@ class GenerateSuiteIndexesTests(TestCase):
                 suite_collection=suite_collection, generate_at=generate_at
             ),
         )
-        if assign_new_worker:
-            work_request.assign_worker(
-                self.playground.create_worker(worker_type=WorkerType.CELERY)
-            )
+        self.playground.advance_work_request(
+            work_request, assign_new_worker=assign_new_worker
+        )
         return work_request
 
     def create_task(
@@ -116,9 +115,7 @@ class GenerateSuiteIndexesTests(TestCase):
         work_request = self.create_work_request(
             suite_collection=suite_collection, assign_new_worker=False
         )
-        work_request.configure_for_worker(
-            self.playground.create_worker(worker_type=WorkerType.CELERY)
-        )
+        self.playground.advance_work_request(work_request, mark_running=True)
         self.assertEqual(
             work_request.dynamic_task_data,
             GenerateSuiteIndexesDynamicData(

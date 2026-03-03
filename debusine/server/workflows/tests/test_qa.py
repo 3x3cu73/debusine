@@ -33,7 +33,6 @@ from debusine.server.workflows import (
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     QAWorkflowData,
@@ -83,6 +82,20 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         cls.package_build_log = cls.playground.create_build_log_artifact()
         cls.playground.create_artifact_relation(
             artifact=cls.package_build_log, target=cls.binary_artifact
+        )
+
+        # Create artifacts needed to satisfy task data lookups
+        cls.playground.create_debian_environment(
+            codename="sid", architecture="amd64", variant="sbuild"
+        )
+        cls.playground.create_debian_environment(
+            codename="bookworm", architecture="amd64", variant="autopkgtest"
+        )
+        cls.playground.create_debian_environment(
+            codename="bookworm", architecture="amd64", variant="lintian"
+        )
+        cls.playground.create_debian_environment(
+            codename="bookworm", architecture="amd64", variant="blhc"
         )
 
     def create_qa_workflow(
@@ -194,7 +207,9 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 self_.orchestrate_child(qa)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-        self.assertTrue(orchestrate_workflow(root))
+        self.assertTrue(
+            self.playground.orchestrate_workflow(root, use_data=False)
+        )
 
         return root.children.get(task_name="qa")
 
@@ -1457,8 +1472,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.simulate_sbuild_workflow_completion(
             workflow.parent.children.get(
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
-            ),
-            use_data=False,
+            )
         )
         blhc.refresh_from_db()
         self.assertEqual(blhc.status, WorkRequest.Statuses.PENDING)
@@ -1748,9 +1762,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
 
         # Create build artifacts and complete sbuild to unblock the debdiff
         # workflow.
-        binaries, _ = self.simulate_sbuild_workflow_completion(
-            sbuild_workflow, use_data=False
-        )
+        binaries, _ = self.simulate_sbuild_workflow_completion(sbuild_workflow)
 
         debdiff_workflow.refresh_from_db()
         self.assertEqual(debdiff_workflow.status, WorkRequest.Statuses.PENDING)
@@ -1843,7 +1855,7 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         # Create build artifacts and complete sbuild to unblock the blhc
         # workflow.
         _, build_logs = self.simulate_sbuild_workflow_completion(
-            sbuild_workflow, use_data=False
+            sbuild_workflow
         )
 
         blhc_workflow.refresh_from_db()
@@ -2017,7 +2029,6 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.get(task_type=TaskTypes.WORKER, task_name="sbuild"),
             result=WorkRequest.Results.SUCCESS,
-            use_data=False,
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"
@@ -2101,7 +2112,6 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
                 task_type=TaskTypes.WORKFLOW, task_name="sbuild"
             ).children.get(task_type=TaskTypes.WORKER, task_name="sbuild"),
             result=WorkRequest.Results.SUCCESS,
-            use_data=False,
         )
         autopkgtest = workflow.children.get(
             task_type=TaskTypes.WORKFLOW, task_name="autopkgtest"

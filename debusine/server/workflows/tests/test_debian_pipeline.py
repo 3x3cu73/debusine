@@ -26,7 +26,6 @@ from debusine.server.workflows import (
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     DebianPipelineWorkflowDynamicData,
@@ -99,7 +98,10 @@ class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
             task_data=DebianPipelineWorkflowData(**data),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(orchestrate_workflow(wr), expect_success)
+        self.assertEqual(
+            self.playground.orchestrate_workflow(wr, use_data=False),
+            expect_success,
+        )
 
         return wr
 

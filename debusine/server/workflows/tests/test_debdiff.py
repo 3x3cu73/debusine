@@ -29,7 +29,6 @@ from debusine.db.models import (
 )
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import DebDiffWorkflow, workflow_utils
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.debdiff import Architecture
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -119,6 +118,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         source_artifact: Artifact,
         target_distribution: str,
         expect_success: bool = True,
+        use_data: bool = False,
     ) -> WorkRequest:
         """Create and orchestrate a DebDiffWorkflow."""
 
@@ -164,7 +164,10 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                 self.orchestrate_child(debdiff)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
-        self.assertEqual(orchestrate_workflow(root), expect_success)
+        self.assertEqual(
+            self.playground.orchestrate_workflow(root, use_data=use_data),
+            expect_success,
+        )
 
         return root
 
@@ -180,6 +183,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         original: str | None = None,
         extra_flags: list[DebDiffFlags] | None = None,
         expect_success: bool = True,
+        use_data: bool = False,
     ) -> WorkRequest:
         """
         Create and schedule a DebDiff workflow.
@@ -271,6 +275,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             source_artifact=self.new_source_artifact,
             target_distribution="debian:bookworm",
             expect_success=expect_success,
+            use_data=use_data,
         )
         work_request = example_pipeline.children.get(
             task_name="debdiff", task_type=TaskTypes.WORKFLOW
@@ -1082,7 +1087,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     @preserve_db_task_registry()
     def test_validate_input_invalid_original(self) -> None:
         work_request = self.create_debdiff_workflow(
-            original="non-existing", expect_success=False
+            original="non-existing", expect_success=False, use_data=True
         )
         # TODO: This should arguably be logged on the debdiff workflow
         # itself, not on its parent.  At the moment,

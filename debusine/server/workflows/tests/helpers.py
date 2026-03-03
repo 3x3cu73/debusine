@@ -99,6 +99,7 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
         self,
         sbuild_workflow: WorkRequest,
         only_architecture: str | None = None,
+        binary_names: list[str] | None = None,
         section: str = "misc",
         priority: str = "optional",
         use_data: bool = True,
@@ -109,6 +110,8 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
         :param sbuild_workflow: The workflow to complete.
         :param only_architecture: If given, only complete the sbuild task
           for this architecture.
+        :param binary_names: List of binary package names to create;
+          defaults to a single binary named after the source package.
         :param section: ``Section`` field for binary artifacts.
         :param priority: ``Priority`` field for binary artifacts.
         :return: A dictionary mapping architectures to the
@@ -138,7 +141,10 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TestCase):
                 version=source_data.version,
                 binary=True,
                 source=False,
-                binaries=[(source_data.name, arch)],
+                binaries=[
+                    (binary_name, arch)
+                    for binary_name in (binary_names or (source_data.name,))
+                ],
                 section=section,
                 priority=priority,
                 workspace=sbuild.workspace,

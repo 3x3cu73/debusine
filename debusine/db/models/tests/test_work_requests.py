@@ -1776,6 +1776,7 @@ class WorkRequestTests(TestCase):
         wr_failed = self.workflow.create_child_worker("noop")
         wr_failed.status = WorkRequest.Statuses.COMPLETED
         wr_failed.result = WorkRequest.Results.FAILURE
+        wr_failed.configured_task_data = {"result": WorkRequest.Results.FAILURE}
         wr_failed.save()
 
         # Two reverse dependencies
@@ -1811,9 +1812,10 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.task_name, wr_failed.task_name)
         self.assertEqual(wr_new.task_data, wr_failed.task_data)
         self.assertIsNone(wr_new.dynamic_task_data)
-        # Previous configuration is cleared, so the new WorkRequest is
-        # reconfigured before running
-        self.assertIsNone(wr_new.configured_task_data)
+        # The new WorkRequest is reconfigured before running
+        assert wr_new.configured_task_data is not None
+        self.assertNotIn("result", wr_new.configured_task_data)
+        self.assertNotIn("FAILED_VERSION", wr_new.configured_task_data)
         self.assertEqual(wr_new.priority_base, wr_failed.priority_base)
         self.assertEqual(
             wr_new.priority_adjustment, wr_failed.priority_adjustment
@@ -2393,8 +2395,7 @@ class WorkRequestTests(TestCase):
     def test_abort_non_workflow(self) -> None:
         """A non-workflow work request can be aborted."""
         wr = self.workflow.create_child_worker("noop")
-        worker = self.playground.create_worker()
-        wr.assign_worker(worker)
+        self.playground.advance_work_request(wr, assign_new_worker=True)
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 
@@ -2419,8 +2420,9 @@ class WorkRequestTests(TestCase):
         child3 = WorkRequest.objects.create_workflow_callback(
             parent=self.workflow, step="invisible", visible=False
         )
-        worker = self.playground.create_worker()
-        grandchild1.assign_worker(worker)
+        self.playground.advance_work_request(
+            grandchild1, assign_new_worker=True
+        )
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
 
@@ -3377,8 +3379,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(context.user, user)
         self.assertEqual(context.workspace, workspace)
 
-    def test_configure_for_worker(self) -> None:
-        worker = self.playground.create_worker()
+    def test_compute_dynamic_data(self) -> None:
         work_request = self.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
@@ -3387,31 +3388,22 @@ class WorkRequestTests(TestCase):
             "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
             return_value=BaseDynamicTaskData(subject="test"),
         ):
-            work_request.configure_for_worker(worker)
+            work_request.compute_dynamic_data()
         assert work_request.dynamic_task_data is not None
         self.assertEqual(work_request.dynamic_task_data["subject"], "test")
 
-    def test_configure_for_worker_introduces_errors(self) -> None:
-        worker = self.playground.create_worker()
+    def test_configuring_task_introduces_errors(self) -> None:
         work_request = self.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
         self.assertIsNone(work_request.dynamic_task_data)
+        work_request.configured_task_data = {"invalid": True}
+        work_request.save()
 
-        def set_invalid_task_config(wr: WorkRequest) -> None:
-            wr.configured_task_data = {"invalid": True}
-
-        with (
-            mock.patch(
-                "debusine.db.models.WorkRequest.apply_task_configuration",
-                side_effect=set_invalid_task_config,
-                autospec=True,
-            ),
-            self.assertRaisesRegex(
-                TaskConfigError, "Configured task data is invalid"
-            ),
+        with self.assertRaisesRegex(
+            TaskConfigError, "Configured task data is invalid"
         ):
-            work_request.configure_for_worker(worker)
+            work_request.compute_dynamic_data()
 
     def test_apply_task_configuration(self) -> None:
         work_request = self.playground.create_worker_task(
@@ -3487,6 +3479,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_mark_pending(self) -> None:
         work_request = self.playground.create_worker_task()
         self.assertIsNone(work_request.pending_at)
+        self.assertIsNone(work_request.configured_task_data)
 
         work_request.mark_pending()
 
@@ -3494,6 +3487,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
         assert work_request.pending_at is not None
         self.assertLess(work_request.pending_at, timezone.now())
+        self.assertIsNotNone(work_request.configured_task_data)
 
         with self.assertRaisesRegex(
             StatusChangeError,
@@ -3639,6 +3633,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             self.work_request.mark_running()
 
     def test_mark_running_fails_unconfigured_with_worker(self) -> None:
+        self.work_request.configured_task_data = None
         self.work_request.worker = self.worker
         with self.assertRaisesRegex(
             StatusChangeError, r"Unconfigured Worker task marked running"
@@ -6131,17 +6126,16 @@ class TaskConfigurationTests(TestCase):
 
     scenario = scenarios.DefaultContext()
 
-    def test_worker_unblock_leaves_unconfigured(self) -> None:
-        """New worker tasks are not configured on unblock."""
+    def test_worker_unblock_configures(self) -> None:
         wr = self.playground.create_worker_task()
         self.assertIsNone(wr.configured_task_data)
         wr.mark_pending()
-        self.assertIsNone(wr.configured_task_data)
+        self.assertIsNotNone(wr.configured_task_data)
 
     def test_worker_mark_running_wants_configure(self) -> None:
-        wr = self.playground.create_worker_task(mark_pending=True)
-        # Assign a worker without configuring the task for it
-        wr.worker = self.playground.create_worker()
+        wr = self.playground.create_worker_task(assign_new_worker=True)
+        # Simulate that the task was accydentally not configured
+        wr.configured_task_data = None
         wr.save()
         with self.assertRaisesRegex(
             StatusChangeError, r"Unconfigured Worker task marked running"

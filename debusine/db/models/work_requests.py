@@ -3199,8 +3199,7 @@ class WorkRequest(models.Model):
         self.pending_at = timezone.now()
         self.status = self.Statuses.PENDING
 
-        if self.task_type not in (TaskTypes.INTERNAL, TaskTypes.WORKER):
-            # WORKER tasks require a worker to configure
+        if self.task_type != TaskTypes.INTERNAL:
             # INTERNAL tasks do not support configuration
             self.apply_task_configuration()
 
@@ -3465,11 +3464,9 @@ class WorkRequest(models.Model):
         task = self.get_task()
         task.apply_task_configuration()
 
-    # TODO: this method's name and signature are now obsolete, and will be
-    # renamed in !2776
-    def configure_for_worker(self, worker: "Worker") -> None:  # noqa: ARG002
-        """Populate configured and dynamic task_data for this worker."""
-        self.apply_task_configuration()
+    def compute_dynamic_data(self) -> None:
+        """Validate configured task data and populate dynamic task data."""
+        assert self.configured_task_data is not None
         try:
             configured_task = self.get_task()
         except TaskConfigError as exc:
@@ -3483,7 +3480,7 @@ class WorkRequest(models.Model):
 
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
-        self.configure_for_worker(worker)
+        self.compute_dynamic_data()
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)

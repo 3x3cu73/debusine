@@ -43,7 +43,6 @@ from debusine.server.workflows import (
     WorkflowValidationError,
     workflow_utils,
 )
-from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     AutopkgtestWorkflowDynamicData,
@@ -244,7 +243,9 @@ class AutopkgtestWorkflowTests(
         root = self.playground.create_workflow(
             task_name=pipeline_task_name, parent=parent
         )
-        self.assertTrue(orchestrate_workflow(root))
+        self.assertTrue(
+            self.playground.orchestrate_workflow(root, use_data=False)
+        )
 
         return root
 

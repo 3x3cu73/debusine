@@ -668,9 +668,8 @@ class ScopeWorkerAllocatorTests(TestCase):
             )
         ]
         for worker, work_request in zip(workers, work_requests):
-            work_request.assign_worker(worker)
             self.playground.advance_work_request(
-                work_request, mark_running=True
+                work_request, mark_running=True, worker=worker
             )
 
         work_requests[0].started_at = TransactionNow() - dt.timedelta(minutes=1)
