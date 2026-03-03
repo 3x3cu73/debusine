@@ -379,7 +379,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 label="source_artifact",
                 artifact_id=source_artifact.id,
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 lookup=LookupMultiple(("internal@collections/name:build-",)),
                 label="binary_artifacts",
                 artifact_ids=[binary_artifact_1.id, binary_artifact_2.id],

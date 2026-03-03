@@ -483,14 +483,14 @@ class WorkflowTests(TestCase):
             InputArtifactSingle(
                 artifact_id=1, lookup=1, label="source_artifact"
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 artifact_ids=None,
                 lookup=LookupMultiple(
                     ("internal@collections/name:buildlog-amd64",)
                 ),
                 label="package_log",
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 artifact_ids=[5, 6],
                 lookup=LookupMultiple((5, 6)),
                 label="binary_artifacts",

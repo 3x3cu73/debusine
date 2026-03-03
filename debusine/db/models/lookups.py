@@ -27,8 +27,12 @@ from debusine.db.models.auth import User
 from debusine.db.models.collections import Collection, CollectionItem
 from debusine.db.models.work_requests import WorkRequest
 from debusine.db.models.workspaces import Workspace
-from debusine.tasks.models import LookupDict, LookupSingle
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.models import (
+    ArtifactInfo,
+    InputCollectionSingle,
+    LookupDict,
+    LookupSingle,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -112,10 +116,12 @@ class LookupResultArtifact(LookupResult):
     artifact: Artifact
     collection: None
 
-    def as_info(self) -> ArtifactInfo:
+    def as_info(self, lookup: LookupSingle, label: str) -> ArtifactInfo:
         """Return a serializable summary of this result."""
         return ArtifactInfo(
-            id=self.artifact.id,
+            lookup=lookup,
+            label=label,
+            artifact_id=self.artifact.id,
             category=self.artifact.category,
             data=self.artifact.create_data(),
         )
@@ -132,10 +138,14 @@ class LookupResultCollection(LookupResult):
     artifact: None
     collection: Collection
 
-    def as_info(self) -> CollectionInfo:
+    def as_info(
+        self, lookup: LookupSingle, label: str
+    ) -> InputCollectionSingle:
         """Return a serializable summary of this result."""
-        return CollectionInfo(
-            id=self.collection.id,
+        return InputCollectionSingle(
+            lookup=lookup,
+            label=label,
+            collection_id=self.collection.id,
             scope_name=self.collection.workspace.scope.name,
             workspace_name=self.collection.workspace.name,
             category=self.collection.category,

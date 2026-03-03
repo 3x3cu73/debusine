@@ -26,8 +26,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import DebDiff, TaskConfigError
-from debusine.tasks.models import DebDiffDynamicData
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.models import BaseTaskInputArtifact, DebDiffDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -61,30 +60,31 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockTaskDatabase(
-            environment=ArtifactInfo(
-                id=1,
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data=create_system_tarball_data(),
-            ),
-            source_artifacts=[
-                ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
-                    ),
-                ),
-                ArtifactInfo(
-                    id=123,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.1", type="dpkg", dsc_fields={}
-                    ),
-                ),
-            ],
-            binary_artifacts=[],
+        self.task_db = MockTaskDatabase()
+        self.task_db.set_field_artifact(
+            "environment",
+            id=1,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
         )
+        self.task_db.set_field_artifact_list(
+            "source_artifacts",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data=DebianSourcePackage(
+                    name="hello", version="1.0", type="dpkg", dsc_fields={}
+                ),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=123,
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data=DebianSourcePackage(
+                    name="hello", version="1.1", type="dpkg", dsc_fields={}
+                ),
+            ),
+        )
+        self.task_db.set_field_artifact_difflist("binary_artifacts")
 
     def test_configure_fails_with_missing_required_data(
         self,
@@ -154,43 +154,40 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         )
 
     def test_get_user_provided_tags_no_source(self) -> None:
-        self.task_db.field_values["source_artifacts"] = []
-        self.task_db.field_values["binary_artifacts"] = [
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=500,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Version": "1.0-1",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+        self.task_db.set_field_artifact_list("source_artifacts")
+        self.task_db.set_field_artifact_difflist(
+            "binary_artifacts",
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=500,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Version": "1.0-1",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
                 )
-            ),
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=501,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Version": "1.1-1",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+            ],
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=501,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Version": "1.1-1",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
                 )
-            ),
-        ]
+            ],
+        )
         self.assertCountEqual(self.get_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
@@ -200,43 +197,40 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         self.assertIsNone(self.get_configuration_context(self.task))
 
     def test_compute_dynamic_subject_binary_artifacts(self) -> None:
-        self.task_db.field_values["source_artifacts"] = []
-        self.task_db.field_values["binary_artifacts"] = [
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=500,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Version": "1.0-1",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+        self.task_db.set_field_artifact_list("source_artifacts")
+        self.task_db.set_field_artifact_difflist(
+            "binary_artifacts",
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=500,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Version": "1.0-1",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=501,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Version": "1.1-1",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+                ),
+            ],
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=501,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Version": "1.1-1",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-        ]
+                ),
+            ],
+        )
         self.assertEqual(
             self.compute_dynamic_data(self.task),
             DebDiffDynamicData(
@@ -255,43 +249,40 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         There is no source package, and binary packages are from different
         source packages.
         """
-        self.task_db.field_values["source_artifacts"] = []
-        self.task_db.field_values["binary_artifacts"] = [
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=500,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Version": "1.0-1",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+        self.task_db.set_field_artifact_list("source_artifacts")
+        self.task_db.set_field_artifact_difflist(
+            "binary_artifacts",
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=500,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Version": "1.0-1",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=501,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "linux-base",
-                                "Version": "1.1-1",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+                ),
+            ],
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=501,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "linux-base",
+                            "Version": "1.1-1",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-        ]
+                ),
+            ],
+        )
 
         self.assertEqual(
             self.compute_dynamic_data(self.task),
@@ -320,39 +311,36 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         self,
     ) -> None:
         """Raise TaskConfigError: invalid categories binary artifacts."""
-        self.task_db.field_values["source_artifacts"] = []
-        self.task_db.field_values["binary_artifacts"] = [
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=500,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+        self.task_db.set_field_artifact_list("source_artifacts")
+        self.task_db.set_field_artifact_difflist(
+            "binary_artifacts",
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=500,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=501,
-                        category=ArtifactCategory.BINARY_PACKAGE,
-                        data=DebianBinaryPackage(
-                            srcpkg_name="linux-base",
-                            srcpkg_version="1.0",
-                            deb_fields={},
-                            deb_control_files=[],
-                        ),
+                ),
+            ],
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=501,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianBinaryPackage(
+                        srcpkg_name="linux-base",
+                        srcpkg_version="1.0",
+                        deb_fields={},
+                        deb_control_files=[],
                     ),
-                )
-            ),
-        ]
+                ),
+            ],
+        )
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -363,65 +351,62 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
     def test_compute_dynamic_data_raise_invalid_category(self) -> None:
         """Raise TaskConfigError: invalid categories binary artifacts."""
-        self.task_db.field_values["source_artifacts"] = []
-        self.task_db.field_values["binary_artifacts"] = [
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=500,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+        self.task_db.set_field_artifact_list("source_artifacts")
+        self.task_db.set_field_artifact_difflist(
+            "binary_artifacts",
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=500,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                    ArtifactInfo(
-                        id=501,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+                ),
+                BaseTaskInputArtifact(
+                    artifact_id=501,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-            MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=502,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+                ),
+            ],
+            [
+                BaseTaskInputArtifact(
+                    artifact_id=502,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                    ArtifactInfo(
-                        id=503,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Source": "hello",
-                                "Files": [{"name": "hello.deb"}],
-                            },
-                        ),
+                ),
+                BaseTaskInputArtifact(
+                    artifact_id=503,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "amd64",
+                            "Source": "hello",
+                            "Files": [{"name": "hello.deb"}],
+                        },
                     ),
-                )
-            ),
-        ]
+                ),
+            ],
+        )
 
         with self.assertRaisesRegex(
             TaskConfigError,
@@ -432,11 +417,8 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             self.compute_dynamic_data(self.task)
 
     def test_compute_dynamic_data_raise_binary_cannot_be_zero(self) -> None:
-        self.task_db.field_values["source_artifacts"] = []
-        self.task_db.field_values["binary_artifacts"] = [
-            MultipleArtifactInfo(),
-            MultipleArtifactInfo(),
-        ]
+        self.task_db.set_field_artifact_list("source_artifacts")
+        self.task_db.set_field_artifact_difflist("binary_artifacts", [], [])
 
         with self.assertRaisesRegex(
             TaskConfigError,

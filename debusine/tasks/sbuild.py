@@ -164,7 +164,7 @@ class Sbuild(
             extra_repositories=self.extra_repositories,
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
-                self.input_extra_binary_artifacts.get_ids()
+                self.input_extra_binary_artifacts.resolved_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{self.debusine_fqdn}>",
             subject=self.get_subject(),

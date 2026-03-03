@@ -48,7 +48,6 @@ from debusine.signing.tasks.models import DebsignDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
 from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import WorkerType
-from debusine.tasks.server import ArtifactInfo
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
@@ -61,7 +60,8 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.field_values["unsigned"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "unsigned",
             id=2,
             category=ArtifactCategory.UPLOAD,
             data=DebianUpload(

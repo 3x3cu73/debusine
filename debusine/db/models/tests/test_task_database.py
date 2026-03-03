@@ -10,7 +10,7 @@
 """Tests for database interaction for worker tasks on the server."""
 
 from contextlib import ExitStack
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Self, cast
 from unittest import mock
 
 from pgpy import PGPKey, PGPKeyring
@@ -28,12 +28,8 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseExternalTask, inputs
-from debusine.tasks.models import LookupMultiple
-from debusine.tasks.server import (
-    ArtifactInfo,
-    CollectionInfo,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.models import InputCollectionSingle, LookupMultiple
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 
@@ -101,25 +97,23 @@ class TaskDatabaseTests(TestCase):
         )
         task_db = TaskDatabase(self.work_request)
 
+        lookup = "debian@debian:environments/match:codename=bookworm"
         self.assertEqual(
-            task_db.lookup_single_artifact(
-                "debian@debian:environments/match:codename=bookworm"
-            ),
-            ArtifactInfo(
-                id=artifact.id,
-                category=artifact.category,
-                data=artifact.create_data(),
+            task_db.lookup_single_artifact(lookup, label="test"),
+            task_db.artifact_as_artifactinfo(
+                artifact, label="test", lookup=lookup
             ),
         )
+
+        lookup = "debian/match:codename=bookworm"
         self.assertEqual(
             task_db.lookup_single_artifact(
-                "debian/match:codename=bookworm",
+                lookup,
                 default_category=CollectionCategory.ENVIRONMENTS,
+                label="test",
             ),
-            ArtifactInfo(
-                id=artifact.id,
-                category=artifact.category,
-                data=artifact.create_data(),
+            task_db.artifact_as_artifactinfo(
+                artifact, lookup=lookup, label="test"
             ),
         )
         with self.assertRaisesRegex(
@@ -127,10 +121,11 @@ class TaskDatabaseTests(TestCase):
             "'debian' does not specify a category and the context does not "
             "supply a default",
         ):
-            task_db.lookup_single_artifact("debian/match:codename=bookworm")
+            task_db.lookup_single_artifact(
+                "debian/match:codename=bookworm", label="test"
+            )
 
     def test_lookup_multiple_artifacts(self) -> None:
-        """Look up multiple artifacts."""
         collection = self.playground.create_collection(
             "debian",
             CollectionCategory.ENVIRONMENTS,
@@ -150,42 +145,44 @@ class TaskDatabaseTests(TestCase):
             artifacts.append(artifact)
         task_db = TaskDatabase(self.work_request)
 
+        lookup = LookupMultiple.model_validate(
+            {"collection": "debian@debian:environments"}
+        )
+        result = task_db.lookup_multiple_artifacts(lookup, label="test")
         self.assertCountEqual(
-            task_db.lookup_multiple_artifacts(
-                LookupMultiple.model_validate(
-                    {"collection": "debian@debian:environments"}
-                )
-            ),
+            result.artifacts,
             [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.create_data(),
-                )
+                task_db.artifact_as_basetaskinputartifact(artifact)
                 for artifact in artifacts
             ],
         )
+        self.assertEqual(result.label, "test")
+        self.assertEqual(result.lookup, lookup)
+
+        lookup = LookupMultiple.model_validate({"collection": "debian"})
+        result = task_db.lookup_multiple_artifacts(
+            lookup,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            label="test",
+        )
         self.assertCountEqual(
-            task_db.lookup_multiple_artifacts(
-                LookupMultiple.model_validate({"collection": "debian"}),
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ),
+            result.artifacts,
             [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.create_data(),
-                )
+                task_db.artifact_as_basetaskinputartifact(artifact)
                 for artifact in artifacts
             ],
         )
+        self.assertEqual(result.label, "test")
+        self.assertEqual(result.lookup, lookup)
+
         with self.assertRaisesRegex(
             LookupError,
             "'debian' does not specify a category and the context does not "
             "supply a default",
         ):
             task_db.lookup_multiple_artifacts(
-                LookupMultiple.model_validate({"collection": "debian"})
+                LookupMultiple.model_validate({"collection": "debian"}),
+                label="test",
             )
 
     def test_find_related_artifacts(self) -> None:
@@ -194,66 +191,79 @@ class TaskDatabaseTests(TestCase):
             binaries=[("libhello1", "amd64"), ("hello", "all")]
         )
         task_db = TaskDatabase(self.work_request)
+        empty_lookup_multiple = LookupMultiple(cast(tuple[str], []))
 
         self.assertCountEqual(
             task_db.find_related_artifacts(
-                [upload_artifacts.upload.id], ArtifactCategory.SOURCE_PACKAGE
-            ),
+                [upload_artifacts.upload.id],
+                target_category=ArtifactCategory.SOURCE_PACKAGE,
+                label="test",
+            ).artifacts,
             [],
         )
+
+        result = task_db.find_related_artifacts(
+            [upload_artifacts.upload.id],
+            target_category=ArtifactCategory.SOURCE_PACKAGE,
+            relation_type=RelationType.EXTENDS,
+            label="test",
+        )
         self.assertCountEqual(
-            task_db.find_related_artifacts(
-                [upload_artifacts.upload.id],
-                ArtifactCategory.SOURCE_PACKAGE,
-                relation_type=RelationType.EXTENDS,
-            ),
+            result.artifacts,
             [
-                ArtifactInfo(
-                    id=upload_artifacts.source.id,
-                    category=upload_artifacts.source.category,
-                    data=upload_artifacts.source.create_data(),
+                task_db.artifact_as_basetaskinputartifact(
+                    upload_artifacts.source
                 )
             ],
         )
-        self.assertCountEqual(
-            task_db.find_related_artifacts(
-                [upload_artifacts.upload.id], ArtifactCategory.BINARY_PACKAGE
-            ),
-            [],
+        self.assertEqual(result.lookup, empty_lookup_multiple)
+        self.assertEqual(result.label, "test")
+
+        result = task_db.find_related_artifacts(
+            [upload_artifacts.upload.id],
+            target_category=ArtifactCategory.BINARY_PACKAGE,
+            label="test",
+        )
+        self.assertCountEqual(result.artifacts, [])
+        self.assertEqual(result.lookup, empty_lookup_multiple)
+        self.assertEqual(result.label, "test")
+
+        result = task_db.find_related_artifacts(
+            [upload_artifacts.upload.id],
+            target_category=ArtifactCategory.BINARY_PACKAGE,
+            relation_type=RelationType.EXTENDS,
+            label="test",
         )
         self.assertCountEqual(
-            task_db.find_related_artifacts(
-                [upload_artifacts.upload.id],
-                ArtifactCategory.BINARY_PACKAGE,
-                relation_type=RelationType.EXTENDS,
-            ),
+            result.artifacts,
             [
-                ArtifactInfo(
-                    id=artifact.id,
-                    category=artifact.category,
-                    data=artifact.create_data(),
-                )
+                task_db.artifact_as_basetaskinputartifact(artifact)
                 for artifact in upload_artifacts.binaries
             ],
         )
+        self.assertEqual(result.lookup, empty_lookup_multiple)
+        self.assertEqual(result.label, "test")
 
         self.playground.create_artifact_relation(
             artifact=upload_artifacts.upload,
             target=upload_artifacts.source,
             relation_type=ArtifactRelation.Relations.RELATES_TO,
         )
+        result = task_db.find_related_artifacts(
+            [upload_artifacts.upload.id],
+            target_category=ArtifactCategory.SOURCE_PACKAGE,
+            label="test",
+        )
         self.assertCountEqual(
-            task_db.find_related_artifacts(
-                [upload_artifacts.upload.id], ArtifactCategory.SOURCE_PACKAGE
-            ),
+            result.artifacts,
             [
-                ArtifactInfo(
-                    id=upload_artifacts.source.id,
-                    category=upload_artifacts.source.category,
-                    data=upload_artifacts.source.create_data(),
+                task_db.artifact_as_basetaskinputartifact(
+                    upload_artifacts.source
                 )
             ],
         )
+        self.assertEqual(result.lookup, empty_lookup_multiple)
+        self.assertEqual(result.label, "test")
 
     def test_lookup_single_collection(self) -> None:
         """Look up a single collection."""
@@ -264,29 +274,35 @@ class TaskDatabaseTests(TestCase):
         )
         task_db = TaskDatabase(self.work_request)
 
+        lookup = "debian@debian:environments"
         self.assertEqual(
-            task_db.lookup_single_collection("debian@debian:environments"),
-            CollectionInfo(
-                id=collection.id,
+            task_db.lookup_single_collection(lookup, label="test"),
+            InputCollectionSingle(
+                collection_id=collection.id,
                 scope_name=self.scenario.workspace.scope.name,
                 workspace_name=self.scenario.workspace.name,
                 category=collection.category,
                 name=collection.name,
                 data=collection.data,
+                lookup=lookup,
+                label="test",
             ),
         )
         self.assertEqual(
             task_db.lookup_single_collection(
                 "debian",
                 default_category=CollectionCategory.ENVIRONMENTS,
+                label="test",
             ),
-            CollectionInfo(
-                id=collection.id,
+            InputCollectionSingle(
+                collection_id=collection.id,
                 scope_name=self.scenario.workspace.scope.name,
                 workspace_name=self.scenario.workspace.name,
                 category=collection.category,
                 name=collection.name,
                 data=collection.data,
+                lookup="debian",
+                label="test",
             ),
         )
         with self.assertRaisesRegex(
@@ -294,7 +310,7 @@ class TaskDatabaseTests(TestCase):
             "'debian' does not specify a category and the context does not "
             "supply a default",
         ):
-            task_db.lookup_single_collection("debian")
+            task_db.lookup_single_collection("debian", label="test")
 
     def test_lookup_singleton_collection(self) -> None:
         """Look up a singleton collection."""
@@ -309,22 +325,28 @@ class TaskDatabaseTests(TestCase):
 
         self.assertEqual(
             task_db.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS
+                CollectionCategory.PACKAGE_BUILD_LOGS, label="test"
             ),
-            CollectionInfo(
-                id=collection.id,
+            InputCollectionSingle(
+                collection_id=collection.id,
                 scope_name=workspace.scope.name,
                 workspace_name=workspace.name,
                 category=collection.category,
                 name=collection.name,
                 data=collection.data,
+                lookup="_@debian:package-build-logs",
+                label="test",
             ),
         )
         self.assertIsNone(
-            task_db.lookup_singleton_collection(CollectionCategory.TASK_HISTORY)
+            task_db.lookup_singleton_collection(
+                CollectionCategory.TASK_HISTORY, label="test"
+            )
         )
         self.assertIsNone(
-            task_db.lookup_singleton_collection(CollectionCategory.ARCHIVE)
+            task_db.lookup_singleton_collection(
+                CollectionCategory.ARCHIVE, label="test"
+            )
         )
 
     def test_export_suite_signing_keys_none(self) -> None:

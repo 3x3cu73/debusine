@@ -918,7 +918,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                     label="original",
                     artifact_id=self.origin_source_artifact.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[

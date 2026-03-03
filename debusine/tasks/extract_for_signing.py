@@ -120,8 +120,8 @@ class ExtractForSigning(
         individual_binary_artifact_ids = []
         architectures = set()
 
-        for binary_artifact in binary_artifacts:
-            individual_binary_artifact_ids.append(binary_artifact.id)
+        for binary_artifact in binary_artifacts.artifacts:
+            individual_binary_artifact_ids.append(binary_artifact.artifact_id)
             assert isinstance(binary_artifact.data, DebianBinaryPackage)
             architectures |= get_architectures(binary_artifact.data)
 

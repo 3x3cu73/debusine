@@ -1459,7 +1459,7 @@ class LintianWorkflowTests(
                     label="source_artifact",
                     artifact_id=None,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=None,
@@ -1480,7 +1480,7 @@ class LintianWorkflowTests(
                     label="source_artifact",
                     artifact_id=source_artifact.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[binary_artifact.id],

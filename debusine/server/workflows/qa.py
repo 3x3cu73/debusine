@@ -106,7 +106,7 @@ class QAWorkflow(
                     else None
                 ),
             ),
-            InputArtifactMultiple(
+            InputArtifactMultiple.from_ids(
                 lookup=self.data.binary_artifacts,
                 label="binary_artifacts",
                 artifact_ids=(

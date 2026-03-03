@@ -26,18 +26,17 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
+    ArtifactInfo,
+    BaseTaskInputArtifact,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
+    InputArtifactMultiple,
+    InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import (
-    ArtifactInfo,
-    CollectionInfo,
-    MultipleArtifactInfo,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 if TYPE_CHECKING:
@@ -245,7 +244,7 @@ class ArtifactInput[LookupType, ValueType](
         self.categories = tuple(categories) if categories is not None else None
 
     def check_category(
-        self, info: ArtifactInfo, field_name: str | None = None
+        self, info: BaseTaskInputArtifact, field_name: str | None = None
     ) -> None:
         """Check the category of an ArtifactInfo."""
         # Prevent import loop
@@ -253,6 +252,13 @@ class ArtifactInput[LookupType, ValueType](
 
         if self.categories is None:
             return
+
+        # TODO: this should not happen, as we are checking the results of
+        # database lookups which always have a category. However, info.category
+        # can be None for compatibility during a transition time of merging
+        # with InputArtifactMultiple, which needs to be able to deserialize
+        # from only a list of artifact IDs
+        assert info.category is not None
 
         ensure_artifact_categories(
             configuration_key=field_name or self.field,
@@ -279,7 +285,7 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     ) -> ArtifactInfo:
         lookup = self.get_field(task.data)
         assert lookup is not None
-        info = task_database.lookup_single_artifact(lookup)
+        info = task_database.lookup_single_artifact(lookup, label=self.field)
         self.check_category(info)
         return info
 
@@ -296,7 +302,7 @@ class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
         lookup = self.get_field(task.data)
         if lookup is None:
             return None
-        info = task_database.lookup_single_artifact(lookup)
+        info = task_database.lookup_single_artifact(lookup, label=self.field)
         self.check_category(info)
         return info
 
@@ -313,13 +319,15 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
         infos: list[ArtifactInfo] = []
         for lookup in self.get_field(task.data):
             assert isinstance(lookup, LookupSingle)
-            info = task_database.lookup_single_artifact(lookup)
+            info = task_database.lookup_single_artifact(
+                lookup, label=self.field
+            )
             self.check_category(info)
             infos.append(info)
         return infos
 
 
-class MultiInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
+class MultiInput(ArtifactInput[LookupMultiple, InputArtifactMultiple]):
     """A list of multiple artifacts lookups specified in a task data field."""
 
     @override
@@ -327,18 +335,20 @@ class MultiInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
         self,
         task: "BaseExternalTask[Any, Any]",
         task_database: TaskDatabaseInterface,
-    ) -> MultipleArtifactInfo:
+    ) -> InputArtifactMultiple:
         lookup = self.get_field(task.data)
         assert lookup is not None
-        info = task_database.lookup_multiple_artifacts(lookup)
+        result = task_database.lookup_multiple_artifacts(
+            lookup, label=self.field
+        )
         if self.categories is not None:
-            for i, artifact in enumerate(info):
+            for i, artifact in enumerate(result.artifacts):
                 self.check_category(artifact, f"{self.field}[{i}]")
-        return info
+        return result
 
 
 class MultiInputList(
-    ArtifactListInput[LookupMultiple, list[MultipleArtifactInfo]]
+    ArtifactListInput[LookupMultiple, list[InputArtifactMultiple]]
 ):
     """A multiple artifacts lookup specified in a task data field."""
 
@@ -347,20 +357,24 @@ class MultiInputList(
         self,
         task: "BaseExternalTask[Any, Any]",
         task_database: TaskDatabaseInterface,
-    ) -> list[MultipleArtifactInfo]:
-        infos: list[MultipleArtifactInfo] = []
+    ) -> list[InputArtifactMultiple]:
+        infos: list[InputArtifactMultiple] = []
         for lookup_idx, lookup in enumerate(self.get_field(task.data)):
-            info = task_database.lookup_multiple_artifacts(lookup)
+            result = task_database.lookup_multiple_artifacts(
+                lookup, label=self.field
+            )
             if self.categories is not None:
-                for result_idx, artifact in enumerate(info):
+                for result_idx, artifact in enumerate(result.artifacts):
                     self.check_category(
                         artifact, f"{self.field}[{lookup_idx}][{result_idx}]"
                     )
-            infos.append(info)
+            infos.append(result)
         return infos
 
 
-class UploadArtifactsInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
+class UploadArtifactsInput(
+    ArtifactInput[LookupMultiple, InputArtifactMultiple]
+):
     """A multiple artifact lookup finding all related binaries in an upload."""
 
     @override
@@ -375,35 +389,41 @@ class UploadArtifactsInput(ArtifactInput[LookupMultiple, MultipleArtifactInfo]):
         self,
         task: "BaseExternalTask[Any, Any]",
         task_database: TaskDatabaseInterface,
-    ) -> MultipleArtifactInfo:
+    ) -> InputArtifactMultiple:
         lookup = self.get_field(task.data)
         assert lookup is not None
 
         # Incrementally build the result set
-        result: list[ArtifactInfo] = []
+        result: list[BaseTaskInputArtifact] = []
 
         # Lookup the initial set of packages
-        infos = task_database.lookup_multiple_artifacts(lookup)
         upload_ids: list[int] = []
-        for i, info in enumerate(infos):
-            if info.category == ArtifactCategory.UPLOAD:
+        initial = task_database.lookup_multiple_artifacts(
+            lookup, label=self.field
+        ).artifacts
+        for i, artifact in enumerate(initial):
+            if artifact.category == ArtifactCategory.UPLOAD:
                 # File uploads for later expansion
-                upload_ids.append(info.id)
+                assert artifact.artifact_id is not None
+                upload_ids.append(artifact.artifact_id)
             else:
-                self.check_category(info, f"{self.field}[{i}]")
-                result.append(info)
+                self.check_category(artifact, f"{self.field}[{i}]")
+                result.append(artifact)
 
         # Expand with binaries related to uploads
         if upload_ids:
             result.extend(
                 task_database.find_related_artifacts(
                     upload_ids,
-                    ArtifactCategory.BINARY_PACKAGE,
+                    target_category=ArtifactCategory.BINARY_PACKAGE,
                     relation_type=RelationType.EXTENDS,
-                )
+                    label=self.field,
+                ).artifacts
             )
 
-        return MultipleArtifactInfo(result)
+        return InputArtifactMultiple(
+            lookup=lookup, label=self.field, artifacts=result
+        )
 
 
 class EnvironmentInputKwargs(ArtifactInputKwargs):
@@ -463,6 +483,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=self.image_category,
             try_variant=task.name if self.try_variant else None,
+            label=self.field,
         )
         self.check_category(info)
         return info
@@ -493,13 +514,16 @@ class OptionalEnvironmentInput(
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=None,
             try_variant=task.name,
+            label=self.field,
         )
         self.check_category(info)
         return info
 
 
 class SuiteArchiveInput(
-    DataFieldInput[LookupSingle, tuple[CollectionInfo, CollectionInfo | None]]
+    DataFieldInput[
+        LookupSingle, tuple[InputCollectionSingle, InputCollectionSingle | None]
+    ]
 ):
     """Look up a suite and an archive based on a task data field."""
 
@@ -508,14 +532,14 @@ class SuiteArchiveInput(
         self,
         task: "BaseExternalTask[Any, Any]",
         task_database: TaskDatabaseInterface,
-    ) -> tuple[CollectionInfo, CollectionInfo | None]:
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
 
         lookup = self.get_field(task.data)
         assert lookup is not None
 
-        suite = task_database.lookup_single_collection(lookup)
+        suite = task_database.lookup_single_collection(lookup, label=self.field)
         ensure_collection_category(
             configuration_key=self.field,
             category=suite.category,
@@ -523,7 +547,7 @@ class SuiteArchiveInput(
         )
 
         archive = task_database.lookup_singleton_collection(
-            CollectionCategory.ARCHIVE
+            CollectionCategory.ARCHIVE, label=self.field
         )
         return suite, archive
 
@@ -548,7 +572,7 @@ class ExtraRepositoriesInput(
                     "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
                 )
                 suite = task_database.lookup_single_collection(
-                    extra_repository.suite
+                    extra_repository.suite, label=self.field
                 )
                 components = extra_repository.components
                 if components is None:
@@ -569,7 +593,7 @@ class ExtraRepositoriesInput(
                     suite=suite.name,
                     components=components,
                     signing_key=task_database.export_suite_signing_keys(
-                        suite.id
+                        suite.collection_id
                     ),
                 )
             case ExtraExternalRepository():

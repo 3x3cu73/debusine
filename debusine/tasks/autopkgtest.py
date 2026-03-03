@@ -188,8 +188,8 @@ class Autopkgtest(
             environment_id=self.environment.id,
             extra_repositories=self.extra_repositories,
             input_source_artifact_id=input_source_artifact.id,
-            input_binary_artifacts_ids=self.input_binary_artifacts.get_ids(),
-            input_context_artifacts_ids=self.input_context_artifacts.get_ids(),
+            input_binary_artifacts_ids=self.input_binary_artifacts.resolved_ids(),
+            input_context_artifacts_ids=self.input_context_artifacts.resolved_ids(),
             subject=self.get_subject(),
             # TODO: It would probably be better to get the architecture of
             # the input binary artifacts and use that in the parameter

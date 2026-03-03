@@ -1244,12 +1244,12 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                     label="source_artifact",
                     artifact_id=source_artifact.id,
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[binary_artifact_1.id, binary_artifact_2.id],
                 ),
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=workflow.data.context_artifacts,
                     label="context_artifacts",
                     artifact_ids=[context_artifact_1.id, context_artifact_2.id],

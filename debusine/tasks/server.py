@@ -18,49 +18,25 @@ interface that is implemented by server code.
 
 from abc import ABC, abstractmethod
 from collections.abc import Collection as AbcCollection
-from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING, overload
 
 from debusine.artifacts.models import (
     ArtifactCategory,
-    ArtifactData,
     CollectionCategory,
 )
 from debusine.client.models import RelationType
-from debusine.tasks.models import BackendType, LookupMultiple, LookupSingle
+from debusine.tasks.models import (
+    ArtifactInfo,
+    BackendType,
+    InputArtifactMultiple,
+    InputCollectionSingle,
+    LookupMultiple,
+    LookupSingle,
+)
 
 if TYPE_CHECKING:
     from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
-
-
-@dataclass
-class ArtifactInfo:
-    """Information about an artifact."""
-
-    id: int
-    category: str
-    data: ArtifactData
-
-
-class MultipleArtifactInfo(tuple[ArtifactInfo, ...]):
-    """Information about multiple artifacts."""
-
-    def get_ids(self) -> list[int]:
-        """Return the ID of each artifact."""
-        return [item.id for item in self]
-
-
-@dataclass
-class CollectionInfo:
-    """Information about a collection."""
-
-    id: int
-    scope_name: str
-    workspace_name: str
-    category: str
-    name: str
-    data: dict[str, Any]
 
 
 class TaskDatabaseInterface(ABC):
@@ -71,7 +47,9 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo: ...
 
     @overload
@@ -79,14 +57,18 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_artifact(
         self,
         lookup: None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @abstractmethod
     def lookup_single_artifact(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> ArtifactInfo | None:
         """
         Look up a single artifact.
@@ -105,9 +87,11 @@ class TaskDatabaseInterface(ABC):
     @abstractmethod
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple | None,
+        lookup: LookupMultiple,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         """
         Look up multiple artifacts.
 
@@ -125,9 +109,11 @@ class TaskDatabaseInterface(ABC):
     def find_related_artifacts(
         self,
         artifact_ids: AbcCollection[int],
+        *,
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
-    ) -> MultipleArtifactInfo:
+        label: str,
+    ) -> InputArtifactMultiple:
         """
         Find artifacts via relations.
 
@@ -146,23 +132,29 @@ class TaskDatabaseInterface(ABC):
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> CollectionInfo: ...
+        label: str,
+    ) -> InputCollectionSingle: ...
 
     @overload
     @abstractmethod
     def lookup_single_collection(
         self,
         lookup: None,
+        *,
         default_category: CollectionCategory | None = None,
+        label: str,
     ) -> None: ...
 
     @abstractmethod
     def lookup_single_collection(
         self,
         lookup: LookupSingle | None,
+        *,
         default_category: CollectionCategory | None = None,
-    ) -> CollectionInfo | None:
+        label: str,
+    ) -> InputCollectionSingle | None:
         """
         Look up a single collection.
 
@@ -178,11 +170,13 @@ class TaskDatabaseInterface(ABC):
         """
 
     def lookup_singleton_collection(
-        self, category: CollectionCategory
-    ) -> CollectionInfo | None:
+        self,
+        category: CollectionCategory,
+        label: str,
+    ) -> InputCollectionSingle | None:
         """Look up a singleton collection for `category`, if it exists."""
         try:
-            return self.lookup_single_collection(f"_@{category}")
+            return self.lookup_single_collection(f"_@{category}", label=label)
         except KeyError:
             return None
 
@@ -217,6 +211,7 @@ class TaskDatabaseInterface(ABC):
         default_category: CollectionCategory | None = None,
         image_category: "ExecutorImageCategory | None" = None,
         try_variant: str | None = None,
+        label: str,
     ) -> ArtifactInfo:
         """
         Lookup an environment.

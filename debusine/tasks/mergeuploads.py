@@ -61,7 +61,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
     @override
     def get_user_provided_tags(self) -> set[str]:
         tags = super().get_user_provided_tags()
-        for upload_artifact in self.uploads:
+        for upload_artifact in self.uploads.artifacts:
             assert isinstance(upload_artifact.data, DebianUpload)
             tags.add(
                 ttags.SOURCE_PACKAGE_PREFIX
@@ -72,7 +72,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
     @override
     def get_subject(self) -> str | None:
         source_package_names = set()
-        for upload_artifact in self.uploads:
+        for upload_artifact in self.uploads.artifacts:
             assert isinstance(upload_artifact.data, DebianUpload)
             source_package_names.add(
                 get_source_package_name(upload_artifact.data)
@@ -94,7 +94,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         :parameter_summary: subject (list of architectures)
         """
         architectures = set()
-        for upload_artifact in self.uploads:
+        for upload_artifact in self.uploads.artifacts:
             assert isinstance(upload_artifact.data, DebianUpload)
             architectures |= get_architectures(upload_artifact.data)
         architectures_sorted = ", ".join(sorted(architectures))
@@ -106,7 +106,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
             parameter_summary = None
 
         return MergeUploadsDynamicData(
-            input_uploads_ids=self.uploads.get_ids(),
+            input_uploads_ids=self.uploads.resolved_ids(),
             subject=subject,
             parameter_summary=parameter_summary,
         )

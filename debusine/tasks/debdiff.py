@@ -123,7 +123,7 @@ class DebDiff(
             if package is None:
                 assert isinstance(source_artifact.data, DebianSourcePackage)
                 package = get_source_package_name(source_artifact.data)
-            artifacts_ids.append(source_artifact.id)
+            artifacts_ids.append(source_artifact.artifact_id)
 
         assert isinstance(source_artifacts[0].data, DebianSourcePackage)
         assert isinstance(source_artifacts[1].data, DebianSourcePackage)
@@ -147,7 +147,8 @@ class DebDiff(
         binary_artifacts_new = binary_artifacts[1]
 
         self._validate_binary_original_new_count(
-            len(binary_artifacts_original), len(binary_artifacts_new)
+            len(binary_artifacts_original.artifacts),
+            len(binary_artifacts_new.artifacts),
         )
 
         ids = []
@@ -158,9 +159,9 @@ class DebDiff(
             binary_artifacts_original,
             binary_artifacts_new,
         ]:
-            ids.append(multiple_artifacts.get_ids())
+            ids.append(multiple_artifacts.resolved_ids())
 
-            for artifact in multiple_artifacts:
+            for artifact in multiple_artifacts.artifacts:
                 assert isinstance(
                     artifact.data,
                     (DebianUpload, DebianBinaryPackage),
@@ -179,7 +180,7 @@ class DebDiff(
 
             if (
                 binary_artifact_category != ArtifactCategory.BINARY_PACKAGE
-                and len(multiple_artifacts) > 1
+                and len(multiple_artifacts.artifacts) > 1
             ):
                 raise TaskConfigError(
                     "If binary_artifacts source and new contain more than "
@@ -195,19 +196,19 @@ class DebDiff(
         if len(source_package_names) == 1:
             (package,) = tuple(source_package_names)
             assert isinstance(
-                binary_artifacts_original[0].data,
+                binary_artifacts_original.artifacts[0].data,
                 (DebianUpload, DebianBinaryPackage),
             )
             original_version = get_binary_package_version(
-                binary_artifacts_original[0].data
+                binary_artifacts_original.artifacts[0].data
             )
 
             assert isinstance(
-                binary_artifacts_new[0].data,
+                binary_artifacts_new.artifacts[0].data,
                 (DebianUpload, DebianBinaryPackage),
             )
             new_version = get_binary_package_version(
-                binary_artifacts_new[0].data
+                binary_artifacts_new.artifacts[0].data
             )
 
         return BinaryArtifactsSummary(

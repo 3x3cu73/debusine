@@ -29,8 +29,10 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MergeUploads, TaskConfigError
 from debusine.tasks.mergeuploads import MergeUploadsError
-from debusine.tasks.models import MergeUploadsDynamicData
-from debusine.tasks.server import ArtifactInfo, MultipleArtifactInfo
+from debusine.tasks.models import (
+    BaseTaskInputArtifact,
+    MergeUploadsDynamicData,
+)
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     MockTaskDatabase,
@@ -66,35 +68,33 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockTaskDatabase(
-            uploads=MultipleArtifactInfo(
-                (
-                    ArtifactInfo(
-                        id=421,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "amd64",
-                                "Files": [{"name": "hello_1.0_amd64.deb"}],
-                                "Source": "hello",
-                            },
-                        ),
-                    ),
-                    ArtifactInfo(
-                        id=666,
-                        category=ArtifactCategory.UPLOAD,
-                        data=DebianUpload(
-                            type="dpkg",
-                            changes_fields={
-                                "Architecture": "s390x",
-                                "Files": [{"name": "hello_1.0_s390x.deb"}],
-                                "Source": "hello",
-                            },
-                        ),
-                    ),
-                )
-            )
+        self.task_db = MockTaskDatabase()
+        self.task_db.set_field_artifacts(
+            "uploads",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "amd64",
+                        "Files": [{"name": "hello_1.0_amd64.deb"}],
+                        "Source": "hello",
+                    },
+                ),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=666,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "s390x",
+                        "Files": [{"name": "hello_1.0_s390x.deb"}],
+                        "Source": "hello",
+                    },
+                ),
+            ),
         )
 
     @staticmethod
@@ -156,33 +156,32 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
     def test_get_user_provided_tags_multiple_packages(self) -> None:
-        self.task_db.field_values["uploads"] = MultipleArtifactInfo(
-            (
-                ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Files": [{"name": "hello_1.0_amd64.deb"}],
-                            "Source": "hello",
-                        },
-                    ),
+        self.task_db.set_field_artifacts(
+            "uploads",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "amd64",
+                        "Files": [{"name": "hello_1.0_amd64.deb"}],
+                        "Source": "hello",
+                    },
                 ),
-                ArtifactInfo(
-                    id=666,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "s390x",
-                            "Files": [{"name": "bye_1.0-1_s390x.deb"}],
-                            "Source": "bye",
-                        },
-                    ),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=666,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "s390x",
+                        "Files": [{"name": "bye_1.0-1_s390x.deb"}],
+                        "Source": "bye",
+                    },
                 ),
-            )
+            ),
         )
 
         self.assertCountEqual(
@@ -201,33 +200,32 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.task_db.field_values["uploads"] = MultipleArtifactInfo(
-            (
-                ArtifactInfo(
-                    id=421,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "amd64",
-                            "Files": [{"name": "hello_1.0_amd64.deb"}],
-                            "Source": "hello",
-                        },
-                    ),
+        self.task_db.set_field_artifacts(
+            "uploads",
+            BaseTaskInputArtifact(
+                artifact_id=421,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "amd64",
+                        "Files": [{"name": "hello_1.0_amd64.deb"}],
+                        "Source": "hello",
+                    },
                 ),
-                ArtifactInfo(
-                    id=666,
-                    category=ArtifactCategory.UPLOAD,
-                    data=DebianUpload(
-                        type="dpkg",
-                        changes_fields={
-                            "Architecture": "s390x",
-                            "Files": [{"name": "bye_1.0-1_s390x.deb"}],
-                            "Source": "bye",
-                        },
-                    ),
+            ),
+            BaseTaskInputArtifact(
+                artifact_id=666,
+                category=ArtifactCategory.UPLOAD,
+                data=DebianUpload(
+                    type="dpkg",
+                    changes_fields={
+                        "Architecture": "s390x",
+                        "Files": [{"name": "bye_1.0-1_s390x.deb"}],
+                        "Source": "bye",
+                    },
                 ),
-            )
+            ),
         )
 
         self.assertEqual(

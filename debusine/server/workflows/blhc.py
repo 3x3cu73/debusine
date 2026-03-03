@@ -384,7 +384,7 @@ class BlhcWorkflow(
 
         if self.data.binary_artifacts is not None:
             artifacts.append(
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=self.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=(
@@ -397,7 +397,7 @@ class BlhcWorkflow(
 
         if self.data.package_build_logs is not None:
             artifacts.append(
-                InputArtifactMultiple(
+                InputArtifactMultiple.from_ids(
                     lookup=self.data.package_build_logs,
                     label="package_build_logs",
                     artifact_ids=(

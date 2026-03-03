@@ -45,7 +45,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
 from debusine.signing.tasks.tests.helpers import TaskHelperMixin
-from debusine.tasks.server import ArtifactInfo, CollectionInfo
+from debusine.tasks.models import InputCollectionSingle
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
@@ -67,27 +67,32 @@ class SignRepositoryIndexTests(
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.field_values["unsigned"] = ArtifactInfo(
+        self.task_db.set_field_artifact(
+            "unsigned",
             id=2,
             category=ArtifactCategory.REPOSITORY_INDEX,
             data=EmptyArtifactData(),
         )
         self.task_db.field_values["suite_archive"] = [
-            CollectionInfo(
-                id=2,
+            InputCollectionSingle(
+                collection_id=2,
                 scope_name="scope",
                 workspace_name="workspace",
                 category=CollectionCategory.SUITE,
                 name="sid",
                 data={},
+                lookup="TODO",
+                label="test",
             ),
-            CollectionInfo(
-                id=1,
+            InputCollectionSingle(
+                collection_id=1,
                 scope_name="scope",
                 workspace_name="workspace",
                 category=CollectionCategory.ARCHIVE,
                 name="_",
                 data={"signing_keys": ["KEY_ARCHIVE"]},
+                lookup="TODO",
+                label="test",
             ),
         ]
 
@@ -111,21 +116,25 @@ class SignRepositoryIndexTests(
 
     def test_compute_dynamic_data_signing_keys_from_suite(self) -> None:
         self.task_db.field_values["suite_archive"] = [
-            CollectionInfo(
-                id=2,
+            InputCollectionSingle(
+                collection_id=2,
                 scope_name="scope",
                 workspace_name="workspace",
                 category=CollectionCategory.SUITE,
                 name="sid",
                 data={"signing_keys": ["KEY_SUITE"]},
+                lookup="TODO",
+                label="test",
             ),
-            CollectionInfo(
-                id=1,
+            InputCollectionSingle(
+                collection_id=1,
                 scope_name="scope",
                 workspace_name="workspace",
                 category=CollectionCategory.ARCHIVE,
                 name="_",
                 data={"signing_keys": ["KEY_ARCHIVE"]},
+                lookup="TODO",
+                label="test",
             ),
         ]
 
@@ -146,13 +155,15 @@ class SignRepositoryIndexTests(
 
     def test_compute_dynamic_data_no_archive_or_signing_keys(self) -> None:
         self.task_db.field_values["suite_archive"] = [
-            CollectionInfo(
-                id=1,
+            InputCollectionSingle(
+                collection_id=1,
                 scope_name="scope",
                 workspace_name="workspace",
                 category=CollectionCategory.SUITE,
                 name="sid",
                 data={},
+                lookup="TODO",
+                label="test",
             ),
             None,
         ]
