@@ -269,6 +269,7 @@ class DBProxyTaskTests(TestCase):
         external_worker_get_tags = self.enterContext(
             self.spy("debusine.tasks.sbuild.Sbuild.get_provided_worker_tags")
         )
+        self.mock_is_command_available({"sbuild": False})
         sbuild_task_cls = DBTask.class_from_name(TaskTypes.WORKER, "sbuild")
         self.assertEqual(
             sbuild_task_cls.get_provided_worker_tags(),
