@@ -232,5 +232,5 @@ class SignRepositoryIndex(
         self.debusine.relation_create(
             uploaded_signed_artifact.id,
             self.dynamic_data.unsigned_id,
-            RelationType.RELATES_TO,
+            RelationType.EXTENDS,
         )
