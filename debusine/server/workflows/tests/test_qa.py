@@ -1993,7 +1993,6 @@ class QAWorkflowTests(
                 architecture="amd64",
                 distribution="sid",
             ),
-            workspace=reference_autopkgtest_task.workspace,
             work_request=reference_autopkgtest_task,
         )
         sid_qa_results.manager.add_artifact(
@@ -2027,7 +2026,6 @@ class QAWorkflowTests(
                     distribution="sid",
                 ),
             ),
-            workspace=reference_lintian_task.workspace,
             work_request=reference_lintian_task,
         )
         self.playground.create_artifact_relation(
@@ -2137,7 +2135,6 @@ class QAWorkflowTests(
                     architecture="amd64",
                     distribution="sid",
                 ),
-                workspace=autopkgtest_task.workspace,
                 work_request=autopkgtest_task,
             )[0]
         )
@@ -2186,7 +2183,6 @@ class QAWorkflowTests(
                     distribution="sid",
                 ),
             ),
-            workspace=lintian_task.workspace,
             work_request=lintian_task,
         )[0]
         self.playground.create_artifact_relation(
@@ -2279,7 +2275,6 @@ class QAWorkflowTests(
                     architecture="amd64",
                     distribution="sid",
                 ),
-                workspace=autopkgtest_task.workspace,
                 work_request=autopkgtest_task,
             )[0]
         )
@@ -2326,7 +2321,6 @@ class QAWorkflowTests(
                     distribution="sid",
                 ),
             ),
-            workspace=lintian_task.workspace,
             work_request=lintian_task,
         )[0]
         self.playground.create_artifact_relation(

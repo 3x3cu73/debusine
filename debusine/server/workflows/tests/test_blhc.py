@@ -815,7 +815,6 @@ class BlhcWorkflowTests(
                 data=DebianBlhc(
                     source="hello", version="0.9-1", architecture=architecture
                 ),
-                workspace=reference.workspace,
                 work_request=reference_tasks[architecture],
             )[0]
             for architecture in architectures
@@ -836,7 +835,6 @@ class BlhcWorkflowTests(
                 data=DebianBlhc(
                     source="hello", version="1.0-1", architecture=architecture
                 ),
-                workspace=new.workspace,
                 work_request=new_tasks[architecture],
             )[0]
             for architecture in architectures

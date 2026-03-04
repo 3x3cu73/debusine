@@ -2032,9 +2032,7 @@ class WorkspaceDeleteTests(TestCase):
         wr.assign_worker(self.playground.create_worker())
         wr.mark_running()
         self.playground.create_artifact(
-            category=ArtifactCategory.PACKAGE_BUILD_LOG,
-            workspace=experiment_workspace,
-            work_request=wr,
+            category=ArtifactCategory.PACKAGE_BUILD_LOG, work_request=wr
         )
         wr.mark_completed(WorkRequest.Results.SUCCESS)
         self.assertEqual(base_package_build_logs.child_items.count(), 1)
