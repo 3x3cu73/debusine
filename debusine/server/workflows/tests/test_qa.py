@@ -1494,16 +1494,14 @@ class QAWorkflowTests(
         self.assertEqual(blhc.status, WorkRequest.Statuses.RUNNING)
         self.assertTrue(blhc.children.exists())
 
-        regression_analysis = workflow.children.get(
+        ra = workflow.children.get(
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
             workflow_data_json__step="regression-analysis",
         )
+        self.assertEqual(ra.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.PENDING
-        )
-        self.assertEqual(
-            regression_analysis.workflow_data_json,
+            ra.workflow_data_json,
             {
                 "allow_failure": False,
                 "allow_dependency_failures": True,
@@ -1512,22 +1510,14 @@ class QAWorkflowTests(
                 "visible": True,
             },
         )
-        regression_analysis_callbacks = [
+        ra_callbacks = [
             wr.children.get(
                 workflow_data_json__step="regression-analysis-amd64"
             )
-            for wr in (
-                autopkgtest,
-                sub_autopkgtest,
-                lintian,
-                piuparts,
-                blhc,
-            )
+            for wr in (autopkgtest, sub_autopkgtest, lintian, piuparts, blhc)
         ]
         self.assertQuerySetEqual(
-            regression_analysis.dependencies.all(),
-            regression_analysis_callbacks,
-            ordered=False,
+            ra.dependencies.all(), ra_callbacks, ordered=False
         )
 
     @preserve_db_task_registry()
@@ -2097,7 +2087,7 @@ class QAWorkflowTests(
             f"http://example.com/{new_source_artifact.get_absolute_url()}"
         )
         new_results: dict[str, Artifact] = {}
-        expected_analysis: list[
+        analysis: list[
             tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
         ] = [("", RegressionAnalysisStatus.NO_RESULT, None)]
 
@@ -2107,22 +2097,15 @@ class QAWorkflowTests(
 
         self.schedule_and_run_workflow_callback(workflow)
 
-        regression_analysis = workflow.children.get(
+        ra = workflow.children.get(
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
             workflow_data_json__step="regression-analysis",
         )
-        self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.BLOCKED
-        )
+        self.assertEqual(ra.status, WorkRequest.Statuses.BLOCKED)
         workflow.refresh_from_db()
         self.assert_regression_analysis(
-            workflow,
-            "1.0-1",
-            reference_results,
-            "1.0-2",
-            new_results,
-            expected_analysis,
+            workflow, "1.0-1", reference_results, "1.0-2", new_results, analysis
         )
 
         # Complete sbuild and autopkgtest.  The top-level analysis is updated.
@@ -2161,7 +2144,7 @@ class QAWorkflowTests(
         self.playground.advance_work_request(
             autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
-        expected_analysis = [
+        analysis = [
             ("", RegressionAnalysisStatus.STABLE, None),
             (
                 "autopkgtest:hello:amd64",
@@ -2176,18 +2159,11 @@ class QAWorkflowTests(
         autopkgtest.refresh_from_db()
         self.assertEqual(autopkgtest.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(autopkgtest.result, WorkRequest.Results.SUCCESS)
-        regression_analysis.refresh_from_db()
-        self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.BLOCKED
-        )
+        ra.refresh_from_db()
+        self.assertEqual(ra.status, WorkRequest.Statuses.BLOCKED)
         workflow.refresh_from_db()
         self.assert_regression_analysis(
-            workflow,
-            "1.0-1",
-            reference_results,
-            "1.0-2",
-            new_results,
-            expected_analysis,
+            workflow, "1.0-1", reference_results, "1.0-2", new_results, analysis
         )
 
         # Complete lintian.  The top-level analysis is updated, and we're done.
@@ -2219,7 +2195,7 @@ class QAWorkflowTests(
         self.playground.advance_work_request(
             lintian_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
-        expected_analysis.append(
+        analysis.append(
             (
                 "lintian:hello:amd64",
                 RegressionAnalysisStatus.STABLE,
@@ -2236,23 +2212,14 @@ class QAWorkflowTests(
         lintian.refresh_from_db()
         self.assertEqual(lintian.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(lintian.result, WorkRequest.Results.SUCCESS)
-        regression_analysis.refresh_from_db()
-        self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.COMPLETED
-        )
-        self.assertEqual(
-            regression_analysis.result, WorkRequest.Results.SUCCESS
-        )
+        ra.refresh_from_db()
+        self.assertEqual(ra.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(ra.result, WorkRequest.Results.SUCCESS)
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(workflow.result, WorkRequest.Results.SUCCESS)
         self.assert_regression_analysis(
-            workflow,
-            "1.0-1",
-            reference_results,
-            "1.0-2",
-            new_results,
-            expected_analysis,
+            workflow, "1.0-1", reference_results, "1.0-2", new_results, analysis
         )
 
     @preserve_db_task_registry()
@@ -2266,28 +2233,21 @@ class QAWorkflowTests(
             f"http://example.com/{new_source_artifact.get_absolute_url()}"
         )
         new_results: dict[str, Artifact] = {}
-        expected_analysis: list[
+        analysis: list[
             tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
         ] = [("", RegressionAnalysisStatus.NO_RESULT, None)]
 
         self.schedule_and_run_workflow_callback(workflow)
 
-        regression_analysis = workflow.children.get(
+        ra = workflow.children.get(
             task_type=TaskTypes.INTERNAL,
             task_name="workflow",
             workflow_data_json__step="regression-analysis",
         )
-        self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.BLOCKED
-        )
+        self.assertEqual(ra.status, WorkRequest.Statuses.BLOCKED)
         workflow.refresh_from_db()
         self.assert_regression_analysis(
-            workflow,
-            "1.0-1",
-            reference_results,
-            "1.0-2",
-            new_results,
-            expected_analysis,
+            workflow, "1.0-1", reference_results, "1.0-2", new_results, analysis
         )
 
         # Complete sbuild and autopkgtest.  The top-level analysis is updated.
@@ -2326,7 +2286,7 @@ class QAWorkflowTests(
         self.playground.advance_work_request(
             autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
-        expected_analysis = [
+        analysis = [
             ("", RegressionAnalysisStatus.REGRESSION, None),
             (
                 "autopkgtest:hello:amd64",
@@ -2338,19 +2298,12 @@ class QAWorkflowTests(
         self.schedule_and_run_workflow_callback(autopkgtest)
         self.schedule_and_run_workflow_callback(workflow)
 
-        regression_analysis.refresh_from_db()
-        self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.BLOCKED
-        )
+        ra.refresh_from_db()
+        self.assertEqual(ra.status, WorkRequest.Statuses.BLOCKED)
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
         self.assert_regression_analysis(
-            workflow,
-            "1.0-1",
-            reference_results,
-            "1.0-2",
-            new_results,
-            expected_analysis,
+            workflow, "1.0-1", reference_results, "1.0-2", new_results, analysis
         )
 
         # Complete lintian.  The top-level analysis is updated, and we're done.
@@ -2382,7 +2335,7 @@ class QAWorkflowTests(
         self.playground.advance_work_request(
             lintian_task, result=WorkRequest.Results.SUCCESS, use_data=False
         )
-        expected_analysis.append(
+        analysis.append(
             (
                 "lintian:hello:amd64",
                 RegressionAnalysisStatus.REGRESSION,
@@ -2393,21 +2346,12 @@ class QAWorkflowTests(
         self.schedule_and_run_workflow_callback(lintian)
         self.schedule_and_run_workflow_callback(workflow)
 
-        regression_analysis.refresh_from_db()
-        self.assertEqual(
-            regression_analysis.status, WorkRequest.Statuses.COMPLETED
-        )
-        self.assertEqual(
-            regression_analysis.result, WorkRequest.Results.FAILURE
-        )
+        ra.refresh_from_db()
+        self.assertEqual(ra.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(ra.result, WorkRequest.Results.FAILURE)
         workflow.refresh_from_db()
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(workflow.result, WorkRequest.Results.FAILURE)
         self.assert_regression_analysis(
-            workflow,
-            "1.0-1",
-            reference_results,
-            "1.0-2",
-            new_results,
-            expected_analysis,
+            workflow, "1.0-1", reference_results, "1.0-2", new_results, analysis
         )
