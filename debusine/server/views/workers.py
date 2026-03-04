@@ -120,10 +120,9 @@ class GetNextWorkRequestView(BaseAPIView):
             raise DebusineAPIException(
                 title="Retry",
                 detail="Could not acquire workflow locks; retry later",
-                # While 503 normally indicates some lower-level problem, it
-                # still seems like the most semantically-appropriate status
-                # code here.
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                # This is normally a WebDAV response code, but it seems
+                # somewhat reasonable here too.
+                status_code=status.HTTP_423_LOCKED,
             )
 
         # This view is normally only called when a worker is idle, but if
