@@ -102,20 +102,20 @@ To recap:
 
 These new methods have been added:
 
-* ``DBTask.get_provided_worker_tags``, classmethod, runs on worker. Hook for
+* ``DBTask.compute_provided_worker_tags``, classmethod, runs on worker. Hook for
   the task class to contribute to worker-provided tags.
 * ``DBTask.compute_system_required_tags``, runs when the task becomes pending.
   Contribute task-required tags, with the ``system`` provenance.
-* ``DBTask.get_user_provided_tags``, runs when the task becomes pending.
+* ``DBTask.compute_user_provided_tags``, runs when the task becomes pending.
   Contribute task-required tags, with the ``user`` provenance.
 * ``DBTask.compute_system_provided_tags``, runs when the task becomes pending.
   Contribute task-provided tags, with the ``system`` provenance.
 
-* ``BaseExternalTask.get_provided_worker_tags``, classmethod, runs on worker. Hook for
+* ``BaseExternalTask.compute_provided_worker_tags``, classmethod, runs on worker. Hook for
   the task class to contribute to worker-provided tags.
 * ``BaseExternalTask.compute_system_required_tags``, runs when the task becomes pending.
   Contribute task-required tags, with the ``system`` provenance.
-* ``BaseExternalTask.get_user_provided_tags``, runs when the task becomes pending.
+* ``BaseExternalTask.compute_user_provided_tags``, runs when the task becomes pending.
   Contribute task-required tags, with the ``user`` provenance.
 * ``BaseExternalTask.compute_system_provided_tags``, runs when the task becomes pending.
   Contribute task-provided tags, with the ``system`` provenance.

@@ -58,8 +58,8 @@ class MakeSourcePackageUpload(
         self._shell_script: Path
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_user_provided_tags(self) -> set[str]:
+        tags = super().compute_user_provided_tags()
         assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
         tags.add(
             ttags.SOURCE_PACKAGE_PREFIX

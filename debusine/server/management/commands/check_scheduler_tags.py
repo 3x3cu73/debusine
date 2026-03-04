@@ -19,7 +19,7 @@ from debusine.django.management.debusine_base_command import (
     DebusineBaseCommand,
 )  # pragma: no cover
 from debusine.server.scheduler import (
-    get_provided_worker_tags,
+    compute_provided_worker_tags,
     get_required_task_tags,
 )  # pragma: no cover
 
@@ -99,7 +99,7 @@ class Command(DebusineBaseCommand):  # pragma: no cover
         unschedulable: list[WorkRequest] = []
         for wr in work_requests_assigned:
             assert wr.worker is not None
-            provided_worker_tags = get_provided_worker_tags(wr.worker)
+            provided_worker_tags = compute_provided_worker_tags(wr.worker)
             required_task_tags = get_required_task_tags(wr.worker)
             if not (
                 set(wr.scheduler_tags_required) <= provided_worker_tags
@@ -129,7 +129,7 @@ class Command(DebusineBaseCommand):  # pragma: no cover
         if pending_wrs.exists():
             schedulable_wrs: set[int] = set()
             for worker in Worker.objects.all():
-                provided_worker_tags = get_provided_worker_tags(worker)
+                provided_worker_tags = compute_provided_worker_tags(worker)
                 required_task_tags = get_required_task_tags(worker)
                 for wr in pending_wrs.filter(
                     scheduler_tags_required__contained_by=list(

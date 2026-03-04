@@ -174,8 +174,8 @@ class AssembleSignedSourceTests(
             ],
         )
 
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+    def test_compute_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.compute_user_provided_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

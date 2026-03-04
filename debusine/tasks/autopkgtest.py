@@ -115,8 +115,8 @@ class Autopkgtest(
 
     @override
     @classmethod
-    def get_provided_worker_tags(cls) -> set[str]:
-        tags = super().get_provided_worker_tags()
+    def compute_provided_worker_tags(cls) -> set[str]:
+        tags = super().compute_provided_worker_tags()
         if utils.is_command_available("autopkgtest"):
             tags.add(wtags.CAP_PREFIX + "autopkgtest")
         return tags
@@ -141,11 +141,11 @@ class Autopkgtest(
         )
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         assert isinstance(
             self.input_source_artifact.data, (DebianSourcePackage, DebianUpload)
         )
-        tags = super().get_user_provided_tags()
+        tags = super().compute_user_provided_tags()
         tags.add(
             ttags.SOURCE_PACKAGE_PREFIX
             + get_source_package_name(self.input_source_artifact.data)

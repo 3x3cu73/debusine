@@ -331,9 +331,9 @@ class BaseTaskTests(TestCase):
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.assertEqual(
-            self.task2.get_provided_worker_tags(),
+            self.task2.compute_provided_worker_tags(),
             {wtags.TASK_PREFIX + "worker:samplebasetask2:version:1"},
         )
 

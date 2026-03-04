@@ -43,7 +43,7 @@ class DBTaskTests(TestCase):
             TASK_VERSION = 1
 
             @override
-            def get_user_provided_tags(self) -> set[str]:
+            def compute_user_provided_tags(self) -> set[str]:
                 raise NotImplementedError()
 
             @override
@@ -204,7 +204,7 @@ class DBTaskTests(TestCase):
                 ),
                 mock.patch.object(
                     task,
-                    "get_user_provided_tags",
+                    "compute_user_provided_tags",
                     return_value=provided.get("user", set()),
                 ),
                 mock.patch.object(
@@ -265,14 +265,16 @@ class DBProxyTaskTests(TestCase):
         )
         self.assertIn("sampleexternaltask", DBTask._sub_tasks[TaskTypes.WORKER])
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         external_worker_get_tags = self.enterContext(
-            self.spy("debusine.tasks.sbuild.Sbuild.get_provided_worker_tags")
+            self.spy(
+                "debusine.tasks.sbuild.Sbuild.compute_provided_worker_tags"
+            )
         )
         self.mock_is_command_available({"sbuild": False})
         sbuild_task_cls = DBTask.class_from_name(TaskTypes.WORKER, "sbuild")
         self.assertEqual(
-            sbuild_task_cls.get_provided_worker_tags(),
+            sbuild_task_cls.compute_provided_worker_tags(),
             {
                 wtags.TASK_PREFIX
                 + f"{sbuild_task_cls.TASK_TYPE.lower()}:{sbuild_task_cls.name}"

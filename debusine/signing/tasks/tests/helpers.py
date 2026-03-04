@@ -75,14 +75,14 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
         self.task_db.resolve_inputs(task)
         return task.compute_dynamic_data()
 
-    def get_user_provided_tags[DTD: BaseDynamicTaskData](
+    def compute_user_provided_tags[DTD: BaseDynamicTaskData](
         self, task: BaseSigningTask[Any, DTD] | None = None
     ) -> set[str]:
         """Compute the user provided tags for this task."""
         task = task or self.task
         assert self.task_db is not None
         self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
-        return task.get_user_provided_tags()
+        return task.compute_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
         self, task: BaseSigningTask[Any, DTD] | None = None

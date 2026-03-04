@@ -161,9 +161,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ),
         )
 
-    def test_get_user_provided_tags(self) -> None:
+    def test_compute_user_provided_tags(self) -> None:
         self.assertCountEqual(
-            self.get_user_provided_tags(),
+            self.compute_user_provided_tags(),
             [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
@@ -1270,20 +1270,20 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         run_cmd.assert_not_called()
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"sbuild": True})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:sbuild:version:1",
                 wtags.CAP_PREFIX + "sbuild",
             ],
         )
 
-    def test_get_provided_worker_tags_without_sbuild(self) -> None:
+    def test_compute_provided_worker_tags_without_sbuild(self) -> None:
         self.mock_is_command_available({"sbuild": False})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:sbuild:version:1",
             ],

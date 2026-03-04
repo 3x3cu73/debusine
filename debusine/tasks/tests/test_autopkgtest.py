@@ -491,20 +491,22 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"timeout": "something"})
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"autopkgtest": True})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:autopkgtest:version:1",
                 wtags.CAP_PREFIX + "autopkgtest",
             ],
         )
 
-    def test_get_provided_worker_tags_autopkgtest_not_available(self) -> None:
+    def test_compute_provided_worker_tags_autopkgtest_not_available(
+        self,
+    ) -> None:
         self.mock_is_command_available({"autopkgtest": False})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [wtags.TASK_PREFIX + "worker:autopkgtest:version:1"],
         )
 
@@ -622,9 +624,9 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             configuration_context="sid",
         )
 
-    def test_get_user_provided_tags(self) -> None:
+    def test_compute_user_provided_tags(self) -> None:
         self.assertCountEqual(
-            self.get_user_provided_tags(),
+            self.compute_user_provided_tags(),
             [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 

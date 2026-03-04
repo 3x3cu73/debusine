@@ -120,9 +120,9 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 }
             )
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:debdiff:version:1",
             ],
@@ -150,13 +150,13 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             ),
         )
 
-    def test_get_user_provided_tags(self) -> None:
+    def test_compute_user_provided_tags(self) -> None:
         self.assertCountEqual(
-            self.get_user_provided_tags(),
+            self.compute_user_provided_tags(),
             [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
-    def test_get_user_provided_tags_no_source(self) -> None:
+    def test_compute_user_provided_tags_no_source(self) -> None:
         self.task_db.set_field_artifact_list("source_artifacts")
         self.task_db.set_field_artifact_difflist(
             "binary_artifacts",
@@ -191,7 +191,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 )
             ],
         )
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+        self.assertCountEqual(self.compute_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "source:hello")

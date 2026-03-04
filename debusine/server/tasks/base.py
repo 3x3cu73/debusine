@@ -56,7 +56,7 @@ def get_provided_celery_worker_tags() -> set[str]:
     tags: set[str] = set()
     registry = DBTask._sub_tasks.get(TaskTypes.SERVER, {})
     for task_class in registry.values():
-        tags |= task_class.get_provided_worker_tags()
+        tags |= task_class.compute_provided_worker_tags()
     return tags
 
 
@@ -73,7 +73,7 @@ class BaseServerTask[
     TASK_MANAGES_TRANSACTIONS = False
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         # Prevent circular import
         import debusine.tasks.tags as ttags
 

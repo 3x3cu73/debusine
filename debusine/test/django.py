@@ -122,7 +122,7 @@ class BaseTestWorkerTask[TD: BaseTaskData](
     """Base class for simple worker tasks used in test code."""
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         raise NotImplementedError()
 
     @override

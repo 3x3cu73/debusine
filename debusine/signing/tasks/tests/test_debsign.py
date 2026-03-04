@@ -73,20 +73,20 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
             ),
         )
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"debsign": True})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "signing:debsign:version:1",
                 wtags.CAP_PREFIX + "debsign",
             ],
         )
 
-    def test_get_provided_worker_tags_debsign_not_available(self) -> None:
+    def test_compute_provided_worker_tags_debsign_not_available(self) -> None:
         self.mock_is_command_available({"debsign": False})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [wtags.TASK_PREFIX + "signing:debsign:version:1"],
         )
 
@@ -164,8 +164,8 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
             self.compute_dynamic_data(), DebsignDynamicData(unsigned_id=2)
         )
 
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+    def test_compute_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.compute_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject())

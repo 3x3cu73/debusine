@@ -110,8 +110,8 @@ class Lintian(
             self._severities_to_level[severity] = ranking
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_user_provided_tags(self) -> set[str]:
+        tags = super().compute_user_provided_tags()
         if self.input_source_artifact is not None:
             assert isinstance(
                 self.input_source_artifact.data,

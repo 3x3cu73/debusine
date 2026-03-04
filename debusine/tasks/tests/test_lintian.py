@@ -737,9 +737,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """Configure valid: does not raise any exception."""
         self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:lintian:version:1",
             ],
@@ -767,13 +767,13 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ),
         )
 
-    def test_get_user_provided_tags(self) -> None:
+    def test_compute_user_provided_tags(self) -> None:
         self.assertCountEqual(
-            self.get_user_provided_tags(),
+            self.compute_user_provided_tags(),
             [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
-    def test_get_user_provided_tags_no_source_artifact(self) -> None:
+    def test_compute_user_provided_tags_no_source_artifact(self) -> None:
         self.task_db.field_values["input_source_artifact"] = None
         self.task_db.set_field_artifacts(
             "input_binary_artifacts",
@@ -792,7 +792,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 ),
             ),
         )
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+        self.assertCountEqual(self.compute_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "hello")

@@ -103,8 +103,8 @@ class Sbuild(
         self._extra_packages: list[Path] = []
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_user_provided_tags(self) -> set[str]:
+        tags = super().compute_user_provided_tags()
         assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
         tags.add(
             ttags.SOURCE_PACKAGE_PREFIX + self.input_source_artifact.data.name
@@ -199,8 +199,8 @@ class Sbuild(
 
     @override
     @classmethod
-    def get_provided_worker_tags(cls) -> set[str]:
-        tags = super().get_provided_worker_tags()
+    def compute_provided_worker_tags(cls) -> set[str]:
+        tags = super().compute_provided_worker_tags()
         if debusine.utils.is_command_available("sbuild"):
             tags.add(wtags.CAP_PREFIX + "sbuild")
         return tags

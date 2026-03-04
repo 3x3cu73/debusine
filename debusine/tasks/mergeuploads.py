@@ -59,8 +59,8 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         self._upload_artifact: Upload | None = None
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_user_provided_tags(self) -> set[str]:
+        tags = super().compute_user_provided_tags()
         for upload_artifact in self.uploads.artifacts:
             assert isinstance(upload_artifact.data, DebianUpload)
             tags.add(

@@ -211,8 +211,8 @@ class SimpleSystemImageBuildTests(
             ),
         )
 
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+    def test_compute_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.compute_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "stable")
@@ -220,20 +220,22 @@ class SimpleSystemImageBuildTests(
     def test_get_configuration_context(self) -> None:
         self.assertEqual(self.get_configuration_context(self.task), "amd64")
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"mmdebstrap": True})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1",
                 wtags.CAP_PREFIX + "mmdebstrap",
             ],
         )
 
-    def test_get_provided_worker_tags_mmdebstrap_not_available(self) -> None:
+    def test_compute_provided_worker_tags_mmdebstrap_not_available(
+        self,
+    ) -> None:
         self.mock_is_command_available({"mmdebstrap": False})
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [wtags.TASK_PREFIX + "worker:simplesystemimagebuild:version:1"],
         )
 

@@ -42,8 +42,8 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
 
     @override
     @classmethod
-    def get_provided_worker_tags(cls) -> set[str]:
-        tags = super().get_provided_worker_tags()
+    def compute_provided_worker_tags(cls) -> set[str]:
+        tags = super().compute_provided_worker_tags()
         if utils.is_command_available("mmdebstrap"):
             tags.add(wtags.CAP_PREFIX + "mmdebstrap")
         return tags

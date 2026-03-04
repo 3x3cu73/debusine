@@ -82,9 +82,9 @@ class MakeSourcePackageUploadTests(
             ),
         )
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         self.assertCountEqual(
-            self.task.get_provided_worker_tags(),
+            self.task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:makesourcepackageupload:version:1",
             ],
@@ -111,9 +111,9 @@ class MakeSourcePackageUploadTests(
             ),
         )
 
-    def test_get_user_provided_tags(self) -> None:
+    def test_compute_user_provided_tags(self) -> None:
         self.assertCountEqual(
-            self.get_user_provided_tags(),
+            self.compute_user_provided_tags(),
             [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 

@@ -205,7 +205,7 @@ def get_provided_external_worker_tags() -> set[str]:
 
     for registry in BaseExternalTask._sub_tasks.values():
         for task_class in registry.values():
-            tags |= task_class.get_provided_worker_tags()
+            tags |= task_class.compute_provided_worker_tags()
 
     return tags
 
@@ -229,7 +229,7 @@ class BaseExternalTask[
     :py:meth:`can_run_on` that is executed on the scheduler).
 
     If tag-based scheduling is in use, that is replaced by
-    :py:meth`get_provided_worker_tags`, which runs on the worker and reports
+    :py:meth`compute_provided_worker_tags`, which runs on the worker and reports
     provided worker tags that need to match what tasks require.
 
     Concrete subclasses must implement:
@@ -463,7 +463,7 @@ class BaseExternalTask[
         }
 
     @classmethod
-    def get_provided_worker_tags(cls) -> set[str]:
+    def compute_provided_worker_tags(cls) -> set[str]:
         """
         Return the set of worker tags provided by this task class.
 
@@ -526,7 +526,7 @@ class BaseExternalTask[
         """Compute the system set of task-required tags."""
         return set()
 
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         """
         Compute the user set of task-provided tags.
 

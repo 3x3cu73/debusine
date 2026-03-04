@@ -47,7 +47,7 @@ from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
     _work_request_changed,
     _worker_changed,
-    get_provided_worker_tags,
+    compute_provided_worker_tags,
     schedule,
     schedule_for_worker,
 )
@@ -981,7 +981,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         )
         self.assertIsNone(self.playground.schedule_for_worker(worker))
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         worker = Worker.objects.get_or_create_celery()
         for worker_tags, admin_tags, expected in (
             ([], [], set()),
@@ -995,7 +995,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             ):
                 worker.dynamic_metadata = {"provided_tags": worker_tags}
                 worker.static_metadata = {"provided_tags": admin_tags}
-                self.assertEqual(get_provided_worker_tags(worker), expected)
+                self.assertEqual(compute_provided_worker_tags(worker), expected)
 
     def test_work_request_changed_has_kwargs(self) -> None:
         """
@@ -1038,7 +1038,7 @@ class TagBasedScheduleForWorkerTests(ScheduleForWorkerTests):
             with (
                 self.subTest(required=repr(required), provided=repr(provided)),
                 mock.patch(
-                    "debusine.server.scheduler.get_provided_worker_tags",
+                    "debusine.server.scheduler.compute_provided_worker_tags",
                     return_value=set(provided),
                 ),
                 mock.patch(

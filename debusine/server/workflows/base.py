@@ -609,7 +609,7 @@ class Workflow[
         ]
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         # Prevent circular import
         import debusine.tasks.tags as ttags
 

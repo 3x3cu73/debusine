@@ -33,8 +33,8 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.task_db = MockTaskDatabase()
         self.configure_task()
 
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+    def test_compute_user_provided_tags(self) -> None:
+        self.assertCountEqual(self.compute_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject(self.task))
@@ -42,10 +42,10 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
     def test_get_configuration_context(self) -> None:
         self.assertIsNone(self.get_configuration_context(self.task))
 
-    def test_get_provided_worker_tags(self) -> None:
+    def test_compute_provided_worker_tags(self) -> None:
         task = Noop({"result": WorkRequestResults.SUCCESS})
         self.assertCountEqual(
-            task.get_provided_worker_tags(),
+            task.compute_provided_worker_tags(),
             [
                 wtags.TASK_PREFIX + "worker:noop:version:1",
             ],

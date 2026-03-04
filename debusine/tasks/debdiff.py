@@ -219,8 +219,8 @@ class DebDiff(
         )
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_user_provided_tags(self) -> set[str]:
+        tags = super().compute_user_provided_tags()
         if (
             summary := self._summarize_source_artifacts()
         ) and summary.package is not None:

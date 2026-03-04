@@ -237,7 +237,7 @@ def _assign_work_request_to_worker_or_error(
         return None
 
 
-def get_provided_worker_tags(worker: Worker) -> set[str]:
+def compute_provided_worker_tags(worker: Worker) -> set[str]:
     """Get the set of tags provided by a worker."""
     from debusine.server.tags import make_worker_provided_tagset
 
@@ -273,7 +273,7 @@ def get_candidate_work_requests(worker: Worker) -> QuerySet[WorkRequest]:
         settings, "FEATURE_TAG_BASED_SCHEDULING", False
     )
 
-    provided_worker_tags = get_provided_worker_tags(worker)
+    provided_worker_tags = compute_provided_worker_tags(worker)
     required_task_tags = get_required_task_tags(worker)
     worker_metadata = worker.metadata()
     tasks_allowlist = worker_metadata.get("tasks_allowlist", None)

@@ -70,7 +70,7 @@ class WorkflowTests(TestCase):
         assert isinstance(task, Workflow)
         return task
 
-    def test_get_user_provided_tags_no_source_package_name(self) -> None:
+    def test_compute_user_provided_tags_no_source_package_name(self) -> None:
         task = self.make_concrete_workflow()
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
@@ -79,10 +79,10 @@ class WorkflowTests(TestCase):
         with mock.patch.object(
             task, "compute_dynamic_data", return_value=early_dynamic_task_data
         ):
-            tags = task.get_user_provided_tags()
+            tags = task.compute_user_provided_tags()
         self.assertCountEqual(tags, [])
 
-    def test_get_user_provided_tags_with_source_package_name(self) -> None:
+    def test_compute_user_provided_tags_with_source_package_name(self) -> None:
         task = self.make_concrete_workflow()
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
@@ -91,7 +91,7 @@ class WorkflowTests(TestCase):
         with mock.patch.object(
             task, "compute_dynamic_data", return_value=early_dynamic_task_data
         ):
-            tags = task.get_user_provided_tags()
+            tags = task.compute_user_provided_tags()
         self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
 
 

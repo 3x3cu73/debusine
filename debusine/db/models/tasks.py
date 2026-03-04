@@ -259,7 +259,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         return True
 
     @classmethod
-    def get_provided_worker_tags(cls) -> set[str]:
+    def compute_provided_worker_tags(cls) -> set[str]:
         """
         Return the set of worker tags provided by this task class.
 
@@ -546,7 +546,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         """Prepare the task for applying task configuration."""
 
     @abstractmethod
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         """Compute the user set of task-provided tags."""
 
     @abstractmethod
@@ -585,7 +585,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         tagset = tags.make_task_provided_tagset()
         tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
-        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
+        tagset.add(ttags.PROVENANCE_USER, self.compute_user_provided_tags())
         tagset.finalize()
         return sorted(tagset.tags)
 
@@ -716,9 +716,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     @classmethod
-    def get_provided_worker_tags(cls) -> set[str]:
-        tags = super().get_provided_worker_tags()
-        tags |= cls.task_class.get_provided_worker_tags()
+    def compute_provided_worker_tags(cls) -> set[str]:
+        tags = super().compute_provided_worker_tags()
+        tags |= cls.task_class.compute_provided_worker_tags()
         return tags
 
     @override
@@ -736,9 +736,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         return self.task.get_subject(), self.task.get_configuration_context()
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_user_provided_tags(self) -> set[str]:
         """Compute the user set of task-provided tags."""
-        return self.task.get_user_provided_tags()
+        return self.task.compute_user_provided_tags()
 
     @override
     def compute_system_required_tags(self) -> set[str]:
