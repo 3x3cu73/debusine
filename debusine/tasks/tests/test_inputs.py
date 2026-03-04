@@ -62,7 +62,7 @@ from debusine.tasks.models import (
     LookupMultiple,
 )
 from debusine.tasks.server import TaskDatabaseInterface
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.utils import extract_generic_type_arguments
 
@@ -86,7 +86,7 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         # self.field is typed here, but set later by test methods
         self.field: TI
         # Task database for resolving fields
-        self.task_database = FakeTaskDatabase()
+        self.task_database = MockTaskDatabase()
         self.lookup_single_artifact = self.enterContext(
             mock.patch.object(self.task_database, "lookup_single_artifact")
         )
