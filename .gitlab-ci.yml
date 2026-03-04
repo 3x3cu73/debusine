@@ -36,7 +36,6 @@ cache:
   - useradd -m debusine-test
   - "chown -R debusine-test: ."
   - $DROP_PRIVS env NON_INTERACTIVE=1 bin/quick-setup.sh create_directories
-  - ci/pin-trixie-backports.sh
   - $DROP_PRIVS mkdir -p "$CI_PROJECT_DIR/.cache"
   - mkdir -p "$APT_CACHE_ROOT/lists/partial" "$APT_CACHE_ROOT/archives/partial"
   - (echo "Dir::State::Lists \"$APT_CACHE_ROOT/lists\";"; echo "Dir::Cache::Archives \"$APT_CACHE_ROOT/archives\";") >/etc/apt/apt.conf.d/00gitlab

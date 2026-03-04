@@ -50,6 +50,26 @@ sanity_checks() {
     fi
 }
 
+enable_backports() {
+    # If we're running on trixie, then ensure that recent versions of
+    # important dependencies will be installed from trixie-backports.
+    if grep -q '^VERSION_CODENAME=trixie$' /etc/os-release; then
+        if grep -qr trixie-backports /etc/apt/sources.list*; then
+            echo ">>> Enabling trixie-backports"
+            $SUDO sh -c 'cat >/etc/apt/sources.list.d/debian-backports.sources' <<EOF
+Types: deb deb-src
+URIs: http://deb.debian.org/debian/
+Suites: trixie-backports
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+            $SUDO apt-get update
+        fi
+
+        $SUDO ci/pin-trixie-backports.sh
+    fi
+}
+
 install_packages() {
     echo ">>> Ensuring we have the required packages"
     packages="$(sed -Ene 's/.*# deb: (.*)/\1,/p' pyproject.toml)"
@@ -85,6 +105,7 @@ fi
 case "$1" in
     "")
         sanity_checks
+        enable_backports
         install_packages
         setup_settings
         setup_database
@@ -96,7 +117,11 @@ case "$1" in
     create_directories)
         create_directories
         ;;
+    enable_backports)
+        enable_backports
+        ;;
     install_packages)
+        enable_backports
         install_packages
         ;;
     setup_settings)

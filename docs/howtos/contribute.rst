@@ -93,20 +93,11 @@ isn't affected:
        $ incus launch images:debian/trixie/cloud debusine-dev
        $ incus exec debusine-dev -- cloud-init status --wait
 
-  #. Enable backports in the container, and install ``git``:
+  #. Install ``git`` in the container:
 
      .. code-block:: console
 
-       $ incus exec debusine-dev -- \
-           sh -c 'cat >/etc/apt/sources.list.d/debian-backports.sources' <<EOF
-       Types: deb deb-src
-       URIs: http://deb.debian.org/debian/
-       Suites: trixie-backports
-       Components: main
-       Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-       EOF
-       $ incus exec debusine-dev -- apt update
-       $ incus exec debusine-dev -- apt install git
+       $ incus exec debusine-dev -- apt --update install git
 
   #. Optionally, share a directory from your host system with the container
      so that you can conveniently edit Debusine source code from your host.
@@ -138,13 +129,6 @@ isn't affected:
 
        $ git clone https://salsa.debian.org/freexian-team/debusine.git
        $ cd debusine
-
-  #. Install some packages where Debusine needs backported versions newer
-     than those in Debian trixie:
-
-     .. code-block:: console
-
-       $ sudo apt install python3-django-cte/trixie-backports
 
   #. For a quick startup, run this command:
 
