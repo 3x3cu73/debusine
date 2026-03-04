@@ -1,0 +1,1 @@
+:workflow:`qa`: Don't abort top-level ``regression-analysis`` callback due to failures of its dependencies.

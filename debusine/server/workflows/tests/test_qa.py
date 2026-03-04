@@ -1489,6 +1489,16 @@ class QAWorkflowTests(WorkflowTestBase[QAWorkflow]):
         self.assertEqual(
             regression_analysis.status, WorkRequest.Statuses.BLOCKED
         )
+        self.assertEqual(
+            regression_analysis.workflow_data_json,
+            {
+                "allow_failure": False,
+                "allow_dependency_failures": True,
+                "display_name": "Regression analysis",
+                "step": "regression-analysis",
+                "visible": True,
+            },
+        )
         regression_analysis_callbacks = [
             wr.children.get(
                 workflow_data_json__step="regression-analysis-amd64"
