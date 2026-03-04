@@ -166,18 +166,17 @@ class WorkerStatus:
             TaskQueueSummary
         )
         for entry in pending_tagsets:
+            arch: str | None = None
             for arch in (
                 tag.removeprefix(wtags.BUILD_ARCH_PREFIX)
                 for tag in entry["scheduler_tags_required"]
                 if tag.startswith(wtags.BUILD_ARCH_PREFIX)
             ):
-                # This may count some work requests multiple times, but work
-                # requests currently only declare 0 or 1 required
-                # BUILD_ARCH_PREFIX tags
-                if entry["status"] == WorkRequest.Statuses.PENDING:
-                    result[arch].pending = entry["count"]
-                else:
-                    result[arch].running = entry["count"]
+                break
+            if entry["status"] == WorkRequest.Statuses.PENDING:
+                result[arch].pending = entry["count"]
+            else:
+                result[arch].running = entry["count"]
 
         return dict(result)
 

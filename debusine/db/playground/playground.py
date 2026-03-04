@@ -949,7 +949,6 @@ class Playground(ArtifactPlayground):
         workspace: Workspace | None = None,
         task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
-        validate: bool = True,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -984,18 +983,7 @@ class Playground(ArtifactPlayground):
 
         defaults.update(kwargs)
 
-        with contextlib.ExitStack() as stack:
-            if not validate:
-                stack.enter_context(
-                    mock.patch("debusine.db.models.WorkRequest.full_clean")
-                )
-                stack.enter_context(
-                    mock.patch(
-                        "debusine.db.models.WorkRequest"
-                        ".apply_task_configuration"
-                    )
-                )
-            work_request = WorkRequest.objects.create_signing(**defaults)
+        work_request = WorkRequest.objects.create_signing(**defaults)
 
         self.advance_work_request(
             work_request,

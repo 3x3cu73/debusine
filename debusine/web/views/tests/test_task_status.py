@@ -164,7 +164,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
         self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[6], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
 
         # Three rows for two architectures: amd64 and i386, then None
         self.assertEqual(len(arch_table.tbody.tr), 3)

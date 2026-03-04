@@ -9,17 +9,51 @@
 
 """Tests for the service status view."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 from django.test import override_settings
 from django.urls import reverse
 
-from debusine.tasks.models import NoopData, WorkerType
+from debusine.db.models import Artifact, WorkRequest, Worker
+from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 
 
 class ServiceStatusViewTests(TestCase):
     """Tests for ServiceStatusView."""
+
+    source: ClassVar[Artifact]
+    environment: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.source = cls.playground.create_minimal_source_package_artifact()
+        environment = cls.playground.create_debian_environment()
+        assert environment.artifact is not None
+        cls.environment = environment.artifact
+
+    def create_worker_task(
+        self,
+        architecture: str,
+        *,
+        mark_pending: bool = False,
+        mark_running: bool = False,
+        worker: Worker | None = None,
+    ) -> WorkRequest:
+        """Create a worker task for the given architecture."""
+        work_request = self.playground.create_sbuild_work_request(
+            source=self.source,
+            environment=self.environment,
+            architecture=architecture,
+        )
+        self.playground.advance_work_request(
+            work_request,
+            mark_pending=mark_pending,
+            mark_running=mark_running,
+            worker=worker,
+        )
+        return work_request
 
     def assertServiceStatus(self, expected: dict[str, Any]) -> None:
         """Assert that the service-status API response matches expected."""
@@ -104,22 +138,11 @@ class ServiceStatusViewTests(TestCase):
             worker_type=WorkerType.SIGNING,
         ).mark_connected()
 
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_pending=True,
+        self.create_worker_task("amd64", mark_pending=True)
+        self.create_worker_task(
+            "amd64", mark_running=True, worker=worker_amd64_1
         )
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_running=True,
-            worker=worker_amd64_1,
-        )
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="arm64"),
-            mark_pending=True,
-        )
+        self.create_worker_task("arm64", mark_pending=True)
 
         self.assertServiceStatus(
             {
