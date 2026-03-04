@@ -1,0 +1,1 @@
+Promoted the task configuration blueprint to the main documentation.
