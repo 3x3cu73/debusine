@@ -7,5 +7,6 @@ Internal API
 
     database-models
     tasks
+    task-input-fields
     worker
     workflows
