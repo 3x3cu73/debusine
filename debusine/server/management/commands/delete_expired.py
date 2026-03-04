@@ -219,9 +219,10 @@ class DeleteExpiredArtifacts:
         """
         Return a queryset of artifacts that must be kept.
 
-        These artifacts cannot be deleted: are not expired or are expired
-        but there is an ArtifactRelation such as
-        target=non_expired_artifact, artifact=expired_artifact.
+        These artifacts cannot be deleted: they are not expired, or they
+        would be expired but there is an ArtifactRelation such as
+        artifact=non_expired_artifact, target=expired_artifact that means
+        they must be kept.
         """
 
         def keep_cte(cte: CTE) -> QuerySet[Artifact, Any]:
