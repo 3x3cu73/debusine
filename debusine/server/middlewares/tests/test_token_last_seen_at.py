@@ -121,7 +121,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
     async def test_request_without_token(self) -> None:
         """Request without a token."""
         scope_upstream = cast(
-            "_ChannelScope", {"type": "websocket", "headers": {}}
+            "_ChannelScope",
+            {"type": "websocket", "headers": [(b"user-agent", b"foo")]},
         )
 
         async def mock_app(
@@ -141,10 +142,7 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
         """Request where the Token key in the header does not exist."""
         scope_upstream = cast(
             "_ChannelScope",
-            {
-                "type": "websocket",
-                "headers": {"token": "DOES-NOT-EXIST"},
-            },
+            {"type": "websocket", "headers": [(b"token", b"DOES-NOT-EXIST")]},
         )
 
         async def mock_app(
