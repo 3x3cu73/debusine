@@ -587,6 +587,7 @@ class QAWorkflow(
             task_name="workflow",
             workflow_data=WorkRequestWorkflowData(
                 allow_failure=False,
+                allow_dependency_failures=True,
                 display_name="Regression analysis",
                 step="regression-analysis",
                 visible=True,
