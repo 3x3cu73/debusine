@@ -88,6 +88,10 @@ py:data:`STATIC_ROOT`
     This directory is used by the default LocalFileBackend. Defaults to the
     "store" sub-directory of py:data:`DEBUSINE_DATA_PATH`.
 
+:py:data:`DEBUSINE_FALLBACK_ARCHITECTURE`
+    Architecture to use for tasks that require one but do not specify one. It
+    defaults to ``amd64``.
+
 More settings:
 
 """
@@ -519,6 +523,9 @@ DEBUSINE_SIGNING_PRIVATE_KEYS: list[PrivateKey] = []
 # fingerprints.  See
 # https://wiki.debian.org/SecureBoot/Discussion#Describing_the_trust_chain.
 DEBUSINE_SIGNING_TRUSTED_CERTS: list[str] = []
+
+# Architecture to use for tasks that require one but do not specify one.
+DEBUSINE_FALLBACK_ARCHITECTURE: str = "amd64"
 
 # The lambda functions are evaluated at the end of the settings import
 # logic. They provide default values to settings which have not yet been

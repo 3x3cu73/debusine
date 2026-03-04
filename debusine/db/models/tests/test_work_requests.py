@@ -21,6 +21,7 @@ from unittest import mock
 import pydantic
 import pydantic_core
 from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import (
     ImproperlyConfigured,
@@ -3500,10 +3501,19 @@ class WorkRequestTests(TestCase):
         work_request.configured_task_data = {"test": 2}
         self.assertEqual(work_request.used_task_data, {"test": 2})
 
+    @override_settings(DEBUSINE_FALLBACK_ARCHITECTURE="risc64")
     def test_get_fallback_architecture(self) -> None:
         work_request = self.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
+        self.assertEqual(work_request.get_fallback_architecture(), "risc64")
+
+    @override_settings(DEBUSINE_FALLBACK_ARCHITECTURE="risc64")
+    def test_get_fallback_architecture_defaults_amd64(self) -> None:
+        work_request = self.playground.create_worker_task(
+            task_name="noop", mark_pending=True
+        )
+        del settings.DEBUSINE_FALLBACK_ARCHITECTURE
         self.assertEqual(work_request.get_fallback_architecture(), "amd64")
 
 

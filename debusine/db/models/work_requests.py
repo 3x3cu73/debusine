@@ -33,6 +33,7 @@ from typing import (
 )
 
 import pydantic
+from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import (
     FieldError,
@@ -3714,7 +3715,7 @@ class WorkRequest(models.Model):
 
         This is used as build architecture for tasks that do not specify one.
         """
-        return "amd64"
+        return getattr(settings, "DEBUSINE_FALLBACK_ARCHITECTURE", "amd64")
 
 
 #: Regexp matching the structure of notification channel names
