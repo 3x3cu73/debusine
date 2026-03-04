@@ -14,6 +14,7 @@ import traceback
 from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.http import Http404
+from django.utils.log import log_response
 from pydantic_core import ErrorDetails
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -88,12 +89,27 @@ def debusine_exception_handler(
         case DebusineAPIException():
             if exc.rollback_transaction:
                 set_rollback()
-            return ProblemResponse(
+            response = ProblemResponse(
                 title=exc.debusine_title,
                 detail=exc.debusine_detail,
                 validation_errors=exc.debusine_validation_errors,
                 status_code=exc.debusine_status_code,
             )
+            # We always want explicitly-generated API exceptions to be
+            # logged at INFO, even if they happen to have status codes that
+            # would normally cause Django to log them at a higher level
+            # (perhaps causing emails to admins).  Explicitly log this
+            # response so that Django doesn't do so later.
+            request = context.get("request")
+            log_response(
+                "%s: %s",
+                response.reason_phrase,
+                request.path if request is not None else None,
+                response=response,
+                request=request,
+                level="info",
+            )
+            return response
         case Http404():
             return ProblemResponse(
                 title="Object not found", status_code=status.HTTP_404_NOT_FOUND
@@ -115,10 +131,10 @@ def debusine_exception_handler(
                 formatted_traceback,
             )
 
-            result = ProblemResponse(
+            response = ProblemResponse(
                 title="Error", detail=detail, status_code=status_code
             )
             # Annotate the response with the original exception, so that
             # BaseDjangoTestCase.format_api_response can find it and print it
-            setattr(result, "_original_exception", exc)
-            return result
+            setattr(response, "_original_exception", exc)
+            return response

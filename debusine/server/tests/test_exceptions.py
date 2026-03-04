@@ -14,6 +14,7 @@ import logging
 import unittest
 from unittest import mock
 
+from django.test import RequestFactory
 from rest_framework import status
 
 from debusine.server.exceptions import (
@@ -160,7 +161,10 @@ class DebusineExceptionHandler(TestCase):
             validation_errors={"validation": "errors"},
             status_code=status.HTTP_418_IM_A_TEAPOT,
         )
-        response = debusine_exception_handler(exc, {})
+        with self.assertLogsContains(
+            "I'm a Teapot: None", logger="django.request", level=logging.INFO
+        ):
+            response = debusine_exception_handler(exc, {})
         self.assertIsInstance(response, ProblemResponse)
         self.assertEqual(response.status_code, status.HTTP_418_IM_A_TEAPOT)
         self.assertEqual(
@@ -174,3 +178,36 @@ class DebusineExceptionHandler(TestCase):
                 'validation_errors': {'validation': 'errors'},
             },
         )
+        self.assertTrue(getattr(response, "_has_been_logged"))
+
+    def test_debusineapiexception_with_request(self) -> None:
+        exc = DebusineAPIException(
+            title="title",
+            detail="detail",
+            validation_errors={"validation": "errors"},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+        with self.assertLogsContains(
+            "Service Unavailable: /path/",
+            logger="django.request",
+            level=logging.INFO,
+        ):
+            response = debusine_exception_handler(
+                exc, {"request": RequestFactory().get("/path/")}
+            )
+        self.assertIsInstance(response, ProblemResponse)
+        self.assertEqual(
+            response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+        self.assertEqual(
+            response.headers["Content-Type"], "application/problem+json"
+        )
+        self.assertEqual(
+            json.loads(response.content),
+            {
+                'detail': 'detail',
+                'title': 'title',
+                'validation_errors': {'validation': 'errors'},
+            },
+        )
+        self.assertTrue(getattr(response, "_has_been_logged"))
