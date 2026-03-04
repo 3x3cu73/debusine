@@ -8,7 +8,6 @@ Development blueprints
 
     ui-views
     package-upload
-    task-configuration
     build-instructions
     debian-pipeline
     regression-tracking
