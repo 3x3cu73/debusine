@@ -28,6 +28,8 @@ from debusine.artifacts.models import (
     DebianLintianSummary,
     DebianSourcePackage,
     TaskTypes,
+    get_source_package_name,
+    get_source_package_version,
 )
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections import DebianSuiteManager
@@ -1946,14 +1948,68 @@ class QAWorkflowTests(
                     QAWorkflow._summarize_status(statuses), expected_status
                 )
 
+    def _create_autopkgtest_artifact(
+        self,
+        statuses: dict[str, DebianAutopkgtestResultStatus],
+        source_artifact: Artifact,
+        work_request: WorkRequest,
+        *,
+        architecture: str = "amd64",
+        distribution: str = "sid",
+    ) -> Artifact:
+        """Create autopkgtest artifact for regression analysis tests."""
+        source_data = DebianSourcePackage(**source_artifact.data)
+        source_url = f"http://example.com/{source_artifact.get_absolute_url()}"
+        return self.playground.create_artifact(
+            category=ArtifactCategory.AUTOPKGTEST,
+            data=DebianAutopkgtest(
+                results={
+                    name: DebianAutopkgtestResult(status=status)
+                    for name, status in statuses.items()
+                },
+                cmdline="unused",
+                source_package=DebianAutopkgtestSource(
+                    name=get_source_package_name(source_data),
+                    version=get_source_package_version(source_data),
+                    url=source_url,
+                ),
+                architecture=architecture,
+                distribution=distribution,
+            ),
+            work_request=work_request,
+        )[0]
+
+    def _create_lintian_artifact(
+        self,
+        tags_count_by_severity: dict[DebianLintianSeverity, int],
+        tags_found: list[str],
+        work_request: WorkRequest,
+        *,
+        architecture: str = "amd64",
+        distribution: str = "sid",
+    ) -> Artifact:
+        """Create lintian artifact for regression analysis tests."""
+        return self.playground.create_artifact(
+            category=ArtifactCategory.LINTIAN,
+            data=DebianLintian(
+                architecture=architecture,
+                summary=DebianLintianSummary(
+                    tags_count_by_severity=tags_count_by_severity,
+                    package_filename={},
+                    tags_found=tags_found,
+                    overridden_tags_found=[],
+                    lintian_version="2.122.0",
+                    distribution=distribution,
+                ),
+            ),
+            work_request=work_request,
+        )[0]
+
     def _prepare_test_callback_regression_analysis(
         self,
     ) -> tuple[WorkRequest, dict[str, Artifact], Artifact]:
         reference_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
-        )
-        reference_source_url = (
-            f"http://example.com/{reference_source_artifact.get_absolute_url()}"
         )
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
@@ -1978,22 +2034,10 @@ class QAWorkflowTests(
             validate=False,
             use_data=False,
         )
-        reference_autopkgtest_artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.AUTOPKGTEST,
-            data=DebianAutopkgtest(
-                results={
-                    "upstream": DebianAutopkgtestResult(
-                        status=DebianAutopkgtestResultStatus.PASS
-                    )
-                },
-                cmdline="unused",
-                source_package=DebianAutopkgtestSource(
-                    name="hello", version="1.0-1", url=reference_source_url
-                ),
-                architecture="amd64",
-                distribution="sid",
-            ),
-            work_request=reference_autopkgtest_task,
+        reference_autopkgtest_artifact = self._create_autopkgtest_artifact(
+            {"upstream": DebianAutopkgtestResultStatus.PASS},
+            reference_source_artifact,
+            reference_autopkgtest_task,
         )
         sid_qa_results.manager.add_artifact(
             reference_autopkgtest_artifact,
@@ -2013,20 +2057,8 @@ class QAWorkflowTests(
             validate=False,
             use_data=False,
         )
-        reference_lintian_artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.LINTIAN,
-            data=DebianLintian(
-                architecture="amd64",
-                summary=DebianLintianSummary(
-                    tags_count_by_severity={},
-                    package_filename={},
-                    tags_found=[],
-                    overridden_tags_found=[],
-                    lintian_version="0",
-                    distribution="sid",
-                ),
-            ),
-            work_request=reference_lintian_task,
+        reference_lintian_artifact = self._create_lintian_artifact(
+            {}, [], reference_lintian_task
         )
         self.playground.create_artifact_relation(
             reference_lintian_artifact, reference_source_artifact
@@ -2081,9 +2113,6 @@ class QAWorkflowTests(
             self._prepare_test_callback_regression_analysis()
         )
         assert workflow.parent is not None
-        new_source_url = (
-            f"http://example.com/{new_source_artifact.get_absolute_url()}"
-        )
         new_results: dict[str, Artifact] = {}
         analysis: list[
             tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
@@ -2120,23 +2149,11 @@ class QAWorkflowTests(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
         new_results["autopkgtest:hello:amd64"] = (
-            self.playground.create_artifact(
-                category=ArtifactCategory.AUTOPKGTEST,
-                data=DebianAutopkgtest(
-                    results={
-                        "upstream": DebianAutopkgtestResult(
-                            status=DebianAutopkgtestResultStatus.PASS
-                        )
-                    },
-                    cmdline="unused",
-                    source_package=DebianAutopkgtestSource(
-                        name="hello", version="1.0-2", url=new_source_url
-                    ),
-                    architecture="amd64",
-                    distribution="sid",
-                ),
-                work_request=autopkgtest_task,
-            )[0]
+            self._create_autopkgtest_artifact(
+                {"upstream": DebianAutopkgtestResultStatus.PASS},
+                new_source_artifact,
+                autopkgtest_task,
+            )
         )
         self.playground.advance_work_request(
             autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
@@ -2170,21 +2187,9 @@ class QAWorkflowTests(
         lintian_task = lintian.children.get(
             task_type=TaskTypes.WORKER, task_name="lintian"
         )
-        new_results["lintian:hello:amd64"] = self.playground.create_artifact(
-            category=ArtifactCategory.LINTIAN,
-            data=DebianLintian(
-                architecture="amd64",
-                summary=DebianLintianSummary(
-                    tags_count_by_severity={},
-                    package_filename={},
-                    tags_found=[],
-                    overridden_tags_found=[],
-                    lintian_version="0",
-                    distribution="sid",
-                ),
-            ),
-            work_request=lintian_task,
-        )[0]
+        new_results["lintian:hello:amd64"] = self._create_lintian_artifact(
+            {}, [], lintian_task
+        )
         self.playground.create_artifact_relation(
             new_results["lintian:hello:amd64"], new_source_artifact
         )
@@ -2225,9 +2230,6 @@ class QAWorkflowTests(
             self._prepare_test_callback_regression_analysis()
         )
         assert workflow.parent is not None
-        new_source_url = (
-            f"http://example.com/{new_source_artifact.get_absolute_url()}"
-        )
         new_results: dict[str, Artifact] = {}
         analysis: list[
             tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
@@ -2260,23 +2262,11 @@ class QAWorkflowTests(
             task_type=TaskTypes.WORKER, task_name="autopkgtest"
         )
         new_results["autopkgtest:hello:amd64"] = (
-            self.playground.create_artifact(
-                category=ArtifactCategory.AUTOPKGTEST,
-                data=DebianAutopkgtest(
-                    results={
-                        "upstream": DebianAutopkgtestResult(
-                            status=DebianAutopkgtestResultStatus.FAIL
-                        )
-                    },
-                    cmdline="unused",
-                    source_package=DebianAutopkgtestSource(
-                        name="hello", version="1.0-2", url=new_source_url
-                    ),
-                    architecture="amd64",
-                    distribution="sid",
-                ),
-                work_request=autopkgtest_task,
-            )[0]
+            self._create_autopkgtest_artifact(
+                {"upstream": DebianAutopkgtestResultStatus.FAIL},
+                new_source_artifact,
+                autopkgtest_task,
+            )
         )
         self.playground.advance_work_request(
             autopkgtest_task, result=WorkRequest.Results.SUCCESS, use_data=False
@@ -2308,21 +2298,9 @@ class QAWorkflowTests(
         lintian_task = lintian.children.get(
             task_type=TaskTypes.WORKER, task_name="lintian"
         )
-        new_results["lintian:hello:amd64"] = self.playground.create_artifact(
-            category=ArtifactCategory.LINTIAN,
-            data=DebianLintian(
-                architecture="amd64",
-                summary=DebianLintianSummary(
-                    tags_count_by_severity={DebianLintianSeverity.ERROR: 1},
-                    package_filename={},
-                    tags_found=["test"],
-                    overridden_tags_found=[],
-                    lintian_version="0",
-                    distribution="sid",
-                ),
-            ),
-            work_request=lintian_task,
-        )[0]
+        new_results["lintian:hello:amd64"] = self._create_lintian_artifact(
+            {DebianLintianSeverity.ERROR: 1}, ["test"], lintian_task
+        )
         self.playground.create_artifact_relation(
             new_results["lintian:hello:amd64"], new_source_artifact
         )
