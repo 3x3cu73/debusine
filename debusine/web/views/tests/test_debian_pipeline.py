@@ -47,7 +47,7 @@ class DebianPipelineViewWorkRequestPluginTests(TestCase):
     ) -> DebianPipelineViewWorkRequestPlugin:
         if work_request is None:
             work_request = self.scenario.workflow_debian_pipeline
-        return DebianPipelineViewWorkRequestPlugin(work_request)
+        return DebianPipelineViewWorkRequestPlugin(work_request.get_task())
 
     def test_enabled(self) -> None:
         plugin = self.plugin()
