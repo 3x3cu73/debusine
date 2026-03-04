@@ -619,7 +619,7 @@ class SignRepositoryIndexIntegrationTests(
         debusine_mock.relation_create.assert_any_call(
             uploaded_artifact_ids[ArtifactCategory.REPOSITORY_INDEX],
             unsigned_id,
-            "relates-to",
+            "extends",
         )
 
         # The file was properly signed.
@@ -769,7 +769,7 @@ class SignRepositoryIndexIntegrationTests(
         debusine_mock.relation_create.assert_any_call(
             uploaded_artifact_ids[ArtifactCategory.REPOSITORY_INDEX],
             unsigned_id,
-            "relates-to",
+            "extends",
         )
 
         # The file was properly signed.

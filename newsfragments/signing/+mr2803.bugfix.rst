@@ -1,0 +1,1 @@
+:task:`SignRepositoryIndex`: Fix type of artifact relation from signed to unsigned ``Release`` files.
