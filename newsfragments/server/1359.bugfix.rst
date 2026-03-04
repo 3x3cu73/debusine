@@ -1,0 +1,1 @@
+Don't generate emails to admins for explicitly-generated API exceptions, even if they happen to have HTTP status codes >= 500.
