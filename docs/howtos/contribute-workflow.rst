@@ -67,7 +67,7 @@ minimum, that class should look like this:
 
 .. code-block:: python
 
-    class FooWorkflow(Workflow[FooWorkflowData, BaseDynamicTaskData]):
+    class FooWorkflow(Workflow[FooWorkflowData]):
         """Do stuff."""
 
         TASK_NAME = "foo"

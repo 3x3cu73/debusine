@@ -12,7 +12,7 @@ and a ``task_name`` value.
 Worker tasks
 ============
 
-``Worker`` tasks is the most common type of tasks. They run on external
+``Worker`` tasks are the most common type of tasks. They run on external
 workers, often within some controlled execution environments.  They may
 execute untrusted code, such as building a source package uploaded by a
 user.
