@@ -1575,7 +1575,6 @@ class LintianWorkflowTests(
                         "tags_found": tags_found,
                     },
                 },
-                workspace=reference.workspace,
                 work_request=reference_tasks[
                     "amd64" if architecture == "all" else architecture
                 ],
@@ -1620,7 +1619,6 @@ class LintianWorkflowTests(
                         "tags_found": tags_found,
                     },
                 },
-                workspace=new.workspace,
                 work_request=new_tasks[
                     "amd64" if architecture == "all" else architecture
                 ],

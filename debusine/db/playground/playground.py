@@ -1217,7 +1217,11 @@ class Playground(ArtifactPlayground):
             )
 
         if workspace is None:
-            workspace = self.get_default_workspace()
+            workspace = (
+                work_request.workspace
+                if work_request is not None
+                else self.get_default_workspace()
+            )
 
         match data:
             case ArtifactData():

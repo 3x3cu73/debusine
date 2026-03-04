@@ -236,6 +236,11 @@ class _WorkRequestStatuses(models.TextChoices):
 class _UnblockStrategy(models.TextChoices):
     DEPS = "deps", "Dependencies have completed"
     MANUAL = "manual", "Manually unblocked"
+    # Only relevant to workflow callbacks.
+    INCREMENTAL = (
+        "incremental",
+        "May be unblocked at any time to make incremental progress",
+    )
 
 
 class WorkRequestRoleBase(RoleBase):
@@ -618,20 +623,25 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
         """Filter to work requests that can be automatically unblocked."""
         return self.can_be_unblocked().filter(
             # DEPS work requests can be unblocked if and only if all their
-            # dependencies have finished.  We don't know how to deal with
-            # other unblock strategies automatically.
-            Q(unblock_strategy=WorkRequest.UnblockStrategy.DEPS)
-            & ~Exists(
-                WorkRequest.objects.filter(
-                    Q(reverse_dependencies=OuterRef("id"))
-                    & ~Q(
-                        status__in={
-                            WorkRequest.Statuses.COMPLETED,
-                            WorkRequest.Statuses.ABORTED,
-                        }
+            # dependencies have finished.
+            (
+                Q(unblock_strategy=WorkRequest.UnblockStrategy.DEPS)
+                & ~Exists(
+                    WorkRequest.objects.filter(
+                        Q(reverse_dependencies=OuterRef("id"))
+                        & ~Q(
+                            status__in={
+                                WorkRequest.Statuses.COMPLETED,
+                                WorkRequest.Statuses.ABORTED,
+                            }
+                        )
                     )
                 )
             )
+            # INCREMENTAL work requests can be unblocked at any time.
+            | Q(unblock_strategy=WorkRequest.UnblockStrategy.INCREMENTAL)
+            # We don't know how to deal with other unblock strategies
+            # automatically.
         )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
@@ -813,6 +823,19 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
             }
         )
 
+    def unterminated(self) -> "WorkRequestQuerySet[A]":
+        """
+        Keep only work requests that have not yet been terminated in some way.
+
+        This is the opposite of :py:meth:`terminated`.
+        """
+        return self.exclude(
+            status__in={
+                WorkRequest.Statuses.COMPLETED,
+                WorkRequest.Statuses.ABORTED,
+            }
+        )
+
     def lock_workflows_for_update(
         self, nowait: bool = False
     ) -> "WorkRequestQuerySet[A]":
@@ -938,7 +961,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         created_by: "User",
         started_at: dt.datetime | None = None,
         parent: Optional["WorkRequest"] = None,
-        unblock_strategy: str = _UnblockStrategy.DEPS,
+        unblock_strategy: _UnblockStrategy = _UnblockStrategy.DEPS,
         priority_base: int = 0,
         expiration_delay: int | dt.timedelta | None = None,
         event_reactions: EventReactions | None = None,
@@ -1108,6 +1131,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         workspace: Workspace,
         created_by: "User",
         parent: Optional["WorkRequest"] = None,
+        unblock_strategy: _UnblockStrategy = _UnblockStrategy.DEPS,
         priority_base: int = 0,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
     ) -> "WorkRequest":
@@ -1126,6 +1150,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             status=WorkRequest.Statuses.BLOCKED,
             parent=parent,
             workflow_root=None if parent is None else parent.workflow_root,
+            unblock_strategy=unblock_strategy,
             priority_base=priority_base,
             **kwargs,
         )
@@ -1163,6 +1188,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         self,
         *,
         parent: "WorkRequest",
+        unblock_strategy: _UnblockStrategy = _UnblockStrategy.DEPS,
         step: str,
         display_name: str | None = None,
         visible: bool = True,
@@ -1183,6 +1209,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             parent=parent,
             created_by=parent.created_by,
             task_name="workflow",
+            unblock_strategy=unblock_strategy,
             priority_base=parent.priority_effective,
             workflow_data=WorkRequestWorkflowData(
                 step=step, display_name=display_name or step, visible=visible
@@ -1464,7 +1491,7 @@ class WorkRequest(models.Model):
 
     # Workflows
     unblock_strategy = models.CharField(
-        max_length=6,
+        max_length=11,
         choices=UnblockStrategy.choices,
         default=UnblockStrategy.DEPS,
         editable=False,
@@ -1936,6 +1963,7 @@ class WorkRequest(models.Model):
         self,
         task_name: str,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        unblock_strategy: _UnblockStrategy = _UnblockStrategy.DEPS,
         relative_priority: int = 0,
     ) -> "WorkRequest":
         """Create a child INTERNAL WorkRequest."""
@@ -1947,6 +1975,7 @@ class WorkRequest(models.Model):
             created_by=self.created_by,
             task_name=task_name,
             task_data=self._child_task_data(None),
+            unblock_strategy=unblock_strategy,
             priority_base=self.priority_effective + relative_priority,
             workflow_data=workflow_data,
         )
@@ -2563,12 +2592,7 @@ class WorkRequest(models.Model):
             work_request.worker = None
             work_request.save()
 
-    def clean(self) -> None:
-        """
-        Ensure that task data is valid for this task name.
-
-        :raise ValidationError: for invalid data.
-        """
+    def _clean_task_name_and_data(self) -> None:
         from debusine.db.models.tasks import DBTask
 
         if not isinstance(self.task_data, dict):
@@ -2639,10 +2663,32 @@ class WorkRequest(models.Model):
                     f"task type {self.task_type} not yet supported"
                 )
 
+    def _clean_wait_needs_input(self) -> None:
         match self.task_type:
             case TaskTypes.WAIT:
                 if self.workflow_data.needs_input is None:
                     raise ValidationError("WAIT tasks must specify needs_input")
+
+    def _clean_unblock_strategy(self) -> None:
+        match (self.task_type, self.task_name):
+            case (TaskTypes.INTERNAL, "workflow"):
+                pass
+            case _:
+                if self.unblock_strategy == _UnblockStrategy.INCREMENTAL:
+                    raise ValidationError(
+                        "Only workflow callbacks may use the incremental"
+                        " unblock strategy"
+                    )
+
+    def clean(self) -> None:
+        """
+        Ensure that this work request's parameters are consistent.
+
+        :raise ValidationError: for invalid data.
+        """
+        self._clean_task_name_and_data()
+        self._clean_wait_needs_input()
+        self._clean_unblock_strategy()
 
     def _validate_workflow(self) -> None:
         """Perform validation of workflow data."""

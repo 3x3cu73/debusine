@@ -1084,7 +1084,6 @@ class PiupartsWorkflowTests(
                     architecture=architecture,
                     distribution="debian:sid",
                 ),
-                workspace=reference.workspace,
                 work_request=reference_tasks[architecture],
             )[0]
             for architecture in architectures
@@ -1114,7 +1113,6 @@ class PiupartsWorkflowTests(
                     architecture=architecture,
                     distribution="debian:sid",
                 ),
-                workspace=new.workspace,
                 work_request=new_tasks[architecture],
             )[0]
             for architecture in architectures
@@ -1323,7 +1321,6 @@ class PiupartsWorkflowTests(
                 architecture="amd64",
                 distribution="debian:sid",
             ),
-            workspace=reference.workspace,
             work_request=reference_task,
         )
         self.playground.create_artifact_relation(
@@ -1345,7 +1342,6 @@ class PiupartsWorkflowTests(
                 architecture="amd64",
                 distribution="debian:sid",
             ),
-            workspace=new.workspace,
             work_request=new_task,
         )
         self.playground.create_artifact_relation(

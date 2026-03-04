@@ -142,6 +142,62 @@ class OrchestrateWorkflowTests(TestCase):
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.FAILURE)
 
+    def test_workflow_callback_incremental_unterminated_dependencies(
+        self,
+    ) -> None:
+        parent = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent,
+            unblock_strategy=WorkRequest.UnblockStrategy.INCREMENTAL,
+            step="test",
+        )
+        dep = parent.create_child_worker("noop")
+        wr.add_dependency(dep)
+        wr.mark_pending()
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.callback_test",
+            create=True,
+            return_value=True,
+        ) as mock_noop_callback_test:
+            self.assertTrue(orchestrate_workflow(wr))
+
+        mock_noop_callback_test.assert_called_once_with()
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_workflow_callback_incremental_no_unterminated_dependencies(
+        self,
+    ) -> None:
+        parent = self.playground.create_workflow(
+            task_name="noop", mark_running=True
+        )
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent,
+            unblock_strategy=WorkRequest.UnblockStrategy.INCREMENTAL,
+            step="test",
+        )
+        dep = parent.create_child_worker("noop")
+        self.playground.advance_work_request(
+            dep, result=WorkRequest.Results.SUCCESS
+        )
+        wr.add_dependency(dep)
+        wr.mark_pending()
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.callback_test",
+            create=True,
+            return_value=True,
+        ) as mock_noop_callback_test:
+            self.assertTrue(orchestrate_workflow(wr))
+
+        mock_noop_callback_test.assert_called_once_with()
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
+
     def test_workflow_callback_step_not_implemented(self) -> None:
         """A workflow callback must have a matching ``callback_*`` method."""
         parent = self.playground.create_workflow(

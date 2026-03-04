@@ -639,6 +639,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(wr.unblock_strategy, WorkRequest.UnblockStrategy.DEPS)
         self.assertEqual(wr.priority_base, 0)
         self.assertIsNone(wr.output_data)
         self.assertQuerySetEqual(wr.dependencies.all(), [])
@@ -655,7 +656,10 @@ class WorkRequestManagerTests(TestCase):
         parent.priority_adjustment = 10
         parent.save()
         wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test1", display_name="Test One"
+            parent=parent,
+            unblock_strategy=WorkRequest.UnblockStrategy.INCREMENTAL,
+            step="test1",
+            display_name="Test One",
         )
         self.assertEqual(wr.workspace, workspace)
         self.assertEqual(wr.parent, parent)
@@ -671,6 +675,9 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
+        self.assertEqual(
+            wr.unblock_strategy, WorkRequest.UnblockStrategy.INCREMENTAL
+        )
         self.assertEqual(wr.priority_base, 30)
         self.assertIsNone(wr.output_data)
         self.assertEqual(
@@ -1115,6 +1122,19 @@ class WorkRequestManagerTests(TestCase):
             ordered=False,
         )
 
+    def test_unterminated(self) -> None:
+        self.playground.create_worker_task(result=WorkRequest.Results.SUCCESS)
+        self.playground.create_worker_task(mark_aborted=True)
+        wr_pending = self.playground.create_worker_task(mark_pending=True)
+        wr_running = self.playground.create_worker_task(mark_running=True)
+        wr_blocked = self.playground.create_worker_task()
+
+        self.assertQuerySetEqual(
+            WorkRequest.objects.unterminated(),
+            [wr_pending, wr_running, wr_blocked],
+            ordered=False,
+        )
+
     def test_flattened(self) -> None:
         workflows = [self.playground.create_workflow() for _ in range(2)]
         child_1 = workflows[0].create_child_worker(task_name="noop")
@@ -1555,6 +1575,35 @@ class WorkRequestTests(TestCase):
         ):
             wr.full_clean()
 
+    def test_clean_workflow_callback_incremental(self) -> None:
+        """Workflow callbacks may use the incremental unblock strategy."""
+        wr = self.playground.create_internal_task("workflow")
+        wr.unblock_strategy = WorkRequest.UnblockStrategy.INCREMENTAL
+        wr.full_clean()
+
+    def test_clean_non_workflow_callback_incremental(self) -> None:
+        """Other work requests may not use the incremental unblock strategy."""
+        for wr in (
+            self.playground.create_worker_task(),
+            self.playground.create_server_task(),
+            self.playground.create_internal_task("synchronization_point"),
+            self.playground.create_signing_task(),
+            self.playground.create_wait_task(
+                task_name="confirm",
+                workflow_data=WorkRequestWorkflowData(needs_input=True),
+            ),
+        ):
+            with self.subTest(
+                task_type=str(wr.task_type), task_name=wr.task_name
+            ):
+                wr.unblock_strategy = WorkRequest.UnblockStrategy.INCREMENTAL
+                with self.assertRaisesRegex(
+                    ValidationError,
+                    "Only workflow callbacks may use the incremental unblock"
+                    " strategy",
+                ):
+                    wr.full_clean()
+
     def test_workflow_data_accessors(self) -> None:
         """Test the custom pydantic accessors for workflow_data."""
         # Empty workflow_data
@@ -1872,6 +1921,28 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.supersedes, wr)
         self.assertEqual(wr.superseded, wr_new)
         self.assertQuerySetEqual(wr_new.dependencies.all(), [wr_dep])
+
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_supersede_pending_incremental(self) -> None:
+        """A retried work request is PENDING if it is incremental."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=self.workflow,
+            unblock_strategy=WorkRequest.UnblockStrategy.INCREMENTAL,
+            step="test",
+        )
+        self.playground.advance_work_request(wr, mark_aborted=True)
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr_new.result, WorkRequest.Results.NONE)
+        self.assertEqual(wr_new.unblock_strategy, wr.unblock_strategy)
+        self.assertEqual(wr_new.supersedes, wr)
+        self.assertEqual(wr.superseded, wr_new)
 
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_supersede_blocked_manual(self) -> None:
@@ -4236,10 +4307,20 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
 
-    def test_add_dependency_no_auto_block_not_deps(self) -> None:
-        """`add_dependency` doesn't automatically block non-DEPS requests."""
+    def test_add_dependency_no_auto_block_manual(self) -> None:
+        """`add_dependency` doesn't automatically block MANUAL requests."""
         rdep = self.playground.create_worker_task(mark_pending=True)
         rdep.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        rdep.save()
+        rdep.add_dependency(self.work_request)
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def test_add_dependency_no_auto_block_incremental(self) -> None:
+        """`add_dependency` doesn't automatically block INCREMENTAL requests."""
+        rdep = self.playground.create_internal_task(
+            "workflow", mark_pending=True
+        )
+        rdep.unblock_strategy = WorkRequest.UnblockStrategy.INCREMENTAL
         rdep.save()
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
@@ -4344,6 +4425,16 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
+
+    def test_dependencies_success_incremental(self) -> None:
+        """Success result with incremental unblock marks rdep pending."""
+        rdep = self.playground.create_internal_task("workflow")
+        rdep.add_dependency(self.work_request)
+        rdep.unblock_strategy = WorkRequest.UnblockStrategy.INCREMENTAL
+        rdep.save()
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
     def test_dependencies_success_more_deps(self) -> None:
         """Success result with something else to do keeps rdep blocked."""

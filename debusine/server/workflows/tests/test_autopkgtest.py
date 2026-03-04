@@ -1179,7 +1179,6 @@ class AutopkgtestWorkflowTests(
                     architecture=architecture,
                     distribution="sid",
                 ),
-                workspace=reference.workspace,
                 work_request=reference_tasks[architecture],
             )[0]
             for architecture, statuses in (
@@ -1217,7 +1216,6 @@ class AutopkgtestWorkflowTests(
                     architecture=architecture,
                     distribution="sid",
                 ),
-                workspace=new.workspace,
                 work_request=new_tasks[architecture],
             )[0]
             for architecture, statuses in (

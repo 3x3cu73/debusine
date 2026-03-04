@@ -536,7 +536,6 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
             signing_input, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SIGNING_INPUT,
                 data=DebusineSigningInput(binary_package_name="hello"),
-                workspace=extract_for_signing.workspace,
                 work_request=extract_for_signing,
             )
             extract_for_signing.refresh_from_db()
@@ -560,7 +559,6 @@ class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
                 data=DebusineSigningOutput(
                     purpose=KeyPurpose.UEFI, fingerprint="ABC123", results=[]
                 ),
-                workspace=sign.workspace,
                 work_request=sign,
             )
             sign.refresh_from_db()

@@ -92,23 +92,25 @@ class RegressionTrackingWorkflowTestMixin:
         self.assertEqual(
             workflow.output_data.regression_analysis,
             {
-                architecture: RegressionAnalysis(
+                key: RegressionAnalysis(
                     original_source_version=(
                         reference_source_version
-                        if architecture in reference_results
+                        if key in reference_results or key == ""
                         else None
                     ),
                     original_artifact_id=(
-                        reference_results[architecture].id
-                        if architecture in reference_results
+                        reference_results[key].id
+                        if key in reference_results
                         else None
                     ),
                     new_source_version=new_source_version,
-                    new_artifact_id=new_results[architecture].id,
+                    new_artifact_id=(
+                        new_results[key].id if key in new_results else None
+                    ),
                     status=status,
                     details=details,
                 )
-                for architecture, status, details in expected_analysis
+                for key, status, details in expected_analysis
             },
         )
 
