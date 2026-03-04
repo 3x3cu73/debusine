@@ -73,6 +73,7 @@ If you are new to Debusine, you will want to read
    howtos/create-package-repository
    howtos/manage-task-configuration-collection
    howtos/index-admin
+   howtos/set-up-incus
    howtos/contribute
    howtos/contribute-workflow
 
