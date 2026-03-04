@@ -27,6 +27,7 @@ from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import F, Model
+from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts import LocalArtifact
@@ -757,6 +758,31 @@ class Playground(ArtifactPlayground):
         ):
             return orchestrate_workflow(work_request)
 
+    def schedule_for_worker(self, worker: Worker) -> WorkRequest | None:
+        """
+        Run scheduling for a worker.
+
+        Exceptions raise by the WorkRequest during assignment are re-raised
+        instead of logged: do not use this method when testing for handling of
+        expected failures.
+
+        :returns: the work request assigned to the worker (or None)
+        """
+        # Prevent import loop
+        from debusine.server.scheduler import schedule_for_worker
+
+        def _log_work_request_assign_error(
+            _: WorkRequest, exc: Exception
+        ) -> None:
+            """Re-raise exceptions instead of logging them."""
+            raise exc
+
+        with mock.patch(
+            "debusine.server.scheduler._log_work_request_assign_error",
+            side_effect=_log_work_request_assign_error,
+        ):
+            return schedule_for_worker(worker)
+
     @context.disable_permission_checks()
     def create_worker_task(
         self,
@@ -1024,6 +1050,7 @@ class Playground(ArtifactPlayground):
         return work_request
 
     @context.disable_permission_checks()
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def create_worker(
         self,
         worker_type: WorkerType = WorkerType.EXTERNAL,

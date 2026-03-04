@@ -9,6 +9,8 @@
 
 """Tests for the database playground."""
 
+from unittest import mock
+
 import django.test
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
@@ -53,6 +55,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.scopes import ScopeRole
 from debusine.db.playground import scenarios
+from debusine.server.scheduler import AssignToWorkerError
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.worker_pools.models import (
     AWSEC2WorkerPoolSpecification,
@@ -61,6 +64,7 @@ from debusine.server.worker_pools.models import (
     WorkerPoolLimits,
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
     BackendType,
@@ -1487,3 +1491,43 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 ),
             ):
                 playground._create_worker_for_work_request(wr)
+
+    def test_schedule_for_worker_success(self) -> None:
+        playground = Playground()
+        worker = playground.create_worker()
+        work_request = playground.create_worker_task(mark_pending=True)
+
+        self.enterContext(
+            mock.patch(
+                "debusine.server.scheduler.get_candidate_work_requests",
+                return_value=WorkRequest.objects.filter(pk=work_request.pk),
+            )
+        )
+        self.enterContext(
+            mock.patch(
+                "debusine.db.models.tasks.DBProxyTask.can_run_on",
+                return_value=True,
+            )
+        )
+        self.assertEqual(playground.schedule_for_worker(worker), work_request)
+
+    def test_schedule_for_worker_task_error(self) -> None:
+        playground = Playground()
+        worker = playground.create_worker()
+        work_request = playground.create_worker_task(mark_pending=True)
+
+        self.enterContext(
+            mock.patch(
+                "debusine.server.scheduler.get_candidate_work_requests",
+                return_value=WorkRequest.objects.filter(pk=work_request.pk),
+            )
+        )
+        get_task = self.enterContext(
+            mock.patch(
+                "debusine.db.models.WorkRequest.get_task",
+                side_effect=TaskConfigError("expected failure"),
+            )
+        )
+        with self.assertRaisesRegex(AssignToWorkerError, "expected failure"):
+            playground.schedule_for_worker(worker)
+        get_task.assert_called()
