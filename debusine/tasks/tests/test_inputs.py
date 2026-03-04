@@ -695,7 +695,7 @@ class EnvironmentInputTests(InputTests[EnvironmentInput]):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task.build_architecture = mock.Mock(return_value="BUILDARCH")
+        self.task.build_architecture = "BUILDARCH"
         self.task.backend = "BACKEND"
 
     def test_defaults(self) -> None:
@@ -779,7 +779,7 @@ class OptionalEnvironmentInputTests(InputTests[OptionalEnvironmentInput]):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task.build_architecture = mock.Mock(return_value="BUILDARCH")
+        self.task.build_architecture = "BUILDARCH"
         self.task.backend = "BACKEND"
 
     def test_defaults(self) -> None:

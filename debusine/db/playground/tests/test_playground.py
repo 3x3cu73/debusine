@@ -912,6 +912,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         self.assertCountEqual(
             task_input_fields.keys(),
             [
+                "build_architecture",
                 "debusine_fqdn",
                 "environment",
                 "extra_repositories",
@@ -1088,6 +1089,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         self.assertCountEqual(
             task_input_fields.keys(),
             [
+                "build_architecture",
                 "debusine_fqdn",
                 "environment",
                 "extra_repositories",

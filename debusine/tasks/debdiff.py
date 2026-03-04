@@ -270,7 +270,7 @@ class DebDiff(
             else:
                 # TODO: It would probably be better to get the architecture
                 # of the input binary artifacts and use that.
-                parameter_summary += f" ({self.build_architecture()})"
+                parameter_summary += f" ({self.build_architecture})"
 
         return DebDiffDynamicData(
             environment_id=self.environment.id,

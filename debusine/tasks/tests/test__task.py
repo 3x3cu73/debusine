@@ -391,19 +391,6 @@ class BaseTaskTests(TestCase):
         # Assert that metadata contains data
         self.assertNotEqual(metadata, {})
 
-    def test_build_architecture_from_task_and_fallback(self) -> None:
-        self.enterContext(
-            mock.patch("debusine.tasks._task.FALLBACK_ARCHITECTURE", "risc64")
-        )
-        self.task2.data.build_architecture = "i386"
-        self.assertEqual(self.task2.build_architecture(), "i386")
-
-    def test_build_architecture_from_fallback(self) -> None:
-        self.enterContext(
-            mock.patch("debusine.tasks._task.FALLBACK_ARCHITECTURE", "risc64")
-        )
-        self.assertEqual(self.task2.build_architecture(), "risc64")
-
     def test_class_for_name_invalid_type(self) -> None:
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
@@ -726,10 +713,7 @@ class BaseTaskTests(TestCase):
             )
 
     def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.task.compute_system_required_tags(),
-            [wtags.BUILD_ARCH_PREFIX + "amd64"],
-        )
+        self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
         task_db = MockTaskDatabase()

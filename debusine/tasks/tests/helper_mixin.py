@@ -85,7 +85,10 @@ class MockTaskDatabase(TaskDatabaseInterface):
 
     def __init__(self, **field_values: Any) -> None:
         """Construct a :py:class:`MockTaskDatabase`."""
-        self.field_values: dict[str, Any] = {**field_values}
+        self.field_values: dict[str, Any] = {
+            "build_architecture": "amd64",
+            **field_values,
+        }
 
     def set_field_artifact(
         self,

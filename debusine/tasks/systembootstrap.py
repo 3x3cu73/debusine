@@ -15,15 +15,17 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import cast, override
+from typing import Any, cast, override
 from urllib.parse import urljoin
 
 import requests
 from debian.deb822 import Deb822, Release
 
+import debusine.worker.tags as wtags
 from debusine.client.client_utils import get_url_contents_sha256sum
 from debusine.client.exceptions import ContentValidationError
 from debusine.tasks import RunCommandTask
+from debusine.tasks.inputs import BuildArchitectureInput, Stage
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     SystemBootstrapData,
@@ -39,6 +41,10 @@ class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
     TASK_VERSION = 1
 
     _OS_RELEASE_FILE = "os-release"
+
+    build_architecture = BuildArchitectureInput(
+        field="bootstrap_options.architecture", stage=Stage.CONFIG
+    )
 
     @override
     def post_init(self) -> None:
@@ -205,6 +211,22 @@ class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
     @override
     def get_configuration_context(self) -> str | None:
         return self.data.bootstrap_options.architecture
+
+    @override
+    def compute_system_required_tags(self) -> set[str]:
+        tags = super().compute_system_required_tags()
+        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture)
+        return tags
+
+    @override
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
+        """Check if the specified worker can run the task."""
+        if not super().can_run_on(worker_metadata):
+            return False
+
+        return self.build_architecture in worker_metadata.get(
+            "system:architectures", []
+        )
 
     @override
     def compute_dynamic_data(self) -> BaseDynamicTaskData:

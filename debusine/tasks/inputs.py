@@ -631,7 +631,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         assert lookup is not None
         info = task_database.lookup_environment(
             lookup,
-            architecture=task.build_architecture(),
+            architecture=task.build_architecture,
             backend=task.backend if self.set_backend else None,
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=self.image_category,
@@ -664,7 +664,7 @@ class OptionalEnvironmentInput(
             return None
         info = task_database.lookup_environment(
             lookup,
-            architecture=task.build_architecture(),
+            architecture=task.build_architecture,
             backend=task.backend,
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=None,

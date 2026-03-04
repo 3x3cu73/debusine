@@ -825,6 +825,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.assertCountEqual(
             task_input_fields.keys(),
             [
+                "build_architecture",
                 "environment",
                 "input_binary_artifacts",
                 "input_source_artifact",
