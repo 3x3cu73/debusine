@@ -17,9 +17,6 @@ check:
 format:
 	pre-commit run -a ruff-format
 
-djlint:
-	tox -e djlint
-
 coverage:
 	python3 -m coverage erase
 	$(PYTHON_ENVIRONMENT) pytest --ignore=debusine/signing --cov=debusine --cov-append --cov-report= $(VERBOSE_OPTION_TESTS)

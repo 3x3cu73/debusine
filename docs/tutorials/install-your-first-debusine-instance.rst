@@ -249,7 +249,7 @@ Finally, you approve the worker on the server side:
 
 The recommended worker backend for Debusine is Incus. To use this,
 install Incus on your Debusine worker. For more details, see
-:ref:`set-up-incus`:
+:ref:`set-up-incus-on-worker`:
 
 .. code-block:: console
 
