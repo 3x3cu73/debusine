@@ -465,6 +465,7 @@ CELERY_RESULT_EXTENDED = True
 CELERY_TASK_ROUTES = {
     "debusine.server.scheduler.schedule_task": {"queue": "scheduler"},
     "debusine.server.provisioning.provision": {"queue": "provisioner"},
+    "debusine.server.provisioning.scrub": {"queue": "provisioner"},
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
