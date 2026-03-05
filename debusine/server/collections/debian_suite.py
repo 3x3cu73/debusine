@@ -371,7 +371,10 @@ class DebianSuiteManager(CollectionManagerInterface):
           the highest version.
         """
         qs = self.collection.child_items.active().filter(
-            child_type=CollectionItem.Types.ARTIFACT
+            child_type=CollectionItem.Types.ARTIFACT,
+            # Technically redundant, but helps PostgreSQL to use the correct
+            # index where available (e.g. db_ci_suite_source_idx).
+            parent_category=CollectionCategory.SUITE,
         )
         sort_by_version = True
 

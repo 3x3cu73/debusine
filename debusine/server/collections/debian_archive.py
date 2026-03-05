@@ -259,9 +259,20 @@ class DebianArchiveManager(CollectionManagerInterface):
             )
             if isinstance(via_suite, str):
                 suite_qs = suite_qs.filter(name=via_suite)
-            qs = qs.filter(parent_collection__in=suite_qs)
+            qs = qs.filter(
+                parent_collection__in=suite_qs,
+                # Technically redundant, but helps PostgreSQL to use the
+                # correct index where available (e.g. db_ci_suite_source_idx).
+                parent_category=CollectionCategory.SUITE,
+            )
         else:
-            qs = qs.filter(parent_collection=self.collection)
+            qs = qs.filter(
+                parent_collection=self.collection,
+                # Technically redundant, but helps PostgreSQL to use the
+                # correct index where available (e.g.
+                # db_ci_archive_index_path_idx).
+                parent_category=CollectionCategory.ARCHIVE,
+            )
         items = list(qs)
         if sort_by_version:
             items = sorted(
