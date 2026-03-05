@@ -998,7 +998,10 @@ class APTMirror(BaseServerTask[APTMirrorData]):
             os.environ["APT_CONFIG"] = self.make_apt_environment(temp_path)[
                 "APT_CONFIG"
             ]
-            for key in apt_pkg.config.keys():
+            # This looks like dictionary iteration, but
+            # apt_pkg.Configuration isn't a real dictionary and isn't
+            # iterable.
+            for key in apt_pkg.config.keys():  # noqa: SIM118
                 apt_pkg.config.clear(key)
             apt_pkg.init_config()
             yield

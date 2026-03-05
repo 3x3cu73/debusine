@@ -37,12 +37,12 @@ class TestCommandTests(TestCase):
             "DEBUSINE_TOKENS_DIRECTORY": "",
             "TEMPLATES": None,
         }
-        for key in self.original_settings.keys():
+        for key in self.original_settings:
             self.original_settings[key] = copy.deepcopy(getattr(settings, key))
 
     def tearDown(self) -> None:
         """Restore settings."""
-        for key in self.original_settings.keys():
+        for key in self.original_settings:
             setattr(settings, key, self.original_settings[key])
         super().tearDown()
 

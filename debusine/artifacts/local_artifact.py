@@ -271,7 +271,7 @@ class LocalArtifact[AD: data_models.ArtifactData](pydantic.BaseModel, abc.ABC):
         cls, files: dict[str, Path], suffixes: Sequence[str]
     ) -> dict[str, Path]:
         """Raise ValueError if any file does not end in one of suffixes."""
-        for file_name in files.keys():
+        for file_name in files:
             if not file_name.endswith(tuple(suffixes)):
                 raise ValueError(
                     f'Valid file suffixes: {suffixes}. '
