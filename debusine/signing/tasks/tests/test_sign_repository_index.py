@@ -30,6 +30,7 @@ from debusine.artifacts import (
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianRepositoryIndex,
     EmptyArtifactData,
     WorkRequestResults,
 )
@@ -71,7 +72,7 @@ class SignRepositoryIndexTests(
             "unsigned",
             id=2,
             category=ArtifactCategory.REPOSITORY_INDEX,
-            data=EmptyArtifactData(),
+            data=DebianRepositoryIndex(path="dists/sid/Release"),
         )
         self.task_db.field_values["suite_archive"] = [
             InputCollectionSingle(

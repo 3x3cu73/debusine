@@ -558,3 +558,26 @@ class ApplyTaskConfigurationTests(TestCase):
         )
         self.assertEqual(self.work_request.scheduler_tags_provided, [])
         self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def test_persist_input_fields(self) -> None:
+        sid = self.playground.create_debian_environment(
+            codename="sid", architecture="amd64"
+        ).artifact
+        assert sid is not None
+        source = self.playground.create_minimal_source_package_artifact()
+        work_request = self.playground.create_sbuild_work_request(
+            source=source, environment=sid, architecture="amd64"
+        )
+        self.playground.advance_work_request(work_request, mark_running=True)
+        assert work_request.dynamic_task_data is not None
+
+        fields = work_request.dynamic_task_data["task_input_fields"]
+        self.assertIn("input_source_artifact", fields)
+        self.assertIn("input_extra_binary_artifacts", fields)
+        self.assertIn("environment", fields)
+        self.assertIn("extra_repositories", fields)
+        self.assertIn("debusine_fqdn", fields)
+        self.assertEqual(
+            fields["input_source_artifact"]["artifact_id"], source.id
+        )
+        self.assertEqual(fields["environment"]["artifact_id"], sid.id)

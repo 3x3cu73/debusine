@@ -772,7 +772,20 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
         task_db = TaskDatabase(self.work_request)
         task_db.resolve_inputs(self.task)
-        return self.task.compute_dynamic_data()
+        dynamic_data = self.task.compute_dynamic_data()
+
+        # Serialize task input fields
+        task_input_fields: dict[str, Any] = {}
+        for name, field in self.task.inputs.items():
+            task_input_fields[name] = field.serialize_value(
+                getattr(self.task, name)
+            )
+
+        # We need to assign to task_input_fields, not populate it, otherwise
+        # the pydantic model will consider the field unset and not serialized
+        # it
+        dynamic_data.task_input_fields = task_input_fields
+        return dynamic_data
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

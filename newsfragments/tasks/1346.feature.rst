@@ -1,0 +1,8 @@
+Store resolved task input fields in dynamic task data.
+
+This both allows inspecting task inputs in more details, and it allows
+reconstructing the task fields from stored values.
+
+Over time, this should allow simplifying task code significantly, as it can
+rely on populated input fields and drop the need to save the needed information
+in dynamic data.
