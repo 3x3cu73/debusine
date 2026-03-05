@@ -1,0 +1,1 @@
+Optimize lookups in :collection:`debian:archive` and :collection:`debian:suite` collections to use available indexes.
