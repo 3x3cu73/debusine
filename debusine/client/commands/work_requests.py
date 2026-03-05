@@ -439,9 +439,7 @@ class Sign(DebusineCommand, group="work-request"):
 
         if local_file:
             expected_changes = [
-                file
-                for file in unsigned.files.keys()
-                if file.endswith(".changes")
+                file for file in unsigned.files if file.endswith(".changes")
             ][0]
             if local_file.name not in unsigned.files:
                 self._fail(

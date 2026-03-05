@@ -90,7 +90,7 @@ class WorkerStatus:
 
         # Add architectures with online workers, and no queued work requests
         # (those with queued work requests were already added)
-        for arch in result.external_workers_arch.keys():
+        for arch in result.external_workers_arch:
             if arch not in result.worker_tasks_arch:
                 result.worker_tasks_arch[arch] = TaskQueueSummary()
 
@@ -134,7 +134,7 @@ class WorkerStatus:
             (TaskTypes.SERVER, WorkerType.CELERY),
             (TaskTypes.SIGNING, WorkerType.SIGNING),
         ):
-            for field_name in TaskQueueSummary.model_fields.keys():
+            for field_name in TaskQueueSummary.model_fields:
                 setattr(
                     result[worker_type],
                     field_name,

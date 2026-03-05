@@ -360,6 +360,7 @@ select = [
     "RUF",      # Ruff-specific rules
     "SIM115",   # flake8-simplify: open-file-with-context-handler
     "SIM117",   # flake8-simplify: multiple-with-statements
+    "SIM118",   # flake8-simplify: in-dict-keys
     "T10",      # flake8-debugger
     "TID",      # flake8-tidy-imports
     "UP",       # pyupgrade

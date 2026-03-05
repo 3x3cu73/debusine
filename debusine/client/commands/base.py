@@ -140,7 +140,7 @@ class Command(abc.ABC):
         if group not in cls.commands_by_group:
             raise KeyError(
                 f"Command group {group!r} not found in "
-                + ', '.join(repr(x) for x in cls.commands_by_group.keys())
+                + ', '.join(repr(x) for x in cls.commands_by_group)
             )
         for command_cls in cls.commands_by_group[group]:
             # Skip deprecated commands during shell completion

@@ -494,7 +494,7 @@ def setup_server(
         servers: list[ServerInfo] = []
         servers.extend(config.servers.values())
         for info in KNOWN_SERVERS.values():
-            if info.name in config.servers.keys():
+            if info.name in config.servers:
                 continue
             servers.append(info)
         server_selector = ServerSelector(
