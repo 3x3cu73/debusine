@@ -1362,3 +1362,124 @@ class MigrationTests(TestCase):
                 ("create_child_workspace", {"suffix": "test"}, {}),
             ],
         )
+
+    def test_copy_build_arch_to_tag(self) -> None:
+        BUILD_ARCH_PREFIX = "worker:build-arch:"
+
+        migrate_from = [("db", "0045_alter_workrequest_unblock_strategy")]
+        migrate_to = [("db", "0046_copy_build_arch_to_tag")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldWorkspace = old_apps.get_model("db", "Workspace")
+        old_workspace = OldWorkspace.objects.get(
+            name=settings.DEBUSINE_DEFAULT_WORKSPACE
+        )
+        old_user = self.get_test_user_for_apps(old_apps)
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        old = {
+            # A task without build architecture (like noop)
+            "noop": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="noop",
+                task_data={},
+            ),
+            # A task that uses build_architecture (like sbuild)
+            "sbuild": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                task_data={"build_architecture": "risc64"},
+            ),
+            # A sbuild-like task with an undefined build_architecture
+            "sbuild_none": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                task_data={"build_architecture": None},
+            ),
+            # A task that uses bootstrap_options.architecture (like mmdebstrap)
+            "mmdebstrap": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="mmdebstrap",
+                task_data={"bootstrap_options": {"architecture": "arm64"}},
+            ),
+            # A mmdebstrap-like task with an undefined build architecture
+            "mmdebstrap_none": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="mmdebstrap",
+                task_data={"bootstrap_options": {"architecture": None}},
+            ),
+            # A task that already has some task-required tags
+            "sbuild_with_tags": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                task_data={"build_architecture": "i386"},
+                scheduler_tags_required=["existing_tag"],
+            ),
+            # A task that already has some task-required tags
+            "sbuild_with_arch_tags": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                task_data={"build_architecture": "ppc64el"},
+                scheduler_tags_required=[
+                    "existing_tag",
+                    BUILD_ARCH_PREFIX + "ppc64el",
+                ],
+            ),
+        }
+
+        expected_tags = {
+            "noop": [],
+            "sbuild": [BUILD_ARCH_PREFIX + "risc64"],
+            "sbuild_none": [],
+            "mmdebstrap": [BUILD_ARCH_PREFIX + "arm64"],
+            "mmdebstrap_none": [],
+            "sbuild_with_tags": ["existing_tag", BUILD_ARCH_PREFIX + "i386"],
+            "sbuild_with_arch_tags": [
+                "existing_tag",
+                BUILD_ARCH_PREFIX + "ppc64el",
+            ],
+        }
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        for name in old:
+            with self.subTest(name=name):
+                new = NewWorkRequest.objects.get(pk=old[name].pk)
+                self.assertEqual(
+                    new.scheduler_tags_required, expected_tags[name]
+                )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        # Going backwards does not remove tags, as it may remove tags that were
+        # preexisting before the migration
+        for name in old:
+            with self.subTest(name=name):
+                new_old = OldWorkRequest.objects.get(pk=old[name].pk)
+                self.assertEqual(
+                    new_old.scheduler_tags_required, expected_tags[name]
+                )
