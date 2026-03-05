@@ -1,0 +1,1 @@
+Collection search now matches anywhere in item names, instead of only matching prefixes.

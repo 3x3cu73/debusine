@@ -746,6 +746,28 @@ class CollectionSearchViewTests(CollectionViewsTestsBase):
             items, [v for k, v in self.items.items() if k.startswith("libfoo")]
         )
 
+    def test_search_partial_name_matching(self) -> None:
+        """Test collection search name allows partial matching."""
+        response = self.client.get(
+            self.trixie.get_absolute_url_search(), data={"name": "foo"}
+        )
+        self.assertResponseHTML(response)
+        ctx = response.context
+        items = ctx["paginator"].page_obj.object_list
+        self.assertCountEqual(
+            items, [v for k, v in self.items.items() if "foo" in k]
+        )
+
+    def test_search_name_case_sensitive(self) -> None:
+        """Test collection search name matching is case-sensitive."""
+        response = self.client.get(
+            self.trixie.get_absolute_url_search(), data={"name": "Foo"}
+        )
+        self.assertResponseHTML(response)
+        ctx = response.context
+        items = ctx["paginator"].page_obj.object_list
+        self.assertEqual(list(items), [])
+
     def test_search_category(self) -> None:
         """Test collection search view."""
         response = self.client.get(

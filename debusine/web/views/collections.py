@@ -310,7 +310,7 @@ class CollectionSearchView(
         form = self.get_form()
         if form.is_valid():
             if name := form.cleaned_data["name"]:
-                queryset = queryset.filter(name__startswith=name)
+                queryset = queryset.filter(name__contains=name)
             if category := form.cleaned_data["category"]:
                 queryset = queryset.filter(category=category)
             if form.cleaned_data["historical"]:
