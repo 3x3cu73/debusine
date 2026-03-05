@@ -32,6 +32,7 @@ Run with no arguments to perform all actions.
 
 Actions:
   create_directories    Create directories required by debusine.
+  enable_backports      Enable trixie-backports when on trixie.
   install_packages      Ensure that required packages are installed.
   setup_settings        Install a configuration file.
   setup_database        Configure a PostgreSQL database.
@@ -54,7 +55,7 @@ enable_backports() {
     # If we're running on trixie, then ensure that recent versions of
     # important dependencies will be installed from trixie-backports.
     if grep -q '^VERSION_CODENAME=trixie$' /etc/os-release; then
-        if grep -qr trixie-backports /etc/apt/sources.list*; then
+        if ! grep -qr trixie-backports /etc/apt/sources.list*; then
             echo ">>> Enabling trixie-backports"
             $SUDO sh -c 'cat >/etc/apt/sources.list.d/debian-backports.sources' <<EOF
 Types: deb deb-src
