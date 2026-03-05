@@ -1,0 +1,1 @@
+:workflow:`autopkgtest`, :workflow:`blhc`, :workflow:`lintian`, :workflow:`piuparts`: Fix failure to be idempotent if the state of the ``qa_suite`` collection changes.

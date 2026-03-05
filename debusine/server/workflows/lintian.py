@@ -21,6 +21,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebianSourcePackage,
     DebianUpload,
+    TaskTypes,
     get_source_package_version,
 )
 from debusine.client.models import LookupChildType
@@ -213,12 +214,23 @@ class LintianWorkflow(
         ):
             return
 
+        workflow_data_step = f"lintian-{architecture}"
         workflow_data_kwargs: dict[str, Any] = {}
+        update_qa_results_add_event_reactions = False
         if self.data.update_qa_results:
             # When updating reference results for regression tracking, task
             # failures never cause the parent workflow or dependent tasks to
             # fail.
             workflow_data_kwargs["allow_failure"] = True
+            # Save some work when re-orchestrating, and avoid idempotency
+            # problems.
+            update_qa_results_add_event_reactions = (
+                not self.work_request.children.filter(
+                    task_type=TaskTypes.WORKER,
+                    task_name="lintian",
+                    workflow_data_json__step=workflow_data_step,
+                ).exists()
+            )
 
         display_name = f"Lintian for {architecture}"
         if architecture != "all" and output.binary_all_analysis:
@@ -245,7 +257,7 @@ class LintianWorkflow(
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=display_name,
-                step=f"lintian-{architecture}",
+                step=workflow_data_step,
                 **workflow_data_kwargs,
             ),
         )
@@ -254,7 +266,7 @@ class LintianWorkflow(
         promise_name = f"{self.data.prefix}lintian-{architecture}"
         self.provides_artifact(wr, ArtifactCategory.LINTIAN, promise_name)
 
-        if self.data.update_qa_results:
+        if update_qa_results_add_event_reactions:
             # Checked by a model validator.
             assert self.data.reference_qa_results is not None
 

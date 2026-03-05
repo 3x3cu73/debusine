@@ -20,6 +20,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     DebianBlhc,
     DebianPackageBuildLog,
+    TaskTypes,
 )
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
@@ -211,12 +212,23 @@ class BlhcWorkflow(
             return
 
         package_build_log_lookup = reconstruct_lookup(package_build_log)
+        workflow_data_step = f"blhc-{architecture}"
         workflow_data_kwargs: dict[str, Any] = {}
+        update_qa_results_add_event_reactions = False
         if self.data.update_qa_results:
             # When updating reference results for regression tracking, task
             # failures never cause the parent workflow or dependent tasks to
             # fail.
             workflow_data_kwargs["allow_failure"] = True
+            # Save some work when re-orchestrating, and avoid idempotency
+            # problems.
+            update_qa_results_add_event_reactions = (
+                not self.work_request.children.filter(
+                    task_type=TaskTypes.WORKER,
+                    task_name="blhc",
+                    workflow_data_json__step=workflow_data_step,
+                ).exists()
+            )
         wr = self.work_request_ensure_child_worker(
             task_name="blhc",
             task_data=BlhcData(
@@ -231,7 +243,7 @@ class BlhcWorkflow(
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"build log hardening check for {architecture}",
-                step=f"blhc-{architecture}",
+                step=workflow_data_step,
                 **workflow_data_kwargs,
             ),
         )
@@ -239,7 +251,7 @@ class BlhcWorkflow(
         promise_name = f"{self.data.prefix}blhc-{architecture}"
         self.provides_artifact(wr, ArtifactCategory.BLHC, promise_name)
 
-        if self.data.update_qa_results:
+        if update_qa_results_add_event_reactions:
             # Checked by a model validator.
             assert self.data.reference_qa_results is not None
 

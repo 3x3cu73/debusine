@@ -9,8 +9,10 @@
 
 """Unit tests for the piuparts workflow."""
 
+import datetime as dt
 from collections.abc import Sequence
 from typing import Any, ClassVar
+from unittest import mock
 
 from django.test import override_settings
 from django.utils import timezone
@@ -731,6 +733,19 @@ class PiupartsWorkflowTests(
                 },
             },
         )
+        provide_action = ActionUpdateCollectionWithArtifacts(
+            artifact_filters={"category": ArtifactCategory.PIUPARTS},
+            collection="internal@collections",
+            name_template="reference-qa-result|piuparts-amd64",
+        )
+        skip_action = ActionSkipIfLookupResultChanged(
+            lookup=(
+                f"sid@{CollectionCategory.QA_RESULTS}/"
+                f"latest:piuparts_hello_amd64"
+            ),
+            collection_item_id=None,
+            promise_name=None,
+        )
         qa_result_action = ActionUpdateCollectionWithArtifacts(
             artifact_filters={"category": ArtifactCategory.PIUPARTS},
             collection=f"sid@{CollectionCategory.QA_RESULTS}",
@@ -744,25 +759,9 @@ class PiupartsWorkflowTests(
         )
         self.assert_work_request_event_reactions(
             child,
-            on_assignment=[
-                ActionSkipIfLookupResultChanged(
-                    lookup=(
-                        f"sid@{CollectionCategory.QA_RESULTS}/"
-                        f"latest:piuparts_hello_amd64"
-                    ),
-                    collection_item_id=None,
-                    promise_name=None,
-                )
-            ],
+            on_assignment=[skip_action],
             on_failure=[qa_result_action],
-            on_success=[
-                ActionUpdateCollectionWithArtifacts(
-                    artifact_filters={"category": ArtifactCategory.PIUPARTS},
-                    collection="internal@collections",
-                    name_template="reference-qa-result|piuparts-amd64",
-                ),
-                qa_result_action,
-            ],
+            on_success=[provide_action, qa_result_action],
         )
 
         # Completing the work request stores the QA result.
@@ -786,6 +785,31 @@ class PiupartsWorkflowTests(
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact,
             result,
+        )
+
+        # Population is idempotent, even if qa_suite changes.
+        with (
+            mock.patch.object(
+                PiupartsWorkflow,
+                "_has_current_reference_qa_result",
+                return_value=False,
+            ),
+            mock.patch.object(
+                PiupartsWorkflow,
+                "qa_suite_changed",
+                mock.PropertyMock(
+                    return_value=timezone.now() + dt.timedelta(hours=1)
+                ),
+            ),
+        ):
+            self.get_workflow(wr).populate()
+        self.assertEqual(wr.children.count(), 1)
+        child.refresh_from_db()
+        self.assert_work_request_event_reactions(
+            child,
+            on_assignment=[skip_action],
+            on_failure=[qa_result_action],
+            on_success=[provide_action, qa_result_action],
         )
 
     def test_populate_reference_qa_result_backs_off(self) -> None:
