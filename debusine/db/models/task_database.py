@@ -214,7 +214,7 @@ class TaskDatabase(TaskDatabaseInterface):
         stage: inputs.Stage | None = None,
     ) -> None:
         if stage is None:
-            stage = inputs.Stage.ALL
+            stage = inputs.Stage.RUNNING
         for inp in task.inputs.values():
             if inp.stage > stage:
                 continue

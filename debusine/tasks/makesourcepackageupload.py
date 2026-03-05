@@ -46,7 +46,7 @@ class MakeSourcePackageUpload(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     environment = EnvironmentInput()
 

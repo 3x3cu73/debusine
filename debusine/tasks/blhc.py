@@ -44,9 +44,9 @@ class Blhc(
     input_artifact = SingleInput(
         field="input.artifact",
         categories=[ArtifactCategory.PACKAGE_BUILD_LOG],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
-    environment = EnvironmentInput(stage=Stage.CONFIG)
+    environment = EnvironmentInput(stage=Stage.PENDING)
 
     @override
     def post_init(self) -> None:

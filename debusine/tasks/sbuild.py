@@ -76,7 +76,7 @@ class Sbuild(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     input_extra_binary_artifacts = MultiInput(
         field="input.extra_binary_artifacts"
@@ -86,7 +86,7 @@ class Sbuild(
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
         ],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     extra_repositories = ExtraRepositoriesInput()
     debusine_fqdn = DebusineFQDNInput()

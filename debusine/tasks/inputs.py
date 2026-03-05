@@ -50,9 +50,9 @@ class Stage(enum.IntEnum):
     """Sorted enumeration for stages in preparing tasks for scheduling."""
 
     #: Inputs needed to prepare tasks for configuration lookup
-    CONFIG = 1
+    PENDING = 1
     #: Inputs needed to prepare tasks for running
-    ALL = 2
+    RUNNING = 2
 
 
 class TaskFieldContainer:
@@ -190,7 +190,7 @@ class TaskInput[ValueType](abc.ABC):
     ) -> ValueType:
         """Resolve the input from task data."""
 
-    def __init__(self, stage: Stage = Stage.ALL) -> None:
+    def __init__(self, stage: Stage = Stage.RUNNING) -> None:
         """
         Declare an input field.
 
