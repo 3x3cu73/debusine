@@ -54,6 +54,7 @@ from debusine.tasks.inputs import (
     UploadArtifactsInput,
 )
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     BaseTaskInputArtifact,
     ExtraDebusineRepository,
     ExtraExternalRepository,
@@ -248,15 +249,66 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
         ):
             a.field
 
-    def test_field_is_resolved(self) -> None:
-        class A(TaskFieldContainer):
+
+class TaskFieldContainerTests(TestCase):
+    """Tests for :py:class:`TaskFieldContainer`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+
+        class Container(TaskFieldContainer):
             field = ConcreteTaskInput("test")
 
-        a = A()
+        self.container = Container()
 
-        self.assertFalse(a.field_is_resolved("field"))
-        a.field = "foo"
-        self.assertTrue(a.field_is_resolved("field"))
+    def test_field_is_resolved(self) -> None:
+        self.assertFalse(self.container.field_is_resolved("field"))
+        self.container.field = "foo"
+        self.assertTrue(self.container.field_is_resolved("field"))
+
+    def test_save_field_values(self) -> None:
+        self.container.field = "field value"
+
+        dynamic_data = BaseDynamicTaskData()
+        self.assertNotIn("task_input_fields", dynamic_data.model_fields_set)
+
+        self.container.save_field_values(dynamic_data)
+
+        self.assertEqual(dynamic_data.task_input_fields["field"], "field value")
+        self.assertIn("task_input_fields", dynamic_data.model_fields_set)
+
+    def test_save_field_values_preserve_existing(self) -> None:
+        self.container.field = "field value"
+
+        dynamic_data = BaseDynamicTaskData()
+        dynamic_data.task_input_fields["other"] = "other value"
+
+        self.container.save_field_values(dynamic_data)
+
+        self.assertEqual(
+            dynamic_data.task_input_fields,
+            {
+                "field": "field value",
+                "other": "other value",
+            },
+        )
+
+    def test_restore_field_values(self) -> None:
+        dynamic_data = BaseDynamicTaskData()
+        dynamic_data.task_input_fields["field"] = "field value"
+        self.assertFalse(self.container.field_is_resolved("field"))
+        self.container.restore_field_values(dynamic_data)
+        self.assertTrue(self.container.field_is_resolved("field"))
+        self.assertEqual(self.container.field, "field value")
+
+    def test_restore_field_values_ignores_undefined_fields(self) -> None:
+        dynamic_data = BaseDynamicTaskData()
+        dynamic_data.task_input_fields["field"] = "field value"
+        dynamic_data.task_input_fields["other"] = "other value"
+        self.container.restore_field_values(dynamic_data)
+        self.assertTrue(self.container.field_is_resolved("field"))
+        self.assertEqual(self.container.field, "field value")
+        self.assertNotIn("other", self.container.__dict__)
 
 
 class ConcreteDataFieldInput(DataFieldInput[int, None]):

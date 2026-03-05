@@ -30,6 +30,7 @@ from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import (
     ArtifactInfo,
+    BaseDynamicTaskData,
     BaseTaskInputArtifact,
     ExtraDebusineRepository,
     ExtraExternalRepository,
@@ -75,6 +76,36 @@ class TaskFieldContainer:
     def field_is_resolved(self, name: str) -> bool:
         """Return True if the field has been resolved."""
         return name in self.__dict__
+
+    def save_field_values(self, dynamic_data: BaseDynamicTaskData) -> None:
+        """
+        Save field values in a BaseDynamicTaskData.
+
+        Fields not defined in this container that are already saved are
+        preserved: this allows multiple field containers to serialize to the
+        same BaseDynamicTaskData, as long as their names do not conflict.
+        """
+        task_input_fields = dynamic_data.task_input_fields
+        for name, field in self.inputs.items():
+            task_input_fields[name] = field.serialize_value(getattr(self, name))
+
+        # We need to perform an assignment to task_input_fields and not just
+        # modify it in place, otherwise the pydantic model will consider the
+        # field unset and not serialize it
+        dynamic_data.task_input_fields = task_input_fields
+
+    def restore_field_values(self, dynamic_data: BaseDynamicTaskData) -> None:
+        """
+        Restore field values serialized in a BaseDynamicTaskData.
+
+        Stored fields with names not defined in this container are ignored:
+        this allows multiple field containers to serialize to the same
+        BaseDynamicTaskData, as long as their names do not conflict.
+        """
+        for name, value in dynamic_data.task_input_fields.items():
+            if (field := self.inputs.get(name)) is None:
+                continue
+            setattr(self, name, field.deserialize_value(value))
 
 
 class TaskInputKwargs(TypedDict):
