@@ -311,6 +311,8 @@ provided by all relevant data sources.
 
 For tag sets that may contain tags that are sensitive for security, there needs
 to be some level of validation before a tag is allowed to be added to the set.
+This is done by tracking the tag provenance (see:
+:ref:`scheduler-tags-provenances`).
 
 To support more complex use cases, a set of tag derivation functions may be
 applied to tag sets before finalization, where some tags are added depending on
@@ -319,12 +321,6 @@ boolean expressions evaluated on the presence of other tags.
 
 Tag merging, validation and derivation
 --------------------------------------
-
-The backend for building a tag set can be a system that:
-
-* starts with an empty tag set
-* provides a way for merging another tag set, specifying its *provenance*
-* provides a way to finalize the tag set, possibly applying tag derivation expressions
 
 The system should be configurable, possibly via the Django settings system, with:
 
@@ -348,13 +344,6 @@ the ``system`` provenance.
 Workers providing tags
 ----------------------
 
-Possible tag provenances:
-
-* *worker*, for tags provided in dynamic worker metadata when a worker
-  registers as active
-* *admin*, for tags provided in static worker metadata by the Debusine admins
-* *system*, from database queries
-
 Workers provide a list of tags in the metadata sent at connection time, which
 are computed by ``analyze_worker`` code on the worker side and stored in the
 database in the ``Worker.dynamic_metadata`` ``JSONField``.
@@ -376,10 +365,6 @@ as workers may get compromised.
 
 Workers requiring tags
 ----------------------
-
-Possible tag provenances:
-
-* *admin*, for tags provided in static worker metadata by the Debusine admins
 
 There are currently no known use cases to have worker as a provenance for
 worker-required tags.
@@ -403,15 +388,6 @@ provided only by admin-provided static worker metadata.
 Tasks providing tags
 --------------------
 
-Possible tag provenances:
-
-* *user*, work task/workspace input in ``task_data``
-* *system*, from database queries
-* *workspace*, from the task configuration system
-* *scope:…* or *group:…*, if we are going to decide to allow scopes or groups
-  to provide tags or tag inferences for task-provided tags (see
-  :ref:`this use case <blueprint-tbs-scope-provenance-use-case>`)
-
 The final set of tags provided by a task is stored in their
 ``dynamic_metadata`` ``JSONField``.
 
@@ -428,12 +404,6 @@ be tracked with a *user* provenance.
 
 Tasks requiring tags
 --------------------
-
-Possible tag provenances:
-
-* *user*, work task/workspace input in ``task_data``
-* *system*, from database queries
-* *workspace*, from the task configuration system
 
 The final set of tags required by a task is stored in their
 ``dynamic_metadata`` ``JSONField``.
