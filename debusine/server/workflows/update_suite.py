@@ -73,7 +73,7 @@ class UpdateSuiteWorkflow(Workflow[UpdateSuiteData]):
         # TODO: It would be useful to be able to run this workflow for a
         # given timestamp in order to backfill history.
         now = self._get_current_transaction_timestamp()
-        generate_task = self.work_request_ensure_child_server(
+        generate_task, _ = self.work_request_ensure_child_server(
             task_name="generatesuiteindexes",
             task_data=GenerateSuiteIndexesData(
                 suite_collection=self.data.suite_collection, generate_at=now
@@ -103,7 +103,7 @@ class UpdateSuiteWorkflow(Workflow[UpdateSuiteData]):
             (SigningMode.DETACHED, "Release.gpg"),
             (SigningMode.CLEAR, "InRelease"),
         ):
-            sign_tasks[signed_name] = self.work_request_ensure_child_signing(
+            sign_tasks[signed_name], _ = self.work_request_ensure_child_signing(
                 task_name="signrepositoryindex",
                 task_data=SignRepositoryIndexData(
                     suite_collection=self.data.suite_collection,

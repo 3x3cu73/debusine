@@ -209,7 +209,7 @@ class QAWorkflowTests(
                     "codename": "bookworm",
                 }
 
-                qa = self_.work_request_ensure_child_workflow(
+                qa, _ = self_.work_request_ensure_child_workflow(
                     task_name="qa",
                     task_data=QAWorkflowData(**{**data, **extra_data}),
                     workflow_data=WorkRequestWorkflowData(

@@ -495,7 +495,7 @@ class DebDiffWorkflow(
             self, "source_artifact", new
         )
 
-        wr = self.work_request_ensure_child_worker(
+        wr, _ = self.work_request_ensure_child_worker(
             task_name="debdiff",
             task_data=DebDiffData(
                 input=DebDiffInput(
@@ -525,7 +525,7 @@ class DebDiffWorkflow(
         environment: LookupSingle,
         extra_flags: list[DebDiffFlags],
     ) -> WorkRequest:
-        wr = self.work_request_ensure_child_worker(
+        wr, _ = self.work_request_ensure_child_worker(
             task_name="debdiff",
             task_data=DebDiffData(
                 input=DebDiffInput(

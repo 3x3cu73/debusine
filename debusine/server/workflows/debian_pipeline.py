@@ -409,7 +409,7 @@ class DebianPipelineWorkflow(
         signing_template_names: dict[str, list[str]],
     ) -> None:
         """Create work request for sbuild workflow."""
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
                 input=SbuildInput(source_artifact=source_artifact),
@@ -497,7 +497,7 @@ class DebianPipelineWorkflow(
             workflow_data = WorkRequestWorkflowData(
                 display_name="QA", step="qa"
             )
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="qa", task_data=data, workflow_data=workflow_data
         )
         # The qa workflow's children will have dependencies on the work
@@ -513,7 +513,7 @@ class DebianPipelineWorkflow(
         confirm_label: str = "Continue the workflow",
     ) -> WorkRequest:
         """Create a work request acting as a confirmation step."""
-        return self.work_request_ensure_child_wait(
+        wr, _ = self.work_request_ensure_child_wait(
             task_name="confirm",
             task_data=ConfirmData(
                 auto_confirm_if_no_failure=auto_confirm_if_no_failure,
@@ -523,6 +523,7 @@ class DebianPipelineWorkflow(
                 display_name="Confirm", step="confirm", needs_input=True
             ),
         )
+        return wr
 
     def _populate_make_signed_source(
         self,
@@ -575,7 +576,7 @@ class DebianPipelineWorkflow(
         signing_template_artifacts = LookupMultiple.model_validate(
             signing_artifacts
         )
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="make_signed_source",
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=binary_artifacts,
@@ -628,7 +629,7 @@ class DebianPipelineWorkflow(
         qa_confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package upload workflow."""
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
                 source_artifact=(
@@ -686,7 +687,7 @@ class DebianPipelineWorkflow(
         qa_confirmation: WorkRequest | None = None,
     ) -> None:
         """Create work request for package publish workflow."""
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="package_publish",
             task_data=PackagePublishWorkflowData(
                 source_artifact=source_artifact,

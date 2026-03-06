@@ -349,7 +349,7 @@ class PackagePublishWorkflow(
         self._add_build_logs(copies, target_workspace)
         self._add_task_history(copies, target_workspace)
 
-        copy_collection_items = self.work_request_ensure_child_server(
+        copy_collection_items, _ = self.work_request_ensure_child_server(
             task_name="copycollectionitems",
             task_data=CopyCollectionItemsData(copies=copies),
             # TODO: Include subject in workflow data.
@@ -361,7 +361,7 @@ class PackagePublishWorkflow(
         self.requires_artifact(copy_collection_items, copies[0].source_items)
 
         if self.data.update_indexes:
-            update_suites_callback = self.work_request_ensure_child_internal(
+            update_suites_callback, _ = self.work_request_ensure_child_internal(
                 task_name="workflow",
                 # TODO: Include subject in workflow data.
                 workflow_data=WorkRequestWorkflowData(

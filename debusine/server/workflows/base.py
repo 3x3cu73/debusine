@@ -352,7 +352,7 @@ class Workflow[
         task_data: BaseTaskData | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
-    ) -> WorkRequest:
+    ) -> tuple[WorkRequest, bool]:
         """
         Create a child WORKER work request if one does not already exist.
 
@@ -366,7 +366,9 @@ class Workflow[
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
           workflow plus this relative priority.
-        :return: new or existing :py:class:`WorkRequest`.
+        :return: tuple of ``(object, created)``, where ``object`` is the new
+          or existing :py:class:`WorkRequest` and ``created`` is a boolean
+          specifying whether a new object was created.
         """
         try:
             # Index: db_workrequest_wf_child_idx.
@@ -374,14 +376,14 @@ class Workflow[
                 task_type=TaskTypes.WORKER,
                 task_name=task_name,
                 workflow_data_json__step=workflow_data.step,
-            )
+            ), False
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_worker(
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
                 relative_priority=relative_priority,
-            )
+            ), True
 
     def work_request_ensure_child_server(
         self,
@@ -389,7 +391,7 @@ class Workflow[
         task_name: str,
         task_data: BaseTaskData | None = None,
         workflow_data: WorkRequestWorkflowData,
-    ) -> WorkRequest:
+    ) -> tuple[WorkRequest, bool]:
         """
         Create a child SERVER work request if one does not already exist.
 
@@ -400,7 +402,9 @@ class Workflow[
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
         :param workflow_data: the workflow data for the child work request.
-        :return: new or existing :py:class:`WorkRequest`.
+        :return: tuple of ``(object, created)``, where ``object`` is the new
+          or existing :py:class:`WorkRequest` and ``created`` is a boolean
+          specifying whether a new object was created.
         """
         try:
             # Index: db_workrequest_wf_child_idx.
@@ -408,13 +412,13 @@ class Workflow[
                 task_type=TaskTypes.SERVER,
                 task_name=task_name,
                 workflow_data_json__step=workflow_data.step,
-            )
+            ), False
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_server(
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-            )
+            ), True
 
     def work_request_ensure_child_internal(
         self,
@@ -425,7 +429,7 @@ class Workflow[
             WorkRequest.UnblockStrategy.DEPS
         ),
         relative_priority: int = 0,
-    ) -> WorkRequest:
+    ) -> tuple[WorkRequest, bool]:
         """
         Create a child INTERNAL work request if one does not already exist.
 
@@ -441,7 +445,9 @@ class Workflow[
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
           workflow plus this relative priority.
-        :return: new or existing :py:class:`WorkRequest`.
+        :return: tuple of ``(object, created)``, where ``object`` is the new
+          or existing :py:class:`WorkRequest` and ``created`` is a boolean
+          specifying whether a new object was created.
         """
         try:
             # Index: db_workrequest_wf_child_idx.
@@ -449,14 +455,14 @@ class Workflow[
                 task_type=TaskTypes.INTERNAL,
                 task_name=task_name,
                 workflow_data_json__step=workflow_data.step,
-            )
+            ), False
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_internal(
                 task_name=task_name,
                 workflow_data=workflow_data,
                 unblock_strategy=unblock_strategy,
                 relative_priority=relative_priority,
-            )
+            ), True
 
     def work_request_ensure_child_workflow(
         self,
@@ -465,7 +471,7 @@ class Workflow[
         task_data: BaseTaskData | None = None,
         workflow_data: WorkRequestWorkflowData,
         relative_priority: int = 0,
-    ) -> WorkRequest:
+    ) -> tuple[WorkRequest, bool]:
         """
         Create a child WORKFLOW work request if one does not already exist.
 
@@ -479,7 +485,9 @@ class Workflow[
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
           workflow plus this relative priority.
-        :return: new or existing :py:class:`WorkRequest`.
+        :return: tuple of ``(object, created)``, where ``object`` is the new
+          or existing :py:class:`WorkRequest` and ``created`` is a boolean
+          specifying whether a new object was created.
         """
         try:
             # Index: db_workrequest_wf_child_idx.
@@ -487,14 +495,14 @@ class Workflow[
                 task_type=TaskTypes.WORKFLOW,
                 task_name=task_name,
                 workflow_data_json__step=workflow_data.step,
-            )
+            ), False
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_workflow(
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
                 relative_priority=relative_priority,
-            )
+            ), True
 
     def work_request_ensure_child_signing(
         self,
@@ -502,7 +510,7 @@ class Workflow[
         task_name: str,
         task_data: BaseTaskData | None = None,
         workflow_data: WorkRequestWorkflowData,
-    ) -> WorkRequest:
+    ) -> tuple[WorkRequest, bool]:
         """
         Create a child SIGNING work request if one does not already exist.
 
@@ -516,7 +524,9 @@ class Workflow[
         :param relative_priority: if creating a new work request, set the
           base priority of the child to the effective priority of this
           workflow plus this relative priority.
-        :return: new or existing :py:class:`WorkRequest`.
+        :return: tuple of ``(object, created)``, where ``object`` is the new
+          or existing :py:class:`WorkRequest` and ``created`` is a boolean
+          specifying whether a new object was created.
         """
         try:
             # Index: db_workrequest_wf_child_idx.
@@ -524,13 +534,13 @@ class Workflow[
                 task_type=TaskTypes.SIGNING,
                 task_name=task_name,
                 workflow_data_json__step=workflow_data.step,
-            )
+            ), False
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_signing(
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-            )
+            ), True
 
     def work_request_ensure_child_wait(
         self,
@@ -538,7 +548,7 @@ class Workflow[
         task_name: str,
         task_data: BaseTaskData | None = None,
         workflow_data: WorkRequestWorkflowData,
-    ) -> WorkRequest:
+    ) -> tuple[WorkRequest, bool]:
         """
         Create a child WAIT work request if one does not already exist.
 
@@ -549,7 +559,9 @@ class Workflow[
         :param task_name: the task name for the child work request.
         :param task_data: the task data for the child work request.
         :param workflow_data: the workflow data for the child work request.
-        :return: new or existing :py:class:`WorkRequest`.
+        :return: tuple of ``(object, created)``, where ``object`` is the new
+          or existing :py:class:`WorkRequest` and ``created`` is a boolean
+          specifying whether a new object was created.
         """
         try:
             # Index: db_workrequest_wf_child_idx.
@@ -557,13 +569,13 @@ class Workflow[
                 task_type=TaskTypes.WAIT,
                 task_name=task_name,
                 workflow_data_json__step=workflow_data.step,
-            )
+            ), False
         except WorkRequest.DoesNotExist:
             return self.work_request.create_child_wait(
                 task_name=task_name,
                 task_data=task_data,
                 workflow_data=workflow_data,
-            )
+            ), True
 
     def lookup_singleton_collection(
         self,

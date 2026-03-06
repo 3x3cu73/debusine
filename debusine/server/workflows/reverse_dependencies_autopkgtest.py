@@ -426,7 +426,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
             + _lookup_multiple_to_list(self.data.context_artifacts)
         )
 
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 prefix=f"{self.data.prefix}{source.name}_{source.version}|",
