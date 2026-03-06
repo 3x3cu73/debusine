@@ -175,6 +175,8 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
     default_values: dict[str, Any] = {}
     override_values: dict[str, Any] = {}
     lock_values: list[str] = []
+    provide_tags: list[str] = []
+    require_tags: list[str] = []
     comment: str = ""
 
     def name(self) -> str:
