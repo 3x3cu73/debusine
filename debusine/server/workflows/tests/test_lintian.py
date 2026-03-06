@@ -9,8 +9,10 @@
 
 """Unit tests for the lintian workflow."""
 
+import datetime as dt
 from collections.abc import Sequence
 from typing import Any, ClassVar
+from unittest import mock
 
 from django.test import override_settings
 from django.utils import timezone
@@ -1158,13 +1160,18 @@ class LintianWorkflowTests(
         lintians = workflow.children.filter(task_name="lintian")
 
         # architecture "all" does not have a lintian job
-        self.assertEqual(lintians.count(), len(architectures) - 1)
+        concrete_architectures = [
+            architecture
+            for architecture in architectures
+            if architecture != "all"
+        ]
+        self.assertEqual(lintians.count(), len(concrete_architectures))
 
+        provide_actions: dict[str, ActionUpdateCollectionWithArtifacts] = {}
+        skip_actions: dict[str, ActionSkipIfLookupResultChanged] = {}
+        qa_result_actions: dict[str, ActionUpdateCollectionWithArtifacts] = {}
         results: dict[str, Artifact] = {}
-        for architecture in architectures:
-            if architecture == "all":
-                continue
-
+        for architecture in concrete_architectures:
             lintian = lintians.get(
                 workflow_data_json__step=f"lintian-{architecture}"
             )
@@ -1218,41 +1225,39 @@ class LintianWorkflowTests(
                 ordered=False,
             )
 
-            qa_result_action = ActionUpdateCollectionWithArtifacts(
-                collection=f"trixie@{CollectionCategory.QA_RESULTS}",
-                variables={
-                    "package": "hello",
-                    "version": self.source_artifact.data["version"],
-                    "$architecture": "architecture",
-                    "timestamp": int(source_item.created_at.timestamp()),
-                    "work_request_id": lintian.id,
-                },
+            provide_actions[architecture] = ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template=f"reference-qa-result|lintian-{architecture}",
                 artifact_filters={"category": ArtifactCategory.LINTIAN},
+            )
+            skip_actions[architecture] = ActionSkipIfLookupResultChanged(
+                lookup=(
+                    f"trixie@{CollectionCategory.QA_RESULTS}/"
+                    f"latest:lintian_hello_{architecture}"
+                ),
+                collection_item_id=None,
+                promise_name=f"reference-qa-result|lintian-{architecture}",
+            )
+            qa_result_actions[architecture] = (
+                ActionUpdateCollectionWithArtifacts(
+                    collection=f"trixie@{CollectionCategory.QA_RESULTS}",
+                    variables={
+                        "package": "hello",
+                        "version": self.source_artifact.data["version"],
+                        "$architecture": "architecture",
+                        "timestamp": int(source_item.created_at.timestamp()),
+                        "work_request_id": lintian.id,
+                    },
+                    artifact_filters={"category": ArtifactCategory.LINTIAN},
+                )
             )
             self.assert_work_request_event_reactions(
                 lintian,
-                on_assignment=[
-                    ActionSkipIfLookupResultChanged(
-                        lookup=(
-                            f"trixie@{CollectionCategory.QA_RESULTS}/"
-                            f"latest:lintian_hello_{architecture}"
-                        ),
-                        collection_item_id=None,
-                        promise_name=(
-                            f"reference-qa-result|lintian-{architecture}"
-                        ),
-                    )
-                ],
-                on_failure=[qa_result_action],
+                on_assignment=[skip_actions[architecture]],
+                on_failure=[qa_result_actions[architecture]],
                 on_success=[
-                    ActionUpdateCollectionWithArtifacts(
-                        collection="internal@collections",
-                        name_template=(
-                            f"reference-qa-result|lintian-{architecture}"
-                        ),
-                        artifact_filters={"category": ArtifactCategory.LINTIAN},
-                    ),
-                    qa_result_action,
+                    provide_actions[architecture],
+                    qa_result_actions[architecture],
                 ],
             )
 
@@ -1282,6 +1287,38 @@ class LintianWorkflowTests(
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact,
                 result,
+            )
+
+        # Population is idempotent, even if qa_suite changes.
+        with (
+            mock.patch.object(
+                LintianWorkflow,
+                "_has_current_reference_qa_result",
+                return_value=False,
+            ),
+            mock.patch.object(
+                LintianWorkflow,
+                "qa_suite_changed",
+                mock.PropertyMock(
+                    return_value=timezone.now() + dt.timedelta(hours=1)
+                ),
+            ),
+        ):
+            self.get_workflow(workflow).populate()
+        lintians = workflow.children.filter(task_name="lintian")
+        self.assertEqual(lintians.count(), len(concrete_architectures))
+        for architecture in concrete_architectures:
+            lintian = lintians.get(
+                workflow_data_json__step=f"lintian-{architecture}"
+            )
+            self.assert_work_request_event_reactions(
+                lintian,
+                on_assignment=[skip_actions[architecture]],
+                on_failure=[qa_result_actions[architecture]],
+                on_success=[
+                    provide_actions[architecture],
+                    qa_result_actions[architecture],
+                ],
             )
 
     def test_populate_reference_qa_result_backs_off(self) -> None:

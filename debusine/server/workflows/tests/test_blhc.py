@@ -12,6 +12,7 @@
 import datetime as dt
 from collections.abc import Sequence
 from typing import Any, ClassVar, NewType
+from unittest import mock
 
 from django.test import override_settings
 from django.utils import timezone
@@ -622,6 +623,18 @@ class BlhcWorkflowTests(
                 "extra_flags": [],
             },
         )
+        provide_action = ActionUpdateCollectionWithArtifacts(
+            collection="internal@collections",
+            name_template=("reference-qa-result|blhc-amd64"),
+            artifact_filters={"category": ArtifactCategory.BLHC},
+        )
+        skip_action = ActionSkipIfLookupResultChanged(
+            lookup=(
+                f"sid@{CollectionCategory.QA_RESULTS}/latest:blhc_hello_amd64"
+            ),
+            collection_item_id=old_qa_result.id,
+            promise_name="reference-qa-result|blhc-amd64",
+        )
         qa_result_action = ActionUpdateCollectionWithArtifacts(
             collection=f"sid@{CollectionCategory.QA_RESULTS}",
             variables={
@@ -635,25 +648,9 @@ class BlhcWorkflowTests(
         )
         self.assert_work_request_event_reactions(
             child,
-            on_assignment=[
-                ActionSkipIfLookupResultChanged(
-                    lookup=(
-                        f"sid@{CollectionCategory.QA_RESULTS}/"
-                        f"latest:blhc_hello_amd64"
-                    ),
-                    collection_item_id=old_qa_result.id,
-                    promise_name="reference-qa-result|blhc-amd64",
-                )
-            ],
+            on_assignment=[skip_action],
             on_failure=[qa_result_action],
-            on_success=[
-                ActionUpdateCollectionWithArtifacts(
-                    collection="internal@collections",
-                    name_template=("reference-qa-result|blhc-amd64"),
-                    artifact_filters={"category": ArtifactCategory.BLHC},
-                ),
-                qa_result_action,
-            ],
+            on_success=[provide_action, qa_result_action],
         )
 
         # Completing the work request stores the QA result.
@@ -673,6 +670,31 @@ class BlhcWorkflowTests(
                 expect_type=LookupChildType.ARTIFACT,
             ).artifact,
             result,
+        )
+
+        # Population is idempotent, even if qa_suite changes.
+        with (
+            mock.patch.object(
+                BlhcWorkflow,
+                "_has_current_reference_qa_result",
+                return_value=False,
+            ),
+            mock.patch.object(
+                BlhcWorkflow,
+                "qa_suite_changed",
+                mock.PropertyMock(
+                    return_value=timezone.now() + dt.timedelta(hours=1)
+                ),
+            ),
+        ):
+            self.get_workflow(wr).populate()
+        self.assertEqual(wr.children.count(), 1)
+        child.refresh_from_db()
+        self.assert_work_request_event_reactions(
+            child,
+            on_assignment=[skip_action],
+            on_failure=[qa_result_action],
+            on_success=[provide_action, qa_result_action],
         )
 
     def test_populate_reference_qa_result_backs_off(self) -> None:

@@ -18,6 +18,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebianBinaryPackage,
     DebianUpload,
+    TaskTypes,
     get_source_package_version,
 )
 from debusine.client.models import LookupChildType
@@ -131,12 +132,23 @@ class PiupartsWorkflow(
         )
 
         # Create work-request (idempotent)
+        workflow_data_step = f"piuparts-{build_architecture}"
         workflow_data_kwargs: dict[str, Any] = {}
+        update_qa_results_add_event_reactions = False
         if self.data.update_qa_results:
             # When updating reference results for regression tracking, task
             # failures never cause the parent workflow or dependent tasks to
             # fail.
             workflow_data_kwargs["allow_failure"] = True
+            # Save some work when re-orchestrating, and avoid idempotency
+            # problems.
+            update_qa_results_add_event_reactions = (
+                not self.work_request.children.filter(
+                    task_type=TaskTypes.WORKER,
+                    task_name="piuparts",
+                    workflow_data_json__step=workflow_data_step,
+                ).exists()
+            )
         wr = self.work_request_ensure_child_worker(
             task_name="piuparts",
             task_data=PiupartsData(
@@ -151,7 +163,7 @@ class PiupartsWorkflow(
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Piuparts {build_architecture}",
-                step=f"piuparts-{build_architecture}",
+                step=workflow_data_step,
                 **workflow_data_kwargs,
             ),
         )
@@ -164,7 +176,7 @@ class PiupartsWorkflow(
         promise_name = f"{self.data.prefix}piuparts-{build_architecture}"
         self.provides_artifact(wr, ArtifactCategory.PIUPARTS, promise_name)
 
-        if self.data.update_qa_results:
+        if update_qa_results_add_event_reactions:
             # Checked by a model validator.
             assert self.data.reference_qa_results is not None
 
