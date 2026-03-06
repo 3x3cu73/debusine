@@ -1444,6 +1444,18 @@ class MigrationTests(TestCase):
                     BUILD_ARCH_PREFIX + "ppc64el",
                 ],
             ),
+            # A task that already has some task-required tags
+            "mmdebstrap_with_arch_tags": OldWorkRequest.objects.create(
+                workspace=old_workspace,
+                created_by=old_user,
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                task_data={"bootstrap_options": {"architecture": "ppc64el"}},
+                scheduler_tags_required=[
+                    "existing_tag",
+                    BUILD_ARCH_PREFIX + "ppc64el",
+                ],
+            ),
         }
 
         expected_tags = {
@@ -1454,6 +1466,10 @@ class MigrationTests(TestCase):
             "mmdebstrap_none": [],
             "sbuild_with_tags": ["existing_tag", BUILD_ARCH_PREFIX + "i386"],
             "sbuild_with_arch_tags": [
+                "existing_tag",
+                BUILD_ARCH_PREFIX + "ppc64el",
+            ],
+            "mmdebstrap_with_arch_tags": [
                 "existing_tag",
                 BUILD_ARCH_PREFIX + "ppc64el",
             ],
@@ -1471,7 +1487,6 @@ class MigrationTests(TestCase):
                 self.assertEqual(
                     new.scheduler_tags_required, expected_tags[name]
                 )
-
         executor.loader.build_graph()
         executor.migrate(migrate_from)
 
