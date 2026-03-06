@@ -360,14 +360,14 @@ class ApplyTaskConfigurationTests(TestCase):
         self.make_scheduler_tags_provided = self.enterContext(
             mock.patch.object(
                 task,
-                "_make_scheduler_tags_provided",
+                "compute_scheduler_tags_provided",
                 return_value=["provided"],
             )
         )
         self.make_scheduler_tags_required = self.enterContext(
             mock.patch.object(
                 task,
-                "_make_scheduler_tags_required",
+                "compute_scheduler_tags_required",
                 return_value=["required"],
             )
         )
@@ -376,7 +376,9 @@ class ApplyTaskConfigurationTests(TestCase):
     def get_task(self) -> DBTask[Any, Any]:
         return self.patch_task(self.work_request.get_task())
 
-    def assertConfigured(self, with_task_config: bool = True) -> None:
+    def assertConfigured(
+        self, task: DBTask[Any, Any], with_task_config: bool = True
+    ) -> None:
         """The task has been configured."""
         self.prepare_for_configuration.assert_called_once()
         self.lookup_task_configuration_collection.assert_called_once()
@@ -384,9 +386,7 @@ class ApplyTaskConfigurationTests(TestCase):
             self.apply_configuration.assert_called_once_with(
                 self.work_request.task_data,
                 self.lookup_task_configuration_collection.return_value,
-                self.work_request.task_type,
-                self.work_request.task_name,
-                *self.get_task_configuration_subject_context.return_value,
+                task,
             )
         else:
             self.apply_configuration.assert_not_called()
@@ -504,12 +504,12 @@ class ApplyTaskConfigurationTests(TestCase):
         self.lookup_task_configuration_collection.return_value = None
 
         task.apply_task_configuration()
-        self.assertConfigured(with_task_config=False)
+        self.assertConfigured(task, with_task_config=False)
 
     def test_config_collection_lookup_succeeds(self) -> None:
         task = self.get_task()
         task.apply_task_configuration()
-        self.assertConfigured()
+        self.assertConfigured(task)
 
     def test_apply_configuration_fails(self) -> None:
         task = self.get_task()
@@ -525,7 +525,7 @@ class ApplyTaskConfigurationTests(TestCase):
         self.assertEqual(self.work_request.scheduler_tags_provided, [])
         self.assertEqual(self.work_request.scheduler_tags_required, [])
 
-    def test_make_scheduler_tags_required_fails(self) -> None:
+    def test_compute_scheduler_tags_required_fails(self) -> None:
         task = self.get_task()
         self.make_scheduler_tags_required.side_effect = TaskConfigError(
             "expected error"
@@ -541,7 +541,7 @@ class ApplyTaskConfigurationTests(TestCase):
         self.assertEqual(self.work_request.scheduler_tags_provided, [])
         self.assertIsNone(self.work_request.dynamic_task_data)
 
-    def test_make_scheduler_tags_provided_fails(self) -> None:
+    def test_compute_scheduler_tags_provided_fails(self) -> None:
         task = self.get_task()
         self.make_scheduler_tags_provided.side_effect = TaskConfigError(
             "expected error"

@@ -19,15 +19,14 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.db.models import Collection, CollectionItem
+from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
 from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.debusine_task_configuration import (
+    ConfigurationLookup,
     apply_configuration,
     build_configuration,
-    list_configuration,
-    lookup_config_by_name,
-    lookup_templates,
 )
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
@@ -193,8 +192,12 @@ class DebusineTaskConfigurationManagerTests(TaskConfigTestCase):
         self.assertEqual(self.manager.lookup("name:template:test"), item)
 
 
-class ConfigLookupTests(TaskConfigTestCase):
-    """Tests for the lookup_* methods."""
+class ConfigurationLookupTests(TaskConfigTestCase):
+    """Tests for :py:class:`ConfigurationLookup`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.config_lookup = ConfigurationLookup(self.collection)
 
     def test_lookup_config_by_name_successful(self) -> None:
         entry = DebusineTaskConfiguration(
@@ -202,7 +205,7 @@ class ConfigLookupTests(TaskConfigTestCase):
         )
         self._add_config(entry)
         self.assertEqual(
-            lookup_config_by_name(self.collection, entry.name()),
+            self.config_lookup.lookup_config_by_name(entry.name()),
             entry,
         )
 
@@ -215,14 +218,14 @@ class ConfigLookupTests(TaskConfigTestCase):
         )
         self._add_config(entry)
         self.assertEqual(
-            lookup_config_by_name(self.collection, entry.name()),
+            self.config_lookup.lookup_config_by_name(entry.name()),
             entry,
         )
 
     def test_lookup_config_by_name_missing(self) -> None:
         """Lookup returns None if the named item does not exist."""
         self.assertIsNone(
-            lookup_config_by_name(self.collection, "Worker:noop::")
+            self.config_lookup.lookup_config_by_name("Worker:noop::")
         )
 
     def test_lookup_config_by_name_corrupted(self) -> None:
@@ -238,7 +241,7 @@ class ConfigLookupTests(TaskConfigTestCase):
             r"(?s)debusine:task-configuration item does not validate"
             r".+Extra inputs are not permitted",
         ):
-            lookup_config_by_name(self.collection, entry.name())
+            self.config_lookup.lookup_config_by_name(entry.name())
 
     def test_lookup_templates_empty(self) -> None:
         """Lookup templates with use_templates is empty."""
@@ -246,7 +249,7 @@ class ConfigLookupTests(TaskConfigTestCase):
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         self.assertEqual(
-            list(lookup_templates(self.collection, entry)),
+            list(self.config_lookup.lookup_templates(entry)),
             [],
         )
 
@@ -261,7 +264,7 @@ class ConfigLookupTests(TaskConfigTestCase):
             TaskConfigError,
             r"Worker:noop:: references missing template 'missing'",
         ):
-            list(lookup_templates(self.collection, entry))
+            list(self.config_lookup.lookup_templates(entry))
 
     def test_lookup_templates_found(self) -> None:
         """Lookup templates with one template."""
@@ -276,9 +279,29 @@ class ConfigLookupTests(TaskConfigTestCase):
             use_templates=["template"],
         )
         self.assertEqual(
-            list(lookup_templates(self.collection, entry)),
+            list(self.config_lookup.lookup_templates(entry)),
             [template],
         )
+
+    def test_lookup_templates_corrupted(self) -> None:
+        template = DebusineTaskConfiguration(
+            template="template",
+        )
+        item = self._add_config(template)
+        item.data["corrupted"] = True
+        item.save()
+
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            use_templates=["template"],
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"(?s)debusine:task-configuration item does not validate"
+            r".+Extra inputs are not permitted",
+        ):
+            list(self.config_lookup.lookup_templates(entry))
 
     def test_lookup_templates_diamond(self) -> None:
         """Lookup templates with a diamond dependency."""
@@ -299,7 +322,7 @@ class ConfigLookupTests(TaskConfigTestCase):
             use_templates=["ab"],
         )
         self.assertEqual(
-            list(lookup_templates(self.collection, entry)),
+            list(self.config_lookup.lookup_templates(entry)),
             [base, a, base, b, ab],
         )
 
@@ -319,7 +342,7 @@ class ConfigLookupTests(TaskConfigTestCase):
             TaskConfigError,
             r"template:b: template lookup cycle detected: a→b→a",
         ):
-            list(lookup_templates(self.collection, entry))
+            list(self.config_lookup.lookup_templates(entry))
 
     def test_list_configuration_no_templates(self) -> None:
         """list_configuration with no templates."""
@@ -328,22 +351,20 @@ class ConfigLookupTests(TaskConfigTestCase):
         )
         self._add_config(entry)
         self.assertEqual(
-            list(list_configuration(self.collection, entry.name())),
+            list(self.config_lookup.list_configuration(entry.name())),
             [entry],
         )
 
     def test_list_configuration_missing_item(self) -> None:
         """list_configuration with a missing names yields no entries."""
         self.assertEqual(
-            list(list_configuration(self.collection, "Worker:noop::")),
+            list(self.config_lookup.list_configuration("Worker:noop::")),
             [],
         )
 
     def test_list_configuration_templates_first(self) -> None:
         """list_configuration yields templates before items."""
-        a = DebusineTaskConfiguration(
-            template="a",
-        )
+        a = DebusineTaskConfiguration(template="a")
         entry = DebusineTaskConfiguration(
             task_type=TaskTypes.WORKER,
             task_name="noop",
@@ -352,13 +373,71 @@ class ConfigLookupTests(TaskConfigTestCase):
         self._add_config(entry)
         with mock.patch(
             "debusine.server.collections"
-            ".debusine_task_configuration.lookup_templates",
+            ".debusine_task_configuration.ConfigurationLookup.lookup_templates",
             return_value=iter((a, a, a)),
         ):
             self.assertEqual(
-                list(list_configuration(self.collection, entry.name())),
+                list(self.config_lookup.list_configuration(entry.name())),
                 [entry, a, a, a],
             )
+
+    def test_filter_by_tags(self) -> None:
+        template = DebusineTaskConfiguration(template="a")
+        self._add_config(template)
+        for idx, (
+            has_provided,
+            has_required,
+            want_provided,
+            want_required,
+            matched,
+        ) in enumerate(
+            (
+                ([], [], [], [], True),
+                ([], [], ["a"], [], False),
+                ([], [], [], ["a"], False),
+                ([], [], ["a"], ["a"], False),
+                ([], ["a"], ["a"], [], False),
+                (["a"], [], [], ["a"], False),
+                (["a"], [], [], [], True),
+                ([], ["a"], [], [], True),
+                (["a"], ["a"], [], [], True),
+                (["a"], [], ["a"], [], True),
+                ([], ["a"], [], ["a"], True),
+                (["a", "b"], ["a", "b"], ["b"], ["a"], True),
+                (["a"], ["b"], ["a", "b"], ["a", "b"], False),
+            )
+        ):
+            with self.subTest(
+                has_provided=has_provided,
+                has_required=has_required,
+                want_provided=want_provided,
+                want_required=want_required,
+            ):
+                entry = DebusineTaskConfiguration(
+                    task_type=TaskTypes.WORKER,
+                    task_name="noop",
+                    subject=str(idx),
+                )
+                if want_provided:
+                    entry.tags_provided = want_provided
+                if want_required:
+                    entry.tags_required = want_required
+                self._add_config(entry)
+
+                lookup = ConfigurationLookup(self.collection)
+
+                # Tags from the task influence looking up entries
+                lookup.set_tags_provided(has_provided)
+                lookup.set_tags_required(has_required)
+                result = lookup.lookup_config_by_name(entry.name())
+                if matched:
+                    self.assertEqual(result, entry)
+                else:
+                    self.assertIsNone(result)
+
+                # Templates are looked up regardless of tags
+                result = lookup.lookup_template("a")
+                self.assertEqual(result, template)
 
 
 class BuildConfigurationTests(unittest.TestCase):
@@ -463,12 +542,22 @@ class BuildConfigurationTests(unittest.TestCase):
 class ApplyConfigurationTests(TaskConfigTestCase):
     """Test :py:func:apply_configuration`."""
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.task = mock.MagicMock(spec=DBTask)
+        self.task.TASK_TYPE = TaskTypes.WORKER
+        self.task.name = "noop"
+        self.task.get_task_configuration_subject_context.return_value = (
+            None,
+            None,
+        )
+        self.task.compute_scheduler_tags_provided.return_value = []
+        self.task.compute_scheduler_tags_required.return_value = []
+
     def test_no_config(self) -> None:
         """Test without configuration to apply."""
         task_data: dict[str, Any] = {}
-        apply_configuration(
-            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
-        )
+        apply_configuration(task_data, self.collection, self.task)
         self.assertEqual(task_data, {"task_configuration": self.collection.pk})
 
     def test_with_config(self) -> None:
@@ -485,9 +574,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
             "key": "value",
             "override": "original",
         }
-        apply_configuration(
-            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
-        )
+        apply_configuration(task_data, self.collection, self.task)
         self.assertEqual(
             task_data,
             {
@@ -508,9 +595,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         self._add_config(entry)
 
         task_data: dict[str, Any] = {"default": None}
-        apply_configuration(
-            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
-        )
+        apply_configuration(task_data, self.collection, self.task)
         self.assertEqual(
             task_data,
             {"default": "added", "task_configuration": self.collection.pk},
@@ -525,9 +610,7 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         self._add_config(entry)
 
         task_data: dict[str, Any] = {"default": "already set"}
-        apply_configuration(
-            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
-        )
+        apply_configuration(task_data, self.collection, self.task)
         self.assertEqual(
             task_data,
             {
@@ -535,3 +618,48 @@ class ApplyConfigurationTests(TaskConfigTestCase):
                 "task_configuration": self.collection.pk,
             },
         )
+
+    def test_subject_context_used_to_lookup_names(self) -> None:
+        self.task.get_task_configuration_subject_context.return_value = [
+            "subject",
+            "context",
+        ]
+        get_lookup_names = self.enterContext(
+            self.spy(
+                "debusine.artifacts.models.DebusineTaskConfiguration"
+                ".get_lookup_names"
+            )
+        )
+        apply_configuration({}, self.collection, self.task)
+        self.task.get_task_configuration_subject_context.assert_called_once()
+        get_lookup_names.assert_called_once_with(
+            TaskTypes.WORKER, "noop", "subject", "context"
+        )
+
+    def test_scheduler_tags_passed_to_lookup(self) -> None:
+        for provided, required in (
+            ([], []),
+            (["a"], []),
+            ([], ["a"]),
+            (["a"], ["b"]),
+        ):
+            with (
+                self.subTest(provided=provided, required=required),
+                mock.patch(
+                    "debusine.server.collections.debusine_task_configuration"
+                    ".ConfigurationLookup.set_tags_provided"
+                ) as set_tags_provided,
+                mock.patch(
+                    "debusine.server.collections.debusine_task_configuration"
+                    ".ConfigurationLookup.set_tags_required"
+                ) as set_tags_required,
+            ):
+                self.task.compute_scheduler_tags_provided.return_value = (
+                    provided
+                )
+                self.task.compute_scheduler_tags_required.return_value = (
+                    required
+                )
+                apply_configuration({}, self.collection, self.task)
+                set_tags_provided.assert_called_once_with(provided)
+                set_tags_required.assert_called_once_with(required)
