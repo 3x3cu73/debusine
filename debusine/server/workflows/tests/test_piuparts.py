@@ -183,7 +183,7 @@ class PiupartsWorkflowTests(
                 source_data = source_artifact.create_data()
                 assert isinstance(source_data, DebianSourcePackage)
 
-                sbuild = self_.work_request_ensure_child_workflow(
+                sbuild, _ = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -217,7 +217,7 @@ class PiupartsWorkflowTests(
                     )
                 sbuild.unblock_workflow_children()
 
-                piuparts = self_.work_request_ensure_child_workflow(
+                piuparts, _ = self_.work_request_ensure_child_workflow(
                     task_name="piuparts",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(

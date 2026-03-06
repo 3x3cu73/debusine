@@ -230,7 +230,7 @@ class PackageUploadWorkflow(
 
         :returns: Lookup of the signed artifact in the collection
         """
-        wr = self.work_request_ensure_child_worker(
+        wr, _ = self.work_request_ensure_child_worker(
             task_name="makesourcepackageupload",
             task_data=MakeSourcePackageUploadData(
                 input=MakeSourcePackageUploadInput(source_artifact=lookup),
@@ -272,7 +272,7 @@ class PackageUploadWorkflow(
         :returns: lookup of the signed artifact
         """
         if key is not None:
-            signer = self.work_request_ensure_child_signing(
+            signer, _ = self.work_request_ensure_child_signing(
                 task_name="debsign",
                 task_data=DebsignData(unsigned=unsigned_artifact, key=key),
                 workflow_data=WorkRequestWorkflowData(
@@ -282,7 +282,7 @@ class PackageUploadWorkflow(
             )
 
         else:
-            signer = self.work_request_ensure_child_wait(
+            signer, _ = self.work_request_ensure_child_wait(
                 task_name="externaldebsign",
                 task_data=ExternalDebsignData(unsigned=unsigned_artifact),
                 workflow_data=WorkRequestWorkflowData(
@@ -321,7 +321,7 @@ class PackageUploadWorkflow(
         -Create a single work request of type MergeUpload
         """
         if self.data.merge_uploads:
-            wr = self.work_request_ensure_child_worker(
+            wr, _ = self.work_request_ensure_child_worker(
                 task_name="mergeuploads",
                 task_data=MergeUploadsData(
                     input=MergeUploadsInput(
@@ -384,7 +384,7 @@ class PackageUploadWorkflow(
                     assert source_upload is None
                     source_upload = upload
 
-            uploader = self.work_request_ensure_child_server(
+            uploader, _ = self.work_request_ensure_child_server(
                 task_name="packageupload",
                 task_data=PackageUploadData(
                     input=PackageUploadInput(upload=upload),

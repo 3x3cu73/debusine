@@ -21,7 +21,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResultStatus,
-    TaskTypes,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
@@ -184,22 +183,12 @@ class AutopkgtestWorkflow(
         )
         workflow_data_step = f"autopkgtest-{architecture}"
         workflow_data_kwargs: dict[str, Any] = {}
-        update_qa_results_add_event_reactions = False
         if self.data.update_qa_results:
             # When updating reference results for regression tracking, task
             # failures never cause the parent workflow or dependent tasks to
             # fail.
             workflow_data_kwargs["allow_failure"] = True
-            # Save some work when re-orchestrating, and avoid idempotency
-            # problems.
-            update_qa_results_add_event_reactions = (
-                not self.work_request.children.filter(
-                    task_type=TaskTypes.WORKER,
-                    task_name="autopkgtest",
-                    workflow_data_json__step=workflow_data_step,
-                ).exists()
-            )
-        wr = self.work_request_ensure_child_worker(
+        wr, created = self.work_request_ensure_child_worker(
             task_name="autopkgtest",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
@@ -214,7 +203,7 @@ class AutopkgtestWorkflow(
         promise_name = f"{self.data.prefix}autopkgtest-{architecture}"
         self.provides_artifact(wr, ArtifactCategory.AUTOPKGTEST, promise_name)
 
-        if update_qa_results_add_event_reactions:
+        if created and self.data.update_qa_results:
             # Checked by a model validator.
             assert self.data.reference_qa_results is not None
 
@@ -249,7 +238,7 @@ class AutopkgtestWorkflow(
             # Checked by a model validator.
             assert self.data.reference_prefix
 
-            regression_analysis = self.work_request_ensure_child_internal(
+            regression_analysis, _ = self.work_request_ensure_child_internal(
                 task_name="workflow",
                 workflow_data=WorkRequestWorkflowData(
                     allow_dependency_failures=True,

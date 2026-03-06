@@ -137,7 +137,7 @@ class UpdateEnvironmentsWorkflow(
             repository.setdefault("suite", codename)
 
         # Create the work request with its event reactions
-        wr = self.work_request_ensure_child_worker(
+        wr, _ = self.work_request_ensure_child_worker(
             task_name=task_name,
             task_data=task_data_class(**task_data),
             workflow_data=WorkRequestWorkflowData(

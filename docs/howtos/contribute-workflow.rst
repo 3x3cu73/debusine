@@ -114,7 +114,7 @@ this:
 .. code-block:: python
 
     def populate(self) -> None:
-        wr = self.work_request_ensure_child_workflow(...)
+        wr, _ = self.work_request_ensure_child_workflow(...)
         self.orchestrate_child(wr)
 
 In some exceptional cases the sub-workflow's orchestrator may not be able to
@@ -125,7 +125,7 @@ sort of structure:
 .. code-block:: python
 
     def populate(self) -> None:
-        wr = self.work_request_ensure_child_workflow(...)
+        wr, _ = self.work_request_ensure_child_workflow(...)
         self.requires_artifact(wr, ...)
         self.orchestrate_child(wr)
 

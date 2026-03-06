@@ -450,17 +450,19 @@ class WorkflowTests(TestCase):
                 factory_method = getattr(
                     w, f"work_request_ensure_child_{method}"
                 )
-                wr_created = factory_method(**kwargs)
+                wr_created, created = factory_method(**kwargs)
 
                 # One work_request got created
                 self.assertEqual(w.work_request.children.count(), 1)
+                self.assertTrue(created)
 
                 # Try creating a new one (same task_name, task_data,
                 # workflow_data...)
-                wr_returned = factory_method(**kwargs)
+                wr_returned, created = factory_method(**kwargs)
 
                 # No new work request created
                 self.assertEqual(w.work_request.children.count(), 1)
+                self.assertFalse(created)
 
                 # Returned the same as had been created
                 self.assertEqual(wr_created, wr_returned)

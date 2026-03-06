@@ -306,7 +306,7 @@ class QAWorkflow(
         allow_failure: bool,
     ) -> None:
         """Create work request for autopkgtest workflow."""
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="autopkgtest",
             task_data=AutopkgtestWorkflowData(
                 prefix=prefix,
@@ -355,7 +355,7 @@ class QAWorkflow(
         allow_failure: bool,
     ) -> None:
         """Create work request for reverse_dependencies_autopkgtest workflow."""
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="reverse_dependencies_autopkgtest",
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
                 prefix=prefix,
@@ -405,7 +405,7 @@ class QAWorkflow(
         allow_failure: bool,
     ) -> None:
         """Create work request for lintian workflow."""
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
                 prefix=prefix,
@@ -472,7 +472,7 @@ class QAWorkflow(
         )
         if environment is not None:
             data.environment = environment
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="piuparts",
             task_data=data,
             workflow_data=WorkRequestWorkflowData(
@@ -506,7 +506,7 @@ class QAWorkflow(
             arch_all_build_architecture=arch_all_build_architecture,
         )
 
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="debdiff",
             task_data=data,
             workflow_data=WorkRequestWorkflowData(
@@ -539,7 +539,7 @@ class QAWorkflow(
         arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
-        wr = self.work_request_ensure_child_workflow(
+        wr, _ = self.work_request_ensure_child_workflow(
             task_name="blhc",
             task_data=BlhcWorkflowData(
                 prefix=prefix,
@@ -583,7 +583,7 @@ class QAWorkflow(
 
     def _populate_regression_analysis_callback(self) -> None:
         """Create a final callback to collate regression analysis results."""
-        wr = self.work_request_ensure_child_internal(
+        wr, _ = self.work_request_ensure_child_internal(
             task_name="workflow",
             workflow_data=WorkRequestWorkflowData(
                 allow_failure=False,

@@ -125,7 +125,7 @@ class BlhcWorkflowTests(
                 assert isinstance(source_data, DebianSourcePackage)
                 assert architectures is not None
 
-                sbuild = self_.work_request_ensure_child_workflow(
+                sbuild, _ = self_.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -160,7 +160,7 @@ class BlhcWorkflowTests(
                     )
                 sbuild.unblock_workflow_children()
 
-                blhc = self_.work_request_ensure_child_workflow(
+                blhc, _ = self_.work_request_ensure_child_workflow(
                     task_name="blhc",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(

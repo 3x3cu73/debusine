@@ -149,7 +149,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
 
             def populate(self) -> None:
                 """Populate the pipeline."""
-                sbuild = self.work_request_ensure_child_workflow(
+                sbuild, _ = self.work_request_ensure_child_workflow(
                     task_name="sbuild",
                     task_data=SbuildWorkflowData(
                         input=SbuildInput(source_artifact=source_artifact.id),
@@ -162,7 +162,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                 )
                 self.orchestrate_child(sbuild)
 
-                package_publish = self.work_request_ensure_child_workflow(
+                package_publish, _ = self.work_request_ensure_child_workflow(
                     task_name="package_publish",
                     task_data=task_data,
                     workflow_data=WorkRequestWorkflowData(
