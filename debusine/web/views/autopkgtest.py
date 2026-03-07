@@ -19,7 +19,7 @@ from more_itertools import peekable
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
-from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.models import Artifact, FileInArtifact
 from debusine.db.models.tasks import DBTask
 from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.web.views import view_utils
@@ -33,10 +33,10 @@ DBAutopkgtest: TypeAlias = DBTask[AutopkgtestData, AutopkgtestDynamicData]
 class AutopkgtestTab(Tab):
     """Autopkgtest specialized tab."""
 
-    def __init__(self, work_request: WorkRequest, task: DBAutopkgtest) -> None:
+    def __init__(self, task: DBAutopkgtest) -> None:
         """Define this tab."""
         super().__init__(name="autopkgtest", label="Autopkgtest")
-        self.work_request = work_request
+        self.work_request = task.work_request
         self.task = task
 
     @staticmethod
@@ -240,7 +240,7 @@ class AutopkgtestViewWorkRequestPlugin(WorkRequestPlugin):
 
     @override
     def add_tabs(self, tabs: list[Tab]) -> None:
-        tabs.insert(0, AutopkgtestTab(self.work_request, self.task))
+        tabs.insert(0, AutopkgtestTab(self.task))
 
     @override
     def get_context_data(self) -> dict[str, Any]:

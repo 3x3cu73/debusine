@@ -16,7 +16,7 @@ from typing import Any, TypeAlias, override
 
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import BaseArtifactDataModel, TaskTypes
-from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.models import Artifact, FileInArtifact
 from debusine.db.models.tasks import DBTask
 from debusine.tasks import Lintian
 from debusine.tasks.models import LintianData, LintianDynamicData
@@ -45,10 +45,10 @@ class LintianAnalysisTag(BaseArtifactDataModel):
 class LintianTab(Tab):
     """Lintian specialized tab."""
 
-    def __init__(self, work_request: WorkRequest, task: DBLintian) -> None:
+    def __init__(self, task: DBLintian) -> None:
         """Define this tab."""
         super().__init__(name="lintian", label="Lintian")
-        self.work_request = work_request
+        self.work_request = task.work_request
         self.task = task
 
     @classmethod
@@ -294,7 +294,7 @@ class LintianViewWorkRequestPlugin(WorkRequestPlugin):
 
     @override
     def add_tabs(self, tabs: list[Tab]) -> None:
-        tabs.insert(0, LintianTab(self.work_request, self.task))
+        tabs.insert(0, LintianTab(self.task))
 
     def do_get_description_data(self) -> dict[str, Any]:
         """Parse metadata."""

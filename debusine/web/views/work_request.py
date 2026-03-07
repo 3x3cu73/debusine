@@ -164,9 +164,23 @@ class WorkRequestDetailView(
             return None
 
     @functools.cached_property
+    def task(self) -> DBTask[Any] | None:
+        """
+        Get the task for the current work request.
+
+        :return: the task, or None if the task data fails to validate
+        """
+        try:
+            return self.object.get_task()
+        except (TaskConfigError, InternalTaskError):
+            return None
+
+    @functools.cached_property
     def plugin(self) -> "WorkRequestPlugin | None":
         """Return the work request plugin, if defined."""
-        return WorkRequestPlugin.plugin_for(self.object)
+        if self.task is None:
+            return None
+        return WorkRequestPlugin.plugin_for(self.task)
 
     def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
@@ -395,27 +409,19 @@ class WorkRequestDetailView(
             # response will return the generic WorkRequest view
             ctx["specialized_view_path"] = self.request.path
 
-        try:
-            task = self.object.get_task()
-
-            if self.object.is_workflow:
-                assert isinstance(task, Workflow)
-        except (TaskConfigError, InternalTaskError):
-            task = None
-
         if self.object.requires_confirmation:
-            assert isinstance(task, Confirm)
+            assert isinstance(self.task, Confirm)
             ctx["confirm_form"] = WorkRequestConfirmForm()
-            ctx["confirm_label"] = task.data.confirm_label
-            ctx["deny_label"] = task.data.deny_label
+            ctx["confirm_label"] = self.task.data.confirm_label
+            ctx["deny_label"] = self.task.data.deny_label
 
-        if isinstance(task, Workflow):
+        if isinstance(self.task, Workflow):
             ctx["input_artifacts_list"], input_artifacts = (
-                self._get_workflow_input_artifacts(task)
+                self._get_workflow_input_artifacts(self.task)
             )
         else:
             ctx["input_artifacts_table"], input_artifacts = (
-                self._get_task_input_artifacts(task)
+                self._get_task_input_artifacts(self.task)
             )
 
         built_artifacts_table = ArtifactTable(
@@ -570,20 +576,20 @@ class WorkRequestPlugin(abc.ABC):
         """Register the plugin."""
         cls._work_request_plugins[(cls.task_type, cls.task_name)] = cls
 
-    def __init__(self, work_request: WorkRequest) -> None:
+    def __init__(self, task: DBTask[Any]) -> None:
         """Store the work_request to display."""
-        self.work_request = work_request
-        self.task = self.work_request.get_task()
+        self.task = task
+        self.work_request = task.work_request
 
     @classmethod
-    def plugin_for(cls, instance: WorkRequest) -> "WorkRequestPlugin | None":
+    def plugin_for(cls, task: DBTask[Any]) -> "WorkRequestPlugin | None":
         """Return WorkRequestPlugin for task_name or None."""
         plugin_class = cls._work_request_plugins.get(
-            (instance.task_type, instance.task_name)
+            (task.TASK_TYPE, task.name)
         )
         if plugin_class is None:
             return None
-        plugin = plugin_class(instance)
+        plugin = plugin_class(task)
         if not plugin.is_enabled():
             return None
         return plugin

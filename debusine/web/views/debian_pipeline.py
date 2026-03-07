@@ -13,6 +13,7 @@ from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest
+from debusine.db.models.tasks import DBTask
 from debusine.server.workflows import DebianPipelineWorkflow, QAWorkflow
 from debusine.web.views.qa import QATab
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
@@ -25,9 +26,9 @@ class DebianPipelineViewWorkRequestPlugin(WorkRequestPlugin):
     task_name = "debian_pipeline"
     task: DebianPipelineWorkflow
 
-    def __init__(self, work_request: WorkRequest) -> None:
+    def __init__(self, task: DBTask[Any]) -> None:
         """Find the relevant workflow elements."""
-        super().__init__(work_request)
+        super().__init__(task)
 
         self.tab_qa: QATab | None = self.make_tab_qa()
 
@@ -45,7 +46,7 @@ class DebianPipelineViewWorkRequestPlugin(WorkRequestPlugin):
 
         qa_task = QAWorkflow(qa_workflow)
 
-        tab = QATab(qa_workflow, qa_task)
+        tab = QATab(qa_task)
         if not tab.has_data:
             return None
 

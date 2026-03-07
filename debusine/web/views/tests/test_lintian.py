@@ -222,7 +222,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
     ) -> LintianTab:
         """Return the tab for a work request or a plugin."""
         if isinstance(source, WorkRequest):
-            source = LintianViewWorkRequestPlugin(source)
+            source = LintianViewWorkRequestPlugin(source.get_task())
         tabs: list[Tab] = []
         source.add_tabs(tabs)
         self.assertEqual(len(tabs), 1)
@@ -237,7 +237,7 @@ class LintianViewTestsWorkRequstPluginTests(TestCase):
         lintian_txt_path = (
             self.binary_artifact.get_absolute_url_download() + "lintian.txt"
         )
-        plugin = LintianViewWorkRequestPlugin(self.work_request)
+        plugin = LintianViewWorkRequestPlugin(self.work_request.get_task())
         context_data = self.get_tab(plugin).get_context_data()
 
         # Verify some keys in separate methods

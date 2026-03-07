@@ -2665,12 +2665,14 @@ class WorkRequestPluginTests(TestCase):
     """Tests for WorkRequestPlugin."""
 
     work_request: ClassVar[WorkRequest]
+    task: ClassVar[DBTask[Any]]
 
     @override
     @classmethod
     def setUpTestData(cls) -> None:
         super().setUpTestData()
         cls.work_request = cls.playground.create_worker_task(task_name="noop")
+        cls.task = cls.work_request.get_task()
 
     def setUp(self) -> None:
         super().setUp()
@@ -2695,22 +2697,23 @@ class WorkRequestPluginTests(TestCase):
         super().tearDown()
 
     def test_plugin_for(self) -> None:
-        plugin = WorkRequestPlugin.plugin_for(self.work_request)
+        plugin = WorkRequestPlugin.plugin_for(self.task)
         assert plugin is not None
         self.assertIsInstance(plugin, self.plugin_class)
         self.assertEqual(plugin.work_request, self.work_request)
+        self.assertEqual(plugin.task, self.task)
         self.assertEqual(plugin.task.name, "noop")
 
     def test_plugin_for_not_enabled(self) -> None:
         with mock.patch.object(
             self.plugin_class, "is_enabled", return_value=False
         ):
-            plugin = WorkRequestPlugin.plugin_for(self.work_request)
+            plugin = WorkRequestPlugin.plugin_for(self.task)
         self.assertIsNone(plugin)
 
     def test_get_description_data(self) -> None:
         """Return value from do_get_description_data() (dynamic_data is set)."""
-        plugin = self.plugin_class(self.work_request)
+        plugin = self.plugin_class(self.task)
         plugin.task.dynamic_data = BaseDynamicTaskData()
 
         with mock.patch.object(
@@ -2721,7 +2724,7 @@ class WorkRequestPluginTests(TestCase):
 
     def test_get_description_data_dynamic_data_is_none(self) -> None:
         """Return empty dictionary (dynamic data is None)."""
-        plugin = self.plugin_class(self.work_request)
+        plugin = self.plugin_class(self.task)
         plugin.task.dynamic_data = None
 
         with mock.patch.object(plugin, "do_get_description_data") as mocked:
@@ -2731,10 +2734,10 @@ class WorkRequestPluginTests(TestCase):
 
     def test_do_get_description_data(self) -> None:
         """Default implementation do_get_description_data() return {}."""
-        plugin = self.plugin_class(self.work_request)
+        plugin = self.plugin_class(self.task)
         self.assertEqual(plugin.do_get_description_data(), {})
 
     def test_task(self) -> None:
         """WorkRequestPlugin.task return the Task."""
-        plugin = self.plugin_class(self.work_request)
+        plugin = self.plugin_class(self.task)
         self.assertEqual(plugin.task.name, "noop")

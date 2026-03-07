@@ -13,7 +13,8 @@ from functools import cached_property
 from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact
+from debusine.db.models.tasks import DBTask
 from debusine.server.workflows import QAWorkflow
 from debusine.tasks.models import RegressionAnalysisStatus
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
@@ -22,11 +23,11 @@ from debusine.web.views.work_request import Tab, WorkRequestPlugin
 class QATab(Tab):
     """QA specialized tab."""
 
-    def __init__(self, work_request: WorkRequest, task: QAWorkflow) -> None:
+    def __init__(self, task: QAWorkflow) -> None:
         """Define this tab."""
         super().__init__(name="qa", label="QA")
-        self.work_request = work_request
         self.task = task
+        self.work_request = task.work_request
 
     @cached_property
     def has_data(self) -> bool:
@@ -117,10 +118,10 @@ class QAViewWorkRequestPlugin(WorkRequestPlugin):
     task_name = "qa"
     task: QAWorkflow
 
-    def __init__(self, work_request: WorkRequest) -> None:
+    def __init__(self, task: DBTask[Any]) -> None:
         """Instantiate the tab."""
-        super().__init__(work_request)
-        self.tab = QATab(self.work_request, self.task)
+        super().__init__(task)
+        self.tab = QATab(self.task)
 
     @override
     def is_enabled(self) -> bool:

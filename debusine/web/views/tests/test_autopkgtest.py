@@ -73,7 +73,7 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
 
     def get_tab(self, work_request: WorkRequest) -> AutopkgtestTab:
         """Return the tab for a work request or a plugin."""
-        plugin = AutopkgtestViewWorkRequestPlugin(work_request)
+        plugin = AutopkgtestViewWorkRequestPlugin(work_request.get_task())
         tabs: list[Tab] = []
         plugin.add_tabs(tabs)
         self.assertEqual(len(tabs), 1)
@@ -165,7 +165,9 @@ class AutopkgtestViewWorkRequestPluginTests(TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             self.environment_artifact, self.source_artifact, []
         )
-        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(work_request)
+        autopkgtest_view = AutopkgtestViewWorkRequestPlugin(
+            work_request.get_task()
+        )
         self.assertTrue(autopkgtest_view.is_enabled())
 
     def test_get_context_data_simple(self) -> None:

@@ -26,12 +26,11 @@ class QAViewWorkRequestPluginTests(TestCase):
     work_request: ClassVar[WorkRequest]
 
     def plugin(self) -> QAViewWorkRequestPlugin:
-        return QAViewWorkRequestPlugin(self.scenario.workflow_qa)
+        return QAViewWorkRequestPlugin(self.scenario.workflow_qa.get_task())
 
     def get_tab(self) -> QATab:
         """Return the tab for a work request or a plugin."""
-        work_request = self.scenario.workflow_qa
-        plugin = QAViewWorkRequestPlugin(work_request)
+        plugin = self.plugin()
         tabs: list[Tab] = []
         plugin.add_tabs(tabs)
         self.assertEqual(len(tabs), 1)
