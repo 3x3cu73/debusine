@@ -241,6 +241,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         :return: the boolean result of the check.
         :rtype: bool.
         """
+        # Ensure fields required for configuration are filled
+        self.prepare_for_configuration()
+
         worker_type = worker_metadata.get("system:worker_type")
         if (self.TASK_TYPE, worker_type) not in {
             (TaskTypes.WORKER, WorkerType.EXTERNAL),

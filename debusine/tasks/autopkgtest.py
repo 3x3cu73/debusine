@@ -195,8 +195,8 @@ class Autopkgtest(
             # the input binary artifacts and use that in the parameter
             # summary.
             parameter_summary=f"{package_name}_{package_version} "
-            f"({self.data.build_architecture})",
-            runtime_context=f"{self.build_architecture()}:{self.backend}",
+            f"({self.build_architecture})",
+            runtime_context=f"{self.build_architecture}:{self.backend}",
             configuration_context=self.get_configuration_context(),
         )
 

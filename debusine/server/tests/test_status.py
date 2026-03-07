@@ -9,12 +9,12 @@
 
 """Tests for queue and worker pool summaries."""
 
-from unittest import mock
+from typing import ClassVar
 
 from django.test import override_settings
 
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import WorkRequest
+from debusine.db.models import Artifact, WorkRequest, Worker
 from debusine.server.status import (
     QueueStatus,
     TaskQueueSummary,
@@ -26,7 +26,6 @@ from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
-    NoopData,
     SystemBootstrapRepository,
     WorkerType,
 )
@@ -37,6 +36,47 @@ from debusine.test.django import TestCase
 @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
 class WorkerStatusTests(TestCase):
     """Tests for WorkerStatus."""
+
+    source: ClassVar[Artifact]
+    environment: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.source = cls.playground.create_minimal_source_package_artifact()
+        environment = cls.playground.create_debian_environment()
+        assert environment.artifact is not None
+        cls.environment = environment.artifact
+
+    def create_worker_task(
+        self,
+        architecture: str | None = None,
+        *,
+        mark_pending: bool = False,
+        mark_running: bool = False,
+        worker: Worker | None = None,
+    ) -> WorkRequest:
+        """Create a worker task for the given architecture."""
+        if architecture is None:
+            return self.playground.create_worker_task(
+                task_name="noop",
+                mark_pending=mark_pending,
+                mark_running=mark_running,
+                worker=worker,
+            )
+        else:
+            work_request = self.playground.create_sbuild_work_request(
+                source=self.source,
+                environment=self.environment,
+                architecture=architecture,
+            )
+            self.playground.advance_work_request(
+                work_request,
+                mark_pending=mark_pending,
+                mark_running=mark_running,
+                worker=worker,
+            )
+            return work_request
 
     def assertTasks(
         self, status: QueueStatus, task_type: TaskTypes, state: str, value: int
@@ -92,7 +132,7 @@ class WorkerStatusTests(TestCase):
 
     def test_counts_tasks_by_type(self) -> None:
         """Test that a tasks counts tasks by type."""
-        self.playground.create_worker_task(task_name="noop", mark_pending=True)
+        self.create_worker_task(mark_pending=True)
         self.playground.create_signing_task(task_name="noop", mark_running=True)
 
         status = WorkerStatus.get_status()
@@ -128,49 +168,6 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersNativeArch(status, "i386", "connected", 0)
         # and by type:
         self.assertWorkers(status, WorkerType.EXTERNAL, "connected", 1)
-
-    def test_work_request_counts_build_architecture_data(self) -> None:
-        """
-        Test that a work request is counted against its build_architecture.
-
-        For a WorkRequest with build_architecture specified in task_data.
-        """
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_pending=True,
-        )
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_running=True,
-        )
-
-        # Signing tasks don't really have build architectures, but force it
-        # for the sake of coverage.
-        for wr_status in (
-            WorkRequest.Statuses.PENDING,
-            WorkRequest.Statuses.RUNNING,
-        ):
-            wr = self.playground.create_signing_task(
-                task_name="noop",
-                task_data={"build_architecture": "amd64"},
-                validate=False,
-            )
-            wr.status = wr_status
-            wr.save()
-
-        status = WorkerStatus.get_status()
-        self.assertWorkerTasksArch(status, "amd64", "pending", 1)
-        self.assertWorkerTasksArch(status, "amd64", "running", 1)
-        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
-        self.assertTasks(status, TaskTypes.WORKER, "running", 1)
-        self.assertTasks(status, TaskTypes.SIGNING, "pending", 1)
-        self.assertTasks(status, TaskTypes.SIGNING, "running", 1)
-        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
-        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
-        self.assertWorkerTasks(status, WorkerType.SIGNING, "pending", 1)
-        self.assertWorkerTasks(status, WorkerType.SIGNING, "running", 1)
 
     def test_work_request_filters_by_task_type(self) -> None:
         """Test that worker_tasks_arch only includes WORKER work requests."""
@@ -215,18 +212,13 @@ class WorkerStatusTests(TestCase):
         Work request without "build_architecture" in task_data and
         build_architecture() returns None.
         """
-        self.enterContext(
-            mock.patch("debusine.tasks._task.FALLBACK_ARCHITECTURE", "risc64")
-        )
-        self.playground.create_worker_task(task_name="noop", mark_pending=True)
-        self.playground.create_worker_task(task_name="noop", mark_running=True)
+        self.create_worker_task(mark_pending=True)
+        self.create_worker_task(mark_running=True)
 
         status = WorkerStatus.get_status()
 
         actual = status.worker_tasks_arch
-        # There are no architecture unconstrained tasks anymore, as we have a
-        # fallback architecture
-        expected = {"risc64": TaskQueueSummary(pending=1, running=1)}
+        expected = {None: TaskQueueSummary(pending=1, running=1)}
         self.assertEqual(actual, expected)
 
         # Counts by type too:
@@ -345,12 +337,7 @@ class WorkerStatusTests(TestCase):
         )
         worker.mark_connected()
 
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="arch1"),
-            worker=worker,
-            mark_running=True,
-        )
+        self.create_worker_task("arch1", worker=worker, mark_running=True)
 
         status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
@@ -371,12 +358,7 @@ class WorkerStatusTests(TestCase):
         )
         worker.mark_connected()
 
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="arch1"),
-            mark_pending=True,
-            worker=worker,
-        )
+        self.create_worker_task("arch1", mark_pending=True, worker=worker)
 
         status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
@@ -416,11 +398,7 @@ class WorkerStatusTests(TestCase):
 
     def test_external_workers_arch_populated_for_all_task_archs(self) -> None:
         """We populate external_workers_arch for all queued architectures."""
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="arch1"),
-            mark_pending=True,
-        )
+        self.create_worker_task("arch1", mark_pending=True)
         status = WorkerStatus.get_status()
         self.assertIn("arch1", status.external_workers_arch)
 
@@ -448,21 +426,9 @@ class WorkerStatusTests(TestCase):
     def test_full_example(self) -> None:
         """Test the full data output of a non-trivial example state."""
         # Create three work requests of type sbuild
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_pending=True,
-        )
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_pending=True,
-        )
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="arm64"),
-            mark_pending=True,
-        )
+        self.create_worker_task("amd64", mark_pending=True)
+        self.create_worker_task("amd64", mark_pending=True)
+        self.create_worker_task("arm64", mark_pending=True)
 
         # Create three connected workers
         worker_amd64_1 = self.playground.create_worker(
@@ -507,11 +473,8 @@ class WorkerStatusTests(TestCase):
         ).mark_connected()
 
         # Create a running task
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="arm64"),
-            mark_running=True,
-            worker=worker_arm64_1,
+        self.create_worker_task(
+            "arm64", mark_running=True, worker=worker_arm64_1
         )
 
         # Create a running wait task

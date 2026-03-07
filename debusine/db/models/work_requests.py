@@ -33,6 +33,7 @@ from typing import (
 )
 
 import pydantic
+from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import (
     FieldError,
@@ -3707,6 +3708,14 @@ class WorkRequest(models.Model):
             return name
 
         return f"{name}: {dynamic_task_data.parameter_summary}"
+
+    def get_fallback_architecture(self) -> str:
+        """
+        Return the fallback build architecture.
+
+        This is used as build architecture for tasks that do not specify one.
+        """
+        return getattr(settings, "DEBUSINE_FALLBACK_ARCHITECTURE", "amd64")
 
 
 #: Regexp matching the structure of notification channel names

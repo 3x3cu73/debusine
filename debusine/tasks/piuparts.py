@@ -142,9 +142,7 @@ class Piuparts(
                 get_source_package_version(binary_artifact.data)
             )
 
-        runtime_context = (
-            f"{base_tgz.data.codename}:{self.build_architecture()}"
-        )
+        runtime_context = f"{base_tgz.data.codename}:{self.build_architecture}"
 
         subject = self.get_subject()
         if len(source_package_names) == 1 and len(source_versions) == 1:
@@ -156,7 +154,7 @@ class Piuparts(
 
         # TODO: It would probably be better to get the architecture of the
         # input binary artifacts and use that.
-        parameter_summary += f" ({self.build_architecture()})"
+        parameter_summary += f" ({self.build_architecture})"
 
         return PiupartsDynamicData(
             environment_id=self.environment.id,

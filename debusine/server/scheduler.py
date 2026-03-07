@@ -26,6 +26,7 @@ from django.db.models import (
     JSONField,
     OuterRef,
     Q,
+    QuerySet,
     Window,
 )
 from django.db.models.fields.json import KT
@@ -162,6 +163,23 @@ def _assign_work_request_to_worker(
     return work_request
 
 
+def _log_work_request_assign_error(
+    work_request: WorkRequest, exc: AssignToWorkerError
+) -> None:
+    """
+    Log an error arisen when assigning a work request to a worker.
+
+    This is in a separate function to make it easier to mock.
+    """
+    logger.error(
+        "Error assigning work request %s/%s (%s): %s",
+        work_request.task_type,
+        work_request.task_name,
+        work_request.id,
+        exc.message,
+    )
+
+
 def _assign_work_request_to_worker_or_error(
     work_request: WorkRequest, worker: Worker
 ) -> WorkRequest | None:
@@ -207,13 +225,7 @@ def _assign_work_request_to_worker_or_error(
                 )
                 transaction.set_rollback(True)
             else:
-                logger.error(
-                    "Error assigning work request %s/%s (%s): %s",
-                    work_request.task_type,
-                    work_request.task_name,
-                    work_request.id,
-                    exc.message,
-                )
+                _log_work_request_assign_error(work_request, exc)
                 work_request.mark_completed(
                     WorkRequest.Results.ERROR,
                     output_data=OutputData(
@@ -252,26 +264,14 @@ def get_required_task_tags(worker: Worker) -> set[str]:
     return tagset.tags
 
 
-@transaction.atomic
-def schedule_for_worker(worker: Worker) -> WorkRequest | None:
-    """
-    Schedule a new work request for the worker.
-
-    :param worker: the worker that needs a new work request to be
-      assigned.
-    :return: The assigned work request. None if no suitable work request could
-      be found.
-    :rtype: WorkRequest | None.
-    """
+def get_candidate_work_requests(worker: Worker) -> QuerySet[WorkRequest]:
+    """Get pending work requests that can be scheduled on this worker."""
     # Disable tag-based scheduling by default for now, but allow to enable it
     # with a feature flag so we can test it, before offering it for mainstream
     # adoption
     FEATURE_TAG_BASED_SCHEDULING = getattr(
         settings, "FEATURE_TAG_BASED_SCHEDULING", False
     )
-
-    if not _possible_to_schedule_for_worker(worker):
-        return None
 
     provided_worker_tags = get_provided_worker_tags(worker)
     required_task_tags = get_required_task_tags(worker)
@@ -298,7 +298,24 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
             scheduler_tags_provided__contains=list(required_task_tags),
         )
 
-    for work_request in qs:
+    return qs
+
+
+@transaction.atomic
+def schedule_for_worker(worker: Worker) -> WorkRequest | None:
+    """
+    Schedule a new work request for the worker.
+
+    :param worker: the worker that needs a new work request to be
+      assigned.
+    :return: The assigned work request. None if no suitable work request could
+      be found.
+    :rtype: WorkRequest | None.
+    """
+    if not _possible_to_schedule_for_worker(worker):
+        return None
+
+    for work_request in get_candidate_work_requests(worker):
         assigned_work_request = _assign_work_request_to_worker_or_error(
             work_request, worker
         )

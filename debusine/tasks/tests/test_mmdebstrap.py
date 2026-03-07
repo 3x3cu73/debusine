@@ -83,7 +83,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
 
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
-            self.task.compute_system_required_tags(),
+            self.compute_system_required_tags(),
             [
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.CAP_PREFIX + "mmdebstrap",
@@ -159,7 +159,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     def test_can_run_on(self) -> None:
         """can_run_on returns True if mmdebstrap is available."""
         self.assertTrue(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -172,7 +172,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -185,7 +185,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     def test_can_run_on_missing_tool(self) -> None:
         """can_run_on returns False if mmdebstrap is not available."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["amd64"],
                     "system:worker_type": WorkerType.EXTERNAL,
@@ -198,7 +198,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     def test_can_run_on_wrong_architecture(self) -> None:
         """can_run_on returns False if the task is for a different arch."""
         self.assertFalse(
-            self.task.can_run_on(
+            self.can_run_on(
                 {
                     "system:architectures": ["arm64"],
                     "system:worker_type": WorkerType.EXTERNAL,

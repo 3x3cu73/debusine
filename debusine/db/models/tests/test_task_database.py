@@ -349,6 +349,16 @@ class TaskDatabaseTests(TestCase):
             )
         )
 
+    def test_get_fallback_architecture(self) -> None:
+        task_db = TaskDatabase(self.work_request)
+        with mock.patch(
+            "debusine.db.models.WorkRequest.get_fallback_architecture",
+            return_value=mock.sentinel.arch,
+        ):
+            self.assertEqual(
+                task_db.get_fallback_architecture(), mock.sentinel.arch
+            )
+
     def test_export_suite_signing_keys_none(self) -> None:
         collection = self.playground.create_collection(
             "trixie",

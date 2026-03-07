@@ -69,7 +69,9 @@ from debusine.tasks.executors import (
     executor_class,
 )
 from debusine.tasks.inputs import (
+    BuildArchitectureInput,
     ExtraRepositoriesInput,
+    Stage,
     TaskFieldContainer,
 )
 from debusine.tasks.models import (
@@ -476,19 +478,6 @@ class BaseExternalTask[
             + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
         }
 
-    def build_architecture(self) -> str:
-        """
-        Return the architecture to run this task on.
-
-        Tasks where build_architecture is not determined by
-        self.data.build_architecture should re-implement this method.
-        """
-        task_architecture = getattr(self.data, "build_architecture", None)
-        if task_architecture is not None:
-            assert isinstance(task_architecture, str)
-            return task_architecture
-        return FALLBACK_ARCHITECTURE
-
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
         Check if the specified worker can run the task.
@@ -531,26 +520,11 @@ class BaseExternalTask[
         if worker_metadata.get(version_key_name) != self.TASK_VERSION:
             return False
 
-        # Some tasks might not have "build_architecture"
-        task_architecture = self.build_architecture()
-
-        if (
-            task_architecture is not None
-            and task_architecture
-            not in worker_metadata.get("system:architectures", [])
-        ):
-            return False
-
         return True
 
     def compute_system_required_tags(self) -> set[str]:
         """Compute the system set of task-required tags."""
-        # Prevent circular import
-        import debusine.worker.tags as wtags
-
-        tags: set[str] = set()
-        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture())
-        return tags
+        return set()
 
     def get_user_provided_tags(self) -> set[str]:
         """
@@ -956,6 +930,22 @@ class BaseTaskWithExecutor[
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
+    #: Task build architecture
+    build_architecture = BuildArchitectureInput(stage=Stage.CONFIG)
+
+    @override
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
+        # Also require a matching build architecture
+        if not super().can_run_on(worker_metadata):
+            return False
+
+        if self.build_architecture not in worker_metadata.get(
+            "system:architectures", []
+        ):
+            return False
+
+        return True
+
     def _prepare_executor(self) -> None:
         """
         Prepare the executor.
@@ -1007,6 +997,7 @@ class BaseTaskWithExecutor[
 
         tags = super().compute_system_required_tags()
         tags.add(wtags.EXECUTOR_PREFIX + self.backend)
+        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture)
         return tags
 
     def get_package_version(self, package_name: str) -> Version:

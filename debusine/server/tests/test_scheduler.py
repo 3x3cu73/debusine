@@ -552,7 +552,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
 
     def test_no_work_request(self) -> None:
         """schedule_for_worker() returns None when nothing to do."""
-        self.assertIsNone(schedule_for_worker(self.worker))
+        self.assertIsNone(self.playground.schedule_for_worker(self.worker))
 
     def test_skips_assigned_work_requests(self) -> None:
         """schedule_for_worker() doesn't pick assigned work requests."""
@@ -561,7 +561,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         work_request_1 = self.create_sample_sbuild_work_request()
         work_request_1.assign_worker(worker_2)
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         self.assertIsNone(result)
 
@@ -583,7 +583,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         work_request_2 = self.create_sample_sbuild_work_request()
         work_request_2.mark_aborted()
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         self.assertIsNone(result)
 
@@ -596,7 +596,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         }
         self.worker.save()
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         self.assertIsNone(result)
 
@@ -626,7 +626,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         with self.assertLogs(
             "debusine.server.scheduler", level=logging.DEBUG
         ) as log:
-            result = schedule_for_worker(self.worker)
+            result = self.playground.schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
         self.assertIn(
@@ -648,7 +648,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             work_request = self.create_sample_sbuild_work_request()
 
         with self.captureOnCommitCallbacks() as on_commit:
-            result = schedule_for_worker(self.worker)
+            result = self.playground.schedule_for_worker(self.worker)
 
         assert isinstance(result, WorkRequest)
         self.assertEqual(result, work_request)
@@ -797,7 +797,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             self.scenario.default_task_configuration_collection
         )
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         assert isinstance(result, WorkRequest)
         self.assertEqual(result, work_request)
@@ -825,6 +825,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.assertCountEqual(
             task_input_fields.keys(),
             [
+                "build_architecture",
                 "environment",
                 "input_binary_artifacts",
                 "input_source_artifact",
@@ -837,14 +838,14 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.create_sample_sbuild_work_request()  # is sbuild task
         self.set_tasks_denylist(["foobar", "sbuild", "baz"])
 
-        self.assertIsNone(schedule_for_worker(self.worker))
+        self.assertIsNone(self.playground.schedule_for_worker(self.worker))
 
     def test_skips_tasks_not_in_allow_list(self) -> None:
         """schedule_for_worker() doesn't schedule task in denylist."""
         self.create_sample_sbuild_work_request()  # is sbuild task
         self.set_tasks_allowlist(["foobar", "baz"])
 
-        self.assertIsNone(schedule_for_worker(self.worker))
+        self.assertIsNone(self.playground.schedule_for_worker(self.worker))
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_allowlist_takes_precedence_over_denylist(self) -> None:
@@ -855,7 +856,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.set_tasks_allowlist(["sbuild"])
         self.set_tasks_denylist(["sbuild"])
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         self.assertEqual(work_request, result)
 
@@ -875,7 +876,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             work_request.save()
             list_of_work_requests.append(work_request)
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         self.assertEqual(list_of_work_requests[3], result)
 
@@ -890,7 +891,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             work_request.save()
             list_of_work_requests.append(work_request)
 
-        result = schedule_for_worker(self.worker)
+        result = self.playground.schedule_for_worker(self.worker)
 
         self.assertEqual(list_of_work_requests[1], result)
 
@@ -917,7 +918,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 mark_pending=True,
             )
 
-        result = schedule_for_worker(signing_worker)
+        result = self.playground.schedule_for_worker(signing_worker)
 
         assert isinstance(result, WorkRequest)
         self.assertEqual(result, work_request)
@@ -935,7 +936,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         work_request.status = status
         work_request.save()
 
-        self.assertIsNone(schedule_for_worker(self.worker))
+        self.assertIsNone(self.playground.schedule_for_worker(self.worker))
 
     def test_schedule_for_worker_already_pending(self) -> None:
         """Do not assign a WorkRequest if the Worker has enough pending."""
@@ -971,12 +972,14 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             work_request = self.playground.create_server_task(
                 task_name="servernoop", mark_pending=True
             )
-            self.assertEqual(work_request, schedule_for_worker(worker))
+            self.assertEqual(
+                work_request, self.playground.schedule_for_worker(worker)
+            )
 
         work_request = self.playground.create_server_task(
             task_name="servernoop", mark_pending=True
         )
-        self.assertIsNone(schedule_for_worker(worker))
+        self.assertIsNone(self.playground.schedule_for_worker(worker))
 
     def test_get_provided_worker_tags(self) -> None:
         worker = Worker.objects.get_or_create_celery()
@@ -1045,7 +1048,7 @@ class TagBasedScheduleForWorkerTests(ScheduleForWorkerTests):
             ):
                 work_request.scheduler_tags_required = required
                 work_request.save()
-                schedule_for_worker(self.worker), work_request
+                self.playground.schedule_for_worker(self.worker)
                 if accepted:
                     assign_work_request.assert_called_with(
                         work_request, self.worker
@@ -1079,7 +1082,7 @@ class TagBasedScheduleForWorkerTests(ScheduleForWorkerTests):
             ):
                 work_request.scheduler_tags_provided = provided
                 work_request.save()
-                schedule_for_worker(self.worker), work_request
+                self.playground.schedule_for_worker(self.worker)
                 if accepted:
                     assign_work_request.assert_called_with(
                         work_request, self.worker
@@ -1185,7 +1188,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         thread.start_transaction()
 
         try:
-            self.assertIsNone(schedule_for_worker(self.worker))
+            self.assertIsNone(self.playground.schedule_for_worker(self.worker))
         finally:
             thread.stop_transaction()
 
@@ -1207,7 +1210,9 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
                 logger="debusine.server.scheduler",
                 level=logging.DEBUG,
             ):
-                self.assertIsNone(schedule_for_worker(self.worker))
+                self.assertIsNone(
+                    self.playground.schedule_for_worker(self.worker)
+                )
         finally:
             thread.stop_transaction()
 
@@ -1232,7 +1237,9 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
                 logger="debusine.server.scheduler",
                 level=logging.DEBUG,
             ):
-                self.assertIsNone(schedule_for_worker(self.worker))
+                self.assertIsNone(
+                    self.playground.schedule_for_worker(self.worker)
+                )
         finally:
             thread.stop_transaction()
 
@@ -1285,7 +1292,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         with mock.patch(
             "debusine.server.scheduler.run_server_task.apply_async"
         ) as mock_apply_async:
-            result = schedule_for_worker(worker)
+            result = self.playground.schedule_for_worker(worker)
 
         self.assertEqual(work_request, result)
         self.assert_dispatches_celery_task(

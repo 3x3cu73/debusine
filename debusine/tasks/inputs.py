@@ -61,6 +61,21 @@ class TaskFieldContainer:
     #: Inputs defined in this task class
     inputs: dict[str, "TaskInput[Any]"] = {}
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Merge input field definitions from multiple parents."""
+        super().__init_subclass__()
+        inputs: dict[str, "TaskInput[Any]"] = {}
+        for parent in reversed(cls.__mro__):
+            if not issubclass(parent, TaskFieldContainer):
+                continue
+            inputs.update(parent.inputs)
+        inputs.update(cls.inputs)
+        cls.inputs = inputs
+
+    def field_is_resolved(self, name: str) -> bool:
+        """Return True if the field has been resolved."""
+        return name in self.__dict__
+
 
 class TaskInputKwargs(TypedDict):
     """Argument typing for TaskInput constructor."""
@@ -616,7 +631,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         assert lookup is not None
         info = task_database.lookup_environment(
             lookup,
-            architecture=task.build_architecture(),
+            architecture=task.build_architecture,
             backend=task.backend if self.set_backend else None,
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=self.image_category,
@@ -649,7 +664,7 @@ class OptionalEnvironmentInput(
             return None
         info = task_database.lookup_environment(
             lookup,
-            architecture=task.build_architecture(),
+            architecture=task.build_architecture,
             backend=task.backend,
             default_category=CollectionCategory.ENVIRONMENTS,
             image_category=None,
@@ -837,3 +852,24 @@ class DebusineFQDNInput(TaskInput[str]):
         task_database: TaskDatabaseInterface,
     ) -> str:
         return task_database.get_server_setting("DEBUSINE_FQDN")
+
+
+class BuildArchitectureInput(DataFieldInput[str, str]):
+    """
+    Build architecture for the task.
+
+    This currently looks up a value in the task data, and uses a fallback value
+    if it is not set.
+    """
+
+    serializer = ScalarSerializer(str)
+
+    @override
+    def resolve(
+        self,
+        task: "BaseExternalTask[Any, Any]",
+        task_database: TaskDatabaseInterface,
+    ) -> str:
+        if arch := self.get_field(task.data):
+            return arch
+        return task_database.get_fallback_architecture()

@@ -52,11 +52,7 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
 
     def test_compute_system_required_tags(self) -> None:
-        task = Noop({"result": WorkRequestResults.SUCCESS})
-        self.assertCountEqual(
-            task.compute_system_required_tags(),
-            [wtags.BUILD_ARCH_PREFIX + "amd64"],
-        )
+        self.assertCountEqual(self.compute_system_required_tags(), [])
 
     def test_execute_true(self) -> None:
         """Assert execute() return SUCCESS (result is SUCCESS)."""

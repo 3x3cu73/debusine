@@ -55,13 +55,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         return tags
 
     @override
-    def build_architecture(self) -> str:
-        """Return architecture."""
-        return self.data.bootstrap_options.architecture
-
-    @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
-        """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
             return False
 
@@ -69,9 +63,7 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         if not worker_metadata.get(available_key, False):
             return False
 
-        return self.build_architecture() in worker_metadata.get(
-            "system:architectures", []
-        )
+        return True
 
     @override
     def _cmdline(self) -> list[str]:

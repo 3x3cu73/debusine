@@ -85,7 +85,10 @@ class MockTaskDatabase(TaskDatabaseInterface):
 
     def __init__(self, **field_values: Any) -> None:
         """Construct a :py:class:`MockTaskDatabase`."""
-        self.field_values: dict[str, Any] = {**field_values}
+        self.field_values: dict[str, Any] = {
+            "build_architecture": "amd64",
+            **field_values,
+        }
 
     def set_field_artifact(
         self,
@@ -209,6 +212,10 @@ class MockTaskDatabase(TaskDatabaseInterface):
     @override
     def get_server_setting(self, setting: str) -> str:
         raise NotImplementedError("get_server_setting")
+
+    @override
+    def get_fallback_architecture(self) -> str:
+        raise NotImplementedError("get_fallback_architecture")
 
     @override
     def export_suite_signing_keys(self, suite_id: int) -> str:
@@ -382,6 +389,10 @@ class FakeTaskDatabaseBase(MockTaskDatabase):
         raise NotImplementedError("this method is not currently used by tests")
 
     @override
+    def get_fallback_architecture(self) -> str:
+        raise NotImplementedError("this method is not currently used by tests")
+
+    @override
     def export_suite_signing_keys(self, suite_id: int) -> str:
         raise NotImplementedError("this method is not currently used by tests")
 
@@ -452,6 +463,16 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
                 task_data.pop(key, None)
 
         self.task = self._create_task(task_data)
+
+    def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
+        """Invoke can_run_on."""
+        self.task_db.resolve_inputs(self.task)
+        return self.task.can_run_on(worker_metadata)
+
+    def compute_system_required_tags(self) -> set[str]:
+        """Invoke compute_system_required_tags."""
+        self.task_db.resolve_inputs(self.task)
+        return self.task.compute_system_required_tags()
 
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
