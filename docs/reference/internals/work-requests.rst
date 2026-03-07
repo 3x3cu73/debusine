@@ -16,10 +16,10 @@ Work Requests have the following important properties:
 * task_name: the name of the task to execute (used to figure out the
   Python class implementing the logic)
 * task_data: a JSON dict representing the input parameters for the task
-* dynamic_task_data: a JSON dict representing derived information about the
+* dynamic_task_data: a JSON dict storing resolved values for task input fields
+  (see :ref:`task-input-fields`) and other derived information about the
   task, set by ``compute_dynamic_data`` based on its ``task_data``.
-  Computing this field may involve resolving artifact lookups.  One special
-  key is always supported here:
+  One special key is always supported here:
 
   * ``parameter_summary`` (optional): a string describing the most important
     parameters to this work request (for example, a workflow to build and test

@@ -8,6 +8,7 @@ Tasks
 
     task-types
     ontology-generic-tasks
+    input-fields
     task-configuration
     statistics
     specs

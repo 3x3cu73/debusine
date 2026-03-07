@@ -11,3 +11,4 @@ workings of Debusine.
    permissions
    signing-service
    scheduler-tags
+   task-api-changes
