@@ -65,7 +65,7 @@ class ConfigHandlerTests(TestCase):
             config_handler = ConfigHandler(directories=[config_dir])
 
             log_message = (
-                'Missing required key "api-url" in General section in '
+                'Missing required key "non-existing-key" in General section in '
                 f'the configuration file ({config_dir}/config.ini)'
             )
 

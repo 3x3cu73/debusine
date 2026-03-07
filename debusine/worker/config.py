@@ -211,7 +211,7 @@ class ConfigHandler(ConfigParser):
             if required is False:
                 return None
             self._fail(
-                f'Missing required key "api-url" in General section '
+                f'Missing required key "{key}" in General section '
                 f'in the configuration file '
                 f'({self.active_configuration_file})'
             )
