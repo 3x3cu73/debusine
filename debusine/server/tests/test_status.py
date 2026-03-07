@@ -235,33 +235,6 @@ class WorkerStatusTests(TestCase):
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
 
-    def test_work_request_fails_to_configure(self) -> None:
-        """
-        Test that a work request that fails to configure counts as arch:None.
-
-        Work request without "build_architecture" in task_data and fails to
-        configure. Will immediately fail, without even getting scheduled.
-        """
-        self.playground.create_worker_task(
-            task_name="sbuild",
-            task_data={"foo": "bar"},
-            mark_pending=True,
-            validate=False,
-            use_data=False,
-        )
-
-        status = WorkerStatus.get_status()
-
-        actual = status.worker_tasks_arch
-        expected = {None: TaskQueueSummary(pending=1, running=0)}
-        self.assertEqual(actual, expected)
-
-        # Counts by type too:
-        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
-        self.assertTasks(status, TaskTypes.WORKER, "running", 0)
-        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
-        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 0)
-
     def test_get_status_no_pending_work_requests(self) -> None:
         """
         get_status: no pending work requests.

@@ -476,7 +476,7 @@ class BaseExternalTask[
             + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
         }
 
-    def build_architecture(self) -> str | None:
+    def build_architecture(self) -> str:
         """
         Return the architecture to run this task on.
 
@@ -545,7 +545,12 @@ class BaseExternalTask[
 
     def compute_system_required_tags(self) -> set[str]:
         """Compute the system set of task-required tags."""
-        return set()
+        # Prevent circular import
+        import debusine.worker.tags as wtags
+
+        tags: set[str] = set()
+        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture())
+        return tags
 
     def get_user_provided_tags(self) -> set[str]:
         """

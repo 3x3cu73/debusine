@@ -726,7 +726,10 @@ class BaseTaskTests(TestCase):
             )
 
     def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(self.task.compute_system_required_tags(), [])
+        self.assertCountEqual(
+            self.task.compute_system_required_tags(),
+            [wtags.BUILD_ARCH_PREFIX + "amd64"],
+        )
 
     def test_compute_dynamic_data(self) -> None:
         task_db = MockTaskDatabase()

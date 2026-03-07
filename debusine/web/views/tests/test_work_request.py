@@ -622,6 +622,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                     + self.scenario.workspace.name,
                 ],
                 "required": [
+                    wtags.BUILD_ARCH_PREFIX + "amd64",
                     wtags.CAP_PREFIX + "sbuild",
                     wtags.EXECUTOR_PREFIX + "unshare",
                     wtags.TASK_PREFIX + 'worker:sbuild:version:1',
@@ -1890,10 +1891,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_filter_by_architecture(self) -> None:
         """Test filtering by architecture."""
         # Create two amd64 work requests
-        work_request_amd64_1 = self.playground.create_worker_task(
-            mark_pending=True,
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
+        environment = self.playground.create_debian_environment().artifact
+        assert environment is not None
+        source = self.playground.create_minimal_source_package_artifact()
+        work_request_amd64_1 = self.playground.create_sbuild_work_request(
+            source=source, architecture="amd64", environment=environment
+        )
+        self.playground.advance_work_request(
+            work_request_amd64_1, mark_pending=True
         )
         bootstrap_repository = SystemBootstrapRepository(
             mirror="https://deb.debian.org/debian", suite="stable"
@@ -1909,8 +1914,13 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ),
         )
         # Assert architecture is as expected
-        self.assertEqual(
-            work_request_amd64_2.get_task().build_architecture(), "amd64"
+        self.assertIn(
+            wtags.BUILD_ARCH_PREFIX + "amd64",
+            work_request_amd64_1.scheduler_tags_required,
+        )
+        self.assertIn(
+            wtags.BUILD_ARCH_PREFIX + "amd64",
+            work_request_amd64_2.scheduler_tags_required,
         )
 
         # Create two i386 work requests
@@ -1919,7 +1929,6 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             task_data=NoopData(build_architecture="i386"),
         )
-
         self.playground.create_worker_task(
             mark_pending=True,
             task_name="mmdebstrap",

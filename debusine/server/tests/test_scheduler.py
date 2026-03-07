@@ -759,6 +759,8 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                     "worker:executor:unshare",
                     "worker:task:worker:lintian:version:1",
                     "worker:type:external",
+                    wtags.BUILD_ARCH_PREFIX + "amd64",
+                    wtags.BUILD_ARCH_PREFIX + "i386",
                 ],
             }
         )
@@ -902,6 +904,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             "provided_tags": [
                 wtags.WORKER_TYPE_SIGNING,
                 wtags.TASK_PREFIX + "signing:generatekey:version:1",
+                wtags.BUILD_ARCH_PREFIX + "amd64",
             ]
         }
         signing_worker.save()

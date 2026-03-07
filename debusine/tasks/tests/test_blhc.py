@@ -142,7 +142,10 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
             self.task.compute_system_required_tags(),
-            [wtags.EXECUTOR_PREFIX + "unshare"],
+            [
+                wtags.BUILD_ARCH_PREFIX + "amd64",
+                wtags.EXECUTOR_PREFIX + "unshare",
+            ],
         )
 
     def test_compute_dynamic_data(self) -> None:

@@ -13,11 +13,12 @@ from django.template.loader import get_template
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
+import debusine.worker.tags as wtags
 from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.status import TaskQueueSummary, WorkerSummary
-from debusine.tasks.models import NoopData, WorkerType
+from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 from debusine.web.views.places import IndexPlace
 from debusine.web.views.task_status import TaskStatusView
@@ -71,6 +72,10 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_template(self) -> None:
         """Test template contains expected output."""
+        source = self.playground.create_minimal_source_package_artifact()
+        environment = self.playground.create_debian_environment().artifact
+        assert environment is not None
+
         worker = self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
             extra_dynamic_metadata={
@@ -80,26 +85,35 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         )
         worker.mark_connected()
 
-        self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="amd64"),
-            mark_pending=True,
-            worker=worker,
+        # One pending amd64 task with a worker assigned, but not yet running
+        task_amd64 = self.playground.create_sbuild_work_request(
+            source=source, environment=environment, architecture="amd64"
         )
+        self.playground.advance_work_request(task_amd64, worker=worker)
+
         # Create a task that is (oddly) running without an assigned worker.
-        unassigned_wr = self.playground.create_worker_task(
-            task_name="noop",
-            task_data=NoopData(build_architecture="i386"),
+        unassigned_wr = self.playground.create_sbuild_work_request(
+            source=source, environment=environment, architecture="i386"
         )
+        self.playground.advance_work_request(unassigned_wr, mark_pending=True)
         unassigned_wr.status = WorkRequest.Statuses.RUNNING
         unassigned_wr.save()
+
+        # Noop task currently uses the fallback architecture
         self.playground.create_worker_task(task_name="noop", mark_pending=True)
-        self.playground.create_worker_task(
+
+        # Task that successfully transitioned to pending but now fails to
+        # validate
+        corrupted_wr = self.playground.create_worker_task(
             task_name="sbuild",
             mark_pending=True,
             validate=False,
             use_data=False,
         )
+        corrupted_wr.scheduler_tags_required = [
+            wtags.BUILD_ARCH_PREFIX + "amd64"
+        ]
+        corrupted_wr.save()
 
         response = self.client.get(reverse("task-status"))
         tree = self.assertResponseHTML(response)
@@ -130,7 +144,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
         self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[6], "<td>2</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
 
         # Second row: architecture i386, 1 connected worker, 0 work requests
         row = arch_table.tbody.xpath("tr[@id='arch-i386']")[0]
@@ -150,7 +164,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
         self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>0</td>")
 
         # Three rows for two architectures: amd64 and i386, then None
         self.assertEqual(len(arch_table.tbody.tr), 3)

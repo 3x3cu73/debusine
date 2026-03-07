@@ -1,0 +1,123 @@
+Tasks now require architecture tags from workers.
+
+This is rather too strict, in that some tasks that are not architecture
+specific now require the fallback architecture due to its introduction in
+#1345. It should relax again after #1347.
+
+This MR contains a database migration that processes all ``WorkRequests``
+objects in the database one at a time, and may take a long time.
+
+On large servers, you can use this script, before upgrading, to prefill the
+tags in batches to avoid the migration taking a database lock for a long time.
+
+.. code-block:: python3
+
+  #!/usr/bin/python3
+
+  import argparse
+  import os
+
+  import django
+
+  os.environ.setdefault("DJANGO_SETTINGS_MODULE",
+      "debusine.project.settings")
+  django.setup()
+
+  from django.db import transaction
+  from django.db.models import QuerySet
+
+  import debusine.worker.tags as wtags
+  from debusine.db.models import WorkRequest
+
+  GENERATED_TAGS = [
+      wtags.BUILD_ARCH_PREFIX + arch
+      for arch in ("amd64", "arm64", "ppc64el", "armhf", "armel", "i386")
+  ]
+
+
+  def merge_tag_into(tag: str, wr: WorkRequest) -> None:
+      """Add tag to tags, in place, keeping it sorted."""
+      if tag not in wr.scheduler_tags_required:
+          wr.scheduler_tags_required.append(tag)
+          wr.scheduler_tags_required.sort()
+          wr.save()
+
+
+  def sbuild_like() -> QuerySet[WorkRequest]:
+      return (
+          WorkRequest.objects.filter(task_data__has_key="build_architecture")
+          .exclude(task_data__build_architecture=None)
+          .exclude(scheduler_tags_required__overlap=GENERATED_TAGS)
+          .order_by()
+      )
+
+
+  def mmdebstrap_like() -> QuerySet[WorkRequest]:
+      return (
+          WorkRequest.objects.filter(
+              task_data__bootstrap_options__has_key="architecture"
+          )
+          .exclude(task_data__bootstrap_options__architecture=None)
+          .exclude(scheduler_tags_required__overlap=GENERATED_TAGS)
+          .order_by()
+      )
+
+
+  @transaction.atomic()
+  def prefill(count: int, dry_run: bool) -> None:
+      """Prefill a batch of ``count`` WorkRequests."""
+      # sbuild-like tags using build_architecture
+      total = sbuild_like().count()
+      print(f"{total} sbuild-like work requests to process")
+      processed = 0
+      for wr in sbuild_like()[:count]:
+          tag = wtags.BUILD_ARCH_PREFIX + wr.task_data["build_architecture"]
+          merge_tag_into(tag, wr)
+          processed += 1
+      print(f"{processed}/{total} sbuild-like work requests processed")
+
+      # mmdebstrap-like tags using bootstrap_options.architecture
+      total = mmdebstrap_like().count()
+      print(f"{total} mmdebstrap-like work requests to process")
+      processed = 0
+      for wr in mmdebstrap_like()[:count]:
+          tag = (
+              wtags.BUILD_ARCH_PREFIX
+              + wr.task_data["bootstrap_options"]["architecture"]
+          )
+          merge_tag_into(tag, wr)
+          processed += 1
+      print(f"{processed}/{total} mmdebstrap-like work requests processed")
+
+      if dry_run:
+          raise SystemExit(0)
+
+
+  def main():
+      parser = argparse.ArgumentParser(
+          description="Pre-fill build-arch scheduler tags from task data." ""
+      )
+      parser.add_argument(
+          "--dry-run",
+          "-n",
+          action="store_true",
+          help="do nothing, pretend to perform the operation",
+      )
+      parser.add_argument(
+          "--count",
+          "-c",
+          type=int,
+          default=100,
+          help="approximate number of WorkRequest to process"
+          " (may go from 0 to twice this much)",
+      )
+      args = parser.parse_args()
+
+      prefill(args.count, args.dry_run)
+
+
+  if __name__ == "__main__":
+      main()
+
+To reiterate: running this code is not required, but it may help mitigate a
+slow upgrade for sites with many ``WorkRequest`` objects in their database.

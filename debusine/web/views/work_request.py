@@ -27,6 +27,7 @@ from django.utils.duration import duration_string
 from django.views.generic.base import View
 from rest_framework import status
 
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, User, WorkRequest
@@ -632,43 +633,11 @@ class WorkRequestListView(
     def _filter_by_architecture(
         work_requests: WorkRequestQuerySet[WorkRequest], architecture: str
     ) -> WorkRequestQuerySet[WorkRequest]:
-        pending_without_build_architecture = work_requests.filter(
-            task_data__build_architecture__isnull=True
+        return work_requests.filter(
+            scheduler_tags_required__contains=[
+                wtags.BUILD_ARCH_PREFIX + architecture
+            ]
         )
-
-        # TODO: When WorkRequests have tags: have a build_architecture
-        # tag and filter in the database. This will allow:
-        # -simplify logic filtering (instead of using
-        # task_data__build_architecture and for the ones without this
-        # instantiating the Task
-        # -more efficient (done in the DB) so we can filter per architecture
-        # for any status (currently it's limited for WorkRequests where
-        # status == PENDING to avoid instantiating too many tasks
-
-        # Work requests with task_data__build_architecture=arch_param
-        # (leave out work requests for which the architecture
-        # is defined elsewhere)
-        queryset = work_requests.filter(
-            task_data__build_architecture=architecture
-        )
-
-        # For work requests which task_data__build_architecture is
-        # not there: instantiate the work requests and use
-        # Task.build_architecture(), add to the query set
-        for work_request in pending_without_build_architecture:
-            try:
-                task = work_request.get_task()
-            except TaskConfigError:
-                # When the scheduler picks this work request: will
-                # mark it
-                continue
-
-            if task.build_architecture() == architecture:
-                queryset = queryset | WorkRequest.objects.filter(
-                    id=work_request.id
-                )
-
-        return queryset.distinct()
 
     def get_queryset(self) -> WorkRequestQuerySet[WorkRequest]:
         """Filter work requests displayed by the workspace GET parameter."""

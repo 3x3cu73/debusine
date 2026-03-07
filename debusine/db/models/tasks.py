@@ -51,7 +51,6 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.utils import extract_generic_type_arguments
-from debusine.worker.system_information import native_architecture
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
@@ -213,15 +212,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         else:
             return f"{cls.TASK_TYPE.lower()}:{cls.name}:{text}"
 
-    def build_architecture(self) -> str | None:
-        """
-        Return the architecture to run this task on.
-
-        Tasks where build_architecture is not determined by
-        self.data.build_architecture should re-implement this method.
-        """
-        return native_architecture()
-
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
         Check if the specified worker can run the task.
@@ -261,15 +251,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         version_key_name = self.prefix_with_task_name("version")
         if worker_metadata.get(version_key_name) != self.TASK_VERSION:
-            return False
-
-        # Some tasks might not have "build_architecture"
-        task_architecture = self.build_architecture()
-        if (
-            task_architecture is not None
-            and task_architecture
-            not in worker_metadata.get("system:architectures", [])
-        ):
             return False
 
         return True
@@ -736,10 +717,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         tags = super().get_provided_worker_tags()
         tags |= cls.task_class.get_provided_worker_tags()
         return tags
-
-    @override
-    def build_architecture(self) -> str | None:
-        return self.task.build_architecture()
 
     @override
     def prepare_for_configuration(self) -> None:
