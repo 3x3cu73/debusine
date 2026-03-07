@@ -36,6 +36,7 @@ from debusine.db.models import (
     FileInStore,
     FileStore,
     FileUpload,
+    Scope,
     Token,
     Workspace,
 )
@@ -47,6 +48,28 @@ from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.tests.base import TestCase
 from debusine.test.django import TestResponseType
 from debusine.test.test_utils import data_generator
+
+
+def artifact_as_dict_response(
+    artifact: Artifact, hostname: str
+) -> dict[str, Any]:
+    """Return dict: server return to the client."""
+    path = artifact.get_absolute_url_download()
+
+    with mock.patch.object(
+        ArtifactSerializerResponse,
+        "_build_absolute_download_url",
+        autospec=True,
+        return_value=f"http://{hostname}{path}",
+    ):
+        unused_request = MagicMock()
+        serialized = ArtifactSerializerResponse.from_artifact(
+            artifact, unused_request
+        ).data
+        serialized["download_tar_gz_url"] = (
+            f"http://{hostname}{path}?archive=tar.gz"
+        )
+        return serialized
 
 
 class ArtifactViewTests(TestCase):
@@ -233,7 +256,7 @@ class ArtifactViewTests(TestCase):
 
         self.assertEqual(
             response_json,
-            self.artifact_as_dict_response(artifact, hostname),
+            artifact_as_dict_response(artifact, hostname),
         )
 
         self.assertEqual(
@@ -283,28 +306,6 @@ class ArtifactViewTests(TestCase):
             # DEBUSINE_UPLOAD_DIRECTORY. Only for the empty file because
             # ArtifactView.post() created the file only for the empty one
             file_upload.delete()
-
-    @staticmethod
-    def artifact_as_dict_response(
-        artifact: Artifact, hostname: str
-    ) -> dict[str, Any]:
-        """Return dict: server return to the client."""
-        path = artifact.get_absolute_url_download()
-
-        with mock.patch.object(
-            ArtifactSerializerResponse,
-            "_build_absolute_download_url",
-            autospec=True,
-            return_value=f"http://{hostname}{path}",
-        ):
-            unused_request = MagicMock()
-            serialized = ArtifactSerializerResponse.from_artifact(
-                artifact, unused_request
-            ).data
-            serialized["download_tar_gz_url"] = (
-                f"http://{hostname}{path}?archive=tar.gz"
-            )
-            return serialized
 
     def artifact_as_dict_request(self, work_request_id: int) -> dict[str, Any]:
         """Return dict: client post to the server to create an artifact."""
@@ -763,7 +764,7 @@ class ArtifactViewTests(TestCase):
         # URLField can be an ipv4 or ipv6 address, a domain
         # or localhost.
         hostname = "example.com"
-        expected = self.artifact_as_dict_response(artifact, hostname)
+        expected = artifact_as_dict_response(artifact, hostname)
 
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
@@ -807,7 +808,7 @@ class ArtifactViewTests(TestCase):
         )
 
         with urlconf_scope(artifact.workspace.scope.name):
-            expected = self.artifact_as_dict_response(artifact, hostname)
+            expected = artifact_as_dict_response(artifact, hostname)
 
         data = self.assertAPIResponseOk(response)
         self.assertEqual(data, expected)
@@ -873,7 +874,7 @@ class ArtifactViewTests(TestCase):
         )
 
         with urlconf_scope(artifact.workspace.scope.name):
-            expected = self.artifact_as_dict_response(artifact, hostname)
+            expected = artifact_as_dict_response(artifact, hostname)
 
         data = self.assertAPIResponseOk(response)
         self.assertEqual(data, expected)
@@ -895,23 +896,35 @@ class ArtifactViewTests(TestCase):
             ),
         )
 
-    def test_workspace_artifact_cross_scope_public(self) -> None:
-        """Access public artifacts across scopes."""
-        self.playground.create_group_role(
-            self.scenario.workspace,
-            Workspace.Roles.VIEWER,
-            users=[self.scenario.user],
-        )
-        scope2 = self.playground.get_or_create_scope(name="scope2")
-        public_workspace = self.playground.create_workspace(
-            name="Public", scope=scope2, public=True
-        )
-        self.scenario.workspace.set_inheritance([public_workspace])
-        artifact, _ = self.playground.create_artifact(
-            workspace=public_workspace
-        )
 
-        response = self.client.get(
+class WorkspaceArtifactViewTests(TestCase):
+    """Tests for WorkspaceArtifactView."""
+
+    scenario = scenarios.DefaultContextAPI()
+    playground_memory_file_store = False
+    scope2: ClassVar[Scope]
+    public_workspace: ClassVar[Workspace]
+    private_workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.scope2 = cls.playground.get_or_create_scope(name="scope2")
+        cls.public_workspace = cls.playground.create_workspace(
+            name="Public", scope=cls.scope2, public=True
+        )
+        cls.private_workspace = cls.playground.create_workspace(
+            name="Private", scope=cls.scope2, public=False
+        )
+        for workspace in (cls.scenario.workspace, cls.private_workspace):
+            cls.playground.create_group_role(
+                workspace, Workspace.Roles.VIEWER, users=[cls.scenario.user]
+            )
+
+    def request_artifact(self, artifact: Artifact) -> TestResponseType:
+        """Simulate an HTTP request to the workspace-artifact endpoint."""
+        return self.client.get(
             reverse(
                 "api:workspace-artifact",
                 kwargs={
@@ -925,87 +938,38 @@ class ArtifactViewTests(TestCase):
             },
         )
 
+    def assertReturnsArtifact(self, artifact: Artifact) -> None:
+        """Assert that the workspace-artifact endpoint returns artifact."""
+        response = self.request_artifact(artifact)
         with urlconf_scope(artifact.workspace.scope.name):
-            expected = self.artifact_as_dict_response(artifact, "testserver")
-
+            expected = artifact_as_dict_response(artifact, "testserver")
         data = self.assertAPIResponseOk(response)
         self.assertEqual(data, expected)
+
+    def test_workspace_artifact_cross_scope_public(self) -> None:
+        """Access public artifacts across scopes."""
+        self.scenario.workspace.set_inheritance([self.public_workspace])
+        artifact, _ = self.playground.create_artifact(
+            workspace=self.public_workspace
+        )
+        self.assertReturnsArtifact(artifact)
 
     def test_workspace_artifact_cross_scope_private(self) -> None:
         """Access private artifacts across scopes."""
-        self.playground.create_group_role(
-            self.scenario.workspace,
-            Workspace.Roles.VIEWER,
-            users=[self.scenario.user],
-        )
-        scope2 = self.playground.get_or_create_scope(name="scope2")
-        private_workspace = self.playground.create_workspace(
-            name="Private", scope=scope2
-        )
-        self.playground.create_group_role(
-            private_workspace,
-            Workspace.Roles.VIEWER,
-            users=[self.scenario.user],
-        )
-        self.scenario.workspace.set_inheritance([private_workspace])
+        self.scenario.workspace.set_inheritance([self.private_workspace])
         artifact, _ = self.playground.create_artifact(
-            workspace=private_workspace
+            workspace=self.private_workspace
         )
-
-        response = self.client.get(
-            reverse(
-                "api:workspace-artifact",
-                kwargs={
-                    "workspace": self.scenario.workspace.name,
-                    "artifact_id": artifact.id,
-                },
-            ),
-            headers={
-                "Token": self.scenario.user_token.key,
-                "X-Debusine-Scope": self.scenario.scope.name,
-            },
-        )
-
-        with urlconf_scope(artifact.workspace.scope.name):
-            expected = self.artifact_as_dict_response(artifact, "testserver")
-
-        data = self.assertAPIResponseOk(response)
-        self.assertEqual(data, expected)
+        self.assertReturnsArtifact(artifact)
 
     def test_workspace_artifact_cross_scope_not_inherited(self) -> None:
         """Only inherited workspaces' artifacts are visible."""
-        self.playground.create_group_role(
-            self.scenario.workspace,
-            Workspace.Roles.VIEWER,
-            users=[self.scenario.user],
-        )
-        scope2 = self.playground.get_or_create_scope(name="scope2")
-        private_workspace = self.playground.create_workspace(
-            name="Private", scope=scope2
-        )
         # User has access, but the workspace doesn't inherit private_workspace
-        self.playground.create_group_role(
-            private_workspace,
-            Workspace.Roles.VIEWER,
-            users=[self.scenario.user],
-        )
         artifact, _ = self.playground.create_artifact(
-            workspace=private_workspace
+            workspace=self.private_workspace
         )
 
-        response = self.client.get(
-            reverse(
-                "api:workspace-artifact",
-                kwargs={
-                    "workspace": self.scenario.workspace.name,
-                    "artifact_id": artifact.id,
-                },
-            ),
-            headers={
-                "Token": self.scenario.user_token.key,
-                "X-Debusine-Scope": self.scenario.scope.name,
-            },
-        )
+        response = self.request_artifact(artifact)
         self.assertResponseProblem(
             response,
             "No Artifact matches the given query.",
@@ -1014,34 +978,16 @@ class ArtifactViewTests(TestCase):
 
     def test_workspace_artifact_cross_scope_invisible(self) -> None:
         """Only user-visible artifacts are visible."""
-        self.playground.create_group_role(
-            self.scenario.workspace,
-            Workspace.Roles.VIEWER,
-            users=[self.scenario.user],
-        )
-        scope2 = self.playground.get_or_create_scope(name="scope2")
+        # User has no access to private_workspace
         private_workspace = self.playground.create_workspace(
-            name="Private", scope=scope2
+            name="Private 2", scope=self.scope2, public=False
         )
         self.scenario.workspace.set_inheritance([private_workspace])
-        # User has no access to private_workspace
         artifact, _ = self.playground.create_artifact(
             workspace=private_workspace
         )
 
-        response = self.client.get(
-            reverse(
-                "api:workspace-artifact",
-                kwargs={
-                    "workspace": self.scenario.workspace.name,
-                    "artifact_id": artifact.id,
-                },
-            ),
-            headers={
-                "Token": self.scenario.user_token.key,
-                "X-Debusine-Scope": self.scenario.scope.name,
-            },
-        )
+        response = self.request_artifact(artifact)
         self.assertResponseProblem(
             response,
             "No Artifact matches the given query.",
@@ -1057,25 +1003,7 @@ class ArtifactViewTests(TestCase):
             )
             child_workspace.set_inheritance([self.scenario.workspace])
 
-        response = self.client.get(
-            reverse(
-                "api:workspace-artifact",
-                kwargs={
-                    "workspace": self.scenario.workspace.name,
-                    "artifact_id": artifact.id,
-                },
-            ),
-            headers={
-                "Token": self.scenario.user_token.key,
-                "X-Debusine-Scope": self.scenario.scope.name,
-            },
-        )
-
-        with urlconf_scope(artifact.workspace.scope.name):
-            expected = self.artifact_as_dict_response(artifact, "testserver")
-
-        data = self.assertAPIResponseOk(response)
-        self.assertEqual(data, expected)
+        self.assertReturnsArtifact(artifact)
 
 
 class UploadFileViewTests(TestCase):
