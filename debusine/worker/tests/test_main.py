@@ -12,6 +12,7 @@
 import contextlib
 import io
 import signal
+from pathlib import Path
 from unittest import mock
 from unittest.mock import AsyncMock
 
@@ -78,7 +79,7 @@ class MainTests(TestCase):
         instance = self.config_handler_mocked.return_value
         instance.log_level = None
         instance.log_file = None
-        instance.working_directory = '/tmp'
+        instance.working_directory = Path('/tmp')
         self.addCleanup(config_handler_patcher.stop)
 
     def patch_worker_main(self) -> mock.MagicMock:

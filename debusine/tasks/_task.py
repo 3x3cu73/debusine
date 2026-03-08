@@ -354,6 +354,8 @@ class BaseExternalTask[
         # BaseExternalTask generic data
         self._configure(task_data, dynamic_task_data)
 
+        self.working_directory: Path | None = None
+
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
         self._aborted = False
@@ -390,6 +392,10 @@ class BaseExternalTask[
 
     def post_init(self) -> None:
         """Specific post-init code."""
+
+    def set_working_directory(self, working_directory: Path) -> None:
+        working_directory.mkdir(parents=True, exist_ok=True)
+        self.working_directory = working_directory
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -694,11 +700,11 @@ class BaseExternalTask[
         """Set the object to access the server."""
         self.debusine = debusine
 
-    @staticmethod
     @contextmanager
-    def _temporary_directory() -> Generator[Path]:
+    def _temporary_directory(self, prefix: str) -> Generator[Path]:
         with tempfile.TemporaryDirectory(
-            prefix="debusine-fetch-exec-upload-"
+            prefix=f"{prefix}-",
+            dir=self.working_directory,
         ) as directory:
             yield Path(directory)
 
@@ -830,8 +836,8 @@ class BaseExternalTask[
             incompatible with the worker.
         """
         with (
-            self._temporary_directory() as execute_directory,
-            self._temporary_directory() as download_directory,
+            self._temporary_directory("exec") as execute_directory,
+            self._temporary_directory("fetch") as download_directory,
             self.open_debug_log_file("stages.log") as stages_log,
         ):
 

@@ -20,6 +20,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import textwrap
 import time as tm
 import traceback
@@ -759,6 +760,15 @@ class BaseTaskTests(TestCase):
         )
         self.assertFalse(hasattr(task, "test_field"))
 
+    def test_setup_working_directory_creates_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_directory:
+            workdir = Path(temp_directory) / "workdir"
+            self.assertFalse(workdir.exists())
+
+            self.task.set_working_directory(workdir)
+
+            self.assertTrue(workdir.exists())
+
 
 class SampleBaseExternalTask1(
     SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData]
@@ -839,15 +849,18 @@ class BaseExternalTaskTests(TestCase):
 
         The directory is deleted when the context finishes.
         """
-        with self.task._temporary_directory() as temp_dir:
-            self.assertIsInstance(temp_dir, Path)
-            self.assertTrue(temp_dir.is_dir())
-            self.assertTrue(
-                temp_dir.name.startswith("debusine-fetch-exec-upload-")
-            )
+        with tempfile.TemporaryDirectory() as basedir:
+            workdir = Path(basedir)
+            self.task.set_working_directory(workdir)
+            with self.task._temporary_directory("foobar") as temp_dir:
+                self.assertIsInstance(temp_dir, Path)
+                self.assertTrue(temp_dir.is_dir())
+                self.assertTrue(temp_dir.name.startswith("foobar-"))
+                self.assertEqual(workdir, temp_dir.parent)
 
-        # Ensure the temporary directory is deleted after the context is exited
-        self.assertFalse(temp_dir.exists())
+            # Ensure the temporary directory is deleted after the context is
+            # exited
+            self.assertFalse(temp_dir.exists())
 
     def test_fetch_artifact(self) -> None:
         """
