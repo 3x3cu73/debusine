@@ -45,6 +45,7 @@ Objects documentation
 import asyncio
 import functools
 import logging
+import os
 import secrets
 import signal
 import socket
@@ -106,6 +107,7 @@ class Worker:
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
         config: ConfigHandler | None = None,
+        working_directory: str | None = None,
     ) -> None:
         """
         Initialize Worker.
@@ -135,6 +137,12 @@ class Worker:
             self._config = config
 
         self._setup_logging()
+
+        if working_directory:
+            workdir = Path(working_directory)
+        else:
+            workdir = self._config.working_directory
+        self._setup_workdir(workdir)
 
         self._config.validate_config_or_fail()
 
@@ -185,6 +193,16 @@ class Worker:
             logger=logging.getLogger(),
             scope=scope,
         )
+
+    def _setup_workdir(self, workdir: Path) -> None:
+        if not (
+            workdir.exists()
+            and workdir.is_dir()
+            and os.access(workdir, os.W_OK)
+        ):
+            self._fail(f"{workdir} is not a writable working directory")
+
+        self._workdir = workdir
 
     def _setup_logging(self) -> None:
         """

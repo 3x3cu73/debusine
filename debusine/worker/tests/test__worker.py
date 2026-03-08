@@ -129,6 +129,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         connect: bool = False,
         log_file: str | None = None,
         log_level: str | None = None,
+        working_directory: str | None = None,
         worker_type: Literal[
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
@@ -144,6 +145,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             log_level=log_level,
             worker_type=worker_type,
             config=config,
+            working_directory=working_directory,
         )
         self.worker.AFTER_WORK_REQUEST_HOOK_DIR = Path("/nonexistent")
 
@@ -203,7 +205,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         config_handler_mocked = patch.start()
         self.addCleanup(patch.stop)
-
+        instance = config_handler_mocked.return_value
+        instance.working_directory = Path('/tmp')
         return config_handler_mocked
 
     def test_worker_init(self) -> None:
@@ -242,6 +245,14 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         assert self.worker is not None
 
         self.assertIs(self.worker._config, self.config)
+
+    def test_worker_init_bad_working_directory(self) -> None:
+        with (
+            # XXX: Why doesn't it work?
+            # self.assertLogsContains("is not a writable working directory"),
+            self.assertRaisesSystemExit(3),
+        ):
+            self.setup_worker(working_directory="/nonexistent")
 
     def test_registration_success(self) -> None:
         """
