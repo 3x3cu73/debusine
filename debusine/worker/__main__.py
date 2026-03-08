@@ -48,12 +48,21 @@ def main(argv: Sequence[str]) -> None:
         f'{logging.getLevelName(Worker.DEFAULT_LOG_LEVEL)} and above.',
         choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
     )
+    parser.add_argument(
+        '--working-directory',
+        type=str,
+        help='Execute tasks within this directory. Overrides working-directory '
+        '(in [General] section) from config.ini. If not specified anywhere '
+        'executes tasks in $HOME/workdir.',
+    )
 
     args = parser.parse_args(argv)
 
-    log_file_name = args.log_file
-
-    worker = Worker(log_file=log_file_name, log_level=args.log_level)
+    worker = Worker(
+        log_file=args.log_file,
+        log_level=args.log_level,
+        working_directory=args.working_directory,
+    )
 
     asyncio.run(worker.main())
 

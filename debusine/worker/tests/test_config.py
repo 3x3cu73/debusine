@@ -461,6 +461,31 @@ class ConfigHandlerTests(TestCase):
             with self.assert_fails_with(log_message):
                 ConfigHandler(directories=[temp_directory])
 
+    def test_working_directory(self) -> None:
+        with self.configuration_temp_directory(
+            {"working-directory": "/srv/worker"}
+        ) as temp_directory:
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(config.working_directory, Path('/srv/worker'))
+
+    def test_working_directory_defaults_to_home_directory(self) -> None:
+        with (
+            self.configuration_temp_directory({}) as temp_directory,
+            mock.patch.dict('os.environ', {'HOME': '/home/user'}),
+        ):
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(
+                config.working_directory, Path('/home/user/workdir')
+            )
+
+    def test_working_directory_default_value_no_home(self) -> None:
+        with (
+            self.configuration_temp_directory({}) as temp_directory,
+            mock.patch.dict('os.environ', {}, clear=True),
+        ):
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(config.working_directory, Path('/tmp'))
+
     @staticmethod
     def create_configuration(
         directory: str, configuration: str = '[General]\n'
