@@ -29,6 +29,7 @@ from debusine.server.collections.debusine_task_configuration import (
     apply_configuration,
     build_configuration,
 )
+from debusine.server.tags import Tagset
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
 
@@ -607,8 +608,6 @@ class ApplyConfigurationTests(TaskConfigTestCase):
             None,
             None,
         )
-        self.task.compute_scheduler_tags_provided.return_value = []
-        self.task.compute_scheduler_tags_required.return_value = []
 
     def test_no_config(self) -> None:
         """Test without configuration to apply."""
@@ -693,14 +692,14 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         )
 
     def test_scheduler_tags_passed_to_lookup(self) -> None:
-        for provided, required in (
+        for tags_provided, tags_required in (
             ([], []),
             (["a"], []),
             ([], ["a"]),
             (["a"], ["b"]),
         ):
             with (
-                self.subTest(provided=provided, required=required),
+                self.subTest(provided=tags_provided, required=tags_required),
                 mock.patch(
                     "debusine.server.collections.debusine_task_configuration"
                     ".ConfigurationLookup.set_tags_provided"
@@ -710,12 +709,16 @@ class ApplyConfigurationTests(TaskConfigTestCase):
                     ".ConfigurationLookup.set_tags_required"
                 ) as set_tags_required,
             ):
-                self.task.compute_scheduler_tags_provided.return_value = (
-                    provided
-                )
-                self.task.compute_scheduler_tags_required.return_value = (
-                    required
+
+                def mock_compute_scheduler_tags(
+                    *, provided: Tagset, required: Tagset
+                ) -> None:
+                    provided.tags = set(tags_provided)
+                    required.tags = set(tags_required)
+
+                self.task.compute_scheduler_tags.side_effect = (
+                    mock_compute_scheduler_tags
                 )
                 apply_configuration({}, self.collection, self.task)
-                set_tags_provided.assert_called_once_with(provided)
-                set_tags_required.assert_called_once_with(required)
+                set_tags_provided.assert_called_once_with(set(tags_provided))
+                set_tags_required.assert_called_once_with(set(tags_required))

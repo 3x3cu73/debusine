@@ -11,6 +11,7 @@
 
 import datetime as dt
 import itertools
+from collections.abc import Collection as ABCCollection
 from collections.abc import Generator, Iterable
 from typing import Any, NamedTuple
 
@@ -29,6 +30,10 @@ from debusine.db.models.tasks import DBTask
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
+)
+from debusine.server.tags import (
+    make_task_provided_tagset,
+    make_task_required_tagset,
 )
 from debusine.tasks import TaskConfigError
 
@@ -128,16 +133,16 @@ class ConfigurationLookup:
             )
         )
 
-    def set_tags_provided(self, tags: list[str]) -> None:
+    def set_tags_provided(self, tags: ABCCollection[str]) -> None:
         """Set the set of task-provided tags used for filtering."""
         self.candidates = self.candidates.filter(
-            tags_provided__contained_by=tags
+            tags_provided__contained_by=sorted(tags)
         )
 
-    def set_tags_required(self, tags: list[str]) -> None:
+    def set_tags_required(self, tags: ABCCollection[str]) -> None:
         """Set the set of task-required tags used for filtering."""
         self.candidates = self.candidates.filter(
-            tags_required__contained_by=tags
+            tags_required__contained_by=sorted(tags)
         )
 
     def lookup_config_by_name(
@@ -287,10 +292,17 @@ def apply_configuration(
     :param task: the task to use for task configuration lookups
     :returns: the set of changes that have been applied
     """
+    # Compute the pre-configuration scheduler tags
+    provided = make_task_provided_tagset()
+    required = make_task_required_tagset()
+    task.compute_scheduler_tags(provided=provided, required=required)
+    provided.finalize()
+    required.finalize()
+
     # Build the base setup for looking up configuration entries
     lookup = ConfigurationLookup(config_collection)
-    lookup.set_tags_provided(task.compute_scheduler_tags_provided())
-    lookup.set_tags_required(task.compute_scheduler_tags_required())
+    lookup.set_tags_provided(provided.tags)
+    lookup.set_tags_required(required.tags)
 
     # Look up debusine:task-configuration items
     subject, context = task.get_task_configuration_subject_context()
