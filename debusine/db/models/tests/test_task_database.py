@@ -28,8 +28,8 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseExternalTask, inputs
+from debusine.tasks.inputs.resolver import TaskDatabaseInterface
 from debusine.tasks.models import InputCollectionSingle, LookupMultiple
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 

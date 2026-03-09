@@ -46,6 +46,7 @@ from debusine.tasks.executors import (
     ExecutorInterface,
     UnshareInstance,
 )
+from debusine.tasks.inputs.resolver import TaskDatabaseInterface
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
@@ -59,7 +60,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.base import TestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments

@@ -29,6 +29,7 @@ from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs.resolver import TaskDatabaseInterface
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
@@ -38,7 +39,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class TaskDatabase(TaskDatabaseInterface):

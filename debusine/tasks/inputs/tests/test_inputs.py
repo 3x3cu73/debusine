@@ -29,30 +29,25 @@ from debusine.tasks import (
     TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
-from debusine.tasks.inputs import (
+from debusine.tasks.inputs.inputs import (
     BuildArchitectureInput,
     DataFieldInput,
     DataListFieldInput,
     DebusineFQDNInput,
     EnvironmentInput,
     ExtraRepositoriesInput,
-    ExtraRepositoriesSerializer,
     MultiInputList,
-    MultiInputListSerializer,
     OptionalEnvironmentInput,
-    OptionalPydanticSerializer,
     OptionalSingleInput,
-    PydanticListSerializer,
-    PydanticSerializer,
-    ScalarSerializer,
     SingleInput,
     SingleInputList,
     SuiteArchiveInput,
-    SuiteArchiveInputSerializer,
     TaskFieldContainer,
     TaskInput,
     UploadArtifactsInput,
 )
+from debusine.tasks.inputs.resolver import TaskDatabaseInterface
+from debusine.tasks.inputs.serializers import ScalarSerializer
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskInputArtifact,
@@ -62,7 +57,6 @@ from debusine.tasks.models import (
     InputCollectionSingle,
     LookupMultiple,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import MockTaskDatabase
 from debusine.test import TestCase
 from debusine.utils import extract_generic_type_arguments
@@ -121,7 +115,9 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         self.task.data = SimpleNamespace()
         # Mock check_category
         self.check_category = self.enterContext(
-            mock.patch("debusine.tasks.inputs.ArtifactInput.check_category")
+            mock.patch(
+                "debusine.tasks.inputs.inputs.ArtifactInput.check_category"
+            )
         )
 
     def set_task_data_field_value(self, value: Any) -> None:
@@ -157,21 +153,6 @@ class InputTests[TI: TaskInput[Any]](TestCase):
             self.fail(
                 f"{self.field_class} has no serializer defined"
             )  # pragma: no cover
-
-
-class SerializerTestCase(TestCase):
-    """Base test case for serializer tests."""
-
-    def make_multi(
-        self,
-        *artifacts: BaseTaskInputArtifact,
-        label: str = "label",
-        lookup: LookupMultiple = LookupMultiple(("lookup",)),
-    ) -> InputArtifactMultiple:
-        """Create an InputArtifactMultiple instance."""
-        return InputArtifactMultiple(
-            label=label, lookup=lookup, artifacts=list(artifacts)
-        )
 
 
 class ConcreteTaskInput(TaskInput[str]):
@@ -1133,226 +1114,3 @@ class BuildArchitectureInputTests(InputTests[BuildArchitectureInput]):
         )
         self.assertEqual(self.resolve(), mock.sentinel.build_architecture)
         self.get_fallback_architecture.assert_called_once_with()
-
-
-class ScalarSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`ScalarSerializer`."""
-
-    def test_serialization(self) -> None:
-        serializer = ScalarSerializer(int)
-        self.assertEqual(serializer.serialize(3), 3)
-        self.assertEqual(serializer.deserialize(3), 3)
-
-    def test_invalid_value(self) -> None:
-        serializer = ScalarSerializer(int)
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'int'>"
-        ):
-            serializer.deserialize("foo")
-
-
-class PydanticSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`PydanticSerializer`."""
-
-    sample = DebianBinaryPackage(
-        srcpkg_name="unsigned",
-        srcpkg_version="1.0",
-        deb_fields={
-            "Package": "hello",
-            "Version": "1.0-1",
-            "Architecture": "amd64",
-        },
-        deb_control_files=[],
-    )
-
-    def test_serialization(self) -> None:
-        serializer = PydanticSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize(self.sample)
-        assert isinstance(serialized, dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, self.sample)
-
-
-class OptionalPydanticSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`OptionalPydanticSerializer`."""
-
-    sample = DebianBinaryPackage(
-        srcpkg_name="unsigned",
-        srcpkg_version="1.0",
-        deb_fields={
-            "Package": "hello",
-            "Version": "1.0-1",
-            "Architecture": "amd64",
-        },
-        deb_control_files=[],
-    )
-
-    def test_serialization(self) -> None:
-        serializer = OptionalPydanticSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize(self.sample)
-        assert isinstance(serialized, dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, self.sample)
-
-    def test_serialize_none(self) -> None:
-        serializer = OptionalPydanticSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize(None)
-        self.assertIsNone(serialized)
-        deserialized = serializer.deserialize(None)
-        self.assertIsNone(deserialized)
-
-
-class PydanticListSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`PydanticSerializer`."""
-
-    sample = DebianBinaryPackage(
-        srcpkg_name="unsigned",
-        srcpkg_version="1.0",
-        deb_fields={
-            "Package": "hello",
-            "Version": "1.0-1",
-            "Architecture": "amd64",
-        },
-        deb_control_files=[],
-    )
-
-    def test_serialization(self) -> None:
-        serializer = PydanticListSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize([self.sample])
-        assert isinstance(serialized, list)
-        for idx, item in enumerate(serialized):
-            with self.subTest(idx=idx):
-                assert isinstance(item, dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, [self.sample])
-
-    def test_deserialize_invalid_type(self) -> None:
-        serializer = PydanticListSerializer(DebianBinaryPackage)
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
-        ):
-            serializer.deserialize("foo")
-
-
-class MultiInputListSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`MultiInputListSerializer`."""
-
-    sample = BaseTaskInputArtifact(
-        artifact_id=1,
-        category=ArtifactCategory.BINARY_PACKAGE,
-        data=DebianBinaryPackage(
-            srcpkg_name="unsigned",
-            srcpkg_version="1.0",
-            deb_fields={
-                "Package": "hello",
-                "Version": "1.0-1",
-                "Architecture": "amd64",
-            },
-            deb_control_files=[],
-        ),
-    )
-
-    def test_serialization_list(self) -> None:
-        sample = [
-            self.make_multi(self.sample, self.sample),
-            self.make_multi(self.sample),
-        ]
-        serializer = MultiInputListSerializer()
-        serialized = serializer.serialize(sample)
-        assert isinstance(serialized, list)
-        assert isinstance(serialized[0], dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, sample)
-
-    def test_deserialize_invalid_type(self) -> None:
-        serializer = MultiInputListSerializer()
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
-        ):
-            serializer.deserialize("foo")
-
-    def test_deserialize_invalid_list_item_type(self) -> None:
-        serializer = MultiInputListSerializer()
-        with self.assertRaisesRegex(
-            ValueError,
-            "Input should be a valid dictionary"
-            " or instance of InputArtifactMultiple",
-        ):
-            serializer.deserialize(["foo"])
-
-
-class SuiteArchiveInputSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`SuiteArchiveInputSerializer`."""
-
-    suite = InputCollectionSingle(
-        label="field",
-        lookup="lookup",
-        collection_id=1,
-        scope_name="scope",
-        workspace_name="workspace",
-        category=CollectionCategory.SUITE,
-        name="sid",
-        data={},
-    )
-    archive = InputCollectionSingle(
-        label="field",
-        lookup="lookup",
-        collection_id=2,
-        scope_name="scope",
-        workspace_name="workspace",
-        category=CollectionCategory.ARCHIVE,
-        name="_",
-        data={},
-    )
-
-    def test_serialization_both_set(self) -> None:
-        sample = (self.suite, self.archive)
-        serializer = SuiteArchiveInputSerializer()
-        serialized = serializer.serialize(sample)
-        assert isinstance(serialized, list)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, sample)
-
-    def test_serialization_archive_unset(self) -> None:
-        sample = (self.suite, None)
-        serializer = SuiteArchiveInputSerializer()
-        serialized = serializer.serialize(sample)
-        assert isinstance(serialized, list)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, sample)
-
-    def test_deserialize_invalid_type(self) -> None:
-        serializer = SuiteArchiveInputSerializer()
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
-        ):
-            serializer.deserialize("foo")
-
-    def test_deserialize_invalid_length(self) -> None:
-        serializer = SuiteArchiveInputSerializer()
-        with self.assertRaisesRegex(
-            ValueError, r"Value \[\] should be a list of exactly two items"
-        ):
-            serializer.deserialize([])
-
-
-class ExtraRepositoriesSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`ExtraRepositoriesSerializer`."""
-
-    sample = ExtraExternalRepository(
-        url="https://example.org", suite="sid", components=["main"]
-    )
-
-    def test_serialization_list(self) -> None:
-        serializer = ExtraRepositoriesSerializer()
-        serialized = serializer.serialize([self.sample, self.sample])
-        assert isinstance(serialized, list)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, [self.sample, self.sample])
-
-    def test_serialization_none(self) -> None:
-        serializer = ExtraRepositoriesSerializer()
-        serialized = serializer.serialize(None)
-        self.assertIsNone(serialized)
-        deserialized = serializer.deserialize(None)
-        self.assertIsNone(deserialized)
