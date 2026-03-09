@@ -208,6 +208,13 @@ lintian:
 
 autopkgtest:
   extends: .test-autopkgtest
+  ## Work around broken autopkgtest when RELEASE=trixie-backports
+  before_script:
+    - echo "deb http://deb.debian.org/debian trixie-backports main contrib non-free" >backports.list
+  variables:
+    RELEASE: trixie
+    SALSA_CI_EXTRA_REPOSITORY: backports.list
+  ## End work-around
   parallel:
     matrix:
       - SALSA_CI_AUTOPKGTEST_ARGS:
