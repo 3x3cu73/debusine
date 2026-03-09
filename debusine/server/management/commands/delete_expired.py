@@ -220,9 +220,14 @@ class DeleteExpiredArtifacts:
         Return a queryset of artifacts that must be kept.
 
         These artifacts cannot be deleted: they are not expired, or they
-        would be expired but there is an ArtifactRelation such as
-        artifact=non_expired_artifact, target=expired_artifact that means
-        they must be kept.
+        would be expired but there is a relation that means they must be
+        kept.
+
+        The following artifact relations cause ``expired_artifact`` to be
+        kept:
+
+        * artifact=non_expired_artifact, target=expired_artifact, type=(any)
+        * artifact=expired_artifact, target=non_expired_artifact, type=EXTENDS
         """
 
         def keep_cte(cte: CTE) -> QuerySet[Artifact, Any]:
@@ -236,9 +241,14 @@ class DeleteExpiredArtifacts:
                 (not_expired | part_of_collection)
                 .values(keep_id=F("id"))
                 .union(
-                    cte.join(ArtifactRelation, artifact=cte.col.keep_id).values(
-                        keep_id=F("target_id")
-                    )
+                    cte.join(
+                        Artifact,
+                        Q(targeted_by__artifact=cte.col.keep_id)
+                        | Q(
+                            relations__target=cte.col.keep_id,
+                            relations__type=ArtifactRelation.Relations.EXTENDS,
+                        ),
+                    ).values(keep_id=F("id"))
                 )
             )
             assert isinstance(recursive, QuerySet)

@@ -1,0 +1,1 @@
+Retain artifacts if they extend a non-expired artifact.

@@ -385,6 +385,46 @@ class DeleteExpiredArtifactsTests(TestCase):
             ordered=False,
         )
 
+    def test_mark_to_keep_expired_related_to_non_expired(self) -> None:
+        """A relates-to relation from an expired artifact does not keep it."""
+        artifact_expired, _ = self.playground.create_artifact(
+            expiration_delay=1
+        )
+        artifact_expired.created_at = timezone.now() - dt.timedelta(days=2)
+        artifact_expired.save()
+        artifact_not_expired, _ = self.playground.create_artifact(
+            expiration_delay=1
+        )
+        self.playground.create_artifact_relation(
+            artifact_expired, artifact_not_expired
+        )
+
+        self.assertQuerySetEqual(
+            self.delete_expired._mark_to_keep(), {artifact_not_expired}
+        )
+
+    def test_mark_to_keep_expired_extends_non_expired(self) -> None:
+        """An extends relation from an expired artifact keeps it."""
+        artifact_expired, _ = self.playground.create_artifact(
+            expiration_delay=1
+        )
+        artifact_expired.created_at = timezone.now() - dt.timedelta(days=2)
+        artifact_expired.save()
+        artifact_not_expired, _ = self.playground.create_artifact(
+            expiration_delay=1
+        )
+        self.playground.create_artifact_relation(
+            artifact_expired,
+            artifact_not_expired,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
+
+        self.assertQuerySetEqual(
+            self.delete_expired._mark_to_keep(),
+            {artifact_expired, artifact_not_expired},
+            ordered=False,
+        )
+
     def test_mark_to_keep_no_artifact_all_expired_two(self) -> None:
         """Two artifacts (related), both expired."""
         artifact_expired_1, _ = self.playground.create_artifact(
