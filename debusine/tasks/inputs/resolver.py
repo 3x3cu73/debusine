@@ -238,3 +238,15 @@ class FieldResolver(ABC):
           no variant
         :return: the ArtifactInfo of a suitable environment artifact
         """
+
+    @abstractmethod
+    def resolve_environmentinput(
+        self, field: "inputs.EnvironmentInput"
+    ) -> ArtifactInfo:
+        """Resolve the value for an EnvironmentInput field."""
+
+    @abstractmethod
+    def resolve_optionalenvironmentinput(
+        self, field: "inputs.OptionalEnvironmentInput"
+    ) -> ArtifactInfo | None:
+        """Resolve the value for an OptionalEnvironmentInput field."""

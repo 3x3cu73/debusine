@@ -9,6 +9,7 @@
 
 """Tests for database interaction for worker tasks on the server."""
 
+from collections.abc import Callable
 from contextlib import ExitStack
 from typing import Any, ClassVar, Self, cast
 from unittest import mock
@@ -22,10 +23,17 @@ from debusine.client.models import RelationType
 from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.db.playground import scenarios
+from debusine.db.tasks import DBWorkerProxyTask
 from debusine.db.tasks.resolver import DBFieldResolver
-from debusine.tasks import BaseExternalTask, inputs
+from debusine.tasks import BaseExternalTask, BaseTaskWithExecutor
+from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs import inputs
 from debusine.tasks.inputs.resolver import FieldResolver
-from debusine.tasks.models import InputCollectionSingle, LookupMultiple
+from debusine.tasks.models import (
+    BackendType,
+    InputCollectionSingle,
+    LookupMultiple,
+)
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
 
@@ -463,3 +471,119 @@ class DBFieldResolverTests(TestCase):
         with MockResolveToTask() as resolve_to_task:
             task_db.resolve_inputs(task, stage=inputs.Stage.RUNNING)
         self.assertEqual(resolve_to_task.called, ["all", "config"])
+
+
+class EnvironmentInputTests(TestCase):
+    """Test EnvironmentInput and OptionalEnvironmentInput field resolution."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Set up the mock task
+        self.task = mock.MagicMock(spec=DBWorkerProxyTask)
+        self.task.name = mock.sentinel.task_name
+        self.task.data = mock.MagicMock()
+        self.task.work_request = mock.MagicMock(spec=WorkRequest)
+        self.task.task = mock.MagicMock(spec=BaseTaskWithExecutor)
+        self.task.task.name = mock.sentinel.task_name
+        self.task.task.backend = mock.sentinel.backend
+        # Fields are resolved in order, and this needs to have been already
+        # resolved
+        self.task.task.build_architecture = mock.sentinel.build_architecture
+
+        # Set up the resolver
+        self.resolver = DBFieldResolver(self.task)
+        self.resolver_lookup_environment = self.enterContext(
+            mock.patch.object(
+                self.resolver,
+                "lookup_environment",
+                return_value=mock.sentinel.environment,
+            )
+        )
+
+    def setup[F: inputs.DataFieldInput[Any, Any]](self, field: F) -> F:
+        """Set up the field to test."""
+        field.field = mock.sentinel.field_name
+        self.field_get_field = self.enterContext(
+            mock.patch.object(
+                field, "get_field", return_value=mock.sentinel.lookup
+            )
+        )
+        self.field_check_category = self.enterContext(
+            mock.patch.object(field, "check_category")
+        )
+        return field
+
+    def assertResolves[F](
+        self,
+        method: Callable[[F], Any],
+        field: F,
+        *,
+        backend: BackendType | None = mock.sentinel.backend,
+        image_category: ExecutorImageCategory | None = None,
+        try_variant: str | None = mock.sentinel.task_name,
+    ) -> None:
+        result = method(field)
+        self.assertIs(result, mock.sentinel.environment)
+        self.field_check_category.assert_called_once_with(
+            mock.sentinel.environment
+        )
+        self.resolver_lookup_environment.assert_called_once_with(
+            mock.sentinel.lookup,
+            architecture=mock.sentinel.build_architecture,
+            backend=backend,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=image_category,
+            try_variant=try_variant,
+            label=mock.sentinel.field_name,
+        )
+
+    def test_nonopt_defaults(self) -> None:
+        field = self.setup(inputs.EnvironmentInput(field="field"))
+        self.assertResolves(self.resolver.resolve_environmentinput, field)
+
+    def test_nonopt_set_backend_false(self) -> None:
+        field = self.setup(
+            inputs.EnvironmentInput(set_backend=False, field="field")
+        )
+        self.assertResolves(
+            self.resolver.resolve_environmentinput, field, backend=None
+        )
+
+    def test_nonopt_try_variant_false(self) -> None:
+        field = self.setup(
+            inputs.EnvironmentInput(try_variant=False, field="field")
+        )
+        self.assertResolves(
+            self.resolver.resolve_environmentinput, field, try_variant=None
+        )
+
+    def test_nonopt_image_category(self) -> None:
+        field = self.setup(
+            inputs.EnvironmentInput(
+                image_category=ExecutorImageCategory.TARBALL, field="field"
+            )
+        )
+        self.assertResolves(
+            self.resolver.resolve_environmentinput,
+            field,
+            image_category=ExecutorImageCategory.TARBALL,
+        )
+
+    def test_nonopt_field_is_required(self) -> None:
+        field = self.setup(inputs.EnvironmentInput(field="field"))
+        self.field_get_field.return_value = None
+        with self.assertRaises(AssertionError):
+            self.resolver.resolve_environmentinput(field)
+
+    def test_opt_defaults(self) -> None:
+        field = self.setup(inputs.OptionalEnvironmentInput(field="field"))
+        self.assertResolves(
+            self.resolver.resolve_optionalenvironmentinput, field
+        )
+
+    def test_opt_missing(self) -> None:
+        field = self.setup(inputs.OptionalEnvironmentInput(field="field"))
+        self.field_get_field.return_value = None
+        self.assertIsNone(self.resolver.resolve_optionalenvironmentinput(field))
+        self.field_check_category.assert_not_called()
+        self.resolver_lookup_environment.assert_not_called()

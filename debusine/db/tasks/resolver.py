@@ -26,7 +26,7 @@ from debusine.client.models import (
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
-from debusine.tasks import BaseExternalTask, inputs
+from debusine.tasks import BaseExternalTask, BaseTaskWithExecutor, inputs
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
@@ -247,3 +247,52 @@ class DBFieldResolver(FieldResolver):
                 try_variant=try_variant,
             ).as_info(lookup=lookup, label=label)
         )
+
+    @override
+    def resolve_environmentinput(
+        self, field: inputs.EnvironmentInput
+    ) -> ArtifactInfo:
+        # Prevent import loop
+        from debusine.db.tasks import DBWorkerProxyTask
+
+        assert isinstance(self.task, DBWorkerProxyTask)
+        external_task = self.task.task
+        assert isinstance(external_task, BaseTaskWithExecutor)
+        lookup = field.get_field(self.task.data)
+        assert lookup is not None
+        info = self.lookup_environment(
+            lookup,
+            architecture=external_task.build_architecture,
+            backend=external_task.backend if field.set_backend else None,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=field.image_category,
+            try_variant=self.task.name if field.try_variant else None,
+            label=field.field,
+        )
+        field.check_category(info)
+        return info
+
+    @override
+    def resolve_optionalenvironmentinput(
+        self, field: inputs.OptionalEnvironmentInput
+    ) -> ArtifactInfo | None:
+        # Prevent import loop
+        from debusine.db.tasks import DBWorkerProxyTask
+
+        assert isinstance(self.task, DBWorkerProxyTask)
+        external_task = self.task.task
+        assert isinstance(external_task, BaseTaskWithExecutor)
+        lookup = field.get_field(self.task.data)
+        if lookup is None:
+            return None
+        info = self.lookup_environment(
+            lookup,
+            architecture=external_task.build_architecture,
+            backend=external_task.backend,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant=self.task.name,
+            label=field.field,
+        )
+        field.check_category(info)
+        return info

@@ -24,11 +24,9 @@ from debusine.artifacts.models import (
 from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseExternalTask,
-    BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     TaskConfigError,
 )
-from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs.inputs import (
     BuildArchitectureInput,
     DataFieldInput,
@@ -725,120 +723,33 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
 class EnvironmentInputTests(InputTests[EnvironmentInput]):
     """Tests for :py:class:`EnvironmentInput`."""
 
-    mock_task_class = BaseTaskWithExecutor
-
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        self.task.build_architecture = "BUILDARCH"
-        self.task.backend = "BACKEND"
-
-    def test_defaults(self) -> None:
+    def test_calls_resolver(self) -> None:
         self.field = EnvironmentInput(field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant="TASKNAME",
-            label="field",
+        resolver_method = self.enterContext(
+            mock.patch.object(
+                self.field_resolver,
+                "resolve_environmentinput",
+                return_value=mock.sentinel.result,
+            )
         )
-
-    def test_set_backend_false(self) -> None:
-        self.field = EnvironmentInput(set_backend=False, field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend=None,
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant="TASKNAME",
-            label="field",
-        )
-
-    def test_try_variant_failse(self) -> None:
-        self.field = EnvironmentInput(try_variant=False, field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant=None,
-            label="field",
-        )
-
-    def test_image_category(self) -> None:
-        self.field = EnvironmentInput(
-            image_category=ExecutorImageCategory.TARBALL, field="field"
-        )
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=ExecutorImageCategory.TARBALL,
-            try_variant="TASKNAME",
-            label="field",
-        )
-
-    def test_field_is_required(self) -> None:
-        self.field = EnvironmentInput(field="test")
-        self.set_task_data_field_value(None)
-        with self.assertRaises(AssertionError):
-            self.resolve()
+        self.assertIs(self.resolve(), mock.sentinel.result)
+        resolver_method.assert_called_once_with(self.field)
 
 
 class OptionalEnvironmentInputTests(InputTests[OptionalEnvironmentInput]):
     """Tests for :py:class:`OptionalEnvironmentInput`."""
 
-    mock_task_class = BaseTaskWithExecutor
-
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        self.task.build_architecture = "BUILDARCH"
-        self.task.backend = "BACKEND"
-
-    def test_defaults(self) -> None:
+    def test_calls_resolver(self) -> None:
         self.field = OptionalEnvironmentInput(field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant="TASKNAME",
-            label="field",
+        resolver_method = self.enterContext(
+            mock.patch.object(
+                self.field_resolver,
+                "resolve_optionalenvironmentinput",
+                return_value=mock.sentinel.result,
+            )
         )
-
-    def test_missing(self) -> None:
-        self.field = OptionalEnvironmentInput(field="field")
-        self.set_task_data_field_value(None)
-        self.assertIsNone(self.resolve())
-        self.check_category.assert_not_called()
-        self.lookup_environment.assert_not_called()
+        self.assertIs(self.resolve(), mock.sentinel.result)
+        resolver_method.assert_called_once_with(self.field)
 
 
 class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):

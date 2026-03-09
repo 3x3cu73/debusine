@@ -541,23 +541,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         task: "BaseExternalTask[Any,Any]",
         resolver: FieldResolver,
     ) -> ArtifactInfo:
-        # Prevent import loop
-        from debusine.tasks import BaseTaskWithExecutor
-
-        assert isinstance(task, BaseTaskWithExecutor)
-        lookup = self.get_field(task.data)
-        assert lookup is not None
-        info = resolver.lookup_environment(
-            lookup,
-            architecture=task.build_architecture,
-            backend=task.backend if self.set_backend else None,
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=self.image_category,
-            try_variant=task.name if self.try_variant else None,
-            label=self.field,
-        )
-        self.check_category(info)
-        return info
+        return resolver.resolve_environmentinput(self)
 
 
 class OptionalEnvironmentInput(
@@ -573,24 +557,7 @@ class OptionalEnvironmentInput(
         task: "BaseExternalTask[Any,Any]",
         resolver: FieldResolver,
     ) -> ArtifactInfo | None:
-        # Prevent import loop
-        from debusine.tasks import BaseTaskWithExecutor
-
-        assert isinstance(task, BaseTaskWithExecutor)
-        lookup = self.get_field(task.data)
-        if lookup is None:
-            return None
-        info = resolver.lookup_environment(
-            lookup,
-            architecture=task.build_architecture,
-            backend=task.backend,
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant=task.name,
-            label=self.field,
-        )
-        self.check_category(info)
-        return info
+        return resolver.resolve_optionalenvironmentinput(self)
 
 
 class SuiteArchiveInput(

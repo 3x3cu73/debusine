@@ -251,6 +251,18 @@ class MockFieldResolver(FieldResolver):
     ) -> ArtifactInfo:
         raise NotImplementedError("this method is not currently used by tests")
 
+    @override
+    def resolve_environmentinput(
+        self, field: inputs.EnvironmentInput
+    ) -> ArtifactInfo:
+        raise NotImplementedError("this method is not currently used by tests")
+
+    @override
+    def resolve_optionalenvironmentinput(
+        self, field: inputs.OptionalEnvironmentInput
+    ) -> ArtifactInfo | None:
+        raise NotImplementedError("this method is not currently used by tests")
+
 
 class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
     """Helper mixin for Task tests."""
