@@ -69,9 +69,9 @@ class AssembleSignedSource(
     TASK_VERSION = 1
 
     template = SingleInput(
-        categories=[ArtifactCategory.BINARY_PACKAGE], stage=Stage.CONFIG
+        categories=[ArtifactCategory.BINARY_PACKAGE], stage=Stage.PENDING
     )
-    environment = EnvironmentInput(stage=Stage.CONFIG)
+    environment = EnvironmentInput(stage=Stage.PENDING)
     signed = MultiInput()
 
     @override

@@ -59,7 +59,7 @@ class ExtractForSigning(
     template_artifact = SingleInput(
         field="input.template_artifact",
         categories=[ArtifactCategory.BINARY_PACKAGE],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     binary_artifacts = UploadArtifactsInput(
         field="input.binary_artifacts",

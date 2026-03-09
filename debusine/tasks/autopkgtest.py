@@ -72,7 +72,7 @@ class Autopkgtest(
     input_source_artifact = SingleInput(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     input_binary_artifacts = MultiInput(
         field="input.binary_artifacts",
@@ -87,7 +87,7 @@ class Autopkgtest(
             ArtifactCategory.SYSTEM_TARBALL,
             ArtifactCategory.SYSTEM_IMAGE,
         ],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
 
     @override

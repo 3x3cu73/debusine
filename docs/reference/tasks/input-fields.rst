@@ -22,19 +22,15 @@ tasks.
 
 Input fields are resolved in two stages:
 
-* ``CONFIG``, when the task becomes *pending*, in order to use field values to
+* ``PENDING``, when the task becomes *pending*, in order to use field values to
   look up task configuration and scheduler tags.
-* ``ALL``, before the task becomes *running*, in order to compute dynamic task
-  data and have all fields available for computing dynamic task data and
+* ``RUNNING``, before the task becomes *running*, in order to compute dynamic
+  task data and have all fields available for computing dynamic task data and
   actually running the task.
 
-An input field can be marked with ``step=Stage.CONFIG`` to be made available
+An input field can be marked with ``step=Stage.PENDING`` to be made available
 during the ``CONFIG`` stage, otherwise it will only be available during the
 ``ALL`` stage.
-
-.. todo::
-
-   Rename ``ALL`` to ``RUN``?
 
 Most input fields use a value from the task data as input, specified by the
 ``field=`` argument, which defaults to the field name. The field argument is a

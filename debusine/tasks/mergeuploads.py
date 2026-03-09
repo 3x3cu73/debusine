@@ -49,7 +49,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
     uploads = MultiInput(
         field="input.uploads",
         categories=[ArtifactCategory.UPLOAD],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
 
     @override

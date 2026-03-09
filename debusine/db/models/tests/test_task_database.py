@@ -408,7 +408,7 @@ class TaskDatabaseTests(TestCase):
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
-                field="config", stage=inputs.Stage.CONFIG
+                field="config", stage=inputs.Stage.PENDING
             ),
         }
         # Calling without stage runs all tasks
@@ -422,12 +422,12 @@ class TaskDatabaseTests(TestCase):
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
-                field="config", stage=inputs.Stage.CONFIG
+                field="config", stage=inputs.Stage.PENDING
             ),
         }
         # Calling with a stage runs only on the tasks of that stage
         with MockResolveToTask() as resolve_to_task:
-            task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+            task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         self.assertEqual(resolve_to_task.called, ["config"])
 
     def test_resolve_inputs_all(self) -> None:
@@ -436,12 +436,12 @@ class TaskDatabaseTests(TestCase):
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
-                field="config", stage=inputs.Stage.CONFIG
+                field="config", stage=inputs.Stage.PENDING
             ),
         }
         # Calling with a stage ALL runs all tasks
         with MockResolveToTask() as resolve_to_task:
-            task_db.resolve_inputs(task, stage=inputs.Stage.ALL)
+            task_db.resolve_inputs(task, stage=inputs.Stage.RUNNING)
         self.assertEqual(resolve_to_task.called, ["all", "config"])
 
     def test_resolve_inputs_multiple_times(self) -> None:
@@ -450,15 +450,15 @@ class TaskDatabaseTests(TestCase):
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
             "config": inputs.SingleInput(
-                field="config", stage=inputs.Stage.CONFIG
+                field="config", stage=inputs.Stage.PENDING
             ),
         }
 
         with MockResolveToTask() as resolve_to_task:
-            task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+            task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         self.assertEqual(resolve_to_task.called, ["config"])
 
         # Again re-resolves previously resolved inputs
         with MockResolveToTask() as resolve_to_task:
-            task_db.resolve_inputs(task, stage=inputs.Stage.ALL)
+            task_db.resolve_inputs(task, stage=inputs.Stage.RUNNING)
         self.assertEqual(resolve_to_task.called, ["all", "config"])

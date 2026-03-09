@@ -81,7 +81,7 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
         """Compute the user provided tags for this task."""
         task = task or self.task
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
@@ -90,7 +90,7 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
         """Compute the subject for this task."""
         task = task or self.task
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_subject()
 
     def get_configuration_context[DTD: BaseDynamicTaskData](
@@ -99,7 +99,7 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
         """Compute the configuration context for this task."""
         task = task or self.task
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_configuration_context()
 
     def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> Any:

@@ -85,7 +85,7 @@ calls ``BaseExternalTask.get_subject`` and
 ``BaseExternalTask.get_configuration_context``.
 
 These ``BaseExternalTask`` methods can rely on all input fields marked with
-``stage=Stage.CONFIG`` to be successfully resolved.
+``stage=Stage.PENDING`` to be successfully resolved.
 
 
 Tag based scheduling

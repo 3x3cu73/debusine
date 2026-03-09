@@ -227,7 +227,7 @@ class MockTaskDatabase(TaskDatabaseInterface):
         stage: inputs.Stage | None = None,
     ) -> None:
         if stage is None:
-            stage = inputs.Stage.ALL
+            stage = inputs.Stage.RUNNING
         for name, inp in task.inputs.items():
             if inp.stage > stage:
                 continue
@@ -331,7 +331,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
         """Compute the user provided tags."""
         task = task or self.task
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
@@ -339,7 +339,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
     ) -> str | None:
         """Compute the subject for this task."""
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_subject()
 
     def get_configuration_context[DTD: BaseDynamicTaskData](
@@ -347,7 +347,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
     ) -> str | None:
         """Compute the configuration context for this task."""
         assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.CONFIG)
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_configuration_context()
 
     def set_dynamic_data(self) -> None:

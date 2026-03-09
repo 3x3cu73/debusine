@@ -43,7 +43,7 @@ class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
     _OS_RELEASE_FILE = "os-release"
 
     build_architecture = BuildArchitectureInput(
-        field="bootstrap_options.architecture", stage=Stage.CONFIG
+        field="bootstrap_options.architecture", stage=Stage.PENDING
     )
 
     @override

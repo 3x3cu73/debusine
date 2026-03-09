@@ -76,12 +76,12 @@ class DebDiff(
     source_artifacts = SingleInputList(
         field="input.source_artifacts",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     binary_artifacts = MultiInputList(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.UPLOAD, ArtifactCategory.BINARY_PACKAGE],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
 
     @override

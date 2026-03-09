@@ -726,7 +726,7 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         from debusine.db.models.task_database import TaskDatabase
 
         task_db = TaskDatabase(self.work_request)
-        task_db.resolve_inputs(self.task, stage=inputs.Stage.CONFIG)
+        task_db.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
 
     @override
     def get_task_configuration_subject_context(

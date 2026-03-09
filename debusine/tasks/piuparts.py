@@ -68,13 +68,13 @@ class Piuparts(
         set_backend=False,
         try_variant=False,
         categories=[ArtifactCategory.SYSTEM_TARBALL],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
     environment = EnvironmentInput()
     input_binary_artifacts = MultiInput(
         field="input.binary_artifacts",
         categories=[ArtifactCategory.BINARY_PACKAGE, ArtifactCategory.UPLOAD],
-        stage=Stage.CONFIG,
+        stage=Stage.PENDING,
     )
 
     @override
