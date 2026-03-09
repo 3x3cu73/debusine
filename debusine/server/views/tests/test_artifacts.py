@@ -1924,6 +1924,11 @@ class ArtifactRelationsViewTests(TestCase):
         super().setUp()
         self.artifact, _ = self.playground.create_artifact()
         self.artifact_target, _ = self.playground.create_artifact()
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         self.client = APIClient()
 
     @staticmethod
@@ -2238,7 +2243,9 @@ class ArtifactRelationsViewTests(TestCase):
             "type": ArtifactRelation.Relations.RELATES_TO,
         }
 
-        response = self.post_relation(body=artifact_relation)
+        response = self.post_relation(
+            body=artifact_relation, token=self.scenario.user_token
+        )
 
         self.assertResponseProblem(
             response,
@@ -2249,7 +2256,9 @@ class ArtifactRelationsViewTests(TestCase):
 
     def test_post_400_cannot_deserialize(self) -> None:
         """Add a new relation for an artifact: HTTP 400 cannot deserialize."""
-        response = self.post_relation(body={"foo": "bar"})
+        response = self.post_relation(
+            body={"foo": "bar"}, token=self.scenario.user_token
+        )
 
         self.assertResponseProblem(
             response,
@@ -2266,7 +2275,9 @@ class ArtifactRelationsViewTests(TestCase):
             "type": ArtifactRelation.Relations.RELATES_TO,
         }
 
-        response = self.post_relation(body=relation)
+        response = self.post_relation(
+            body=relation, token=self.scenario.user_token
+        )
         response_data = self.assertAPIResponseOk(
             response, status_code=status.HTTP_201_CREATED
         )
@@ -2295,11 +2306,42 @@ class ArtifactRelationsViewTests(TestCase):
             "type": str(artifact_relation.type),
         }
 
-        response = self.post_relation(body=relation)
+        response = self.post_relation(
+            body=relation, token=self.scenario.user_token
+        )
 
         data = self.assertAPIResponseOk(response)
         relation["id"] = artifact_relation.id
         self.assertEqual(data, relation)
+
+    def test_anonymous_creation(self) -> None:
+        """Anonymous users can't create relations."""
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(body=relation, token=None)
+        self.assertResponseProblem(
+            response,
+            (
+                f"AnonymousUser cannot create artifacts in "
+                f"{self.scenario.workspace}"
+            ),
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_worker_token_createn(self) -> None:
+        """Worker tokens grant create access."""
+        token = self.playground.create_worker_token()
+        artifact_relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+        response = self.post_relation(body=artifact_relation, token=token)
+        self.assertAPIResponseOk(response, status_code=status.HTTP_201_CREATED)
 
     def test_post_400_invalid_target_id(self) -> None:
         """No relations added to the artifact: invalid target id."""
@@ -2311,7 +2353,9 @@ class ArtifactRelationsViewTests(TestCase):
             "type": ArtifactRelation.Relations.RELATES_TO,
         }
 
-        response = self.post_relation(body=relation)
+        response = self.post_relation(
+            body=relation, token=self.scenario.user_token
+        )
 
         self.assertResponseProblem(
             response,
@@ -2333,7 +2377,9 @@ class ArtifactRelationsViewTests(TestCase):
             "type": ArtifactRelation.Relations.RELATES_TO,
         }
 
-        response = self.post_relation(body=relation)
+        response = self.post_relation(
+            body=relation, token=self.scenario.user_token
+        )
 
         self.assertResponseProblem(
             response,
@@ -2355,7 +2401,9 @@ class ArtifactRelationsViewTests(TestCase):
             "type": ArtifactRelation.Relations.RELATES_TO,
         }
 
-        response = self.post_relation(body=relation)
+        response = self.post_relation(
+            body=relation, token=self.scenario.user_token
+        )
 
         self.assertResponseProblem(
             response,
@@ -2370,6 +2418,10 @@ class ArtifactRelationsViewTests(TestCase):
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
         )
+        self.playground.create_group_role(
+            workspace, Workspace.Roles.CONTRIBUTOR, users=[self.scenario.user]
+        )
+
         self.artifact.workspace = workspace
         self.artifact.save()
         self.artifact_target.workspace = workspace

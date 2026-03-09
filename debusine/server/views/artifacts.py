@@ -589,10 +589,10 @@ class ArtifactRelationsView(
         artifact = serializer.validated_data["artifact"]
         target = serializer.validated_data["target"]
         self.set_current_workspace(artifact.workspace)
-        # TODO: This needs to be based on some kind of write permission
-        # rather than on can_display.
         self.enforce(artifact.can_display)
         self.enforce(target.can_display)
+        self.enforce(artifact.workspace.can_create_artifacts)
+
         if artifact.fileinartifact_set.filter(complete=False).exists():
             raise DebusineAPIException(
                 f"Cannot create relation: source artifact {artifact.id} is "
