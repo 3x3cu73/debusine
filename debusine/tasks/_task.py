@@ -372,10 +372,7 @@ class BaseExternalTask[
 
         # Restore values of task input fields stored in dynamic data
         if self.dynamic_data is not None:
-            for name, value in self.dynamic_data.task_input_fields.items():
-                if (field := self.inputs.get(name)) is None:
-                    continue
-                setattr(self, name, field.deserialize_value(value))
+            self.restore_field_values(self.dynamic_data)
 
         self.post_init()
 
