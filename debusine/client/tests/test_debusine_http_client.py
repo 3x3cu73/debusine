@@ -392,6 +392,7 @@ class DebusineHttpClientTests(TestCase):
         """_api_request method create a session, uses and reuses it."""
         session_patch = mock.patch("requests.Session", autospec=True)
         session_mock = session_patch.start()
+        session_mock.return_value.headers = {}
         self.addCleanup(session_patch.stop)
 
         token = "token"
@@ -421,6 +422,7 @@ class DebusineHttpClientTests(TestCase):
         """_api_request sends no Token header if the client has no token."""
         session_patch = mock.patch("requests.Session", autospec=True)
         session_mock = session_patch.start()
+        session_mock.return_value.headers = {}
         self.addCleanup(session_patch.stop)
 
         debusine_client = DebusineHttpClient(self.api_url, None)
@@ -438,6 +440,7 @@ class DebusineHttpClientTests(TestCase):
         """_api_request sends X-Debusine-Scope header."""
         session_patch = mock.patch("requests.Session", autospec=True)
         session_mock = session_patch.start()
+        session_mock.return_value.headers = {}
         self.addCleanup(session_patch.stop)
 
         debusine_client = DebusineHttpClient(self.api_url, None, scope="test")

@@ -83,6 +83,7 @@ from debusine.client.models import (
     WorkflowTemplateDataNew,
     WorkspaceInheritanceChain,
 )
+from debusine.utils import get_user_agent
 from debusine.utils.urls import URLPath
 
 if TYPE_CHECKING:
@@ -600,7 +601,7 @@ class Debusine:
 
     def _streaming_download(self, url: pydantic.AnyUrl) -> requests.Response:
         """Streaming download of url."""
-        headers = {"Token": self.token}
+        headers = {"Token": self.token, "User-Agent": get_user_agent()}
         response = requests.get(str(url), headers=headers, stream=True)
         response.raise_for_status()
         return response
@@ -1102,7 +1103,8 @@ class Debusine:
                         },
                     )
 
-        async with aiohttp.ClientSession() as session:
+        headers = {"User-Agent": get_user_agent()}
+        async with aiohttp.ClientSession(headers=headers) as session:
             await do_wait_for_messages(session)
 
     @staticmethod

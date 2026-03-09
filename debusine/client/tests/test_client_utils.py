@@ -33,6 +33,7 @@ from debusine.client.exceptions import (
     ContentValidationError,
 )
 from debusine.test import TestCase
+from debusine.utils import get_user_agent
 
 
 class RequestsPutOrConnectionErrorTests(TestCase):
@@ -55,6 +56,17 @@ class RequestsPutOrConnectionErrorTests(TestCase):
             ClientConnectionError, r"^Cannot connect\. Error: "
         ):
             requests_put_or_connection_error()
+
+    @responses.activate
+    def test_requests_put_or_connection_error_user_agent(self) -> None:
+        """requests_put_or_connection_error sends User-Agent header."""
+        responses.add(responses.PUT, "http://example.com")
+        requests_put_or_connection_error("http://example.com")
+
+        self.assertEqual(
+            responses.calls[0].request.headers.get("User-Agent"),
+            get_user_agent(),
+        )
 
 
 class DgetDownloadTests(TestCase):
@@ -180,6 +192,16 @@ class DgetDownloadTests(TestCase):
         dest = self.workdir / "foo.deb"
         stats = download_file("http://example.com/foo.deb", dest)
         self.assertEqual(self.expected_stats["foo.deb"], stats)
+
+    def test_download_file_user_agent(self) -> None:
+        """Check `download_file` sends User-Agent header."""
+        dest = self.workdir / "foo.deb"
+        download_file("http://example.com/foo.deb", dest)
+
+        self.assertEqual(
+            self.r_mock.calls[-1].request.headers.get("User-Agent"),
+            get_user_agent(),
+        )
 
     def test_download_file_logging(self) -> None:
         """Ensure `download_file` logs its requests."""
@@ -396,6 +418,18 @@ class GetUrlContentsSha256sumTests(TestCase):
 
         self.assertEqual(returned_content, content)
         self.assertEqual(returned_sha256sum, sha256sum)
+
+    @responses.activate
+    def test_get_url_contents_sha256sum_user_agent(self) -> None:
+        """get_url_contents_sha256sum function sends User-Agent header."""
+        url = "https://example.com"
+        responses.add(responses.GET, url, body=b"test")
+        get_url_contents_sha256sum(url, 100)
+
+        self.assertEqual(
+            responses.calls[0].request.headers.get("User-Agent"),
+            get_user_agent(),
+        )
 
     @responses.activate
     def test_get_url_contents_sha256sum_too_large(self) -> None:

@@ -27,6 +27,7 @@ from debusine.utils import (
     debusine_version,
     find_file_suffixes,
     find_files_suffixes,
+    get_user_agent,
     is_command_available,
     parse_content_range_header,
     parse_range_header,
@@ -365,3 +366,13 @@ class TestUtilsTests(TestCase):
             "debusine.utils.version", side_effect=PackageNotFoundError
         ):
             self.assertIsNone(debusine_version())
+
+    def test_get_user_agent_with_version(self) -> None:
+        """``get_user_agent`` returns debusine/version when known."""
+        with mock.patch("debusine.utils.debusine_version", return_value="1.2"):
+            self.assertEqual(get_user_agent(), "debusine/1.2")
+
+    def test_get_user_agent_without_version(self) -> None:
+        """``get_user_agent`` returns debusine when version is unknown."""
+        with mock.patch("debusine.utils.debusine_version", return_value=None):
+            self.assertEqual(get_user_agent(), "debusine")

@@ -380,6 +380,14 @@ def debusine_version() -> str | None:
         return None
 
 
+def get_user_agent() -> str:
+    """Return the User-Agent string to be used for HTTP requests."""
+    version = debusine_version()
+    if version:
+        return f"debusine/{version}"
+    return "debusine"
+
+
 Base64BytesAsStr = Annotated[
     pydantic.Base64Bytes,
     pydantic.BeforeValidator(

@@ -19,6 +19,7 @@ from urllib3.util import Retry
 
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse
+from debusine.utils import get_user_agent
 
 
 class DebusineHttpClient:
@@ -295,6 +296,7 @@ class DebusineHttpClient:
                 headers["X-Debusine-Scope"] = self._scope
             if self._token is not None:
                 headers["Token"] = self._token
+
             response = self._method(method)(
                 url, headers=headers, **optional_kwargs
             )
@@ -339,6 +341,7 @@ class DebusineHttpClient:
                 )
             )
             self._session.mount("https://", adapter)
+            self._session.headers["User-Agent"] = get_user_agent()
 
     @staticmethod
     def _debusine_problem(response: requests.Response) -> dict[Any, Any] | None:

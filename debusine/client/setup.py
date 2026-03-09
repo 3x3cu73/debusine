@@ -33,6 +33,7 @@ from debusine.client.models import (
     EnrollOutcome,
     EnrollPayload,
 )
+from debusine.utils import get_user_agent
 from debusine.utils.urls import URLPath
 
 
@@ -85,7 +86,8 @@ def fetch_token(console: Console, server: ServerInfo) -> str | None:
 
     payload_dict = payload.model_dump()
     try:
-        response = requests.post(enroll_url, json=payload_dict)
+        headers = {"User-Agent": get_user_agent()}
+        response = requests.post(enroll_url, json=payload_dict, headers=headers)
     except Exception as e:
         raise TokenFetchFailed(f"request to server failed: {e}") from e
 
