@@ -81,33 +81,35 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         # self.field is typed here, but set later by test methods
         self.field: TI
         # Task database for resolving fields
-        self.task_database = MockTaskDatabase()
+        self.field_resolver = MockTaskDatabase()
         self.lookup_single_artifact = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_single_artifact")
+            mock.patch.object(self.field_resolver, "lookup_single_artifact")
         )
         self.lookup_multiple_artifacts = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_multiple_artifacts")
+            mock.patch.object(self.field_resolver, "lookup_multiple_artifacts")
         )
         self.lookup_single_collection = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_single_collection")
+            mock.patch.object(self.field_resolver, "lookup_single_collection")
         )
         self.lookup_singleton_collection = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_singleton_collection")
+            mock.patch.object(
+                self.field_resolver, "lookup_singleton_collection"
+            )
         )
         self.lookup_environment = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_environment")
+            mock.patch.object(self.field_resolver, "lookup_environment")
         )
         self.get_server_setting = self.enterContext(
-            mock.patch.object(self.task_database, "get_server_setting")
+            mock.patch.object(self.field_resolver, "get_server_setting")
         )
         self.get_fallback_architecture = self.enterContext(
-            mock.patch.object(self.task_database, "get_fallback_architecture")
+            mock.patch.object(self.field_resolver, "get_fallback_architecture")
         )
         self.export_suite_signing_keys = self.enterContext(
-            mock.patch.object(self.task_database, "export_suite_signing_keys")
+            mock.patch.object(self.field_resolver, "export_suite_signing_keys")
         )
         self.find_related_artifacts = self.enterContext(
-            mock.patch.object(self.task_database, "find_related_artifacts")
+            mock.patch.object(self.field_resolver, "find_related_artifacts")
         )
         # Mock task to use for tests
         self.task = mock.MagicMock(spec=self.mock_task_class)
@@ -128,7 +130,7 @@ class InputTests[TI: TaskInput[Any]](TestCase):
 
     def resolve(self) -> Any:
         """Call self.field.resolve and return its result."""
-        return self.field.resolve(self.task, self.task_database)
+        return self.field.resolve(self.task, self.field_resolver)
 
     def make_multi(
         self,
@@ -168,7 +170,7 @@ class ConcreteTaskInput(TaskInput[str]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: FieldResolver,
+        field_resolver: FieldResolver,
     ) -> str:
         raise NotImplementedError()
 
@@ -301,7 +303,7 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: FieldResolver,
+        field_resolver: FieldResolver,
     ) -> None:
         raise NotImplementedError()
 
@@ -383,7 +385,7 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: FieldResolver,
+        field_resolver: FieldResolver,
     ) -> None:
         raise NotImplementedError()
 
@@ -486,7 +488,7 @@ class SingleInputTests(InputTests[SingleInput]):
     def test_none(self) -> None:
         self.set_task_data_field_value(None)
         with self.assertRaises(AssertionError):
-            self.field.resolve(self.task, self.task_database)
+            self.field.resolve(self.task, self.field_resolver)
         self.lookup_single_artifact.assert_not_called()
         self.check_category.assert_not_called()
 
@@ -1086,7 +1088,7 @@ class DebusineFQDNInputTests(InputTests[DebusineFQDNInput]):
         super().setUp()
         self.field = self.field_class()
         self.get_server_setting = self.enterContext(
-            mock.patch.object(self.task_database, "get_server_setting")
+            mock.patch.object(self.field_resolver, "get_server_setting")
         )
 
     def test_resolve(self) -> None:
