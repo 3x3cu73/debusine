@@ -46,7 +46,7 @@ from debusine.tasks.inputs.inputs import (
     TaskInput,
     UploadArtifactsInput,
 )
-from debusine.tasks.inputs.resolver import TaskDatabaseInterface
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.inputs.serializers import ScalarSerializer
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -168,7 +168,7 @@ class ConcreteTaskInput(TaskInput[str]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> str:
         raise NotImplementedError()
 
@@ -301,7 +301,7 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> None:
         raise NotImplementedError()
 
@@ -383,7 +383,7 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> None:
         raise NotImplementedError()
 

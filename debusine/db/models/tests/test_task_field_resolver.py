@@ -20,15 +20,11 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.assets.models import KeyPurpose
 from debusine.client.models import RelationType
 from debusine.db.context import context
-from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
-    TaskDatabase,
-    WorkRequest,
-)
+from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
+from debusine.db.models.task_field_resolver import DBFieldResolver
 from debusine.db.playground import scenarios
 from debusine.tasks import BaseExternalTask, inputs
-from debusine.tasks.inputs.resolver import TaskDatabaseInterface
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import InputCollectionSingle, LookupMultiple
 from debusine.test.django import TestCase
 from debusine.test.test_utils import create_system_tarball_data
@@ -46,7 +42,7 @@ class MockResolveToTask(ExitStack):
         self,
         inp: inputs.SingleInput,
         task: BaseExternalTask[Any, Any],  # noqa: ARG002
-        task_db: TaskDatabaseInterface,  # noqa: ARG002
+        task_db: FieldResolver,  # noqa: ARG002
     ) -> None:
         """Replace TaskInput.resolve_to_task."""
         self.called.append(inp.field)
@@ -64,8 +60,8 @@ class MockResolveToTask(ExitStack):
         return self
 
 
-class TaskDatabaseTests(TestCase):
-    """Test database interaction in worker tasks."""
+class DBFieldResolverTests(TestCase):
+    """Test :py:class:`DBFieldResolver`."""
 
     scenario = scenarios.DefaultContext()
     work_request: ClassVar[WorkRequest]
@@ -95,7 +91,7 @@ class TaskDatabaseTests(TestCase):
         collection.manager.add_artifact(
             artifact, user=self.playground.get_default_user()
         )
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
 
         lookup = "debian@debian:environments/match:codename=bookworm"
         self.assertEqual(
@@ -143,7 +139,7 @@ class TaskDatabaseTests(TestCase):
                 artifact, user=self.playground.get_default_user()
             )
             artifacts.append(artifact)
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
 
         lookup = LookupMultiple.model_validate(
             {"collection": "debian@debian:environments"}
@@ -190,7 +186,7 @@ class TaskDatabaseTests(TestCase):
         upload_artifacts = self.playground.create_upload_artifacts(
             binaries=[("libhello1", "amd64"), ("hello", "all")]
         )
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         empty_lookup_multiple = LookupMultiple(cast(tuple[str], []))
 
         self.assertCountEqual(
@@ -272,7 +268,7 @@ class TaskDatabaseTests(TestCase):
             CollectionCategory.ENVIRONMENTS,
             workspace=self.scenario.workspace,
         )
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
 
         lookup = "debian@debian:environments"
         self.assertEqual(
@@ -321,7 +317,7 @@ class TaskDatabaseTests(TestCase):
             CollectionCategory.PACKAGE_BUILD_LOGS,
             workspace=workspace,
         )
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
 
         self.assertEqual(
             task_db.lookup_singleton_collection(
@@ -350,7 +346,7 @@ class TaskDatabaseTests(TestCase):
         )
 
     def test_get_fallback_architecture(self) -> None:
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         with mock.patch(
             "debusine.db.models.WorkRequest.get_fallback_architecture",
             return_value=mock.sentinel.arch,
@@ -365,7 +361,7 @@ class TaskDatabaseTests(TestCase):
             CollectionCategory.SUITE,
             workspace=self.scenario.workspace,
         )
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
 
         self.assertIsNone(task_db.export_suite_signing_keys(collection.id))
 
@@ -390,7 +386,7 @@ class TaskDatabaseTests(TestCase):
             workspace=self.scenario.workspace,
             data={"signing_keys": [key.fingerprint for key in keys]},
         )
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
 
         signing_keys = task_db.export_suite_signing_keys(collection.id)
         assert signing_keys is not None
@@ -403,7 +399,7 @@ class TaskDatabaseTests(TestCase):
         )
 
     def test_resolve_inputs_default(self) -> None:
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
@@ -417,7 +413,7 @@ class TaskDatabaseTests(TestCase):
         self.assertEqual(resolve_to_task.called, ["all", "config"])
 
     def test_resolve_inputs_partial_stage(self) -> None:
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
@@ -431,7 +427,7 @@ class TaskDatabaseTests(TestCase):
         self.assertEqual(resolve_to_task.called, ["config"])
 
     def test_resolve_inputs_all(self) -> None:
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
@@ -445,7 +441,7 @@ class TaskDatabaseTests(TestCase):
         self.assertEqual(resolve_to_task.called, ["all", "config"])
 
     def test_resolve_inputs_multiple_times(self) -> None:
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),

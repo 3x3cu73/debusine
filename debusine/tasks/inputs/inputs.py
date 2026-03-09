@@ -28,7 +28,7 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import serializers
-from debusine.tasks.inputs.resolver import TaskDatabaseInterface
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
     BaseDynamicTaskData,
@@ -125,7 +125,7 @@ class TaskInput[ValueType](abc.ABC):
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> ValueType:
         """Resolve the input from task data."""
 
@@ -161,7 +161,7 @@ class TaskInput[ValueType](abc.ABC):
     def resolve_to_task(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> None:
         """Resolve this input and set the result in the task dict."""
         task.__dict__[self.name] = self.resolve(task, task_database)
@@ -344,7 +344,7 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> ArtifactInfo:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -362,7 +362,7 @@ class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> ArtifactInfo | None:
         lookup = self.get_field(task.data)
         if lookup is None:
@@ -381,7 +381,7 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> list[ArtifactInfo]:
         infos: list[ArtifactInfo] = []
         for lookup in self.get_field(task.data):
@@ -403,7 +403,7 @@ class MultiInput(ArtifactInput[LookupMultiple, InputArtifactMultiple]):
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> InputArtifactMultiple:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -427,7 +427,7 @@ class MultiInputList(
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> list[InputArtifactMultiple]:
         infos: list[InputArtifactMultiple] = []
         for lookup_idx, lookup in enumerate(self.get_field(task.data)):
@@ -461,7 +461,7 @@ class UploadArtifactsInput(
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> InputArtifactMultiple:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -543,7 +543,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     def resolve(
         self,
         task: "BaseExternalTask[Any,Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> ArtifactInfo:
         # Prevent import loop
         from debusine.tasks import BaseTaskWithExecutor
@@ -575,7 +575,7 @@ class OptionalEnvironmentInput(
     def resolve(
         self,
         task: "BaseExternalTask[Any,Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> ArtifactInfo | None:
         # Prevent import loop
         from debusine.tasks import BaseTaskWithExecutor
@@ -610,7 +610,7 @@ class SuiteArchiveInput(
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
@@ -640,7 +640,7 @@ class ExtraRepositoriesInput(
 
     def _resolve_extra_repository(
         self,
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
         extra_repository: ExtraRepository,
     ) -> ExtraExternalRepository:
         """Resolve a single extra repository into the external form."""
@@ -686,7 +686,7 @@ class ExtraRepositoriesInput(
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> list[ExtraExternalRepository] | None:
         # Prevent import loop
         from debusine.tasks import ExtraRepositoryMixin
@@ -711,7 +711,7 @@ class DebusineFQDNInput(TaskInput[str]):
     def resolve(
         self,
         task: "BaseExternalTask[Any,Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> str:
         return task_database.get_server_setting("DEBUSINE_FQDN")
 
@@ -730,7 +730,7 @@ class BuildArchitectureInput(DataFieldInput[str, str]):
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        task_database: FieldResolver,
     ) -> str:
         if arch := self.get_field(task.data):
             return arch

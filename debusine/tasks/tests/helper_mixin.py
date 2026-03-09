@@ -46,7 +46,7 @@ from debusine.tasks.executors import (
     ExecutorInterface,
     UnshareInstance,
 )
-from debusine.tasks.inputs.resolver import TaskDatabaseInterface
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
@@ -73,7 +73,7 @@ class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
     task: TaskClass
 
 
-class MockTaskDatabase(TaskDatabaseInterface):
+class MockTaskDatabase(FieldResolver):
     """
     Task database implementation that resolves fields by direct injection.
 
