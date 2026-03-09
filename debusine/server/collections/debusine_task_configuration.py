@@ -12,7 +12,7 @@
 import datetime as dt
 import itertools
 from collections.abc import Generator, Iterable
-from typing import Any
+from typing import Any, NamedTuple
 
 from django.db import IntegrityError
 from django.db.models import JSONField, Value
@@ -216,12 +216,27 @@ class ConfigurationLookup:
         yield from self.lookup_templates(entry)
 
 
+class Changes(NamedTuple):
+    """Computed changes to apply to task configuration."""
+
+    #: Values to set if not already set
+    default_values: dict[str, Any]
+    #: Values to set regardless
+    override_values: dict[str, Any]
+    #: Extra tags to provide, with the ``workspace`` provenance
+    provide_tags: set[str]
+    #: Extra tags to require, with the ``workspace`` provenance
+    require_tags: set[str]
+
+
 def build_configuration(
     items: Iterable[DebusineTaskConfiguration],
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> Changes:
     """Turn config items into configuration to apply to task data."""
     default_values: dict[str, Any] = {}
     override_values: dict[str, Any] = {}
+    provide_tags: set[str] = set()
+    require_tags: set[str] = set()
     locked_values = set()
 
     for config_item in items:
@@ -247,20 +262,30 @@ def build_configuration(
         # Update the set of locked values
         locked_values.update(config_item.lock_values)
 
-    return default_values, override_values
+        # Collected extra provided and required tags
+        provide_tags.update(config_item.provide_tags)
+        require_tags.update(config_item.require_tags)
+
+    return Changes(
+        default_values=default_values,
+        override_values=override_values,
+        provide_tags=provide_tags,
+        require_tags=require_tags,
+    )
 
 
 def apply_configuration(
     task_data: dict[str, Any],
     config_collection: Collection,
     task: DBTask[Any, Any],
-) -> None:
+) -> Changes:
     """
     Apply task configuration to task_data.
 
     :param task_data: the task data dict to configure, modified in place
     :param config_collection: the task configuration collection to use
     :param task: the task to use for task configuration lookups
+    :returns: the set of changes that have been applied
     """
     # Build the base setup for looking up configuration entries
     lookup = ConfigurationLookup(config_collection)
@@ -277,16 +302,18 @@ def apply_configuration(
     )
 
     # Turn items into a configuration to apply
-    default_values, override_values = build_configuration(config_items)
+    changes = build_configuration(config_items)
 
     # Apply default values (add missing values, but also replace explicit
     # None values)
-    for k, v in default_values.items():
+    for k, v in changes.default_values.items():
         if task_data.get(k) is None:
             task_data[k] = v
 
     # Apply overrides
-    task_data.update(override_values)
+    task_data.update(changes.override_values)
 
     # Store the ID of the task configuration collection that was used
     task_data["task_configuration"] = config_collection.id
+
+    return changes
