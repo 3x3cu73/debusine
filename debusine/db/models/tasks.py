@@ -594,8 +594,10 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         import debusine.tasks.tags as ttags
 
         tagset = tags.make_task_provided_tagset()
-        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
-        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
+        tagset.add(
+            ttags.ProvenanceProvided.SYSTEM, self.compute_system_provided_tags()
+        )
+        tagset.add(ttags.ProvenanceProvided.USER, self.get_user_provided_tags())
         tagset.finalize()
         return sorted(tagset.tags)
 
@@ -615,7 +617,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         import debusine.worker.tags as wtags
 
         tagset = tags.make_task_required_tagset()
-        tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
+        tagset.add(
+            wtags.ProvenanceRequired.SYSTEM, self.compute_system_required_tags()
+        )
         tagset.finalize()
         return sorted(tagset.tags)
 
