@@ -408,6 +408,9 @@ class DeleteWorkspaces:
         self.file_in_artifacts = dmodels.FileInArtifact.objects.filter(
             artifact__workspace__in=workspaces
         )
+        self.file_uploads = dmodels.FileUpload.objects.filter(
+            file_in_artifact__in=self.file_in_artifacts
+        )
         # Group role tables use CASCADE on the foreign key to group, so we
         # don't need to track where workspace-scoped groups are used and we can
         # just delete them
@@ -424,6 +427,12 @@ class DeleteWorkspaces:
 
     def perform_deletions(self) -> None:
         """Delete the workspaces and all their resources."""
+        # Delete file uploads individually, since we need to schedule
+        # unlinks from the upload directory when the transaction is
+        # committed.
+        for file_upload in self.file_uploads:
+            file_upload.delete()
+
         self.workflow_templates.delete()
         self.collection_items.delete()
         self.work_requests.delete()

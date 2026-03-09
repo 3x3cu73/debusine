@@ -10,6 +10,7 @@
 """Unit tests for the workspace models."""
 
 import datetime as dt
+from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
@@ -36,6 +37,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    FileUpload,
     Group,
     Scope,
     WorkRequest,
@@ -64,6 +66,7 @@ from debusine.test.django import (
     TestCase,
     override_permission,
 )
+from debusine.test.test_utils import data_generator
 
 
 class WorkspaceRolesTests(RolesTestCase[WorkspaceRoles]):
@@ -2052,3 +2055,24 @@ class WorkspaceDeleteTests(TestCase):
             Workspace.objects.filter(pk=experiment_workspace.pk).exists()
         )
         self.assertEqual(base_package_build_logs.child_items.count(), 0)
+
+    def test_delete_file_uploads(self) -> None:
+        workspace = self.playground.create_workspace(name="test", public=True)
+        file_upload = self.playground.create_file_upload(workspace=workspace)
+        file_path = file_upload.absolute_file_path()
+        Path(file_path).write_bytes(
+            next(data_generator(file_upload.file_in_artifact.file.size))
+        )
+        other_file_upload = self.playground.create_file_upload()
+
+        operation = DeleteWorkspaces(Workspace.objects.filter(pk=workspace.pk))
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            operation.perform_deletions()
+
+        self.assertFalse(Workspace.objects.filter(pk=workspace.pk).exists())
+        self.assertFalse(FileUpload.objects.filter(pk=file_upload.pk).exists())
+        self.assertFalse(file_path.exists())
+        self.assertTrue(
+            FileUpload.objects.filter(pk=other_file_upload.pk).exists()
+        )
+        self.assertEqual(len(callbacks), 1)
