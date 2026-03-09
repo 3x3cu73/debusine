@@ -335,7 +335,7 @@ class InstanceTests(TestCase):
             ["true"],
             check=True,
             run_as_root=True,
-            stderr=None,
+            stderr=PIPE,
             stdout=PIPE,
             text=True,
         )
