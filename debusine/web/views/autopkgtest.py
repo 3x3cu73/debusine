@@ -20,7 +20,7 @@ from more_itertools import peekable
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.web.views import view_utils
 from debusine.web.views.artifacts import ArtifactPlugin

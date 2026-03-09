@@ -19,8 +19,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem, default_workspace
-from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
+from debusine.db.tasks import DBTask
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import NoopWorkflow, Workflow
 from debusine.server.workflows.models import (

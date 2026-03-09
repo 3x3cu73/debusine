@@ -36,13 +36,13 @@ from debusine.db.models import (
     NotificationChannel,
     WorkRequest,
 )
-from debusine.db.models.tasks import DBTask
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
     CannotUnblock,
     WorkRequestQuerySet,
 )
+from debusine.db.tasks import DBTask
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestConfirmSerializer,

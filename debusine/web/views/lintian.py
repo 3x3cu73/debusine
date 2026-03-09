@@ -17,7 +17,7 @@ from typing import Any, TypeAlias, override
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import BaseArtifactDataModel, TaskTypes
 from debusine.db.models import Artifact, FileInArtifact
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.tasks import Lintian
 from debusine.tasks.models import LintianData, LintianDynamicData
 from debusine.web.views.work_request import Tab, WorkRequestPlugin

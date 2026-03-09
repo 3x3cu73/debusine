@@ -20,7 +20,7 @@ from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
 )
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 
 

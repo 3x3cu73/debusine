@@ -42,8 +42,8 @@ from debusine.db.models import (
     User,
     Workspace,
 )
-from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
+from debusine.db.tasks import DBTask
 from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,

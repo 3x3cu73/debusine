@@ -1803,7 +1803,7 @@ class WorkRequestTests(TestCase):
         )
 
         with mock.patch(
-            "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
+            "debusine.db.tasks.DBProxyTask.compute_dynamic_data",
             side_effect=LookupError("expected failure"),
         ):
             self.assertFalse(wr.verify_retry())
@@ -3449,7 +3449,7 @@ class WorkRequestTests(TestCase):
         )
         self.assertIsNone(work_request.dynamic_task_data)
         with mock.patch(
-            "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
+            "debusine.db.tasks.DBProxyTask.compute_dynamic_data",
             return_value=BaseDynamicTaskData(subject="test"),
         ):
             work_request.compute_dynamic_data()
@@ -3474,7 +3474,7 @@ class WorkRequestTests(TestCase):
             task_name="noop", mark_pending=True
         )
         with mock.patch(
-            "debusine.db.models.tasks.DBProxyTask.apply_task_configuration"
+            "debusine.db.tasks.DBProxyTask.apply_task_configuration"
         ) as apply_task_configuration:
             work_request.apply_task_configuration()
         apply_task_configuration.assert_called_once_with()

@@ -21,8 +21,8 @@ from debusine.assets.models import KeyPurpose
 from debusine.client.models import RelationType
 from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
-from debusine.db.models.task_field_resolver import DBFieldResolver
 from debusine.db.playground import scenarios
+from debusine.db.tasks.resolver import DBFieldResolver
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import InputCollectionSingle, LookupMultiple

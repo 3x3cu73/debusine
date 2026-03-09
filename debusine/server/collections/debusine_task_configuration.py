@@ -26,7 +26,7 @@ from debusine.artifacts.models import (
     DebusineTaskConfiguration,
 )
 from debusine.db.models import Collection, CollectionItem, User, WorkRequest
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,

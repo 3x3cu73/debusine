@@ -11,7 +11,7 @@
 
 from typing import Any, Protocol, override
 
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData

@@ -60,7 +60,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.tasks.executors import executor_backends
 from debusine.tasks.models import WorkerType
 

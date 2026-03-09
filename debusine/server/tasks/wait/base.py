@@ -14,7 +14,7 @@ from typing import override
 
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models import WorkRequest
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 
 

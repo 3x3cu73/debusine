@@ -18,8 +18,8 @@ import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models import WorkRequest
-from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.db.playground import scenarios
+from debusine.db.tasks.base import DBTask, DBWorkerProxyTask
 from debusine.server.collections.debusine_task_configuration import Changes
 from debusine.server.tags import Tagset
 from debusine.tasks import BaseExternalTask, TaskConfigError
@@ -288,7 +288,7 @@ class DBProxyTaskTests(TestCase):
         task = work_request.get_task()
         with (
             mock.patch(
-                "debusine.db.models.tasks.DBTask.compute_system_required_tags",
+                "debusine.db.tasks.DBTask.compute_system_required_tags",
                 return_value={"db"},
             ),
             mock.patch(

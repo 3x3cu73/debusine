@@ -141,7 +141,7 @@ in a workflow.
 
 Task configuration can thus be applied only when a task becomes pending, and
 subject and context are generated at that time using the task's
-:py:meth:`debusine.db.models.tasks.DBTask.get_task_configuration_subject_context`
+:py:meth:`debusine.db.tasks.DBTask.get_task_configuration_subject_context`
 method.
 
 

@@ -13,7 +13,7 @@ from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import WorkRequest
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.server.workflows import DebianPipelineWorkflow, QAWorkflow
 from debusine.web.views.qa import QATab
 from debusine.web.views.work_request import Tab, WorkRequestPlugin
