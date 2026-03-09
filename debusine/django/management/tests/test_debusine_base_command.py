@@ -156,7 +156,14 @@ class DebusineBaseCommandTests(TestSignalHandlersMixin, TestCase):
             (1, "test", ""),
             (2, "test", "test\n"),
         ):
-            with self.subTest(verbosity=verbosity):
+            with (
+                self.subTest(verbosity=verbosity),
+                self.spy_object(stdout, "flush") as spy_flush,
+            ):
                 command.verbosity = verbosity
                 command.print_verbose(msg)
                 self.assertEqual(stdout.getvalue(), expected)
+                if expected:
+                    spy_flush.assert_called_once_with()
+                else:
+                    spy_flush.assert_not_called()

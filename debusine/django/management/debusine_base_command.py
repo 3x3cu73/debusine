@@ -69,6 +69,7 @@ class DebusineBaseCommand(BaseCommand):
         r"""Write msg + "\n" to self.stdout if self.verbosity > 1."""
         if self.verbosity > 1:
             self.stdout.write(msg)
+            self.stdout.flush()
 
     def parse_yaml_data(self, data_yaml: str) -> Any:
         """Parse data_yaml. If not valid raise CommandError."""
