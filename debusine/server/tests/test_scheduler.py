@@ -131,7 +131,7 @@ class SchedulerTestCase(PlaygroundTestCase):
     def patch_field_resolver(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         field_resolver_patcher = mock.patch(
-            "debusine.db.tasks.resolver.DBFieldResolver",
+            "debusine.db.tasks.base.DBFieldResolver",
             side_effect=lambda _: self.task_db,
         )
         field_resolver_patcher.start()

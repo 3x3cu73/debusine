@@ -15,7 +15,7 @@ database access.
 """
 
 from collections.abc import Collection as AbcCollection
-from typing import Any, overload, override
+from typing import Any, TYPE_CHECKING, overload, override
 
 from django.conf import settings
 
@@ -26,7 +26,6 @@ from debusine.client.models import (
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
-from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs.resolver import FieldResolver
@@ -40,13 +39,17 @@ from debusine.tasks.models import (
     LookupSingle,
 )
 
+if TYPE_CHECKING:
+    from debusine.db.tasks import DBTask
+
 
 class DBFieldResolver(FieldResolver):
     """Implementation of database interaction in worker tasks."""
 
-    def __init__(self, work_request: WorkRequest) -> None:
+    def __init__(self, task: "DBTask[Any, Any]") -> None:
         """Construct a :py:class:`DBFieldResolver`."""
-        self.work_request = work_request
+        self.task = task
+        self.work_request = task.work_request
 
     def artifact_as_artifactinfo(
         self, artifact: Artifact, *, label: str, lookup: LookupSingle

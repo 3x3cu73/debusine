@@ -74,6 +74,11 @@ class DBFieldResolverTests(TestCase):
             task_name="noop", workspace=cls.scenario.workspace
         )
 
+    def resolver(self) -> DBFieldResolver:
+        """Instantiate the DBFieldResolver to test."""
+        task = self.work_request.get_task()
+        return DBFieldResolver(task)
+
     @context.disable_permission_checks()
     def test_lookup_single_artifact(self) -> None:
         """Look up a single artifact."""
@@ -91,7 +96,7 @@ class DBFieldResolverTests(TestCase):
         collection.manager.add_artifact(
             artifact, user=self.playground.get_default_user()
         )
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
 
         lookup = "debian@debian:environments/match:codename=bookworm"
         self.assertEqual(
@@ -139,7 +144,7 @@ class DBFieldResolverTests(TestCase):
                 artifact, user=self.playground.get_default_user()
             )
             artifacts.append(artifact)
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
 
         lookup = LookupMultiple.model_validate(
             {"collection": "debian@debian:environments"}
@@ -186,7 +191,7 @@ class DBFieldResolverTests(TestCase):
         upload_artifacts = self.playground.create_upload_artifacts(
             binaries=[("libhello1", "amd64"), ("hello", "all")]
         )
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
         empty_lookup_multiple = LookupMultiple(cast(tuple[str], []))
 
         self.assertCountEqual(
@@ -268,7 +273,7 @@ class DBFieldResolverTests(TestCase):
             CollectionCategory.ENVIRONMENTS,
             workspace=self.scenario.workspace,
         )
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
 
         lookup = "debian@debian:environments"
         self.assertEqual(
@@ -317,7 +322,7 @@ class DBFieldResolverTests(TestCase):
             CollectionCategory.PACKAGE_BUILD_LOGS,
             workspace=workspace,
         )
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
 
         self.assertEqual(
             task_db.lookup_singleton_collection(
@@ -346,7 +351,7 @@ class DBFieldResolverTests(TestCase):
         )
 
     def test_get_fallback_architecture(self) -> None:
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
         with mock.patch(
             "debusine.db.models.WorkRequest.get_fallback_architecture",
             return_value=mock.sentinel.arch,
@@ -361,7 +366,7 @@ class DBFieldResolverTests(TestCase):
             CollectionCategory.SUITE,
             workspace=self.scenario.workspace,
         )
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
 
         self.assertIsNone(task_db.export_suite_signing_keys(collection.id))
 
@@ -386,7 +391,7 @@ class DBFieldResolverTests(TestCase):
             workspace=self.scenario.workspace,
             data={"signing_keys": [key.fingerprint for key in keys]},
         )
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
 
         signing_keys = task_db.export_suite_signing_keys(collection.id)
         assert signing_keys is not None
@@ -399,7 +404,7 @@ class DBFieldResolverTests(TestCase):
         )
 
     def test_resolve_inputs_default(self) -> None:
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
@@ -413,7 +418,7 @@ class DBFieldResolverTests(TestCase):
         self.assertEqual(resolve_to_task.called, ["all", "config"])
 
     def test_resolve_inputs_partial_stage(self) -> None:
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
@@ -427,7 +432,7 @@ class DBFieldResolverTests(TestCase):
         self.assertEqual(resolve_to_task.called, ["config"])
 
     def test_resolve_inputs_all(self) -> None:
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
@@ -441,7 +446,7 @@ class DBFieldResolverTests(TestCase):
         self.assertEqual(resolve_to_task.called, ["all", "config"])
 
     def test_resolve_inputs_multiple_times(self) -> None:
-        task_db = DBFieldResolver(self.work_request)
+        task_db = self.resolver()
         task = mock.MagicMock(spec=BaseExternalTask)
         task.inputs = {
             "all": inputs.SingleInput(field="all"),
