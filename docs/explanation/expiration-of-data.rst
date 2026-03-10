@@ -31,6 +31,8 @@ over. But there are many cases where it can be retained:
 
 * when it is referenced by another artifact (through a relationship) that
   has not yet expired (and/or that is also retained for some reason)
+* when it extends another artifact that has not yet expired (and/or that is
+  also retained for some reason)
 * when it is referenced as an item of a collection
 
 Work requests and workflows
