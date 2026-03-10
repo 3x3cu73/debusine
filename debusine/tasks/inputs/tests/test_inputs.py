@@ -10,7 +10,6 @@
 """Unit tests for task input fields."""
 
 import inspect
-import re
 from types import SimpleNamespace
 from typing import Any, override
 from unittest import mock
@@ -109,6 +108,9 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         self.find_related_artifacts = self.enterContext(
             mock.patch.object(self.field_resolver, "find_related_artifacts")
         )
+        self.get_field = self.enterContext(
+            mock.patch.object(self.field_resolver, "get_field")
+        )
         # Mock task to use for tests
         self.task = mock.MagicMock(spec=self.mock_task_class)
         self.task.name = "TASKNAME"
@@ -122,13 +124,11 @@ class InputTests[TI: TaskInput[Any]](TestCase):
 
     def set_task_data_field_value(self, value: Any) -> None:
         """Mock self.field.get_field to return the given value."""
-        self.get_field = self.enterContext(
-            mock.patch.object(self.field, "get_field", return_value=value)
-        )
+        self.get_field.return_value = value
 
     def resolve(self) -> Any:
         """Call self.field.resolve and return its result."""
-        return self.field.resolve(self.task, self.field_resolver)
+        return self.field.resolve(self.field_resolver)
 
     def make_multi(
         self,
@@ -165,11 +165,7 @@ class ConcreteTaskInput(TaskInput[str]):
         self.value = value
 
     @override
-    def resolve(
-        self,
-        task: BaseExternalTask[Any, Any],
-        field_resolver: FieldResolver,
-    ) -> str:
+    def resolve(self, field_resolver: FieldResolver) -> str:
         raise NotImplementedError()
 
 
@@ -298,11 +294,7 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
     serializer = ScalarSerializer(type(None))
 
     @override
-    def resolve(
-        self,
-        task: BaseExternalTask[Any, Any],
-        field_resolver: FieldResolver,
-    ) -> None:
+    def resolve(self, field_resolver: FieldResolver) -> None:
         raise NotImplementedError()
 
 
@@ -315,7 +307,6 @@ class DataFieldInputTest(InputTests[ConcreteDataFieldInput]):
         class Fields(TaskFieldContainer):
             field_default = self.field_class()
             field_test = self.field_class(field="test")
-            field_test_nested = self.field_class(field="test.nested")
 
         self.fields = Fields()
 
@@ -325,53 +316,11 @@ class DataFieldInputTest(InputTests[ConcreteDataFieldInput]):
             "field_default",
         )
 
-    def test_get_field(self) -> None:
-        data = SimpleNamespace()
-        data.value = 1
-        data.unset = None
-        data.nested = SimpleNamespace()
-        data.nested.value = 2
-
-        for field, expected in (
-            ("value", 1),
-            ("nested.value", 2),
-            ("unset", None),
-        ):
-            with self.subTest(field=field):
-                f = ConcreteDataFieldInput(field=field)
-                self.assertEqual(f.get_field(data), expected)
-
-    def test_get_field_fails(self) -> None:
-        data = SimpleNamespace()
-        data.nested = SimpleNamespace()
-
-        for field in ("value", "nested.value"):
-            with (
-                self.subTest(Field=field),
-                self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(f"Invalid input field: {field!r}"),
-                ),
-            ):
-                f = ConcreteDataFieldInput(field=field)
-                f.get_field(data)
-
-    def test_get_field_invalid_type(self) -> None:
-        data = SimpleNamespace()
-
-        value: Any
-        for value in ("foo", [], {}):
-            with self.subTest(value=repr(value)):
-                data.value = value
-                f = ConcreteDataFieldInput(field="value")
-                with self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(
-                        f"Task data field 'value' is {value!r}"
-                        f" which is not of type <class 'int'>"
-                    ),
-                ):
-                    f.get_field(data)
+    def test_field_explicit(self) -> None:
+        self.assertEqual(
+            self.fields.inputs["field_test"].field,  # type: ignore[attr-defined]
+            "test",
+        )
 
 
 class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
@@ -380,11 +329,7 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
     serializer = ScalarSerializer(type(None))
 
     @override
-    def resolve(
-        self,
-        task: BaseExternalTask[Any, Any],
-        field_resolver: FieldResolver,
-    ) -> None:
+    def resolve(self, field_resolver: FieldResolver) -> None:
         raise NotImplementedError()
 
 
@@ -407,73 +352,6 @@ class DataListFieldInputTest(InputTests[ConcreteDataListFieldInput]):
             "field_default",
         )
 
-    def test_get_field(self) -> None:
-        data = SimpleNamespace()
-        data.empty = []
-        data.value = [1]
-        data.unset = None
-        data.nested = SimpleNamespace()
-        data.nested.value = [2]
-
-        for field, expected in (
-            ("empty", []),
-            ("value", [1]),
-            ("nested.value", [2]),
-            ("unset", []),
-        ):
-            with self.subTest(field=field):
-                f = self.field_class(field=field)
-                self.assertEqual(f.get_field(data), expected)
-
-    def test_get_field_fails(self) -> None:
-        data = SimpleNamespace()
-        data.nested = SimpleNamespace()
-
-        for field in ("value", "nested.value"):
-            with (
-                self.subTest(Field=field),
-                self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(f"Invalid input field: {field!r}"),
-                ),
-            ):
-                f = self.field_class(field=field)
-                f.get_field(data)
-
-    def test_get_field_invalid_type(self) -> None:
-        data = SimpleNamespace()
-
-        value: Any
-        for value in (1, 3.14, object()):
-            with self.subTest(value=repr(value)):
-                data.value = value
-                f = self.field_class(field="value")
-                with self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(
-                        f"Task data field 'value' is {value!r} which is not"
-                        " of type <class 'collections.abc.Collection'>"
-                    ),
-                ):
-                    f.get_field(data)
-
-    def test_get_field_invalid_item_type(self) -> None:
-        data = SimpleNamespace()
-
-        value: Any
-        for value in ([None], ["foo"], [[], 1]):
-            with self.subTest(value=repr(value)):
-                data.value = value
-                f = self.field_class(field="value")
-                with self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(
-                        f"Task data field value[0] is {value[0]!r}"
-                        f" which is not of type <class 'int'>"
-                    ),
-                ):
-                    f.get_field(data)
-
 
 class SingleInputTests(InputTests[SingleInput]):
     """Tests for :py:class:`SingleInput`."""
@@ -486,7 +364,7 @@ class SingleInputTests(InputTests[SingleInput]):
     def test_none(self) -> None:
         self.set_task_data_field_value(None)
         with self.assertRaises(AssertionError):
-            self.field.resolve(self.task, self.field_resolver)
+            self.field.resolve(self.field_resolver)
         self.lookup_single_artifact.assert_not_called()
         self.check_category.assert_not_called()
 
@@ -1013,7 +891,7 @@ class BuildArchitectureInputTests(InputTests[BuildArchitectureInput]):
 
     def setUp(self) -> None:
         super().setUp()
-        self.field = self.field_class()
+        self.field = self.field_class(field="field")
 
     def test_with_value(self) -> None:
         self.set_task_data_field_value("arm64")

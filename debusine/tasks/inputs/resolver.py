@@ -35,8 +35,8 @@ from debusine.tasks.models import (
 )
 
 if TYPE_CHECKING:
-    from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
+    from debusine.tasks.inputs import inputs
 
 
 class FieldResolver(ABC):
@@ -192,10 +192,9 @@ class FieldResolver(ABC):
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
         """Export signing keys for a suite as an ASCII-armored keyring."""
 
-    @abstractmethod
     def resolve_inputs(
         self,
-        task: "BaseExternalTask[Any, Any]",
+        container: "inputs.TaskFieldContainer",
         stage: "inputs.Stage | None" = None,
     ) -> None:
         """
@@ -204,6 +203,15 @@ class FieldResolver(ABC):
         This will look up information required by the input using this task
         database, and make it available to task methods.
         """
+        # Prevent import loop
+        from debusine.tasks.inputs import Stage
+
+        if stage is None:
+            stage = Stage.RUNNING
+        for inp in container.inputs.values():
+            if inp.stage > stage:
+                continue
+            container.__dict__[inp.name] = inp.resolve(self)
 
     @abstractmethod
     def lookup_environment(
@@ -250,3 +258,33 @@ class FieldResolver(ABC):
         self, field: "inputs.OptionalEnvironmentInput"
     ) -> ArtifactInfo | None:
         """Resolve the value for an OptionalEnvironmentInput field."""
+
+    @abstractmethod
+    def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:
+        """Lookup the given attribute in the input data."""
+
+    def get_field_collection[T](
+        self, field: "inputs.DataListFieldInput[T, Any]"
+    ) -> AbcCollection[T]:
+        """
+        Lookup the given attribute in the input data.
+
+        The value, if not None, is expected to be, and validated as, a
+        collection of the given ``item_type``.
+        """
+        # Prevent import loop
+        from debusine.tasks import TaskConfigError
+
+        # get_field only uses isinstance, and mypy is being stricter here than
+        # what we need, until there is a way of distinguishing types for
+        # checking from types for instantiating
+        values = self.get_field(field)
+        if values is None:
+            return []
+        for idx, value in enumerate(values):
+            if not isinstance(value, field.item_type):
+                raise TaskConfigError(
+                    f"Task data field {field.field}[{idx}] is {value!r}"
+                    f" which is not of type {field.item_type}"
+                )
+        return values

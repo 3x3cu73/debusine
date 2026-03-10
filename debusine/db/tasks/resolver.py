@@ -26,8 +26,9 @@ from debusine.client.models import (
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
-from debusine.tasks import BaseExternalTask, BaseTaskWithExecutor, inputs
+from debusine.tasks import BaseTaskWithExecutor, TaskConfigError
 from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs import inputs
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
@@ -211,19 +212,6 @@ class DBFieldResolver(FieldResolver):
         return suite.manager.export_signing_keys()
 
     @override
-    def resolve_inputs(
-        self,
-        task: BaseExternalTask[Any, Any],
-        stage: inputs.Stage | None = None,
-    ) -> None:
-        if stage is None:
-            stage = inputs.Stage.RUNNING
-        for inp in task.inputs.values():
-            if inp.stage > stage:
-                continue
-            inp.resolve_to_task(task, self)
-
-    @override
     def lookup_environment(
         self,
         lookup: LookupSingle,
@@ -258,7 +246,7 @@ class DBFieldResolver(FieldResolver):
         assert isinstance(self.task, DBWorkerProxyTask)
         external_task = self.task.task
         assert isinstance(external_task, BaseTaskWithExecutor)
-        lookup = field.get_field(self.task.data)
+        lookup = self.get_field(field)
         assert lookup is not None
         info = self.lookup_environment(
             lookup,
@@ -282,7 +270,7 @@ class DBFieldResolver(FieldResolver):
         assert isinstance(self.task, DBWorkerProxyTask)
         external_task = self.task.task
         assert isinstance(external_task, BaseTaskWithExecutor)
-        lookup = field.get_field(self.task.data)
+        lookup = self.get_field(field)
         if lookup is None:
             return None
         info = self.lookup_environment(
@@ -296,3 +284,20 @@ class DBFieldResolver(FieldResolver):
         )
         field.check_category(info)
         return info
+
+    @override
+    def get_field[T](self, field: inputs.DataFieldInput[T, Any]) -> T | None:
+        try:
+            value: Any = field.getter(self.task.data)
+        except AttributeError:
+            raise TaskConfigError(
+                f"Task input attribute {field.field!r} not found"
+            )
+        if value is None:
+            return None
+        if not isinstance(value, field.lookup_type):
+            raise TaskConfigError(
+                f"Task input attribute {field.field!r} is {value!r}"
+                f" which is not of type {field.lookup_type}"
+            )
+        return value

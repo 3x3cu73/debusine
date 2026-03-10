@@ -146,12 +146,6 @@ class ConcreteFieldResolver(FieldResolver):
         raise NotImplementedError("lookup_environment")
 
     @override
-    def resolve_inputs(
-        self, task: inputs.TaskFieldContainer, stage: inputs.Stage | None = None
-    ) -> None:
-        raise NotImplementedError("resolve_inputs")
-
-    @override
     def resolve_environmentinput(
         self, field: inputs.EnvironmentInput
     ) -> ArtifactInfo:
@@ -162,6 +156,10 @@ class ConcreteFieldResolver(FieldResolver):
         self, field: inputs.OptionalEnvironmentInput
     ) -> ArtifactInfo | None:
         raise NotImplementedError("resolve_optionalenvironmentinput")
+
+    @override
+    def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:
+        raise NotImplementedError("get_field")
 
 
 class MockFieldResolver(ConcreteFieldResolver):
