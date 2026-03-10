@@ -20,16 +20,14 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import MmDebstrap
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import (
-    ExternalTaskHelperMixin,
-    MockFieldResolver,
-)
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 

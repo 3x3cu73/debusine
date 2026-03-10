@@ -37,6 +37,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
     AutopkgtestNeedsInternet,
@@ -47,10 +48,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import (
-    ExternalTaskHelperMixin,
-    MockFieldResolver,
-)
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,

@@ -26,12 +26,14 @@ from debusine.tasks.inputs.inputs import (
     TaskInput,
     UploadArtifactsInput,
 )
+from debusine.tasks.inputs.resolver import FieldResolver
 
 __all__ = [
     "BuildArchitectureInput",
     "DebusineFQDNInput",
     "EnvironmentInput",
     "ExtraRepositoriesInput",
+    "FieldResolver",
     "MultiInput",
     "MultiInputList",
     "OptionalEnvironmentInput",

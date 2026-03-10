@@ -26,11 +26,9 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import Blhc, TaskConfigError
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BlhcDynamicData
-from debusine.tasks.tests.helper_mixin import (
-    ExternalTaskHelperMixin,
-    MockFieldResolver,
-)
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_remote_artifact,

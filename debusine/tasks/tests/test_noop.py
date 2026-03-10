@@ -16,10 +16,8 @@ from unittest import TestCase, mock
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import Noop, TaskConfigError
-from debusine.tasks.tests.helper_mixin import (
-    ExternalTaskHelperMixin,
-    MockFieldResolver,
-)
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 
 
 class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):

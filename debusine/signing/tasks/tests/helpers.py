@@ -25,8 +25,8 @@ from debusine.client.models import (
 )
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks import inputs
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helper_mixin import MockFieldResolver
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import calculate_hash, extract_generic_type_arguments
 
