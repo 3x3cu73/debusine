@@ -20,9 +20,14 @@ from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.assets.models import KeyPurpose
-from debusine.client.models import RelationType
+from debusine.client.models import LookupChildType, RelationType
 from debusine.db.context import context
-from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    Collection,
+    WorkRequest,
+)
 from debusine.db.playground import scenarios
 from debusine.db.tasks import DBWorkerProxyTask
 from debusine.db.tasks.resolver import DBFieldResolver
@@ -291,43 +296,6 @@ class DBFieldResolverTests(TestCase):
         ):
             resolver.lookup_single_collection("debian", label="test")
 
-    def test_lookup_singleton_collection(self) -> None:
-        """Look up a singleton collection."""
-        workspace = self.playground.create_workspace(name="test", public=True)
-        self.work_request.workspace = workspace
-        self.work_request.save()
-        collection = self.playground.create_singleton_collection(
-            CollectionCategory.PACKAGE_BUILD_LOGS,
-            workspace=workspace,
-        )
-        resolver = self.resolver()
-
-        self.assertEqual(
-            resolver.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS, label="test"
-            ),
-            InputCollectionSingle(
-                collection_id=collection.id,
-                scope_name=workspace.scope.name,
-                workspace_name=workspace.name,
-                category=collection.category,
-                name=collection.name,
-                data=collection.data,
-                lookup="_@debian:package-build-logs",
-                label="test",
-            ),
-        )
-        self.assertIsNone(
-            resolver.lookup_singleton_collection(
-                CollectionCategory.TASK_HISTORY, label="test"
-            )
-        )
-        self.assertIsNone(
-            resolver.lookup_singleton_collection(
-                CollectionCategory.ARCHIVE, label="test"
-            )
-        )
-
     def test_get_fallback_architecture(self) -> None:
         resolver = self.resolver()
         with mock.patch(
@@ -496,6 +464,98 @@ class EnvironmentInputTests(TestCase):
         self.assertIsNone(self.resolver.resolve_optionalenvironmentinput(field))
         self.field_check_category.assert_not_called()
         self.resolver_lookup_environment.assert_not_called()
+
+
+class SuiteArchiveInputTests(TestCase):
+    """Test SuiteArchiveInput field resolution."""
+
+    work_request: ClassVar[WorkRequest]
+    sid: ClassVar[Collection]
+    archive: ClassVar[Collection]
+
+    @classmethod
+    @override
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.work_request = cls.playground.create_worker_task()
+        cls.sid = cls.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE
+        )
+        cls.archive = cls.playground.create_singleton_collection(
+            category=CollectionCategory.ARCHIVE
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.task = self.work_request.get_task()
+
+        # Set up the resolver
+        self.resolver = DBFieldResolver(self.task)
+        self.resolver_get_field = self.enterContext(
+            mock.patch.object(
+                self.resolver, "get_field", return_value="sid@debian:suite"
+            )
+        )
+
+        # Set up the Field
+        self.field = inputs.SuiteArchiveInput(field="field_name")
+
+        self.lookup_single = self.enterContext(
+            self.spy("debusine.db.models.WorkRequest.lookup_single")
+        )
+
+    def test_suite_only(self) -> None:
+        self.archive.delete()
+        suite, archive = self.resolver.resolve_suitearchiveinput(self.field)
+        self.assertEqual(suite.collection_id, self.sid.id)
+        self.assertIsNone(archive)
+        self.lookup_single.assert_has_calls(
+            [
+                mock.call(
+                    self.work_request,
+                    lookup=self.resolver_get_field.return_value,
+                    expect_type=LookupChildType.COLLECTION,
+                ),
+                mock.call(
+                    self.work_request,
+                    "_@debian:archive",
+                    expect_type=LookupChildType.COLLECTION,
+                ),
+            ]
+        )
+
+    def test_suite_archive(self) -> None:
+        suite, archive = self.resolver.resolve_suitearchiveinput(self.field)
+        self.assertEqual(suite.collection_id, self.sid.id)
+        assert archive is not None
+        self.assertEqual(archive.collection_id, self.archive.id)
+        self.lookup_single.assert_has_calls(
+            [
+                mock.call(
+                    self.work_request,
+                    lookup=self.resolver_get_field.return_value,
+                    expect_type=LookupChildType.COLLECTION,
+                ),
+                mock.call(
+                    self.work_request,
+                    "_@debian:archive",
+                    expect_type=LookupChildType.COLLECTION,
+                ),
+            ]
+        )
+
+    def test_wrong_suite_category(self) -> None:
+        self.sid.category = CollectionCategory.TEST
+        self.sid.save()
+        self.resolver_get_field.return_value = "sid@debusine:test"
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            rf"^field_name: unexpected collection category: "
+            rf"'{CollectionCategory.TEST}'\. "
+            rf"Expected: '{CollectionCategory.SUITE}'$",
+        ):
+            self.resolver.resolve_suitearchiveinput(self.field)
 
 
 class ConcreteDataFieldInput(inputs.DataFieldInput[int, None]):

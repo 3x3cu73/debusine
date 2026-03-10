@@ -169,17 +169,6 @@ class FieldResolver(ABC):
           not resolve to a collection.
         """
 
-    def lookup_singleton_collection(
-        self,
-        category: CollectionCategory,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        """Look up a singleton collection for `category`, if it exists."""
-        try:
-            return self.lookup_single_collection(f"_@{category}", label=label)
-        except KeyError:
-            return None
-
     @abstractmethod
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
@@ -258,6 +247,12 @@ class FieldResolver(ABC):
         self, field: "inputs.OptionalEnvironmentInput"
     ) -> ArtifactInfo | None:
         """Resolve the value for an OptionalEnvironmentInput field."""
+
+    @abstractmethod
+    def resolve_suitearchiveinput(
+        self, field: "inputs.SuiteArchiveInput"
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+        """Resolve the value for an SuiteArchiveInput field."""
 
     @abstractmethod
     def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:

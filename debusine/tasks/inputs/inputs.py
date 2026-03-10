@@ -10,6 +10,7 @@
 
 import abc
 import enum
+from collections.abc import Callable
 from collections.abc import Collection as ABCCollection
 from operator import attrgetter
 from types import GenericAlias
@@ -17,13 +18,14 @@ from typing import (
     Any,
     ClassVar,
     NotRequired,
+    Self,
     TypedDict,
     Unpack,
     assert_never,
     override,
 )
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import serializers
@@ -117,9 +119,18 @@ class TaskInput[ValueType](abc.ABC):
     stage: Stage
     serializer: ClassVar[serializers.TaskInputSerializer[ValueType]]
 
-    @abc.abstractmethod
+    def get_resolver_method(
+        self, resolver: FieldResolver
+    ) -> Callable[[Self], ValueType]:
+        """Override this to forward to a FieldResolver method."""
+        raise NotImplementedError(
+            "This input field does not forward resolution to the FieldResolver."
+        )
+
     def resolve(self, resolver: FieldResolver) -> ValueType:
         """Resolve the input from task data."""
+        method = self.get_resolver_method(resolver)
+        return method(self)
 
     def __init__(self, stage: Stage = Stage.RUNNING) -> None:
         """
@@ -464,8 +475,10 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         self.try_variant = try_variant
 
     @override
-    def resolve(self, resolver: FieldResolver) -> ArtifactInfo:
-        return resolver.resolve_environmentinput(self)
+    def get_resolver_method(
+        self, resolver: FieldResolver
+    ) -> Callable[[Self], ArtifactInfo]:
+        return resolver.resolve_environmentinput
 
 
 class OptionalEnvironmentInput(
@@ -476,8 +489,10 @@ class OptionalEnvironmentInput(
     serializer = serializers.OptionalPydanticSerializer(ArtifactInfo)
 
     @override
-    def resolve(self, resolver: FieldResolver) -> ArtifactInfo | None:
-        return resolver.resolve_optionalenvironmentinput(self)
+    def get_resolver_method(
+        self, resolver: FieldResolver
+    ) -> Callable[[Self], ArtifactInfo | None]:
+        return resolver.resolve_optionalenvironmentinput
 
 
 class SuiteArchiveInput(
@@ -490,26 +505,12 @@ class SuiteArchiveInput(
     serializer = serializers.SuiteArchiveInputSerializer()
 
     @override
-    def resolve(
+    def get_resolver_method(
         self, resolver: FieldResolver
-    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
-        # Prevent import loop
-        from debusine.tasks import ensure_collection_category
-
-        lookup = resolver.get_field(self)
-        assert lookup is not None
-
-        suite = resolver.lookup_single_collection(lookup, label=self.field)
-        ensure_collection_category(
-            configuration_key=self.field,
-            category=suite.category,
-            expected=CollectionCategory.SUITE,
-        )
-
-        archive = resolver.lookup_singleton_collection(
-            CollectionCategory.ARCHIVE, label=self.field
-        )
-        return suite, archive
+    ) -> Callable[
+        [Self], tuple[InputCollectionSingle, InputCollectionSingle | None]
+    ]:
+        return resolver.resolve_suitearchiveinput
 
 
 class ExtraRepositoriesInput(

@@ -88,11 +88,6 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         self.lookup_single_collection = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_single_collection")
         )
-        self.lookup_singleton_collection = self.enterContext(
-            mock.patch.object(
-                self.field_resolver, "lookup_singleton_collection"
-            )
-        )
         self.lookup_environment = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_environment")
         )
@@ -164,10 +159,6 @@ class ConcreteTaskInput(TaskInput[str]):
         """Resolve input field to a string constant."""
         self.value = value
 
-    @override
-    def resolve(self, field_resolver: FieldResolver) -> str:
-        raise NotImplementedError()
-
 
 class TaskInputTest(InputTests[ConcreteTaskInput]):
     """Tests for :py:class:`TaskInput`."""
@@ -225,6 +216,13 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
             TaskConfigError, r"Cannot access unresolved input 'field'"
         ):
             a.field
+
+    def test_default_resolve(self) -> None:
+        self.field = ConcreteTaskInput("test")
+        resolver_method = mock.MagicMock(return_value=mock.sentinel.result)
+        self.field_resolver.resolve_concretetaskinput = resolver_method  # type: ignore[attr-defined]
+        self.assertIs(self.resolve(), mock.sentinel.result)
+        resolver_method.assert_called_once_with(self.field)
 
 
 class TaskFieldContainerTests(TestCase):
@@ -601,90 +599,34 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
 class EnvironmentInputTests(InputTests[EnvironmentInput]):
     """Tests for :py:class:`EnvironmentInput`."""
 
-    def test_calls_resolver(self) -> None:
-        self.field = EnvironmentInput(field="field")
-        resolver_method = self.enterContext(
-            mock.patch.object(
-                self.field_resolver,
-                "resolve_environmentinput",
-                return_value=mock.sentinel.result,
-            )
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
+        self.assertEqual(
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_environmentinput,
         )
-        self.assertIs(self.resolve(), mock.sentinel.result)
-        resolver_method.assert_called_once_with(self.field)
 
 
 class OptionalEnvironmentInputTests(InputTests[OptionalEnvironmentInput]):
     """Tests for :py:class:`OptionalEnvironmentInput`."""
 
-    def test_calls_resolver(self) -> None:
-        self.field = OptionalEnvironmentInput(field="field")
-        resolver_method = self.enterContext(
-            mock.patch.object(
-                self.field_resolver,
-                "resolve_optionalenvironmentinput",
-                return_value=mock.sentinel.result,
-            )
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
+        self.assertEqual(
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_optionalenvironmentinput,
         )
-        self.assertIs(self.resolve(), mock.sentinel.result)
-        resolver_method.assert_called_once_with(self.field)
 
 
 class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
     """Tests for :py:class:`SuiteArchiveInput`."""
 
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        self.suite = InputCollectionSingle(
-            collection_id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="sid",
-            data={},
-            lookup="TODO",
-            label="test",
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
+        self.assertEqual(
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_suitearchiveinput,
         )
-        self.archive = InputCollectionSingle(
-            collection_id=2,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.ARCHIVE,
-            name="_",
-            data={},
-            lookup="TODO",
-            label="test",
-        )
-        self.field = self.field_class(field="test")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_single_collection.return_value = self.suite
-        self.lookup_singleton_collection.return_value = None
-
-    def test_suite_only(self) -> None:
-        self.assertEqual(self.resolve(), (self.suite, None))
-        self.lookup_single_collection.assert_called_once_with(
-            "LOOKUP", label="test"
-        )
-        self.lookup_singleton_collection.assert_called_once_with(
-            CollectionCategory.ARCHIVE, label="test"
-        )
-
-    def test_suite_archive(self) -> None:
-        self.lookup_singleton_collection.return_value = self.archive
-        self.assertEqual(self.resolve(), (self.suite, self.archive))
-
-    def test_wrong_suite_category(self) -> None:
-        self.lookup_single_collection.return_value = self.suite.model_copy(
-            update={"category": CollectionCategory.TEST}
-        )
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            rf"^test: unexpected collection category: "
-            rf"'{CollectionCategory.TEST}'\. "
-            rf"Expected: '{CollectionCategory.SUITE}'$",
-        ):
-            self.resolve()
 
 
 class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):

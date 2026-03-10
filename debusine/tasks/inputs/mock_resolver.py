@@ -158,6 +158,12 @@ class ConcreteFieldResolver(FieldResolver):
         raise NotImplementedError("resolve_optionalenvironmentinput")
 
     @override
+    def resolve_suitearchiveinput(
+        self, field: inputs.SuiteArchiveInput
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+        raise NotImplementedError("resolve_suitearchiveinput")
+
+    @override
     def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:
         raise NotImplementedError("get_field")
 

@@ -26,7 +26,11 @@ from debusine.client.models import (
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
-from debusine.tasks import BaseTaskWithExecutor, TaskConfigError
+from debusine.tasks import (
+    BaseTaskWithExecutor,
+    TaskConfigError,
+    ensure_collection_category,
+)
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import inputs
 from debusine.tasks.inputs.resolver import FieldResolver
@@ -284,6 +288,41 @@ class DBFieldResolver(FieldResolver):
         )
         field.check_category(info)
         return info
+
+    @override
+    def resolve_suitearchiveinput(
+        self, field: inputs.SuiteArchiveInput
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+        lookup = self.get_field(field)
+        assert lookup is not None
+
+        suite = self.work_request.lookup_single(
+            lookup=lookup,
+            expect_type=LookupChildType.COLLECTION,
+        ).as_info(lookup, field.field)
+
+        ensure_collection_category(
+            configuration_key=field.field,
+            category=suite.category,
+            expected=CollectionCategory.SUITE,
+        )
+
+        archive_lookup = f"_@{CollectionCategory.ARCHIVE}"
+        archive: InputCollectionSingle | None
+        try:
+            archive_result = self.work_request.lookup_single(
+                archive_lookup, expect_type=LookupChildType.COLLECTION
+            )
+        except KeyError:
+            archive = None
+        else:
+            archive = (
+                archive_result.as_info(archive_lookup, field.field)
+                if archive_result is not None
+                else None
+            )
+
+        return suite, archive
 
     @override
     def get_field[T](self, field: inputs.DataFieldInput[T, Any]) -> T | None:
