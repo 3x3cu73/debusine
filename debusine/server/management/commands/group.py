@@ -26,11 +26,12 @@ from django.db import transaction
 
 from debusine.db.context import context
 from debusine.db.models import Group, Scope, User, Workspace
+from debusine.db.models.auth import GroupRoles
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.management_utils import (
+    GroupMembers,
     Groups,
-    Users,
     get_scope,
     get_workspace,
 )
@@ -239,6 +240,13 @@ class Command(DebusineBaseCommand):
             help="set members to listed users",
         )
 
+        members.add_argument(
+            "--role",
+            choices=["member", "admin"],
+            default="member",
+            help="Role to assign to added users (default: member)",
+        )
+
     def get_scope_and_workspace(
         self, scope_workspace: str
     ) -> tuple[Scope, Workspace | None]:
@@ -361,17 +369,20 @@ class Command(DebusineBaseCommand):
         """Display or change group membership."""
         group_args = self.parse_group_argument(options)
         group = group_args.group_instance
+        role = GroupRoles[options["role"].upper()]
 
         # Change membership
         change_requested: bool = False
         with transaction.atomic():
             if (usernames := options["set"]) is not None:
                 change_requested = True
-                group.users.set(self.get_users(usernames))
+                group.users.clear()
+                for user in self.get_users(usernames):
+                    group.add_user(user, role=role)
             if usernames := options["add"]:
                 change_requested = True
                 for user in self.get_users(usernames):
-                    group.add_user(user)
+                    group.add_user(user, role=role)
             if usernames := options["remove"]:
                 change_requested = True
                 for user in self.get_users(usernames):
@@ -379,6 +390,8 @@ class Command(DebusineBaseCommand):
 
         if not change_requested:
             # List users
-            Users(options["yaml"]).print(group.users.all(), self.stdout)
+            GroupMembers(options["yaml"]).print(
+                group.membership.all(), self.stdout
+            )
             raise SystemExit(0)
         raise SystemExit(0)
