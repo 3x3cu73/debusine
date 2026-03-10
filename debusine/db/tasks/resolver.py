@@ -15,7 +15,7 @@ database access.
 """
 
 from collections.abc import Collection as AbcCollection
-from typing import Any, TYPE_CHECKING, overload, override
+from typing import Any, TYPE_CHECKING, assert_never, overload, override
 
 from django.conf import settings
 
@@ -38,6 +38,9 @@ from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
     BaseTaskInputArtifact,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
+    ExtraRepository,
     InputArtifactMultiple,
     InputCollectionSingle,
     LookupMultiple,
@@ -158,42 +161,6 @@ class DBFieldResolver(FieldResolver):
         # TODO: can we do better for a lookup value here?
         return InputArtifactMultiple(
             lookup=[], label=label, artifacts=artifacts
-        )
-
-    @overload
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle: ...
-
-    @overload
-    def lookup_single_collection(
-        self,
-        lookup: None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> None: ...
-
-    @override
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle | None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        return (
-            None
-            if lookup is None
-            else self.work_request.lookup_single(
-                lookup=lookup,
-                default_category=default_category,
-                expect_type=LookupChildType.COLLECTION,
-            ).as_info(lookup, label)
         )
 
     @override
@@ -323,6 +290,59 @@ class DBFieldResolver(FieldResolver):
             )
 
         return suite, archive
+
+    def _resolve_extra_repository(
+        self,
+        extra_repository: ExtraRepository,
+    ) -> ExtraExternalRepository:
+        """Resolve a single extra repository into the external form."""
+        # Import here to prevent circular imports
+        from debusine.server.collections import DebianSuiteManager
+
+        match extra_repository:
+            case ExtraDebusineRepository():
+                debusine_fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
+                suite = self.work_request.lookup_single(
+                    extra_repository.suite,
+                    expect_type=LookupChildType.COLLECTION,
+                ).collection
+                assert isinstance(suite.manager, DebianSuiteManager)
+                components = extra_repository.components
+                if components is None:
+                    if "components" not in suite.data:
+                        raise TaskConfigError(
+                            f"'components' not set for {extra_repository.suite}"
+                        )
+                    components = suite.data["components"]
+                return ExtraExternalRepository(
+                    # Ideally we'd use HTTPS, but that might require
+                    # certificate setup within environments, and we know that
+                    # our own repositories are signed, so HTTP should be good
+                    # enough to use from workers for now.
+                    url=(
+                        f"http://{debusine_fqdn}"
+                        f"/{suite.workspace.scope.name}/{suite.workspace.name}"
+                    ),
+                    suite=suite.name,
+                    components=components,
+                    signing_key=suite.manager.export_signing_keys(),
+                )
+            case ExtraExternalRepository():
+                return extra_repository
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    @override
+    def resolve_extrarepositoriesinput(
+        self, field: inputs.ExtraRepositoriesInput
+    ) -> list[ExtraExternalRepository] | None:
+        extra_repositories = self.get_field(field)
+        if extra_repositories is None:
+            return None
+        return [
+            self._resolve_extra_repository(extra_repository)
+            for extra_repository in extra_repositories
+        ]
 
     @override
     def get_field[T](self, field: inputs.DataFieldInput[T, Any]) -> T | None:

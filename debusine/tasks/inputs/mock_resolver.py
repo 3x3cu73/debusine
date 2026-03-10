@@ -25,6 +25,7 @@ from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
     BaseTaskInputArtifact,
+    ExtraExternalRepository,
     InputArtifactMultiple,
     InputCollectionSingle,
     LookupMultiple,
@@ -91,34 +92,6 @@ class ConcreteFieldResolver(FieldResolver):
     ) -> InputArtifactMultiple:
         raise NotImplementedError("find_related_artifacts")
 
-    @overload
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle: ...
-
-    @overload
-    def lookup_single_collection(
-        self,
-        lookup: None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> None: ...
-
-    @override
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle | None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        raise NotImplementedError("lookup_single_collection")
-
     @override
     def get_server_setting(self, setting: str) -> str:
         raise NotImplementedError("get_server_setting")
@@ -162,6 +135,12 @@ class ConcreteFieldResolver(FieldResolver):
         self, field: inputs.SuiteArchiveInput
     ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
         raise NotImplementedError("resolve_suitearchiveinput")
+
+    @override
+    def resolve_extrarepositoriesinput(
+        self, field: inputs.ExtraRepositoriesInput
+    ) -> list[ExtraExternalRepository] | None:
+        raise NotImplementedError("resolve_extrarepositoriesinput")
 
     @override
     def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:

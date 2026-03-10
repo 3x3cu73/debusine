@@ -10,20 +10,19 @@
 """Unit tests for task input fields."""
 
 import inspect
+from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any, override
+from typing import Any, Self, cast, override
 from unittest import mock
 
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebianUpload,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseExternalTask,
-    ExtraRepositoryMixin,
     TaskConfigError,
 )
 from debusine.tasks.inputs.inputs import (
@@ -49,10 +48,7 @@ from debusine.tasks.inputs.serializers import ScalarSerializer
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskInputArtifact,
-    ExtraDebusineRepository,
-    ExtraExternalRepository,
     InputArtifactMultiple,
-    InputCollectionSingle,
     LookupMultiple,
 )
 from debusine.test import TestCase
@@ -84,9 +80,6 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         )
         self.lookup_multiple_artifacts = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_multiple_artifacts")
-        )
-        self.lookup_single_collection = self.enterContext(
-            mock.patch.object(self.field_resolver, "lookup_single_collection")
         )
         self.lookup_environment = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_environment")
@@ -159,6 +152,13 @@ class ConcreteTaskInput(TaskInput[str]):
         """Resolve input field to a string constant."""
         self.value = value
 
+    @override
+    def get_resolver_method(
+        self, resolver: FieldResolver
+    ) -> Callable[[Self], str]:
+        # Reuse an existing method by casting it to the right type
+        return cast(Callable[[Self], str], resolver.resolve_suitearchiveinput)
+
 
 class TaskInputTest(InputTests[ConcreteTaskInput]):
     """Tests for :py:class:`TaskInput`."""
@@ -219,8 +219,13 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
 
     def test_default_resolve(self) -> None:
         self.field = ConcreteTaskInput("test")
-        resolver_method = mock.MagicMock(return_value=mock.sentinel.result)
-        self.field_resolver.resolve_concretetaskinput = resolver_method  # type: ignore[attr-defined]
+        resolver_method = self.enterContext(
+            mock.patch.object(
+                self.field_resolver,
+                "resolve_suitearchiveinput",
+                return_value=mock.sentinel.result,
+            )
+        )
         self.assertIs(self.resolve(), mock.sentinel.result)
         resolver_method.assert_called_once_with(self.field)
 
@@ -632,182 +637,11 @@ class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
 class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
     """Tests for :py:class:`ExtraRepositoriesInput`."""
 
-    mock_task_class = ExtraRepositoryMixin
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.suite_trixie_local = InputCollectionSingle(
-            collection_id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="trixie-local",
-            data={"components": ["main"]},
-            lookup="TODO",
-            label="test",
-        )
-        self.signing_key = "\n".join(
-            (
-                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                "",
-                "ABCDEFGHI",
-                "-----END PGP PUBLIC KEY BLOCK-----",
-            )
-        )
-        self.field = ExtraRepositoriesInput(field="test")
-        self.get_server_setting.return_value = "deb.example.com"
-
-    def test_none(self) -> None:
-        self.set_task_data_field_value(None)
-        self.assertEqual(self.resolve(), None)
-
-    def test_empty_list(self) -> None:
-        self.set_task_data_field_value([])
-        self.assertEqual(self.resolve(), [])
-
-    def test_external(self) -> None:
-        repo = ExtraExternalRepository(
-            url="https://example.org", suite="sid", components=["main"]
-        )
-        self.set_task_data_field_value([repo])
-        self.assertEqual(self.resolve(), [repo])
-
-        self.lookup_single_collection.assert_not_called()
-        self.get_server_setting.assert_not_called()
-        self.export_suite_signing_keys.assert_not_called()
-
-    def test_debusine(self) -> None:
-        self.lookup_single_collection.return_value = self.suite_trixie_local
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite", components=["main"]
-                )
-            ]
-        )
-        resolved = self.resolve()
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
         self.assertEqual(
-            resolved,
-            [
-                ExtraExternalRepository(
-                    url="http://deb.example.com/scope/workspace",
-                    suite="trixie-local",
-                    components=["main"],
-                    signing_key=self.signing_key,
-                )
-            ],
-        )
-
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.collection_id
-        )
-
-    def test_missing_components(self) -> None:
-        self.lookup_single_collection.return_value = (
-            self.suite_trixie_local.model_copy(update={"data": {}})
-        )
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite", components=None
-                )
-            ]
-        )
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            "'components' not set for trixie-local@debian:suite",
-        ):
-            self.resolve()
-
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_not_called()
-
-    def test_default_components(self) -> None:
-        self.lookup_single_collection.return_value = (
-            self.suite_trixie_local.model_copy(
-                update={"data": {"components": ["main", "contrib", "non-free"]}}
-            )
-        )
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite", components=None
-                )
-            ]
-        )
-
-        resolved = self.resolve()
-        self.assertEqual(
-            resolved,
-            [
-                ExtraExternalRepository(
-                    url="http://deb.example.com/scope/workspace",
-                    suite="trixie-local",
-                    components=["main", "contrib", "non-free"],
-                    signing_key=self.signing_key,
-                )
-            ],
-        )
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.collection_id
-        )
-
-    def test_explicit_components(self) -> None:
-        self.lookup_single_collection.return_value = (
-            self.suite_trixie_local.model_copy(
-                update={"data": {"components": ["main", "contrib", "non-free"]}}
-            )
-        )
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite",
-                    components=["main", "contrib"],
-                )
-            ]
-        )
-        resolved = self.resolve()
-
-        self.assertEqual(
-            resolved,
-            [
-                ExtraExternalRepository(
-                    url="http://deb.example.com/scope/workspace",
-                    suite="trixie-local",
-                    components=["main", "contrib"],
-                    signing_key=self.signing_key,
-                )
-            ],
-        )
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.collection_id
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_extrarepositoriesinput,
         )
 
 

@@ -28,6 +28,7 @@ from debusine.client.models import RelationType
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
+    ExtraExternalRepository,
     InputArtifactMultiple,
     InputCollectionSingle,
     LookupMultiple,
@@ -127,48 +128,6 @@ class FieldResolver(ABC):
         :return: Information about each artifact.
         """
 
-    @overload
-    @abstractmethod
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle: ...
-
-    @overload
-    @abstractmethod
-    def lookup_single_collection(
-        self,
-        lookup: None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> None: ...
-
-    @abstractmethod
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle | None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        """
-        Look up a single collection.
-
-        :param lookup: A :ref:`lookup-single`.
-        :param default_category: If the first segment of a string lookup
-          (which normally identifies a collection) does not specify a
-          category, use this as the default category.
-        :return: Information about the collection, or None if the provided
-          lookup is None (for convenience in some call sites).
-        :raises KeyError: if the lookup does not resolve to an item.
-        :raises LookupError: if the lookup is invalid in some way, or does
-          not resolve to a collection.
-        """
-
     @abstractmethod
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
@@ -253,6 +212,12 @@ class FieldResolver(ABC):
         self, field: "inputs.SuiteArchiveInput"
     ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
         """Resolve the value for an SuiteArchiveInput field."""
+
+    @abstractmethod
+    def resolve_extrarepositoriesinput(
+        self, field: "inputs.ExtraRepositoriesInput"
+    ) -> list[ExtraExternalRepository] | None:
+        """Resolve the value for an ExtraRepositoriesInput field."""
 
     @abstractmethod
     def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:

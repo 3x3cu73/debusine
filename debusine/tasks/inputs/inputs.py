@@ -21,7 +21,6 @@ from typing import (
     Self,
     TypedDict,
     Unpack,
-    assert_never,
     override,
 )
 
@@ -34,7 +33,6 @@ from debusine.tasks.models import (
     ArtifactInfo,
     BaseDynamicTaskData,
     BaseTaskInputArtifact,
-    ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
     InputArtifactMultiple,
@@ -520,61 +518,11 @@ class ExtraRepositoriesInput(
 
     serializer = serializers.ExtraRepositoriesSerializer()
 
-    def _resolve_extra_repository(
-        self,
-        resolver: FieldResolver,
-        extra_repository: ExtraRepository,
-    ) -> ExtraExternalRepository:
-        """Resolve a single extra repository into the external form."""
-        # Prevent import loop
-        from debusine.tasks import TaskConfigError
-
-        match extra_repository:
-            case ExtraDebusineRepository():
-                debusine_fqdn = resolver.get_server_setting(
-                    "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-                )
-                suite = resolver.lookup_single_collection(
-                    extra_repository.suite, label=self.field
-                )
-                components = extra_repository.components
-                if components is None:
-                    if "components" not in suite.data:
-                        raise TaskConfigError(
-                            f"'components' not set for {extra_repository.suite}"
-                        )
-                    components = suite.data["components"]
-                return ExtraExternalRepository(
-                    # Ideally we'd use HTTPS, but that might require
-                    # certificate setup within environments, and we know that
-                    # our own repositories are signed, so HTTP should be good
-                    # enough to use from workers for now.
-                    url=(
-                        f"http://{debusine_fqdn}"
-                        f"/{suite.scope_name}/{suite.workspace_name}"
-                    ),
-                    suite=suite.name,
-                    components=components,
-                    signing_key=resolver.export_suite_signing_keys(
-                        suite.collection_id
-                    ),
-                )
-            case ExtraExternalRepository():
-                return extra_repository
-            case _ as unreachable:
-                assert_never(unreachable)
-
     @override
-    def resolve(
+    def get_resolver_method(
         self, resolver: FieldResolver
-    ) -> list[ExtraExternalRepository] | None:
-        extra_repositories = resolver.get_field(self)
-        if extra_repositories is None:
-            return None
-        return [
-            self._resolve_extra_repository(resolver, extra_repository)
-            for extra_repository in extra_repositories
-        ]
+    ) -> Callable[[Self], list[ExtraExternalRepository] | None]:
+        return resolver.resolve_extrarepositoriesinput
 
 
 class DebusineFQDNInput(TaskInput[str]):

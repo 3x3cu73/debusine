@@ -15,10 +15,12 @@ from types import SimpleNamespace
 from typing import Any, ClassVar, cast, override
 from unittest import mock
 
+from django.test import override_settings
 from pgpy import PGPKey, PGPKeyring
 from pgpy.constants import EllipticCurveOID, PubKeyAlgorithm
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets.asset_utils import ExportablePGPKeyring
 from debusine.assets.models import KeyPurpose
 from debusine.client.models import LookupChildType, RelationType
 from debusine.db.context import context
@@ -36,7 +38,8 @@ from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import FieldResolver, inputs
 from debusine.tasks.models import (
     BackendType,
-    InputCollectionSingle,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
     LookupMultiple,
 )
 from debusine.test.django import TestCase
@@ -248,53 +251,6 @@ class DBFieldResolverTests(TestCase):
         )
         self.assertEqual(result.lookup, empty_lookup_multiple)
         self.assertEqual(result.label, "test")
-
-    def test_lookup_single_collection(self) -> None:
-        """Look up a single collection."""
-        collection = self.playground.create_collection(
-            "debian",
-            CollectionCategory.ENVIRONMENTS,
-            workspace=self.scenario.workspace,
-        )
-        resolver = self.resolver()
-
-        lookup = "debian@debian:environments"
-        self.assertEqual(
-            resolver.lookup_single_collection(lookup, label="test"),
-            InputCollectionSingle(
-                collection_id=collection.id,
-                scope_name=self.scenario.workspace.scope.name,
-                workspace_name=self.scenario.workspace.name,
-                category=collection.category,
-                name=collection.name,
-                data=collection.data,
-                lookup=lookup,
-                label="test",
-            ),
-        )
-        self.assertEqual(
-            resolver.lookup_single_collection(
-                "debian",
-                default_category=CollectionCategory.ENVIRONMENTS,
-                label="test",
-            ),
-            InputCollectionSingle(
-                collection_id=collection.id,
-                scope_name=self.scenario.workspace.scope.name,
-                workspace_name=self.scenario.workspace.name,
-                category=collection.category,
-                name=collection.name,
-                data=collection.data,
-                lookup="debian",
-                label="test",
-            ),
-        )
-        with self.assertRaisesRegex(
-            LookupError,
-            "'debian' does not specify a category and the context does not "
-            "supply a default",
-        ):
-            resolver.lookup_single_collection("debian", label="test")
 
     def test_get_fallback_architecture(self) -> None:
         resolver = self.resolver()
@@ -556,6 +512,190 @@ class SuiteArchiveInputTests(TestCase):
             rf"Expected: '{CollectionCategory.SUITE}'$",
         ):
             self.resolver.resolve_suitearchiveinput(self.field)
+
+
+@override_settings(DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN="deb.example.com")
+class ExtraRepositoriesInputTests(TestCase):
+    """Test ExtraRepositoriesInput field resolution."""
+
+    scenario = scenarios.DefaultContext()
+    work_request: ClassVar[WorkRequest]
+    sid: ClassVar[Collection]
+    keys: ClassVar[list[PGPKey]]
+
+    @classmethod
+    @override
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.work_request = cls.playground.create_worker_task()
+
+        cls.keys = [
+            PGPKey.new(PubKeyAlgorithm.EdDSA, EllipticCurveOID.Ed25519).pubkey
+            for _ in range(2)
+        ]
+        for key in cls.keys:
+            cls.playground.create_asset_usage(
+                resource=cls.playground.create_signing_key_asset(
+                    purpose=KeyPurpose.OPENPGP_REPOSITORY,
+                    fingerprint=key.fingerprint,
+                    public_key=str(key),
+                    workspace=cls.scenario.workspace,
+                ),
+                workspace=cls.scenario.workspace,
+            )
+        cls.sid = cls.playground.create_collection(
+            name="sid",
+            category=CollectionCategory.SUITE,
+            workspace=cls.scenario.workspace,
+            data={
+                "components": ["main"],
+                "signing_keys": [cls.keys[0].fingerprint],
+            },
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.task = self.work_request.get_task()
+
+        # Set up the resolver
+        self.resolver = DBFieldResolver(self.task)
+        self.resolver_get_field = self.enterContext(
+            mock.patch.object(
+                self.resolver, "get_field", return_value=mock.sentinel.lookup
+            )
+        )
+
+        # Set up the Field
+        self.field = inputs.ExtraRepositoriesInput(field="field_name")
+
+        self.lookup_single = self.enterContext(
+            self.spy("debusine.db.models.WorkRequest.lookup_single")
+        )
+
+    def test_resolve_none(self) -> None:
+        self.resolver_get_field.return_value = None
+        resolve_extra_repository = self.enterContext(
+            mock.patch.object(
+                self.resolver,
+                "_resolve_extra_repository",
+                return_value=mock.sentinel.resolved,
+            )
+        )
+        self.assertIsNone(
+            self.resolver.resolve_extrarepositoriesinput(self.field)
+        )
+        resolve_extra_repository.assert_not_called()
+
+    def test_resolve_empty_list(self) -> None:
+        self.resolver_get_field.return_value = []
+        resolve_extra_repository = self.enterContext(
+            mock.patch.object(
+                self.resolver,
+                "_resolve_extra_repository",
+                return_value=mock.sentinel.resolved,
+            )
+        )
+        self.assertEqual(
+            self.resolver.resolve_extrarepositoriesinput(self.field), []
+        )
+        resolve_extra_repository.assert_not_called()
+
+    def test_resolve_list_items(self) -> None:
+        self.resolver_get_field.return_value = [
+            mock.sentinel.first,
+            mock.sentinel.second,
+        ]
+        resolve_extra_repository = self.enterContext(
+            mock.patch.object(
+                self.resolver,
+                "_resolve_extra_repository",
+                return_value=mock.sentinel.resolved,
+            )
+        )
+        self.assertEqual(
+            self.resolver.resolve_extrarepositoriesinput(self.field),
+            [mock.sentinel.resolved, mock.sentinel.resolved],
+        )
+        resolve_extra_repository.assert_has_calls(
+            [
+                mock.call(mock.sentinel.first),
+                mock.call(mock.sentinel.second),
+            ]
+        )
+
+    def test_resolve_extra_repo_external(self) -> None:
+        external = ExtraExternalRepository(
+            url="https://example.org", suite="sid", components=["main"]
+        )
+        self.assertIs(
+            self.resolver._resolve_extra_repository(external),
+            external,
+        )
+
+    def test_debusine(self) -> None:
+        debusine = ExtraDebusineRepository(
+            suite="sid@debian:suite", components=["main"]
+        )
+        resolved = self.resolver._resolve_extra_repository(debusine)
+        self.assertEqual(
+            resolved,
+            ExtraExternalRepository(
+                url="http://deb.example.com/debusine/System",
+                suite="sid",
+                components=["main"],
+                signing_key=str(ExportablePGPKeyring(self.keys[0])),
+            ),
+        )
+
+    def test_missing_components(self) -> None:
+        del self.sid.data["components"]
+        self.sid.save()
+
+        debusine = ExtraDebusineRepository(
+            suite="sid@debian:suite", components=None
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "'components' not set for sid@debian:suite",
+        ):
+            self.resolver._resolve_extra_repository(debusine)
+
+    def test_default_components(self) -> None:
+        self.sid.data["components"] = ["main", "contrib", "non-free"]
+        self.sid.save()
+
+        debusine = ExtraDebusineRepository(
+            suite="sid@debian:suite", components=None
+        )
+        resolved = self.resolver._resolve_extra_repository(debusine)
+        self.assertEqual(
+            resolved,
+            ExtraExternalRepository(
+                url="http://deb.example.com/debusine/System",
+                suite="sid",
+                components=["main", "contrib", "non-free"],
+                signing_key=str(ExportablePGPKeyring(self.keys[0])),
+            ),
+        )
+
+    def test_explicit_components(self) -> None:
+        self.sid.data["components"] = ["main", "contrib", "non-free"]
+        self.sid.save()
+
+        debusine = ExtraDebusineRepository(
+            suite="sid@debian:suite", components=["main", "contrib"]
+        )
+        resolved = self.resolver._resolve_extra_repository(debusine)
+        self.assertEqual(
+            resolved,
+            ExtraExternalRepository(
+                url="http://deb.example.com/debusine/System",
+                suite="sid",
+                components=["main", "contrib"],
+                signing_key=str(ExportablePGPKeyring(self.keys[0])),
+            ),
+        )
 
 
 class ConcreteDataFieldInput(inputs.DataFieldInput[int, None]):
