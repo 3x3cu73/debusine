@@ -15,6 +15,7 @@ from unittest import mock
 from django.core.management import CommandError
 
 from debusine.db.models import Group, Scope, User
+from debusine.db.models.auth import GroupRoles
 from debusine.db.playground import scenarios
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.group import (
@@ -533,6 +534,7 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(output.col(0), [])
         self.assertEqual(output.col(1), [])
         self.assertEqual(output.col(2), [])
+        self.assertEqual(output.col(3), [])
 
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
@@ -547,9 +549,144 @@ class GroupCommandTests(TabularOutputTests, TestCase):
 
         self.assertEqual(output.col(0), [self.scenario.user.username])
         self.assertEqual(output.col(1), [self.scenario.user.email])
+        self.assertEqual(output.col(2), [GroupRoles.MEMBER])
         self.assertEqual(
-            output.col(2), [self.scenario.user.date_joined.isoformat()]
+            output.col(3), [self.scenario.user.date_joined.isoformat()]
         )
 
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
+
+    def test_members_list_multiple_roles(self) -> None:
+        """Test group members list shows correct roles for each member."""
+        user1 = self.playground.create_user("user1")
+        user2 = self.playground.create_user("user2")
+        self.playground.add_user(self.group, user1, role=GroupRoles.MEMBER)
+        self.playground.add_user(self.group, user2, role=GroupRoles.ADMIN)
+
+        with self.assertPrintsTable() as output:
+            _, stderr, exit_code = call_command(
+                "group", "members", "debusine/group"
+            )
+
+        # Rows ordered by user__date_joined
+        self.assertEqual(output.col(0), [user1.username, user2.username])
+        self.assertEqual(output.col(2), [GroupRoles.MEMBER, GroupRoles.ADMIN])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_members_add_default_role(self) -> None:
+        """Test --add without --role. default is MEMBER."""
+        user1 = self.playground.create_user("user1")
+
+        stdout, stderr, exit_code = call_command(
+            "group", "members", "debusine/group", "--add", "user1"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.assertEqual(self.group.get_user_role(user1), GroupRoles.MEMBER)
+
+    def test_members_add_member_role_explicit(self) -> None:
+        """Test --add --role member explicitly sets MEMBER role"""
+        user1 = self.playground.create_user("user1")
+
+        stdout, stderr, exit_code = call_command(
+            "group",
+            "members",
+            "debusine/group",
+            "--add",
+            "user1",
+            "--role",
+            "member",
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.assertEqual(self.group.get_user_role(user1), GroupRoles.MEMBER)
+
+    def test_members_add_admin_role(self) -> None:
+        """Test --add --role admin creates a membership with ADMIN role"""
+        user1 = self.playground.create_user("user1")
+
+        stdout, stderr, exit_code = call_command(
+            "group",
+            "members",
+            "debusine/group",
+            "--add",
+            "user1",
+            "--role",
+            "admin",
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.assertEqual(self.group.get_user_role(user1), GroupRoles.ADMIN)
+
+    def test_members_add_multiple_users_same_role(self) -> None:
+        """Test --add with multiple users assigns the same role to all"""
+        user1 = self.playground.create_user("user1")
+        user2 = self.playground.create_user("user2")
+
+        _, _, exit_code = call_command(
+            "group",
+            "members",
+            "debusine/group",
+            "--add",
+            "user1",
+            "user2",
+            "--role",
+            "admin",
+        )
+        self.assertEqual(exit_code, 0)
+
+        self.assertEqual(self.group.get_user_role(user1), GroupRoles.ADMIN)
+        self.assertEqual(self.group.get_user_role(user2), GroupRoles.ADMIN)
+
+    def test_members_set_admin_role(self) -> None:
+        """Test --set --role admin replaces all members with ADMIN role"""
+        user1 = self.playground.create_user("user1")
+        user2 = self.playground.create_user("user2")
+        self.playground.add_user(self.group, self.playground.get_default_user())
+
+        stdout, stderr, exit_code = call_command(
+            "group",
+            "members",
+            "debusine/group",
+            "--set",
+            "user1",
+            "user2",
+            "--role",
+            "admin",
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        self.assertEqual(self.group.get_user_role(user1), GroupRoles.ADMIN)
+        self.assertEqual(self.group.get_user_role(user2), GroupRoles.ADMIN)
+        # Previous member should be gone
+        self.assertNotIn(
+            self.playground.get_default_user(), self.group.users.all()
+        )
+
+    def test_members_role_invalid(self) -> None:
+        """Test invalid --role value is rejected"""
+        with self.assertRaisesRegex(
+            CommandError,
+            r"invalid choice: 'superuser'",
+        ) as exc:
+            call_command(
+                "group",
+                "members",
+                "debusine/group",
+                "--add",
+                "someuser",
+                "--role",
+                "superuser",
+            )
+        self.assertEqual(getattr(exc.exception, "returncode"), 1)

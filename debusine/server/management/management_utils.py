@@ -27,6 +27,7 @@ from rich.table import Table
 from debusine.assets.models import AssetCategory
 from debusine.db.models import Asset, Scope, WorkerPool, Workspace
 from debusine.db.models.assets import AssetUsageRole
+from debusine.db.models.auth import GroupMembership
 
 
 @dataclass
@@ -276,6 +277,27 @@ class Groups(Printer):
                 group.workspace.name if group.workspace else None,
                 group.name,
                 group.users.count(),
+            ]
+
+
+class GroupMembers(Printer):
+    """Display a queryset of group members."""
+
+    columns = [
+        Column("username", "User"),
+        Column("email", "Email"),
+        Column("role", 'Role'),
+        Column("date_joined", "Joined"),
+    ]
+
+    def rows(self, qs: QuerySet[GroupMembership]) -> Generator[list[Any]]:
+        """Generate rows to display."""
+        for membership in qs.order_by("user__date_joined"):
+            yield [
+                membership.user.username,
+                membership.user.email,
+                membership.role,
+                membership.user.date_joined,
             ]
 
 
