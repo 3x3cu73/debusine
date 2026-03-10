@@ -73,7 +73,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
     SampleBaseExternalTask,
     SampleBaseTaskWithExecutor,
 )
@@ -716,7 +716,7 @@ class BaseTaskTests(TestCase):
         self.assertCountEqual(self.task.compute_system_required_tags(), [])
 
     def test_compute_dynamic_data(self) -> None:
-        task_db = MockTaskDatabase()
+        task_db = MockFieldResolver()
         task_db.resolve_inputs(self.task)
         self.assertEqual(
             self.task.compute_dynamic_data(), BaseDynamicTaskData()
@@ -2289,7 +2289,7 @@ class ExtraRepositoryMixinTests(TestCase):
         """Create the shared attributes."""
         super().setUp()
         self.task = SampleExtraRepositoryMixin({})
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
         self.directory = self.create_temporary_directory()
 
     def configure_extra_repositories(

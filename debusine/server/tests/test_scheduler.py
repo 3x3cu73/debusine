@@ -73,7 +73,7 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import MockTaskDatabase
+from debusine.tasks.tests.helper_mixin import MockFieldResolver
 from debusine.test.django import (
     PlaygroundTestCase,
     TestCase,
@@ -105,7 +105,7 @@ class SchedulerTestCase(PlaygroundTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.task_db = MockTaskDatabase(
+        self.task_db = MockFieldResolver(
             extra_repositories=None,
             debusine_fqdn="debusine.example.net",
         )

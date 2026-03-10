@@ -73,7 +73,7 @@ class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
     task: TaskClass
 
 
-class MockTaskDatabase(FieldResolver):
+class MockFieldResolver(FieldResolver):
     """
     Task database implementation that resolves fields by direct injection.
 
@@ -83,7 +83,7 @@ class MockTaskDatabase(FieldResolver):
     """
 
     def __init__(self, **field_values: Any) -> None:
-        """Construct a :py:class:`MockTaskDatabase`."""
+        """Construct a :py:class:`MockFieldResolver`."""
         self.field_values: dict[str, Any] = {
             "build_architecture": "amd64",
             **field_values,
@@ -257,7 +257,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
 
     task_class: type[TaskClass]
     task: TaskClass
-    task_db: MockTaskDatabase
+    task_db: MockFieldResolver
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Compute cls.task_class."""

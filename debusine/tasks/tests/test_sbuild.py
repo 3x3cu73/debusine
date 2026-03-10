@@ -46,7 +46,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -98,7 +98,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task.work_request_id = 5
         self.task.workspace_name = "testing"
 
-        self.task_db = MockTaskDatabase(
+        self.task_db = MockFieldResolver(
             extra_repositories=None,
             debusine_fqdn="debusine.example.com",
         )

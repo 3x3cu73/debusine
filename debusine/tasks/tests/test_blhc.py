@@ -29,7 +29,7 @@ from debusine.tasks import Blhc, TaskConfigError
 from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -73,7 +73,7 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
         self.task_db.set_field_artifact(
             "environment",
             id=1,

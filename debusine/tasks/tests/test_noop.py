@@ -18,7 +18,7 @@ from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 
 
@@ -30,7 +30,7 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
         self.configure_task()
 
     def test_get_user_provided_tags(self) -> None:

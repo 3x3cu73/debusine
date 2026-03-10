@@ -28,7 +28,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 from debusine.test import TestCase
 
@@ -79,7 +79,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
 
     def test_compute_system_required_tags(self) -> None:
         self.assertCountEqual(
