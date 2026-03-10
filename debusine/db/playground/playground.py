@@ -1324,7 +1324,9 @@ class Playground(ArtifactPlayground):
         return artifact
 
     @context.disable_permission_checks()
-    def create_file_upload(self) -> FileUpload:
+    def create_file_upload(
+        self, *, workspace: Workspace | None = None
+    ) -> FileUpload:
         """
         Create a new FileUpload object.
 
@@ -1332,7 +1334,10 @@ class Playground(ArtifactPlayground):
         to the file_upload object.
         """
         artifact, _ = self.create_artifact(
-            paths=["README"], create_files=True, skip_add_files_in_store=True
+            paths=["README"],
+            workspace=workspace,
+            create_files=True,
+            skip_add_files_in_store=True,
         )
 
         file_in_artifact = artifact.fileinartifact_set.first()
