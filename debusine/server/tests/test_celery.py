@@ -14,6 +14,7 @@ from typing import Any, override
 from unittest import mock
 
 from django.db import connections, transaction
+from django.db.utils import OperationalError
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.work_requests import workflow_ancestors
@@ -470,3 +471,31 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
         work_requests[1].refresh_from_db()
         self.assertIsNone(workflows[1].workflow_last_activity_at)
         self.assertTrue(work_requests[1].workflows_need_update)
+
+    def test_concurrent_updates(self) -> None:
+        """If the workflow lock query hits a serialization failure,
+        the task aborts with an OperationalError
+        """
+        with (
+            transaction.atomic(),
+            mock.patch("django.db.transaction.on_commit"),
+        ):
+            workflow = self.playground.create_workflow()
+            work_request = workflow.create_child_worker("noop")
+            work_request.mark_aborted()
+
+        with (
+            self.assertLogsContains(
+                "update_workflows() deferred due to a concurrent update",
+                logger="debusine.server.celery",
+                level=logging.ERROR,
+            ),
+            mock.patch(
+                "debusine.db.models.work_requests.WorkRequestQuerySet.lock_workflows_for_update",
+                side_effect=OperationalError(
+                    "could not serialize access due to concurrent update"
+                ),
+            ),
+        ):
+            result = update_workflows.apply()
+            self.assertIsNone(result.get())
