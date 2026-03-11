@@ -311,9 +311,20 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         )
 
         # Request
-        response = self.client.get(
-            reverse('api:work-request-get-next'),
-            headers={"token": self.token.key},
+        with self.assertLogs(
+            logger="debusine.server.views.workers", level=logging.DEBUG
+        ) as log:
+            response = self.client.get(
+                reverse("api:work-request-get-next"),
+                headers={"token": self.token.key},
+            )
+
+        self.assertEqual(
+            log.output,
+            [
+                f"INFO:debusine.server.views.workers:"
+                f"Retrying stuck work request {work_request_running.pk}"
+            ],
         )
 
         # The running work request was retried, though not yet assigned to a
@@ -330,6 +341,58 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
             work_request_running.superseded.workflow_data.retry_count, 1
         )
         self.check_response_for_work_request(response, work_request_pending)
+
+    def test_get_running_preserves_parent_workflow(self) -> None:
+        """The parent of a partially-completed work request is undisturbed."""
+        workflow = self.playground.create_workflow(mark_running=True)
+        # Allow dependency failures so that aborting all children of the
+        # workflow would normally mark it as completed.
+        workflow.workflow_data = WorkRequestWorkflowData(
+            allow_dependency_failures=True
+        )
+        workflow.save()
+
+        work_request_running = workflow.create_child_worker("noop")
+        self.playground.advance_work_request(
+            work_request_running, mark_running=True, worker=self.worker
+        )
+        self.playground.create_build_log_artifact(
+            work_request=work_request_running
+        )
+
+        # Request
+        with self.assertLogs(
+            logger="debusine.server.views.workers", level=logging.DEBUG
+        ) as log:
+            response = self.client.get(
+                reverse("api:work-request-get-next"),
+                headers={"token": self.token.key},
+            )
+
+        self.assertEqual(
+            log.output,
+            [
+                f"INFO:debusine.server.views.workers:"
+                f"Retrying stuck work request {work_request_running.pk}"
+            ],
+        )
+
+        # The running work request was retried, though not yet assigned to a
+        # worker.
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        work_request_running.refresh_from_db()
+        self.assertEqual(
+            work_request_running.status, WorkRequest.Statuses.ABORTED
+        )
+        self.assertTrue(hasattr(work_request_running, "superseded"))
+        self.assertIsNone(work_request_running.superseded.worker)
+        self.assertEqual(work_request_running.workflow_data.retry_count, 0)
+        self.assertEqual(
+            work_request_running.superseded.workflow_data.retry_count, 1
+        )
+        # The parent workflow is still running.
+        workflow.refresh_from_db()
+        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
 
     def test_get_running_work_request_cannot_retry(self) -> None:
         """If a running work request cannot be retried, it is logged."""
@@ -348,17 +411,25 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
             work_request=work_request_running
         )
 
-        with self.assertLogsContains(
-            "Cannot retry previously-running work request: "
-            "Task dependencies cannot be satisfied",
-            logger="debusine.server.views.workers",
-            level=logging.DEBUG,
-        ):
+        with self.assertLogs(
+            logger="debusine.server.views.workers", level=logging.DEBUG
+        ) as log:
             response = self.client.get(
                 reverse('api:work-request-get-next'),
                 headers={"token": self.token.key},
             )
             self.assertAPIResponseOk(response)
+
+        self.assertEqual(
+            log.output,
+            [
+                f"INFO:debusine.server.views.workers:"
+                f"Retrying stuck work request {work_request_running.pk}",
+                "DEBUG:debusine.server.views.workers:"
+                "Cannot retry previously-running work request: "
+                "Task dependencies cannot be satisfied",
+            ],
+        )
 
         # The running work request was aborted but could not be retried; we
         # got the pending one.

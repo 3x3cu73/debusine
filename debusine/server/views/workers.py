@@ -130,10 +130,17 @@ class GetNextWorkRequestView(BaseAPIView):
         # running work request.  In that case, retry the work request since
         # it may be in an unclear intermediate state.
         for running in running_work_requests:
-            running.mark_aborted()
+            logger.info("Retrying stuck work request %s", running.pk)
             try:
-                running.retry(reason=WorkRequestRetryReason.WORKER_FAILED)
+                running.retry(
+                    reason=WorkRequestRetryReason.WORKER_FAILED,
+                    force_status=True,
+                )
             except CannotRetry as e:
+                # retry(force_status=True) starts by aborting the work
+                # request; swallowing this exception and committing the
+                # transaction anyway has the effect of leaving the work
+                # request in the aborted status, which is what we want.
                 logger.debug(  # noqa: G200
                     "Cannot retry previously-running work request: %s", e
                 )
