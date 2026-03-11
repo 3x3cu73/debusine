@@ -19,7 +19,7 @@ repos:
     hooks:
       - id: teyit
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.4
+    rev: v0.15.5
     hooks:
       - id: ruff-format
       - id: ruff-check
@@ -29,7 +29,7 @@ repos:
     hooks:
       - id: djlint-reformat
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.4.1
+    rev: v2.4.2
     hooks:
       - id: codespell
         args: ["-I", ".codespell-ignore"]
@@ -126,6 +126,6 @@ repos:
         # Always pass this as input, since it's sourced by other scripts.
         args: [debian/tests/utils/add-debusine-log-files-to-artifacts.sh]
   - repo: https://github.com/jendrikseipp/vulture
-    rev: v2.14
+    rev: v2.15
     hooks:
       - id: vulture

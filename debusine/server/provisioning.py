@@ -386,7 +386,7 @@ class ScopeWorkerAllocator:
         Return the list of pools that can be used to allocate workers.
 
         The list is ordered by priority, so that allocation can proceed from
-        the first element onwwards.
+        the first element onwards.
         """
         # Pools in which we can allocate them
         pools: list[WorkerPool] = []
