@@ -15,6 +15,7 @@ from unittest import mock
 
 from django.db import connections, transaction
 from django.db.utils import OperationalError
+from django.test import override_settings
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.work_requests import workflow_ancestors
@@ -387,6 +388,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
 class UpdateWorkflowTransactionTests(TransactionTestCase):
     """Unit tests for :py:func:`update_workflows`."""
 
+    @override_settings(PGTRANSACTION_RETRY=0)
     def test_updates_workflows(self) -> None:
         """The Celery task updates workflow properties."""
         with (

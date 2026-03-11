@@ -475,6 +475,8 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 EMAIL_TIMEOUT = 5
 
+PGTRANSACTION_RETRY = 3
+
 # https://github.com/django-commons/django-prometheus/issues/281
 PROMETHEUS_EXPORT_MIGRATIONS = False
 
