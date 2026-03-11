@@ -2502,7 +2502,10 @@ class WorkRequest(models.Model):
         return work_request
 
     def retry(
-        self, reason: WorkRequestRetryReason = WorkRequestRetryReason.MANUAL
+        self,
+        *,
+        reason: WorkRequestRetryReason = WorkRequestRetryReason.MANUAL,
+        force_status: bool = False,
     ) -> "WorkRequest":
         """
         Create a WorkRequest that supersedes this one.
@@ -2512,8 +2515,17 @@ class WorkRequest(models.Model):
           less than :py:const:`MAX_AUTOMATIC_RETRIES`.  If it is either
           ``WORKER_FAILED`` or ``DELAY``, then increment the work request's
           ``retry_count``; otherwise, set it back to 0.
+        :param force_status: Retry this work request even if it is not
+          currently aborted or failed.  This will abort the old work request
+          without cascading to dependencies or containing workflows.
         """
         enforce(self.can_retry)
+
+        if force_status and not self.is_aborted_failed():
+            self.completed_at = timezone.now()
+            self.status = self.Statuses.ABORTED
+            self.save()
+
         self._verify_retry()
 
         if (

@@ -2089,6 +2089,30 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
+    def test_retry_force_status_in_running_workflow(self) -> None:
+        """Forcibly retry a running task in a running workflow."""
+        self.workflow.status = WorkRequest.Statuses.RUNNING
+        # Allow dependency failures so that aborting all children of the
+        # workflow would normally mark it as completed.
+        self.workflow.workflow_data = WorkRequestWorkflowData(
+            allow_dependency_failures=True
+        )
+        self.workflow.save()
+
+        wr = self.workflow.create_child_worker("noop")
+        self.playground.advance_work_request(wr, mark_running=True)
+
+        wr_new = wr.retry(
+            reason=WorkRequestRetryReason.WORKER_FAILED, force_status=True
+        )
+
+        self.assertEqual(wr.status, WorkRequest.Statuses.ABORTED)
+        self.assertEqual(wr_new.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(wr_new.supersedes, wr)
+        self.workflow.refresh_from_db()
+        self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
+
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_internal(self) -> None:
