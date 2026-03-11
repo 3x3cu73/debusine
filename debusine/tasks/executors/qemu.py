@@ -33,13 +33,18 @@ class QemuExecutor(ExecutorInterface, backend_name=BackendType.QEMU):
     """Support the qemu(1) executor."""
 
     system_image: ArtifactResponse
+    working_directory: Path
     _image_cache: ImageCache
     _local_path: Path | None = None
 
     image_category = ExecutorImageCategory.IMAGE
 
     def __init__(
-        self, debusine_api: Debusine, system_image_id: int, workspace: str
+        self,
+        debusine_api: Debusine,
+        system_image_id: int,
+        workspace: str,
+        working_directory: Path,
     ):
         """
         Instantiate a QemuExecutor.
@@ -51,6 +56,7 @@ class QemuExecutor(ExecutorInterface, backend_name=BackendType.QEMU):
             debusine_api, self.image_category, workspace=workspace
         )
         self.system_image = self._image_cache.image_artifact(system_image_id)
+        self.working_directory = working_directory
 
     @classmethod
     def available(cls) -> bool:

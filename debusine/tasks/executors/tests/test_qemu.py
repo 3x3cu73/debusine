@@ -39,8 +39,12 @@ class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
         self.image_artifact.data["pkglist"]["python3-minimal"] = "3.0"
 
+        self.workdir = self.create_temporary_directory()
         self.executor = QemuExecutor(
-            self.debusine_api, 42, workspace="workspace"
+            self.debusine_api,
+            42,
+            workspace="workspace",
+            working_directory=self.workdir,
         )
 
     def test_backend_name(self) -> None:

@@ -991,10 +991,12 @@ class BaseTaskWithExecutor[
         assert self.dynamic_data
         assert self.dynamic_data.environment_id
         assert self.workspace_name
+        assert self.working_directory
         self.executor = executor_class(self.backend)(
             self.debusine,
             self.dynamic_data.environment_id,
             workspace=self.workspace_name,
+            working_directory=self.working_directory,
         )
         self.executor.download_image()
 

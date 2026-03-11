@@ -821,7 +821,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             return_value=create_artifact_response(id=1),
         ):
             self.worker._task_running.executor = UnshareExecutor(
-                mock.create_autospec(Debusine), 1, workspace="workspace"
+                mock.create_autospec(Debusine),
+                1,
+                workspace="workspace",
+                working_directory=self.worker._workdir,
             )
         self.worker._task_statistics = RuntimeStatistics()
         GiB = 1024 * 1024 * 1024
@@ -980,7 +983,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             return_value=create_artifact_response(id=1),
         ):
             executor = UnshareExecutor(
-                mock.create_autospec(Debusine), 1, workspace="workspace"
+                mock.create_autospec(Debusine),
+                1,
+                workspace="workspace",
+                working_directory=self.worker._workdir,
             )
         GiB = 1024 * 1024 * 1024
 

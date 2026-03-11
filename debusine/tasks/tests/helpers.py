@@ -216,9 +216,10 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         task_data = self.task_data.copy()
         task_data.update(kwargs)
         task = self.task_class(task_data)
-        # task.workspace_name and task.work_request_id are set by the Worker
+        # The following values are set by the Worker
         task.work_request_id = 147
         task.workspace_name = "testing"
+        task.working_directory = Path(self.create_temporary_directory())
         return task
 
     @override
