@@ -97,7 +97,11 @@ class ExecutorInterface(ABC):
 
     @abstractmethod
     def __init__(
-        self, debusine_api: Debusine, system_image_id: int, workspace: str
+        self,
+        debusine_api: Debusine,
+        system_image_id: int,
+        workspace: str,
+        working_directory: Path,
     ) -> None:
         """
         Instantiate an ExecutorInterface.

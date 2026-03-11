@@ -44,8 +44,12 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(self.debusine_api)
 
+        self.workdir = self.create_temporary_directory()
         self.executor = UnshareExecutor(
-            self.debusine_api, 42, workspace="workspace"
+            self.debusine_api,
+            42,
+            workspace="workspace",
+            working_directory=self.workdir,
         )
 
     def test_backend_name(self) -> None:

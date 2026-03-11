@@ -404,13 +404,18 @@ class IncusExecutorMixin:
     """Support the common behaviour between Incus containers and VMs."""
 
     system_image: ArtifactResponse
+    working_directory: Path
     image_cache_class: type[ImageCache]
     image_category: ClassVar[ExecutorImageCategory]
     incus_driver: str
     _image_id: str | None = None
 
     def __init__(
-        self, debusine_api: Debusine, system_image_id: int, workspace: str
+        self,
+        debusine_api: Debusine,
+        system_image_id: int,
+        workspace: str,
+        working_directory: Path,
     ):
         """
         Instantiate an IncusExecutor.
@@ -423,6 +428,7 @@ class IncusExecutorMixin:
             debusine_api, self.image_category, workspace=workspace
         )
         self.system_image = self._image_cache.image_artifact(system_image_id)
+        self.working_directory = working_directory
 
     @classmethod
     def available(cls) -> bool:

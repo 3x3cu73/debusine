@@ -2151,6 +2151,7 @@ class BaseTaskWithExecutorTests(TestCase):
         task.data.backend = backend
         task.debusine = MagicMock(spec=Debusine)
         task.workspace_name = "workspace"
+        task.working_directory = Path('/workdir')
         return self.patch_executor(backend, image_category)
 
     def test_backend_auto_default_backend(self) -> None:
@@ -2177,7 +2178,9 @@ class BaseTaskWithExecutorTests(TestCase):
         self.task._prepare_executor()
 
         # Executor is called with the right parameters
-        executor_mocked.assert_called_with(self.task.debusine, 89, "workspace")
+        executor_mocked.assert_called_with(
+            self.task.debusine, 89, "workspace", self.task.working_directory
+        )
 
         # Executor's download_image() is called
         executor_instance_mock.download_image.assert_called_with()

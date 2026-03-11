@@ -39,13 +39,18 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
     """Support the unshare(1) executor."""
 
     system_image: ArtifactResponse
+    working_directory: Path
     _image_cache: ImageCache
     _local_path: Path | None = None
 
     image_category = ExecutorImageCategory.TARBALL
 
     def __init__(
-        self, debusine_api: Debusine, system_image_id: int, workspace: str
+        self,
+        debusine_api: Debusine,
+        system_image_id: int,
+        workspace: str,
+        working_directory: Path,
     ):
         """
         Instantiate an UnshareExecutor.
@@ -58,6 +63,7 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
         )
         self._extracted: Path | None = None
         self.system_image = self._image_cache.image_artifact(system_image_id)
+        self.working_directory = working_directory
 
     @classmethod
     def available(cls) -> bool:
