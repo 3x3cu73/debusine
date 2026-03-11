@@ -14,7 +14,7 @@ from contextlib import ExitStack
 
 import pgtransaction
 from celery import shared_task
-from django.db import transaction
+from django.db import OperationalError, transaction
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
@@ -170,9 +170,16 @@ def update_workflows() -> None:
     The ``workflow_last_activity_at`` and ``workflow_runtime_status`` fields
     of workflows are used in the web UI and need to be kept up to date.
     """
-    need_update = WorkRequest.objects.filter(
-        workflows_need_update=True
-    ).lock_workflows_for_update()
+    try:
+        need_update = WorkRequest.objects.filter(
+            workflows_need_update=True
+        ).lock_workflows_for_update()
+    except OperationalError as exc:
+        logger.error(
+            "update_workflows() deferred due to a concurrent update: %s",
+            exc,
+        )
+        return
     for workflow in workflow_ancestors(need_update):
         assert workflow.task_type == TaskTypes.WORKFLOW
         workflow.workflow_last_activity_at = compute_workflow_last_activity(
