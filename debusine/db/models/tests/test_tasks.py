@@ -20,6 +20,8 @@ from debusine.artifacts.models import TaskTypes, WorkRequestResults
 from debusine.db.models import WorkRequest
 from debusine.db.models.tasks import DBTask, DBWorkerProxyTask
 from debusine.db.playground import scenarios
+from debusine.server.collections.debusine_task_configuration import Changes
+from debusine.server.tags import Tagset
 from debusine.tasks import BaseExternalTask, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
@@ -337,6 +339,8 @@ class ApplyTaskConfigurationTests(TestCase):
             "input_extra_binary_artifacts_ids": [],
             "binnmu_maintainer": None,
         }
+        self.provide_tags: set[str] = {"provided"}
+        self.require_tags: set[str] = {"required"}
 
     def patch_task[T: DBTask[Any, Any]](self, task: T) -> T:
         """Mock relevant methods called by apply_task_configuration."""
@@ -357,18 +361,18 @@ class ApplyTaskConfigurationTests(TestCase):
                 return_value=("subject", "context"),
             )
         )
-        self.make_scheduler_tags_provided = self.enterContext(
+
+        def mock_compute_scheduler_tags(
+            *, provided: Tagset, required: Tagset
+        ) -> None:
+            provided.tags = self.provide_tags
+            required.tags = self.require_tags
+
+        self.compute_scheduler_tags = self.enterContext(
             mock.patch.object(
                 task,
-                "compute_scheduler_tags_provided",
-                return_value=["provided"],
-            )
-        )
-        self.make_scheduler_tags_required = self.enterContext(
-            mock.patch.object(
-                task,
-                "compute_scheduler_tags_required",
-                return_value=["required"],
+                "compute_scheduler_tags",
+                side_effect=mock_compute_scheduler_tags,
             )
         )
         return task
@@ -390,17 +394,14 @@ class ApplyTaskConfigurationTests(TestCase):
             )
         else:
             self.apply_configuration.assert_not_called()
-        self.make_scheduler_tags_provided.assert_called_once()
-        self.make_scheduler_tags_required.assert_called_once()
+        self.compute_scheduler_tags.assert_called_once()
 
         self.assertIsNotNone(self.work_request.configured_task_data)
         self.assertEqual(
-            self.work_request.scheduler_tags_provided,
-            self.make_scheduler_tags_provided.return_value,
+            self.work_request.scheduler_tags_provided, sorted(self.provide_tags)
         )
         self.assertEqual(
-            self.work_request.scheduler_tags_required,
-            self.make_scheduler_tags_required.return_value,
+            self.work_request.scheduler_tags_required, sorted(self.require_tags)
         )
         self.assertIsNone(self.work_request.dynamic_task_data)
 
@@ -484,8 +485,7 @@ class ApplyTaskConfigurationTests(TestCase):
 
         self.lookup_task_configuration_collection.assert_not_called()
         self.apply_configuration.assert_not_called()
-        self.make_scheduler_tags_provided.assert_not_called()
-        self.make_scheduler_tags_required.assert_not_called()
+        self.compute_scheduler_tags.assert_not_called()
         self.assertNotConfigured()
 
     def test_config_collection_lookup_raises(self) -> None:
@@ -525,9 +525,48 @@ class ApplyTaskConfigurationTests(TestCase):
         self.assertEqual(self.work_request.scheduler_tags_provided, [])
         self.assertEqual(self.work_request.scheduler_tags_required, [])
 
-    def test_compute_scheduler_tags_required_fails(self) -> None:
+    def test_apply_configuration_contributes_tags(self) -> None:
+        del self.work_request.task_data["task_configuration"]
+        self.work_request.save()
+        task = self.work_request.get_task()
+        self.apply_configuration.return_value = Changes(
+            {}, {}, provide_tags={"p"}, require_tags={"r"}
+        )
+        tagset_add = self.enterContext(
+            self.spy("debusine.server.tags.Tagset.add")
+        )
+        task.apply_task_configuration()
+
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            self.work_request.task_data,
+        )
+        self.assertIsNone(self.work_request.dynamic_task_data)
+
+        # Tags have been contributed
+        self.assertIn("p", self.work_request.scheduler_tags_provided)
+        self.assertIn("r", self.work_request.scheduler_tags_required)
+
+        # Tags have been contributed with the correct provenance
+        p_found = False
+        r_found = False
+        for call in tagset_add.call_args_list:
+            if call.args[2] == set("p"):
+                p_found = True
+                self.assertEqual(
+                    call.args[1], ttags.ProvenanceProvided.WORKSPACE
+                )
+            elif call.args[2] == set("r"):
+                r_found = True
+                self.assertEqual(
+                    call.args[1], wtags.ProvenanceRequired.WORKSPACE
+                )
+        self.assertTrue(p_found)
+        self.assertTrue(r_found)
+
+    def test_compute_scheduler_tags_fails(self) -> None:
         task = self.get_task()
-        self.make_scheduler_tags_required.side_effect = TaskConfigError(
+        self.compute_scheduler_tags.side_effect = TaskConfigError(
             "expected error"
         )
         with self.assertRaisesRegex(TaskConfigError, "expected error"):
@@ -538,24 +577,6 @@ class ApplyTaskConfigurationTests(TestCase):
             self.work_request.task_data,
         )
         self.assertEqual(self.work_request.scheduler_tags_required, [])
-        self.assertEqual(self.work_request.scheduler_tags_provided, [])
-        self.assertIsNone(self.work_request.dynamic_task_data)
-
-    def test_compute_scheduler_tags_provided_fails(self) -> None:
-        task = self.get_task()
-        self.make_scheduler_tags_provided.side_effect = TaskConfigError(
-            "expected error"
-        )
-        with self.assertRaisesRegex(TaskConfigError, "expected error"):
-            task.apply_task_configuration()
-
-        self.assertEqual(
-            self.work_request.configured_task_data,
-            self.work_request.task_data,
-        )
-        self.assertEqual(
-            self.work_request.scheduler_tags_required, ["required"]
-        )
         self.assertEqual(self.work_request.scheduler_tags_provided, [])
         self.assertIsNone(self.work_request.dynamic_task_data)
 

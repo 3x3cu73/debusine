@@ -36,6 +36,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django_celery_results.models import TaskResult
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
@@ -243,10 +244,12 @@ def get_provided_worker_tags(worker: Worker) -> set[str]:
 
     tagset = make_worker_provided_tagset()
     tagset.add(
-        wtags.PROVENANCE_WORKER, worker.dynamic_metadata.get("provided_tags")
+        wtags.ProvenanceProvided.WORKER,
+        worker.dynamic_metadata.get("provided_tags"),
     )
     tagset.add(
-        wtags.PROVENANCE_ADMIN, worker.static_metadata.get("provided_tags")
+        wtags.ProvenanceProvided.ADMIN,
+        worker.static_metadata.get("provided_tags"),
     )
     tagset.finalize()
     return tagset.tags
@@ -258,7 +261,8 @@ def get_required_task_tags(worker: Worker) -> set[str]:
 
     tagset = make_worker_required_tagset()
     tagset.add(
-        wtags.PROVENANCE_ADMIN, worker.static_metadata.get("required_tags")
+        ttags.ProvenanceRequired.ADMIN,
+        worker.static_metadata.get("required_tags"),
     )
     tagset.finalize()
     return tagset.tags

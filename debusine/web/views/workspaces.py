@@ -242,11 +242,18 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
                     ctx["config_items"] = config_items
 
                     # Turn items into a configuration to apply
-                    default_values, override_values = build_configuration(
-                        config_items
+                    changes = build_configuration(config_items)
+                    ctx["changes"] = changes
+                    ctx["provide_tags_formatted"] = (
+                        repr(changes.provide_tags)
+                        if changes.provide_tags
+                        else "none"
                     )
-                    ctx["default_values"] = default_values
-                    ctx["override_values"] = override_values
+                    ctx["require_tags_formatted"] = (
+                        repr(changes.require_tags)
+                        if changes.require_tags
+                        else "none"
+                    )
                 ctx["form"] = form
 
         ctx["collection"] = collection

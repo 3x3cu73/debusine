@@ -48,6 +48,10 @@ Constraints:
   * ``lock_values`` (list): a list of configuration keys that should
     be locked (i.e. next configuration level can no longer provide or modify
     the corresponding value)
+  * ``provide_tags`` (list): a list of additional tags to add to task-provided
+    tags, using the ``workspace`` provenance
+  * ``require_tags`` (list): a list of additional tags to add to task-required
+    tag, using the ``workspace`` provenances
   * ``comment`` (string): multiline free form text used to document the
     reasons behind the provided configuration. Text can use Markdown syntax.
 

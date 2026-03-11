@@ -8,14 +8,31 @@
 # contained in the LICENSE file.
 """Catalog of known worker tags and worker tag prefixes."""
 
+from enum import StrEnum
+
 from debusine.utils.tag_utils import ProvenanceRestrictions
 
-#: Tags provided in dynamic worker metadata when a worker registers as active
-PROVENANCE_WORKER = "worker"
-#: Tags provided in static worker metadata by the Debusine admins
-PROVENANCE_ADMIN = "admin"
-#: Tags from database queries
-PROVENANCE_SYSTEM = "system"
+
+class ProvenanceProvided(StrEnum):
+    """Provenances for worker-provided worker tags."""
+
+    #: Tags provided in dynamic worker metadata when a worker registers as
+    #: active
+    WORKER = "worker"
+    #: Tags provided in static worker metadata by the Debusine admins
+    ADMIN = "admin"
+    #: Tags from database queries
+    SYSTEM = "system"
+
+
+class ProvenanceRequired(StrEnum):
+    """Provenances for task-required worker tags."""
+
+    #: Tags from database queries
+    SYSTEM = "system"
+    #: Tags from workspace task configuration
+    WORKSPACE = "workspace"
+
 
 #: Prefix for worker build architecture
 BUILD_ARCH_PREFIX = "worker:build-arch:"

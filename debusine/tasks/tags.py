@@ -8,12 +8,28 @@
 # contained in the LICENSE file.
 """Catalog of known task tags and task tag prefixes."""
 
+from enum import StrEnum
+
 from debusine.utils.tag_utils import ProvenanceRestrictions
 
-#: Tags from database queries
-PROVENANCE_SYSTEM = "system"
-#: Tags from user data
-PROVENANCE_USER = "user"
+
+class ProvenanceProvided(StrEnum):
+    """Provenances for task-provided task tags."""
+
+    #: Tags from database queries
+    SYSTEM = "system"
+    #: Tags from user data
+    USER = "user"
+    #: Tags from task configuration defined in the workspace
+    WORKSPACE = "workspace"
+
+
+class ProvenanceRequired(StrEnum):
+    """Provenances for worker-required task tags."""
+
+    #: Tags required by debusine admins in static worker metadata
+    ADMIN = "system"
+
 
 #: Prefix for scope tags
 SCOPE_PREFIX = "task:scope:"
@@ -27,11 +43,13 @@ SOURCE_PACKAGE_PREFIX = "task:source-package:"
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("task-provided")
 # task:group:* tags are only allowed to come from database queries
-restrictions_when_provided.add_prefix(GROUP_PREFIX, [PROVENANCE_SYSTEM])
+restrictions_when_provided.add_prefix(GROUP_PREFIX, [ProvenanceProvided.SYSTEM])
 # task:scope:* tags are only allowed to come from database queries
-restrictions_when_provided.add_prefix(SCOPE_PREFIX, [PROVENANCE_SYSTEM])
+restrictions_when_provided.add_prefix(SCOPE_PREFIX, [ProvenanceProvided.SYSTEM])
 # task:workspace:* tags are only allowed to come from database queries
-restrictions_when_provided.add_prefix(WORKSPACE_PREFIX, [PROVENANCE_SYSTEM])
+restrictions_when_provided.add_prefix(
+    WORKSPACE_PREFIX, [ProvenanceProvided.SYSTEM]
+)
 
 #: Restrictions applied when adding required tags
 # Use empty restrictions, since adding required tags is not a security

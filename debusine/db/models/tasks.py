@@ -42,6 +42,11 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.server.tags import (
+    Tagset,
+    make_task_provided_tagset,
+    make_task_required_tagset,
+)
 from debusine.tasks import BaseExternalTask, TaskConfigError, inputs
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
@@ -578,9 +583,12 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         return lookup_result.collection
 
-    def compute_scheduler_tags_provided(self) -> list[str]:
+    # TODO: refactor according to #2805
+    def compute_scheduler_tags(
+        self, *, provided: Tagset, required: Tagset
+    ) -> None:
         """
-        Build the list of task-provided tags.
+        Fill the task-provided and task-required tagsets.
 
         This is called twice, and both times with only the ``stage=PENDING``
         fields resolved:
@@ -590,34 +598,19 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         * Once after task configuration, to the final tag set used for
           scheduling
         """
-        import debusine.server.tags as tags
         import debusine.tasks.tags as ttags
-
-        tagset = tags.make_task_provided_tagset()
-        tagset.add(ttags.PROVENANCE_SYSTEM, self.compute_system_provided_tags())
-        tagset.add(ttags.PROVENANCE_USER, self.get_user_provided_tags())
-        tagset.finalize()
-        return sorted(tagset.tags)
-
-    def compute_scheduler_tags_required(self) -> list[str]:
-        """
-        Build the list of task-required tags.
-
-        This is called twice, and both times with only the ``stage=PENDING``
-        fields resolved:
-
-        * Once before task configuration, to compute the early tag set used for
-          the configuration lookup
-        * Once after task configuration, to the final tag set used for
-          scheduling
-        """
-        import debusine.server.tags as tags
         import debusine.worker.tags as wtags
 
-        tagset = tags.make_task_required_tagset()
-        tagset.add(wtags.PROVENANCE_SYSTEM, self.compute_system_required_tags())
-        tagset.finalize()
-        return sorted(tagset.tags)
+        provided.add(
+            ttags.ProvenanceProvided.SYSTEM, self.compute_system_provided_tags()
+        )
+        provided.add(
+            ttags.ProvenanceProvided.USER, self.get_user_provided_tags()
+        )
+
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM, self.compute_system_required_tags()
+        )
 
     def apply_task_configuration(self) -> None:
         """
@@ -628,7 +621,10 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         Previously computed task configuration, scheduler tasks and dynamic
         data are reset.
         """
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
         from debusine.server.collections.debusine_task_configuration import (
+            Changes,
             apply_configuration,
         )
 
@@ -651,8 +647,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
             mode="json", exclude_unset=True
         )
         # Apply configuration if we have a config collection
+        changes: Changes | None = None
         if config_collection is not None:
-            apply_configuration(
+            changes = apply_configuration(
                 self.work_request.configured_task_data, config_collection, self
             )
 
@@ -660,12 +657,20 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         #
         # Leave computing provided tags last, so that if anything else fails
         # the work request does not accidentally become schedulable
-        self.work_request.scheduler_tags_required = (
-            self.compute_scheduler_tags_required()
-        )
-        self.work_request.scheduler_tags_provided = (
-            self.compute_scheduler_tags_provided()
-        )
+        provided = make_task_provided_tagset()
+        required = make_task_required_tagset()
+        if changes:
+            provided.add(
+                ttags.ProvenanceProvided.WORKSPACE, changes.provide_tags
+            )
+            required.add(
+                wtags.ProvenanceRequired.WORKSPACE, changes.require_tags
+            )
+        self.compute_scheduler_tags(provided=provided, required=required)
+        provided.finalize()
+        required.finalize()
+        self.work_request.scheduler_tags_provided = sorted(provided.tags)
+        self.work_request.scheduler_tags_required = sorted(required.tags)
 
 
 class DBWorkerTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

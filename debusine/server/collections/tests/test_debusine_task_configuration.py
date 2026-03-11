@@ -24,10 +24,12 @@ from debusine.db.playground import scenarios
 from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.debusine_task_configuration import (
+    Changes,
     ConfigurationLookup,
     apply_configuration,
     build_configuration,
 )
+from debusine.server.tags import Tagset
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
 
@@ -450,7 +452,15 @@ class BuildConfigurationTests(unittest.TestCase):
 
     def test_empty(self) -> None:
         """Run with no entries."""
-        self.assertEqual(build_configuration(()), ({}, {}))
+        self.assertEqual(
+            build_configuration(()),
+            Changes(
+                default_values={},
+                override_values={},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
+        )
 
     def test_one(self) -> None:
         """Run with one entry."""
@@ -462,7 +472,12 @@ class BuildConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             build_configuration([entry]),
-            ({"val1": 1}, {"val2": 2}),
+            Changes(
+                default_values={"val1": 1},
+                override_values={"val2": 2},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
         )
 
     def test_default_and_override(self) -> None:
@@ -473,7 +488,12 @@ class BuildConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             build_configuration([entry]),
-            ({"val1": 1}, {"val1": 11}),
+            Changes(
+                default_values={"val1": 1},
+                override_values={"val1": 11},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
         )
 
     def test_stack(self) -> None:
@@ -488,7 +508,12 @@ class BuildConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             build_configuration([entry1, entry2]),
-            ({"val1": 11, "base1": 1}, {"val1": 22, "base2": 2}),
+            Changes(
+                default_values={"val1": 11, "base1": 1},
+                override_values={"val1": 22, "base2": 2},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
         )
 
     def test_delete_values(self) -> None:
@@ -502,7 +527,12 @@ class BuildConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             build_configuration([entry1, entry2]),
-            ({"val2": 2}, {"val2": 22}),
+            Changes(
+                default_values={"val2": 2},
+                override_values={"val2": 22},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
         )
 
     def test_delete_and_set_values(self) -> None:
@@ -518,7 +548,12 @@ class BuildConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             build_configuration([entry1, entry2]),
-            ({"val1": 111, "val2": 2}, {"val1": 112, "val2": 22}),
+            Changes(
+                default_values={"val1": 111, "val2": 2},
+                override_values={"val1": 112, "val2": 22},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
         )
 
     def test_lock_values(self) -> None:
@@ -535,7 +570,29 @@ class BuildConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             build_configuration([entry1, entry2]),
-            ({"val1": 1, "val3": 3}, {"val1": 11, "val3": 33}),
+            Changes(
+                default_values={"val1": 1, "val3": 3},
+                override_values={"val1": 11, "val3": 33},
+                provide_tags=set(),
+                require_tags=set(),
+            ),
+        )
+
+    def test_tags(self) -> None:
+        entry1 = self.entry(
+            provide_tags=["pa", "pb"], require_tags=["ra", "rb"]
+        )
+        entry2 = self.entry(
+            provide_tags=["pa", "pc"], require_tags=["ra", "rc"]
+        )
+        self.assertEqual(
+            build_configuration([entry1, entry2]),
+            Changes(
+                default_values={},
+                override_values={},
+                provide_tags={"pa", "pb", "pc"},
+                require_tags={"ra", "rb", "rc"},
+            ),
         )
 
 
@@ -551,8 +608,6 @@ class ApplyConfigurationTests(TaskConfigTestCase):
             None,
             None,
         )
-        self.task.compute_scheduler_tags_provided.return_value = []
-        self.task.compute_scheduler_tags_required.return_value = []
 
     def test_no_config(self) -> None:
         """Test without configuration to apply."""
@@ -637,14 +692,14 @@ class ApplyConfigurationTests(TaskConfigTestCase):
         )
 
     def test_scheduler_tags_passed_to_lookup(self) -> None:
-        for provided, required in (
+        for tags_provided, tags_required in (
             ([], []),
             (["a"], []),
             ([], ["a"]),
             (["a"], ["b"]),
         ):
             with (
-                self.subTest(provided=provided, required=required),
+                self.subTest(provided=tags_provided, required=tags_required),
                 mock.patch(
                     "debusine.server.collections.debusine_task_configuration"
                     ".ConfigurationLookup.set_tags_provided"
@@ -654,12 +709,16 @@ class ApplyConfigurationTests(TaskConfigTestCase):
                     ".ConfigurationLookup.set_tags_required"
                 ) as set_tags_required,
             ):
-                self.task.compute_scheduler_tags_provided.return_value = (
-                    provided
-                )
-                self.task.compute_scheduler_tags_required.return_value = (
-                    required
+
+                def mock_compute_scheduler_tags(
+                    *, provided: Tagset, required: Tagset
+                ) -> None:
+                    provided.tags = set(tags_provided)
+                    required.tags = set(tags_required)
+
+                self.task.compute_scheduler_tags.side_effect = (
+                    mock_compute_scheduler_tags
                 )
                 apply_configuration({}, self.collection, self.task)
-                set_tags_provided.assert_called_once_with(provided)
-                set_tags_required.assert_called_once_with(required)
+                set_tags_provided.assert_called_once_with(set(tags_provided))
+                set_tags_required.assert_called_once_with(set(tags_required))

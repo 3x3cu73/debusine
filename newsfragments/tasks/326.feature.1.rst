@@ -1,0 +1,10 @@
+Allow task configuration entries to provide task tags and require worker tags.
+
+This adds two new fields to task configuration enties, that can be set to lists
+of tags to add to task-provided or task-required tags:
+
+* ``provide_tags`` (list): a list of additional tags to add to task-provided
+  tags, using the ``workspace`` provenance.
+* ``require_tags`` (list): a list of additional tags to add to task-required
+  tag, using the ``workspace`` provenances.
+

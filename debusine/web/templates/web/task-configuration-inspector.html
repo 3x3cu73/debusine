@@ -67,11 +67,19 @@
             <h2 class="mt-4">Lookup result</h2>
             <div class="card mt-4" id="default-values">
                 <div class="card-header">Default values</div>
-                {% include "web/_card-body.html" with data=default_values|as_yaml only %}
+                {% include "web/_card-body.html" with data=changes.default_values|as_yaml only %}
             </div>
             <div class="card mt-4" id="override-values">
                 <div class="card-header">Override values</div>
-                {% include "web/_card-body.html" with data=override_values|as_yaml only %}
+                {% include "web/_card-body.html" with data=changes.override_values|as_yaml only %}
+            </div>
+            <div class="card mt-4" id="provide-tags">
+                <div class="card-header">Provide tags</div>
+                {% include "web/_card-body.html" with data=provide_tags_formatted only %}
+            </div>
+            <div class="card mt-4" id="require-tags">
+                <div class="card-header">Require tags</div>
+                {% include "web/_card-body.html" with data=require_tags_formatted only %}
             </div>
             <h3 class="mt-4">Configuration items used</h3>
             <div id="configuration-items">
