@@ -84,13 +84,13 @@ override_dh_installsystemd:
 		--name=debusine-server-provisioner
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-scheduler
-	dh_installsystemd --package=debusine-server \
+	dh_installsystemd --package=debusine-server --no-stop-on-upgrade \
 		--name=debusine-server-delete-expired \
 		debusine-server-delete-expired.timer
 	dh_installsystemd --package=debusine-server --no-start \
 		--name=debusine-server-delete-expired \
 		debusine-server-delete-expired.service
-	dh_installsystemd --package=debusine-server \
+	dh_installsystemd --package=debusine-server --no-stop-on-upgrade \
 		--name=debusine-server-vacuum-storage \
 		debusine-server-vacuum-storage.timer
 	dh_installsystemd --package=debusine-server --no-start \
