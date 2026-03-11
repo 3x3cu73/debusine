@@ -773,7 +773,14 @@ class BaseExternalTask[
         download_directory: Path,  # noqa: ARG002, U100
         execute_directory: Path,  # noqa: ARG002, U100
     ) -> None:
-        """Prepare the execution environment to do the main work of the task."""
+        """
+        Prepare the execution environment to do the main work of the task.
+
+        :param download_directory: Directory where required artifacts were
+            previously downloaded by self.fetch_input(download_directory).
+        :param execute_directory: Directory where the task is expected to
+            do its job.
+        """
         # Do nothing by default.
 
     @abstractmethod
@@ -781,7 +788,13 @@ class BaseExternalTask[
         self,
         execute_directory: Path,  # noqa: ARG002, U100
     ) -> WorkRequestResults:
-        """Do the main work of the task."""
+        """
+        Do the main work of the task.
+
+        :param execute_directory: Temporary directory prepared by the worker
+            and by former steps of the task (prepare_to_run notably) where the
+            task is expected to do its job.
+        """
 
     def check_directory_for_consistency_errors(
         self,
@@ -1142,7 +1155,7 @@ class RunCommandTask[
 
     They must also implement ``configure_for_execution()``,
     ``fetch_input()``, ``check_directory_for_consistency_errors()``, and
-    ``upload_artifacts()``, as documented by :py:class:`BaseTaskWithExecutor`.
+    ``upload_artifacts()``, as documented by :py:class:`BaseExternalTask`.
     (They do not need to implement ``run()``, but may do so if they need to
     run multiple commands rather than just one.)
 
@@ -1152,7 +1165,9 @@ class RunCommandTask[
 
     Command execution uses process groups to make sure that the command and
     possible spawned commands are finished, and cancels the execution of the
-    command if ``BaseExternalTask.aborted()`` is True.
+    command if ``BaseExternalTask.aborted()`` is True. If the task also
+    inherits from BaseTaskWithExecutor, then the command is run inside
+    an executor instance.
 
     Optionally: _cmdline_as_root() and _cmd_env() may be implemented, to
     customize behaviour.
@@ -1172,13 +1187,21 @@ class RunCommandTask[
     @override
     def run(self, execute_directory: Path) -> WorkRequestResults:
         """
-        Run a single command via the executor.
+        Run the command returned by ``self._cmdline()``.
+
+        The command is executed with ``execute_directory`` as the current
+        directory. That directory is a dedicated temporary directory setup
+        by the worker for use by the task.
+
+        When RunCommandTask is combined with BaseTaskWithExecutor, then
+        the command is executed inside the executor instance.
 
         .. note::
 
           If the member variable CAPTURE_OUTPUT_FILENAME is set:
           create a file with its name with the stdout of the command. Otherwise,
-          the stdout of the command is saved in self.CMD_LOG_FILENAME).
+          the stdout of the command is saved in self.CMD_LOG_FILENAME together
+          with stderr's output.
         """
         cmd = self._cmdline()
         self.logger.info("Executing: %s", " ".join(cmd))
@@ -1203,7 +1226,8 @@ class RunCommandTask[
         """
         Sub-tasks can evaluate if the task was a success or failure.
 
-        By default, return True (success). Sub-classes can re-implement it.
+        By default, return SUCCESS if returncode is 0, FAILURE otherwise.
+        Sub-classes can re-implement it.
 
         :param returncode: return code of the command, or None if aborted
         :param execute_directory: directory with the output of the task
