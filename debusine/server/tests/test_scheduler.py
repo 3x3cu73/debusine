@@ -143,7 +143,9 @@ class SchedulerTestCase(PlaygroundTestCase):
     ) -> Worker:
         """Create and return a Worker."""
         token = Token.objects.create(enabled=enabled)
-        worker = Worker.objects.create_with_fqdn('worker.lan', token=token)
+        worker = Worker.objects.create_with_fqdn(
+            'worker.lan', token=token, worker_type=worker_type
+        )
 
         worker.mark_connected()
 
@@ -983,6 +985,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
 
     def test_get_provided_worker_tags(self) -> None:
         worker = Worker.objects.get_or_create_celery()
+        system_tags = {wtags.WORKER_TYPE_PREFIX + worker.worker_type}
         for worker_tags, admin_tags, expected in (
             ([], [], set()),
             (None, None, set()),
@@ -995,7 +998,21 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             ):
                 worker.dynamic_metadata = {"provided_tags": worker_tags}
                 worker.static_metadata = {"provided_tags": admin_tags}
-                self.assertEqual(get_provided_worker_tags(worker), expected)
+                self.assertEqual(
+                    get_provided_worker_tags(worker), expected | system_tags
+                )
+
+    def test_get_provided_worker_tags_worker_type(self) -> None:
+        self.worker.set_dynamic_metadata(
+            {
+                **self.worker.dynamic_metadata,
+                "provided_tags": [wtags.WORKER_TYPE_SIGNING],
+            }
+        )
+        # Worker type uses the system version, not the worker-provided one
+        self.assertEqual(
+            get_provided_worker_tags(self.worker), {wtags.WORKER_TYPE_EXTERNAL}
+        )
 
     def test_work_request_changed_has_kwargs(self) -> None:
         """

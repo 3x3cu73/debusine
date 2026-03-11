@@ -251,6 +251,10 @@ def get_provided_worker_tags(worker: Worker) -> set[str]:
         wtags.ProvenanceProvided.ADMIN,
         worker.static_metadata.get("provided_tags"),
     )
+    tagset.add(
+        wtags.ProvenanceProvided.SYSTEM,
+        {wtags.WORKER_TYPE_PREFIX + worker.worker_type},
+    )
     tagset.finalize()
     return tagset.tags
 

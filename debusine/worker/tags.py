@@ -55,7 +55,10 @@ TASK_PREFIX = "worker:task:"
 
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("worker-provided")
-# There are no restrictions required for the set of tags currently in use
+# worker:type:* tags are only allowed to come from database queries
+restrictions_when_provided.add_prefix(
+    WORKER_TYPE_PREFIX, [ProvenanceProvided.SYSTEM]
+)
 
 #: Restrictions applied when adding required tags
 # Use empty restrictions, since adding required tags is not a security
