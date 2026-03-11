@@ -22,6 +22,10 @@ applied, and some that define the overrides themselves.
   * ``context`` (defaults to None): an abstract string value representing the
     *configuration context* of the task. It is typically another important
     task parameter (or derived from it).
+  * ``tags_provided`` (defaults to ``[]``): a list of tags that the task must
+    provide
+  * ``tags_required`` (defaults to ``[]``): a list of tags that the task must
+    require
   * ``template`` (defaults to None): the name of a template entry
 
 Constraints:

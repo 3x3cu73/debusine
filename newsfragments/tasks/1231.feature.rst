@@ -1,0 +1,9 @@
+Allow to match task configuration entries by task tags.
+
+This adds two new fields to task configuration enties, that restrict matching
+the entries to only those tasks providing or requiring all the listed tags:
+
+* ``tags_provided`` (defaults to ``[]``): a list of tags that the task must
+  provide
+* ``tags_required`` (defaults to ``[]``): a list of tags that the task must
+  require

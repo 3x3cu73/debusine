@@ -30,8 +30,8 @@ from debusine.db.context import context
 from debusine.db.models import Collection, WorkflowTemplate, Workspace
 from debusine.db.models.workspaces import WorkspaceChain
 from debusine.server.collections.debusine_task_configuration import (
+    ConfigurationLookup,
     build_configuration,
-    list_configuration,
 )
 from debusine.web.forms import (
     BaseFormSetBase,
@@ -205,6 +205,7 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
             )
 
         if collection is not None:
+            config_lookup = ConfigurationLookup(collection)
             item_count = collection.child_items.filter(
                 category=BareDataCategory.TASK_CONFIGURATION,
             ).count()
@@ -228,7 +229,7 @@ class TaskConfigInspectorView(WorkspaceView, DetailViewBase[Workspace]):
                         form.cleaned_data["context"] or None,
                     )
                     resolved_lookup_names = {
-                        name: list(list_configuration(collection, name))
+                        name: list(config_lookup.list_configuration(name))
                         for name in lookup_names
                     }
                     ctx["lookup_names"] = resolved_lookup_names

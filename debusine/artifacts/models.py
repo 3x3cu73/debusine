@@ -164,6 +164,8 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
         str | None, pydantic.AfterValidator(_validate_no_colons)
     ] = None
     context: str | None = None
+    tags_provided: list[str] = []
+    tags_required: list[str] = []
     template: Annotated[
         str | None, pydantic.AfterValidator(_validate_no_colons)
     ] = None

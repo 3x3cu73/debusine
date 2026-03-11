@@ -8,23 +8,111 @@ The Debusine scheduler matches tasks and workers using sets of required and
 provided tags: a task can be assigned to a worker if the worker provides all
 the tags that the task requires.
 
-This is a reference documentation of well known tags that can be used for
-matching. Tags are freeform strings, and site admins and workspace admins are
-free to add custom ones to provides and requires.
-
 See :ref:`development-blueprints-tag-based_scheduling` for the design
 background for this feature.
 
 
+Tag lifetime
+============
+
+The set of tags provided and required by a worker is computed every time the
+worker updates its dynamic data.
+
+The set of tags provided and required by a task is computed when the task
+becomes ``PENDING``.
+
+Once the task is ``PENDING``, the sets of task-provided and task-required tags
+are final and cannot be changed anymore. This makes space for complex use cases
+while keeping complexity away from the scheduler.
+
+The final sets of task-provided and task-required tags are preserved for the
+rest of the lifetime of the task, as they are useful after the scheduling for
+UI use cases like filtering and debugging.
+
+
+.. _scheduler-tags-provenances:
+
+Tag provenance
+==============
+
+Providing some tags can be a security sensitive operation, so some tags can
+only be provided by parts of Debusine that are controlled by restricted sets of
+users. Debusine therefore has a way to restrict contributing tags to required
+and provided sets by *provenance*.
+
+The main security sensitive operations are *adding provided tags* and *removing
+required tags*, as any attack removing provided tags or adding required tags
+may only have the effect of making a task harder to schedule by reducing the
+number of candidate workers it can use. While those are the main use cases for
+filtering tags by provenance, provenance is still tracked for all 4 cases.
+
+Note that there is currently no design for removing tags from the set of tags
+being constructed, so only the case of adding tags is considered.
+
+This section lists the currently defined provenances for tags.
+
+Workers providing tags
+----------------------
+
+* ``worker``, for tags provided in dynamic worker metadata when a worker
+  registers as active
+* ``admin``, for tags provided in static worker metadata by the Debusine admins
+* ``system``, from database queries
+
+Workers requiring tags
+----------------------
+
+* ``admin``, for tags provided in static worker metadata by the Debusine admins
+
+Tasks providing tags
+--------------------
+
+* ``user``, work task/workspace input in ``task_data``
+* ``system``, from database queries
+* ``workspace``, from the task configuration system
+
+.. todo:
+
+  * ``scope:…`` or ``group:…``, if we are going to decide to allow scopes or groups
+    to provide tags or tag inferences for task-provided tags (see
+    :ref:`this use case <blueprint-tbs-scope-provenance-use-case>`)
+
+Tasks requiring tags
+--------------------
+
+* ``user``, work task/workspace input in ``task_data``
+* ``system``, from database queries
+* ``workspace``, from the task configuration system
+
+.. _scheduler-tags-list:
+
+
+Tag ontologies
+==============
+
+This is a reference documentation of well known tags that can be used for
+matching.
+
+Tags are strings, tag values are namespaced by prefixes followed by a colon
+(``:``), and tags with a similar prefix share some amount of homogeneity and
+semantics. A set of tags with the same prefix is called an *ontology*.
+
+Tags are matched by exact string matching, and site admins and workspace
+admins are free to add custom ones to provided and required sets.
+
+
+
 Tags provided by workers
-========================
+------------------------
 
 .. _scheduler-tags-worker-build-arch:
 
 ``worker:build-arch``
----------------------
+~~~~~~~~~~~~~~~~~~~~~
 
 Describe the build architectures supported in the worker.
+
+Provenances allowed: *all*.
 
 * ``worker:build-arch:{name}``: the worker supports the given build
   architecture.
@@ -35,9 +123,11 @@ Describe the build architectures supported in the worker.
 .. _scheduler-tags-worker-cap:
 
 ``worker:cap``
---------------
+~~~~~~~~~~~~~~
 
 Describe relevant capabilities available in the worker:
+
+Provenances allowed: *all*.
 
 * ``worker:cap:{name}``: the worker has the named capability.
 
@@ -59,7 +149,9 @@ Examples of possible capabilities: ``qemu``, ``dev-kvm``, ``gpu``,
 .. _scheduler-tags-worker-executor:
 
 ``worker:executor``
--------------------
+~~~~~~~~~~~~~~~~~~~
+
+Provenances allowed: *all*.
 
 Describe the executor backends available in the worker.
 
@@ -75,7 +167,9 @@ Example executor names: ``unshare``, ``incus-lxc``, ``incus-vm`` and ``qemu``.
 .. _scheduler-tags-worker-task:
 
 ``worker:task``
----------------
+~~~~~~~~~~~~~~~
+
+Provenances allowed: *all*.
 
 Describe the availability of a given version of a given task in the worker.
 
@@ -86,7 +180,9 @@ Describe the availability of a given version of a given task in the worker.
 .. _scheduler-tags-worker-type:
 
 ``worker:type``
----------------
+~~~~~~~~~~~~~~~
+
+Provenances allowed: *all*.
 
 Describe the type of worker:
 
@@ -113,12 +209,14 @@ Possible values:
 
 
 Tags provided by tasks
-======================
+----------------------
 
 .. _scheduler-tags-task-scope:
 
 ``task:scope``
---------------
+~~~~~~~~~~~~~~
+
+Provenances allowed: ``system``.
 
 Describe the scope that contains the task.
 
@@ -127,7 +225,9 @@ Describe the scope that contains the task.
 .. _scheduler-tags-task-workspace:
 
 ``task:workspace``
-------------------
+~~~~~~~~~~~~~~~~~~
+
+Provenances allowed: ``system``.
 
 Describe the workspace that contains the task.
 
@@ -137,7 +237,9 @@ Describe the workspace that contains the task.
 .. _scheduler-tags-task-group:
 
 ``task:group``
---------------
+~~~~~~~~~~~~~~
+
+Provenances allowed: ``system``.
 
 Declare that the user who created the task is a member of a group.
 
@@ -153,11 +255,12 @@ could then be, for example: ``task:group:debian::Debian``.
 .. _scheduler-tags-task-source-package:
 
 ``task:source-package``
------------------------
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Provenances allowed: *all*.
 
 Name of the source package for this task.
 
 * ``task:source-package:{name}``: name of the source package for the task.
 
 ``name`` corresponds to a source package name.
-

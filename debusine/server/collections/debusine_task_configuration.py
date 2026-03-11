@@ -15,15 +15,17 @@ from collections.abc import Generator, Iterable
 from typing import Any
 
 from django.db import IntegrityError
+from django.db.models import JSONField, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusineTaskConfiguration,
-    TaskTypes,
 )
 from debusine.db.models import Collection, CollectionItem, User, WorkRequest
+from debusine.db.models.tasks import DBTask
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -102,75 +104,116 @@ class DebusineTaskConfigurationManager(CollectionManagerInterface):
         item.save()
 
 
-def lookup_config_by_name(
-    config_collection: Collection, name: str
-) -> DebusineTaskConfiguration | None:
-    """Lookup a DebusineTaskConfiguration object by name."""
-    try:
-        item = config_collection.child_items.active().get(
-            name=name,
-            child_type=CollectionItem.Types.BARE,
+class ConfigurationLookup:
+    """Machinery to look up task configuration items."""
+
+    def __init__(self, collection: Collection) -> None:
+        """Set the collection to use for lookups."""
+        self.collection = collection
+        self.templates = self.collection.child_items.active().filter(
+            child_type=CollectionItem.Types.BARE
         )
-    except CollectionItem.DoesNotExist:
-        return None
-
-    try:
-        return DebusineTaskConfiguration(**item.data)
-    except ValueError as exc:
-        raise TaskConfigError(
-            "debusine:task-configuration item does not validate", exc
+        self.candidates = (
+            self.collection.child_items.active()
+            .filter(child_type=CollectionItem.Types.BARE)
+            .annotate(
+                tags_provided=Coalesce(
+                    "data__tags_provided", Value("[]"), output_field=JSONField()
+                )
+            )
+            .annotate(
+                tags_required=Coalesce(
+                    "data__tags_required", Value("[]"), output_field=JSONField()
+                )
+            )
         )
 
+    def set_tags_provided(self, tags: list[str]) -> None:
+        """Set the set of task-provided tags used for filtering."""
+        self.candidates = self.candidates.filter(
+            tags_provided__contained_by=tags
+        )
 
-def lookup_templates(
-    config_collection: Collection,
-    entry: DebusineTaskConfiguration,
-    stack: tuple[str, ...] = (),
-) -> Generator[DebusineTaskConfiguration]:
-    """
-    Generate Task Configuration objects for a list of template names.
+    def set_tags_required(self, tags: list[str]) -> None:
+        """Set the set of task-required tags used for filtering."""
+        self.candidates = self.candidates.filter(
+            tags_required__contained_by=tags
+        )
 
-    :param config_collection: collection to use for lookups
-    :param entry: entry with the list of template names to lookup
-    :param stack: template names we are currently resolving, used to detect
-                  circular loops
-    """
-    for name in entry.use_templates:
-        if name in stack:
+    def lookup_config_by_name(
+        self, name: str
+    ) -> DebusineTaskConfiguration | None:
+        """Lookup a DebusineTaskConfiguration object by name."""
+        try:
+            item = self.candidates.get(name=name)
+        except CollectionItem.DoesNotExist:
+            return None
+
+        try:
+            return DebusineTaskConfiguration(**item.data)
+        except ValueError as exc:
             raise TaskConfigError(
-                f"{entry.name()}: template lookup cycle detected: "
-                + "→".join(stack + (name,))
+                "debusine:task-configuration item does not validate", exc
             )
-        if (
-            template_entry := lookup_config_by_name(
-                config_collection, f"template:{name}"
-            )
-        ) is None:
+
+    def lookup_template(self, name: str) -> DebusineTaskConfiguration | None:
+        """Lookup a DebusineTaskConfiguration template by name."""
+        try:
+            item = self.templates.get(name=f"template:{name}")
+        except CollectionItem.DoesNotExist:
+            return None
+
+        try:
+            return DebusineTaskConfiguration(**item.data)
+        except ValueError as exc:
             raise TaskConfigError(
-                f"{entry.name()} references missing template {name!r}"
+                "debusine:task-configuration item does not validate", exc
             )
-        if template_entry.use_templates:
-            yield from lookup_templates(
-                config_collection, template_entry, stack + (name,)
-            )
-        yield template_entry
 
+    def lookup_templates(
+        self,
+        entry: DebusineTaskConfiguration,
+        stack: tuple[str, ...] = (),
+    ) -> Generator[DebusineTaskConfiguration]:
+        """
+        Generate Task Configuration objects for a list of template names.
 
-def list_configuration(
-    config_collection: Collection, name: str
-) -> Generator[DebusineTaskConfiguration]:
-    """
-    Lookup DebusineTaskConfiguration objects for an item name.
+        :param config_collection: collection to use for lookups
+        :param entry: entry with the list of template names to lookup
+        :param stack: template names we are currently resolving, used to detect
+                      circular loops
+        """
+        for name in entry.use_templates:
+            if name in stack:
+                raise TaskConfigError(
+                    f"{entry.name()}: template lookup cycle detected: "
+                    + "→".join(stack + (name,))
+                )
+            if (template_entry := self.lookup_template(name)) is None:
+                raise TaskConfigError(
+                    f"{entry.name()} references missing template {name!r}"
+                )
+            if template_entry.use_templates:
+                yield from self.lookup_templates(
+                    template_entry, stack + (name,)
+                )
+            yield template_entry
 
-    The resulting sequence also contains referenced template elements.
-    """
-    if (entry := lookup_config_by_name(config_collection, name)) is None:
-        return
+    def list_configuration(
+        self, name: str
+    ) -> Generator[DebusineTaskConfiguration]:
+        """
+        Lookup DebusineTaskConfiguration objects for an item name.
 
-    yield entry
+        The resulting sequence also contains referenced template elements.
+        """
+        if (entry := self.lookup_config_by_name(name)) is None:
+            return
 
-    # Look up referenced templates
-    yield from lookup_templates(config_collection, entry)
+        yield entry
+
+        # Look up referenced templates
+        yield from self.lookup_templates(entry)
 
 
 def build_configuration(
@@ -210,26 +253,27 @@ def build_configuration(
 def apply_configuration(
     task_data: dict[str, Any],
     config_collection: Collection,
-    task_type: TaskTypes,
-    task_name: str,
-    subject: str | None,
-    context: str | None,
+    task: DBTask[Any, Any],
 ) -> None:
     """
     Apply task configuration to task_data.
 
     :param task_data: the task data dict to configure, modified in place
-    :param task_type: the task type for configuration lookup
-    :param task_name: the task name for configuration lookup
-    :param subject: subject for configuration lookup
-    :param context: configuration context for configuration lookup
+    :param config_collection: the task configuration collection to use
+    :param task: the task to use for task configuration lookups
     """
+    # Build the base setup for looking up configuration entries
+    lookup = ConfigurationLookup(config_collection)
+    lookup.set_tags_provided(task.compute_scheduler_tags_provided())
+    lookup.set_tags_required(task.compute_scheduler_tags_required())
+
     # Look up debusine:task-configuration items
+    subject, context = task.get_task_configuration_subject_context()
     lookup_names = DebusineTaskConfiguration.get_lookup_names(
-        task_type, task_name, subject, context
+        task.TASK_TYPE, task.name, subject, context
     )
     config_items = itertools.chain.from_iterable(
-        list_configuration(config_collection, name) for name in lookup_names
+        lookup.list_configuration(name) for name in lookup_names
     )
 
     # Turn items into a configuration to apply
