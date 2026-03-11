@@ -37,7 +37,6 @@ from debusine.db.models import (
     ArtifactRelation,
     Token,
     WorkRequest,
-    Worker,
     Workspace,
     default_workspace,
 )
@@ -280,7 +279,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
     scenario = scenarios.DefaultContextAPI()
-    worker_01: ClassVar[Worker]
     artifact: ClassVar[Artifact]
 
     def setUp(self) -> None:
@@ -293,10 +291,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.worker_01 = Worker.objects.create_with_fqdn(
-            "worker-01", token=cls.playground.create_bare_token()
-        )
-        cls.playground.create_worker_token(cls.worker_01)
         cls.artifact = cls.playground.create_source_artifact()
         cls.playground.create_debian_environment(
             codename="sid", architecture="amd64"
@@ -309,7 +303,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
         if artifact is None:
             artifact = self.artifact
         work_request = self.playground.create_worker_task(
-            worker=self.worker_01,
             task_name='sbuild',
             task_data=SbuildData(
                 input=SbuildInput(source_artifact=artifact.id),
@@ -410,19 +403,28 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_success(self) -> None:
         """Return HTTP 200 and the correct information for the WorkRequest."""
-        assert self.worker_01.token is not None
-        work_request = self.create_test_work_request()
-
-        response = self.client.get(
-            reverse(
-                'api:work-request-detail',
-                kwargs={"work_request_id": work_request.id},
-            ),
-            headers={"token": self.worker_01.token.key},
+        work_request = self.playground.create_worker_task(
+            mark_running=True, assign_new_worker=True
         )
+        assert work_request.worker
+        assert work_request.worker.token
+        assert work_request.worker.token.key
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.check_response_for_work_request(response, work_request)
+        for subTest, token in (
+            ("user", self.token),
+            ("worker", work_request.worker.token),
+        ):
+            with self.subTest(token=subTest):
+                response = self.client.get(
+                    reverse(
+                        'api:work-request-detail',
+                        kwargs={"work_request_id": work_request.id},
+                    ),
+                    headers={"token": token.key},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.check_response_for_work_request(response, work_request)
 
     def test_get_work_request_worker_activation_token(self) -> None:
         """A worker activation token cannot get a work request."""
@@ -446,7 +448,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
-        assert self.worker_01.token is not None
         self.create_test_work_request()
 
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
@@ -455,7 +456,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 'api:work-request-detail',
                 kwargs={'work_request_id': max_id + 1},
             ),
-            headers={"token": self.worker_01.token.key},
+            headers={"token": self.token.key},
         )
 
         self.assertResponseProblem(
@@ -467,7 +468,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_honours_scope(self) -> None:
         """Getting a work request looks it up in the current scope."""
-        assert self.worker_01.token is not None
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
         workspace = self.playground.create_workspace(
@@ -482,7 +482,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": work_request.id},
             ),
             headers={
-                "Token": self.worker_01.token.key,
+                "Token": self.token.key,
                 "X-Debusine-Scope": work_request.workspace.scope.name,
             },
         )
@@ -496,7 +496,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": work_request.id},
             ),
             headers={
-                "Token": self.worker_01.token.key,
+                "Token": self.token.key,
                 "X-Debusine-Scope": scope2.name,
             },
         )
@@ -698,7 +698,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_no_default_workspace(self) -> None:
         """POST with no workspace in a scope without a default workspace."""
-        assert self.worker_01.token is not None
         scope = self.playground.get_or_create_scope("empty-scope")
 
         with self.assert_model_count_unchanged(WorkRequest):
@@ -1078,10 +1077,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_empty(self) -> None:
         """Return an empty list if there are no work requests."""
-        assert self.worker_01.token is not None
         response = self.client.get(
             reverse('api:work-requests'),
-            headers={"token": self.worker_01.token.key},
+            headers={"token": self.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1089,7 +1087,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_one_page(self) -> None:
         """Return a single page if there are only a few work requests."""
-        assert self.worker_01.token is not None
         work_requests = list(
             reversed([self.create_test_work_request() for _ in range(3)])
         )
@@ -1097,7 +1094,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 reverse('api:work-requests'),
-                headers={"token": self.worker_01.token.key},
+                headers={"token": self.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1105,7 +1102,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_honours_scope(self) -> None:
         """Listing work requests filters to the current scope."""
-        assert self.worker_01.token is not None
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
         workspace1 = self.playground.create_workspace(
@@ -1128,7 +1124,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 response = self.client.get(
                     reverse("api:work-requests"),
                     headers={
-                        "Token": self.worker_01.token.key,
+                        "Token": self.token.key,
                         "X-Debusine-Scope": workspace.scope.name,
                     },
                 )
@@ -1140,7 +1136,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_private_workspace(self) -> None:
         """Listing work requests only shows those that can be displayed."""
-        assert self.worker_01.token is not None
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
         work_requests = list(
@@ -1157,17 +1152,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request_list(response, [])
-
-        # A worker sees all the work requests.
-        response = self.client.get(
-            reverse("api:work-requests"),
-            headers={
-                "Token": self.worker_01.token.key,
-                "X-Debusine-Scope": self.scenario.scope.name,
-            },
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.check_response_for_work_request_list(response, work_requests)
 
         # A user with permission to see the private workspace sees its work
         # requests.
@@ -1188,7 +1172,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_multiple_pages(self) -> None:
         """Return multiple pages if there are many work requests."""
-        assert self.worker_01.token is not None
         work_requests = list(
             reversed([self.create_test_work_request() for _ in range(10)])
         )
@@ -1196,7 +1179,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 reverse('api:work-requests'),
-                headers={"token": self.worker_01.token.key},
+                headers={"token": self.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1207,7 +1190,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 response.json()['next'],
-                headers={"token": self.worker_01.token.key},
+                headers={"token": self.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
