@@ -9,10 +9,15 @@
 
 """Unit tests for scheduler tags backend functions."""
 
-from unittest import TestCase
+from unittest import mock
 
 from debusine.server.tags import Tagset
-from debusine.utils.tag_utils import DerivationRules, ProvenanceRestrictions
+from debusine.test import TestCase
+from debusine.utils.tag_utils import (
+    CandidateTags,
+    DerivationRules,
+    ProvenanceRestrictions,
+)
 
 
 class TagsetTests(TestCase):
@@ -32,6 +37,24 @@ class TagsetTests(TestCase):
         t.add("test", {"bar", "baz"})
         t.finalize()
         self.assertEqual(t.tags, {"foo", "bar", "baz"})
+
+    def test_add_candidates(self) -> None:
+        c: CandidateTags[str] = CandidateTags()
+        c.add("test", {"foo"})
+        c.add("test1", {"bar", "baz"})
+
+        t = Tagset()
+        with self.spy_object(t, "add") as add:
+            t.add_candidates(c)
+
+        # Ensure that adding candidates is the same as calling add with their
+        # contents
+        add.assert_has_calls(
+            [
+                mock.call("test", {"foo"}),
+                mock.call("test1", {"bar", "baz"}),
+            ]
+        )
 
     def test_restrictions(self) -> None:
         restrictions = ProvenanceRestrictions("test")

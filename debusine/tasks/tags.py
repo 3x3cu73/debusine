@@ -10,7 +10,7 @@
 
 from enum import StrEnum
 
-from debusine.utils.tag_utils import ProvenanceRestrictions
+from debusine.utils.tag_utils import CandidateTags, ProvenanceRestrictions
 
 
 class ProvenanceProvided(StrEnum):
@@ -29,6 +29,10 @@ class ProvenanceRequired(StrEnum):
 
     #: Tags required by debusine admins in static worker metadata
     ADMIN = "system"
+
+
+class TaskProvidedTags(CandidateTags[ProvenanceProvided]):
+    """Candidate task-provided tags."""
 
 
 #: Prefix for scope tags

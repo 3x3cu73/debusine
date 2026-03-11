@@ -21,7 +21,6 @@ from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.db.tasks.base import DBTask, DBWorkerProxyTask
 from debusine.server.collections.debusine_task_configuration import Changes
-from debusine.server.tags import Tagset
 from debusine.tasks import BaseExternalTask, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
@@ -283,23 +282,6 @@ class DBProxyTaskTests(TestCase):
         )
         external_worker_get_tags.assert_called_once_with()
 
-    def test_compute_system_required_tags(self) -> None:
-        work_request = self.playground.create_worker_task(task_name="noop")
-        task = work_request.get_task()
-        with (
-            mock.patch(
-                "debusine.db.tasks.DBTask.compute_system_required_tags",
-                return_value={"db"},
-            ),
-            mock.patch(
-                "debusine.tasks.BaseExternalTask.compute_system_required_tags",
-                return_value={"base"},
-            ),
-        ):
-            self.assertCountEqual(
-                task.compute_system_required_tags(), {"db", "base"}
-            )
-
 
 class ApplyTaskConfigurationTests(TestCase):
     """test :py:meth:`DBTask.apply_task_configuration`."""
@@ -339,8 +321,16 @@ class ApplyTaskConfigurationTests(TestCase):
             "input_extra_binary_artifacts_ids": [],
             "binnmu_maintainer": None,
         }
-        self.provide_tags: set[str] = {"provided"}
-        self.require_tags: set[str] = {"required"}
+        self.provide_tags = {"provided"}
+        self.require_tags = {"required"}
+        self.provide_tag_candidates = ttags.TaskProvidedTags()
+        self.provide_tag_candidates.add(
+            ttags.ProvenanceProvided.SYSTEM, {"provided"}
+        )
+        self.require_tag_candidates = wtags.TaskRequiredTags()
+        self.require_tag_candidates.add(
+            wtags.ProvenanceRequired.SYSTEM, {"required"}
+        )
 
     def patch_task[T: DBTask[Any, Any]](self, task: T) -> T:
         """Mock relevant methods called by apply_task_configuration."""
@@ -361,18 +351,14 @@ class ApplyTaskConfigurationTests(TestCase):
                 return_value=("subject", "context"),
             )
         )
-
-        def mock_compute_scheduler_tags(
-            *, provided: Tagset, required: Tagset
-        ) -> None:
-            provided.tags = self.provide_tags
-            required.tags = self.require_tags
-
         self.compute_scheduler_tags = self.enterContext(
             mock.patch.object(
                 task,
                 "compute_scheduler_tags",
-                side_effect=mock_compute_scheduler_tags,
+                return_value=(
+                    self.provide_tag_candidates,
+                    self.require_tag_candidates,
+                ),
             )
         )
         return task

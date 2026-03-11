@@ -293,16 +293,18 @@ def apply_configuration(
     :returns: the set of changes that have been applied
     """
     # Compute the pre-configuration scheduler tags
-    provided = make_task_provided_tagset()
-    required = make_task_required_tagset()
-    task.compute_scheduler_tags(provided=provided, required=required)
-    provided.finalize()
-    required.finalize()
+    config_provided = make_task_provided_tagset()
+    config_required = make_task_required_tagset()
+    provided, required = task.compute_scheduler_tags()
+    config_provided.add_candidates(provided)
+    config_provided.finalize()
+    config_required.add_candidates(required)
+    config_required.finalize()
 
     # Build the base setup for looking up configuration entries
     lookup = ConfigurationLookup(config_collection)
-    lookup.set_tags_provided(provided.tags)
-    lookup.set_tags_required(required.tags)
+    lookup.set_tags_provided(config_provided.tags)
+    lookup.set_tags_required(config_required.tags)
 
     # Look up debusine:task-configuration items
     subject, context = task.get_task_configuration_subject_context()

@@ -49,9 +49,6 @@ from typing import (
     override,
 )
 
-if TYPE_CHECKING:
-    from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-
 from debian.debian_support import Version
 
 from debusine.artifacts import WorkRequestDebugLogs
@@ -85,6 +82,13 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.utils import extract_generic_type_arguments
+
+if TYPE_CHECKING:
+    from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
+
+    import debusine.tasks.tags as ttags
+    import debusine.worker.tags as wtags
+
 
 #: Fallback arhitecturer to use when a task doesn't explicitly specify one
 FALLBACK_ARCHITECTURE = "amd64"
@@ -518,6 +522,33 @@ class BaseExternalTask[
             return False
 
         return True
+
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple["ttags.TaskProvidedTags", "wtags.TaskRequiredTags"]:
+        """
+        Compute task-provided and task-required tagsets.
+
+        This is called twice, and both times with only the ``stage=PENDING``
+        fields resolved:
+
+        * Once before task configuration, to compute the early tag set used for
+          the configuration lookup
+        * Once after task configuration, to the final tag set used for
+          scheduling
+        """
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
+
+        provided = ttags.TaskProvidedTags()
+        provided.add(
+            ttags.ProvenanceProvided.USER, self.get_user_provided_tags()
+        )
+        required = wtags.TaskRequiredTags()
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM, self.compute_system_required_tags()
+        )
+        return provided, required
 
     def compute_system_required_tags(self) -> set[str]:
         """Compute the system set of task-required tags."""
