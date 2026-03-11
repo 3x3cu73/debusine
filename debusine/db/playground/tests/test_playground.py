@@ -1507,7 +1507,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         )
         self.enterContext(
             mock.patch(
-                "debusine.db.models.tasks.DBProxyTask.can_run_on",
+                "debusine.db.tasks.DBProxyTask.can_run_on",
                 return_value=True,
             )
         )

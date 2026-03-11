@@ -29,30 +29,25 @@ from debusine.tasks import (
     TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
-from debusine.tasks.inputs import (
+from debusine.tasks.inputs.inputs import (
     BuildArchitectureInput,
     DataFieldInput,
     DataListFieldInput,
     DebusineFQDNInput,
     EnvironmentInput,
     ExtraRepositoriesInput,
-    ExtraRepositoriesSerializer,
     MultiInputList,
-    MultiInputListSerializer,
     OptionalEnvironmentInput,
-    OptionalPydanticSerializer,
     OptionalSingleInput,
-    PydanticListSerializer,
-    PydanticSerializer,
-    ScalarSerializer,
     SingleInput,
     SingleInputList,
     SuiteArchiveInput,
-    SuiteArchiveInputSerializer,
     TaskFieldContainer,
     TaskInput,
     UploadArtifactsInput,
 )
+from debusine.tasks.inputs.resolver import FieldResolver
+from debusine.tasks.inputs.serializers import ScalarSerializer
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskInputArtifact,
@@ -62,8 +57,7 @@ from debusine.tasks.models import (
     InputCollectionSingle,
     LookupMultiple,
 )
-from debusine.tasks.server import TaskDatabaseInterface
-from debusine.tasks.tests.helper_mixin import MockTaskDatabase
+from debusine.tasks.tests.helper_mixin import MockFieldResolver
 from debusine.test import TestCase
 from debusine.utils import extract_generic_type_arguments
 
@@ -87,33 +81,35 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         # self.field is typed here, but set later by test methods
         self.field: TI
         # Task database for resolving fields
-        self.task_database = MockTaskDatabase()
+        self.field_resolver = MockFieldResolver()
         self.lookup_single_artifact = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_single_artifact")
+            mock.patch.object(self.field_resolver, "lookup_single_artifact")
         )
         self.lookup_multiple_artifacts = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_multiple_artifacts")
+            mock.patch.object(self.field_resolver, "lookup_multiple_artifacts")
         )
         self.lookup_single_collection = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_single_collection")
+            mock.patch.object(self.field_resolver, "lookup_single_collection")
         )
         self.lookup_singleton_collection = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_singleton_collection")
+            mock.patch.object(
+                self.field_resolver, "lookup_singleton_collection"
+            )
         )
         self.lookup_environment = self.enterContext(
-            mock.patch.object(self.task_database, "lookup_environment")
+            mock.patch.object(self.field_resolver, "lookup_environment")
         )
         self.get_server_setting = self.enterContext(
-            mock.patch.object(self.task_database, "get_server_setting")
+            mock.patch.object(self.field_resolver, "get_server_setting")
         )
         self.get_fallback_architecture = self.enterContext(
-            mock.patch.object(self.task_database, "get_fallback_architecture")
+            mock.patch.object(self.field_resolver, "get_fallback_architecture")
         )
         self.export_suite_signing_keys = self.enterContext(
-            mock.patch.object(self.task_database, "export_suite_signing_keys")
+            mock.patch.object(self.field_resolver, "export_suite_signing_keys")
         )
         self.find_related_artifacts = self.enterContext(
-            mock.patch.object(self.task_database, "find_related_artifacts")
+            mock.patch.object(self.field_resolver, "find_related_artifacts")
         )
         # Mock task to use for tests
         self.task = mock.MagicMock(spec=self.mock_task_class)
@@ -121,7 +117,9 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         self.task.data = SimpleNamespace()
         # Mock check_category
         self.check_category = self.enterContext(
-            mock.patch("debusine.tasks.inputs.ArtifactInput.check_category")
+            mock.patch(
+                "debusine.tasks.inputs.inputs.ArtifactInput.check_category"
+            )
         )
 
     def set_task_data_field_value(self, value: Any) -> None:
@@ -132,7 +130,7 @@ class InputTests[TI: TaskInput[Any]](TestCase):
 
     def resolve(self) -> Any:
         """Call self.field.resolve and return its result."""
-        return self.field.resolve(self.task, self.task_database)
+        return self.field.resolve(self.task, self.field_resolver)
 
     def make_multi(
         self,
@@ -159,21 +157,6 @@ class InputTests[TI: TaskInput[Any]](TestCase):
             )  # pragma: no cover
 
 
-class SerializerTestCase(TestCase):
-    """Base test case for serializer tests."""
-
-    def make_multi(
-        self,
-        *artifacts: BaseTaskInputArtifact,
-        label: str = "label",
-        lookup: LookupMultiple = LookupMultiple(("lookup",)),
-    ) -> InputArtifactMultiple:
-        """Create an InputArtifactMultiple instance."""
-        return InputArtifactMultiple(
-            label=label, lookup=lookup, artifacts=list(artifacts)
-        )
-
-
 class ConcreteTaskInput(TaskInput[str]):
     """Concrete task input."""
 
@@ -187,7 +170,7 @@ class ConcreteTaskInput(TaskInput[str]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: TaskDatabaseInterface,
+        field_resolver: FieldResolver,
     ) -> str:
         raise NotImplementedError()
 
@@ -320,7 +303,7 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: TaskDatabaseInterface,
+        field_resolver: FieldResolver,
     ) -> None:
         raise NotImplementedError()
 
@@ -402,7 +385,7 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
     def resolve(
         self,
         task: BaseExternalTask[Any, Any],
-        task_database: TaskDatabaseInterface,
+        field_resolver: FieldResolver,
     ) -> None:
         raise NotImplementedError()
 
@@ -505,7 +488,7 @@ class SingleInputTests(InputTests[SingleInput]):
     def test_none(self) -> None:
         self.set_task_data_field_value(None)
         with self.assertRaises(AssertionError):
-            self.field.resolve(self.task, self.task_database)
+            self.field.resolve(self.task, self.field_resolver)
         self.lookup_single_artifact.assert_not_called()
         self.check_category.assert_not_called()
 
@@ -1105,7 +1088,7 @@ class DebusineFQDNInputTests(InputTests[DebusineFQDNInput]):
         super().setUp()
         self.field = self.field_class()
         self.get_server_setting = self.enterContext(
-            mock.patch.object(self.task_database, "get_server_setting")
+            mock.patch.object(self.field_resolver, "get_server_setting")
         )
 
     def test_resolve(self) -> None:
@@ -1133,226 +1116,3 @@ class BuildArchitectureInputTests(InputTests[BuildArchitectureInput]):
         )
         self.assertEqual(self.resolve(), mock.sentinel.build_architecture)
         self.get_fallback_architecture.assert_called_once_with()
-
-
-class ScalarSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`ScalarSerializer`."""
-
-    def test_serialization(self) -> None:
-        serializer = ScalarSerializer(int)
-        self.assertEqual(serializer.serialize(3), 3)
-        self.assertEqual(serializer.deserialize(3), 3)
-
-    def test_invalid_value(self) -> None:
-        serializer = ScalarSerializer(int)
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'int'>"
-        ):
-            serializer.deserialize("foo")
-
-
-class PydanticSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`PydanticSerializer`."""
-
-    sample = DebianBinaryPackage(
-        srcpkg_name="unsigned",
-        srcpkg_version="1.0",
-        deb_fields={
-            "Package": "hello",
-            "Version": "1.0-1",
-            "Architecture": "amd64",
-        },
-        deb_control_files=[],
-    )
-
-    def test_serialization(self) -> None:
-        serializer = PydanticSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize(self.sample)
-        assert isinstance(serialized, dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, self.sample)
-
-
-class OptionalPydanticSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`OptionalPydanticSerializer`."""
-
-    sample = DebianBinaryPackage(
-        srcpkg_name="unsigned",
-        srcpkg_version="1.0",
-        deb_fields={
-            "Package": "hello",
-            "Version": "1.0-1",
-            "Architecture": "amd64",
-        },
-        deb_control_files=[],
-    )
-
-    def test_serialization(self) -> None:
-        serializer = OptionalPydanticSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize(self.sample)
-        assert isinstance(serialized, dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, self.sample)
-
-    def test_serialize_none(self) -> None:
-        serializer = OptionalPydanticSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize(None)
-        self.assertIsNone(serialized)
-        deserialized = serializer.deserialize(None)
-        self.assertIsNone(deserialized)
-
-
-class PydanticListSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`PydanticSerializer`."""
-
-    sample = DebianBinaryPackage(
-        srcpkg_name="unsigned",
-        srcpkg_version="1.0",
-        deb_fields={
-            "Package": "hello",
-            "Version": "1.0-1",
-            "Architecture": "amd64",
-        },
-        deb_control_files=[],
-    )
-
-    def test_serialization(self) -> None:
-        serializer = PydanticListSerializer(DebianBinaryPackage)
-        serialized = serializer.serialize([self.sample])
-        assert isinstance(serialized, list)
-        for idx, item in enumerate(serialized):
-            with self.subTest(idx=idx):
-                assert isinstance(item, dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, [self.sample])
-
-    def test_deserialize_invalid_type(self) -> None:
-        serializer = PydanticListSerializer(DebianBinaryPackage)
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
-        ):
-            serializer.deserialize("foo")
-
-
-class MultiInputListSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`MultiInputListSerializer`."""
-
-    sample = BaseTaskInputArtifact(
-        artifact_id=1,
-        category=ArtifactCategory.BINARY_PACKAGE,
-        data=DebianBinaryPackage(
-            srcpkg_name="unsigned",
-            srcpkg_version="1.0",
-            deb_fields={
-                "Package": "hello",
-                "Version": "1.0-1",
-                "Architecture": "amd64",
-            },
-            deb_control_files=[],
-        ),
-    )
-
-    def test_serialization_list(self) -> None:
-        sample = [
-            self.make_multi(self.sample, self.sample),
-            self.make_multi(self.sample),
-        ]
-        serializer = MultiInputListSerializer()
-        serialized = serializer.serialize(sample)
-        assert isinstance(serialized, list)
-        assert isinstance(serialized[0], dict)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, sample)
-
-    def test_deserialize_invalid_type(self) -> None:
-        serializer = MultiInputListSerializer()
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
-        ):
-            serializer.deserialize("foo")
-
-    def test_deserialize_invalid_list_item_type(self) -> None:
-        serializer = MultiInputListSerializer()
-        with self.assertRaisesRegex(
-            ValueError,
-            "Input should be a valid dictionary"
-            " or instance of InputArtifactMultiple",
-        ):
-            serializer.deserialize(["foo"])
-
-
-class SuiteArchiveInputSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`SuiteArchiveInputSerializer`."""
-
-    suite = InputCollectionSingle(
-        label="field",
-        lookup="lookup",
-        collection_id=1,
-        scope_name="scope",
-        workspace_name="workspace",
-        category=CollectionCategory.SUITE,
-        name="sid",
-        data={},
-    )
-    archive = InputCollectionSingle(
-        label="field",
-        lookup="lookup",
-        collection_id=2,
-        scope_name="scope",
-        workspace_name="workspace",
-        category=CollectionCategory.ARCHIVE,
-        name="_",
-        data={},
-    )
-
-    def test_serialization_both_set(self) -> None:
-        sample = (self.suite, self.archive)
-        serializer = SuiteArchiveInputSerializer()
-        serialized = serializer.serialize(sample)
-        assert isinstance(serialized, list)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, sample)
-
-    def test_serialization_archive_unset(self) -> None:
-        sample = (self.suite, None)
-        serializer = SuiteArchiveInputSerializer()
-        serialized = serializer.serialize(sample)
-        assert isinstance(serialized, list)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, sample)
-
-    def test_deserialize_invalid_type(self) -> None:
-        serializer = SuiteArchiveInputSerializer()
-        with self.assertRaisesRegex(
-            ValueError, r"Value 'foo' is not an instance of <class 'list'>"
-        ):
-            serializer.deserialize("foo")
-
-    def test_deserialize_invalid_length(self) -> None:
-        serializer = SuiteArchiveInputSerializer()
-        with self.assertRaisesRegex(
-            ValueError, r"Value \[\] should be a list of exactly two items"
-        ):
-            serializer.deserialize([])
-
-
-class ExtraRepositoriesSerializerTests(SerializerTestCase):
-    """Tests for :py:class:`ExtraRepositoriesSerializer`."""
-
-    sample = ExtraExternalRepository(
-        url="https://example.org", suite="sid", components=["main"]
-    )
-
-    def test_serialization_list(self) -> None:
-        serializer = ExtraRepositoriesSerializer()
-        serialized = serializer.serialize([self.sample, self.sample])
-        assert isinstance(serialized, list)
-        deserialized = serializer.deserialize(serialized)
-        self.assertEqual(deserialized, [self.sample, self.sample])
-
-    def test_serialization_none(self) -> None:
-        serializer = ExtraRepositoriesSerializer()
-        serialized = serializer.serialize(None)
-        self.assertIsNone(serialized)
-        deserialized = serializer.deserialize(None)
-        self.assertIsNone(deserialized)

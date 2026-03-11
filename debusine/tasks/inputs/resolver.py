@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from debusine.tasks.executors import ExecutorImageCategory
 
 
-class TaskDatabaseInterface(ABC):
+class FieldResolver(ABC):
     """Interface for interacting with the database from worker tasks."""
 
     @overload

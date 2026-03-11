@@ -73,7 +73,7 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import MockTaskDatabase
+from debusine.tasks.tests.helper_mixin import MockFieldResolver
 from debusine.test.django import (
     PlaygroundTestCase,
     TestCase,
@@ -105,7 +105,7 @@ class SchedulerTestCase(PlaygroundTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.task_db = MockTaskDatabase(
+        self.task_db = MockFieldResolver(
             extra_repositories=None,
             debusine_fqdn="debusine.example.net",
         )
@@ -128,14 +128,14 @@ class SchedulerTestCase(PlaygroundTestCase):
         )
         self.task_db.set_field_artifacts("input_extra_binary_artifacts")
 
-    def patch_task_database(self) -> None:
+    def patch_field_resolver(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
-        task_database_patcher = mock.patch(
-            "debusine.db.models.task_database.TaskDatabase",
+        field_resolver_patcher = mock.patch(
+            "debusine.db.tasks.resolver.DBFieldResolver",
             side_effect=lambda _: self.task_db,
         )
-        task_database_patcher.start()
-        self.addCleanup(task_database_patcher.stop)
+        field_resolver_patcher.start()
+        self.addCleanup(field_resolver_patcher.stop)
 
     @classmethod
     def _create_worker(
@@ -208,7 +208,7 @@ class SchedulerTests(SchedulerTestCase, TestCase):
         super().setUp()
         self.work_request_1 = self.create_sample_sbuild_work_request()
         self.work_request_2 = self.create_sample_sbuild_work_request()
-        self.patch_task_database()
+        self.patch_field_resolver()
 
     def test_no_work_request_available(self) -> None:
         """schedule() returns nothing when no work request is available."""
@@ -548,7 +548,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         """Initialize test case."""
         super().setUp()
         self.worker = self._create_worker(enabled=True)
-        self.patch_task_database()
+        self.patch_field_resolver()
 
     def test_no_work_request(self) -> None:
         """schedule_for_worker() returns None when nothing to do."""
@@ -1098,7 +1098,7 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         """Initialize test case."""
         super().setUp()
         self.worker = self._create_worker(enabled=True)
-        self.patch_task_database()
+        self.patch_field_resolver()
 
     @override_settings(
         DISABLE_AUTOMATIC_SCHEDULING=False, CELERY_TASK_ALWAYS_EAGER=True

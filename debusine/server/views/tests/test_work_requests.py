@@ -954,7 +954,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with (
             self.assert_model_count_unchanged(WorkRequest),
             mock.patch(
-                "debusine.db.models.tasks.DBProxyTask.apply_task_configuration",
+                "debusine.db.tasks.DBProxyTask.apply_task_configuration",
                 side_effect=AssertionError,
             ),
             self.assertLogs(
@@ -993,7 +993,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with (
             self.assert_model_count_unchanged(WorkRequest),
             mock.patch(
-                "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
+                "debusine.db.tasks.DBProxyTask.compute_dynamic_data",
                 side_effect=KeyError,
             ),
             self.assertNoLogs(
@@ -1021,7 +1021,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with (
             self.assert_model_count_unchanged(WorkRequest),
             mock.patch(
-                "debusine.db.models.tasks.DBProxyTask.compute_dynamic_data",
+                "debusine.db.tasks.DBProxyTask.compute_dynamic_data",
                 side_effect=AssertionError,
             ),
             self.assertLogs(

@@ -54,8 +54,8 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.artifacts import ARTIFACT_CATEGORY_SHORT_NAMES
-from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
+from debusine.db.tasks import DBTask
 from debusine.server.tasks.wait import Confirm
 from debusine.server.tasks.wait.models import (
     ConfirmData,

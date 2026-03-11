@@ -127,8 +127,8 @@ if TYPE_CHECKING:
         LookupResultBare,
         LookupResultCollection,
     )
-    from debusine.db.models.tasks import DBTask
     from debusine.db.models.workers import Worker
+    from debusine.db.tasks import DBTask
     from debusine.server.workflows.models import (
         WorkRequestManualUnblockAction,
         WorkRequestWorkflowData,
@@ -2606,7 +2606,7 @@ class WorkRequest(models.Model):
             work_request.save()
 
     def _clean_task_name_and_data(self) -> None:
-        from debusine.db.models.tasks import DBTask
+        from debusine.db.tasks import DBTask
 
         if not isinstance(self.task_data, dict):
             raise ValidationError(
@@ -2730,7 +2730,7 @@ class WorkRequest(models.Model):
           task other than a workflow callback
         """
         # Import here to prevent circular imports
-        from debusine.db.models.tasks import DBTask
+        from debusine.db.tasks import DBTask
         from debusine.server.workflows import Workflow
 
         match (self.task_type, self.task_name):

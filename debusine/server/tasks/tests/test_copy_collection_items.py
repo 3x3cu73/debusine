@@ -32,7 +32,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.lookups import LookupResult
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.server.tasks import CopyCollectionItems
 from debusine.server.tasks.copy_collection_items import CannotCopy
 from debusine.server.tasks.models import (

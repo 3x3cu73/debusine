@@ -742,9 +742,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def prepare_for_configuration(self) -> None:
-        from debusine.db.models.task_database import TaskDatabase
+        from debusine.db.tasks.resolver import DBFieldResolver
 
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         task_db.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
 
     @override
@@ -767,9 +767,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def compute_dynamic_data(self) -> DTD:
-        from debusine.db.models.task_database import TaskDatabase
+        from debusine.db.tasks.resolver import DBFieldResolver
 
-        task_db = TaskDatabase(self.work_request)
+        task_db = DBFieldResolver(self.work_request)
         task_db.resolve_inputs(self.task)
         dynamic_data = self.task.compute_dynamic_data()
         self.task.save_field_values(dynamic_data)

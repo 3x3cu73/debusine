@@ -6,7 +6,7 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-"""Input artifacts for tasks."""
+"""Input fields for tasks."""
 
 import abc
 import enum
@@ -24,11 +24,11 @@ from typing import (
     override,
 )
 
-import pydantic
-
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import RelationType
 from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs import serializers
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
     BaseDynamicTaskData,
@@ -41,7 +41,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 if TYPE_CHECKING:
@@ -115,110 +114,18 @@ class TaskInputKwargs(TypedDict):
     stage: NotRequired[Stage]
 
 
-class TaskInputSerializer[ValueType](abc.ABC):
-    """Serialize/deserialize a TaskInfo value."""
-
-    @abc.abstractmethod
-    def serialize(self, value: ValueType) -> Any:
-        """Serialize a value to a structure for JSON."""
-
-    @abc.abstractmethod
-    def deserialize(self, value: Any) -> ValueType:
-        """Deserialize a value from a structure from JSON."""
-
-
-class ScalarSerializer[ValueType](TaskInputSerializer[ValueType]):
-    """Serialize/deserialize a scalar value that already fits in JSON."""
-
-    def __init__(self, value_type: type[ValueType]) -> None:
-        """Store the type used to validate serialized values."""
-        self.value_type = value_type
-
-    @override
-    def serialize(self, value: ValueType) -> Any:
-        return value
-
-    @override
-    def deserialize(self, value: Any) -> ValueType:
-        if not isinstance(value, self.value_type):
-            raise ValueError(
-                f"Value {value!r} is not an instance of {self.value_type}"
-            )
-        return value
-
-
-class PydanticSerializer[ValueType: pydantic.BaseModel](
-    TaskInputSerializer[ValueType]
-):
-    """Serialize/deserialize a pydantic model."""
-
-    def __init__(self, value_type: type[ValueType]) -> None:
-        """Store the Pydantic model used to validate serialized values."""
-        self.value_type = value_type
-
-    @override
-    def serialize(self, value: ValueType) -> Any:
-        return value.model_dump(mode="json")
-
-    @override
-    def deserialize(self, value: Any) -> ValueType:
-        return self.value_type.model_validate(value)
-
-
-class OptionalPydanticSerializer[ValueType: pydantic.BaseModel](
-    TaskInputSerializer[ValueType | None]
-):
-    """Serialize/deserialize a pydantic model."""
-
-    def __init__(self, value_type: type[ValueType]) -> None:
-        """Store the Pydantic model used to validate serialized values."""
-        self.value_type = value_type
-
-    @override
-    def serialize(self, value: ValueType | None) -> Any:
-        if value is None:
-            return None
-        return value.model_dump(mode="json")
-
-    @override
-    def deserialize(self, value: Any) -> ValueType | None:
-        if value is None:
-            return None
-        return self.value_type.model_validate(value)
-
-
-class PydanticListSerializer[ItemType: pydantic.BaseModel](
-    TaskInputSerializer[list[ItemType]]
-):
-    """Serialize/deserialize a list of pydantic models."""
-
-    def __init__(self, item_type: type[ItemType]) -> None:
-        """Store the Pydantic model used to validate serialized values."""
-        self.item_type = item_type
-
-    @override
-    def serialize(self, value: list[ItemType]) -> Any:
-        return [item.model_dump(mode="json") for item in value]
-
-    @override
-    def deserialize(self, value: Any) -> list[ItemType]:
-        if not isinstance(value, list):
-            raise ValueError(f"Value {value!r} is not an instance of {list}")
-        return [self.item_type.model_validate(item) for item in value]
-
-
 class TaskInput[ValueType](abc.ABC):
     """Representation for one or more input artifacts for a task."""
 
     name: str
     stage: Stage
-    serializer: ClassVar[TaskInputSerializer[ValueType]]
+    serializer: ClassVar[serializers.TaskInputSerializer[ValueType]]
 
     @abc.abstractmethod
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> ValueType:
         """Resolve the input from task data."""
 
@@ -254,10 +161,10 @@ class TaskInput[ValueType](abc.ABC):
     def resolve_to_task(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> None:
         """Resolve this input and set the result in the task dict."""
-        task.__dict__[self.name] = self.resolve(task, task_database)
+        task.__dict__[self.name] = self.resolve(task, resolver)
 
     def serialize_value(self, value: ValueType) -> Any:
         """Serialize a value for storing in dynamic task data."""
@@ -431,17 +338,17 @@ class ArtifactListInput[LookupType, ValueType](
 class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     """One single input artifact specified in a task data field."""
 
-    serializer = PydanticSerializer(ArtifactInfo)
+    serializer = serializers.PydanticSerializer(ArtifactInfo)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> ArtifactInfo:
         lookup = self.get_field(task.data)
         assert lookup is not None
-        info = task_database.lookup_single_artifact(lookup, label=self.field)
+        info = resolver.lookup_single_artifact(lookup, label=self.field)
         self.check_category(info)
         return info
 
@@ -449,18 +356,18 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
 class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
     """One optional single input artifact specified in a task data field."""
 
-    serializer = OptionalPydanticSerializer(ArtifactInfo)
+    serializer = serializers.OptionalPydanticSerializer(ArtifactInfo)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> ArtifactInfo | None:
         lookup = self.get_field(task.data)
         if lookup is None:
             return None
-        info = task_database.lookup_single_artifact(lookup, label=self.field)
+        info = resolver.lookup_single_artifact(lookup, label=self.field)
         self.check_category(info)
         return info
 
@@ -468,20 +375,18 @@ class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
 class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
     """A list of single input artifact lookups in a task data field."""
 
-    serializer = PydanticListSerializer(ArtifactInfo)
+    serializer = serializers.PydanticListSerializer(ArtifactInfo)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> list[ArtifactInfo]:
         infos: list[ArtifactInfo] = []
         for lookup in self.get_field(task.data):
             assert isinstance(lookup, LookupSingle)
-            info = task_database.lookup_single_artifact(
-                lookup, label=self.field
-            )
+            info = resolver.lookup_single_artifact(lookup, label=self.field)
             self.check_category(info)
             infos.append(info)
         return infos
@@ -490,43 +395,21 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
 class MultiInput(ArtifactInput[LookupMultiple, InputArtifactMultiple]):
     """A list of multiple artifacts lookups specified in a task data field."""
 
-    serializer = PydanticSerializer(InputArtifactMultiple)
+    serializer = serializers.PydanticSerializer(InputArtifactMultiple)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> InputArtifactMultiple:
         lookup = self.get_field(task.data)
         assert lookup is not None
-        result = task_database.lookup_multiple_artifacts(
-            lookup, label=self.field
-        )
+        result = resolver.lookup_multiple_artifacts(lookup, label=self.field)
         if self.categories is not None:
             for i, artifact in enumerate(result.artifacts):
                 self.check_category(artifact, f"{self.field}[{i}]")
         return result
-
-
-class MultiInputListSerializer(
-    TaskInputSerializer[list[InputArtifactMultiple]]
-):
-    """Serialize/deserialize a list of InputArtifactMultiple."""
-
-    @override
-    def serialize(self, value: list[InputArtifactMultiple]) -> Any:
-        return [item.model_dump(mode="json") for item in value]
-
-    @override
-    def deserialize(self, value: Any) -> list[InputArtifactMultiple]:
-        if not isinstance(value, list):
-            raise ValueError(f"Value {value!r} is not an instance of {list}")
-
-        res: list[InputArtifactMultiple] = [
-            InputArtifactMultiple.model_validate(item) for item in value
-        ]
-        return res
 
 
 class MultiInputList(
@@ -534,17 +417,17 @@ class MultiInputList(
 ):
     """A multiple artifacts lookup specified in a task data field."""
 
-    serializer = MultiInputListSerializer()
+    serializer = serializers.MultiInputListSerializer()
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> list[InputArtifactMultiple]:
         infos: list[InputArtifactMultiple] = []
         for lookup_idx, lookup in enumerate(self.get_field(task.data)):
-            result = task_database.lookup_multiple_artifacts(
+            result = resolver.lookup_multiple_artifacts(
                 lookup, label=self.field
             )
             if self.categories is not None:
@@ -561,7 +444,7 @@ class UploadArtifactsInput(
 ):
     """A multiple artifact lookup finding all related binaries in an upload."""
 
-    serializer = PydanticSerializer(InputArtifactMultiple)
+    serializer = serializers.PydanticSerializer(InputArtifactMultiple)
 
     @override
     def __init__(self, **kwargs: Unpack[ArtifactInputKwargs]) -> None:
@@ -574,7 +457,7 @@ class UploadArtifactsInput(
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> InputArtifactMultiple:
         lookup = self.get_field(task.data)
         assert lookup is not None
@@ -584,7 +467,7 @@ class UploadArtifactsInput(
 
         # Lookup the initial set of packages
         upload_ids: list[int] = []
-        initial = task_database.lookup_multiple_artifacts(
+        initial = resolver.lookup_multiple_artifacts(
             lookup, label=self.field
         ).artifacts
         for i, artifact in enumerate(initial):
@@ -599,7 +482,7 @@ class UploadArtifactsInput(
         # Expand with binaries related to uploads
         if upload_ids:
             result.extend(
-                task_database.find_related_artifacts(
+                resolver.find_related_artifacts(
                     upload_ids,
                     target_category=ArtifactCategory.BINARY_PACKAGE,
                     relation_type=RelationType.EXTENDS,
@@ -623,7 +506,7 @@ class EnvironmentInputKwargs(ArtifactInputKwargs):
 class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     """One environment artifact specified in a task data field."""
 
-    serializer = PydanticSerializer(ArtifactInfo)
+    serializer = serializers.PydanticSerializer(ArtifactInfo)
 
     def __init__(
         self,
@@ -656,7 +539,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
     def resolve(
         self,
         task: "BaseExternalTask[Any,Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> ArtifactInfo:
         # Prevent import loop
         from debusine.tasks import BaseTaskWithExecutor
@@ -664,7 +547,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         assert isinstance(task, BaseTaskWithExecutor)
         lookup = self.get_field(task.data)
         assert lookup is not None
-        info = task_database.lookup_environment(
+        info = resolver.lookup_environment(
             lookup,
             architecture=task.build_architecture,
             backend=task.backend if self.set_backend else None,
@@ -682,13 +565,13 @@ class OptionalEnvironmentInput(
 ):
     """One optional environment artifact specified in a task data field."""
 
-    serializer = OptionalPydanticSerializer(ArtifactInfo)
+    serializer = serializers.OptionalPydanticSerializer(ArtifactInfo)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any,Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> ArtifactInfo | None:
         # Prevent import loop
         from debusine.tasks import BaseTaskWithExecutor
@@ -697,7 +580,7 @@ class OptionalEnvironmentInput(
         lookup = self.get_field(task.data)
         if lookup is None:
             return None
-        info = task_database.lookup_environment(
+        info = resolver.lookup_environment(
             lookup,
             architecture=task.build_architecture,
             backend=task.backend,
@@ -710,46 +593,6 @@ class OptionalEnvironmentInput(
         return info
 
 
-class SuiteArchiveInputSerializer(
-    TaskInputSerializer[
-        tuple[InputCollectionSingle, InputCollectionSingle | None]
-    ]
-):
-    """Serialize a suite, archive tuple."""
-
-    @override
-    def serialize(
-        self, value: tuple[InputCollectionSingle, InputCollectionSingle | None]
-    ) -> Any:
-        return [
-            value[0].model_dump(mode="json"),
-            (
-                value[1].model_dump(mode="json")
-                if value[1] is not None
-                else None
-            ),
-        ]
-
-    @override
-    def deserialize(
-        self, value: Any
-    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
-        if not isinstance(value, list):
-            raise ValueError(f"Value {value!r} is not an instance of {list}")
-        if not len(value) == 2:
-            raise ValueError(
-                f"Value {value!r} should be a list of exactly two items"
-            )
-        return (
-            InputCollectionSingle.model_validate(value[0]),
-            (
-                InputCollectionSingle.model_validate(value[1])
-                if value[1] is not None
-                else None
-            ),
-        )
-
-
 class SuiteArchiveInput(
     DataFieldInput[
         LookupSingle, tuple[InputCollectionSingle, InputCollectionSingle | None]
@@ -757,13 +600,13 @@ class SuiteArchiveInput(
 ):
     """Look up a suite and an archive based on a task data field."""
 
-    serializer = SuiteArchiveInputSerializer()
+    serializer = serializers.SuiteArchiveInputSerializer()
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
         # Prevent import loop
         from debusine.tasks import ensure_collection_category
@@ -771,37 +614,17 @@ class SuiteArchiveInput(
         lookup = self.get_field(task.data)
         assert lookup is not None
 
-        suite = task_database.lookup_single_collection(lookup, label=self.field)
+        suite = resolver.lookup_single_collection(lookup, label=self.field)
         ensure_collection_category(
             configuration_key=self.field,
             category=suite.category,
             expected=CollectionCategory.SUITE,
         )
 
-        archive = task_database.lookup_singleton_collection(
+        archive = resolver.lookup_singleton_collection(
             CollectionCategory.ARCHIVE, label=self.field
         )
         return suite, archive
-
-
-class ExtraRepositoriesSerializer(
-    TaskInputSerializer[list[ExtraExternalRepository] | None]
-):
-    """Serialize a list of extra repositories."""
-
-    @override
-    def serialize(
-        self, value: list[ExtraExternalRepository] | None
-    ) -> list[dict[str, Any]] | None:
-        if value is None:
-            return None
-        return [item.model_dump(mode="json") for item in value]
-
-    @override
-    def deserialize(self, value: Any) -> list[ExtraExternalRepository] | None:
-        if value is None:
-            return None
-        return [ExtraExternalRepository.model_validate(item) for item in value]
 
 
 class ExtraRepositoriesInput(
@@ -809,11 +632,11 @@ class ExtraRepositoriesInput(
 ):
     """Look up extra repositories."""
 
-    serializer = ExtraRepositoriesSerializer()
+    serializer = serializers.ExtraRepositoriesSerializer()
 
     def _resolve_extra_repository(
         self,
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
         extra_repository: ExtraRepository,
     ) -> ExtraExternalRepository:
         """Resolve a single extra repository into the external form."""
@@ -822,10 +645,10 @@ class ExtraRepositoriesInput(
 
         match extra_repository:
             case ExtraDebusineRepository():
-                debusine_fqdn = task_database.get_server_setting(
+                debusine_fqdn = resolver.get_server_setting(
                     "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
                 )
-                suite = task_database.lookup_single_collection(
+                suite = resolver.lookup_single_collection(
                     extra_repository.suite, label=self.field
                 )
                 components = extra_repository.components
@@ -846,7 +669,7 @@ class ExtraRepositoriesInput(
                     ),
                     suite=suite.name,
                     components=components,
-                    signing_key=task_database.export_suite_signing_keys(
+                    signing_key=resolver.export_suite_signing_keys(
                         suite.collection_id
                     ),
                 )
@@ -859,7 +682,7 @@ class ExtraRepositoriesInput(
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> list[ExtraExternalRepository] | None:
         # Prevent import loop
         from debusine.tasks import ExtraRepositoryMixin
@@ -870,7 +693,7 @@ class ExtraRepositoriesInput(
         if extra_repositories is None:
             return None
         return [
-            self._resolve_extra_repository(task_database, extra_repository)
+            self._resolve_extra_repository(resolver, extra_repository)
             for extra_repository in extra_repositories
         ]
 
@@ -878,15 +701,15 @@ class ExtraRepositoriesInput(
 class DebusineFQDNInput(TaskInput[str]):
     """Resolve to the Debusine FQDN."""
 
-    serializer = ScalarSerializer(str)
+    serializer = serializers.ScalarSerializer(str)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any,Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> str:
-        return task_database.get_server_setting("DEBUSINE_FQDN")
+        return resolver.get_server_setting("DEBUSINE_FQDN")
 
 
 class BuildArchitectureInput(DataFieldInput[str, str]):
@@ -897,14 +720,14 @@ class BuildArchitectureInput(DataFieldInput[str, str]):
     if it is not set.
     """
 
-    serializer = ScalarSerializer(str)
+    serializer = serializers.ScalarSerializer(str)
 
     @override
     def resolve(
         self,
         task: "BaseExternalTask[Any, Any]",
-        task_database: TaskDatabaseInterface,
+        resolver: FieldResolver,
     ) -> str:
         if arch := self.get_field(task.data):
             return arch
-        return task_database.get_fallback_architecture()
+        return resolver.get_fallback_architecture()

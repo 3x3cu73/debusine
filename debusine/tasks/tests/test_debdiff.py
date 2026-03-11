@@ -29,7 +29,7 @@ from debusine.tasks import DebDiff, TaskConfigError
 from debusine.tasks.models import BaseTaskInputArtifact, DebDiffDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -60,7 +60,7 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
         self.task_db.set_field_artifact(
             "environment",
             id=1,

@@ -14,7 +14,7 @@ from typing import Any, override
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import Artifact
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 from debusine.server.workflows import QAWorkflow
 from debusine.tasks.models import RegressionAnalysisStatus
 from debusine.web.views.work_request import Tab, WorkRequestPlugin

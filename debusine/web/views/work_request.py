@@ -31,7 +31,6 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import Artifact, User, WorkRequest
-from debusine.db.models.tasks import DBTask
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -39,6 +38,7 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     WorkRequestQuerySet,
 )
+from debusine.db.tasks import DBTask
 from debusine.server.tasks.wait import Confirm
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction

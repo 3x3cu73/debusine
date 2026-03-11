@@ -46,7 +46,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 from debusine.test import TestCase
 from debusine.test.test_utils import (
@@ -95,7 +95,7 @@ class AssembleSignedSourceTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
         self.task_db.set_field_artifact(
             "environment",
             id=1,

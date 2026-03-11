@@ -19,8 +19,8 @@ from debusine.artifacts.models import (
     TaskTypes,
 )
 from debusine.db.models import Collection, CollectionItem
-from debusine.db.models.tasks import DBTask
 from debusine.db.playground import scenarios
+from debusine.db.tasks import DBTask
 from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.debusine_task_configuration import (

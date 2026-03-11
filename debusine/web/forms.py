@@ -63,7 +63,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
-from debusine.db.models.tasks import DBTask
+from debusine.db.tasks import DBTask
 
 if TYPE_CHECKING:
     from debusine.web.views.ui.workspaces import WorkspaceUI

@@ -79,9 +79,9 @@ from debusine.db.models.permissions import (
     get_resource_workspace,
     resolve_roles_list,
 )
-from debusine.db.models.tasks import DBTask, DBWorkerTask
 from debusine.db.models.work_requests import WorkRequestQuerySet
 from debusine.db.playground.scenarios import Scenario
+from debusine.db.tasks import DBTask, DBWorkerTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,

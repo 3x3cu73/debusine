@@ -10,7 +10,7 @@
 """
 Database interaction for worker tasks on the server.
 
-This TaskDatabase extension is used when Task code is run server-side with
+This DBFieldResolver extension is used when Task code is run server-side with
 database access.
 """
 
@@ -29,6 +29,7 @@ from debusine.db.models.collections import Collection
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import BaseExternalTask, inputs
 from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
@@ -38,14 +39,13 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
-class TaskDatabase(TaskDatabaseInterface):
+class DBFieldResolver(FieldResolver):
     """Implementation of database interaction in worker tasks."""
 
     def __init__(self, work_request: WorkRequest) -> None:
-        """Construct a :py:class:`TaskDatabase`."""
+        """Construct a :py:class:`DBFieldResolver`."""
         self.work_request = work_request
 
     def artifact_as_artifactinfo(

@@ -46,6 +46,7 @@ from debusine.tasks.executors import (
     ExecutorInterface,
     UnshareInstance,
 )
+from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
@@ -59,7 +60,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.test.base import TestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
@@ -73,7 +73,7 @@ class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
     task: TaskClass
 
 
-class MockTaskDatabase(TaskDatabaseInterface):
+class MockFieldResolver(FieldResolver):
     """
     Task database implementation that resolves fields by direct injection.
 
@@ -83,7 +83,7 @@ class MockTaskDatabase(TaskDatabaseInterface):
     """
 
     def __init__(self, **field_values: Any) -> None:
-        """Construct a :py:class:`MockTaskDatabase`."""
+        """Construct a :py:class:`MockFieldResolver`."""
         self.field_values: dict[str, Any] = {
             "build_architecture": "amd64",
             **field_values,
@@ -257,7 +257,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
 
     task_class: type[TaskClass]
     task: TaskClass
-    task_db: MockTaskDatabase
+    task_db: MockFieldResolver
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Compute cls.task_class."""

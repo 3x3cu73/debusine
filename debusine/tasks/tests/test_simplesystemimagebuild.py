@@ -30,7 +30,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockTaskDatabase,
+    MockFieldResolver,
 )
 from debusine.test import TestCase
 
@@ -130,7 +130,7 @@ class SimpleSystemImageBuildTests(
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = MockTaskDatabase()
+        self.task_db = MockFieldResolver()
 
     def tearDown(self) -> None:
         """Delete objects."""
