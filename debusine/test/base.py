@@ -713,7 +713,9 @@ class TestCase(unittest.TestCase):
         self.assertEqual(actual, data)
 
     @contextlib.contextmanager
-    def spy(self, target: str) -> Generator[mock.MagicMock]:
+    def spy(
+        self, target: str, *, side_effect: Any | None = None
+    ) -> Generator[mock.MagicMock]:
         """
         Wrap the given function with a mock object.
 
@@ -730,11 +732,15 @@ class TestCase(unittest.TestCase):
         target_obj = pkgutil.resolve_name(target_obj_name)
         wrapped = getattr(target_obj, attribute)
 
-        with mock.patch(target, autospec=True, wraps=wrapped) as mocked:
+        with mock.patch(
+            target, autospec=True, wraps=wrapped, side_effect=side_effect
+        ) as mocked:
             yield mocked
 
     @contextlib.contextmanager
-    def spy_object(self, obj: Any, name: str) -> Generator[mock.MagicMock]:
+    def spy_object(
+        self, obj: Any, name: str, *, side_effect: Any | None = None
+    ) -> Generator[mock.MagicMock]:
         """
         Wrap an object member with a mock object.
 
@@ -742,6 +748,10 @@ class TestCase(unittest.TestCase):
         to inspect its calls.
         """
         with mock.patch.object(
-            obj, name, autospec=True, wraps=getattr(obj, name)
+            obj,
+            name,
+            autospec=True,
+            wraps=getattr(obj, name),
+            side_effect=side_effect,
         ) as mocked:
             yield mocked
