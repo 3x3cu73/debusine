@@ -15,7 +15,7 @@ import tempfile
 from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any, IO, Literal
+from typing import Any, IO, Literal, override
 
 from django.conf import settings
 from django.http import Http404
@@ -548,6 +548,7 @@ class ArtifactRelationsView(
     parser_classes = [JSONParser]
     pagination_class = None
 
+    @override
     def get_queryset(self) -> ArtifactRelationQuerySet[Any]:
         """Get the query set for this view."""
         queryset = ArtifactRelation.objects.in_current_scope()
@@ -582,6 +583,7 @@ class ArtifactRelationsView(
 
         return queryset.filter(**filter_kwargs)
 
+    @override
     def perform_create(
         self, serializer: BaseSerializer[ArtifactRelation]
     ) -> None:
@@ -604,3 +606,8 @@ class ArtifactRelationsView(
                 f"incomplete"
             )
         super().perform_create(serializer)
+
+    @override
+    def perform_destroy(self, instance: ArtifactRelation) -> None:
+        self.enforce(instance.can_delete)
+        super().perform_destroy(instance)

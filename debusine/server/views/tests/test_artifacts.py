@@ -45,7 +45,7 @@ from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import ArtifactSerializerResponse
 from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.tests.base import TestCase
-from debusine.test.django import TestResponseType
+from debusine.test.django import AllowAll, TestResponseType, override_permission
 from debusine.test.test_utils import data_generator
 
 
@@ -2531,10 +2531,38 @@ class ArtifactRelationsViewTests(TestCase):
             type=ArtifactRelation.Relations.RELATES_TO,
         )
 
-        response = self.delete_relation(artifact_relation.id)
+        self.playground.create_group_role(
+            self.artifact.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
+        )
+
+        response = self.delete_relation(
+            artifact_relation.id, token=self.scenario.user_token
+        )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertEqual(self.artifact.relations.count(), 0)
+
+    def test_delete_unauthorized(self) -> None:
+        """Delete relation without can_delete."""
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        response = self.delete_relation(
+            artifact_relation.id, token=self.scenario.user_token
+        )
+        self.assertResponseProblem(
+            response,
+            (
+                f"{self.scenario.user} cannot delete artifact relation "
+                f"{artifact_relation}"
+            ),
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
 
     def test_delete_honours_scope(self) -> None:
         """Deleting relations looks up the artifact in the current scope."""
@@ -2542,6 +2570,9 @@ class ArtifactRelationsViewTests(TestCase):
         scope2 = self.playground.get_or_create_scope("scope2")
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
+        )
+        self.enterContext(
+            override_permission(ArtifactRelation, "can_delete", AllowAll)
         )
         self.artifact.workspace = workspace
         self.artifact.save()

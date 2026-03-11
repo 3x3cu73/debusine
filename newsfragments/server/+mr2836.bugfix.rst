@@ -1,1 +1,2 @@
 Artifact Relation Creation endpoint: Require the caller to have permission to create artifacts in the workspace that the origin artifact resides in.
+Artifact Relation Deletion endpoint: Require the caller to be an owner of the origin artifact's workspace.
