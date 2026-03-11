@@ -13,7 +13,7 @@ import contextlib
 import datetime as dt
 import logging
 from abc import ABCMeta, abstractmethod
-from collections.abc import Callable, Generator, Hashable
+from collections.abc import Generator, Hashable
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Protocol
@@ -91,6 +91,10 @@ class FileBackendEntryInterface[FBI: FileBackendInterface[Any], H: Hashable](
           URL should include this `Content-Type` field.  This is
           best-effort: some backends may not support it.
         """
+
+    @abstractmethod
+    def get_mtime(self) -> dt.datetime | None:
+        """Return the last-modified time of this entry, as an aware datetime."""
 
     @contextlib.contextmanager
     def get_stream(self) -> Generator[FileBackendStream]:
@@ -257,16 +261,6 @@ class FileBackendInterface[FBC: FileBackendConfiguration](metaclass=ABCMeta):
         FileInStore.objects.filter(store=self.db_store, file=fileobj).delete()
         self.get_entry(fileobj).remove()
 
-    # TODO: The mtime_filter interface is subject to change; we may need
-    # this to look somewhat different for remote backends.
     @abstractmethod
-    def list_entries(
-        self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[FileBackendEntryInterface[Any, Any]]:
-        """
-        Yield entries in this backend.
-
-        :param mtime_filter: If given, only yield entries where this
-          callable returns True when given their modification time.  The
-          callable may assume that its argument is an aware datetime.
-        """
+    def list_entries(self) -> Generator[FileBackendEntryInterface[Any, Any]]:
+        """Yield entries in this backend."""

@@ -9,9 +9,8 @@
 
 """Implementation of external file backends."""
 
-import datetime as dt
 import tempfile
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Self
@@ -86,6 +85,10 @@ class ExternalDebianSuiteFileBackendEntry(
         We cannot override the Content-Type for external repositories.
         """
         return self.backend.archive_root_url + self._identifier
+
+    def get_mtime(self) -> None:  # pragma: no cover
+        """Return None: no last-modified times for external files."""
+        return None
 
     def add(self, local_path: Path) -> None:
         """We cannot add files to external repositories."""
@@ -175,10 +178,7 @@ class ExternalDebianSuiteFileBackend(
         )
         return db_file
 
-    def list_entries(
-        self,
-        mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[ExternalDebianSuiteFileBackendEntry]:
+    def list_entries(self) -> Generator[ExternalDebianSuiteFileBackendEntry]:
         """Yield entries in this backend."""
         # We cannot currently iterate over all files in an external suite
         # (though in principle it should be possible).

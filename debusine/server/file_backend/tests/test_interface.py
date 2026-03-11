@@ -9,8 +9,7 @@
 
 """Tests for the file backend interface."""
 
-import datetime as dt
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import ClassVar
@@ -48,6 +47,10 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         content_type: str | None = None,  # noqa: ARG002, U100
     ) -> None:
         """Return URL of entry."""
+        return None
+
+    def get_mtime(self) -> None:  # pragma: no cover
+        """Return last-modified time of entry."""
         return None
 
     def add(self, local_path: Path) -> None:
@@ -93,10 +96,7 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
             backend=self, identifier=bytes(fileobj.sha256)
         )
 
-    def list_entries(
-        self,
-        mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[FakeFileBackendEntry]:
+    def list_entries(self) -> Generator[FakeFileBackendEntry]:
         """Yield entries in this backend."""
         raise NotImplementedError()
 
