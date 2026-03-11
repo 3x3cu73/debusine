@@ -25,7 +25,7 @@ from debusine.db.models.workspaces import Workspace, WorkspaceChain
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import WorkspaceChainSerializer
 from debusine.server.views.base import BaseAPIView
-from debusine.server.views.rest import IsTokenUserAuthenticated
+from debusine.server.views.rest import IsUserTokenAuthenticated
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 class WorkspaceInheritanceView(BaseAPIView):
     """View used to fetch and update a workspace inheritance chain."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     parser_classes = [JSONParser]
 
     def _get_chain(self, workspace: Workspace) -> WorkspaceInheritanceChain:

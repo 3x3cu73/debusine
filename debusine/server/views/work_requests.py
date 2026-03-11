@@ -65,8 +65,8 @@ from debusine.server.views.base import (
 )
 from debusine.server.views.rest import (
     IsGet,
-    IsTokenUserAuthenticated,
-    IsWorkerAuthenticated,
+    IsUserTokenAuthenticated,
+    IsWorkerTokenAuthenticated,
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import ActionTypes
@@ -86,7 +86,7 @@ class WorkRequestView(
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [
-        IsTokenUserAuthenticated | IsWorkerAuthenticated & IsGet
+        IsUserTokenAuthenticated | IsWorkerTokenAuthenticated & IsGet
     ]
     serializer_class = WorkRequestSerializerWithConfiguredTaskData
     filter_backends = [CanDisplayFilterBackend]
@@ -342,7 +342,7 @@ class WorkRequestView(
 class WorkRequestRetryView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     """View used by the debusine client to get information of a WorkRequest."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     filter_backends = [CanDisplayFilterBackend]
     lookup_url_kwarg = "work_request_id"
 
@@ -379,7 +379,7 @@ class WorkRequestRetryView(GenericAPIViewBase[WorkRequest], BaseAPIView):
 class WorkRequestAbortView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     """View used to abort a work request."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     filter_backends = [CanDisplayFilterBackend]
     lookup_url_kwarg = "work_request_id"
 
@@ -420,7 +420,7 @@ class WorkRequestAbortView(GenericAPIViewBase[WorkRequest], BaseAPIView):
 class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     """View used to unblock a work request awaiting manual approval."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     serializer_class = WorkRequestUnblockSerializer
     filter_backends = [CanDisplayFilterBackend]
     lookup_url_kwarg = "work_request_id"
@@ -491,7 +491,7 @@ class WorkRequestExternalDebsignView(
     """View used to handle `ExternalDebsign` wait tasks."""
 
     permission_classes = [
-        IsTokenUserAuthenticated,
+        IsUserTokenAuthenticated,
         IsGet | IsWorkRequestCreator,
     ]
     serializer_class = WorkRequestExternalDebsignSerializer
@@ -606,7 +606,7 @@ class WorkRequestExternalDebsignView(
 class WorkRequestConfirmView(RetrieveAPIViewBase[WorkRequest], BaseAPIView):
     """View used to handle ``Confirm`` wait tasks."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     serializer_class = WorkRequestConfirmSerializer
     filter_backends = [CanDisplayFilterBackend]
     lookup_url_kwarg = "work_request_id"

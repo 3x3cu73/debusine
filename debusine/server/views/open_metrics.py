@@ -35,7 +35,7 @@ from debusine.server.exceptions import DebusineAPIException
 from debusine.server.open_metrics import DebusineCollector
 from debusine.server.serializers import EmitMetricSerializer
 from debusine.server.views.base import BaseAPIView
-from debusine.server.views.rest import IsWorkerAuthenticated
+from debusine.server.views.rest import IsWorkerTokenAuthenticated
 
 
 class FixedMultiProcessCollector(MultiProcessCollector):
@@ -172,7 +172,7 @@ class OpenMetricsView(BaseAPIView):
 class OpenMetricsEmitView(BaseAPIView):
     """Emit an additional metric from a separate worker."""
 
-    permission_classes = [IsWorkerAuthenticated]
+    permission_classes = [IsWorkerTokenAuthenticated]
 
     def post(self, request: Request) -> Response:
         """Emit a metric from a worker."""

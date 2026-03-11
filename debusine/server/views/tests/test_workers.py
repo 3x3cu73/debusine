@@ -24,7 +24,7 @@ from debusine.artifacts.models import RuntimeStatistics
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.models.work_requests import MAX_AUTOMATIC_RETRIES
 from debusine.db.tests.utils import RunInParallelTransaction
-from debusine.server.views.rest import IsWorkerAuthenticated
+from debusine.server.views.rest import IsWorkerTokenAuthenticated
 from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
 from debusine.server.views.workers import (
     GetNextWorkRequestView,
@@ -236,7 +236,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def test_check_permissions(self) -> None:
         """Only authenticated requests are processed by the view."""
         self.assertIn(
-            IsWorkerAuthenticated,
+            IsWorkerTokenAuthenticated,
             GetNextWorkRequestView.permission_classes,
         )
 
@@ -534,10 +534,11 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
 
     def test_authentication_credentials_not_provided(self) -> None:
         """Assert Token is required to use the endpoint."""
-        # This is to double-check that IsWorkerAuthenticated (inclusion
+        # This is to double-check that IsWorkerTokenAuthenticated (inclusion
         # is verified in test_check_permissions) is returning what it should do.
-        # All the views with IsWorkerAuthenticated behave the same way
-        # IsWorkerAuthenticated is tested in IsWorkerAuthenticatedTests
+        # All the views with IsWorkerTokenAuthenticated behave the same way
+        # IsWorkerTokenAuthenticated is tested in
+        # IsWorkerTokenAuthenticatedTests
         response = self.client.get(reverse('api:work-request-get-next'))
         self.assertEqual(
             response.json(),
@@ -700,7 +701,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
     def test_check_permissions(self) -> None:
         """Only authenticated requests are processed by the view."""
         self.assertIn(
-            IsWorkerAuthenticated,
+            IsWorkerTokenAuthenticated,
             UpdateWorkRequestAsCompletedView.permission_classes,
         )
 
@@ -885,7 +886,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
     def test_check_permissions(self) -> None:
         """Only authenticated requests are processed by the view."""
         self.assertIn(
-            IsWorkerAuthenticated,
+            IsWorkerTokenAuthenticated,
             UpdateWorkerDynamicMetadataView.permission_classes,
         )
 

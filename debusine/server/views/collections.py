@@ -42,7 +42,7 @@ from debusine.server.serializers import (
     TaskConfigurationCollectionUpdateResultsSerializer,
 )
 from debusine.server.views.base import BaseAPIView, GenericViewSetBase
-from debusine.server.views.rest import IsTokenUserAuthenticated
+from debusine.server.views.rest import IsUserTokenAuthenticated
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ class ComparableItem:
 class TaskConfigurationCollectionView(BaseAPIView):
     """View used to fetch and update a task configuration collection."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     parser_classes = [JSONParser]
 
     def _get_collection(self, workspace: str, name: str) -> Collection:
@@ -314,7 +314,7 @@ class CollectionViewSet(
 ):
     """Provide access to collections."""
 
-    permission_classes = [IsTokenUserAuthenticated]
+    permission_classes = [IsUserTokenAuthenticated]
     parser_classes = [JSONParser]
     serializer_class = CollectionSerializer
 
