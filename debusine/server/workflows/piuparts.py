@@ -91,16 +91,12 @@ class PiupartsWorkflow(
             and latest_result.data["version"] == source_data.version
         )
 
-    def _populate_single(self, architecture: str) -> None:
-        """Create a Piuparts task for a single architecture."""
-        # The concrete architecture, or {arch_all_build_architecture} if only
-        # Architecture: all binary packages are being checked by this task.
-        build_architecture = (
-            self.data.arch_all_build_architecture
-            if architecture == "all"
-            else architecture
-        )
+    def _populate_single(self, build_architecture: str) -> None:
+        """
+        Create a Piuparts task for a single concrete architecture.
 
+        It always includes the "all" packages.
+        """
         if (
             self.data.update_qa_results
             and self._has_current_reference_qa_result(build_architecture)
@@ -115,7 +111,7 @@ class PiupartsWorkflow(
         # group arch-all + arch-any
         arch_subset_binary_artifacts = (
             workflow_utils.filter_artifact_lookup_by_arch(
-                self, self.data.binary_artifacts, {architecture, "all"}
+                self, self.data.binary_artifacts, {build_architecture, "all"}
             )
         )
 
@@ -225,25 +221,29 @@ class PiupartsWorkflow(
         # piuparts will be run on the intersection of the provided
         # list of architectures (if any) and the architectures
         # provided in binary_artifacts
-        architectures = workflow_utils.get_lookup_architectures(
+        binary_artifacts_archs = workflow_utils.get_lookup_architectures(
             self, self.data.binary_artifacts
         )
-        #  architectures: if set, only run on any of these architecture names
-        if self.data.architectures is not None:
-            architectures.intersection_update(self.data.architectures)
 
-        if architectures == {"all"}:
-            # If only Architecture: all binary packages are provided
-            # in binary_artifacts, then piuparts will be run once for
-            # arch-all on {arch_all_build_architecture}.
-            pass
+        if binary_artifacts_archs == {"all"}:
+            # "build_architectures" is all the architectures: to test the "all"
+            # packages for each architecture
+            build_architectures = workflow_utils.get_available_architectures(
+                self, vendor=self.data.vendor, codename=self.data.codename
+            )
         else:
-            # piuparts will be run grouping arch-all + arch-any
-            # together. Not running "all" separately.
-            architectures.discard("all")
+            # When a package produces some architecture-dependent binary
+            # packages we assume it is only usable on those architectures
+            build_architectures = binary_artifacts_archs
 
-        for architecture in sorted(architectures):
-            self._populate_single(architecture)
+        build_architectures.discard("all")
+
+        if self.data.architectures is not None:
+            # Restrict to the architectures in self.data.architectures
+            build_architectures.intersection_update(self.data.architectures)
+
+        for build_architecture in sorted(build_architectures):
+            self._populate_single(build_architecture)
 
     def _extract_artifact_details(
         self, artifact: Artifact | None

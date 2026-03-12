@@ -639,7 +639,6 @@ class QAWorkflowTests(
         self.assertEqual(
             piuparts.task_data,
             {
-                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
@@ -1212,7 +1211,6 @@ class QAWorkflowTests(
         self.assertEqual(
             piuparts.task_data,
             {
-                "arch_all_build_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],

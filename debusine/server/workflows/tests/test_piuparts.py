@@ -392,32 +392,52 @@ class PiupartsWorkflowTests(
             self.get_workflow(wr)._has_current_reference_qa_result("amd64")
         )
 
+    def _create_package_artifacts(self) -> tuple[Artifact, dict[str, Artifact]]:
+        """Return source artifact and dictionary with binary artifacts."""
+        return (
+            self.playground.create_source_artifact(
+                name="hello", version="1.0.0"
+            ),
+            {
+                "all": self.playground.create_minimal_binary_package_artifact(
+                    architecture="all"
+                ),
+                "amd64": self.playground.create_minimal_binary_package_artifact(
+                    architecture="amd64"
+                ),
+                "i386": self.playground.create_minimal_binary_package_artifact(
+                    architecture="i386"
+                ),
+            },
+        )
+
+    def _create_debian_environments(
+        self, *, codename: str, architectures: list[str]
+    ) -> None:
+        for architecture in architectures:
+            self.playground.create_debian_environment(
+                architecture=architecture,
+                codename=codename,
+            )
+
     @preserve_db_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
         # Expected architectures as per intersection of architectures of
         # binary_artifacts and requested architectures
-        source = self.playground.create_source_artifact(
-            name="hello", version="1.0.0"
+        self._create_debian_environments(
+            codename="bookworm", architectures=["amd64", "i386"]
         )
-        binaries_all = self.playground.create_minimal_binary_package_artifact(
-            architecture="all",
-        )
-        binaries_amd64 = self.playground.create_minimal_binary_package_artifact(
-            architecture="amd64",
-        )
-        binaries_i386 = self.playground.create_minimal_binary_package_artifact(
-            architecture="i386",
-        )
+        source, binaries = self._create_package_artifacts()
 
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={
                 "source_artifact": source.id,
                 "binary_artifacts": [
-                    binaries_all.id,
-                    binaries_amd64.id,
-                    binaries_i386.id,
+                    binaries["all"].id,
+                    binaries["amd64"].id,
+                    binaries["i386"].id,
                 ],
                 "vendor": "debian",
                 "codename": "bookworm",
@@ -439,105 +459,70 @@ class PiupartsWorkflowTests(
         )
         self.assertEqual(piuparts_wrs.count(), 2)
 
-        piuparts_wr = piuparts_wrs.get(
-            task_data__input__binary_artifacts__contains=(
-                f"{binaries_amd64.id}@artifacts",
-            )
-        )
-        self.assertEqual(
-            piuparts_wr.task_data,
-            {
-                "backend": BackendType.UNSHARE,
-                "input": {
-                    "binary_artifacts": sorted(
-                        [
-                            f"{binaries_all.id}@artifacts",
-                            f"{binaries_amd64.id}@artifacts",
-                        ]
+        for architecture in ("amd64", "i386"):
+            with self.subTest(architecture=architecture):
+                piuparts_wr = piuparts_wrs.get(
+                    task_data__input__binary_artifacts__contains=(
+                        f"{binaries['amd64'].id}@artifacts",
                     )
-                },
-                "build_architecture": "amd64",
-                "base_tgz": "debian/match:codename=bookworm",
-                "environment": "debian/match:codename=bookworm",
-                "extra_repositories": [
-                    {
-                        "url": "http://example.com/",
-                        "suite": "bookworm",
-                        "components": ["main"],
-                    }
-                ],
-            },
-        )
-
-        self.assert_work_request_event_reactions(
-            piuparts_wr,
-            on_success=[
-                ActionUpdateCollectionWithArtifacts(
-                    artifact_filters={"category": ArtifactCategory.PIUPARTS},
-                    collection="internal@collections",
-                    name_template="piuparts-amd64",
                 )
-            ],
-        )
-
-        piuparts_wr = piuparts_wrs.get(
-            task_data__input__binary_artifacts__contains=(
-                f"{binaries_i386.id}@artifacts",
-            )
-        )
-        self.assertEqual(
-            piuparts_wr.task_data,
-            {
-                "backend": BackendType.UNSHARE,
-                "input": {
-                    "binary_artifacts": sorted(
-                        [
-                            f"{binaries_all.id}@artifacts",
-                            f"{binaries_i386.id}@artifacts",
-                        ]
-                    )
-                },
-                "build_architecture": "i386",
-                "base_tgz": "debian/match:codename=bookworm",
-                "environment": "debian/match:codename=bookworm",
-                "extra_repositories": [
+                self.assertEqual(
+                    piuparts_wr.task_data,
                     {
-                        "url": "http://example.com/",
-                        "suite": "bookworm",
-                        "components": ["main"],
-                    }
-                ],
-            },
-        )
-
-        self.assert_work_request_event_reactions(
-            piuparts_wr,
-            on_success=[
-                ActionUpdateCollectionWithArtifacts(
-                    artifact_filters={"category": ArtifactCategory.PIUPARTS},
-                    collection="internal@collections",
-                    name_template="piuparts-i386",
+                        "backend": BackendType.UNSHARE,
+                        "input": {
+                            "binary_artifacts": sorted(
+                                [
+                                    f"{binaries['all'].id}@artifacts",
+                                    f"{binaries['amd64'].id}@artifacts",
+                                ]
+                            )
+                        },
+                        "build_architecture": "amd64",
+                        "base_tgz": "debian/match:codename=bookworm",
+                        "environment": "debian/match:codename=bookworm",
+                        "extra_repositories": [
+                            {
+                                "url": "http://example.com/",
+                                "suite": "bookworm",
+                                "components": ["main"],
+                            }
+                        ],
+                    },
                 )
-            ],
-        )
 
-        # If only Architecture: all binary packages are provided
-        # in binary_artifacts, then piuparts will be run once for
-        # arch-all on {arch_all_build_architecture}.
+                self.assert_work_request_event_reactions(
+                    piuparts_wr,
+                    on_success=[
+                        ActionUpdateCollectionWithArtifacts(
+                            artifact_filters={
+                                "category": ArtifactCategory.PIUPARTS
+                            },
+                            collection="internal@collections",
+                            name_template="piuparts-amd64",
+                        )
+                    ],
+                )
+
+    def test_populate_architecture_only_i386(self) -> None:
+        """Test "architectures=["i386"]: do not build on amd64."""
+        self._create_debian_environments(
+            codename="trixie", architectures=["amd64", "i386"]
+        )
+        source, binaries = self._create_package_artifacts()
+
         o = self.playground.create_workflow(
             task_name="piuparts",
             task_data={
                 "source_artifact": source.id,
                 "binary_artifacts": [
-                    binaries_all.id,
-                    binaries_amd64.id,
-                    binaries_i386.id,
+                    binaries["all"].id,
+                    binaries["amd64"].id,
+                    binaries["i386"].id,
                 ],
                 "vendor": "debian",
-                "codename": "bookworm",
-                "architectures": ["all"],
-                # Override the environment
-                "environment": "debian/match:codename=trixie",
+                "codename": "trixie",
+                "architectures": ["i386"],
             },
         )
         self.get_workflow(o).populate()
@@ -550,22 +535,25 @@ class PiupartsWorkflowTests(
 
         self.assertEqual(piuparts_wrs.count(), 1)
 
-        piuparts_wr = piuparts_wrs.get(
+        piuparts_i386_wr = piuparts_wrs.get(
             task_data__input__binary_artifacts__contains=(
-                f"{binaries_all.id}@artifacts",
-            )
+                f"{binaries["all"].id}@artifacts",
+                f"{binaries["i386"].id}@artifacts",
+            ),
+            task_data__build_architecture="i386",
         )
         self.assertEqual(
-            piuparts_wr.task_data,
+            piuparts_i386_wr.task_data,
             {
                 "backend": BackendType.UNSHARE,
                 "input": {
                     "binary_artifacts": [
-                        f"{binaries_all.id}@artifacts",
+                        f"{binaries["all"].id}@artifacts",
+                        f"{binaries["i386"].id}@artifacts",
                     ]
                 },
-                "build_architecture": "amd64",
-                "base_tgz": "debian/match:codename=bookworm",
+                "build_architecture": "i386",
+                "base_tgz": "debian/match:codename=trixie",
                 "environment": "debian/match:codename=trixie",
                 "extra_repositories": None,
             },
@@ -604,6 +592,13 @@ class PiupartsWorkflowTests(
             ]
         )
         architectures = ["amd64", "i386"]
+        codename = "sid"
+
+        for architecture in architectures:
+            self.playground.create_debian_environment(
+                codename=codename,
+                architecture=architecture,
+            )
 
         wr = self.playground.create_workflow(
             task_name="piuparts",
@@ -612,9 +607,10 @@ class PiupartsWorkflowTests(
                 binary_artifacts=LookupMultiple((artifacts.upload.id,)),
                 architectures=architectures,
                 vendor="debian",
-                codename="sid",
+                codename=codename,
             ),
         )
+
         self.get_workflow(wr).populate()
         children = list(wr.children.order_by("id").all())
         self.assertEqual(len(children), len(architectures))
@@ -910,6 +906,13 @@ class PiupartsWorkflowTests(
                 architecture="all",
             )
         )
+        # At least one debian_environment must exist to create the
+        # Piuparts work request for the "all" package
+        self.playground.create_debian_environment(
+            architecture="amd64",
+            codename="sid",
+        )
+
         source_item = sid_suite.manager.add_artifact(
             source_artifact,
             user=self.playground.get_default_user(),
@@ -923,7 +926,6 @@ class PiupartsWorkflowTests(
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
-                arch_all_build_architecture="amd64",
                 qa_suite=f"sid@{CollectionCategory.SUITE}",
                 reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
                 update_qa_results=True,
@@ -1277,6 +1279,12 @@ class PiupartsWorkflowTests(
                 srcpkg_name="hello", srcpkg_version="1.0-2", architecture="all"
             )
         )
+        # At least one debian_environment must exist to create the
+        # Piuparts work request for the "all" package
+        self.playground.create_debian_environment(
+            architecture="amd64",
+            codename="sid",
+        )
 
         root = self.playground.create_workflow(mark_running=True)
         reference = self.orchestrate(
@@ -1291,7 +1299,6 @@ class PiupartsWorkflowTests(
                 ),
                 vendor="debian",
                 codename="sid",
-                arch_all_build_architecture="amd64",
             ),
             source_artifact=reference_source_artifact,
             architectures=["all"],
@@ -1310,7 +1317,6 @@ class PiupartsWorkflowTests(
                 ),
                 vendor="debian",
                 codename="sid",
-                arch_all_build_architecture="amd64",
             ),
             source_artifact=new_source_artifact,
             architectures=["all"],
