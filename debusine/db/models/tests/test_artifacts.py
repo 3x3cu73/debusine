@@ -868,3 +868,47 @@ class ArtifactRelationTests(TestCase):
                 users=(AnonymousUser(), self.scenario.user),
                 denied=artifact_relation,
             )
+
+    def test_can_delete(self) -> None:
+        """Test the can_delete predicate."""
+        artifact_relation = self.playground.create_artifact_relation(
+            artifact=self.artifact_1, target=self.artifact_2
+        )
+        # Requires OWNER access in the artifact's workspace:
+        with (
+            self.subTest(workspace_owner=False, can_display=True),
+            override_permission(Workspace, "can_display", DenyAll),
+        ):
+            self.assertPermission(
+                "can_delete",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=artifact_relation,
+            )
+
+        self.playground.create_group_role(
+            self.artifact_1.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
+        )
+
+        # Also requires can_display
+        with self.subTest(can_display=False):
+            self.assertPermission(
+                "can_delete",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=artifact_relation,
+            )
+        with (
+            self.subTest(can_display=True),
+            override_permission(Workspace, "can_display", AllowAll),
+        ):
+            self.assertPermission(
+                "can_delete",
+                users=AnonymousUser(),
+                denied=artifact_relation,
+            )
+            self.assertPermission(
+                "can_delete",
+                users=self.scenario.user,
+                allowed=artifact_relation,
+            )

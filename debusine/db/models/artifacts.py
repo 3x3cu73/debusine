@@ -608,6 +608,19 @@ class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
             artifact__workspace__in=workspaces, target__workspace__in=workspaces
         )
 
+    @permission_filter()
+    def can_delete(self, user: PermissionUser) -> "ArtifactRelationQuerySet[A]":
+        """Keep only ArtifactRelations that can be deleted."""
+        # Delegate to workspace OWNERS
+        owned_workspaces = Workspace.objects.with_role(
+            user, Workspace.Roles.OWNER
+        )
+        visible_workspaces = Workspace.objects.can_display(user)
+        return self.filter(
+            artifact__workspace__in=owned_workspaces,
+            target__workspace__in=visible_workspaces,
+        )
+
 
 class ArtifactRelationManager(models.Manager["ArtifactRelation"]):
     """Manager for the ArtifactRelation model."""
@@ -658,3 +671,12 @@ class ArtifactRelation(models.Model):
         return self.artifact.workspace.can_display(
             user
         ) and self.target.workspace.can_display(user)
+
+    @permission_check(
+        "{user} cannot delete artifact relation {resource}",
+    )
+    def can_delete(self, user: PermissionUser) -> bool:
+        """Check if the user can delete artifacts relations."""
+        return self.artifact.workspace.has_role(
+            user, Workspace.Roles.OWNER
+        ) and self.can_display(user)

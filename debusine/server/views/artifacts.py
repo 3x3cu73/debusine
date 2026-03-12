@@ -15,7 +15,7 @@ import tempfile
 from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any, IO, Literal
+from typing import Any, IO, Literal, override
 
 from django.conf import settings
 from django.http import Http404
@@ -548,6 +548,7 @@ class ArtifactRelationsView(
     parser_classes = [JSONParser]
     pagination_class = None
 
+    @override
     def get_queryset(self) -> ArtifactRelationQuerySet[Any]:
         """Get the query set for this view."""
         queryset = ArtifactRelation.objects.in_current_scope()
@@ -582,6 +583,7 @@ class ArtifactRelationsView(
 
         return queryset.filter(**filter_kwargs)
 
+    @override
     def perform_create(
         self, serializer: BaseSerializer[ArtifactRelation]
     ) -> None:
@@ -589,10 +591,10 @@ class ArtifactRelationsView(
         artifact = serializer.validated_data["artifact"]
         target = serializer.validated_data["target"]
         self.set_current_workspace(artifact.workspace)
-        # TODO: This needs to be based on some kind of write permission
-        # rather than on can_display.
         self.enforce(artifact.can_display)
         self.enforce(target.can_display)
+        self.enforce(artifact.workspace.can_create_artifacts)
+
         if artifact.fileinartifact_set.filter(complete=False).exists():
             raise DebusineAPIException(
                 f"Cannot create relation: source artifact {artifact.id} is "
@@ -604,3 +606,8 @@ class ArtifactRelationsView(
                 f"incomplete"
             )
         super().perform_create(serializer)
+
+    @override
+    def perform_destroy(self, instance: ArtifactRelation) -> None:
+        self.enforce(instance.can_delete)
+        super().perform_destroy(instance)
