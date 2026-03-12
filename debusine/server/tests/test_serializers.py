@@ -774,8 +774,7 @@ class LookupSingleSerializerTests(TestCase):
 
     def test_expect_type(self) -> None:
         """Test possible values of `expect_type`."""
-        work_request = self.playground.create_worker_task()
-
+        context.set_scope(self.playground.get_default_scope())
         for expect_type, validated_expect_type in (
             # All the items in LookupChildType are valid.
             *((str(item), item) for item in LookupChildType),
@@ -788,7 +787,7 @@ class LookupSingleSerializerTests(TestCase):
             with self.subTest(expect_type=expect_type):
                 data = {
                     "lookup": {"collection": "test"},
-                    "work_request": work_request.id,
+                    "workspace": self.playground.get_default_workspace().name,
                     "expect_type": expect_type,
                 }
 
@@ -806,8 +805,7 @@ class LookupMultipleSerializerTests(TestCase):
 
     def test_expect_type(self) -> None:
         """Test possible values of `expect_type`."""
-        work_request = self.playground.create_worker_task()
-
+        context.set_scope(self.playground.get_default_scope())
         for expect_type, validated_expect_type in (
             # All the items in LookupChildType are valid.
             *((str(item), item) for item in LookupChildType),
@@ -820,7 +818,7 @@ class LookupMultipleSerializerTests(TestCase):
             with self.subTest(expect_type=expect_type):
                 data = {
                     "lookup": "x",
-                    "work_request": work_request.id,
+                    "workspace": self.playground.get_default_workspace().name,
                     "expect_type": expect_type,
                 }
 
