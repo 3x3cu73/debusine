@@ -2113,7 +2113,7 @@ class WorkRequestTests(TestCase):
         self.workflow.refresh_from_db()
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_internal(self) -> None:
         """Internal work requests can be retried."""
@@ -3096,7 +3096,7 @@ class WorkRequestTests(TestCase):
             allowed=[self.workflow],
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_aborted_propagates_last_activity_at(self) -> None:
         """Test mark_aborted() propagates last_activity_at to workflow."""
         with (
@@ -3113,7 +3113,7 @@ class WorkRequestTests(TestCase):
             self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_pending_propagates_last_activity_at(self) -> None:
         """Test mark_pending() propagates last_activity_at to workflow."""
         with (
@@ -3130,7 +3130,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(self.workflow.workflow_last_activity_at, wr.pending_at)
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_running_propagates_last_activity_at(self) -> None:
         """Test mark_running() propagates last_activity_at to workflow."""
         with (
@@ -3150,7 +3150,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(self.workflow.workflow_last_activity_at, wr.started_at)
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_completed_propagates_last_activity_at(self) -> None:
         """Test mark_completed() propagates last_activity_at to workflow."""
         with (
@@ -3172,7 +3172,7 @@ class WorkRequestTests(TestCase):
             self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_aborted_updates_runtime_status(self) -> None:
         """Test mark_aborted() updates workflow's runtime status."""
         with (
@@ -3195,7 +3195,7 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.ABORTED,
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_completed_updates_runtime_status(self) -> None:
         """Test mark_completed() updates workflow's runtime status."""
         with (
@@ -3218,7 +3218,7 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.COMPLETED,
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_pending_updates_runtime_status(self) -> None:
         """Test mark_pending() updates workflow's runtime status."""
         with (
@@ -3243,7 +3243,7 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.PENDING,
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_mark_running_updates_runtime_status(self) -> None:
         """Test mark_running() updates workflow's runtime status."""
         with (
@@ -3376,7 +3376,7 @@ class WorkRequestTests(TestCase):
             WorkRequest.RuntimeStatuses.BLOCKED,
         )
 
-    @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0)
     def test_schedule_workflow_update(self) -> None:
         """Test schedule_workflow_update()."""
         sub_workflow = self.playground.create_workflow(
@@ -3805,7 +3805,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         child.save()
 
         with (
-            override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            override_settings(
+                CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0
+            ),
             mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
             self.captureOnCommitCallbacks(execute=True) as callbacks,
         ):
@@ -3883,7 +3885,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         child.save()
 
         with (
-            override_settings(CELERY_TASK_ALWAYS_EAGER=True),
+            override_settings(
+                CELERY_TASK_ALWAYS_EAGER=True, PGTRANSACTION_RETRY=0
+            ),
             mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
             self.captureOnCommitCallbacks(execute=True) as callbacks,
         ):

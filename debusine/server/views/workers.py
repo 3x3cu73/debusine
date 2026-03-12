@@ -11,7 +11,9 @@
 
 import logging
 
-from django.db import OperationalError
+import pgtransaction
+from django.db import OperationalError, transaction
+from django.utils.decorators import method_decorator
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -22,6 +24,7 @@ from debusine.db.models.work_requests import (
     MAX_AUTOMATIC_RETRIES,
     WorkRequestRetryReason,
 )
+from debusine.db.transactions import atomic
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -173,11 +176,14 @@ class GetNextWorkRequestView(BaseAPIView):
         return Response(content, status=status_code)
 
 
+# We're doing our own transaction control; tell Django not to interfere.
+@method_decorator(transaction.non_atomic_requests, name="dispatch")
 class UpdateWorkRequestAsCompletedView(BaseAPIView):
     """View used by the workers to mark a task as completed."""
 
     permission_classes = [IsWorkerTokenAuthenticated]
 
+    @atomic(isolation_level=pgtransaction.REPEATABLE_READ)
     def put(self, request: Request, work_request_id: int) -> Response:
         """Mark a work request as completed."""
         WorkRequest.objects.filter(

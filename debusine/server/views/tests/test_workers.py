@@ -13,16 +13,22 @@ import datetime as dt
 import logging
 import secrets
 from typing import Any, ClassVar
+from unittest import mock
 
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.db.models import Max
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from psycopg.errors import DeadlockDetected
 from rest_framework import status
 
 from debusine.artifacts.models import RuntimeStatistics
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.db.models.work_requests import MAX_AUTOMATIC_RETRIES
+from debusine.db.models.work_requests import (
+    MAX_AUTOMATIC_RETRIES,
+    WorkRequestQuerySet,
+)
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.views.rest import IsWorkerTokenAuthenticated
 from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
@@ -666,33 +672,32 @@ class GetNextWorkRequestViewTransactionTests(TransactionTestCase):
             thread.stop_transaction()
 
 
-class UpdateWorkRequestAsCompletedTests(TestCase):
+class UpdateWorkRequestAsCompletedTests(TransactionTestCase):
     """Tests for UpdateWorkRequestAsCompleted class."""
 
-    token: ClassVar[Token]
-    worker: ClassVar[Worker]
-    work_request: ClassVar[WorkRequest]
+    token: Token
+    worker: Worker
+    work_request: WorkRequest
 
-    @classmethod
-    def setUpTestData(cls) -> None:
+    def setUp(self) -> None:
         """Set up common data."""
-        super().setUpTestData()
-        cls.token = cls.playground.create_bare_token()
-        cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", token=cls.token
+        super().setUp()
+        self.token = self.playground.create_bare_token()
+        self.worker = Worker.objects.create_with_fqdn(
+            "worker-test", token=self.token
         )
 
-        environment_item = cls.playground.create_debian_environment()
+        environment_item = self.playground.create_debian_environment()
         assert environment_item.artifact is not None
-        source_artifact = cls.playground.create_source_artifact()
+        source_artifact = self.playground.create_source_artifact()
         task_data = SbuildData(
             input=SbuildInput(source_artifact=source_artifact.id),
             build_architecture="test",
             environment=environment_item.artifact.id,
         )
 
-        cls.work_request = cls.playground.create_worker_task(
-            worker=cls.worker,
+        self.work_request = self.playground.create_worker_task(
+            worker=self.worker,
             task_name='sbuild',
             task_data=task_data,
             mark_pending=True,
@@ -828,10 +833,6 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
 
-
-class UpdateWorkRequestAsCompletedTransactionTests(TransactionTestCase):
-    """Test transactional behaviour of UpdateWorkRequestAsCompleted."""
-
     def test_locks_workflow(self) -> None:
         """The view locks all work requests in the workflow."""
         with transaction.atomic():
@@ -846,7 +847,11 @@ class UpdateWorkRequestAsCompletedTransactionTests(TransactionTestCase):
             assert work_requests[0].worker.token is not None
             unrelated = self.playground.create_worker_task()
 
-        with transaction.atomic():
+        with (
+            override_settings(PGTRANSACTION_RETRY=0),
+            mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
+            transaction.atomic(),
+        ):
             response = self.client.put(
                 reverse(
                     "api:work-request-completed",
@@ -868,6 +873,46 @@ class UpdateWorkRequestAsCompletedTransactionTests(TransactionTestCase):
             self.assert_work_requests_locked(
                 locked=[workflow, *work_requests], unlocked=[unrelated]
             )
+
+    def test_deadlocks(self) -> None:
+        """The view retries automatically if it deadlocks."""
+        with transaction.atomic():
+            workflow = self.playground.create_workflow()
+            work_requests = [
+                workflow.create_child_worker("noop") for _ in range(2)
+            ]
+            for work_request in work_requests:
+                self.playground.advance_work_request(
+                    work_request, mark_running=True
+                )
+            assert work_requests[0].worker is not None
+            assert work_requests[0].worker.token is not None
+
+        deadlock_exception = OperationalError()
+        deadlock_exception.__cause__ = DeadlockDetected()
+
+        with self.spy_object(
+            WorkRequestQuerySet,
+            "lock_workflows_for_update",
+            side_effect=iter((deadlock_exception, mock.DEFAULT)),
+        ) as mock_lock_workflows_for_update:
+            response = self.client.put(
+                reverse(
+                    "api:work-request-completed",
+                    kwargs={"work_request_id": work_requests[0].id},
+                ),
+                data={"result": WorkRequest.Results.SUCCESS},
+                headers={"token": work_requests[0].worker.token.key},
+                content_type="application/json",
+            )
+
+        self.assertEqual(mock_lock_workflows_for_update.call_count, 2)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        work_requests[0].refresh_from_db()
+        self.assertEqual(
+            work_requests[0].status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(work_requests[0].result, WorkRequest.Results.SUCCESS)
 
 
 class UpdateWorkerDynamicMetadataTests(TestCase):

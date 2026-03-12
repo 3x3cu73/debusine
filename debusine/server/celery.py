@@ -24,6 +24,7 @@ from debusine.db.models.work_requests import (
     compute_workflow_runtime_status,
     workflow_ancestors,
 )
+from debusine.db.transactions import atomic
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import OutputData, OutputDataError
@@ -162,7 +163,7 @@ def run_server_task(work_request_id: int) -> WorkRequest.Results:
 @shared_task  # type: ignore[untyped-decorator]
 # We may encounter serialization failures, but if so it's probably OK to
 # just let the next run of this task catch up.
-@pgtransaction.atomic(isolation_level=pgtransaction.REPEATABLE_READ)
+@atomic(isolation_level=pgtransaction.REPEATABLE_READ)
 def update_workflows() -> None:
     """
     Update expensive properties of workflows.
