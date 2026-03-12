@@ -133,11 +133,13 @@ class DeleteOperation:
     def error(self, message: str) -> None:
         """Print an error message."""
         self._err.write(message)
+        self._err.flush()
 
     def verbose(self, message: str) -> None:
         """Print a verbose message."""
         if self._verbosity > 1:
             self._out.write(message)
+            self._out.flush()
 
 
 class DeleteExpiredArtifacts:
