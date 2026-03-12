@@ -541,13 +541,11 @@ class BaseExternalTask[
         import debusine.worker.tags as wtags
 
         provided = ttags.TaskProvidedTags()
-        provided.add(
-            ttags.ProvenanceProvided.USER, self.get_user_provided_tags()
-        )
+        if tags := self.get_user_provided_tags():
+            provided.add(ttags.ProvenanceProvided.USER, tags)
         required = wtags.TaskRequiredTags()
-        required.add(
-            wtags.ProvenanceRequired.SYSTEM, self.compute_system_required_tags()
-        )
+        if tags := self.compute_system_required_tags():
+            required.add(wtags.ProvenanceRequired.SYSTEM, tags)
         return provided, required
 
     def compute_system_required_tags(self) -> set[str]:

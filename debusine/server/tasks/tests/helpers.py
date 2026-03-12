@@ -9,20 +9,72 @@
 
 """Common test-helper code involving server tasks."""
 
-from typing import Any, Protocol, override
+from typing import Any, override
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.db.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
+from debusine.tasks.tests.helper_mixin import TaskTestCase
+from debusine.test.django import TestCase
 
 
-class DBTaskTestProtocol[TaskClass: DBTask[Any, Any]](Protocol):
-    """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
+class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
+    TaskTestCase[TaskClass], TestCase
+):
+    """Common base for server task tests."""
 
-    SAMPLE_TASK_DATA: dict[str, Any]
-    task_class: type[TaskClass]
     task: TaskClass
+
+    def compute_scheduler_tags(
+        self, task: TaskClass | None = None
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """Invoke compute_scheduler_tags."""
+        task = task or self.task
+        return task.compute_scheduler_tags()
+
+    def assertComputesSchedulerTags(
+        self, task: TaskClass | None = None, **kwargs: set[str]
+    ) -> None:
+        """
+        Compute scheduler tags and check that they match the expected values.
+
+        To avoid having to repeat common tags for all tests, this generates two
+        expected tag sets with basic values, and lets the user add to them.
+
+        You can specify extra tags to add in arguments named
+        ``{provide|require}_{provenance}`` with tag sets to add to the given
+        expected tag set.
+        """
+        task = task or self.task
+        wr = task.work_request
+        workspace = wr.workspace
+
+        expected_provided, expected_required = (
+            self._build_expected_tag_candidates(**kwargs)
+        )
+        expected_provided.add(
+            ttags.ProvenanceProvided.SYSTEM,
+            {
+                ttags.SCOPE_PREFIX + workspace.scope.name,
+                ttags.WORKSPACE_PREFIX
+                + f"{workspace.scope.name}:{workspace.name}",
+            },
+        )
+        expected_required.add(
+            wtags.ProvenanceRequired.SYSTEM,
+            {
+                wtags.WORKER_TYPE_CELERY,
+                wtags.TASK_PREFIX
+                + f"server:{task.name}:version:{task.TASK_VERSION}",
+            },
+        )
+
+        provided, required = self.compute_scheduler_tags(task)
+        assert provided.sets == expected_provided.sets
+        assert required.sets == expected_required.sets
 
 
 class SampleBaseDBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

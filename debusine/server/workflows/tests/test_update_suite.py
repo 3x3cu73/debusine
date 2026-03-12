@@ -12,21 +12,21 @@
 import pydantic_core
 from django.db import connection
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.db.models import (
     Collection,
     CollectionItem,
     WorkRequest,
 )
+from debusine.server.workflows import UpdateSuiteWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import UpdateSuiteData
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.signing.models import SigningMode
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.test.django import TestCase
 
 
-class UpdateSuiteWorkflowTests(TestCase):
+class UpdateSuiteWorkflowTests(WorkflowTestBase[UpdateSuiteWorkflow]):
     """Unit tests for :py:class:`UpdateSuiteWorkflow`."""
 
     def create_release_item(
@@ -43,7 +43,7 @@ class UpdateSuiteWorkflowTests(TestCase):
             created_by_user=self.playground.get_default_user(),
         )
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         wr = self.playground.create_workflow(
             task_name="update_suite",
@@ -53,11 +53,8 @@ class UpdateSuiteWorkflowTests(TestCase):
         )
 
         workflow = wr.get_task()
-
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        assert isinstance(workflow, UpdateSuiteWorkflow)
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         self.playground.create_collection("sid", CollectionCategory.SUITE)

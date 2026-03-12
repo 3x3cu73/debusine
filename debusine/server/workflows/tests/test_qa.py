@@ -14,7 +14,6 @@ from typing import Any, ClassVar
 
 from django.utils import timezone
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -250,7 +249,7 @@ class QAWorkflowTests(
         ):
             workflow.validate_input()
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         wr = self.playground.create_workflow(
             task_name="qa",
             task_data=QAWorkflowData(
@@ -267,11 +266,7 @@ class QAWorkflowTests(
             ],
         )
         workflow = self.get_workflow(wr)
-
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         wr = self.playground.create_workflow(

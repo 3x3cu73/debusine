@@ -103,11 +103,8 @@ class SignRepositoryIndexTests(
             [wtags.TASK_PREFIX + "signing:signrepositoryindex:version:1"],
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(self.task.compute_system_required_tags(), [])
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags()
 
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject())

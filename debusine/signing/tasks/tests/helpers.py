@@ -12,10 +12,12 @@
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Protocol, cast, override
-from unittest import TestCase, mock
+from unittest import mock
 
 from django.utils import timezone
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts import LocalArtifact
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
@@ -27,8 +29,9 @@ from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks import inputs
 from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData
+from debusine.tasks.tests.helper_mixin import TaskTestCase
 from debusine.test.test_utils import create_artifact_response
-from debusine.utils import calculate_hash, extract_generic_type_arguments
+from debusine.utils import calculate_hash
 
 
 class TaskTestProtocol[TaskClass: BaseSigningTask[Any, Any]](Protocol):
@@ -39,19 +42,10 @@ class TaskTestProtocol[TaskClass: BaseSigningTask[Any, Any]](Protocol):
     task: TaskClass
 
 
-class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
+class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
+    TaskTestCase[TaskClass]
+):
     """Helper mixin for Task tests."""
-
-    task_class: type[TaskClass]
-    task_db: MockFieldResolver
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Compute cls.task_class."""
-        super().__init_subclass__(**kwargs)
-
-        # The task class used for this test suite, computed by introspecting
-        # the type argument used to specialize this generic class.
-        [cls.task_class] = extract_generic_type_arguments(cls, TaskHelperMixin)
 
     @override
     def setUp(self) -> None:
@@ -67,6 +61,14 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
         """Return the task being tested."""
         return self.task_class(self.task_data)
 
+    def compute_scheduler_tags[DTD: BaseDynamicTaskData](
+        self, task: BaseSigningTask[Any, DTD] | None = None
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """Invoke compute_scheduler_tags."""
+        task = task or self.task
+        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        return task.compute_scheduler_tags()
+
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
         self, task: BaseSigningTask[Any, DTD] | None = None
     ) -> DTD:
@@ -74,15 +76,6 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
         task = task or self.task
         self.task_db.resolve_inputs(task)
         return task.compute_dynamic_data()
-
-    def get_user_provided_tags[DTD: BaseDynamicTaskData](
-        self, task: BaseSigningTask[Any, DTD] | None = None
-    ) -> set[str]:
-        """Compute the user provided tags for this task."""
-        task = task or self.task
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
-        return task.get_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
         self, task: BaseSigningTask[Any, DTD] | None = None
@@ -136,3 +129,26 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](TestCase):
             files_to_upload=[],
             files=self.make_files_response(artifact.files),
         )
+
+    def assertComputesSchedulerTags(
+        self, task: TaskClass | None = None, **kwargs: set[str]
+    ) -> None:
+        """
+        Compute scheduler tags and check that they match the expected values.
+
+        To avoid having to repeat common tags for all tests, this generates two
+        expected tag sets with basic values, and lets the user add to them.
+
+        You can specify extra tags to add in arguments named
+        ``{provide|require}_{provenance}`` with tag sets to add to the given
+        expected tag set.
+        """
+        task = task or self.task
+
+        expected_provided, expected_required = (
+            self._build_expected_tag_candidates(**kwargs)
+        )
+
+        provided, required = self.compute_scheduler_tags(task)
+        assert provided.sets == expected_provided.sets
+        assert required.sets == expected_required.sets

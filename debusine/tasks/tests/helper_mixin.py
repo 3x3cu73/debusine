@@ -22,6 +22,8 @@ from typing import Any, Protocol, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     WorkRequestResults,
@@ -61,12 +63,10 @@ class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
     task: TaskClass
 
 
-class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
-    """Helper mixin for Task tests."""
+class TaskTestCase[TaskClass](TestCase):
+    """Base test case for all task types."""
 
     task_class: type[TaskClass]
-    task: TaskClass
-    task_db: MockFieldResolver
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Compute cls.task_class."""
@@ -74,7 +74,43 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
 
         # The task class used for this test suite, computed by introspecting
         # the type argument used to specialize this generic class.
-        [cls.task_class] = extract_generic_type_arguments(cls, TaskHelperMixin)
+        [cls.task_class] = extract_generic_type_arguments(cls, TaskTestCase)
+
+    def _build_expected_tag_candidates(
+        self, **kwargs: set[str]
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """
+        Build sets of candidate provided and required tags.
+
+        Extra tags can be added by providing sets of tags to arguments named
+        ``{provide|require}_{provenance}``
+        """
+        expected_provided = ttags.TaskProvidedTags()
+        for name, tags in kwargs.items():
+            if name.startswith("provide_"):
+                expected_provided.add(
+                    ttags.ProvenanceProvided(name.removeprefix("provide_")),
+                    tags,
+                )
+
+        expected_required = wtags.TaskRequiredTags()
+        for name, tags in kwargs.items():
+            if name.startswith("require_"):
+                expected_required.add(
+                    wtags.ProvenanceRequired(name.removeprefix("require_")),
+                    tags,
+                )
+
+        return expected_provided, expected_required
+
+
+class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
+    TaskTestCase[TaskClass]
+):
+    """Helper mixin for Task tests."""
+
+    task: TaskClass
+    task_db: MockFieldResolver
 
     def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
         """
@@ -121,10 +157,12 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
         self.task_db.resolve_inputs(self.task)
         return self.task.can_run_on(worker_metadata)
 
-    def compute_system_required_tags(self) -> set[str]:
-        """Invoke compute_system_required_tags."""
-        self.task_db.resolve_inputs(self.task)
-        return self.task.compute_system_required_tags()
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """Invoke compute_scheduler_tags."""
+        self.task_db.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
+        return self.task.compute_scheduler_tags()
 
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
@@ -133,15 +171,6 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
         assert self.task_db is not None
         self.task_db.resolve_inputs(task)
         return task.compute_dynamic_data()
-
-    def get_user_provided_tags(
-        self, task: BaseExternalTask[Any, Any] | None = None
-    ) -> set[str]:
-        """Compute the user provided tags."""
-        task = task or self.task
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
-        return task.get_user_provided_tags()
 
     def get_subject[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
@@ -167,6 +196,24 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]]:
         allow computing dynamic data.
         """
         self.task.dynamic_data = self.compute_dynamic_data(self.task)
+
+    def assertComputesSchedulerTags(self, **kwargs: set[str]) -> None:
+        """
+        Compute scheduler tags and check that they match the expected values.
+
+        To avoid having to repeat common tags for all tests, this generates two
+        expected tag sets with basic values, and lets the user add to them.
+
+        You can specify extra tags to add in arguments named
+        ``{provide|require}_{provenance}`` with tag sets to add to the given
+        expected tag set.
+        """
+        expected_provided, expected_required = (
+            self._build_expected_tag_candidates(**kwargs)
+        )
+        provided, required = self.compute_scheduler_tags()
+        assert provided.sets == expected_provided.sets
+        assert required.sets == expected_required.sets
 
     def write_os_release(
         self, filename: Path, codename: str = "bookworm", version: int = 12

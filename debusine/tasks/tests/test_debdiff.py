@@ -126,35 +126,16 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
             ],
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.compute_system_required_tags(),
-            [
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            provide_user={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
+            require_system={
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",
-            ],
+            },
         )
 
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        self.assertEqual(
-            self.compute_dynamic_data(self.task),
-            DebDiffDynamicData(
-                environment_id=1,
-                input_source_artifacts_ids=[421, 123],
-                input_binary_artifacts_ids=None,
-                subject="source:hello",
-                parameter_summary="hello: 1.0 → 1.1 (source)",
-            ),
-        )
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(
-            self.get_user_provided_tags(),
-            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
-        )
-
-    def test_get_user_provided_tags_no_source(self) -> None:
+    def test_compute_scheduler_tags_no_source(self) -> None:
         self.task_db.set_field_artifact_list("source_artifacts")
         self.task_db.set_field_artifact_difflist(
             "binary_artifacts",
@@ -189,7 +170,31 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                 )
             ],
         )
-        self.assertCountEqual(self.get_user_provided_tags(), [])
+
+        provided, required = self.compute_scheduler_tags()
+        self.assertEqual(provided.sets, {})
+        self.assertEqual(
+            required.sets,
+            {
+                wtags.ProvenanceRequired.SYSTEM: {
+                    wtags.BUILD_ARCH_PREFIX + "amd64",
+                    wtags.EXECUTOR_PREFIX + "unshare",
+                }
+            },
+        )
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data receives relevant artifact IDs."""
+        self.assertEqual(
+            self.compute_dynamic_data(self.task),
+            DebDiffDynamicData(
+                environment_id=1,
+                input_source_artifacts_ids=[421, 123],
+                input_binary_artifacts_ids=None,
+                subject="source:hello",
+                parameter_summary="hello: 1.0 → 1.1 (source)",
+            ),
+        )
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "source:hello")

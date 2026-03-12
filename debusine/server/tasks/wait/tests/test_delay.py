@@ -12,12 +12,22 @@
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from debusine.server.tasks.wait.delay import Delay
+from debusine.server.tasks.wait.tests.helpers import WaitTaskTestCase
 from debusine.server.workflows.models import WorkRequestWorkflowData
-from debusine.test.django import TestCase
 
 
-class DelayTaskTests(TestCase):
+class DelayTaskTests(WaitTaskTestCase[Delay]):
     """Test the Delay task."""
+
+    def test_compute_scheduler_tags(self) -> None:
+        task = self.playground.create_wait_task(
+            task_name="delay",
+            task_data={"delay_until": "2024-01-01T12:00:00+00:00"},
+            workflow_data=WorkRequestWorkflowData(needs_input=False),
+        ).get_task()
+        assert isinstance(task, Delay)
+        self.assertComputesSchedulerTags(task)
 
     def test_missing_delay_until(self) -> None:
         """The `delay_until` field is required."""

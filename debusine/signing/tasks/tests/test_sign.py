@@ -220,10 +220,9 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
             )
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.task.compute_system_required_tags(),
-            [wtags.CAP_PREFIX + "sbsign"],
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            require_system={wtags.CAP_PREFIX + "sbsign"}
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -234,9 +233,6 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
                 unsigned_ids=[2], unsigned_binary_package_names=[None]
             ),
         )
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertIsNone(self.get_subject())

@@ -132,18 +132,16 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
     def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(
             self.task.get_provided_worker_tags(),
-            [
-                wtags.TASK_PREFIX + "worker:blhc:version:1",
-            ],
+            [wtags.TASK_PREFIX + "worker:blhc:version:1"],
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.compute_system_required_tags(),
-            [
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            provide_user={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
+            require_system={
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",
-            ],
+            },
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -158,12 +156,6 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
                 parameter_summary="hello_1.0 (amd64)",
                 runtime_context=None,
             ),
-        )
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(
-            self.get_user_provided_tags(),
-            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
     def test_get_subject(self) -> None:

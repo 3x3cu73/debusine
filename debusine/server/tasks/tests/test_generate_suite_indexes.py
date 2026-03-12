@@ -18,7 +18,6 @@ from typing import Any
 
 from django_pglocks import advisory_lock
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
@@ -35,12 +34,12 @@ from debusine.server.tasks.models import (
     GenerateSuiteIndexesData,
     GenerateSuiteIndexesDynamicData,
 )
+from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupSingle
-from debusine.test.django import TestCase
 
 
-class GenerateSuiteIndexesTests(TestCase):
+class GenerateSuiteIndexesTests(ServerTaskTestCase[GenerateSuiteIndexes]):
     """Tests for :py:class:`GenerateSuiteIndexes`."""
 
     SAMPLE_TASK_DATA = {
@@ -94,19 +93,13 @@ class GenerateSuiteIndexesTests(TestCase):
         assert isinstance(task, GenerateSuiteIndexes)
         return task
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         self.create_suite_collection("bookworm")
         suite_collection = f"bookworm@{CollectionCategory.SUITE}"
         task = self.create_task(
             suite_collection=suite_collection, assign_new_worker=False
         )
-        self.assertCountEqual(
-            task.compute_system_required_tags(),
-            [
-                wtags.TASK_PREFIX + "server:generatesuiteindexes:version:1",
-                wtags.WORKER_TYPE_CELERY,
-            ],
-        )
+        self.assertComputesSchedulerTags(task)
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

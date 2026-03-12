@@ -186,13 +186,12 @@ class ExtractForSigningTests(
             ],
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.compute_system_required_tags(),
-            [
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            require_system={
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",
-            ],
+            },
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -207,9 +206,6 @@ class ExtractForSigningTests(
                 parameter_summary="hello_1.0-1 (amd64, arm64)",
             ),
         )
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "hello")

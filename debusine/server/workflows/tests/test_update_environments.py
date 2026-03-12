@@ -11,7 +11,6 @@
 
 from typing import Any
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -327,15 +326,11 @@ class UpdateEnvironmentsWorkflowTests(
         assert item is not None
         self.assertEqual(item.artifact, tarball)
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         self.add_target()
         wr = self.orchestrate_workflow()
         workflow = self.get_workflow(wr)
-
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         self.add_target(architectures=["amd64", "i386"])

@@ -15,15 +15,24 @@ from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait import Confirm
 from debusine.server.tasks.wait.models import ConfirmData, DenyAction
+from debusine.server.tasks.wait.tests.helpers import WaitTaskTestCase
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import Confirmation, OutputData
-from debusine.test.django import TestCase
 
 
-class ConfirmTaskTests(TestCase):
+class ConfirmTaskTests(WaitTaskTestCase[Confirm]):
     """Test the Confirm task."""
 
     scenario = scenarios.DefaultScopeUser()
+
+    def test_compute_scheduler_tags(self) -> None:
+        task = self.playground.create_wait_task(
+            task_name="confirm",
+            task_data={},
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        ).get_task()
+        assert isinstance(task, Confirm)
+        self.assertComputesSchedulerTags(task)
 
     def test_no_additional_properties(self) -> None:
         error_msg = "Extra inputs are not permitted"

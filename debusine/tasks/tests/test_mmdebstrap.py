@@ -79,13 +79,12 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         super().configure_task(task_data, override, remove)
         self.task_db = MockFieldResolver()
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.compute_system_required_tags(),
-            [
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            require_system={
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.CAP_PREFIX + "mmdebstrap",
-            ],
+            }
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -99,9 +98,6 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
                 configuration_context="amd64",
             ),
         )
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(self.get_user_provided_tags(), [])
 
     def test_get_subject(self) -> None:
         self.assertEqual(self.get_subject(self.task), "bookworm")

@@ -61,13 +61,13 @@ from debusine.server.tasks.aptmirror import (
     PlanReplace,
 )
 from debusine.server.tasks.models import APTMirrorData, APTMirrorFilter
+from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 from debusine.tasks import TaskConfigError
-from debusine.test.django import TestCase
 from debusine.test.test_utils import data_generator
 from debusine.utils import calculate_hash
 
 
-class APTMirrorTests(TestCase):
+class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     """Test the :py:class:`APTMirror` task."""
 
     def create_suite_collection(
@@ -350,6 +350,11 @@ class APTMirrorTests(TestCase):
         self.assertEqual(artifact.workspace, workspace)
         self.assertEqual(artifact.data, data)
         self.assert_artifact_files_match(artifact, files)
+
+    def test_compute_scheduler_tags(self) -> None:
+        self.create_suite_collection("bookworm")
+        task = self.create_apt_mirror_task("bookworm")
+        self.assertComputesSchedulerTags(task)
 
     def test_collection(self) -> None:
         """`collection` looks up the requested collection by name."""
