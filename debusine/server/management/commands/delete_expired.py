@@ -231,30 +231,47 @@ class DeleteExpiredArtifacts:
         """
 
         def keep_cte(cte: CTE) -> QuerySet[Artifact, Any]:
+            # These artifacts are to be kept in their own right, either
+            # because their expiration delays have not passed or because
+            # they are part of a relevant collection.
             not_expired = Artifact.objects.not_expired(
                 self.operation.initial_time
             )
             part_of_collection = (
                 Artifact.objects.part_of_collection_with_retains_artifacts()
             )
+
+            # These relations cause the artifacts identified by kept_id to
+            # be kept even if they would normally be expired, if keeper_id
+            # is in the set of artifacts to keep.
+            normal_relations = ArtifactRelation.objects.values(
+                keeper_id=F("artifact"), kept_id=F("target")
+            )
+            extends_relations = ArtifactRelation.objects.filter(
+                type=ArtifactRelation.Relations.EXTENDS
+            ).values(keeper_id=F("target"), kept_id=F("artifact"))
+            relations = CTE(
+                normal_relations.union(extends_relations), name="relations"
+            )
+
+            # Follow relations recursively to establish the full set of
+            # artifacts to keep.
             recursive = (
                 (not_expired | part_of_collection)
                 .values(keep_id=F("id"))
                 .union(
-                    cte.join(
-                        Artifact,
-                        Q(targeted_by__artifact=cte.col.keep_id)
-                        | Q(
-                            relations__target=cte.col.keep_id,
-                            relations__type=ArtifactRelation.Relations.EXTENDS,
+                    with_cte(
+                        relations,
+                        select=cte.join(
+                            relations.queryset(), keeper_id=cte.col.keep_id
                         ),
-                    ).values(keep_id=F("id"))
+                    ).values(keep_id=F("kept_id"))
                 )
             )
             assert isinstance(recursive, QuerySet)
             return recursive
 
-        cte = CTE.recursive(keep_cte)
+        cte = CTE.recursive(keep_cte, name="keep")
         keep = with_cte(cte, select=cte.join(Artifact, id=cte.col.keep_id))
         assert isinstance(keep, QuerySet)
         return keep
