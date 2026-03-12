@@ -1,0 +1,1 @@
+:workflow:`piuparts`: include architecture-independent packages in each :task:`Piuparts` task. If only architecture-independent packages are provided: create tasks for all available architectures.

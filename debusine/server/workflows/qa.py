@@ -244,9 +244,6 @@ class QAWorkflow(
                 architectures=effective_architectures,
                 backend=self.data.piuparts_backend,
                 environment=self.data.piuparts_environment,
-                arch_all_build_architecture=(
-                    self.data.arch_all_build_architecture
-                ),
                 allow_failure=allow_failure,
             )
 
@@ -451,7 +448,6 @@ class QAWorkflow(
         architectures: list[str],
         backend: BackendType,
         environment: LookupSingle | None,
-        arch_all_build_architecture: str,
         allow_failure: bool,
     ) -> None:
         data = PiupartsWorkflowData(
@@ -467,7 +463,6 @@ class QAWorkflow(
             codename=codename,
             architectures=architectures,
             backend=backend,
-            arch_all_build_architecture=arch_all_build_architecture,
             extra_repositories=self.data.extra_repositories,
         )
         if environment is not None:

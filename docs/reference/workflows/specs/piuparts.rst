@@ -43,9 +43,7 @@ source package on a set of architectures.
   * ``environment`` (string, optional): the environment to run piuparts in
   * ``extra_repositories`` (optional): see :task:`Piuparts`
   * ``architectures`` (list of strings, optional): if set, only run on any
-    of these architecture names
-  * ``arch_all_build_architecture`` (string, defaults to ``amd64``): concrete
-    architecture on which to run tasks for ``Architecture: all`` packages
+    of these architecture names.
 
 The workflow computes dynamic metadata as:
 
@@ -54,20 +52,21 @@ The workflow computes dynamic metadata as:
 
 
 ``piuparts`` will be run on the intersection of the provided list of
-architectures (if any) and the architectures provided in
-``binary_artifacts``, in each case grouping arch-all + arch-any together.
-If only ``Architecture: all`` binary packages are provided in
-``binary_artifacts``, then ``piuparts`` will be run once for arch-all on
-``{arch_all_build_architecture}``.
+``architectures`` (if any) and the architectures provided in
+``binary_artifacts``.
+
+Architecture-independent packages will be included in every run.
+
+If all ``binary_artifacts`` are for architecture-independent, then the workflow
+schedules one run for each available architecture (intersected with the
+``architectures`` list, if provided).
 
 The workflow creates a :task:`Piuparts` task for each concrete architecture,
 with task data:
 
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``build_architecture``: the concrete architecture, or
-  ``{arch_all_build_architecture}`` if only ``Architecture: all`` binary
-  packages are being checked by this task
+* ``build_architecture``: the concrete architecture
 * ``environment``: ``{environment}`` if specified, falling back to
   ``{vendor}/match:codename={codename}``
 * ``base_tgz``: ``{vendor}/match:codename={codename}``

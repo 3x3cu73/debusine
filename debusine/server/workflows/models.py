@@ -282,7 +282,6 @@ class PiupartsWorkflowData(RegressionTrackingWorkflowData):
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
     environment: LookupSingle | None = None
-    arch_all_build_architecture: str = "amd64"
     extra_repositories: list[ExtraRepository] | None = None
 
 
