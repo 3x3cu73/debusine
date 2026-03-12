@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, override
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
@@ -49,10 +50,16 @@ class SimpleSystemImageBuild(SystemBootstrap[SystemImageBuildData]):
         return tags
 
     @override
-    def compute_system_required_tags(self) -> set[str]:
-        tags = super().compute_system_required_tags()
-        tags.add(wtags.CAP_PREFIX + "mmdebstrap")
-        return tags
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM, {wtags.CAP_PREFIX + "mmdebstrap"}
+        )
+
+        return provided, required
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

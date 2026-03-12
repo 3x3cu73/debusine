@@ -14,6 +14,7 @@ from typing import override
 
 import debusine.tasks.tags as ttags
 import debusine.utils
+import debusine.worker.tags as wtags
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -58,14 +59,21 @@ class MakeSourcePackageUpload(
         self._shell_script: Path
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
         assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
-        tags.add(
-            ttags.SOURCE_PACKAGE_PREFIX
-            + get_source_package_name(self.input_source_artifact.data)
+        provided.add(
+            ttags.ProvenanceProvided.USER,
+            {
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(self.input_source_artifact.data)
+            },
         )
-        return tags
+
+        return provided, required
 
     @override
     def get_subject(self) -> str | None:

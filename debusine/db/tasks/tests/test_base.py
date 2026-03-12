@@ -44,14 +44,10 @@ class DBTaskTests(TestCase):
             TASK_VERSION = 1
 
             @override
-            def get_user_provided_tags(self) -> set[str]:
-                raise NotImplementedError()
-
-            @override
             def get_task_configuration_subject_context(
                 self,
             ) -> tuple[str | None, str | None]:
-                return None, None
+                raise NotImplementedError()
 
             @override
             def compute_dynamic_data(self) -> BaseDynamicTaskData:
@@ -120,107 +116,29 @@ class DBTaskTests(TestCase):
         ):
             DBTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
-    def test_compute_system_required_tags(self) -> None:
-        task = self.make_concrete_dbtask()
-        self.assertCountEqual(
-            task.compute_system_required_tags(),
-            {
-                wtags.WORKER_TYPE_EXTERNAL,
-                wtags.TASK_PREFIX
-                + f"{task.TASK_TYPE.lower()}:concretedbtask:version:1",
-            },
-        )
-
-    def test_compute_system_provided_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         self.playground.create_group("test", [self.scenario.user])
         self.playground.create_group(
             "test", [self.scenario.user], workspace=self.scenario.workspace
         )
         task = self.make_concrete_dbtask()
         ws = self.scenario.workspace
-        self.assertCountEqual(
-            task.compute_system_provided_tags(),
-            [
+        provided, required = task.compute_scheduler_tags()
+        assert provided.sets == {
+            ttags.ProvenanceProvided.SYSTEM: {
                 ttags.SCOPE_PREFIX + ws.scope.name,
                 ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}",
                 ttags.GROUP_PREFIX + f"{ws.scope.name}::test",
                 ttags.GROUP_PREFIX + f"{ws.scope.name}:{ws.name}:test",
-            ],
-        )
-
-    def test_compute_tagsets(self) -> None:
-        task = self.make_concrete_dbtask()
-        for (
-            provided,
-            required,
-            expected_provided,
-            expected_required,
-        ) in (
-            ({}, {}, [], []),
-            (
-                {
-                    "system": {
-                        ttags.GROUP_PREFIX + "group",
-                        ttags.SCOPE_PREFIX + "scope",
-                        ttags.WORKSPACE_PREFIX + "scope:workspace",
-                    },
-                },
-                {"system": {wtags.CAP_PREFIX + "test"}},
-                [
-                    ttags.GROUP_PREFIX + "group",
-                    ttags.SCOPE_PREFIX + "scope",
-                    ttags.WORKSPACE_PREFIX + "scope:workspace",
-                ],
-                [wtags.CAP_PREFIX + "test"],
-            ),
-            (
-                {
-                    "system": {ttags.SOURCE_PACKAGE_PREFIX + "test"},
-                    "user": {
-                        ttags.GROUP_PREFIX + "group",
-                        ttags.SCOPE_PREFIX + "scope",
-                        ttags.WORKSPACE_PREFIX + "scope:workspace",
-                    },
-                },
-                {},
-                [ttags.SOURCE_PACKAGE_PREFIX + "test"],
-                [],
-            ),
-            (
-                {"system": {"a", "c", "b"}, "user": {"d", "c", "e"}},
-                {"system": {"f", "e", "d"}},
-                ["a", "b", "c", "d", "e"],
-                ["d", "e", "f"],
-            ),
-        ):
-            with (
-                self.subTest(
-                    system_provided=str(provided),
-                    system_required=str(required),
-                ),
-                mock.patch.object(
-                    task,
-                    "compute_system_provided_tags",
-                    return_value=provided.get("system", set()),
-                ),
-                mock.patch.object(
-                    task,
-                    "get_user_provided_tags",
-                    return_value=provided.get("user", set()),
-                ),
-                mock.patch.object(
-                    task,
-                    "compute_system_required_tags",
-                    return_value=required.get("system", set()),
-                ),
-            ):
-                task.apply_task_configuration()
-                self.assertEqual(
-                    task.work_request.scheduler_tags_provided, expected_provided
-                )
-                self.assertEqual(
-                    task.work_request.scheduler_tags_required, expected_required
-                )
+            },
+        }
+        assert required.sets == {
+            wtags.ProvenanceRequired.SYSTEM: {
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX
+                + f"{task.TASK_TYPE.lower()}:concretedbtask:version:1",
+            },
+        }
 
 
 class DBProxyTaskTests(TestCase):

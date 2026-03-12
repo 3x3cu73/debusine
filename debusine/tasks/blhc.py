@@ -15,6 +15,7 @@ from typing import override
 from debian.debian_support import Version
 
 import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import (
@@ -56,14 +57,20 @@ class Blhc(
         self._blhc_target: Path | None = None
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
         assert isinstance(self.input_artifact.data, DebianPackageBuildLog)
-        tags = super().get_user_provided_tags()
-        tags.add(
-            ttags.SOURCE_PACKAGE_PREFIX
-            + get_source_package_name(self.input_artifact.data)
+        provided.add(
+            ttags.ProvenanceProvided.USER,
+            {
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(self.input_artifact.data)
+            },
         )
-        return tags
+        return provided, required
 
     @override
     def get_subject(self) -> str | None:

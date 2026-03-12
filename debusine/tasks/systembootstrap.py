@@ -21,6 +21,7 @@ from urllib.parse import urljoin
 import requests
 from debian.deb822 import Deb822, Release
 
+import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.client.client_utils import get_url_contents_sha256sum
 from debusine.client.exceptions import ContentValidationError
@@ -213,10 +214,17 @@ class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
         return self.data.bootstrap_options.architecture
 
     @override
-    def compute_system_required_tags(self) -> set[str]:
-        tags = super().compute_system_required_tags()
-        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture)
-        return tags
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM,
+            {wtags.BUILD_ARCH_PREFIX + self.build_architecture},
+        )
+
+        return provided, required
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

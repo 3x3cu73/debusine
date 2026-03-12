@@ -541,25 +541,9 @@ class BaseExternalTask[
         import debusine.worker.tags as wtags
 
         provided = ttags.TaskProvidedTags()
-        if tags := self.get_user_provided_tags():
-            provided.add(ttags.ProvenanceProvided.USER, tags)
         required = wtags.TaskRequiredTags()
-        if tags := self.compute_system_required_tags():
-            required.add(wtags.ProvenanceRequired.SYSTEM, tags)
+
         return provided, required
-
-    def compute_system_required_tags(self) -> set[str]:
-        """Compute the system set of task-required tags."""
-        return set()
-
-    def get_user_provided_tags(self) -> set[str]:
-        """
-        Compute the user set of task-provided tags.
-
-        This method can only be called after all the task fields have been
-        resolved.
-        """
-        return set()
 
     @abstractmethod
     def get_subject(self) -> str | None:
@@ -1017,14 +1001,21 @@ class BaseTaskWithExecutor[
         return backend
 
     @override
-    def compute_system_required_tags(self) -> set[str]:
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple["ttags.TaskProvidedTags", "wtags.TaskRequiredTags"]:
         # Prevent circular import
         import debusine.worker.tags as wtags
 
-        tags = super().compute_system_required_tags()
-        tags.add(wtags.EXECUTOR_PREFIX + self.backend)
-        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture)
-        return tags
+        provided, required = super().compute_scheduler_tags()
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM,
+            {
+                wtags.EXECUTOR_PREFIX + self.backend,
+                wtags.BUILD_ARCH_PREFIX + self.build_architecture,
+            },
+        )
+        return provided, required
 
     def get_package_version(self, package_name: str) -> Version:
         """

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, override
 
 import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
@@ -110,18 +111,25 @@ class Lintian(
             self._severities_to_level[severity] = ranking
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
         if self.input_source_artifact is not None:
             assert isinstance(
                 self.input_source_artifact.data,
                 (DebianSourcePackage, DebianUpload),
             )
-            tags.add(
-                ttags.SOURCE_PACKAGE_PREFIX
-                + get_source_package_name(self.input_source_artifact.data)
+            provided.add(
+                ttags.ProvenanceProvided.USER,
+                {
+                    ttags.SOURCE_PACKAGE_PREFIX
+                    + get_source_package_name(self.input_source_artifact.data)
+                },
             )
-        return tags
+
+        return provided, required
 
     @override
     def get_subject(self) -> str | None:

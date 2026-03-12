@@ -281,37 +281,79 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
             + f"{cls.TASK_TYPE.lower()}:{cls.name}:version:{cls.TASK_VERSION}"
         }
 
-    def compute_system_required_tags(self) -> set[str]:
-        """Compute the system set of task-required tags."""
-        # Prevent circular import
-        import debusine.worker.tags as wtags
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """
+        Compute task-provided and task-required tagsets.
 
-        required_tags: set[str] = set()
+        This is called twice, and both times with only the ``stage=PENDING``
+        fields resolved:
+
+        * Once before task configuration, to compute the early tag set used for
+          the configuration lookup
+        * Once after task configuration, to the final tag set used for
+          scheduling
+        """
+        ws = self.work_request.workspace
+
+        provided = ttags.TaskProvidedTags()
+        provided.add(
+            ttags.ProvenanceProvided.SYSTEM,
+            {
+                ttags.SCOPE_PREFIX + ws.scope.name,
+                ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}",
+            },
+        )
+        for group in self.work_request.created_by.debusine_groups.values(
+            "scope__name", "workspace__name", "name"
+        ):
+            provided.add(
+                ttags.ProvenanceProvided.SYSTEM,
+                {
+                    ttags.GROUP_PREFIX
+                    + group["scope__name"]
+                    + ":"
+                    + (group["workspace__name"] or "")
+                    + ":"
+                    + group["name"]
+                },
+            )
+
+        required = wtags.TaskRequiredTags()
 
         # The worker must have code that can handle this task version.
         task_version_tag = (
             wtags.TASK_PREFIX + f"{self.TASK_TYPE.lower()}:{self.name}:"
             f"version:{self.TASK_VERSION}"
         )
-
         # The worker must be of a type that can run this task.
         match self.TASK_TYPE:
             case TaskTypes.WORKER:
-                required_tags.add(wtags.WORKER_TYPE_EXTERNAL)
-                required_tags.add(task_version_tag)
+                required.add(
+                    wtags.ProvenanceRequired.SYSTEM,
+                    {wtags.WORKER_TYPE_EXTERNAL, task_version_tag},
+                )
             case TaskTypes.SERVER:
-                required_tags.add(wtags.WORKER_TYPE_CELERY)
-                required_tags.add(task_version_tag)
+                required.add(
+                    wtags.ProvenanceRequired.SYSTEM,
+                    {wtags.WORKER_TYPE_CELERY, task_version_tag},
+                )
             case TaskTypes.SIGNING:
-                required_tags.add(wtags.WORKER_TYPE_SIGNING)
-                required_tags.add(task_version_tag)
+                required.add(
+                    wtags.ProvenanceRequired.SYSTEM,
+                    {wtags.WORKER_TYPE_SIGNING, task_version_tag},
+                )
             case _:
                 # Other tasks should never be dispatched to workers, but
                 # make sure of that by requiring a tag that will never
                 # exist.
-                required_tags.add(wtags.WORKER_TYPE_NOT_ASSIGNABLE)
+                required.add(
+                    wtags.ProvenanceRequired.SYSTEM,
+                    {wtags.WORKER_TYPE_NOT_ASSIGNABLE},
+                )
 
-        return required_tags
+        return provided, required
 
     def compute_dynamic_data(self) -> DTD:
         """
@@ -524,37 +566,8 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
 
-    def compute_system_provided_tags(self) -> set[str]:
-        """Compute the system set of task-provided tags."""
-        # Prevent circular import
-        import debusine.tasks.tags as ttags
-
-        ws = self.work_request.workspace
-
-        provided_tags: set[str] = set()
-        provided_tags.add(ttags.SCOPE_PREFIX + ws.scope.name)
-        provided_tags.add(ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}")
-
-        for group in self.work_request.created_by.debusine_groups.values(
-            "scope__name", "workspace__name", "name"
-        ):
-            provided_tags.add(
-                ttags.GROUP_PREFIX
-                + group["scope__name"]
-                + ":"
-                + (group["workspace__name"] or "")
-                + ":"
-                + group["name"]
-            )
-
-        return provided_tags
-
     def prepare_for_configuration(self) -> None:
         """Prepare the task for applying task configuration."""
-
-    def get_user_provided_tags(self) -> set[str]:
-        """Compute the user set of task-provided tags."""
-        return set()
 
     @abstractmethod
     def get_task_configuration_subject_context(
@@ -584,31 +597,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
                 return None
 
         return lookup_result.collection
-
-    def compute_scheduler_tags(
-        self,
-    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        """
-        Compute task-provided and task-required tagsets.
-
-        This is called twice, and both times with only the ``stage=PENDING``
-        fields resolved:
-
-        * Once before task configuration, to compute the early tag set used for
-          the configuration lookup
-        * Once after task configuration, to the final tag set used for
-          scheduling
-        """
-        provided = ttags.TaskProvidedTags()
-        if tags := self.compute_system_provided_tags():
-            provided.add(ttags.ProvenanceProvided.SYSTEM, tags)
-        if tags := self.get_user_provided_tags():
-            provided.add(ttags.ProvenanceProvided.USER, tags)
-
-        required = wtags.TaskRequiredTags()
-        if tags := self.compute_system_required_tags():
-            required.add(wtags.ProvenanceRequired.SYSTEM, tags)
-        return provided, required
 
     def apply_task_configuration(self) -> None:
         """
