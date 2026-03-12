@@ -90,7 +90,7 @@ class MakeSourcePackageUploadTests(
 
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags(
-            provide_user={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
+            provide_system={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
             require_system={
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",

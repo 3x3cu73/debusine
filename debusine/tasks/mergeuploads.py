@@ -68,7 +68,7 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         for upload_artifact in self.uploads.artifacts:
             assert isinstance(upload_artifact.data, DebianUpload)
             provided.add(
-                ttags.ProvenanceProvided.USER,
+                ttags.ProvenanceProvided.SYSTEM,
                 {
                     ttags.SOURCE_PACKAGE_PREFIX
                     + get_source_package_name(upload_artifact.data)

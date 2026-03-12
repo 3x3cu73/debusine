@@ -86,7 +86,7 @@ class BaseServerTask[
         dynamic_data = self.compute_dynamic_data()
         if package_name := dynamic_data.get_source_package_name():
             provided.add(
-                ttags.ProvenanceProvided.USER,
+                ttags.ProvenanceProvided.SYSTEM,
                 {ttags.SOURCE_PACKAGE_PREFIX + package_name},
             )
 

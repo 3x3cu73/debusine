@@ -135,7 +135,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags(
-            provide_user={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
+            provide_system={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
         )
 
     def test_compute_scheduler_tags_multiple_packages(self) -> None:
@@ -167,17 +167,12 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             ),
         )
 
-        provided, required = self.compute_scheduler_tags()
-        self.assertEqual(
-            provided.sets,
-            {
-                ttags.ProvenanceProvided.USER: {
-                    ttags.SOURCE_PACKAGE_PREFIX + "hello",
-                    ttags.SOURCE_PACKAGE_PREFIX + "bye",
-                }
-            },
+        self.assertComputesSchedulerTags(
+            provide_system={
+                ttags.SOURCE_PACKAGE_PREFIX + "hello",
+                ttags.SOURCE_PACKAGE_PREFIX + "bye",
+            }
         )
-        self.assertEqual(required.sets, {})
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""

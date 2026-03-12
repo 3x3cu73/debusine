@@ -110,7 +110,7 @@ class Sbuild(
         assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
 
         provided.add(
-            ttags.ProvenanceProvided.USER,
+            ttags.ProvenanceProvided.SYSTEM,
             {
                 ttags.SOURCE_PACKAGE_PREFIX
                 + self.input_source_artifact.data.name

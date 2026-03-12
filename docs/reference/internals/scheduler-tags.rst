@@ -251,7 +251,7 @@ could then be, for example: ``task:group:debian::Debian``.
 ``task:source-package``
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Provenances allowed: *all*.
+Provenances allowed: ``system``.
 
 Name of the source package for this task.
 

@@ -64,7 +64,7 @@ class Blhc(
 
         assert isinstance(self.input_artifact.data, DebianPackageBuildLog)
         provided.add(
-            ttags.ProvenanceProvided.USER,
+            ttags.ProvenanceProvided.SYSTEM,
             {
                 ttags.SOURCE_PACKAGE_PREFIX
                 + get_source_package_name(self.input_artifact.data)

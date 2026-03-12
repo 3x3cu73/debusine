@@ -150,8 +150,12 @@ class BaseServerTaskTests(TestCase):
         ):
             provided, _ = self.task.compute_scheduler_tags()
         self.assertCountEqual(
-            provided.sets[ttags.ProvenanceProvided.USER],
-            {ttags.SOURCE_PACKAGE_PREFIX + "foo"},
+            provided.sets[ttags.ProvenanceProvided.SYSTEM],
+            {
+                ttags.SOURCE_PACKAGE_PREFIX + "foo",
+                ttags.SCOPE_PREFIX + "debusine",
+                ttags.WORKSPACE_PREFIX + "debusine:System",
+            },
         )
 
     def test_execute_sets_up_context(self) -> None:
