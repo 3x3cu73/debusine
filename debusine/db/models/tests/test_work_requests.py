@@ -1688,6 +1688,7 @@ class WorkRequestTests(TestCase):
             io.StringIO() as stdout,
             io.StringIO() as stderr,
             DeleteOperation(out=stdout, err=stderr, dry_run=False) as operation,
+            mock.patch("pgtransaction.Atomic.execute_set_transaction_modes"),
         ):
             delete_expired = DeleteExpiredWorkRequests(operation)
             delete_expired.run()

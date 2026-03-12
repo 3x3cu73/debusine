@@ -58,17 +58,16 @@ from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.test_utils import tomorrow
 
 
-class DeleteExpiredCommandTests(TestCase):
+class DeleteExpiredCommandTests(TransactionTestCase):
     """Tests for delete_expired command."""
 
-    @classmethod
-    def setUpTestData(cls) -> None:
+    def setUp(self) -> None:
         """Set up common data for tests."""
-        super().setUpTestData()
-        artifact_1, _ = cls.playground.create_artifact(expiration_delay=1)
+        super().setUp()
+        artifact_1, _ = self.playground.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_1.save()
-        artifact_2, _ = cls.playground.create_artifact(expiration_delay=1)
+        artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
         artifact_2.created_at = timezone.now() - dt.timedelta(days=2)
         artifact_2.save()
 
@@ -999,7 +998,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         )
 
 
-class DeleteExpiredWorkRequestsTests(TestCase):
+class DeleteExpiredWorkRequestsTests(TransactionTestCase):
     """Tests for the DeleteExpiredWorkRequests class."""
 
     def setUp(self) -> None:
@@ -1098,7 +1097,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         self.assert_dry_run_does_not_delete()
 
 
-class DeleteExpiredEphemeralGroupsTests(TestCase):
+class DeleteExpiredEphemeralGroupsTests(TransactionTestCase):
     """Tests for the DeleteExpiredEphemeralGroups class."""
 
     scenario = scenarios.DefaultScopeUser()
@@ -1188,7 +1187,7 @@ class DeleteExpiredEphemeralGroupsTests(TestCase):
         )
 
 
-class DeleteExpiredWorkspacesTests(TestCase):
+class DeleteExpiredWorkspacesTests(TransactionTestCase):
     """Tests for the DeleteExpiredWorkspaces class."""
 
     def setUp(self) -> None:
@@ -1293,7 +1292,7 @@ class DeleteExpiredWorkspacesTests(TestCase):
         self.assert_dry_run_does_not_delete()
 
 
-class DeleteExpiredTokensTests(TestCase):
+class DeleteExpiredTokensTests(TransactionTestCase):
     """Tests for the DeleteExpiredTokens class."""
 
     def setUp(self) -> None:

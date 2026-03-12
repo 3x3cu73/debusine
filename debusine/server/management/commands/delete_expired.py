@@ -16,6 +16,7 @@ from collections.abc import Generator
 from typing import Any, NoReturn
 
 import django
+import pgtransaction
 from django.core.management import CommandParser
 from django.db import connection, transaction
 from django.db.backends.utils import CursorWrapper
@@ -181,7 +182,12 @@ class DeleteExpiredArtifacts:
 
         :param table_names: tables to try to lock.
         """
-        with connection.cursor() as cursor, transaction.atomic():
+        with (
+            connection.cursor() as cursor,
+            pgtransaction.atomic(
+                isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+            ),
+        ):
             cursor.execute(
                 f"SET LOCAL lock_timeout = '{self._lock_timeout_secs}s'"
             )
@@ -397,26 +403,28 @@ class DeleteExpiredWorkRequests:
         """Delete objects found in self.work_requests and self.collections."""
         self.to_delete.perform_deletions()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete the expired work requests."""
-        with transaction.atomic():
-            self.to_delete = work_requests.DeleteUnused(
-                WorkRequest.objects.expired(at=self.operation.initial_time)
+        self.to_delete = work_requests.DeleteUnused(
+            WorkRequest.objects.expired(at=self.operation.initial_time)
+        )
+        if self.to_delete.work_requests:
+            self.operation.verbose(
+                f"Deleting {len(self.to_delete.work_requests)}"
+                " expired work requests"
+                f" and {len(self.to_delete.collections)}"
+                " expired collections\n"
             )
-            if self.to_delete.work_requests:
-                self.operation.verbose(
-                    f"Deleting {len(self.to_delete.work_requests)}"
-                    " expired work requests"
-                    f" and {len(self.to_delete.collections)}"
-                    " expired collections\n"
-                )
 
-                # FIXME: do we enumerate each deleted work request to stdout?
+            # FIXME: do we enumerate each deleted work request to stdout?
 
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose("There were no expired work requests\n")
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no expired work requests\n")
 
 
 class DeleteExpiredEphemeralGroups:
@@ -436,20 +444,20 @@ class DeleteExpiredEphemeralGroups:
         """Delete previously found unused ephemeral groups."""
         self.groups.delete()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete the expired work requests."""
-        with transaction.atomic():
-            self.groups = Group.objects.unused_ephemeral()
-            if count := len(self.groups):
-                self.operation.verbose(
-                    f"Deleting {count} unused ephemeral groups\n"
-                )
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose(
-                    "There were no unused ephemeral groups\n"
-                )
+        self.groups = Group.objects.unused_ephemeral()
+        if count := len(self.groups):
+            self.operation.verbose(
+                f"Deleting {count} unused ephemeral groups\n"
+            )
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no unused ephemeral groups\n")
 
 
 class DeleteExpiredWorkspaces:
@@ -475,23 +483,25 @@ class DeleteExpiredWorkspaces:
         """Delete objects found in self.work_requests and self.collections."""
         self.to_delete.perform_deletions()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete the expired work requests."""
-        with transaction.atomic():
-            self.to_delete = DeleteWorkspaces(
-                Workspace.objects.exclude(expiration_delay__isnull=True)
-                .with_expiration_time()
-                .filter(expiration_time__lt=self.operation.initial_time)
+        self.to_delete = DeleteWorkspaces(
+            Workspace.objects.exclude(expiration_delay__isnull=True)
+            .with_expiration_time()
+            .filter(expiration_time__lt=self.operation.initial_time)
+        )
+        if self.to_delete.workspaces:
+            self.operation.verbose(
+                f"Deleting {len(self.to_delete.workspaces)}"
+                " expired workspaces\n"
             )
-            if self.to_delete.workspaces:
-                self.operation.verbose(
-                    f"Deleting {len(self.to_delete.workspaces)}"
-                    " expired workspaces\n"
-                )
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose("There were no expired workspaces\n")
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no expired workspaces\n")
 
 
 class DeleteExpiredTokens:
@@ -511,13 +521,15 @@ class DeleteExpiredTokens:
         """Delete previously-found expired tokens."""
         self.tokens.delete()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete expired tokens."""
-        with transaction.atomic():
-            self.tokens = Token.objects.expired(at=self.operation.initial_time)
-            if count := len(self.tokens):
-                self.operation.verbose(f"Deleting {count} expired tokens\n")
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose("There were no expired tokens\n")
+        self.tokens = Token.objects.expired(at=self.operation.initial_time)
+        if count := len(self.tokens):
+            self.operation.verbose(f"Deleting {count} expired tokens\n")
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no expired tokens\n")
