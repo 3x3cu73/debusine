@@ -260,13 +260,17 @@ class DBFieldResolver(FieldResolver):
     def resolve_suitearchiveinput(
         self, field: inputs.SuiteArchiveInput
     ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_single
+
         lookup = self.get_field(field)
         assert lookup is not None
 
-        suite = self.work_request.lookup_single(
+        suite_result = self.work_request.lookup_single(
             lookup=lookup,
             expect_type=LookupChildType.COLLECTION,
-        ).as_info(lookup, field.field)
+        )
+        suite = suite_result.as_info(lookup, field.field)
 
         ensure_collection_category(
             configuration_key=field.field,
@@ -277,8 +281,11 @@ class DBFieldResolver(FieldResolver):
         archive_lookup = f"_@{CollectionCategory.ARCHIVE}"
         archive: InputCollectionSingle | None
         try:
-            archive_result = self.work_request.lookup_single(
-                archive_lookup, expect_type=LookupChildType.COLLECTION
+            archive_result = lookup_single(
+                archive_lookup,
+                workspace=suite_result.collection.workspace,
+                user=self.work_request.created_by,
+                expect_type=LookupChildType.COLLECTION,
             )
         except KeyError:
             archive = None

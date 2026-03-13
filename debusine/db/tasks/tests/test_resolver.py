@@ -425,6 +425,8 @@ class EnvironmentInputTests(TestCase):
 class SuiteArchiveInputTests(TestCase):
     """Test SuiteArchiveInput field resolution."""
 
+    scenario = scenarios.DefaultContext()
+
     work_request: ClassVar[WorkRequest]
     sid: ClassVar[Collection]
     archive: ClassVar[Collection]
@@ -457,8 +459,11 @@ class SuiteArchiveInputTests(TestCase):
         # Set up the Field
         self.field = inputs.SuiteArchiveInput(field="field_name")
 
-        self.lookup_single = self.enterContext(
+        self.wr_lookup_single = self.enterContext(
             self.spy("debusine.db.models.WorkRequest.lookup_single")
+        )
+        self.lookup_single = self.enterContext(
+            self.spy("debusine.server.collections.lookup.lookup_single")
         )
 
     def test_suite_only(self) -> None:
@@ -466,16 +471,21 @@ class SuiteArchiveInputTests(TestCase):
         suite, archive = self.resolver.resolve_suitearchiveinput(self.field)
         self.assertEqual(suite.collection_id, self.sid.id)
         self.assertIsNone(archive)
-        self.lookup_single.assert_has_calls(
+        self.wr_lookup_single.assert_has_calls(
             [
                 mock.call(
                     self.work_request,
                     lookup=self.resolver_get_field.return_value,
                     expect_type=LookupChildType.COLLECTION,
                 ),
+            ]
+        )
+        self.lookup_single.assert_has_calls(
+            [
                 mock.call(
-                    self.work_request,
                     "_@debian:archive",
+                    workspace=self.scenario.workspace,
+                    user=self.scenario.user,
                     expect_type=LookupChildType.COLLECTION,
                 ),
             ]
@@ -486,16 +496,56 @@ class SuiteArchiveInputTests(TestCase):
         self.assertEqual(suite.collection_id, self.sid.id)
         assert archive is not None
         self.assertEqual(archive.collection_id, self.archive.id)
-        self.lookup_single.assert_has_calls(
+        self.wr_lookup_single.assert_has_calls(
             [
                 mock.call(
                     self.work_request,
                     lookup=self.resolver_get_field.return_value,
                     expect_type=LookupChildType.COLLECTION,
                 ),
+            ]
+        )
+        self.lookup_single.assert_has_calls(
+            [
+                mock.call(
+                    "_@debian:archive",
+                    workspace=self.scenario.workspace,
+                    user=self.scenario.user,
+                    expect_type=LookupChildType.COLLECTION,
+                ),
+            ]
+        )
+
+    def test_lookup_archive_in_suite_workspace(self) -> None:
+        ws_other = self.playground.create_workspace(name="other", public=True)
+        sid_other = self.playground.create_collection(
+            name="sid", category=CollectionCategory.SUITE, workspace=ws_other
+        )
+        archive_other = self.playground.create_singleton_collection(
+            category=CollectionCategory.ARCHIVE, workspace=ws_other
+        )
+
+        self.resolver_get_field.return_value = f"{sid_other.id}@collections"
+
+        suite, archive = self.resolver.resolve_suitearchiveinput(self.field)
+        self.assertEqual(suite.collection_id, sid_other.id)
+        assert archive is not None
+        self.assertEqual(archive.collection_id, archive_other.id)
+        self.wr_lookup_single.assert_has_calls(
+            [
                 mock.call(
                     self.work_request,
+                    lookup=self.resolver_get_field.return_value,
+                    expect_type=LookupChildType.COLLECTION,
+                ),
+            ]
+        )
+        self.lookup_single.assert_has_calls(
+            [
+                mock.call(
                     "_@debian:archive",
+                    workspace=ws_other,
+                    user=self.scenario.user,
                     expect_type=LookupChildType.COLLECTION,
                 ),
             ]
