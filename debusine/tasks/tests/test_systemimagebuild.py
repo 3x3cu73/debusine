@@ -15,7 +15,7 @@ import debusine.worker.tags as wtags
 from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant
 from debusine.tasks.systemimagebuild import SystemImageBuild
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 

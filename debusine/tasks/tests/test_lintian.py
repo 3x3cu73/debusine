@@ -40,7 +40,7 @@ from debusine.tasks.models import (
     LintianDynamicData,
     LintianFailOnSeverity,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,

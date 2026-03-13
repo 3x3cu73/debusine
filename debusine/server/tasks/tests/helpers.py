@@ -17,7 +17,7 @@ from debusine.db.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.tests.helper_mixin import TaskTestCase
+from debusine.tasks.tests.helpers import TaskTestCase
 from debusine.test.django import TestCase
 
 

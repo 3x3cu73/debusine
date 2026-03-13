@@ -29,7 +29,7 @@ from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks import inputs
 from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helper_mixin import TaskTestCase
+from debusine.tasks.tests.helpers import TaskTestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import calculate_hash
 

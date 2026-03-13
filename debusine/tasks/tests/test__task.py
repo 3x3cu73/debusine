@@ -72,7 +72,7 @@ from debusine.tasks.models import (
     ExtraRepository,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import (
+from debusine.tasks.tests.helpers import (
     ExternalTaskHelperMixin,
     SampleBaseExternalTask,
     SampleBaseTaskWithExecutor,

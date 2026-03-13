@@ -28,7 +28,7 @@ from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import DebDiff, TaskConfigError
 from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseTaskInputArtifact, DebDiffDynamicData
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_remote_artifact,

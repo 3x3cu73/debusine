@@ -23,7 +23,7 @@ from debusine.db.tasks.base import DBTask, DBWorkerProxyTask
 from debusine.server.collections.debusine_task_configuration import Changes
 from debusine.tasks import BaseExternalTask, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
+from debusine.tasks.tests.helpers import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
 from debusine.test.test_utils import preserve_task_registry
 

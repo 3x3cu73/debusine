@@ -12,4 +12,4 @@
 import pytest
 
 # Enable pretty printing of assertions in the helper module
-pytest.register_assert_rewrite("debusine.tasks.tests.helper_mixin")
+pytest.register_assert_rewrite("debusine.tasks.tests.helpers")

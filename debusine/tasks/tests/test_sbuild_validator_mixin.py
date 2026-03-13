@@ -15,7 +15,7 @@ from typing import override
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks.models import BaseTaskData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
-from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
+from debusine.tasks.tests.helpers import SampleBaseExternalTask
 from debusine.test import TestCase
 from debusine.utils import calculate_hash
 
