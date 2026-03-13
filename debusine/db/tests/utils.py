@@ -83,17 +83,13 @@ class RunInThreadAndCloseDBConnections:
     Close the database connections in the callable's thread after the callable
     has run.
 
-    There are two ways to use this class:
-    thread = RunInThreadAndCloseDBConnections(callable, \*args, \*\*kwargs)
+    To use this class:
 
-    * First option: run and wait:
-        thread.run_and_wait() # launch callable and waits for it to finish.
-        Close the DB connection. Return the callable return value.
-    * Second option: start(), some code, join()
-      thread.start()  # start the callable in a new thread
-      # code executed in the main thread
-      # that could wait/set events in the just created thread.
-      thread.join() # wait for the callable and close the DB connections
+      thread = RunInThreadAndCloseDBConnections(callable, \*args, \*\*kwargs)
+      thread.run_and_wait()
+
+    This waits for ``callable`` to finish, closes the DB connection, and
+    returns ``callable``'s return value.
     """
 
     def __init__(
@@ -109,9 +105,6 @@ class RunInThreadAndCloseDBConnections:
         self._to_run = to_run
         self._args = args
         self._kwargs = kwargs
-
-        self._executor: ThreadPoolExecutor | None = None
-        self._future: Future[None] | None = None
 
     def run_and_wait(self) -> Any:
         r"""
@@ -130,25 +123,6 @@ class RunInThreadAndCloseDBConnections:
     def _run_and_close_db_connections(self) -> None:
         self._to_run(*self._args, **self._kwargs)
         connections.close_all()
-
-    def start_in_thread(self) -> None:
-        """
-        Create a thread and start the callable in the thread.
-
-        Do not wait for the callable to finish.
-
-        After the callable is executed: the database connections will be closed
-        in the same thread as the callable was run.
-        """
-        self._executor = ThreadPoolExecutor()
-        self._future = self._executor.submit(self._run_and_close_db_connections)
-
-    def join(self) -> None:
-        """Wait for the thread created in start_in_thread() to exit."""
-        assert self._executor is not None
-        assert self._future is not None
-        assert self._future.result() is None
-        self._executor.shutdown(wait=True)
 
 
 def _calculate_hash_from_data(data: bytes) -> bytes:

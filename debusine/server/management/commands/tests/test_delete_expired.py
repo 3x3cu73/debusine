@@ -12,13 +12,10 @@
 import contextlib
 import datetime as dt
 import io
-import threading
 from collections.abc import Iterable, Iterator
-from typing import Any
 from unittest import mock
 
-from django.db import OperationalError, connection, transaction
-from django.db.models.manager import Manager
+from django.db import IntegrityError
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -40,10 +37,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.playground import scenarios
-from debusine.db.tests.utils import (
-    RunInParallelTransaction,
-    RunInThreadAndCloseDBConnections,
-)
+from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.django.management.tests import call_command
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.management.commands.delete_expired import (
@@ -780,131 +774,137 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         self.out = io.StringIO()
         self.err = io.StringIO()
 
-        self.operation = DeleteOperation(out=self.out, err=self.err)
+        self.operation = DeleteOperation(
+            out=self.out, err=self.err, dry_run=False, verbosity=1
+        )
         self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
-    def assert_delete_expired_run_failed(
-        self,
-        *,
-        expected_artifacts: int,
-        expected_artifact_relations: int,
-        timeout: float,
-        err: io.StringIO,
-    ) -> None:
-        """Assert result of deletion of artifacts when lock table failed."""
-        self.assertEqual(Artifact.objects.count(), expected_artifacts)
-        self.assertEqual(
-            ArtifactRelation.objects.count(), expected_artifact_relations
+    def test_run_skips_locked(self) -> None:
+        """Locked artifacts are skipped."""
+        thread = RunInParallelTransaction(
+            lambda: list(
+                Artifact.objects.filter(
+                    id=self.artifact_2.id
+                ).select_for_update()
+            )
         )
-
-        self.assertEqual(
-            err.getvalue(),
-            f"Lock timed out ({timeout} seconds). Try again.\n",
-        )
-
-    def test_run_cannot_lock_artifact_relation_return_false(self) -> None:
-        """
-        run() cannot lock the tables of Artifact or ArtifactRelation.
-
-        There is another transaction (created via RunInParallelTransaction).
-        DeleteExpiredArtifacts.run() cannot lock the tables.
-        """
-        instances = [self.artifact_1, self.artifact_relation]
-
-        for instance in instances:
-            err = io.StringIO()
-            self.operation._err = err
-
-            delete_expired = DeleteExpiredArtifacts(self.operation)
-            delete_expired._lock_timeout_secs = 0.1
-
-            with self.subTest(instance._meta.object_name):
-                expected_artifacts = Artifact.objects.count()
-                expected_relations = ArtifactRelation.objects.count()
-
-                manager = instance._meta.default_manager
-                assert manager is not None
-
-                thread = RunInParallelTransaction(
-                    lambda: manager.select_for_update().get(pk=instance.pk)
-                )
-
-                thread.start_transaction()
-
-                with self.operation:
-                    self.operation._verbosity = 1
-                    self.operation.dry_run = False
-                    delete_expired.run()
-
-                thread.stop_transaction()
-
-                self.assert_delete_expired_run_failed(
-                    expected_artifacts=expected_artifacts,
-                    expected_artifact_relations=expected_relations,
-                    timeout=delete_expired._lock_timeout_secs,
-                    err=err,
-                )
-
-    @staticmethod
-    def check_table_locked_for(manager: Manager[Any]) -> bool:
-        """
-        Call manager.first(). Expect timeout.
-
-        If it does not time out: raise self.failureException().
-        """
-        with connection.cursor() as cursor:
-            cursor.execute("SET lock_timeout TO '0.1s';")
-
-            try:
-                with transaction.atomic():
-                    manager.first()
-            except OperationalError:
-                table_was_locked = True
-            else:
-                table_was_locked = False  # pragma: no cover
-
-        return table_was_locked
-
-    def test_tables_locked_on_sweep(self) -> None:
-        """Check relevant tables are locked when _sweep() is called."""
-
-        def wait_for_check(*args: Any, **kwargs: Any) -> set[File]:
-            """Notify that _sweep() is called, wait for the check."""
-            sweep_is_called.set()
-            wait_for_check_tables_locked.wait()
-            return set()
-
-        sweep_is_called = threading.Event()
-        wait_for_check_tables_locked = threading.Event()
-
-        patcher = mock.patch.object(
-            self.delete_expired, "_sweep", autospec=True
-        )
-        mocked_sweep = patcher.start()
-        mocked_sweep.side_effect = wait_for_check
-        self.addCleanup(patcher.stop)
+        thread.start_transaction()
 
         with self.operation:
-            self.operation._verbosity = 2
-            self.operation.dry_run = False
-            delete_expired_run = RunInThreadAndCloseDBConnections(
-                self.delete_expired.run
+            self.delete_expired.run()
+
+        thread.stop_transaction()
+
+        self.assertFalse(
+            Artifact.objects.filter(id=self.artifact_1.id).exists()
+        )
+        self.assertTrue(Artifact.objects.filter(id=self.artifact_2.id).exists())
+        self.assertFalse(
+            ArtifactRelation.objects.filter(
+                id=self.artifact_relation.id
+            ).exists()
+        )
+        self.assertEqual(self.err.getvalue(), "")
+
+    def test_run_skips_locked_and_recomputes_expired_artifacts(self) -> None:
+        """
+        If some expired artifacts are skipped due to locks, the expiry job
+        checks for other artifacts that should be kept as a result.
+        """
+        artifact_3, _ = self.playground.create_artifact(expiration_delay=1)
+        artifact_3.created_at = timezone.now() - dt.timedelta(days=2)
+        artifact_3.save()
+        artifact_relation_2 = self.playground.create_artifact_relation(
+            self.artifact_2, artifact_3
+        )
+        artifact_4, _ = self.playground.create_artifact(expiration_delay=1)
+        artifact_4.created_at = timezone.now() - dt.timedelta(days=2)
+        artifact_4.save()
+        artifact_relation_3 = self.playground.create_artifact_relation(
+            artifact_3, artifact_4
+        )
+        artifact_5, _ = self.playground.create_artifact()
+
+        # We have a chain of artifacts 1 -> 2 -> 3 -> 4.  If 2 is locked,
+        # then the chain below it should be kept, although 1 may still be
+        # removed.  A non-expired artifact 5 is also still kept.
+        thread = RunInParallelTransaction(
+            lambda: list(
+                Artifact.objects.filter(
+                    id=self.artifact_2.id
+                ).select_for_update()
             )
-            delete_expired_run.start_in_thread()
+        )
+        thread.start_transaction()
 
-            sweep_is_called.wait()
+        with self.operation:
+            self.delete_expired.run()
 
-            self.assertTrue(self.check_table_locked_for(Artifact.objects))
-            self.assertTrue(
-                self.check_table_locked_for(ArtifactRelation.objects)
+        thread.stop_transaction()
+
+        self.assertFalse(
+            Artifact.objects.filter(id=self.artifact_1.id).exists()
+        )
+        kept_artifact_ids = {
+            self.artifact_2.id,
+            artifact_3.id,
+            artifact_4.id,
+            artifact_5.id,
+        }
+        self.assertCountEqual(
+            Artifact.objects.filter(id__in=kept_artifact_ids).values_list(
+                "id", flat=True
+            ),
+            kept_artifact_ids,
+        )
+        self.assertFalse(
+            ArtifactRelation.objects.filter(
+                id=self.artifact_relation.id
+            ).exists()
+        )
+        kept_relation_ids = {
+            artifact_relation_2.id,
+            artifact_relation_3.id,
+        }
+        self.assertCountEqual(
+            ArtifactRelation.objects.filter(
+                id__in=kept_relation_ids
+            ).values_list("id", flat=True),
+            kept_relation_ids,
+        )
+        self.assertEqual(self.err.getvalue(), "")
+
+    def test_run_blocks_new_relation(self) -> None:
+        """
+        A parallel transaction cannot add a new relation on an artifact that
+        is being expired.
+        """
+        thread = RunInParallelTransaction(
+            lambda: self.playground.create_artifact_relation(
+                self.playground.create_artifact()[0], self.artifact_1
             )
-            self.assertTrue(self.check_table_locked_for(FileInArtifact.objects))
-            self.assertTrue(self.check_table_locked_for(FileInStore.objects))
-            self.assertTrue(self.check_table_locked_for(File.objects))
+        )
+        thread.start_transaction()
 
-            wait_for_check_tables_locked.set()
+        with self.operation:
+            self.delete_expired.run()
 
-            delete_expired_run.join()
+        with self.assertRaisesRegex(
+            IntegrityError, "db_artifactrelation_target_id"
+        ):
+            thread.stop_transaction()
+
+        self.assertFalse(
+            Artifact.objects.filter(
+                id__in={self.artifact_1.id, self.artifact_2.id}
+            ).exists()
+        )
+        self.assertFalse(
+            ArtifactRelation.objects.filter(
+                id=self.artifact_relation.id
+            ).exists()
+        )
+        self.assertEqual(self.err.getvalue(), "")
 
     def test_on_commit_cleanup_delete_files(self) -> None:
         """File is deleted from the store if the transaction is committed."""
@@ -929,7 +929,6 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
         with self.operation:
             self.operation._verbosity = 2
-            self.operation.dry_run = False
             self.delete_expired.run()
 
         self.assertFalse(Artifact.objects.filter(id=artifact.id).exists())
@@ -944,32 +943,70 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
             message_artifacts_deleted + "Deleting 2 files from the store\n",
         )
 
-    def test_deleting_files_artifact_table_is_locked(self) -> None:
-        """Files get deleted while the Artifact table is still locked."""
-        # Delete a relation and an artifact, and create an artifact
-        # that expires tomorrow. This is to simplify the test
-        self.artifact_relation.delete()
-        self.artifact_2.delete()
-        self.playground.create_artifact(expiration_delay=1)
+    def test_delete_files_from_stores_skips_locked(self) -> None:
+        """Locked files are skipped."""
+        expired_file = self.artifact_1.files.get()
+        expired_file_path = (
+            expired_file.fileinstore_set.get()
+            .store.get_backend_object()
+            .get_local_path(expired_file)
+        )
+        assert expired_file_path is not None
+        self.assertTrue(expired_file_path.exists())
 
-        patcher = mock.patch.object(
-            self.delete_expired,
-            "_delete_files_from_stores",
-            autospec=True,
+        thread = RunInParallelTransaction(
+            lambda: list(
+                File.objects.filter(id=expired_file.id).select_for_update()
+            )
         )
-        delete_files_mocked = patcher.start()
-        run_in_thread = RunInThreadAndCloseDBConnections(
-            self.check_table_locked_for, Artifact.objects
-        )
-        delete_files_mocked.side_effect = run_in_thread.run_and_wait
-        self.addCleanup(patcher.stop)
+        thread.start_transaction()
 
         with self.operation:
-            self.operation._verbosity = 1
-            self.operation.dry_run = False
             self.delete_expired.run()
 
-        delete_files_mocked.assert_called()
+        thread.stop_transaction()
+
+        self.assertTrue(File.objects.filter(id=expired_file.id).exists())
+        self.assertTrue(expired_file_path.exists())
+
+    def test_delete_files_from_stores_blocks_new_file_in_artifact(self) -> None:
+        """
+        A parallel transaction cannot add a new reference to a file that is
+        being expired.
+        """
+        expired_file = self.artifact_1.files.get()
+        expired_file_path = (
+            expired_file.fileinstore_set.get()
+            .store.get_backend_object()
+            .get_local_path(expired_file)
+        )
+        assert expired_file_path is not None
+        self.assertTrue(expired_file_path.exists())
+        # Delete the expired artifacts: we're only interested in the file
+        # phase of expiry.
+        self.artifact_relation.delete()
+        self.artifact_1.fileinartifact_set.all().delete()
+        self.artifact_1.delete()
+        self.artifact_2.delete()
+        artifact_3, _ = self.playground.create_artifact()
+
+        thread = RunInParallelTransaction(
+            lambda: FileInArtifact.objects.create(
+                artifact=artifact_3, path="test", file=expired_file
+            )
+        )
+        thread.start_transaction()
+
+        with self.operation:
+            self.delete_expired.run()
+
+        with self.assertRaisesRegex(
+            IntegrityError, "db_fileinartifact_file_id"
+        ):
+            thread.stop_transaction()
+
+        self.assertFalse(File.objects.filter(id=expired_file.id).exists())
+        self.assertFalse(expired_file_path.exists())
 
     def test_delete_files_from_stores_raise_artifact_is_deleted(self) -> None:
         """Artifact is deleted even if the file store deletion fail."""
@@ -984,8 +1021,6 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         self.addCleanup(patcher.stop)
 
         with self.operation:
-            self.operation._verbosity = 0
-            self.operation.dry_run = False
             try:
                 self.delete_expired.run()
             except exception:
