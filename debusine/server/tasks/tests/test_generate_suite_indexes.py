@@ -67,7 +67,7 @@ class GenerateSuiteIndexesTestsBase(ServerTaskTestCase[GenerateSuiteIndexes]):
         )
         return work_request
 
-    def create_task(
+    def create_generatesuiteindexes(
         self,
         *,
         suite_collection: LookupSingle,
@@ -219,7 +219,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
                 item.created_at = created_at
                 item.save()
 
-        task1 = self.create_task(
+        task1 = self.create_generatesuiteindexes(
             suite_collection=suite_collection,
             generate_at=dt.datetime(2024, 12, 15, tzinfo=dt.UTC),
         )
@@ -245,7 +245,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
             ordered=False,
         )
 
-        task2 = self.create_task(
+        task2 = self.create_generatesuiteindexes(
             suite_collection=suite_collection,
             generate_at=dt.datetime(2025, 3, 15, tzinfo=dt.UTC),
         )
@@ -276,7 +276,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
             ordered=False,
         )
 
-        task3 = self.create_task(
+        task3 = self.create_generatesuiteindexes(
             suite_collection=suite_collection,
             generate_at=dt.datetime(2025, 4, 15, tzinfo=dt.UTC),
         )
@@ -361,7 +361,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
             (dt.datetime(2025, 4, 15, tzinfo=dt.UTC), None),
         ):
             with self.subTest(generate_at=generate_at.isoformat()):
-                self.reset_current_task()
+                self.task_reset_current()
                 self.task_data["generate_at"] = generate_at
                 self.assertEqual(self.task.find_newer_item(), expected_item)
 
@@ -485,7 +485,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
     def test_generate_sources(self) -> None:
         """``generate_sources`` generates a ``Sources`` file."""
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
-        task = self.create_task(suite_collection=suite_collection)
+        task = self.create_generatesuiteindexes(
+            suite_collection=suite_collection
+        )
         temp_path = self.create_temporary_directory()
 
         task.generate_sources(temp_path=temp_path, component="main")
@@ -587,7 +589,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
     def test_generate_packages(self) -> None:
         """``generate_packages`` generates a ``Packages`` file."""
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
-        task = self.create_task(suite_collection=suite_collection)
+        task = self.create_generatesuiteindexes(
+            suite_collection=suite_collection
+        )
         temp_path = self.create_temporary_directory()
 
         task.generate_packages(
@@ -669,7 +673,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         self.scenario.suite.data["duplicate_architecture_all"] = True
         self.scenario.suite.save()
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
-        task = self.create_task(suite_collection=suite_collection)
+        task = self.create_generatesuiteindexes(
+            suite_collection=suite_collection
+        )
         temp_path = self.create_temporary_directory()
 
         task.generate_packages(
@@ -772,7 +778,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
     def test_generate_release(self) -> None:
         """``generate_release`` generates a ``Release`` file."""
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
-        task = self.create_task(suite_collection=suite_collection)
+        task = self.create_generatesuiteindexes(
+            suite_collection=suite_collection
+        )
         temp_path = self.create_temporary_directory()
         sources_xz_artifact = self.playground.create_repository_index(
             "Sources.xz"
@@ -857,7 +865,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         self.scenario.suite.data["duplicate_architecture_all"] = True
         self.scenario.suite.save()
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
-        task = self.create_task(suite_collection=suite_collection)
+        task = self.create_generatesuiteindexes(
+            suite_collection=suite_collection
+        )
         temp_path = self.create_temporary_directory()
         sources_xz_artifact = self.playground.create_repository_index(
             "Sources.xz"

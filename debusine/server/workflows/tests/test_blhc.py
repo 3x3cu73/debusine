@@ -46,7 +46,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
@@ -70,7 +70,7 @@ Architecture = NewType("Architecture", str)
 
 
 class BlhcWorkflowTests(
-    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[BlhcWorkflow]
+    RegressionTrackingWorkflowTestMixin, WorkflowTestCase[BlhcWorkflow]
 ):
     """Unit tests for :py:class:`BlhcWorkflow`."""
 

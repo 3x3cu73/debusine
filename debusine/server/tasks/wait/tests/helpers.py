@@ -33,11 +33,13 @@ class WaitTaskTestCase[TaskClass: BaseWaitTask[Any, Any]](
         super().setUp()
         self.mark_running = False
 
-    def setUpWorkRequest(self) -> WorkRequest:
-        """Set up the WorkRequest for the current task."""
+    @override
+    def work_request_create(self, **kwargs: Any) -> WorkRequest:
+        task_data = self.task_data.copy()
+        task_data.update(kwargs)
         work_request = self.playground.create_wait_task(
             task_name=self.task_class.name,
-            task_data=self.task_class.task_data_type(**self.task_data),
+            task_data=self.task_class.task_data_type(**task_data),
             workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
         if self.mark_running:

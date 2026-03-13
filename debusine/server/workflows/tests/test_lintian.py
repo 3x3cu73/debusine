@@ -43,7 +43,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
@@ -68,7 +68,7 @@ from debusine.test.django import preserve_db_task_registry
 
 
 class LintianWorkflowTests(
-    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[LintianWorkflow]
+    RegressionTrackingWorkflowTestMixin, WorkflowTestCase[LintianWorkflow]
 ):
     """Unit tests for :py:class:`LintianWorkflow`."""
 

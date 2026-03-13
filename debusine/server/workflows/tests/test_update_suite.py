@@ -21,12 +21,12 @@ from debusine.db.models import (
 from debusine.server.workflows import UpdateSuiteWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import UpdateSuiteData
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.signing.models import SigningMode
 from debusine.tasks.models import BaseDynamicTaskData
 
 
-class UpdateSuiteWorkflowTests(WorkflowTestBase[UpdateSuiteWorkflow]):
+class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
     """Unit tests for :py:class:`UpdateSuiteWorkflow`."""
 
     def create_release_item(

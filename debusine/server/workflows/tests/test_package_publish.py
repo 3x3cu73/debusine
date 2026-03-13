@@ -34,7 +34,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -72,7 +72,7 @@ class ExpectedCopy:
         return variables
 
 
-class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
+class PackagePublishWorkflowTests(WorkflowTestCase[PackagePublishWorkflow]):
     """Unit tests for :py:class:`PackagePublishWorkflow`."""
 
     scenario = scenarios.DefaultContext()

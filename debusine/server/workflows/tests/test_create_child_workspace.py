@@ -16,12 +16,12 @@ from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateChildWorkspaceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import ChildWorkspaceData
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks.models import BaseDynamicTaskData
 
 
 class CreateChildWorkspaceWorkflowTests(
-    WorkflowTestBase[CreateChildWorkspaceWorkflow]
+    WorkflowTestCase[CreateChildWorkspaceWorkflow]
 ):
     """Unit tests for :py:class:`CreateChildWorkspaceWorkflow`."""
 

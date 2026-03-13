@@ -11,10 +11,10 @@
 
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 
 
-class NoopWorkflowTests(WorkflowTestBase[NoopWorkflow]):
+class NoopWorkflowTests(WorkflowTestCase[NoopWorkflow]):
     """Unit tests for NoopWorkflow class."""
 
     def test_create(self) -> None:

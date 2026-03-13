@@ -28,10 +28,10 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 
 
-class UpdateSuitesWorkflowTests(WorkflowTestBase[UpdateSuitesWorkflow]):
+class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
     """Unit tests for :py:class:`UpdateSuitesWorkflow`."""
 
     scenario = scenarios.DefaultContext()

@@ -14,7 +14,6 @@ import datetime as dt
 import hashlib
 import shlex
 import tarfile
-from functools import cached_property
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
@@ -55,8 +54,33 @@ from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
 
+class CurrentTaskAccessor[ValueType]:
+    """Define a class member that depends on the current task being set."""
+
+    name: str
+
+    def __set_name__(self, owner: type["TaskTestCase[Any]"], name: str) -> None:
+        """Set the field name at class construction."""
+        self.name = name
+
+    def __get__(
+        self,
+        obj: "TaskTestCase[Any]",
+        _: "type[TaskTestCase[Any]] | None" = None,
+    ) -> ValueType:
+        """Initialize the current task the first time the field is accessed."""
+        obj.task_set_current(obj.task_create())
+        return cast(ValueType, obj.__dict__[self.name])
+
+
 class TaskTestCase[TaskClass](TestCase, abc.ABC):
-    """Base test case for all task types."""
+    """
+    Base test case for all task types.
+
+    The task being tested is instantiated the first time it is accessed, so you
+    can edit self.task_data before access to customize the task data for the
+    current test.
+    """
 
     #: Common task data for all tests
     SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
@@ -66,6 +90,11 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
 
     #: Class for the task being tested
     task_class: type[TaskClass]
+
+    #: Tasks instantiated by the current test
+    tasks: list[TaskClass]
+
+    task = CurrentTaskAccessor[TaskClass]()
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Compute cls.task_class."""
@@ -79,36 +108,43 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
     def setUp(self) -> None:
         super().setUp()
         self.task_data = self.SAMPLE_TASK_DATA.copy()
+        self.tasks = []
 
     def tearDown(self) -> None:
         """Delete debug log files directory if it exists."""
-        self.reset_current_task()
+        for task in self.tasks:
+            self.task_teardown(task)
         super().tearDown()
 
     @abc.abstractmethod
-    def setUpTask(self) -> TaskClass:
+    def task_create(self, **kwargs: Any) -> TaskClass:
+        """
+        Instantiate a task using the current task data.
+
+        :param kwargs: if any keyword arguments are provided, they replace the
+          corresponding values in ``self.task_data``.
+        """
+
+    def task_manage(self, task: TaskClass) -> None:
+        """Register a task for task_setup and task_teardown."""
+        self.task_setup(task)
+        self.tasks.append(task)
+
+    def task_setup(self, task: TaskClass) -> None:
         """Instantiate the task to test."""
 
-    def tearDownTask(self, task: TaskClass) -> None:
+    def task_teardown(self, task: TaskClass) -> None:
         """Perform cleanup at the end of the lifetime of the current task."""
 
-    def reset_current_task(self) -> None:
+    def task_reset_current(self) -> None:
         """Remove the current task, if already instantiated."""
-        if (task := self.__dict__.get("task", None)) is None:
-            return
-        self.tearDownTask(task)
-        del self.task
+        self.__dict__.pop("task", None)
 
-    @cached_property
-    def task(self) -> TaskClass:
-        """
-        Return the task being tested.
-
-        This is instantiated the first time it is accessed, so you can edit
-        self.task_data before access to customize the task data for the current
-        test.
-        """
-        return self.setUpTask()
+    def task_set_current(self, task: TaskClass) -> None:
+        """Set the given task as self.task."""
+        if task not in self.tasks:
+            self.task_manage(task)
+        self.__dict__["task"] = task
 
     @abc.abstractmethod
     def compute_scheduler_tags(
@@ -181,18 +217,20 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         self.resolver = MockFieldResolver()
 
     @override
-    def setUpTask(self) -> TaskClass:
-        task = self.task_class(self.task_data)
+    def task_create(self, **kwargs: Any) -> TaskClass:
+        task_data = self.task_data.copy()
+        task_data.update(kwargs)
+        task = self.task_class(task_data)
         # task.workspace_name and task.work_request_id are set by the Worker
         task.work_request_id = 147
         task.workspace_name = "testing"
         return task
 
     @override
-    def tearDownTask(self, task: TaskClass) -> None:
+    def task_teardown(self, task: TaskClass) -> None:
         if task._debug_log_files_directory:
             task._debug_log_files_directory.cleanup()
-        super().tearDownTask(task)
+        super().task_teardown(task)
 
     def get_subject(self) -> str | None:
         """Compute the subject for this task."""
@@ -268,7 +306,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         self.task_data = task_data
 
         # Reset the cached task if one was already built
-        self.reset_current_task()
+        self.task_reset_current()
         # Call self.task to instantiate it, as some test methods call
         # configure_task as a way of instantiating a task with the given
         # arguments and see if it breaks

@@ -36,7 +36,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     SbuildWorkflowDynamicData,
 )
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
@@ -50,7 +50,7 @@ from debusine.test.test_utils import create_system_tarball_data
 
 
 class SbuildWorkflowTests(
-    CollectionTestMixin, WorkflowTestBase[SbuildWorkflow]
+    CollectionTestMixin, WorkflowTestCase[SbuildWorkflow]
 ):
     """Unit tests for SbuildWorkflow class."""
 

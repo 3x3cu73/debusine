@@ -25,7 +25,7 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
@@ -34,7 +34,7 @@ from debusine.tasks.models import (
 
 
 class UpdateEnvironmentsWorkflowTests(
-    CollectionTestMixin, WorkflowTestBase[UpdateEnvironmentsWorkflow]
+    CollectionTestMixin, WorkflowTestCase[UpdateEnvironmentsWorkflow]
 ):
     """Unit tests for UpdateEnvironmentsWorkflow."""
 

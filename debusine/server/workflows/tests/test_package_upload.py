@@ -40,7 +40,7 @@ from debusine.server.workflows.models import (
     PackageUploadWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     InputArtifactMultiple,
@@ -51,7 +51,7 @@ from debusine.tasks.models import (
 )
 
 
-class PackageUploadWorkflowTests(WorkflowTestBase[PackageUploadWorkflow]):
+class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
     """Unit tests for :py:class:`PackageUploadWorkflow`."""
 
     def create_package_upload_workflow(

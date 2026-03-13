@@ -41,7 +41,7 @@ from debusine.server.workflows.reverse_dependencies_autopkgtest import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
@@ -62,7 +62,7 @@ from debusine.test.django import preserve_db_task_registry
 
 
 class ReverseDependenciesAutopkgtestWorkflowTests(
-    WorkflowTestBase[ReverseDependenciesAutopkgtestWorkflow]
+    WorkflowTestCase[ReverseDependenciesAutopkgtestWorkflow]
 ):
     """Unit tests for :py:class:`ReverseDependenciesAutopkgtestWorkflow`."""
 

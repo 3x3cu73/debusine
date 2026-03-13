@@ -37,7 +37,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -54,7 +54,7 @@ from debusine.tasks.models import (
 from debusine.test.django import preserve_db_task_registry
 
 
-class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
+class DebDiffWorkflowTests(WorkflowTestCase[DebDiffWorkflow]):
     """Unit tests for :py:class:`DebDiffWorkflow`."""
 
     origin_source_artifact: ClassVar[Artifact]

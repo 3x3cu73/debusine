@@ -31,7 +31,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
@@ -44,7 +44,7 @@ from debusine.tasks.models import (
 from debusine.test.django import preserve_db_task_registry
 
 
-class MakeSignedSourceWorkflowTests(WorkflowTestBase[MakeSignedSourceWorkflow]):
+class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
 
     source_artifact: ClassVar[Artifact]

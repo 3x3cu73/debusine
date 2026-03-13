@@ -31,7 +31,7 @@ from debusine.server.workflows.models import (
     QAFailOn,
     QAFailurePolicy,
 )
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
@@ -45,7 +45,7 @@ from debusine.tasks.models import (
 )
 
 
-class DebianPipelineWorkflowTests(WorkflowTestBase[DebianPipelineWorkflow]):
+class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
     """Unit tests for :py:class:`DebianPipelineWorkflow`."""
 
     source_artifact: ClassVar[Artifact]
