@@ -20,17 +20,20 @@ from django.db import connections, transaction
 from debusine.db.models import File
 
 
-class RunInParallelTransaction:
+class RunInParallelTransaction[R: Any]:
     """
     Execute a callable in a separate transaction that gets started in a thread.
 
-    The :py:meth:start_transaction() starts a new thread in which it starts
+    The :py:meth:`start_transaction` starts a new thread in which it starts
     the transaction and executes the callable. The transaction then stays
     open and the thread waits until we decide to call
-    :py:meth:stop_transaction().
+    :py:meth:`stop_transaction`.
+
+    Alternatively, use :py:meth:`run_and_wait` to do both the above operations
+    in a single step.
     """
 
-    def __init__(self, to_run: Callable[[], Any]) -> None:
+    def __init__(self, to_run: Callable[[], R]) -> None:
         """
         Create a RunInParallelTransaction object.
 
@@ -41,7 +44,7 @@ class RunInParallelTransaction:
         self._transaction_ready = threading.Event()
         self._transaction_close = threading.Event()
         self._executor: ThreadPoolExecutor | None = None
-        self._future: Future[None] | None = None
+        self._future: Future[R] | None = None
 
     def start_transaction(self) -> None:
         """
@@ -51,12 +54,13 @@ class RunInParallelTransaction:
         :py:meth:stop_transaction() gets called.
         """
 
-        def run_in_thread() -> None:
+        def run_in_thread() -> R:
             try:
                 with transaction.atomic():
-                    self._to_run()
+                    result = self._to_run()
                     self._transaction_ready.set()
                     self._transaction_close.wait()
+                return result
             finally:
                 # Close the DB connection that was opened in this thread
                 # (otherwise the connection is left opened and the test
@@ -67,62 +71,19 @@ class RunInParallelTransaction:
         self._future = self._executor.submit(run_in_thread)
         self._transaction_ready.wait()
 
-    def stop_transaction(self) -> None:
+    def stop_transaction(self) -> R:
         """Close the open transaction and let the thread exit."""
         assert self._executor is not None
         assert self._future is not None
         self._transaction_close.set()
-        assert self._future.result() is None
+        result = self._future.result()
         self._executor.shutdown(wait=True)
+        return result
 
-
-class RunInThreadAndCloseDBConnections:
-    r"""
-    Execute a callable in a different thread.
-
-    Close the database connections in the callable's thread after the callable
-    has run.
-
-    To use this class:
-
-      thread = RunInThreadAndCloseDBConnections(callable, \*args, \*\*kwargs)
-      thread.run_and_wait()
-
-    This waits for ``callable`` to finish, closes the DB connection, and
-    returns ``callable``'s return value.
-    """
-
-    def __init__(
-        self, to_run: Callable[..., Any], *args: Any, **kwargs: Any
-    ) -> None:
-        """
-        Create a RunInThreadAndCloseDBConnections object.
-
-        :param to_run: callable to execute in a thread when run() is called.
-        :param args: args to pass to to_run when it is executed.
-        :param kwargs: kwargs to pass to to_run when it is executed.
-        """
-        self._to_run = to_run
-        self._args = args
-        self._kwargs = kwargs
-
-    def run_and_wait(self) -> Any:
-        r"""
-        Create a new thread and execute the registered callable.
-
-        Wait for the callable to finish and return callable's return value.
-
-        Close the database connections after running the callable, in its
-        thread.
-        """
-        with ThreadPoolExecutor() as executor:
-            future = executor.submit(self._run_and_close_db_connections)
-            result = future.result()
-            return result
-
-    def _run_and_close_db_connections(self) -> None:
-        self._to_run(*self._args, **self._kwargs)
-        connections.close_all()
+    def run_and_wait(self) -> R:
+        """Run the callable in a transaction and wait for it to finish."""
+        self.start_transaction()
+        return self.stop_transaction()
 
 
 def _calculate_hash_from_data(data: bytes) -> bytes:
