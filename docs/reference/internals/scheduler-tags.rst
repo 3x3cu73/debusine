@@ -182,7 +182,7 @@ Describe the availability of a given version of a given task in the worker.
 ``worker:type``
 ~~~~~~~~~~~~~~~
 
-Provenances allowed: *all*.
+Provenances allowed: *system*.
 
 Describe the type of worker:
 
@@ -200,12 +200,6 @@ Possible values:
 .. todo::
 
   ``{task_name:="sign"}:available:purpose`` (when not OpenPGP)
-
-  * ``system:worker_type:{worker_type}``: type of worker, matching the task type
-    that this worker can execute
-
-  * ``$task_name:version:$version``: the worker can execute the task with the
-    given name and version
 
 
 Tags provided by tasks

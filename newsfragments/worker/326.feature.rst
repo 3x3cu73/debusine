@@ -1,0 +1,4 @@
+Restrict ``worker:type:*`` worker-provided tags to the system provenance.
+
+Give that this information is in the database, this prevents a worker
+accidentally or maliciously reporting as the wrong type.
