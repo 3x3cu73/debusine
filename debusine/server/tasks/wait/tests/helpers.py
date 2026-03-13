@@ -9,70 +9,52 @@
 
 """Common test-helper code involving wait tasks."""
 
-from typing import Any
+from typing import Any, override
 
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
+from debusine.db.models import WorkRequest
+from debusine.server.tasks.tests.helpers import DBTaskTestCase
 from debusine.server.tasks.wait import BaseWaitTask
-from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helpers import TaskTestCase
+from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.test.django import TestCase
 
 
 class WaitTaskTestCase[TaskClass: BaseWaitTask[Any, Any]](
-    TaskTestCase[TaskClass], TestCase
+    DBTaskTestCase[TaskClass], TestCase
 ):
     """Common base for wait task tests."""
 
-    task: TaskClass
+    #: Set to true to mark the task as running on creation
+    mark_running: bool
 
-    def compute_scheduler_tags(
-        self, task: TaskClass | None = None
-    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        """Invoke compute_scheduler_tags."""
-        task = task or self.task
-        return task.compute_scheduler_tags()
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.mark_running = False
 
-    def compute_dynamic_data[DTD: BaseDynamicTaskData](
-        self, task: BaseWaitTask[Any, DTD] | None = None
-    ) -> DTD:
-        """Compute dynamic data for this task."""
-        task = task or self.task
-        return task.compute_dynamic_data()
+    def setUpWorkRequest(self) -> WorkRequest:
+        """Set up the WorkRequest for the current task."""
+        work_request = self.playground.create_wait_task(
+            task_name=self.task_class.name,
+            task_data=self.task_class.task_data_type(**self.task_data),
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
+        )
+        if self.mark_running:
+            self.playground.advance_work_request(
+                work_request, mark_running=True
+            )
+        return work_request
 
-    def assertComputesSchedulerTags(
+    @override
+    def build_expected_tag_candidates(
         self, task: TaskClass | None = None, **kwargs: set[str]
-    ) -> None:
-        """
-        Compute scheduler tags and check that they match the expected values.
-
-        To avoid having to repeat common tags for all tests, this generates two
-        expected tag sets with basic value.
-
-        You can specify extra tags to add in arguments named
-        ``{provide|require}_{provenance}`` with tag sets to add to the given
-        expected tag set.
-        """
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         task = task or self.task
-        wr = task.work_request
-        workspace = wr.workspace
-
-        expected_provided, expected_required = (
-            self._build_expected_tag_candidates(**kwargs)
+        provided, required = super().build_expected_tag_candidates(
+            task, **kwargs
         )
-
-        expected_provided.add(
-            ttags.ProvenanceProvided.SYSTEM,
-            {
-                ttags.SCOPE_PREFIX + workspace.scope.name,
-                ttags.WORKSPACE_PREFIX
-                + f"{workspace.scope.name}:{workspace.name}",
-            },
-        )
-        expected_required.add(
+        required.add(
             wtags.ProvenanceRequired.SYSTEM, {wtags.WORKER_TYPE_NOT_ASSIGNABLE}
         )
-
-        provided, required = self.compute_scheduler_tags(task)
-        assert provided.sets == expected_provided.sets
-        assert required.sets == expected_required.sets
+        return provided, required

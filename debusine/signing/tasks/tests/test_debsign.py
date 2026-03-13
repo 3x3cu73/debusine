@@ -160,7 +160,8 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.compute_dynamic_data(), DebsignDynamicData(unsigned_id=2)
+            self.compute_dynamic_data(self.task),
+            DebsignDynamicData(unsigned_id=2),
         )
 
     def test_get_subject(self) -> None:

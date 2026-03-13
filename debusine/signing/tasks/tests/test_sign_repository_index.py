@@ -137,7 +137,7 @@ class SignRepositoryIndexTests(
         ]
 
         self.assertEqual(
-            self.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             SignRepositoryIndexDynamicData(
                 signing_keys=["KEY_SUITE"], unsigned_id=2
             ),
@@ -145,7 +145,7 @@ class SignRepositoryIndexTests(
 
     def test_compute_dynamic_data_signing_keys_from_archive(self) -> None:
         self.assertEqual(
-            self.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             SignRepositoryIndexDynamicData(
                 signing_keys=["KEY_ARCHIVE"], unsigned_id=2
             ),
@@ -166,7 +166,7 @@ class SignRepositoryIndexTests(
             None,
         ]
         self.assertEqual(
-            self.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             SignRepositoryIndexDynamicData(signing_keys=[], unsigned_id=2),
         )
 

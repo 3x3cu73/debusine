@@ -110,8 +110,16 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
         """
         return self.setUpTask()
 
-    def _build_expected_tag_candidates(
-        self, **kwargs: set[str]
+    @abc.abstractmethod
+    def compute_scheduler_tags(
+        self, task: TaskClass | None = None
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """Invoke compute_scheduler_tags."""
+
+    def build_expected_tag_candidates(
+        self,
+        task: TaskClass | None = None,  # noqa: ARG002
+        **kwargs: set[str],
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """
         Build sets of candidate provided and required tags.
@@ -136,6 +144,27 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
                 )
 
         return expected_provided, expected_required
+
+    def assertComputesSchedulerTags(
+        self, task: TaskClass | None = None, **kwargs: set[str]
+    ) -> None:
+        """
+        Compute scheduler tags and check that they match the expected values.
+
+        To avoid having to repeat common tags for all tests, this generates two
+        expected tag sets with basic values, and lets the user add to them.
+
+        You can specify extra tags to add in arguments named
+        ``{provide|require}_{provenance}`` with tag sets to add to the given
+        expected tag set.
+        """
+        task = task or self.task
+        expected_provided, expected_required = (
+            self.build_expected_tag_candidates(task, **kwargs)
+        )
+        provided, required = self.compute_scheduler_tags(task)
+        assert provided.sets == expected_provided.sets
+        assert required.sets == expected_required.sets
 
 
 class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
@@ -177,41 +206,23 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
         return self.task.get_configuration_context()
 
+    @override
     def compute_scheduler_tags(
-        self,
+        self, task: TaskClass | None = None
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        """Invoke compute_scheduler_tags."""
-        self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
-        return self.task.compute_scheduler_tags()
+        task = task or self.task
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        return task.compute_scheduler_tags()
 
     # TODO: this currently cannot use self.task because it cannot be typed to
     # return the task's dynamic data type. Passing self.task is shorter to type
     # than casting or passing the dynamic data type
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
-        self, task: BaseExternalTask[Any, DTD] | None = None
+        self, task: BaseExternalTask[Any, DTD]
     ) -> DTD:
         """Compute dynamic data for this task."""
-        task = task or self.task
         self.resolver.resolve_inputs(task)
         return task.compute_dynamic_data()
-
-    def assertComputesSchedulerTags(self, **kwargs: set[str]) -> None:
-        """
-        Compute scheduler tags and check that they match the expected values.
-
-        To avoid having to repeat common tags for all tests, this generates two
-        expected tag sets with basic values, and lets the user add to them.
-
-        You can specify extra tags to add in arguments named
-        ``{provide|require}_{provenance}`` with tag sets to add to the given
-        expected tag set.
-        """
-        expected_provided, expected_required = (
-            self._build_expected_tag_candidates(**kwargs)
-        )
-        provided, required = self.compute_scheduler_tags()
-        assert provided.sets == expected_provided.sets
-        assert required.sets == expected_required.sets
 
     def mock_debusine(self, task: TaskClass | None = None) -> mock.MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""

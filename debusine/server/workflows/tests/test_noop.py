@@ -22,3 +22,8 @@ class NoopWorkflowTests(WorkflowTestBase[NoopWorkflow]):
         wr = self.playground.create_workflow(task_name="noop")
         wf = self.get_workflow(wr)
         self.assertIsInstance(wf.data, BaseWorkflowData)
+
+    def test_compute_scheduler_tags(self) -> None:
+        wr = self.playground.create_workflow(task_name="noop")
+        wf = self.get_workflow(wr)
+        self.assertComputesSchedulerTags(wf)
