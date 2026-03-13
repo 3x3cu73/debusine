@@ -9,6 +9,18 @@
 
 """DB-side tasks."""
 
-from debusine.db.tasks.base import DBProxyTask, DBTask, DBWorkerTask
+from debusine.db.tasks.base import (
+    DBProxyTask,
+    DBSigningProxyTask,
+    DBTask,
+    DBWorkerProxyTask,
+    DBWorkerTask,
+)
 
-__all__ = ["DBProxyTask", "DBTask", "DBWorkerTask"]
+__all__ = [
+    "DBProxyTask",
+    "DBSigningProxyTask",
+    "DBTask",
+    "DBWorkerProxyTask",
+    "DBWorkerTask",
+]

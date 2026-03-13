@@ -58,6 +58,7 @@ from debusine.tasks.executors import (
     ExecutorInterface,
     InstanceInterface,
 )
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -73,7 +74,6 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
-    MockFieldResolver,
     SampleBaseExternalTask,
     SampleBaseTaskWithExecutor,
 )

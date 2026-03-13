@@ -26,6 +26,7 @@ from debian.deb822 import Deb822
 import debusine.worker.tags as wtags
 from debusine.client.exceptions import ContentValidationError
 from debusine.tasks import TaskConfigError
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     SystemBootstrapData,
@@ -35,10 +36,7 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryType,
 )
 from debusine.tasks.systembootstrap import SystemBootstrap
-from debusine.tasks.tests.helper_mixin import (
-    ExternalTaskHelperMixin,
-    MockFieldResolver,
-)
+from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 

@@ -10,25 +10,21 @@
 """Unit tests for task input fields."""
 
 import inspect
-import re
+from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any, override
+from typing import Any, Self, cast, override
 from unittest import mock
 
 from debusine.artifacts.models import (
     ArtifactCategory,
-    CollectionCategory,
     DebianBinaryPackage,
     DebianUpload,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import (
     BaseExternalTask,
-    BaseTaskWithExecutor,
-    ExtraRepositoryMixin,
     TaskConfigError,
 )
-from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs.inputs import (
     BuildArchitectureInput,
     DataFieldInput,
@@ -46,18 +42,15 @@ from debusine.tasks.inputs.inputs import (
     TaskInput,
     UploadArtifactsInput,
 )
+from debusine.tasks.inputs.mock_resolver import ConcreteFieldResolver
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.inputs.serializers import ScalarSerializer
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskInputArtifact,
-    ExtraDebusineRepository,
-    ExtraExternalRepository,
     InputArtifactMultiple,
-    InputCollectionSingle,
     LookupMultiple,
 )
-from debusine.tasks.tests.helper_mixin import MockFieldResolver
 from debusine.test import TestCase
 from debusine.utils import extract_generic_type_arguments
 
@@ -81,20 +74,12 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         # self.field is typed here, but set later by test methods
         self.field: TI
         # Task database for resolving fields
-        self.field_resolver = MockFieldResolver()
+        self.field_resolver = ConcreteFieldResolver()
         self.lookup_single_artifact = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_single_artifact")
         )
         self.lookup_multiple_artifacts = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_multiple_artifacts")
-        )
-        self.lookup_single_collection = self.enterContext(
-            mock.patch.object(self.field_resolver, "lookup_single_collection")
-        )
-        self.lookup_singleton_collection = self.enterContext(
-            mock.patch.object(
-                self.field_resolver, "lookup_singleton_collection"
-            )
         )
         self.lookup_environment = self.enterContext(
             mock.patch.object(self.field_resolver, "lookup_environment")
@@ -111,6 +96,9 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         self.find_related_artifacts = self.enterContext(
             mock.patch.object(self.field_resolver, "find_related_artifacts")
         )
+        self.get_field = self.enterContext(
+            mock.patch.object(self.field_resolver, "get_field")
+        )
         # Mock task to use for tests
         self.task = mock.MagicMock(spec=self.mock_task_class)
         self.task.name = "TASKNAME"
@@ -124,13 +112,11 @@ class InputTests[TI: TaskInput[Any]](TestCase):
 
     def set_task_data_field_value(self, value: Any) -> None:
         """Mock self.field.get_field to return the given value."""
-        self.get_field = self.enterContext(
-            mock.patch.object(self.field, "get_field", return_value=value)
-        )
+        self.get_field.return_value = value
 
     def resolve(self) -> Any:
         """Call self.field.resolve and return its result."""
-        return self.field.resolve(self.task, self.field_resolver)
+        return self.field.resolve(self.field_resolver)
 
     def make_multi(
         self,
@@ -167,12 +153,11 @@ class ConcreteTaskInput(TaskInput[str]):
         self.value = value
 
     @override
-    def resolve(
-        self,
-        task: BaseExternalTask[Any, Any],
-        field_resolver: FieldResolver,
-    ) -> str:
-        raise NotImplementedError()
+    def get_resolver_method(
+        self, resolver: FieldResolver
+    ) -> Callable[[Self], str]:
+        # Reuse an existing method by casting it to the right type
+        return cast(Callable[[Self], str], resolver.resolve_suitearchiveinput)
 
 
 class TaskInputTest(InputTests[ConcreteTaskInput]):
@@ -231,6 +216,18 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
             TaskConfigError, r"Cannot access unresolved input 'field'"
         ):
             a.field
+
+    def test_default_resolve(self) -> None:
+        self.field = ConcreteTaskInput("test")
+        resolver_method = self.enterContext(
+            mock.patch.object(
+                self.field_resolver,
+                "resolve_suitearchiveinput",
+                return_value=mock.sentinel.result,
+            )
+        )
+        self.assertIs(self.resolve(), mock.sentinel.result)
+        resolver_method.assert_called_once_with(self.field)
 
 
 class TaskFieldContainerTests(TestCase):
@@ -300,11 +297,7 @@ class ConcreteDataFieldInput(DataFieldInput[int, None]):
     serializer = ScalarSerializer(type(None))
 
     @override
-    def resolve(
-        self,
-        task: BaseExternalTask[Any, Any],
-        field_resolver: FieldResolver,
-    ) -> None:
+    def resolve(self, field_resolver: FieldResolver) -> None:
         raise NotImplementedError()
 
 
@@ -317,7 +310,6 @@ class DataFieldInputTest(InputTests[ConcreteDataFieldInput]):
         class Fields(TaskFieldContainer):
             field_default = self.field_class()
             field_test = self.field_class(field="test")
-            field_test_nested = self.field_class(field="test.nested")
 
         self.fields = Fields()
 
@@ -327,53 +319,11 @@ class DataFieldInputTest(InputTests[ConcreteDataFieldInput]):
             "field_default",
         )
 
-    def test_get_field(self) -> None:
-        data = SimpleNamespace()
-        data.value = 1
-        data.unset = None
-        data.nested = SimpleNamespace()
-        data.nested.value = 2
-
-        for field, expected in (
-            ("value", 1),
-            ("nested.value", 2),
-            ("unset", None),
-        ):
-            with self.subTest(field=field):
-                f = ConcreteDataFieldInput(field=field)
-                self.assertEqual(f.get_field(data), expected)
-
-    def test_get_field_fails(self) -> None:
-        data = SimpleNamespace()
-        data.nested = SimpleNamespace()
-
-        for field in ("value", "nested.value"):
-            with (
-                self.subTest(Field=field),
-                self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(f"Invalid input field: {field!r}"),
-                ),
-            ):
-                f = ConcreteDataFieldInput(field=field)
-                f.get_field(data)
-
-    def test_get_field_invalid_type(self) -> None:
-        data = SimpleNamespace()
-
-        value: Any
-        for value in ("foo", [], {}):
-            with self.subTest(value=repr(value)):
-                data.value = value
-                f = ConcreteDataFieldInput(field="value")
-                with self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(
-                        f"Task data field 'value' is {value!r}"
-                        f" which is not of type <class 'int'>"
-                    ),
-                ):
-                    f.get_field(data)
+    def test_field_explicit(self) -> None:
+        self.assertEqual(
+            self.fields.inputs["field_test"].field,  # type: ignore[attr-defined]
+            "test",
+        )
 
 
 class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
@@ -382,11 +332,7 @@ class ConcreteDataListFieldInput(DataListFieldInput[int, None]):
     serializer = ScalarSerializer(type(None))
 
     @override
-    def resolve(
-        self,
-        task: BaseExternalTask[Any, Any],
-        field_resolver: FieldResolver,
-    ) -> None:
+    def resolve(self, field_resolver: FieldResolver) -> None:
         raise NotImplementedError()
 
 
@@ -409,73 +355,6 @@ class DataListFieldInputTest(InputTests[ConcreteDataListFieldInput]):
             "field_default",
         )
 
-    def test_get_field(self) -> None:
-        data = SimpleNamespace()
-        data.empty = []
-        data.value = [1]
-        data.unset = None
-        data.nested = SimpleNamespace()
-        data.nested.value = [2]
-
-        for field, expected in (
-            ("empty", []),
-            ("value", [1]),
-            ("nested.value", [2]),
-            ("unset", []),
-        ):
-            with self.subTest(field=field):
-                f = self.field_class(field=field)
-                self.assertEqual(f.get_field(data), expected)
-
-    def test_get_field_fails(self) -> None:
-        data = SimpleNamespace()
-        data.nested = SimpleNamespace()
-
-        for field in ("value", "nested.value"):
-            with (
-                self.subTest(Field=field),
-                self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(f"Invalid input field: {field!r}"),
-                ),
-            ):
-                f = self.field_class(field=field)
-                f.get_field(data)
-
-    def test_get_field_invalid_type(self) -> None:
-        data = SimpleNamespace()
-
-        value: Any
-        for value in (1, 3.14, object()):
-            with self.subTest(value=repr(value)):
-                data.value = value
-                f = self.field_class(field="value")
-                with self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(
-                        f"Task data field 'value' is {value!r} which is not"
-                        " of type <class 'collections.abc.Collection'>"
-                    ),
-                ):
-                    f.get_field(data)
-
-    def test_get_field_invalid_item_type(self) -> None:
-        data = SimpleNamespace()
-
-        value: Any
-        for value in ([None], ["foo"], [[], 1]):
-            with self.subTest(value=repr(value)):
-                data.value = value
-                f = self.field_class(field="value")
-                with self.assertRaisesRegex(
-                    TaskConfigError,
-                    re.escape(
-                        f"Task data field value[0] is {value[0]!r}"
-                        f" which is not of type <class 'int'>"
-                    ),
-                ):
-                    f.get_field(data)
-
 
 class SingleInputTests(InputTests[SingleInput]):
     """Tests for :py:class:`SingleInput`."""
@@ -488,7 +367,7 @@ class SingleInputTests(InputTests[SingleInput]):
     def test_none(self) -> None:
         self.set_task_data_field_value(None)
         with self.assertRaises(AssertionError):
-            self.field.resolve(self.task, self.field_resolver)
+            self.field.resolve(self.field_resolver)
         self.lookup_single_artifact.assert_not_called()
         self.check_category.assert_not_called()
 
@@ -725,358 +604,44 @@ class UploadArtifactsInputTests(InputTests[UploadArtifactsInput]):
 class EnvironmentInputTests(InputTests[EnvironmentInput]):
     """Tests for :py:class:`EnvironmentInput`."""
 
-    mock_task_class = BaseTaskWithExecutor
-
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        self.task.build_architecture = "BUILDARCH"
-        self.task.backend = "BACKEND"
-
-    def test_defaults(self) -> None:
-        self.field = EnvironmentInput(field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant="TASKNAME",
-            label="field",
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
+        self.assertEqual(
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_environmentinput,
         )
-
-    def test_set_backend_false(self) -> None:
-        self.field = EnvironmentInput(set_backend=False, field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend=None,
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant="TASKNAME",
-            label="field",
-        )
-
-    def test_try_variant_failse(self) -> None:
-        self.field = EnvironmentInput(try_variant=False, field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant=None,
-            label="field",
-        )
-
-    def test_image_category(self) -> None:
-        self.field = EnvironmentInput(
-            image_category=ExecutorImageCategory.TARBALL, field="field"
-        )
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=ExecutorImageCategory.TARBALL,
-            try_variant="TASKNAME",
-            label="field",
-        )
-
-    def test_field_is_required(self) -> None:
-        self.field = EnvironmentInput(field="test")
-        self.set_task_data_field_value(None)
-        with self.assertRaises(AssertionError):
-            self.resolve()
 
 
 class OptionalEnvironmentInputTests(InputTests[OptionalEnvironmentInput]):
     """Tests for :py:class:`OptionalEnvironmentInput`."""
 
-    mock_task_class = BaseTaskWithExecutor
-
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        self.task.build_architecture = "BUILDARCH"
-        self.task.backend = "BACKEND"
-
-    def test_defaults(self) -> None:
-        self.field = OptionalEnvironmentInput(field="field")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_environment.return_value = "foo"
-        self.assertEqual(self.resolve(), "foo")
-        self.check_category.assert_called_once_with("foo")
-        self.lookup_environment.assert_called_once_with(
-            "LOOKUP",
-            architecture="BUILDARCH",
-            backend="BACKEND",
-            default_category=CollectionCategory.ENVIRONMENTS,
-            image_category=None,
-            try_variant="TASKNAME",
-            label="field",
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
+        self.assertEqual(
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_optionalenvironmentinput,
         )
-
-    def test_missing(self) -> None:
-        self.field = OptionalEnvironmentInput(field="field")
-        self.set_task_data_field_value(None)
-        self.assertIsNone(self.resolve())
-        self.check_category.assert_not_called()
-        self.lookup_environment.assert_not_called()
 
 
 class SuiteArchiveInputTests(InputTests[SuiteArchiveInput]):
     """Tests for :py:class:`SuiteArchiveInput`."""
 
-    @override
-    def setUp(self) -> None:
-        super().setUp()
-        self.suite = InputCollectionSingle(
-            collection_id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="sid",
-            data={},
-            lookup="TODO",
-            label="test",
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
+        self.assertEqual(
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_suitearchiveinput,
         )
-        self.archive = InputCollectionSingle(
-            collection_id=2,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.ARCHIVE,
-            name="_",
-            data={},
-            lookup="TODO",
-            label="test",
-        )
-        self.field = self.field_class(field="test")
-        self.set_task_data_field_value("LOOKUP")
-        self.lookup_single_collection.return_value = self.suite
-        self.lookup_singleton_collection.return_value = None
-
-    def test_suite_only(self) -> None:
-        self.assertEqual(self.resolve(), (self.suite, None))
-        self.lookup_single_collection.assert_called_once_with(
-            "LOOKUP", label="test"
-        )
-        self.lookup_singleton_collection.assert_called_once_with(
-            CollectionCategory.ARCHIVE, label="test"
-        )
-
-    def test_suite_archive(self) -> None:
-        self.lookup_singleton_collection.return_value = self.archive
-        self.assertEqual(self.resolve(), (self.suite, self.archive))
-
-    def test_wrong_suite_category(self) -> None:
-        self.lookup_single_collection.return_value = self.suite.model_copy(
-            update={"category": CollectionCategory.TEST}
-        )
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            rf"^test: unexpected collection category: "
-            rf"'{CollectionCategory.TEST}'\. "
-            rf"Expected: '{CollectionCategory.SUITE}'$",
-        ):
-            self.resolve()
 
 
 class ExtraRepositoriesInputTests(InputTests[ExtraRepositoriesInput]):
     """Tests for :py:class:`ExtraRepositoriesInput`."""
 
-    mock_task_class = ExtraRepositoryMixin
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.suite_trixie_local = InputCollectionSingle(
-            collection_id=1,
-            scope_name="scope",
-            workspace_name="workspace",
-            category=CollectionCategory.SUITE,
-            name="trixie-local",
-            data={"components": ["main"]},
-            lookup="TODO",
-            label="test",
-        )
-        self.signing_key = "\n".join(
-            (
-                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                "",
-                "ABCDEFGHI",
-                "-----END PGP PUBLIC KEY BLOCK-----",
-            )
-        )
-        self.field = ExtraRepositoriesInput(field="test")
-        self.get_server_setting.return_value = "deb.example.com"
-
-    def test_none(self) -> None:
-        self.set_task_data_field_value(None)
-        self.assertEqual(self.resolve(), None)
-
-    def test_empty_list(self) -> None:
-        self.set_task_data_field_value([])
-        self.assertEqual(self.resolve(), [])
-
-    def test_external(self) -> None:
-        repo = ExtraExternalRepository(
-            url="https://example.org", suite="sid", components=["main"]
-        )
-        self.set_task_data_field_value([repo])
-        self.assertEqual(self.resolve(), [repo])
-
-        self.lookup_single_collection.assert_not_called()
-        self.get_server_setting.assert_not_called()
-        self.export_suite_signing_keys.assert_not_called()
-
-    def test_debusine(self) -> None:
-        self.lookup_single_collection.return_value = self.suite_trixie_local
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite", components=["main"]
-                )
-            ]
-        )
-        resolved = self.resolve()
+    def test_resolver_method(self) -> None:
+        field = self.field_class()
         self.assertEqual(
-            resolved,
-            [
-                ExtraExternalRepository(
-                    url="http://deb.example.com/scope/workspace",
-                    suite="trixie-local",
-                    components=["main"],
-                    signing_key=self.signing_key,
-                )
-            ],
-        )
-
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.collection_id
-        )
-
-    def test_missing_components(self) -> None:
-        self.lookup_single_collection.return_value = (
-            self.suite_trixie_local.model_copy(update={"data": {}})
-        )
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite", components=None
-                )
-            ]
-        )
-        with self.assertRaisesRegex(
-            TaskConfigError,
-            "'components' not set for trixie-local@debian:suite",
-        ):
-            self.resolve()
-
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_not_called()
-
-    def test_default_components(self) -> None:
-        self.lookup_single_collection.return_value = (
-            self.suite_trixie_local.model_copy(
-                update={"data": {"components": ["main", "contrib", "non-free"]}}
-            )
-        )
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite", components=None
-                )
-            ]
-        )
-
-        resolved = self.resolve()
-        self.assertEqual(
-            resolved,
-            [
-                ExtraExternalRepository(
-                    url="http://deb.example.com/scope/workspace",
-                    suite="trixie-local",
-                    components=["main", "contrib", "non-free"],
-                    signing_key=self.signing_key,
-                )
-            ],
-        )
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.collection_id
-        )
-
-    def test_explicit_components(self) -> None:
-        self.lookup_single_collection.return_value = (
-            self.suite_trixie_local.model_copy(
-                update={"data": {"components": ["main", "contrib", "non-free"]}}
-            )
-        )
-        self.export_suite_signing_keys.return_value = self.signing_key
-        self.set_task_data_field_value(
-            [
-                ExtraDebusineRepository(
-                    suite="trixie-local@debian:suite",
-                    components=["main", "contrib"],
-                )
-            ]
-        )
-        resolved = self.resolve()
-
-        self.assertEqual(
-            resolved,
-            [
-                ExtraExternalRepository(
-                    url="http://deb.example.com/scope/workspace",
-                    suite="trixie-local",
-                    components=["main", "contrib"],
-                    signing_key=self.signing_key,
-                )
-            ],
-        )
-        self.lookup_single_collection.assert_called_with(
-            "trixie-local@debian:suite", label="test"
-        )
-        self.get_server_setting.assert_called_once_with(
-            "DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN"
-        )
-        self.export_suite_signing_keys.assert_called_once_with(
-            self.suite_trixie_local.collection_id
+            field.get_resolver_method(self.field_resolver),
+            self.field_resolver.resolve_extrarepositoriesinput,
         )
 
 
@@ -1102,7 +667,7 @@ class BuildArchitectureInputTests(InputTests[BuildArchitectureInput]):
 
     def setUp(self) -> None:
         super().setUp()
-        self.field = self.field_class()
+        self.field = self.field_class(field="field")
 
     def test_with_value(self) -> None:
         self.set_task_data_field_value("arm64")

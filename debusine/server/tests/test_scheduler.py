@@ -57,6 +57,7 @@ from debusine.server.tasks.wait.models import ConfirmData, DelayData
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     BackendType,
@@ -73,7 +74,6 @@ from debusine.tasks.models import (
     SbuildInput,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import MockFieldResolver
 from debusine.test.django import (
     PlaygroundTestCase,
     TestCase,
@@ -131,7 +131,7 @@ class SchedulerTestCase(PlaygroundTestCase):
     def patch_field_resolver(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         field_resolver_patcher = mock.patch(
-            "debusine.db.tasks.resolver.DBFieldResolver",
+            "debusine.db.tasks.base.DBFieldResolver",
             side_effect=lambda _: self.task_db,
         )
         field_resolver_patcher.start()

@@ -15,7 +15,7 @@ database access.
 """
 
 from collections.abc import Collection as AbcCollection
-from typing import Any, overload, override
+from typing import Any, TYPE_CHECKING, assert_never, overload, override
 
 from django.conf import settings
 
@@ -26,27 +26,38 @@ from debusine.client.models import (
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
-from debusine.db.models.work_requests import WorkRequest
-from debusine.tasks import BaseExternalTask, inputs
+from debusine.tasks import (
+    BaseTaskWithExecutor,
+    TaskConfigError,
+    ensure_collection_category,
+)
 from debusine.tasks.executors import ExecutorImageCategory
+from debusine.tasks.inputs import inputs
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
     BaseTaskInputArtifact,
+    ExtraDebusineRepository,
+    ExtraExternalRepository,
+    ExtraRepository,
     InputArtifactMultiple,
     InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
 )
 
+if TYPE_CHECKING:
+    from debusine.db.tasks import DBTask
+
 
 class DBFieldResolver(FieldResolver):
     """Implementation of database interaction in worker tasks."""
 
-    def __init__(self, work_request: WorkRequest) -> None:
+    def __init__(self, task: "DBTask[Any, Any]") -> None:
         """Construct a :py:class:`DBFieldResolver`."""
-        self.work_request = work_request
+        self.task = task
+        self.work_request = task.work_request
 
     def artifact_as_artifactinfo(
         self, artifact: Artifact, *, label: str, lookup: LookupSingle
@@ -152,42 +163,6 @@ class DBFieldResolver(FieldResolver):
             lookup=[], label=label, artifacts=artifacts
         )
 
-    @overload
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle: ...
-
-    @overload
-    def lookup_single_collection(
-        self,
-        lookup: None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> None: ...
-
-    @override
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle | None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        return (
-            None
-            if lookup is None
-            else self.work_request.lookup_single(
-                lookup=lookup,
-                default_category=default_category,
-                expect_type=LookupChildType.COLLECTION,
-            ).as_info(lookup, label)
-        )
-
     @override
     def get_server_setting(self, setting: str) -> str:
         value = getattr(settings, setting)
@@ -206,19 +181,6 @@ class DBFieldResolver(FieldResolver):
         suite = Collection.objects.get(id=suite_id)
         assert isinstance(suite.manager, DebianSuiteManager)
         return suite.manager.export_signing_keys()
-
-    @override
-    def resolve_inputs(
-        self,
-        task: BaseExternalTask[Any, Any],
-        stage: inputs.Stage | None = None,
-    ) -> None:
-        if stage is None:
-            stage = inputs.Stage.RUNNING
-        for inp in task.inputs.values():
-            if inp.stage > stage:
-                continue
-            inp.resolve_to_task(task, self)
 
     @override
     def lookup_environment(
@@ -244,3 +206,164 @@ class DBFieldResolver(FieldResolver):
                 try_variant=try_variant,
             ).as_info(lookup=lookup, label=label)
         )
+
+    @override
+    def resolve_environmentinput(
+        self, field: inputs.EnvironmentInput
+    ) -> ArtifactInfo:
+        # Prevent import loop
+        from debusine.db.tasks import DBWorkerProxyTask
+
+        assert isinstance(self.task, DBWorkerProxyTask)
+        external_task = self.task.task
+        assert isinstance(external_task, BaseTaskWithExecutor)
+        lookup = self.get_field(field)
+        assert lookup is not None
+        info = self.lookup_environment(
+            lookup,
+            architecture=external_task.build_architecture,
+            backend=external_task.backend if field.set_backend else None,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=field.image_category,
+            try_variant=self.task.name if field.try_variant else None,
+            label=field.field,
+        )
+        field.check_category(info)
+        return info
+
+    @override
+    def resolve_optionalenvironmentinput(
+        self, field: inputs.OptionalEnvironmentInput
+    ) -> ArtifactInfo | None:
+        # Prevent import loop
+        from debusine.db.tasks import DBWorkerProxyTask
+
+        assert isinstance(self.task, DBWorkerProxyTask)
+        external_task = self.task.task
+        assert isinstance(external_task, BaseTaskWithExecutor)
+        lookup = self.get_field(field)
+        if lookup is None:
+            return None
+        info = self.lookup_environment(
+            lookup,
+            architecture=external_task.build_architecture,
+            backend=external_task.backend,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=None,
+            try_variant=self.task.name,
+            label=field.field,
+        )
+        field.check_category(info)
+        return info
+
+    @override
+    def resolve_suitearchiveinput(
+        self, field: inputs.SuiteArchiveInput
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+        # Import here to prevent circular imports.
+        from debusine.server.collections.lookup import lookup_single
+
+        lookup = self.get_field(field)
+        assert lookup is not None
+
+        suite_result = self.work_request.lookup_single(
+            lookup=lookup,
+            expect_type=LookupChildType.COLLECTION,
+        )
+        suite = suite_result.as_info(lookup, field.field)
+
+        ensure_collection_category(
+            configuration_key=field.field,
+            category=suite.category,
+            expected=CollectionCategory.SUITE,
+        )
+
+        archive_lookup = f"_@{CollectionCategory.ARCHIVE}"
+        archive: InputCollectionSingle | None
+        try:
+            archive_result = lookup_single(
+                archive_lookup,
+                workspace=suite_result.collection.workspace,
+                user=self.work_request.created_by,
+                expect_type=LookupChildType.COLLECTION,
+            )
+        except KeyError:
+            archive = None
+        else:
+            archive = (
+                archive_result.as_info(archive_lookup, field.field)
+                if archive_result is not None
+                else None
+            )
+
+        return suite, archive
+
+    def _resolve_extra_repository(
+        self,
+        extra_repository: ExtraRepository,
+    ) -> ExtraExternalRepository:
+        """Resolve a single extra repository into the external form."""
+        # Import here to prevent circular imports
+        from debusine.server.collections import DebianSuiteManager
+
+        match extra_repository:
+            case ExtraDebusineRepository():
+                debusine_fqdn = settings.DEBUSINE_DEBIAN_ARCHIVE_PRIMARY_FQDN
+                suite = self.work_request.lookup_single(
+                    extra_repository.suite,
+                    expect_type=LookupChildType.COLLECTION,
+                ).collection
+                assert isinstance(suite.manager, DebianSuiteManager)
+                components = extra_repository.components
+                if components is None:
+                    if "components" not in suite.data:
+                        raise TaskConfigError(
+                            f"'components' not set for {extra_repository.suite}"
+                        )
+                    components = suite.data["components"]
+                return ExtraExternalRepository(
+                    # Ideally we'd use HTTPS, but that might require
+                    # certificate setup within environments, and we know that
+                    # our own repositories are signed, so HTTP should be good
+                    # enough to use from workers for now.
+                    url=(
+                        f"http://{debusine_fqdn}"
+                        f"/{suite.workspace.scope.name}/{suite.workspace.name}"
+                    ),
+                    suite=suite.name,
+                    components=components,
+                    signing_key=suite.manager.export_signing_keys(),
+                )
+            case ExtraExternalRepository():
+                return extra_repository
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    @override
+    def resolve_extrarepositoriesinput(
+        self, field: inputs.ExtraRepositoriesInput
+    ) -> list[ExtraExternalRepository] | None:
+        extra_repositories = self.get_field(field)
+        if extra_repositories is None:
+            return None
+        return [
+            self._resolve_extra_repository(extra_repository)
+            for extra_repository in extra_repositories
+        ]
+
+    @override
+    def get_field[T](self, field: inputs.DataFieldInput[T, Any]) -> T | None:
+        try:
+            value: Any = field.getter(self.task.data)
+        except AttributeError:
+            raise TaskConfigError(
+                f"Task input attribute {field.field!r} not found"
+            )
+        if value is None:
+            return None
+        if not isinstance(value, field.lookup_type):
+            raise TaskConfigError(
+                f"Task input attribute {field.field!r} is {value!r}"
+                f" which is not of type {field.lookup_type}"
+            )
+        return value

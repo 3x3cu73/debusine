@@ -28,6 +28,7 @@ from debusine.client.models import RelationType
 from debusine.tasks.models import (
     ArtifactInfo,
     BackendType,
+    ExtraExternalRepository,
     InputArtifactMultiple,
     InputCollectionSingle,
     LookupMultiple,
@@ -35,8 +36,8 @@ from debusine.tasks.models import (
 )
 
 if TYPE_CHECKING:
-    from debusine.tasks import BaseExternalTask, inputs
     from debusine.tasks.executors import ExecutorImageCategory
+    from debusine.tasks.inputs import inputs
 
 
 class FieldResolver(ABC):
@@ -127,59 +128,6 @@ class FieldResolver(ABC):
         :return: Information about each artifact.
         """
 
-    @overload
-    @abstractmethod
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle: ...
-
-    @overload
-    @abstractmethod
-    def lookup_single_collection(
-        self,
-        lookup: None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> None: ...
-
-    @abstractmethod
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle | None,
-        *,
-        default_category: CollectionCategory | None = None,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        """
-        Look up a single collection.
-
-        :param lookup: A :ref:`lookup-single`.
-        :param default_category: If the first segment of a string lookup
-          (which normally identifies a collection) does not specify a
-          category, use this as the default category.
-        :return: Information about the collection, or None if the provided
-          lookup is None (for convenience in some call sites).
-        :raises KeyError: if the lookup does not resolve to an item.
-        :raises LookupError: if the lookup is invalid in some way, or does
-          not resolve to a collection.
-        """
-
-    def lookup_singleton_collection(
-        self,
-        category: CollectionCategory,
-        label: str,
-    ) -> InputCollectionSingle | None:
-        """Look up a singleton collection for `category`, if it exists."""
-        try:
-            return self.lookup_single_collection(f"_@{category}", label=label)
-        except KeyError:
-            return None
-
     @abstractmethod
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
@@ -192,10 +140,9 @@ class FieldResolver(ABC):
     def export_suite_signing_keys(self, suite_id: int) -> str | None:
         """Export signing keys for a suite as an ASCII-armored keyring."""
 
-    @abstractmethod
     def resolve_inputs(
         self,
-        task: "BaseExternalTask[Any, Any]",
+        container: "inputs.TaskFieldContainer",
         stage: "inputs.Stage | None" = None,
     ) -> None:
         """
@@ -204,6 +151,15 @@ class FieldResolver(ABC):
         This will look up information required by the input using this task
         database, and make it available to task methods.
         """
+        # Prevent import loop
+        from debusine.tasks.inputs import Stage
+
+        if stage is None:
+            stage = Stage.RUNNING
+        for inp in container.inputs.values():
+            if inp.stage > stage:
+                continue
+            container.__dict__[inp.name] = inp.resolve(self)
 
     @abstractmethod
     def lookup_environment(
@@ -238,3 +194,57 @@ class FieldResolver(ABC):
           no variant
         :return: the ArtifactInfo of a suitable environment artifact
         """
+
+    @abstractmethod
+    def resolve_environmentinput(
+        self, field: "inputs.EnvironmentInput"
+    ) -> ArtifactInfo:
+        """Resolve the value for an EnvironmentInput field."""
+
+    @abstractmethod
+    def resolve_optionalenvironmentinput(
+        self, field: "inputs.OptionalEnvironmentInput"
+    ) -> ArtifactInfo | None:
+        """Resolve the value for an OptionalEnvironmentInput field."""
+
+    @abstractmethod
+    def resolve_suitearchiveinput(
+        self, field: "inputs.SuiteArchiveInput"
+    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+        """Resolve the value for an SuiteArchiveInput field."""
+
+    @abstractmethod
+    def resolve_extrarepositoriesinput(
+        self, field: "inputs.ExtraRepositoriesInput"
+    ) -> list[ExtraExternalRepository] | None:
+        """Resolve the value for an ExtraRepositoriesInput field."""
+
+    @abstractmethod
+    def get_field[T](self, field: "inputs.DataFieldInput[T, Any]") -> T | None:
+        """Lookup the given attribute in the input data."""
+
+    def get_field_collection[T](
+        self, field: "inputs.DataListFieldInput[T, Any]"
+    ) -> AbcCollection[T]:
+        """
+        Lookup the given attribute in the input data.
+
+        The value, if not None, is expected to be, and validated as, a
+        collection of the given ``item_type``.
+        """
+        # Prevent import loop
+        from debusine.tasks import TaskConfigError
+
+        # get_field only uses isinstance, and mypy is being stricter here than
+        # what we need, until there is a way of distinguishing types for
+        # checking from types for instantiating
+        values = self.get_field(field)
+        if values is None:
+            return []
+        for idx, value in enumerate(values):
+            if not isinstance(value, field.item_type):
+                raise TaskConfigError(
+                    f"Task data field {field.field}[{idx}] is {value!r}"
+                    f" which is not of type {field.item_type}"
+                )
+        return values
