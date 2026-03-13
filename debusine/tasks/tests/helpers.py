@@ -18,7 +18,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Protocol, cast, override
+from typing import Any, ClassVar, Protocol, cast, override
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -58,7 +58,7 @@ from debusine.utils import extract_generic_type_arguments
 class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
     """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
 
-    SAMPLE_TASK_DATA: dict[str, Any]
+    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]]
     task_class: type[TaskClass]
     task: TaskClass
 
@@ -107,6 +107,7 @@ class TaskTestCase[TaskClass](TestCase):
 class ExternalTaskTestCase[TaskClass](TaskTestCase[TaskClass]):
     """Base test case for external (worker and signing) tasks."""
 
+    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
     resolver: MockFieldResolver
 
     @override

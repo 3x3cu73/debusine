@@ -388,8 +388,6 @@ class DebsignIntegrationTests(
 ):
     """Integration tests for the :py:class:`Debsign` task."""
 
-    SAMPLE_TASK_DATA: dict[str, Any] = {}
-
     def generate_signing_key(self, service_private_key: PrivateKey) -> Key:
         """Generate a signing key."""
         with (

@@ -783,8 +783,6 @@ class SignIntegrationTests(
 ):
     """Integration tests for the :py:class:`Sign` task."""
 
-    SAMPLE_TASK_DATA: dict[str, Any] = {}
-
     @skipUnless(is_command_available("sbsign"), "requires sbsign")
     def test_uefi(self) -> None:
         """Integration test: sign using a real UEFI key."""

@@ -81,7 +81,7 @@ class SimpleSystemImageBuildTests(
 ):
     """Unit tests for SimpleSystemImageBuild class."""
 
-    SAMPLE_TASK_DATA: dict[str, Any] = {
+    SAMPLE_TASK_DATA = {
         "bootstrap_options": {
             "architecture": "amd64",
             "extra_packages": ["hello"],

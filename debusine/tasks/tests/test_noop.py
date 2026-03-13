@@ -10,7 +10,6 @@
 """Unit tests for the noop task."""
 
 from tempfile import TemporaryDirectory
-from typing import Any
 from unittest import TestCase, mock
 
 import debusine.worker.tags as wtags
@@ -21,8 +20,6 @@ from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 
 class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
     """Test the Noop class."""
-
-    SAMPLE_TASK_DATA: dict[str, Any] = {}
 
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags()

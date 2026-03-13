@@ -9,8 +9,6 @@
 
 """Unit tests for SystemImageBuild class."""
 
-from typing import Any
-
 import debusine.worker.tags as wtags
 from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant
 from debusine.tasks.systemimagebuild import SystemImageBuild
@@ -30,7 +28,7 @@ class SystemImageBuildTests(
 ):
     """Tests SystemImageBuild class."""
 
-    SAMPLE_TASK_DATA: dict[str, Any] = {
+    SAMPLE_TASK_DATA = {
         "bootstrap_options": {
             "architecture": "amd64",
             "extra_packages": ["hello", "python3"],
