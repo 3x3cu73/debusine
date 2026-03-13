@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from pathlib import Path, PurePath
 from subprocess import CalledProcessError, CompletedProcess
 from textwrap import dedent
-from typing import Any, IO
+from typing import Any, ClassVar, IO, override
 from unittest.mock import patch
 
 import requests
@@ -60,7 +60,7 @@ from debusine.server.tasks.aptmirror import (
     PlanAdd,
     PlanReplace,
 )
-from debusine.server.tasks.models import APTMirrorData, APTMirrorFilter
+from debusine.server.tasks.models import APTMirrorFilter
 from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 from debusine.tasks import TaskConfigError
 from debusine.test.test_utils import data_generator
@@ -70,11 +70,28 @@ from debusine.utils import calculate_hash
 class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     """Test the :py:class:`APTMirror` task."""
 
+    SAMPLE_TASK_DATA = {
+        "collection": "bookworm",
+        "url": "https://deb.debian.org/debian",
+        "suite": "bookworm",
+        "components": ["main"],
+        "architectures": None,
+    }
+
+    bookworm: ClassVar[Collection]
+
+    @override
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.bookworm = cls.create_suite_collection("bookworm")
+
+    @classmethod
     def create_suite_collection(
-        self, name: str, workspace: Workspace | None = None
+        cls, name: str, workspace: Workspace | None = None
     ) -> Collection:
         """Create a `debian:suite` collection."""
-        return self.playground.create_collection(
+        return cls.playground.create_collection(
             name=name, category=CollectionCategory.SUITE, workspace=workspace
         )
 
@@ -87,7 +104,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         components: list[str] | None = None,
         signing_key: str | None = None,
         filters: list[APTMirrorFilter] | None = None,
-        authentication: str | None = None,
     ) -> APTMirror:
         """Create an instance of the :py:class:`APTMirror` task."""
         task_data: dict[str, Any] = {
@@ -104,14 +120,8 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             task_data["signing_key"] = signing_key
         if filters is not None:
             task_data["filters"] = filters
-        if authentication is not None:
-            task_data["authentication"] = authentication
-        apt_mirror = self.playground.create_server_task(
-            task_name="aptmirror", task_data=APTMirrorData(**task_data)
-        )
-        task = apt_mirror.get_task()
-        assert isinstance(task, APTMirror)
-        return task
+        self.task_data = task_data
+        return self.task
 
     def create_source_package_artifact(
         self, name: str, version: str, paths: list[str]
@@ -352,19 +362,15 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_files_match(artifact, files)
 
     def test_compute_scheduler_tags(self) -> None:
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertComputesSchedulerTags(task)
+        self.assertComputesSchedulerTags()
 
     def test_collection(self) -> None:
         """`collection` looks up the requested collection by name."""
-        bookworm = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertEqual(task.collection, bookworm)
+        self.assertEqual(self.task.collection, self.bookworm)
 
     def test_collection_nonexistent(self) -> None:
         """`collection` raises exception: collection doesn't exist."""
-        task = self.create_apt_mirror_task("nonexistent")
+        self.task_data["collection"] = "nonexistent"
         with self.assertRaisesRegex(
             TaskConfigError,
             (
@@ -372,14 +378,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 "'debian:suite' not found"
             ),
         ):
-            task.collection
+            self.task.collection
 
     def test_collection_wrong_category(self) -> None:
         """`collection` raises exception: wrong category."""
-        self.playground.create_collection(
-            name="bookworm", category=CollectionCategory.ENVIRONMENTS
-        )
-        task = self.create_apt_mirror_task("bookworm")
+        self.bookworm.category = CollectionCategory.ENVIRONMENTS
+        self.bookworm.save()
         with self.assertRaisesRegex(
             TaskConfigError,
             (
@@ -387,13 +391,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 "'debian:suite' not found"
             ),
         ):
-            task.collection
+            self.task.collection
 
     def test_collection_wrong_workspace(self) -> None:
         """`collection` raises exception: wrong category."""
         workspace = self.playground.create_workspace(name="other")
-        self.create_suite_collection(name="bookworm", workspace=workspace)
-        task = self.create_apt_mirror_task("bookworm")
+        self.bookworm.workspace = workspace
+        self.bookworm.save()
         with self.assertRaisesRegex(
             TaskConfigError,
             (
@@ -401,60 +405,57 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 "'debian:suite' not found"
             ),
         ):
-            task.collection
+            self.task.collection
 
     def test_authentication_data_none(self) -> None:
-        task = self.create_apt_mirror_task("bookworm")
-        self.assertIsNone(task.authentication_data)
+        self.assertIsNone(self.task.authentication_data)
 
     def test_authentication_data_no_asset_usage(self) -> None:
+        self.task_data["authentication"] = "test"
         self.playground.create_apt_authentication_asset(name="test")
-        task = self.create_apt_mirror_task("bookworm", authentication="test")
         with self.assertRaisesRegex(
             InconsistentMirrorError,
-            f"{task.work_request.created_by} cannot use asset 'test' for APT"
-            f" authentication",
+            f"{self.task.work_request.created_by} cannot use asset 'test'"
+            " for APT authentication",
         ):
-            self.assertIsNone(task.authentication_data)
+            self.task.authentication_data
 
     def test_authentication_data_no_permission(self) -> None:
+        self.task_data["authentication"] = "test"
         authentication = self.playground.create_apt_authentication_asset(
             name="test"
         )
         self.playground.create_asset_usage(authentication)
-        task = self.create_apt_mirror_task("bookworm", authentication="test")
         with self.assertRaisesRegex(
             InconsistentMirrorError,
-            f"{task.work_request.created_by} cannot use asset 'test' for APT"
-            f" authentication",
+            f"{self.task.work_request.created_by} cannot use asset 'test'"
+            " for APT authentication",
         ):
-            self.assertIsNone(task.authentication_data)
+            self.task.authentication_data
 
     def test_authentication_data_with_permission(self) -> None:
+        self.task_data["authentication"] = "test"
         authentication = self.playground.create_apt_authentication_asset(
             name="test"
         )
         authentication_usage = self.playground.create_asset_usage(
             authentication
         )
-        task = self.create_apt_mirror_task("bookworm", authentication="test")
         with self.playground.assign_role(
             authentication_usage,
-            task.work_request.created_by,
+            self.task.work_request.created_by,
             AssetUsage.Roles.APT_AUTHENTICATOR,
         ):
             self.assertEqual(
-                task.authentication_data, authentication.data_model
+                self.task.authentication_data, authentication.data_model
             )
 
     def test_fetch_meta_indexes(self) -> None:
         """`fetch_meta_indexes` sets up apt and calls "apt-get update"."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
 
         with patch("subprocess.run") as mock_run:
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
         self.assertTrue((temp_path / "etc/apt/apt.conf.d").is_dir())
         self.assertFalse((temp_path / "etc/apt/auth.conf.d").is_dir())
@@ -492,30 +493,29 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             capture_output=True,
         )
         self.assertEqual(
-            task.get_apt_release_file_name(temp_path, "Release"),
+            self.task.get_apt_release_file_name(temp_path, "Release"),
             "deb.debian.org_debian_dists_bookworm_Release",
         )
 
     def test_fetch_meta_indexes_with_authentication(self) -> None:
+        self.task_data["authentication"] = "test"
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         authentication = self.playground.create_apt_authentication_asset(
             name="test", username="test-username", password="test-password"
         )
         authentication_usage = self.playground.create_asset_usage(
             authentication
         )
-        task = self.create_apt_mirror_task("bookworm", authentication="test")
 
         with (
             self.playground.assign_role(
                 authentication_usage,
-                task.work_request.created_by,
+                self.task.work_request.created_by,
                 AssetUsage.Roles.APT_AUTHENTICATOR,
             ),
             patch("subprocess.run"),
         ):
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
         self.assertEqual(
             (temp_path / "etc/apt/auth.conf.d/test.conf").read_text(),
@@ -528,14 +528,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ),
         )
         self.assertEqual(
-            task.get_apt_release_file_name(temp_path, "Release"),
+            self.task.get_apt_release_file_name(temp_path, "Release"),
             "deb.debian.org_debian_dists_bookworm_Release",
         )
 
     def test_fetch_meta_indexes_flat(self) -> None:
         """`fetch_meta_indexes` handles flat repositories."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", url="https://deb.example.org/", suite="./"
         )
@@ -561,7 +560,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_fetch_meta_indexes_with_signing_key(self) -> None:
         """`fetch_meta_indexes` handles a signing key."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm",
             signing_key=(
@@ -595,9 +593,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_fetch_meta_indexes_logs_errors(self) -> None:
         """`fetch_meta_indexes` logs stderr on failure."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
         with (
             patch(
                 "subprocess.run",
@@ -612,7 +607,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ),
             self.assertRaises(CalledProcessError),
         ):
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
     def test_get_release_path_prefers_InRelease(self) -> None:
         temp_path = self.create_temporary_directory()
@@ -683,14 +678,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
         data = next(data_generator(16))
 
         with responses.RequestsMock() as rsps:
-            rsps.add(responses.GET, f"{task.data.url}/file", body=data)
+            rsps.add(responses.GET, f"{self.task.data.url}/file", body=data)
 
             self.assertTrue(
-                task.fetch_archive_file(
+                self.task.fetch_archive_file(
                     temp_path,
                     "file",
                     expected_size=len(data),
@@ -703,17 +697,16 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     @responses.activate
     def test_fetch_archive_file_escapes_root(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
-
         with self.assertRaisesRegex(
             InconsistentMirrorError,
             re.escape(f"'../file' escapes {temp_path}"),
         ):
-            task.fetch_archive_file(
+            self.task.fetch_archive_file(
                 temp_path, "../file", expected_size=0, expected_sha256=""
             )
 
     def test_fetch_archive_file_with_authentication(self) -> None:
+        self.task_data["authentication"] = "test"
         temp_path = self.create_temporary_directory()
         authentication = self.playground.create_apt_authentication_asset(
             name="test", username="test-username", password="test-password"
@@ -721,20 +714,19 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         authentication_usage = self.playground.create_asset_usage(
             authentication
         )
-        task = self.create_apt_mirror_task("bookworm", authentication="test")
         data = next(data_generator(16))
 
         with (
             self.playground.assign_role(
                 authentication_usage,
-                task.work_request.created_by,
+                self.task.work_request.created_by,
                 AssetUsage.Roles.APT_AUTHENTICATOR,
             ),
             responses.RequestsMock() as rsps,
         ):
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/file",
+                f"{self.task.data.url}/file",
                 match=[
                     header_matcher(
                         {
@@ -749,7 +741,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             )
 
             self.assertTrue(
-                task.fetch_archive_file(
+                self.task.fetch_archive_file(
                     temp_path,
                     "file",
                     expected_size=len(data),
@@ -761,24 +753,22 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file_not_found_allowed(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
-
         with (
             responses.RequestsMock() as rsps,
             self.assertLogsContains(
-                f"{task.data.url}/file not found; skipping",
+                f"{self.task.data.url}/file not found; skipping",
                 logger="debusine.server.tasks.aptmirror",
                 level=logging.INFO,
             ),
         ):
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/file",
+                f"{self.task.data.url}/file",
                 status=requests.codes.not_found,
             )
 
             self.assertFalse(
-                task.fetch_archive_file(
+                self.task.fetch_archive_file(
                     temp_path,
                     "file",
                     expected_size=0,
@@ -789,12 +779,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file_not_found_error(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
-
         with (
             responses.RequestsMock() as rsps,
             self.assertLogsContains(
-                f"Failed to download {task.data.url}/file",
+                f"Failed to download {self.task.data.url}/file",
                 logger="debusine.server.tasks.aptmirror",
                 level=logging.ERROR,
             ),
@@ -802,11 +790,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         ):
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/file",
+                f"{self.task.data.url}/file",
                 status=requests.codes.not_found,
             )
 
-            task.fetch_archive_file(
+            self.task.fetch_archive_file(
                 temp_path,
                 "file",
                 expected_size=0,
@@ -816,22 +804,21 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file_unauthorized_allowed(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
-
         for status in (requests.codes.unauthorized, requests.codes.forbidden):
             with (
                 self.subTest(status=status),
                 responses.RequestsMock() as rsps,
                 self.assertLogsContains(
-                    f"{task.data.url}/file not authorized; skipping",
+                    f"{self.task.data.url}/file not authorized; skipping",
                     logger="debusine.server.tasks.aptmirror",
                     level=logging.INFO,
                 ),
             ):
-                rsps.add(responses.GET, f"{task.data.url}/file", status=status)
-
+                rsps.add(
+                    responses.GET, f"{self.task.data.url}/file", status=status
+                )
                 self.assertFalse(
-                    task.fetch_archive_file(
+                    self.task.fetch_archive_file(
                         temp_path,
                         "file",
                         expected_size=0,
@@ -842,22 +829,22 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file_unauthorized_error(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
-
         for status in (requests.codes.unauthorized, requests.codes.forbidden):
             with (
                 self.subTest(status=status),
                 responses.RequestsMock() as rsps,
                 self.assertLogsContains(
-                    f"Failed to download {task.data.url}/file",
+                    f"Failed to download {self.task.data.url}/file",
                     logger="debusine.server.tasks.aptmirror",
                     level=logging.ERROR,
                 ),
                 self.assertRaises(requests.HTTPError),
             ):
-                rsps.add(responses.GET, f"{task.data.url}/file", status=status)
+                rsps.add(
+                    responses.GET, f"{self.task.data.url}/file", status=status
+                )
 
-                task.fetch_archive_file(
+                self.task.fetch_archive_file(
                     temp_path,
                     "file",
                     expected_size=0,
@@ -867,7 +854,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file_wrong_size(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
         data = next(data_generator(16))
 
         with (
@@ -877,9 +863,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 "Expected 'file' to have size 32 bytes; got 16 bytes",
             ),
         ):
-            rsps.add(responses.GET, f"{task.data.url}/file", body=data)
+            rsps.add(responses.GET, f"{self.task.data.url}/file", body=data)
 
-            task.fetch_archive_file(
+            self.task.fetch_archive_file(
                 temp_path,
                 "file",
                 expected_size=32,
@@ -890,7 +876,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_archive_file_wrong_sha256(self) -> None:
         temp_path = self.create_temporary_directory()
-        task = self.create_apt_mirror_task("bookworm")
         data = next(data_generator(16))
         sha256 = hashlib.sha256(data).hexdigest()
 
@@ -902,9 +887,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 f" got '{sha256}'",
             ),
         ):
-            rsps.add(responses.GET, f"{task.data.url}/file", body=data)
+            rsps.add(responses.GET, f"{self.task.data.url}/file", body=data)
 
-            task.fetch_archive_file(
+            self.task.fetch_archive_file(
                 temp_path,
                 "file",
                 expected_size=16,
@@ -915,7 +900,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_indexes(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm", components=["contrib"])
 
         origin_path = temp_path / "origin"
@@ -1015,7 +999,8 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             )
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/dists/bookworm/contrib/i18n/Translation-en.bz2",
+                f"{task.data.url}/dists/bookworm/contrib/i18n/"
+                "Translation-en.bz2",
                 body=origin_translation_en_bz2_path.read_bytes(),
             )
 
@@ -1072,7 +1057,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_indexes_flat(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", url="https://deb.example.org/", suite="./"
         )
@@ -1134,7 +1118,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_indexes_honours_components(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm", components=["contrib"])
 
         origin_path = temp_path / "origin"
@@ -1198,7 +1181,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_indexes_honours_architectures(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task("bookworm", architectures=["s390x"])
 
         origin_path = temp_path / "origin"
@@ -1275,9 +1257,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_fetch_indexes_no_alternatives_found(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
         origin_path = temp_path / "origin"
         origin_sources_path = origin_path / "main/source/Sources"
         origin_sources_path.parent.mkdir(parents=True)
@@ -1292,7 +1271,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
         with (
             responses.RequestsMock() as rsps,
-            patch.object(task, "get_release_path", return_value=release_path),
+            patch.object(
+                self.task, "get_release_path", return_value=release_path
+            ),
             self.assertRaisesRegex(
                 InconsistentMirrorError,
                 "No alternatives found for 'main/source/Sources'",
@@ -1300,18 +1281,14 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         ):
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/dists/bookworm/main/source/Sources",
+                f"{self.task.data.url}/dists/bookworm/main/source/Sources",
                 status=requests.codes.not_found,
             )
-
-            task.fetch_indexes(temp_path)
+            self.task.fetch_indexes(temp_path)
 
     def test_plan_sources_add(self) -> None:
         """`plan_sources` plans to add sources to the collection."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
         indexes_path = temp_path / "indexes"
         sources_path = indexes_path / "dists/bookworm/main/source/Sources"
         sources_path.parent.mkdir(parents=True)
@@ -1329,8 +1306,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 indexes_path / "dists/bookworm", release, (sources_path,)
             )
 
-        with patch.object(task, "get_release_path", return_value=release_path):
-            plan = task.plan_sources(temp_path)
+        with patch.object(
+            self.task, "get_release_path", return_value=release_path
+        ):
+            plan = self.task.plan_sources(temp_path)
 
         self.assertEqual(
             [(a.name, a.contents["Package"], a.component) for a in plan.add],
@@ -1342,9 +1321,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_sources_replace(self) -> None:
         """`plan_sources` plans to replace sources in the collection."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
+        collection = self.bookworm
         source_package_artifacts = [
             self.create_source_package_artifact(
                 name=name,
@@ -1356,7 +1333,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1408,8 +1385,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 indexes_path / "dists/bookworm", release, (sources_path,)
             )
 
-        with patch.object(task, "get_release_path", return_value=release_path):
-            plan = task.plan_sources(temp_path)
+        with patch.object(
+            self.task, "get_release_path", return_value=release_path
+        ):
+            plan = self.task.plan_sources(temp_path)
 
         self.assertEqual(plan.add, [])
         self.assertEqual(
@@ -1424,9 +1403,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_sources_remove(self) -> None:
         """`plan_sources` plans to remove sources from the collection."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
-
+        collection = self.bookworm
         source_package_artifacts = [
             self.create_source_package_artifact(
                 name=name,
@@ -1438,7 +1415,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1454,8 +1431,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 indexes_path / "dists/bookworm", release, (sources_path,)
             )
 
-        with patch.object(task, "get_release_path", return_value=release_path):
-            plan = task.plan_sources(temp_path)
+        with patch.object(
+            self.task, "get_release_path", return_value=release_path
+        ):
+            plan = self.task.plan_sources(temp_path)
 
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
@@ -1464,7 +1443,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_sources_inconsistent(self) -> None:
         """`plan_sources` fails with the same source in multiple components."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", components=["main", "contrib"]
         )
@@ -1500,7 +1478,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_plan_sources_filters(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm",
             filters=[
@@ -1548,28 +1525,27 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_source(self) -> None:
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
                 rsps.add(
                     responses.GET,
-                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    f"{self.task.data.url}/pool/main/h/hello/{name}",
                     body=(temp_path / name).read_bytes(),
                 )
 
-            task.add_source(
+            self.task.add_source(
                 temp_path,
                 PlanAdd[Sources](
                     name="hello_1.0", contents=sources_entry, component="main"
@@ -1582,7 +1558,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_matches(
             source_item.artifact,
             ArtifactCategory.SOURCE_PACKAGE,
-            task.workspace,
+            self.task.workspace,
             {
                 "name": "hello",
                 "version": "1.0",
@@ -1597,7 +1573,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             },
         )
         item = collection.child_items.get()
-        self.assertEqual(item.created_by_user, task.work_request.created_by)
+        self.assertEqual(
+            item.created_by_user, self.task.work_request.created_by
+        )
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "devel")
 
@@ -1610,7 +1588,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         )
         archive.data["may_reuse_versions"] = True
         archive.save()
-        bookworm = self.create_suite_collection("bookworm")
+        bookworm = self.bookworm
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
         archive.manager.add_collection(trixie, user=user)
@@ -1723,7 +1701,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_source_can_rewind(self) -> None:
         """There may already be a newer version of this source package."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
+        collection = self.bookworm
         collection.manager.add_artifact(
             self.playground.create_artifact(
                 category=ArtifactCategory.SOURCE_PACKAGE,
@@ -1734,27 +1712,26 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
-        task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
                 rsps.add(
                     responses.GET,
-                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    f"{self.task.data.url}/pool/main/h/hello/{name}",
                     body=(temp_path / name).read_bytes(),
                 )
 
-            task.add_source(
+            self.task.add_source(
                 temp_path,
                 PlanAdd[Sources](
                     name="hello_1.0", contents=sources_entry, component="main"
@@ -1767,7 +1744,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_matches(
             source_item.artifact,
             ArtifactCategory.SOURCE_PACKAGE,
-            task.workspace,
+            self.task.workspace,
             {
                 "name": "hello",
                 "version": "1.0",
@@ -1782,37 +1759,36 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             },
         )
         self.assertEqual(
-            source_item.created_by_user, task.work_request.created_by
+            source_item.created_by_user, self.task.work_request.created_by
         )
         self.assertEqual(source_item.data["component"], "main")
         self.assertEqual(source_item.data["section"], "devel")
 
     def test_add_source_ignore_unauthorized(self) -> None:
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         hello_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
         skip_entry = self.write_sample_source_package(temp_path, "skip", "1.0")
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
                 rsps.add(
                     responses.GET,
-                    f"{task.data.url}/pool/main/h/hello/{name}",
+                    f"{self.task.data.url}/pool/main/h/hello/{name}",
                     body=(temp_path / name).read_bytes(),
                 )
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/s/skip/skip_1.0.dsc",
+                f"{self.task.data.url}/pool/main/s/skip/skip_1.0.dsc",
                 status=requests.codes.unauthorized,
             )
 
@@ -1820,7 +1796,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 ("hello_1.0", hello_entry),
                 ("skip_1.0", skip_entry),
             ):
-                task.add_source(
+                self.task.add_source(
                     temp_path,
                     PlanAdd[Sources](
                         name=name,
@@ -1838,14 +1814,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_update_sources(self) -> None:
         """`update_sources` executes a plan to update sources."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
+        collection = self.bookworm
         collection.data["may_reuse_versions"] = True
         collection.save()
-        task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         source_package_artifacts = [
@@ -1859,7 +1834,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1887,7 +1862,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ],
             remove=[items[1]],
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in (
@@ -1899,12 +1874,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 src_name = name.split("_", 1)[0]
                 rsps.add(
                     responses.GET,
-                    f"{task.data.url}/pool/main/{make_source_prefix(src_name)}"
-                    f"/{src_name}/{name}",
+                    f"{self.task.data.url}/pool/main/"
+                    f"{make_source_prefix(src_name)}/{src_name}/{name}",
                     body=(temp_path / name).read_bytes(),
                 )
 
-            task.update_sources(temp_path, plan)
+            self.task.update_sources(temp_path, plan)
 
         active_items = {
             item.name: item
@@ -1932,8 +1907,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_binaries_add(self) -> None:
         """`plan_binaries` plans to add binaries to the collection."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
 
         indexes_path = temp_path / "indexes"
         packages_path = (
@@ -1954,8 +1927,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 indexes_path / "dists/bookworm", release, (packages_path,)
             )
 
-        with patch.object(task, "get_release_path", return_value=release_path):
-            plan = task.plan_binaries(temp_path)
+        with patch.object(
+            self.task, "get_release_path", return_value=release_path
+        ):
+            plan = self.task.plan_binaries(temp_path)
 
         self.assertEqual(
             [(a.name, a.contents["Package"], a.component) for a in plan.add],
@@ -1975,7 +1950,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         multiple architectures in the same component.
         """
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", architectures=["amd64", "s390x"]
         )
@@ -2021,8 +1995,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_binaries_replace(self) -> None:
         """`plan_binaries` plans to replace binaries in the collection."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
 
         binary_package_artifacts = [
             self.create_binary_package_artifact(
@@ -2038,7 +2011,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2085,8 +2058,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 indexes_path / "dists/bookworm", release, (packages_path,)
             )
 
-        with patch.object(task, "get_release_path", return_value=release_path):
-            plan = task.plan_binaries(temp_path)
+        with patch.object(
+            self.task, "get_release_path", return_value=release_path
+        ):
+            plan = self.task.plan_binaries(temp_path)
 
         self.assertEqual(plan.add, [])
         self.assertEqual(
@@ -2101,8 +2076,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_binaries_remove(self) -> None:
         """`plan_binaries` plans to remove binaries from the collection."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
 
         binary_package_artifacts = [
             self.create_binary_package_artifact(
@@ -2118,7 +2092,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2140,8 +2114,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 indexes_path / "dists/bookworm", release, (packages_path,)
             )
 
-        with patch.object(task, "get_release_path", return_value=release_path):
-            plan = task.plan_binaries(temp_path)
+        with patch.object(
+            self.task, "get_release_path", return_value=release_path
+        ):
+            plan = self.task.plan_binaries(temp_path)
 
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
@@ -2150,7 +2126,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_binaries_inconsistent_different_binaries(self) -> None:
         """`plan_binaries` fails with conflicting binaries."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", architectures=["amd64", "s390x"]
         )
@@ -2193,7 +2168,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_binaries_inconsistent_different_component(self) -> None:
         """`plan_binaries` fails with the same binary in multiple components."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", components=["main", "contrib"]
         )
@@ -2231,7 +2205,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_plan_binaries_filters(self) -> None:
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm",
             filters=[
@@ -2298,12 +2271,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_binary(self) -> None:
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -2315,7 +2287,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2323,11 +2295,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ).read_bytes()
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/h/hello/"
+                "libhello1_1.0-1_amd64.deb",
                 body=deb_contents,
             )
 
-            task.add_binary(
+            self.task.add_binary(
                 temp_path,
                 PlanAdd[Packages](
                     name="libhello1_1.0-1_amd64",
@@ -2344,7 +2317,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            task.workspace,
+            self.task.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2361,7 +2334,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         item = collection.child_items.get()
-        self.assertEqual(item.created_by_user, task.work_request.created_by)
+        self.assertEqual(
+            item.created_by_user, self.task.work_request.created_by
+        )
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
@@ -2369,12 +2344,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_binary_with_epoch(self) -> None:
         """`add_binary` handles downloaded binary packages with epochs."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -2385,7 +2359,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_name="hello",
             section="libs",
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2393,11 +2367,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ).read_bytes()
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/h/hello/"
+                "libhello1_1.0-1_amd64.deb",
                 body=deb_contents,
             )
 
-            task.add_binary(
+            self.task.add_binary(
                 temp_path,
                 PlanAdd[Packages](
                     name="libhello1_1:1.0-1_amd64",
@@ -2414,7 +2389,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            task.workspace,
+            self.task.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2431,7 +2406,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         item = collection.child_items.get()
-        self.assertEqual(item.created_by_user, task.work_request.created_by)
+        self.assertEqual(
+            item.created_by_user, self.task.work_request.created_by
+        )
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
@@ -2439,12 +2416,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_binary_relates_to_source(self) -> None:
         """`add_binary` adds a relation to a matching source package."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         source_package_artifacts = [
@@ -2456,7 +2432,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         for source_package_artifact in source_package_artifacts:
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
 
@@ -2469,7 +2445,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2477,11 +2453,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ).read_bytes()
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/h/hello/"
+                "libhello1_1.0-1_amd64.deb",
                 body=deb_contents,
             )
 
-            task.add_binary(
+            self.task.add_binary(
                 temp_path,
                 PlanAdd[Packages](
                     name="libhello1_1.0-1_amd64",
@@ -2502,14 +2479,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_binary_no_source_relation_if_may_reuse_versions(self) -> None:
         """`add_binary` doesn't add source relations if `may_reuse_versions`."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
+        collection = self.bookworm
         collection.data["may_reuse_versions"] = True
         collection.save()
-        task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         source_package_artifact = self.create_source_package_artifact(
@@ -2517,7 +2493,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         )
         collection.manager.add_artifact(
             source_package_artifact,
-            user=task.work_request.created_by,
+            user=self.task.work_request.created_by,
             variables={"component": "main", "section": "devel"},
         )
 
@@ -2530,7 +2506,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2538,11 +2514,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ).read_bytes()
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/h/hello/"
+                "libhello1_1.0-1_amd64.deb",
                 body=deb_contents,
             )
 
-            task.add_binary(
+            self.task.add_binary(
                 temp_path,
                 PlanAdd[Packages](
                     name="libhello1_1.0-1_amd64",
@@ -2567,7 +2544,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         )
         archive.data["may_reuse_versions"] = True
         archive.save()
-        bookworm = self.create_suite_collection("bookworm")
+        bookworm = self.bookworm
         trixie = self.create_suite_collection("trixie")
         archive.manager.add_collection(bookworm, user=user)
         archive.manager.add_collection(trixie, user=user)
@@ -2703,7 +2680,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_binary_can_rewind(self) -> None:
         """There may already be a newer version of this binary package."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
+        collection = self.bookworm
         collection.manager.add_artifact(
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -2719,11 +2696,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 "priority": "optional",
             },
         )
-        task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -2735,7 +2711,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2743,11 +2719,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ).read_bytes()
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/h/hello/libhello1_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/h/hello/"
+                "libhello1_1.0-1_amd64.deb",
                 body=deb_contents,
             )
 
-            task.add_binary(
+            self.task.add_binary(
                 temp_path,
                 PlanAdd[Packages](
                     name="libhello1_1.0-1_amd64",
@@ -2764,7 +2741,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_matches(
             binary_item.artifact,
             ArtifactCategory.BINARY_PACKAGE,
-            task.workspace,
+            self.task.workspace,
             {
                 "srcpkg_name": "hello",
                 "srcpkg_version": "1:1.0-1",
@@ -2781,7 +2758,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         self.assertEqual(
-            binary_item.created_by_user, task.work_request.created_by
+            binary_item.created_by_user, self.task.work_request.created_by
         )
         self.assertEqual(binary_item.data["component"], "main")
         self.assertEqual(binary_item.data["section"], "libs")
@@ -2790,12 +2767,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_binary_ignore_unauthorized(self) -> None:
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         hello_entry = self.write_sample_binary_package(
@@ -2804,18 +2780,18 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         skip_entry = self.write_sample_binary_package(
             temp_path, "skip", "1.0-1", "amd64"
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (temp_path / "hello_1.0-1_amd64.deb").read_bytes()
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/h/hello/hello_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/h/hello/hello_1.0-1_amd64.deb",
                 body=deb_contents,
             )
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/pool/main/s/skip/skip_1.0-1_amd64.deb",
+                f"{self.task.data.url}/pool/main/s/skip/skip_1.0-1_amd64.deb",
                 status=requests.codes.unauthorized,
             )
 
@@ -2823,7 +2799,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 ("hello_1.0-1_amd64", hello_entry),
                 ("skip_1.0-1_amd64", skip_entry),
             ):
-                task.add_binary(
+                self.task.add_binary(
                     temp_path,
                     PlanAdd[Packages](
                         name=name,
@@ -2843,14 +2819,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_update_binaries(self) -> None:
         """`update_binaries` executes a plan to update binaries."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
+        collection = self.bookworm
         collection.data["may_reuse_versions"] = True
         collection.save()
-        task = self.create_apt_mirror_task("bookworm")
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         binary_package_artifacts = [
@@ -2867,7 +2842,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2905,19 +2880,19 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ],
             remove=[items[1]],
         )
-        task.work_request.set_current()
+        self.task.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("to-add_1.0_amd64.deb", "to-replace_1.0_amd64.deb"):
                 src_name = name.split("_", 1)[0]
                 rsps.add(
                     responses.GET,
-                    f"{task.data.url}/pool/main/{make_source_prefix(src_name)}"
-                    f"/{src_name}/{name}",
+                    f"{self.task.data.url}/pool/main/"
+                    f"{make_source_prefix(src_name)}/{src_name}/{name}",
                     body=(temp_path / name).read_bytes(),
                 )
 
-            task.update_binaries(temp_path, plan)
+            self.task.update_binaries(temp_path, plan)
 
         active_items = {
             item.name: item
@@ -2941,11 +2916,9 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_indexes_add(self) -> None:
         """``plan_indexes`` plans to add indexes to the collection."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
 
         with patch("subprocess.run"):
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
         indexes_path = temp_path / "indexes"
         sources_path = indexes_path / "dists/bookworm/main/source/Sources.xz"
@@ -2969,7 +2942,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 (sources_path, packages_path),
             )
 
-        plan = task.plan_indexes(temp_path)
+        plan = self.task.plan_indexes(temp_path)
 
         self.assertEqual(
             [(a.name, a.contents["Filename"], a.component) for a in plan.add],
@@ -2985,7 +2958,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_indexes_add_flat(self) -> None:
         """``plan_indexes`` handles flat repositories."""
         temp_path = self.create_temporary_directory()
-        self.create_suite_collection("bookworm")
         task = self.create_apt_mirror_task(
             "bookworm", url="https://example.org/flat", suite="./"
         )
@@ -3016,11 +2988,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_indexes_replace(self) -> None:
         """``plan_indexes`` plans to replace indexes in the collection."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
 
         with patch("subprocess.run"):
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
         indexes_path = temp_path / "indexes"
         sources_path = indexes_path / "dists/bookworm/main/source/Sources"
@@ -3057,7 +3028,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3066,7 +3037,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ) in repository_index_artifacts.items()
         }
 
-        plan = task.plan_indexes(temp_path)
+        plan = self.task.plan_indexes(temp_path)
 
         self.assertEqual(plan.add, [])
         self.assertEqual(
@@ -3089,11 +3060,10 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_plan_indexes_remove(self) -> None:
         """``plan_indexes`` plans to remove indexes from the collection."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
 
         with patch("subprocess.run"):
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
         indexes_path = temp_path / "indexes"
         sources_path = indexes_path / "dists/bookworm/main/source/Sources"
@@ -3128,7 +3098,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3137,7 +3107,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ) in repository_index_artifacts.items()
         }
 
-        plan = task.plan_indexes(temp_path)
+        plan = self.task.plan_indexes(temp_path)
 
         self.assertEqual(plan.add, [])
         self.assertEqual(plan.replace, [])
@@ -3146,12 +3116,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
     def test_add_index(self) -> None:
         """``add_index`` adds a repository index."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         prefix = "deb.debian.org_debian_dists_bookworm"
@@ -3159,8 +3128,8 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with lzma.open(sources_path, "wt") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
 
-        task.work_request.set_current()
-        task.add_index(
+        self.task.work_request.set_current()
+        self.task.add_index(
             name="main/source/Sources.xz",
             paragraph=Deb822(
                 {
@@ -3176,28 +3145,27 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.assert_artifact_matches(
             sources_item.artifact,
             ArtifactCategory.REPOSITORY_INDEX,
-            task.workspace,
+            self.task.workspace,
             {"path": "main/source/Sources.xz"},
             {"Sources.xz": sources_path.read_bytes()},
         )
         self.assertEqual(
-            sources_item.created_by_user, task.work_request.created_by
+            sources_item.created_by_user, self.task.work_request.created_by
         )
         self.assertEqual(sources_item.data["path"], "main/source/Sources.xz")
 
     def test_update_indexes(self) -> None:
         """``update_indexes`` executes a plan to update repository indexes."""
         temp_path = self.create_temporary_directory()
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         with patch("subprocess.run"):
-            task.fetch_meta_indexes(temp_path)
+            self.task.fetch_meta_indexes(temp_path)
 
         lists_path = temp_path / "var/lib/apt/lists"
         prefix = "deb.debian.org_debian_dists_bookworm"
@@ -3229,7 +3197,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=task.work_request.created_by,
+                user=self.task.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3264,8 +3232,8 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             remove=[items["non-free/source/Sources"]],
         )
 
-        task.work_request.set_current()
-        task.update_indexes(plan)
+        self.task.work_request.set_current()
+        self.task.update_indexes(plan)
 
         active_items = {
             item.name: item
@@ -3323,12 +3291,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
                 (origin_sources_path, origin_packages_path),
             )
 
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
         self.playground.create_group_role(
-            task.workspace,
+            self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[task.work_request.created_by],
+            users=[self.task.work_request.created_by],
         )
 
         def fake_run(
@@ -3368,12 +3335,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         ):
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/dists/bookworm/main/source/Sources",
+                f"{self.task.data.url}/dists/bookworm/main/source/Sources",
                 body=origin_sources_path.read_bytes(),
             )
             rsps.add(
                 responses.GET,
-                f"{task.data.url}/dists/bookworm/main/binary-amd64/Packages",
+                f"{self.task.data.url}/dists/bookworm/main/binary-amd64/"
+                "Packages",
                 body=origin_packages_path.read_bytes(),
             )
             for hello_name in (
@@ -3383,12 +3351,12 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ):
                 rsps.add(
                     responses.GET,
-                    f"{task.data.url}/pool/main/h/hello/{hello_name}",
+                    f"{self.task.data.url}/pool/main/h/hello/{hello_name}",
                     body=(temp_path / hello_name).read_bytes(),
                 )
 
             assert acquired
-            self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
+            self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         self.assertQuerySetEqual(
             collection.child_items.values_list("name", flat=True),
@@ -3404,8 +3372,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_execute_lock_error(self) -> None:
         """The task fails if its lock is already held."""
-        collection = self.create_suite_collection("bookworm")
-        task = self.create_apt_mirror_task("bookworm")
+        collection = self.bookworm
 
         with (
             self.separate_connection(conflicting_alias := "conflicting-lock"),
@@ -3420,7 +3387,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ),
         ):
             assert acquired
-            task.execute()
+            self.task.execute()
 
     def test_label(self) -> None:
         """Test get_label."""

@@ -55,8 +55,14 @@ from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
 
-class TaskTestCase[TaskClass](TestCase):
+class TaskTestCase[TaskClass](TestCase, abc.ABC):
     """Base test case for all task types."""
+
+    #: Common task data for all tests
+    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
+    #: Test-specific task data. It is initialized with SAMPLE_TASK_DATA and can
+    #: be edited freely
+    task_data: dict[str, Any]
 
     #: Class for the task being tested
     task_class: type[TaskClass]
@@ -68,6 +74,41 @@ class TaskTestCase[TaskClass](TestCase):
         # The task class used for this test suite, computed by introspecting
         # the type argument used to specialize this generic class.
         [cls.task_class] = extract_generic_type_arguments(cls, TaskTestCase)
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data = self.SAMPLE_TASK_DATA.copy()
+
+    def tearDown(self) -> None:
+        """Delete debug log files directory if it exists."""
+        self.reset_current_task()
+        super().tearDown()
+
+    @abc.abstractmethod
+    def setUpTask(self) -> TaskClass:
+        """Instantiate the task to test."""
+
+    def tearDownTask(self, task: TaskClass) -> None:
+        """Perform cleanup at the end of the lifetime of the current task."""
+
+    def reset_current_task(self) -> None:
+        """Remove the current task, if already instantiated."""
+        if (task := self.__dict__.get("task", None)) is None:
+            return
+        self.tearDownTask(task)
+        del self.task
+
+    @cached_property
+    def task(self) -> TaskClass:
+        """
+        Return the task being tested.
+
+        This is instantiated the first time it is accessed, so you can edit
+        self.task_data before access to customize the task data for the current
+        test.
+        """
+        return self.setUpTask()
 
     def _build_expected_tag_candidates(
         self, **kwargs: set[str]
@@ -102,11 +143,6 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
 ):
     """Base test case for external (worker and signing) tasks."""
 
-    #: Common task data for all tests
-    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
-    #: Test-specific task data. It is initialized with SAMPLE_TASK_DATA and can
-    #: be edited freely
-    task_data: dict[str, Any]
     #: Field resolver for the test
     resolver: MockFieldResolver
 
@@ -114,43 +150,20 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
     def setUp(self) -> None:
         super().setUp()
         self.resolver = MockFieldResolver()
-        self.task_data = self.SAMPLE_TASK_DATA.copy()
 
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        self.reset_current_task()
-        super().tearDown()
-
+    @override
     def setUpTask(self) -> TaskClass:
-        """Instantiate the task to test."""
         task = self.task_class(self.task_data)
         # task.workspace_name and task.work_request_id are set by the Worker
         task.work_request_id = 147
         task.workspace_name = "testing"
         return task
 
+    @override
     def tearDownTask(self, task: TaskClass) -> None:
-        """Perform cleanup at the end of the lifetime of the current task."""
         if task._debug_log_files_directory:
             task._debug_log_files_directory.cleanup()
-
-    def reset_current_task(self) -> None:
-        """Remove the current task, if already instantiated."""
-        if (task := self.__dict__.get("task", None)) is None:
-            return
-        self.tearDownTask(task)
-        del self.task
-
-    @cached_property
-    def task(self) -> TaskClass:
-        """
-        Return the task being tested.
-
-        This is instantiated the first time it is accessed, so you can edit
-        self.task_data before access to customize the task data for the current
-        test.
-        """
-        return self.setUpTask()
+        super().tearDownTask(task)
 
     def get_subject(self) -> str | None:
         """Compute the subject for this task."""

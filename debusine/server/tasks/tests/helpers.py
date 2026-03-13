@@ -26,7 +26,33 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
 ):
     """Common base for server task tests."""
 
-    task: TaskClass
+    #: Set to True to have dynamic data computed for a test
+    with_dynamic_data: bool
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.with_dynamic_data = False
+
+    @override
+    def setUpTask(self) -> TaskClass:
+        work_request = self.playground.create_server_task(
+            task_name=self.task_class.name,
+            task_data=self.task_class.task_data_type(**self.task_data),
+        )
+        if self.with_dynamic_data:
+            self.playground.advance_work_request(
+                work_request, assign_new_worker=True
+            )
+        task = work_request.get_task()
+        assert isinstance(task, self.task_class)
+        return task
+
+    @override
+    def tearDownTask(self, task: TaskClass) -> None:
+        if task._debug_log_files_directory:
+            task._debug_log_files_directory.cleanup()
+        super().tearDownTask(task)
 
     def compute_scheduler_tags(
         self, task: TaskClass | None = None
@@ -34,6 +60,16 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
         """Invoke compute_scheduler_tags."""
         task = task or self.task
         return task.compute_scheduler_tags()
+
+    # TODO: this currently cannot use self.task because it cannot be typed to
+    # return the task's dynamic data type. Passing self.task is shorter to type
+    # than casting or passing the dynamic data type
+    def compute_dynamic_data[DTD: BaseDynamicTaskData](
+        self, task: BaseServerTask[Any, DTD] | None = None
+    ) -> DTD:
+        """Compute dynamic data for this task."""
+        task = task or self.task
+        return task.compute_dynamic_data()
 
     def assertComputesSchedulerTags(
         self, task: TaskClass | None = None, **kwargs: set[str]
