@@ -104,13 +104,23 @@ class TaskTestCase[TaskClass](TestCase):
         return expected_provided, expected_required
 
 
+class ExternalTaskTestCase[TaskClass](TaskTestCase[TaskClass]):
+    """Base test case for external (worker and signing) tasks."""
+
+    resolver: MockFieldResolver
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.resolver = MockFieldResolver()
+
+
 class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
-    TaskTestCase[TaskClass]
+    ExternalTaskTestCase[TaskClass]
 ):
     """Helper mixin for Task tests."""
 
     task: TaskClass
-    resolver: MockFieldResolver
 
     def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
         """

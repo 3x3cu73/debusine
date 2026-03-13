@@ -12,7 +12,7 @@
 import copy
 import shlex
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 from unittest import mock
 from unittest.mock import call
 
@@ -20,7 +20,6 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import MmDebstrap
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     MmDebstrapBootstrapOptions,
@@ -68,16 +67,6 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.resolver = MockFieldResolver()
 
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags(

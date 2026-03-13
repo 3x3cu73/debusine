@@ -12,7 +12,6 @@
 from typing import Any
 
 import debusine.worker.tags as wtags
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant
 from debusine.tasks.systemimagebuild import SystemImageBuild
 from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
@@ -68,16 +67,6 @@ class SystemImageBuildTests(
         """Initialize test."""
         super().setUp()
         self.configure_task()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.resolver = MockFieldResolver()
 
     def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(

@@ -27,9 +27,8 @@ from debusine.client.models import (
 )
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks import inputs
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helpers import TaskTestCase
+from debusine.tasks.tests.helpers import ExternalTaskTestCase
 from debusine.test.test_utils import create_artifact_response
 from debusine.utils import calculate_hash
 
@@ -43,7 +42,7 @@ class TaskTestProtocol[TaskClass: BaseSigningTask[Any, Any]](Protocol):
 
 
 class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
-    TaskTestCase[TaskClass]
+    ExternalTaskTestCase[TaskClass]
 ):
     """Helper mixin for Task tests."""
 
@@ -51,7 +50,6 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     def setUp(self) -> None:
         super().setUp()
         self.example_url = "http://example.org/"
-        self.resolver = MockFieldResolver()
         self.task_data = cast(
             TaskTestProtocol[TaskClass], self
         ).SAMPLE_TASK_DATA.copy()

@@ -37,7 +37,6 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
     AutopkgtestNeedsInternet,
@@ -93,9 +92,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         self.task.workspace_name = "testing"
         self.task.work_request_id = 170
 
-        self.resolver = MockFieldResolver(
-            extra_repositories=None,
-        )
+        self.resolver.set(extra_repositories=None)
         self.resolver.set_field_artifact(
             "environment",
             id=1,

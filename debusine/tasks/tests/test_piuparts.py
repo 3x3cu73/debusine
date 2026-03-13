@@ -39,7 +39,6 @@ from debusine.client.models import (
     RelationType,
 )
 from debusine.tasks import Piuparts, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BackendType,
     BaseTaskInputArtifact,
@@ -94,9 +93,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.resolver = MockFieldResolver(
-            extra_repositories=None,
-        )
+        self.resolver.set(extra_repositories=None)
         self.resolver.set_field_artifact(
             "environment",
             id=1,

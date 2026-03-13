@@ -37,7 +37,6 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BackendType,
     ExtraExternalRepository,
@@ -96,9 +95,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task.work_request_id = 5
         self.task.workspace_name = "testing"
 
-        self.resolver = MockFieldResolver(
-            extra_repositories=None,
-            debusine_fqdn="debusine.example.com",
+        self.resolver.set(
+            extra_repositories=None, debusine_fqdn="debusine.example.com"
         )
         self.resolver.set_field_artifact(
             "environment",

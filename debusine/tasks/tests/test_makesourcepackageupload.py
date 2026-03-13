@@ -24,7 +24,6 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MakeSourcePackageUpload, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import MakeSourcePackageUploadDynamicData
 from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
@@ -64,7 +63,6 @@ class MakeSourcePackageUploadTests(
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.resolver = MockFieldResolver()
         self.resolver.set_field_artifact(
             "environment",
             id=1,

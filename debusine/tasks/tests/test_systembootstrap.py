@@ -26,7 +26,6 @@ from debian.deb822 import Deb822
 import debusine.worker.tags as wtags
 from debusine.client.exceptions import ContentValidationError
 from debusine.tasks import TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     SystemBootstrapData,
@@ -85,16 +84,6 @@ class SystemBootstrapTests(
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.resolver = MockFieldResolver()
 
     def test_configure_task(self) -> None:
         """Ensure self.SAMPLE_TASK_DATA is valid."""

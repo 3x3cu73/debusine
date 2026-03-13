@@ -29,7 +29,6 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import ExtractForSigning, FALLBACK_ARCHITECTURE
 from debusine.tasks.extract_for_signing import ExtractError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
     ExtractForSigningDynamicData,
@@ -91,7 +90,6 @@ class ExtractForSigningTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.resolver = MockFieldResolver()
         self.resolver.set_field_artifact(
             "environment",
             id=1,

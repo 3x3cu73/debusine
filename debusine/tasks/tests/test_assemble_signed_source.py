@@ -39,7 +39,6 @@ from debusine.client.models import (
 )
 from debusine.tasks import AssembleSignedSource, FALLBACK_ARCHITECTURE
 from debusine.tasks.assemble_signed_source import AssembleError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     AssembleSignedSourceDynamicData,
     BaseTaskInputArtifact,
@@ -93,7 +92,6 @@ class AssembleSignedSourceTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.resolver = MockFieldResolver()
         self.resolver.set_field_artifact(
             "environment",
             id=1,

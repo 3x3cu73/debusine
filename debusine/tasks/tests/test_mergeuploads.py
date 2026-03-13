@@ -28,7 +28,6 @@ from debusine.artifacts.models import (
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MergeUploads, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.mergeuploads import MergeUploadsError
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
@@ -66,7 +65,6 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.resolver = MockFieldResolver()
         self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(

@@ -33,7 +33,6 @@ from debusine.artifacts.models import (
 from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BackendType,
     BaseTaskInputArtifact,
@@ -86,7 +85,6 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.resolver = MockFieldResolver()
         self.resolver.set_field_artifact(
             "environment",
             id=1,

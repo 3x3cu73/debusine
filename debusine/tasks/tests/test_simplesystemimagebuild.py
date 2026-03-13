@@ -21,7 +21,6 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import SimpleSystemImageBuild
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DiskImageFormat,
@@ -119,16 +118,6 @@ class SimpleSystemImageBuildTests(
         """Initialize test."""
         super().setUp()
         self.configure_task()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.resolver = MockFieldResolver()
 
     def tearDown(self) -> None:
         """Delete objects."""

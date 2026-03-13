@@ -16,7 +16,6 @@ from unittest import TestCase, mock
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import Noop, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 
 
@@ -24,12 +23,6 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
     """Test the Noop class."""
 
     SAMPLE_TASK_DATA: dict[str, Any] = {}
-
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.resolver = MockFieldResolver()
-        self.configure_task()
 
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags()
