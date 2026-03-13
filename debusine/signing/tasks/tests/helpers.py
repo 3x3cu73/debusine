@@ -9,9 +9,8 @@
 
 """Helpers for testing signing tasks."""
 
-from functools import cached_property
 from pathlib import Path
-from typing import Any, Protocol, cast, override
+from typing import Any, Protocol, override
 from unittest import mock
 
 from django.utils import timezone
@@ -50,14 +49,6 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     def setUp(self) -> None:
         super().setUp()
         self.example_url = "http://example.org/"
-        self.task_data = cast(
-            TaskTestProtocol[TaskClass], self
-        ).SAMPLE_TASK_DATA.copy()
-
-    @cached_property
-    def task(self) -> TaskClass:
-        """Return the task being tested."""
-        return self.task_class(self.task_data)
 
     def compute_scheduler_tags[DTD: BaseDynamicTaskData](
         self, task: BaseSigningTask[Any, DTD] | None = None

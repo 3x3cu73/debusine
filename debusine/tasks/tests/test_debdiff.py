@@ -11,7 +11,6 @@
 
 import itertools
 import re
-from typing import Any
 from unittest.mock import call
 
 import debusine.tasks.tags as ttags
@@ -46,17 +45,6 @@ class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.configure_task()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
         self.resolver.set_field_artifact(
             "environment",
             id=1,

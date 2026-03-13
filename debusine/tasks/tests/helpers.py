@@ -14,6 +14,7 @@ import datetime as dt
 import hashlib
 import shlex
 import tarfile
+from functools import cached_property
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
@@ -66,6 +67,7 @@ class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
 class TaskTestCase[TaskClass](TestCase):
     """Base test case for all task types."""
 
+    #: Class for the task being tested
     task_class: type[TaskClass]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -104,33 +106,66 @@ class TaskTestCase[TaskClass](TestCase):
         return expected_provided, expected_required
 
 
-class ExternalTaskTestCase[TaskClass](TaskTestCase[TaskClass]):
+class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
+    TaskTestCase[TaskClass]
+):
     """Base test case for external (worker and signing) tasks."""
 
+    #: Common task data for all tests
     SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
+    #: Test-specific task data. It is initialized with SAMPLE_TASK_DATA and can
+    #: be edited freely
+    task_data: dict[str, Any]
+    #: Field resolver for the test
     resolver: MockFieldResolver
 
     @override
     def setUp(self) -> None:
         super().setUp()
         self.resolver = MockFieldResolver()
+        self.task_data = self.SAMPLE_TASK_DATA.copy()
+
+    def tearDown(self) -> None:
+        """Delete debug log files directory if it exists."""
+        self.reset_current_task()
+        super().tearDown()
+
+    def setUpTask(self) -> TaskClass:
+        """Instantiate the task to test."""
+        task = self.task_class(self.task_data)
+        # task.workspace_name and task.work_request_id are set by the Worker
+        task.work_request_id = 147
+        task.workspace_name = "testing"
+        return task
+
+    def tearDownTask(self, task: TaskClass) -> None:
+        """Perform cleanup at the end of the lifetime of the current task."""
+        if task._debug_log_files_directory:
+            task._debug_log_files_directory.cleanup()
+
+    def reset_current_task(self) -> None:
+        """Remove the current task, if already instantiated."""
+        if (task := self.__dict__.get("task", None)) is None:
+            return
+        self.tearDownTask(task)
+        del self.task
+
+    @cached_property
+    def task(self) -> TaskClass:
+        """
+        Return the task being tested.
+
+        This is instantiated the first time it is accessed, so you can edit
+        self.task_data before access to customize the task data for the current
+        test.
+        """
+        return self.setUpTask()
 
 
 class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
     ExternalTaskTestCase[TaskClass]
 ):
     """Helper mixin for Task tests."""
-
-    task: TaskClass
-
-    def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
-        """
-        Create a task with the given task data.
-
-        This should not be used directly by tests, but may be overridden by
-        variants of this mixin.
-        """
-        return self.task_class(task_data)
 
     def configure_task(
         self,
@@ -160,8 +195,14 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         if remove:
             for key in remove:
                 task_data.pop(key, None)
+        self.task_data = task_data
 
-        self.task = self._create_task(task_data)
+        # Reset the cached task if one was already built
+        self.reset_current_task()
+        # Call self.task to instantiate it, as some test methods call
+        # configure_task as a way of instantiating a task with the given
+        # arguments and see if it breaks
+        self.task
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Invoke can_run_on."""

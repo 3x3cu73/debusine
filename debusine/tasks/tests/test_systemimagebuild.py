@@ -61,11 +61,6 @@ class SystemImageBuildTests(
         },
     }
 
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.configure_task()
-
     def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(
             self.task.get_provided_worker_tags(),

@@ -70,27 +70,6 @@ class AssembleSignedSourceTests(
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        self.task.work_request_id = 147
-        self.task.workspace_name = "testing"
 
         self.resolver.set_field_artifact(
             "environment",
@@ -123,6 +102,12 @@ class AssembleSignedSourceTests(
                 ),
             ),
         )
+
+    def tearDown(self) -> None:
+        """Delete debug log files directory if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_can_run_on(self) -> None:
         """can_run_on returns True if unshare is available."""

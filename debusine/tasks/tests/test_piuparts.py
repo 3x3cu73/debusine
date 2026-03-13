@@ -16,7 +16,6 @@ import textwrap
 from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
-from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock, call
 
@@ -76,23 +75,6 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete directory to avoid ResourceWarning with python -m unittest."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
         self.resolver.set(extra_repositories=None)
         self.resolver.set_field_artifact(
             "environment",

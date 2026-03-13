@@ -14,7 +14,7 @@ import datetime as dt
 import shlex
 import textwrap
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 from unittest.mock import MagicMock, call, create_autospec, patch
 
 import pydantic
@@ -70,28 +70,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        self.task.workspace_name = "testing"
-        self.task.work_request_id = 170
-
         self.resolver.set(extra_repositories=None)
         self.resolver.set_field_artifact(
             "environment",

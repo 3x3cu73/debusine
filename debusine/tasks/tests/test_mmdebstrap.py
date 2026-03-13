@@ -57,17 +57,6 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         ],
     }
 
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete objects."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags(
             require_system={

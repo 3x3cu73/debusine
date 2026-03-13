@@ -114,21 +114,6 @@ class SimpleSystemImageBuildTests(
         },
     }
 
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete objects."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def test_configure_task(self) -> None:
-        """self.configure_task() does not raise any exception."""
-        self.configure_task(self.SAMPLE_TASK_DATA)
-
     def test_configure_task_defaults(self) -> None:
         """self.configure_task() set default values."""
         bootstrap_options = {

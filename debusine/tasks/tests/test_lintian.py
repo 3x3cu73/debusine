@@ -61,30 +61,6 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
     def setUp(self) -> None:
         """Initialize test objects."""
         super().setUp()
-        self.configure_task()
-
-        # Different tests might try to get the lintian version when
-        # preparing the summary. It's not relevant and the CI system
-        # might not have "lintian" installed
-        self._get_lintian_version_patcher = self.patch_get_lintian_version(
-            "1.0.0"
-        )
-
-    def tearDown(self) -> None:
-        """Delete objects."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
         self.resolver.set_field_artifact(
             "environment",
             id=1,
@@ -103,6 +79,13 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             ),
         )
         self.resolver.set_field_artifacts("input_binary_artifacts")
+
+        # Different tests might try to get the lintian version when
+        # preparing the summary. It's not relevant and the CI system
+        # might not have "lintian" installed
+        self._get_lintian_version_patcher = self.patch_get_lintian_version(
+            "1.0.0"
+        )
 
     def assert_parse_output(
         self, output: str, expected: list[dict[str, str]]
