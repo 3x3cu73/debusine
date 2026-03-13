@@ -91,14 +91,14 @@ class ExtractForSigningTests(
         self.task.work_request_id = 147
         self.task.workspace_name = "testing"
 
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifact(
+        self.resolver = MockFieldResolver()
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "template_artifact",
             id=2,
             category=ArtifactCategory.BINARY_PACKAGE,
@@ -109,7 +109,7 @@ class ExtractForSigningTests(
                 deb_control_files=[],
             ),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=3,

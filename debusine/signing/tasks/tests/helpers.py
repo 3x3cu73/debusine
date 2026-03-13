@@ -51,7 +51,7 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     def setUp(self) -> None:
         super().setUp()
         self.example_url = "http://example.org/"
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
         self.task_data = cast(
             TaskTestProtocol[TaskClass], self
         ).SAMPLE_TASK_DATA.copy()
@@ -66,7 +66,7 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
         task = task or self.task
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.compute_scheduler_tags()
 
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
@@ -74,7 +74,7 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     ) -> DTD:
         """Compute dynamic data for this task."""
         task = task or self.task
-        self.task_db.resolve_inputs(task)
+        self.resolver.resolve_inputs(task)
         return task.compute_dynamic_data()
 
     def get_subject[DTD: BaseDynamicTaskData](
@@ -82,8 +82,8 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     ) -> str | None:
         """Compute the subject for this task."""
         task = task or self.task
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_subject()
 
     def get_configuration_context[DTD: BaseDynamicTaskData](
@@ -91,8 +91,8 @@ class TaskHelperMixin[TaskClass: BaseSigningTask[Any, Any]](
     ) -> str | None:
         """Compute the configuration context for this task."""
         task = task or self.task
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_configuration_context()
 
     def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> Any:

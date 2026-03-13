@@ -86,14 +86,14 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifact(
+        self.resolver = MockFieldResolver()
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -104,7 +104,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 dsc_fields={},
             ),
         )
-        self.task_db.set_field_artifacts("input_binary_artifacts")
+        self.resolver.set_field_artifacts("input_binary_artifacts")
 
     def assert_parse_output(
         self, output: str, expected: list[dict[str, str]]
@@ -753,8 +753,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         )
 
     def test_compute_scheduler_tags_no_source_artifact(self) -> None:
-        self.task_db.field_values["input_source_artifact"] = None
-        self.task_db.set_field_artifacts(
+        self.resolver.field_values["input_source_artifact"] = None
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=6,
@@ -801,7 +801,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.assertEqual(self.get_subject(self.task), "hello")
 
     def test_get_subject_no_inputs(self) -> None:
-        self.task_db.field_values["input_source_artifact"] = None
+        self.resolver.field_values["input_source_artifact"] = None
         self.assertIsNone(self.get_subject(self.task))
 
     def test_get_configuration_context(self) -> None:
@@ -809,7 +809,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
     def test_compute_dynamic_data_subject_debian_upload(self) -> None:
         """compute_dynamic_data subject is package name of source artifact."""
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
@@ -837,7 +837,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 }
             }
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
@@ -869,7 +869,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 "output": {"source_analysis": False},
             }
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
@@ -883,7 +883,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 },
             ),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=6,
@@ -913,8 +913,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
     ) -> None:
         """compute_dynamic_data set to source artifact without binaries."""
         self.configure_task(remove=["environment"])
-        self.task_db.field_values["environment"] = None
-        self.task_db.set_field_artifact(
+        self.resolver.field_values["environment"] = None
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.UPLOAD,
@@ -940,8 +940,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         There are no source packages.
         """
         self.configure_task(override={"input": {"binary_artifacts": [6]}})
-        self.task_db.field_values["input_source_artifact"] = None
-        self.task_db.set_field_artifacts(
+        self.resolver.field_values["input_source_artifact"] = None
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=6,

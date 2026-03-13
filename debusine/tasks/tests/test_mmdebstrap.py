@@ -77,7 +77,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
 
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags(

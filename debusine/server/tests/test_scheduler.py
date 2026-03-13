@@ -105,17 +105,17 @@ class SchedulerTestCase(PlaygroundTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.task_db = MockFieldResolver(
+        self.resolver = MockFieldResolver(
             extra_repositories=None,
             debusine_fqdn="debusine.example.net",
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=2,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=10,
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -126,13 +126,13 @@ class SchedulerTestCase(PlaygroundTestCase):
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
         )
-        self.task_db.set_field_artifacts("input_extra_binary_artifacts")
+        self.resolver.set_field_artifacts("input_extra_binary_artifacts")
 
     def patch_field_resolver(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         field_resolver_patcher = mock.patch(
             "debusine.db.tasks.base.DBFieldResolver",
-            side_effect=lambda _: self.task_db,
+            side_effect=lambda _: self.resolver,
         )
         field_resolver_patcher.start()
         self.addCleanup(field_resolver_patcher.stop)
@@ -766,13 +766,13 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 ],
             }
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=2,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=1,
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -783,7 +783,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
         )
-        self.task_db.set_field_artifacts("input_binary_artifacts")
+        self.resolver.set_field_artifacts("input_binary_artifacts")
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's native architecture.
         work_request = self.playground.create_worker_task(

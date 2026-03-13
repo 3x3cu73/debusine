@@ -128,7 +128,7 @@ class SimpleSystemImageBuildTests(
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
 
     def tearDown(self) -> None:
         """Delete objects."""

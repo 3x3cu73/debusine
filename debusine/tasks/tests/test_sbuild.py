@@ -96,17 +96,17 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.task.work_request_id = 5
         self.task.workspace_name = "testing"
 
-        self.task_db = MockFieldResolver(
+        self.resolver = MockFieldResolver(
             extra_repositories=None,
             debusine_fqdn="debusine.example.com",
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -114,7 +114,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
         )
-        self.task_db.set_field_artifacts("input_extra_binary_artifacts")
+        self.resolver.set_field_artifacts("input_extra_binary_artifacts")
 
         self.task.logger.disabled = True
         self.addCleanup(setattr, self.task.logger, "disabled", False)
@@ -520,7 +520,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
         self.configure_task(override={"build_architecture": "mipsel"})
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -628,7 +628,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
             }
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://deb.example.com/scope/workspace",
                 suite="trixie-local",
@@ -636,7 +636,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 signing_key=signing_key,
             )
         ]
-        self.task_db.field_values["debusine_fqdn"] = "deb.example.com"
+        self.resolver.field_values["debusine_fqdn"] = "deb.example.com"
         self.set_dynamic_data()
         self.patch_executor(codename="trixie")
         destination = self.create_temporary_directory()
@@ -876,7 +876,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         data = self.configuration("amd64", ["any"])
         data["backend"] = BackendType.INCUS_LXC
         self.configure_task(data)
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,

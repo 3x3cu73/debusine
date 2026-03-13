@@ -110,7 +110,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
     """Helper mixin for Task tests."""
 
     task: TaskClass
-    task_db: MockFieldResolver
+    resolver: MockFieldResolver
 
     def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
         """
@@ -154,45 +154,45 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Invoke can_run_on."""
-        self.task_db.resolve_inputs(self.task)
+        self.resolver.resolve_inputs(self.task)
         return self.task.can_run_on(worker_metadata)
 
     def compute_scheduler_tags(
         self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
-        self.task_db.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
+        self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
         return self.task.compute_scheduler_tags()
 
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
     ) -> DTD:
         """Compute dynamic data for this task."""
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task)
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(task)
         return task.compute_dynamic_data()
 
     def get_subject[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
     ) -> str | None:
         """Compute the subject for this task."""
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_subject()
 
     def get_configuration_context[DTD: BaseDynamicTaskData](
         self, task: BaseExternalTask[Any, DTD]
     ) -> str | None:
         """Compute the configuration context for this task."""
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
         return task.get_configuration_context()
 
     def set_dynamic_data(self) -> None:
         """
         Compute and store the task's dynamic data.
 
-        ``task_db`` must be set up in advance with enough information to
+        ``resolver`` must be set up in advance with enough information to
         allow computing dynamic data.
         """
         self.task.dynamic_data = self.compute_dynamic_data(self.task)

@@ -28,7 +28,7 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
         self.configure_task()
 
     def test_compute_scheduler_tags(self) -> None:

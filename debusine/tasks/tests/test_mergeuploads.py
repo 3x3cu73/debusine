@@ -66,8 +66,8 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifacts(
+        self.resolver = MockFieldResolver()
+        self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -139,7 +139,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
     def test_compute_scheduler_tags_multiple_packages(self) -> None:
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -193,7 +193,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
                 artifact_id=421,

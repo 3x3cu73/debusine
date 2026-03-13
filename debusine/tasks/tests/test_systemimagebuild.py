@@ -77,7 +77,7 @@ class SystemImageBuildTests(
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
 
     def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(

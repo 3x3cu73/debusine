@@ -64,14 +64,14 @@ class MakeSourcePackageUploadTests(
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
 
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifact(
+        self.resolver = MockFieldResolver()
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=421,
             category=ArtifactCategory.SOURCE_PACKAGE,

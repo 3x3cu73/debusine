@@ -94,7 +94,7 @@ class SystemBootstrapTests(
     ) -> None:
         """Perform further setup."""
         super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
 
     def test_configure_task(self) -> None:
         """Ensure self.SAMPLE_TASK_DATA is valid."""

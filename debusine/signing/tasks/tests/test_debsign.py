@@ -60,7 +60,7 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "unsigned",
             id=2,
             category=ArtifactCategory.UPLOAD,

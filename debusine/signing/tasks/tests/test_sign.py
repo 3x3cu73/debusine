@@ -120,7 +120,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "unsigned",
             BaseTaskInputArtifact(
                 artifact_id=2,
@@ -242,7 +242,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
         """Dynamic data copies `binary_package_name` from `unsigned`."""
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "unsigned",
             BaseTaskInputArtifact(
                 artifact_id=2,

@@ -718,8 +718,8 @@ class BaseTaskTests(TestCase):
         self.assertEqual(required.sets, {})
 
     def test_compute_dynamic_data(self) -> None:
-        task_db = MockFieldResolver()
-        task_db.resolve_inputs(self.task)
+        resolver = MockFieldResolver()
+        resolver.resolve_inputs(self.task)
         self.assertEqual(
             self.task.compute_dynamic_data(), BaseDynamicTaskData()
         )
@@ -2291,7 +2291,7 @@ class ExtraRepositoryMixinTests(TestCase):
         """Create the shared attributes."""
         super().setUp()
         self.task = SampleExtraRepositoryMixin({})
-        self.task_db = MockFieldResolver()
+        self.resolver = MockFieldResolver()
         self.directory = self.create_temporary_directory()
 
     def configure_extra_repositories(
@@ -2309,12 +2309,12 @@ class ExtraRepositoryMixinTests(TestCase):
                     ExtraDebusineRepository.model_validate(repo)
                 )
         self.task.data.extra_repositories = parsed_extra_repositories
-        self.task_db.field_values["extra_repositories"] = (
+        self.resolver.field_values["extra_repositories"] = (
             parsed_extra_repositories
         )
 
     def set_dynamic_data(self) -> None:
-        self.task_db.resolve_inputs(self.task)
+        self.resolver.resolve_inputs(self.task)
         self.task.dynamic_data = self.task.compute_dynamic_data()
 
     def test_supports_inline_signed_by(self) -> None:
@@ -2505,7 +2505,7 @@ class ExtraRepositoryMixinTests(TestCase):
         self.configure_extra_repositories(
             {"suite": "bookworm-local@debian:suite"}
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://deb.example.com/scope/workspace",
                 suite="bookworm-local",
@@ -2550,7 +2550,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 "components": ["main", "contrib"],
             }
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://deb.example.com/scope/workspace",
                 suite="bookworm-local",
