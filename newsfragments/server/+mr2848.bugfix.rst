@@ -1,0 +1,1 @@
+Restrict submission to the open-metrics API endpoints to Celery workers.

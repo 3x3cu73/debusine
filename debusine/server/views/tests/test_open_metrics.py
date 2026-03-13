@@ -41,6 +41,7 @@ from debusine.server.views.open_metrics import (
     RendererFormats,
     extract_media_type,
 )
+from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 
 
@@ -171,6 +172,10 @@ class OpenMetricsEmitViewTests(TestCase):
             mock.patch("debusine.db.metrics.REGISTRY", new=self.registry)
         )
         self.frozen_registry = save_registry(registry=self.registry)
+        self.worker = self.playground.create_worker(
+            worker_type=WorkerType.CELERY
+        )
+        self.token = self.playground.create_worker_token(self.worker)
 
     def test_anonymous(self) -> None:
         response = self.client.post(
@@ -187,6 +192,26 @@ class OpenMetricsEmitViewTests(TestCase):
             response,
             "Error",
             detail_pattern=r"Authentication credentials were not provided\.",
+            status_code=requests.codes.forbidden,
+        )
+
+    def test_external_worker_token(self) -> None:
+        token = self.playground.create_worker_token()
+        response = self.client.post(
+            reverse("api:open-metrics-emit"),
+            data={
+                "metric_type": "counter",
+                "name": f"{self.prefix}_test_counter",
+                "labels": {},
+                "value": 1,
+            },
+            headers={"token": token.key},
+            content_type="application/json",
+        )
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"Endpoint is not accessible to external workers",
             status_code=requests.codes.forbidden,
         )
 
@@ -213,7 +238,6 @@ class OpenMetricsEmitViewTests(TestCase):
         )
 
     def test_metric_not_found(self) -> None:
-        token = self.playground.create_worker_token()
         response = self.client.post(
             reverse("api:open-metrics-emit"),
             data={
@@ -222,7 +246,7 @@ class OpenMetricsEmitViewTests(TestCase):
                 "labels": {},
                 "value": 1,
             },
-            headers={"token": token.key},
+            headers={"token": self.token.key},
             content_type="application/json",
         )
         self.assertResponseProblem(
@@ -233,7 +257,6 @@ class OpenMetricsEmitViewTests(TestCase):
         )
 
     def test_bad_metric_type(self) -> None:
-        token = self.playground.create_worker_token()
         for metric_type, name in (
             ("counter", f"{self.prefix}_test_gauge"),
             ("gauge", f"{self.prefix}_test_counter"),
@@ -249,7 +272,7 @@ class OpenMetricsEmitViewTests(TestCase):
                         "labels": {},
                         "value": 1,
                     },
-                    headers={"token": token.key},
+                    headers={"token": self.token.key},
                     content_type="application/json",
                 )
                 self.assertResponseProblem(
@@ -261,7 +284,6 @@ class OpenMetricsEmitViewTests(TestCase):
                 )
 
     def test_success(self) -> None:
-        token = self.playground.create_worker_token()
         for metric_type, name, value, expected_diffs in (
             (
                 "counter",
@@ -305,7 +327,7 @@ class OpenMetricsEmitViewTests(TestCase):
                         "labels": {"foo": "bar"},
                         "value": value,
                     },
-                    headers={"token": token.key},
+                    headers={"token": self.token.key},
                     content_type="application/json",
                 )
                 self.assertEqual(
