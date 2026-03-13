@@ -25,10 +25,10 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.assertComputesSchedulerTags()
 
     def test_get_subject(self) -> None:
-        self.assertIsNone(self.get_subject(self.task))
+        self.assertIsNone(self.get_subject())
 
     def test_get_configuration_context(self) -> None:
-        self.assertIsNone(self.get_configuration_context(self.task))
+        self.assertIsNone(self.get_configuration_context())
 
     def test_get_provided_worker_tags(self) -> None:
         task = Noop({"result": WorkRequestResults.SUCCESS})

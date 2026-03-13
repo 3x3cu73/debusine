@@ -45,14 +45,14 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Debsign
 from debusine.signing.tasks.models import DebsignDynamicData
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import WorkerType
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
 
-class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
+class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Debsign` task."""
 
     SAMPLE_TASK_DATA = {"unsigned": 2, "key": "ABC123"}
@@ -384,7 +384,7 @@ class DebsignTests(TaskHelperMixin[Debsign], TestCase, DjangoTestCase):
 
 
 class DebsignIntegrationTests(
-    TaskHelperMixin[Debsign], TestCase, TransactionTestCase
+    SigningTaskTestCase[Debsign], TestCase, TransactionTestCase
 ):
     """Integration tests for the :py:class:`Debsign` task."""
 

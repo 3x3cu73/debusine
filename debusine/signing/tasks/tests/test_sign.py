@@ -48,7 +48,7 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Sign
 from debusine.signing.tasks.models import SignDynamicData
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
@@ -108,7 +108,7 @@ minimal_pecoff_image = (
 example_url = "http://example.org/"
 
 
-class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
+class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
 
     SAMPLE_TASK_DATA = {
@@ -779,7 +779,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
 
 
 class SignIntegrationTests(
-    TaskHelperMixin[Sign], TestCase, TransactionTestCase
+    SigningTaskTestCase[Sign], TestCase, TransactionTestCase
 ):
     """Integration tests for the :py:class:`Sign` task."""
 

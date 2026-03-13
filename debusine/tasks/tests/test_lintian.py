@@ -779,14 +779,14 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_subject_no_inputs(self) -> None:
         self.resolver.field_values["input_source_artifact"] = None
-        self.assertIsNone(self.get_subject(self.task))
+        self.assertIsNone(self.get_subject())
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_compute_dynamic_data_subject_debian_upload(self) -> None:
         """compute_dynamic_data subject is package name of source artifact."""

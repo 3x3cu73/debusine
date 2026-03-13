@@ -596,10 +596,10 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""

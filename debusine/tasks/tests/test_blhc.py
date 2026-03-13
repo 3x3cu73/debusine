@@ -139,10 +139,10 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertIsNone(self.get_configuration_context(self.task))
+        self.assertIsNone(self.get_configuration_context())
 
     def test_acceptable_input_categories(self) -> None:
         self.assertEqual(

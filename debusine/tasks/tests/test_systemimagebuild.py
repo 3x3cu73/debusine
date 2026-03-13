@@ -85,10 +85,10 @@ class SystemImageBuildTests(
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "stable")
+        self.assertEqual(self.get_subject(), "stable")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+        self.assertEqual(self.get_configuration_context(), "amd64")
 
     def test_compute_dynamic_data_variant(self) -> None:
         task_data = self.SAMPLE_TASK_DATA.copy()

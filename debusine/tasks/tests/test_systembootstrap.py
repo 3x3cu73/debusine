@@ -143,10 +143,10 @@ class SystemBootstrapTests(
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "bookworm")
+        self.assertEqual(self.get_subject(), "bookworm")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+        self.assertEqual(self.get_configuration_context(), "amd64")
 
     @staticmethod
     def create_and_validate_repo(

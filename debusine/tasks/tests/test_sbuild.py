@@ -154,10 +154,10 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [

@@ -150,7 +150,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_subject_multiple_binaries_same_source(self) -> None:
         self.configure_task(
@@ -220,10 +220,10 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             ),
         )
 
-        self.assertEqual(self.get_subject(self.task), "hello linux")
+        self.assertEqual(self.get_subject(), "hello linux")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_compute_dynamic_data_base_tgz_constraints(self) -> None:
         """Dynamic data applies environment-like constraints to base_tgz."""

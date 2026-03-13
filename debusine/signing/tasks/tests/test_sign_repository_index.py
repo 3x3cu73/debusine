@@ -45,14 +45,14 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.tasks.models import InputCollectionSingle
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
 
 class SignRepositoryIndexTests(
-    TaskHelperMixin[SignRepositoryIndex],
+    SigningTaskTestCase[SignRepositoryIndex],
     TestCase,
     DjangoTestCase,
 ):
@@ -465,7 +465,7 @@ class SignRepositoryIndexTests(
 
 
 class SignRepositoryIndexIntegrationTests(
-    TaskHelperMixin[SignRepositoryIndex], TestCase, TransactionTestCase
+    SigningTaskTestCase[SignRepositoryIndex], TestCase, TransactionTestCase
 ):
     """Integration tests for the :py:class:`SignRepositoryIndex` task."""
 

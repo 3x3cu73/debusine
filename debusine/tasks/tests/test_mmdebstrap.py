@@ -78,10 +78,10 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "bookworm")
+        self.assertEqual(self.get_subject(), "bookworm")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+        self.assertEqual(self.get_configuration_context(), "amd64")
 
     def test_configure_task(self) -> None:
         """self.configure_task() does not raise any exception."""
