@@ -9,10 +9,10 @@
 
 """Classes and functions supporting database tests."""
 
-import concurrent.futures
 import hashlib
 import threading
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
 
 from django.db import connections, transaction
@@ -40,7 +40,8 @@ class RunInParallelTransaction:
         self._to_run = to_run
         self._transaction_ready = threading.Event()
         self._transaction_close = threading.Event()
-        self._thread: threading.Thread | None = None
+        self._executor: ThreadPoolExecutor | None = None
+        self._future: Future[None] | None = None
 
     def start_transaction(self) -> None:
         """
@@ -51,25 +52,28 @@ class RunInParallelTransaction:
         """
 
         def run_in_thread() -> None:
-            with transaction.atomic():
-                self._to_run()
-                self._transaction_ready.set()
-                self._transaction_close.wait()
-
+            try:
+                with transaction.atomic():
+                    self._to_run()
+                    self._transaction_ready.set()
+                    self._transaction_close.wait()
+            finally:
                 # Close the DB connection that was opened in this thread
                 # (otherwise the connection is left opened and the test
                 # runner might not be able to destroy the debusine-test DB)
                 connections.close_all()
 
-        self._thread = threading.Thread(target=run_in_thread)
-        self._thread.start()
+        self._executor = ThreadPoolExecutor()
+        self._future = self._executor.submit(run_in_thread)
         self._transaction_ready.wait()
 
     def stop_transaction(self) -> None:
         """Close the open transaction and let the thread exit."""
-        assert self._thread is not None
+        assert self._executor is not None
+        assert self._future is not None
         self._transaction_close.set()
-        self._thread.join()
+        assert self._future.result() is None
+        self._executor.shutdown(wait=True)
 
 
 class RunInThreadAndCloseDBConnections:
@@ -106,7 +110,8 @@ class RunInThreadAndCloseDBConnections:
         self._args = args
         self._kwargs = kwargs
 
-        self._thread: threading.Thread | None = None
+        self._executor: ThreadPoolExecutor | None = None
+        self._future: Future[None] | None = None
 
     def run_and_wait(self) -> Any:
         r"""
@@ -117,7 +122,7 @@ class RunInThreadAndCloseDBConnections:
         Close the database connections after running the callable, in its
         thread.
         """
-        with concurrent.futures.ThreadPoolExecutor() as executor:
+        with ThreadPoolExecutor() as executor:
             future = executor.submit(self._run_and_close_db_connections)
             result = future.result()
             return result
@@ -135,15 +140,15 @@ class RunInThreadAndCloseDBConnections:
         After the callable is executed: the database connections will be closed
         in the same thread as the callable was run.
         """
-        self._thread = threading.Thread(
-            target=self._run_and_close_db_connections
-        )
-        self._thread.start()
+        self._executor = ThreadPoolExecutor()
+        self._future = self._executor.submit(self._run_and_close_db_connections)
 
     def join(self) -> None:
         """Wait for the thread created in start_in_thread() to exit."""
-        assert self._thread is not None
-        self._thread.join()
+        assert self._executor is not None
+        assert self._future is not None
+        assert self._future.result() is None
+        self._executor.shutdown(wait=True)
 
 
 def _calculate_hash_from_data(data: bytes) -> bytes:
