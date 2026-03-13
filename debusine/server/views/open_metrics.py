@@ -31,11 +31,13 @@ from debusine.db.metrics import (
     MetricNotFound,
     emit_metric,
 )
+from debusine.db.models import Token
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.open_metrics import DebusineCollector
 from debusine.server.serializers import EmitMetricSerializer
 from debusine.server.views.base import BaseAPIView
 from debusine.server.views.rest import IsWorkerTokenAuthenticated
+from debusine.tasks.models import WorkerType
 
 
 class FixedMultiProcessCollector(MultiProcessCollector):
@@ -178,6 +180,22 @@ class OpenMetricsEmitView(BaseAPIView):
         """Emit a metric from a worker."""
         serializer = EmitMetricSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        # Already validated by IsWorkerTokenAuthenticated
+        assert isinstance(self.request.auth, Token)
+        assert self.request.auth.worker
+        if self.request.auth.worker.worker_type not in (
+            WorkerType.CELERY,
+            WorkerType.SCHEDULER,
+        ):
+            raise DebusineAPIException(
+                title="Error",
+                detail=(
+                    f"Endpoint is not accessible to "
+                    f"{self.request.auth.worker.worker_type} workers"
+                ),
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
 
         metric_type = serializer.validated_data["metric_type"]
         name = serializer.validated_data["name"]
