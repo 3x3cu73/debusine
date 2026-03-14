@@ -44,7 +44,7 @@ class ConfirmTaskTests(WaitTaskTestCase[Confirm]):
         self.mark_running = True
         self.task.respond(user=self.scenario.user, confirm=True)
 
-        work_request = self.task.work_request
+        work_request = self.work_request
         work_request.refresh_from_db()
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
@@ -61,7 +61,7 @@ class ConfirmTaskTests(WaitTaskTestCase[Confirm]):
             user=self.scenario.user, confirm=False, comment="Broken"
         )
 
-        work_request = self.task.work_request
+        work_request = self.work_request
         work_request.refresh_from_db()
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.FAILURE)

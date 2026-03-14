@@ -29,7 +29,7 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
     """Common base for DBTask tests."""
 
     #: Shortcut to self.task.work_request
-    work_request = CurrentTaskAccessor[TaskClass]()
+    work_request = CurrentTaskAccessor[WorkRequest]()
 
     @abc.abstractmethod
     def work_request_create(self, **kwargs: Any) -> WorkRequest:

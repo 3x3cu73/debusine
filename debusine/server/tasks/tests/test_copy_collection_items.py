@@ -160,7 +160,7 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
                 )
             ]
         }
-        results = self.task.work_request.lookup_multiple(
+        results = self.work_request.lookup_multiple(
             source_items,
             workspace=self.source_workspace,
             expect_type=LookupChildType.ANY,
@@ -743,7 +743,7 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
                 )
             ]
         }
-        copy_collection_items = self.task.work_request
+        copy_collection_items = self.work_request
 
         self.source_workspace.public = False
         self.source_workspace.save()

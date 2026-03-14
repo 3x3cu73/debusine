@@ -160,7 +160,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
@@ -184,7 +184,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -215,7 +215,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -250,7 +250,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -327,7 +327,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -369,7 +369,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
@@ -440,7 +440,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
         assert self.task.workspace is not None
         debian_upload_artifact = self.create_source_upload()
@@ -466,7 +466,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
 
         debug_logs_artifact = Artifact.objects.get(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
-            created_by_work_request=self.task.work_request,
+            created_by_work_request=self.work_request,
         )
         package_upload_log = debug_logs_artifact.fileinartifact_set.get()
         self.assertEqual(package_upload_log.path, "package-upload.log")
