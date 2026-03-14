@@ -19,7 +19,7 @@ from django.test import override_settings
 
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.work_requests import workflow_ancestors
-from debusine.db.tests.utils import RunInThreadAndCloseDBConnections
+from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.celery import (
     WorkRequestNotPending,
     run_server_task,
@@ -444,9 +444,7 @@ class UpdateWorkflowTransactionTests(TransactionTestCase):
         def create_workflow_needs_update_in_thread(
             *args: Any, **kwargs: Any
         ) -> Any:
-            thread = RunInThreadAndCloseDBConnections(
-                create_workflow_needs_update
-            )
+            thread = RunInParallelTransaction(create_workflow_needs_update)
             thread.run_and_wait()
             return mock.DEFAULT
 

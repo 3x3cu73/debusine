@@ -1,0 +1,1 @@
+``debusine-admin delete_expired``: Take much less aggressive locks, so that the rest of the service can stay operational while expiry is running.

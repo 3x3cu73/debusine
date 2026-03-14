@@ -9,16 +9,13 @@
 
 """debusine-admin command to delete expired objects."""
 
-import contextlib
 import datetime as dt
 import io
-from collections.abc import Generator
 from typing import Any, NoReturn
 
-import django
+import pgtransaction
 from django.core.management import CommandParser
-from django.db import connection, transaction
-from django.db.backends.utils import CursorWrapper
+from django.db import transaction
 from django.db.models import F, ProtectedError, Q, QuerySet
 from django.template.defaultfilters import pluralize
 from django.utils import timezone
@@ -82,10 +79,6 @@ class Command(DebusineBaseCommand):
         raise SystemExit(0)
 
 
-class LockTableFailed(BaseException):
-    """Raised if a "LOCK TABLE" failed."""
-
-
 class DeleteOperation:
     """Coordinate multiple delete operations."""
 
@@ -130,11 +123,6 @@ class DeleteOperation:
             self.verbose("dry-run mode: no changes were made\n")
         return None
 
-    def error(self, message: str) -> None:
-        """Print an error message."""
-        self._err.write(message)
-        self._err.flush()
-
     def verbose(self, message: str) -> None:
         """Print a verbose message."""
         if self._verbosity > 1:
@@ -162,62 +150,28 @@ class DeleteExpiredArtifacts:
         """
         self.operation = operation
 
-        self._lock_timeout_secs: float = 5
-
-    @staticmethod
-    def _tables_to_lock() -> list[str]:
-        return [
-            Artifact._meta.db_table,
-            ArtifactRelation._meta.db_table,
-            FileInArtifact._meta.db_table,
-            FileInStore._meta.db_table,
-            File._meta.db_table,
-        ]
-
-    @contextlib.contextmanager
-    def lock_tables(self, table_names: list[str]) -> Generator[CursorWrapper]:
-        """
-        Lock the tables or raise LockTableFailed.
-
-        :param table_names: tables to try to lock.
-        """
-        with connection.cursor() as cursor, transaction.atomic():
-            cursor.execute(
-                f"SET LOCAL lock_timeout = '{self._lock_timeout_secs}s'"
-            )
-
-            try:
-                for table_name in table_names:
-                    cursor.execute(
-                        f"LOCK TABLE {table_name} IN ACCESS EXCLUSIVE MODE"
-                    )
-            except django.db.utils.OperationalError:
-                raise LockTableFailed(
-                    f"Lock timed out ({self._lock_timeout_secs} seconds)"
-                )
-
-            yield cursor
-
     def run(self) -> None:
         """Delete the expired artifacts (with dry_run or verbosity levels)."""
-        try:
-            with self.lock_tables(self._tables_to_lock()):
-                CollectionItem.objects.drop_full_history(
-                    self.operation.initial_time
-                )
-                CollectionItem.objects.drop_metadata(
-                    self.operation.initial_time
-                )
-                self._sweep(self._mark_to_keep())
+        with pgtransaction.atomic(
+            isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+        ):
+            CollectionItem.objects.drop_full_history(
+                self.operation.initial_time
+            )
+            CollectionItem.objects.drop_metadata(self.operation.initial_time)
+            self._sweep(self._mark_to_keep())
 
-                if self.operation.dry_run:
-                    transaction.set_rollback(True)
-            with self.lock_tables(self._tables_to_lock()):
-                self._delete_files_from_stores()
-        except LockTableFailed as exc:
-            self.operation.error(f"{exc}. Try again.\n")  # noqa: G004
+            if self.operation.dry_run:
+                transaction.set_rollback(True)
 
-    def _mark_to_keep(self) -> QuerySet[Artifact]:
+        with pgtransaction.atomic(
+            isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+        ):
+            self._delete_files_from_stores()
+
+    def _mark_to_keep(
+        self, *, keep_extra: QuerySet[Artifact] | None = None
+    ) -> QuerySet[Artifact]:
         """
         Return a queryset of artifacts that must be kept.
 
@@ -230,18 +184,21 @@ class DeleteExpiredArtifacts:
 
         * artifact=non_expired_artifact, target=expired_artifact, type=(any)
         * artifact=expired_artifact, target=non_expired_artifact, type=EXTENDS
+
+        :param keep_extra: Keep these additional artifacts and anything
+          marked as a result of them.
         """
 
         def keep_cte(cte: CTE) -> QuerySet[Artifact, Any]:
             # These artifacts are to be kept in their own right, either
             # because their expiration delays have not passed or because
             # they are part of a relevant collection.
-            not_expired = Artifact.objects.not_expired(
-                self.operation.initial_time
+            initial = (
+                Artifact.objects.not_expired(self.operation.initial_time)
+                | Artifact.objects.part_of_collection_with_retains_artifacts()
             )
-            part_of_collection = (
-                Artifact.objects.part_of_collection_with_retains_artifacts()
-            )
+            if keep_extra is not None:
+                initial |= keep_extra
 
             # These relations cause the artifacts identified by kept_id to
             # be kept even if they would normally be expired, if keeper_id
@@ -258,17 +215,13 @@ class DeleteExpiredArtifacts:
 
             # Follow relations recursively to establish the full set of
             # artifacts to keep.
-            recursive = (
-                (not_expired | part_of_collection)
-                .values(keep_id=F("id"))
-                .union(
-                    with_cte(
-                        relations,
-                        select=cte.join(
-                            relations.queryset(), keeper_id=cte.col.keep_id
-                        ),
-                    ).values(keep_id=F("kept_id"))
-                )
+            recursive = initial.values(keep_id=F("id")).union(
+                with_cte(
+                    relations,
+                    select=cte.join(
+                        relations.queryset(), keeper_id=cte.col.keep_id
+                    ),
+                ).values(keep_id=F("kept_id"))
             )
             assert isinstance(recursive, QuerySet)
             return recursive
@@ -324,7 +277,10 @@ class DeleteExpiredArtifacts:
                 )
                 # A SELECT ... FOR UPDATE lock prevents new references to
                 # this file from being created while the lock is held.
-            ).select_for_update()
+                # There are no relations between files, so we don't need to
+                # recompute anything if we need to skip some of these files
+                # due to locks.
+            ).select_for_update(skip_locked=True)
         )
         total = len(orphaned_files)
         if total:
@@ -348,27 +304,71 @@ class DeleteExpiredArtifacts:
                         pass
 
     def _sweep(self, keep: QuerySet[Artifact]) -> None:
-        """Delete artifacts that are not in ``keep``."""
-        number_of_artifacts_deleted = 0
-        with transaction.atomic():
-            for artifact_expired in (
-                Artifact.objects.expired(self.operation.initial_time)
-                # Conceptually this should just be .exclude(id__in=keep),
-                # but that seems to cause PostgreSQL 15 to use a terrible
-                # plan that takes a very long time.  Pulling all the IDs
-                # into Python is less elegant, but it only takes a few
-                # seconds.
-                # TODO: Retest after upgrading to PostgreSQL 17, since its
-                # release notes suggest that the optimizer may do a better
-                # job here.
-                .exclude(id__in=set(keep.values_list("id", flat=True)))
-                .order_by("id")
-            ):
-                artifact_id = artifact_expired.id
-                number_of_artifacts_deleted += 1
-                self._delete_artifact(artifact_expired)
+        """
+        Delete artifacts that are not in ``keep``.
 
-                self.operation.verbose(f"Deleted artifact {artifact_id}\n")
+        This must be called within a transaction using the REPEATABLE READ
+        isolation level.
+        """
+        number_of_artifacts_deleted = 0
+        # Conceptually we should just use .exclude(id__in=keep) to find
+        # expired artifacts instead, but that seems to cause PostgreSQL to
+        # use a terrible plan that takes a very long time.  Pulling all the
+        # IDs into Python is less elegant and will eventually be a scaling
+        # problem, but with about a million IDs it only takes about four
+        # seconds.
+        keep_ids = set(keep.values_list("id", flat=True))
+        expired = (
+            Artifact.objects.expired(self.operation.initial_time)
+            .exclude(id__in=keep_ids)
+            .order_by("id")
+        )
+        expired_ids = {artifact.id for artifact in expired}
+        expired_and_locked = expired.select_for_update(skip_locked=True)
+        # We want this for safety checks later, but this also has the effect
+        # of evaluating the queryset and therefore taking the lock.
+        expired_and_locked_ids = {
+            artifact.id for artifact in expired_and_locked
+        }
+
+        # Some expired artifacts may have been skipped due to a conflicting
+        # lock, and some of those might be part of a relation chain that
+        # should cause more artifacts to be kept.  Now that we have an upper
+        # bound on the set of artifacts to expire, re-run the mark phase,
+        # additionally keeping artifacts that we can't expire due to locks.
+        # We're now within a FOR UPDATE lock on all the rows to be deleted,
+        # so no new relations involving any of those rows can be added
+        # concurrently (because that would require a FOR KEY SHARE lock on
+        # the referenced rows, which conflicts with FOR UPDATE).
+        unlocked_ids = expired_ids - expired_and_locked_ids
+        if unlocked_ids:
+            new_keep_ids = self._mark_to_keep(
+                keep_extra=Artifact.objects.filter(id__in=unlocked_ids)
+            )
+            new_expired = (
+                Artifact.objects.expired(self.operation.initial_time)
+                .exclude(id__in=new_keep_ids)
+                .order_by("id")
+            )
+            new_expired_ids = {artifact.id for artifact in new_expired}
+            # Since we use the REPEATABLE READ isolation level,
+            # nonrepeatable reads and (in PostgreSQL) phantom reads are
+            # impossible, so _mark_to_keep must keep at least all the
+            # rows it returned the first time round.
+            if not (new_expired_ids <= expired_and_locked_ids):
+                raise AssertionError(
+                    "Second expired artifacts mark phase wants to expire"
+                    " some artifacts that were not expired in the first"
+                    " phase, despite REPEATABLE READ!"
+                )
+            expired_and_locked = new_expired
+
+        for artifact_expired in expired_and_locked:
+            artifact_id = artifact_expired.id
+            number_of_artifacts_deleted += 1
+            self._delete_artifact(artifact_expired)
+
+            self.operation.verbose(f"Deleted artifact {artifact_id}\n")
 
         if number_of_artifacts_deleted == 0:
             self.operation.verbose("There were no expired artifacts\n")
@@ -397,26 +397,28 @@ class DeleteExpiredWorkRequests:
         """Delete objects found in self.work_requests and self.collections."""
         self.to_delete.perform_deletions()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete the expired work requests."""
-        with transaction.atomic():
-            self.to_delete = work_requests.DeleteUnused(
-                WorkRequest.objects.expired(at=self.operation.initial_time)
+        self.to_delete = work_requests.DeleteUnused(
+            WorkRequest.objects.expired(at=self.operation.initial_time)
+        )
+        if self.to_delete.work_requests:
+            self.operation.verbose(
+                f"Deleting {len(self.to_delete.work_requests)}"
+                " expired work requests"
+                f" and {len(self.to_delete.collections)}"
+                " expired collections\n"
             )
-            if self.to_delete.work_requests:
-                self.operation.verbose(
-                    f"Deleting {len(self.to_delete.work_requests)}"
-                    " expired work requests"
-                    f" and {len(self.to_delete.collections)}"
-                    " expired collections\n"
-                )
 
-                # FIXME: do we enumerate each deleted work request to stdout?
+            # FIXME: do we enumerate each deleted work request to stdout?
 
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose("There were no expired work requests\n")
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no expired work requests\n")
 
 
 class DeleteExpiredEphemeralGroups:
@@ -436,20 +438,20 @@ class DeleteExpiredEphemeralGroups:
         """Delete previously found unused ephemeral groups."""
         self.groups.delete()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete the expired work requests."""
-        with transaction.atomic():
-            self.groups = Group.objects.unused_ephemeral()
-            if count := len(self.groups):
-                self.operation.verbose(
-                    f"Deleting {count} unused ephemeral groups\n"
-                )
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose(
-                    "There were no unused ephemeral groups\n"
-                )
+        self.groups = Group.objects.unused_ephemeral()
+        if count := len(self.groups):
+            self.operation.verbose(
+                f"Deleting {count} unused ephemeral groups\n"
+            )
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no unused ephemeral groups\n")
 
 
 class DeleteExpiredWorkspaces:
@@ -475,23 +477,25 @@ class DeleteExpiredWorkspaces:
         """Delete objects found in self.work_requests and self.collections."""
         self.to_delete.perform_deletions()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete the expired work requests."""
-        with transaction.atomic():
-            self.to_delete = DeleteWorkspaces(
-                Workspace.objects.exclude(expiration_delay__isnull=True)
-                .with_expiration_time()
-                .filter(expiration_time__lt=self.operation.initial_time)
+        self.to_delete = DeleteWorkspaces(
+            Workspace.objects.exclude(expiration_delay__isnull=True)
+            .with_expiration_time()
+            .filter(expiration_time__lt=self.operation.initial_time)
+        )
+        if self.to_delete.workspaces:
+            self.operation.verbose(
+                f"Deleting {len(self.to_delete.workspaces)}"
+                " expired workspaces\n"
             )
-            if self.to_delete.workspaces:
-                self.operation.verbose(
-                    f"Deleting {len(self.to_delete.workspaces)}"
-                    " expired workspaces\n"
-                )
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose("There were no expired workspaces\n")
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no expired workspaces\n")
 
 
 class DeleteExpiredTokens:
@@ -511,13 +515,15 @@ class DeleteExpiredTokens:
         """Delete previously-found expired tokens."""
         self.tokens.delete()
 
+    @pgtransaction.atomic(
+        isolation_level=pgtransaction.REPEATABLE_READ, retry=0
+    )
     def run(self) -> None:
         """Find and optionally delete expired tokens."""
-        with transaction.atomic():
-            self.tokens = Token.objects.expired(at=self.operation.initial_time)
-            if count := len(self.tokens):
-                self.operation.verbose(f"Deleting {count} expired tokens\n")
-                if not self.operation.dry_run:
-                    self.perform_deletions()
-            else:
-                self.operation.verbose("There were no expired tokens\n")
+        self.tokens = Token.objects.expired(at=self.operation.initial_time)
+        if count := len(self.tokens):
+            self.operation.verbose(f"Deleting {count} expired tokens\n")
+            if not self.operation.dry_run:
+                self.perform_deletions()
+        else:
+            self.operation.verbose("There were no expired tokens\n")
