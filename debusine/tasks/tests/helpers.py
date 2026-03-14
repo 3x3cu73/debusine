@@ -148,14 +148,12 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
 
     @abc.abstractmethod
     def compute_scheduler_tags(
-        self, task: TaskClass | None = None
+        self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
 
     def build_expected_tag_candidates(
-        self,
-        task: TaskClass | None = None,  # noqa: ARG002
-        **kwargs: set[str],
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """
         Build sets of candidate provided and required tags.
@@ -181,9 +179,7 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
 
         return expected_provided, expected_required
 
-    def assertComputesSchedulerTags(
-        self, task: TaskClass | None = None, **kwargs: set[str]
-    ) -> None:
+    def assertComputesSchedulerTags(self, **kwargs: set[str]) -> None:
         """
         Compute scheduler tags and check that they match the expected values.
 
@@ -194,11 +190,10 @@ class TaskTestCase[TaskClass](TestCase, abc.ABC):
         ``{provide|require}_{provenance}`` with tag sets to add to the given
         expected tag set.
         """
-        task = task or self.task
         expected_provided, expected_required = (
-            self.build_expected_tag_candidates(task, **kwargs)
+            self.build_expected_tag_candidates(**kwargs)
         )
-        provided, required = self.compute_scheduler_tags(task)
+        provided, required = self.compute_scheduler_tags()
         assert provided.sets == expected_provided.sets
         assert required.sets == expected_required.sets
 

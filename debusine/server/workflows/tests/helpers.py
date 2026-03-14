@@ -205,20 +205,16 @@ class WorkflowTestCase[TaskClass: Workflow[Any, Any]](
         return binaries, build_logs
 
     def compute_scheduler_tags(
-        self, task: TaskClass | None = None
+        self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
-        assert task is not None
-        return task.compute_scheduler_tags()
+        return self.task.compute_scheduler_tags()
 
     @override
     def build_expected_tag_candidates(
-        self, task: TaskClass | None = None, **kwargs: set[str]
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        assert task is not None
-        provided, required = super().build_expected_tag_candidates(
-            task, **kwargs
-        )
+        provided, required = super().build_expected_tag_candidates(**kwargs)
         required.add(
             wtags.ProvenanceRequired.SYSTEM, {wtags.WORKER_TYPE_NOT_ASSIGNABLE}
         )

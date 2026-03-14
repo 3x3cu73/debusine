@@ -54,11 +54,10 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
         super().task_teardown(task)
 
     def compute_scheduler_tags(
-        self, task: TaskClass | None = None
+        self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
-        task = task or self.task
-        return task.compute_scheduler_tags()
+        return self.task.compute_scheduler_tags()
 
     # TODO: this currently cannot use self.task because it cannot be typed to
     # return the task's dynamic data type. Passing self.task is shorter to type
@@ -72,13 +71,10 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
 
     @override
     def build_expected_tag_candidates(
-        self, task: TaskClass | None = None, **kwargs: set[str]
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        task = task or self.task
-        workspace = task.workspace
-        provided, required = super().build_expected_tag_candidates(
-            task, **kwargs
-        )
+        workspace = self.task.workspace
+        provided, required = super().build_expected_tag_candidates(**kwargs)
         provided.add(
             ttags.ProvenanceProvided.SYSTEM,
             {
@@ -119,18 +115,15 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
 
     @override
     def build_expected_tag_candidates(
-        self, task: TaskClass | None = None, **kwargs: set[str]
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        task = task or self.task
-        provided, required = super().build_expected_tag_candidates(
-            task, **kwargs
-        )
+        provided, required = super().build_expected_tag_candidates(**kwargs)
         required.add(
             wtags.ProvenanceRequired.SYSTEM,
             {
                 wtags.WORKER_TYPE_CELERY,
                 wtags.TASK_PREFIX
-                + f"server:{task.name}:version:{task.TASK_VERSION}",
+                + f"server:{self.task.name}:version:{self.task.TASK_VERSION}",
             },
         )
         return provided, required
