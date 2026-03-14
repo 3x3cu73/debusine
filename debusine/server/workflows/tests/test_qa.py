@@ -80,7 +80,7 @@ class QAWorkflowTests(
         """Set up common data."""
         super().setUpTestData()
         cls.source_artifact = cls.playground.create_source_artifact(
-            name="hello"
+            name="hello", version="1.0-1"
         )
         cls.binary_artifact = (
             cls.playground.create_minimal_binary_package_artifact(
@@ -297,9 +297,7 @@ class QAWorkflowTests(
         )
 
     def test_compute_dynamic_data_reference_source_artifact(self) -> None:
-        reference_source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
+        reference_source_artifact = self.source_artifact
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )
@@ -407,9 +405,7 @@ class QAWorkflowTests(
 
     def test_get_input_artifacts_with_optional_data(self) -> None:
         upload_artifacts = self.playground.create_upload_artifacts()
-        reference_source_artifact = (
-            self.playground.create_minimal_source_package_artifact()
-        )
+        reference_source_artifact = self.source_artifact
 
         wr = self.playground.create_workflow(
             task_name="qa",
@@ -486,7 +482,7 @@ class QAWorkflowTests(
     def test_populate(self) -> None:
         """Test populate."""
         architectures = ["amd64"]
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
 
         workflow = self.orchestrate(
             extra_data={
@@ -696,10 +692,8 @@ class QAWorkflowTests(
         """
         for arch in ["amd64", "i386"]:
             self.playground.create_debian_environment(architecture=arch)
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
+        source_artifact = self.source_artifact
+        binary_artifact = self.binary_artifact
 
         workflow = self.orchestrate(
             extra_data={
@@ -719,10 +713,8 @@ class QAWorkflowTests(
     @preserve_db_task_registry()
     def test_populate_disable_autopkgtest_lintian_piuparts(self) -> None:
         """Populate does not create autopkgtest, lintian nor piuparts."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
+        source_artifact = self.source_artifact
+        binary_artifact = self.binary_artifact
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": source_artifact.id,
@@ -831,7 +823,7 @@ class QAWorkflowTests(
     def test_populate_enable_reverse_dependencies_autopkgtest(self) -> None:
         """Populate can enable reverse_dependencies_autopkgtest."""
         architectures = ["amd64"]
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
@@ -956,7 +948,7 @@ class QAWorkflowTests(
     def test_populate_update_qa_results(self) -> None:
         """Populate can update QA results."""
         architectures = ["amd64"]
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
@@ -1273,7 +1265,7 @@ class QAWorkflowTests(
     def test_populate_enable_regression_tracking(self) -> None:
         """Populate can run in a mode that tracks regressions."""
         architectures = ["amd64"]
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
@@ -1518,7 +1510,7 @@ class QAWorkflowTests(
     @preserve_db_task_registry()
     def test_populate_architectures_allowed(self) -> None:
         """Populate uses architectures and architectures_allowed."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
         binary_artifact_amd = (
             self.playground.create_minimal_binary_package_artifact(
                 architecture="amd64"
@@ -1576,7 +1568,7 @@ class QAWorkflowTests(
     @preserve_db_task_registry()
     def test_architectures_deny(self) -> None:
         """Populate uses architectures and architectures_denylist."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
         binary_artifact_amd = (
             self.playground.create_minimal_binary_package_artifact(
                 architecture="amd64"
@@ -1636,10 +1628,8 @@ class QAWorkflowTests(
     def test_populate_subworkflow_configuration(self) -> None:
         """Populate configures sub-workflows according to specified data."""
         self.playground.create_debian_environment()
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
+        source_artifact = self.source_artifact
+        binary_artifact = self.binary_artifact
 
         workflow = self.orchestrate(
             extra_data={
@@ -1824,7 +1814,7 @@ class QAWorkflowTests(
     def test_populate_blhc(self) -> None:
         """Populate enables blhc."""
         architectures = ["amd64"]
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        source_artifact = self.source_artifact
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
@@ -2001,9 +1991,7 @@ class QAWorkflowTests(
     def _prepare_test_callback_regression_analysis(
         self,
     ) -> tuple[WorkRequest, dict[str, Artifact], Artifact]:
-        reference_source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
+        reference_source_artifact = self.source_artifact
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )

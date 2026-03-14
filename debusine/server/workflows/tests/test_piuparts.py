@@ -82,7 +82,7 @@ class PiupartsWorkflowTests(
         """Set up common data."""
         super().setUpTestData()
         cls.source_artifact = cls.playground.create_source_artifact(
-            name="hello"
+            name="hello", version="1.0-1"
         )
         cls.binary_artifact1 = (
             cls.playground.create_minimal_binary_package_artifact("hello1")
@@ -282,9 +282,6 @@ class PiupartsWorkflowTests(
             binary_packages={"other": "1.0-1"},
             distribution="debian:sid",
         )
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello", srcpkg_version="1.0-1"
@@ -295,7 +292,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
@@ -364,9 +361,6 @@ class PiupartsWorkflowTests(
             binary_packages={"hello": "1.0-1"},
             distribution="debian:sid",
         )
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello", srcpkg_version="1.0-1"
@@ -377,7 +371,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
@@ -645,9 +639,6 @@ class PiupartsWorkflowTests(
             distribution="debian:sid",
         )
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -659,7 +650,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
@@ -680,9 +671,6 @@ class PiupartsWorkflowTests(
         )
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -691,7 +679,7 @@ class PiupartsWorkflowTests(
             )
         )
         source_item = sid_suite.manager.add_artifact(
-            source_artifact,
+            self.source_artifact,
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
@@ -699,7 +687,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
@@ -817,9 +805,6 @@ class PiupartsWorkflowTests(
             codename="sid", variant="piuparts"
         )
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -831,7 +816,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
@@ -895,9 +880,6 @@ class PiupartsWorkflowTests(
             distribution="debian:sid",
         )
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -913,7 +895,7 @@ class PiupartsWorkflowTests(
         )
 
         source_item = sid_suite.manager.add_artifact(
-            source_artifact,
+            self.source_artifact,
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
@@ -921,7 +903,7 @@ class PiupartsWorkflowTests(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="sid",
@@ -1014,9 +996,7 @@ class PiupartsWorkflowTests(
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
         architectures = ["amd64", "arm64", "i386", "ppc64el", "s390x"]
 
-        reference_source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
+        reference_source_artifact = self.source_artifact
         reference_binary_artifacts = {
             arch: self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello", srcpkg_version="1.0-1", architecture=arch
@@ -1262,9 +1242,7 @@ class PiupartsWorkflowTests(
         self.playground.create_collection("sid", CollectionCategory.SUITE)
         self.playground.create_collection("sid", CollectionCategory.QA_RESULTS)
 
-        reference_source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
+        reference_source_artifact = self.source_artifact
         reference_binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello", srcpkg_version="1.0-1", architecture="all"
@@ -1406,17 +1384,11 @@ class PiupartsWorkflowTests(
         )
 
     def test_compute_scheduler_tags(self) -> None:
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple((self.binary_artifact1.id,)),
                 vendor="debian",
                 codename="trixie",
             ),
@@ -1425,17 +1397,11 @@ class PiupartsWorkflowTests(
         self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data_binary_package(self) -> None:
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple((self.binary_artifact1.id,)),
                 vendor="debian",
                 codename="trixie",
             ),
@@ -1445,60 +1411,20 @@ class PiupartsWorkflowTests(
         self.assertEqual(
             workflow.compute_dynamic_data(),
             PiupartsWorkflowDynamicData(
-                subject="hello",
-                parameter_summary="hello in debian:trixie",
-                source_artifact_id=source_artifact.id,
-                binary_artifacts_ids=[binary_artifact.id],
-            ),
-        )
-
-    def test_compute_dynamic_data_binary_packages(self) -> None:
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data=PiupartsWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(),
-            PiupartsWorkflowDynamicData(
-                subject="hello",
-                parameter_summary="hello in debian:trixie",
-                source_artifact_id=source_artifact.id,
-                binary_artifacts_ids=[binary_artifact.id],
+                subject="hello1",
+                parameter_summary="hello1 in debian:trixie",
+                source_artifact_id=self.source_artifact.id,
+                binary_artifacts_ids=[self.binary_artifact1.id],
             ),
         )
 
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact_1 = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
-        binary_artifact_2 = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="linux-base"
-            )
-        )
-
         wr = self.playground.create_workflow(
             task_name="piuparts",
             task_data=PiupartsWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(
-                    (binary_artifact_1.id, binary_artifact_2.id)
+                    (self.binary_artifact1.id, self.binary_artifact2.id)
                 ),
                 vendor="debian",
                 codename="trixie",
@@ -1509,18 +1435,17 @@ class PiupartsWorkflowTests(
         self.assertEqual(
             workflow.compute_dynamic_data(),
             PiupartsWorkflowDynamicData(
-                subject="hello linux-base",
-                parameter_summary="hello linux-base in debian:trixie",
-                source_artifact_id=source_artifact.id,
+                subject="hello1 hello2",
+                parameter_summary="hello1 hello2 in debian:trixie",
+                source_artifact_id=self.source_artifact.id,
                 binary_artifacts_ids=[
-                    binary_artifact_1.id,
-                    binary_artifact_2.id,
+                    self.binary_artifact1.id,
+                    self.binary_artifact2.id,
                 ],
             ),
         )
 
     def test_compute_dynamic_data_collection_raise_error(self) -> None:
-        source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_debian_environments_collection()
         )
@@ -1532,7 +1457,7 @@ class PiupartsWorkflowTests(
             self.playground.create_workflow(
                 task_name="piuparts",
                 task_data=PiupartsWorkflowData(
-                    source_artifact=source_artifact.id,
+                    source_artifact=self.source_artifact.id,
                     binary_artifacts=LookupMultiple(
                         (f"{binary_artifact.id}@collections",)
                     ),
@@ -1542,7 +1467,7 @@ class PiupartsWorkflowTests(
             )
 
     def test_compute_dynamic_data_binary_promises(self) -> None:
-        source_artifact = self.playground.create_source_artifact()
+        source_artifact = self.source_artifact
 
         with preserve_db_task_registry():
 

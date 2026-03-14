@@ -10,7 +10,7 @@
 """Unit tests for the package upload workflow."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar, override
 from unittest.mock import call, patch
 
 from debusine.artifacts.models import (
@@ -53,6 +53,16 @@ from debusine.tasks.models import (
 
 class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
     """Unit tests for :py:class:`PackageUploadWorkflow`."""
+
+    source_artifact: ClassVar[Artifact]
+
+    @override
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.source_artifact = (
+            cls.playground.create_minimal_source_package_artifact()
+        )
 
     def create_package_upload_workflow(
         self,
@@ -814,14 +824,10 @@ class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
     def test_compute_scheduler_tags(self) -> None:
-        source_artifact = (
-            self.playground.create_minimal_source_package_artifact()
-        )
-
         wr = self.playground.create_workflow(
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
@@ -831,14 +837,10 @@ class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
         self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data_source_artifact(self) -> None:
-        source_artifact = (
-            self.playground.create_minimal_source_package_artifact()
-        )
-
         wr = self.playground.create_workflow(
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
@@ -851,7 +853,7 @@ class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
             PackageUploadWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello → sftp://example.org",
-                source_artifact_id=source_artifact.id,
+                source_artifact_id=self.source_artifact.id,
                 binary_artifacts_ids=[],
             ),
         )
@@ -928,14 +930,10 @@ class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
         )
 
     def test_get_input_artifacts_source_artifact(self) -> None:
-        source_artifact = (
-            self.playground.create_minimal_source_package_artifact()
-        )
-
         wr = self.playground.create_workflow(
             task_name="package_upload",
             task_data=PackageUploadWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 target="sftp://example.org",
                 vendor="debian",
                 codename="trixie",
@@ -953,7 +951,7 @@ class PackageUploadWorkflowTests(WorkflowTestCase[PackageUploadWorkflow]):
                 InputArtifactSingle(
                     lookup=workflow.data.source_artifact,
                     label="source_artifact",
-                    artifact_id=source_artifact.id,
+                    artifact_id=self.source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,

@@ -55,7 +55,7 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
         """Set up common data."""
         super().setUpTestData()
         cls.source_artifact = cls.playground.create_source_artifact(
-            name="hello"
+            name="hello", version="1.0-1"
         )
 
     def create_debian_pipeline_workflow(
@@ -127,13 +127,10 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
             workflow.validate_input()
 
     def test_compute_scheduler_tags(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         wr = self.playground.create_workflow(
             task_name="debian_pipeline",
             task_data=DebianPipelineWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 vendor="debian",
                 codename="sid",
             ),
@@ -143,13 +140,10 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data includes a parameter summary."""
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         wr = self.playground.create_workflow(
             task_name="debian_pipeline",
             task_data=DebianPipelineWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 vendor="debian",
                 codename="sid",
             ),
@@ -161,7 +155,7 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
             DebianPipelineWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
-                input_source_artifact_id=source_artifact.id,
+                input_source_artifact_id=self.source_artifact.id,
             ),
         )
 

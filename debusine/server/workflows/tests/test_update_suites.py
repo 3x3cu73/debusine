@@ -10,6 +10,7 @@
 """Unit tests for the ``update_suites`` workflow."""
 
 import logging
+from typing import override
 
 from django.utils import timezone
 
@@ -36,6 +37,14 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
 
     scenario = scenarios.DefaultContext()
 
+    @override
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.playground.add_user(
+            cls.scenario.workspace_owners, cls.scenario.user
+        )
+
     def create_binary_package_item(self, suite: Collection) -> CollectionItem:
         """Create a minimal debian:binary-package item in the suite."""
         return CollectionItem.objects.create_from_artifact(
@@ -58,9 +67,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
 
     def test_validate_input(self) -> None:
         """``validate_input`` passes a valid case."""
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         workflow = self.playground.create_workflow(
             task_name="update_suites", workspace=self.scenario.workspace
         )
@@ -68,6 +74,7 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
 
     def test_validate_input_not_workspace_owner(self) -> None:
         """Only a workspace owner may run this workflow."""
+        self.scenario.workspace_owners.users.remove(self.scenario.user)
         workflow = self.playground.create_workflow(
             task_name="update_suites",
             workspace=self.scenario.workspace,
@@ -167,9 +174,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
 
     def test_find_stale_suites_only_suites(self) -> None:
         """``only_suites`` limits to suites with the given names."""
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         suites = {
             name: self.playground.create_collection(
                 name, CollectionCategory.SUITE
@@ -190,9 +194,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
     def test_populate(self) -> None:
         """``populate`` creates child work requests for all stale suites."""
         workspace = self.scenario.workspace
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         archive = self.playground.create_singleton_collection(
             CollectionCategory.ARCHIVE
         )
@@ -319,9 +320,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
     def test_populate_no_archive(self) -> None:
         """``populate`` skips the case where the workspace has no archive."""
         workspace = self.scenario.workspace
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         workspace.collections.filter(
             category=CollectionCategory.ARCHIVE
         ).delete()
@@ -341,9 +339,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
     def test_populate_not_exported(self) -> None:
         """``populate`` skips suites that are marked as not to be exported."""
         workspace = self.scenario.workspace
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         self.playground.create_singleton_collection(CollectionCategory.ARCHIVE)
         suites = [
             self.playground.create_collection(
@@ -370,9 +365,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
     def test_populate_already_exists(self) -> None:
         """``populate`` skips work requests that already exist."""
         workspace = self.scenario.workspace
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         self.playground.create_singleton_collection(CollectionCategory.ARCHIVE)
         suites = [
             self.playground.create_collection(name, CollectionCategory.SUITE)
@@ -467,9 +459,6 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
     def test_populate_signing_keys_already_exist(self) -> None:
         """``populate`` only generates signing keys if they don't exist."""
         workspace = self.scenario.workspace
-        self.playground.add_user(
-            self.scenario.workspace_owners, self.scenario.user
-        )
         archive = self.playground.create_singleton_collection(
             CollectionCategory.ARCHIVE
         )

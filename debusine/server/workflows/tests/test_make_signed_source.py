@@ -50,6 +50,8 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
     source_artifact: ClassVar[Artifact]
     binary_amd64: ClassVar[Artifact]
     binary_i386: ClassVar[Artifact]
+    upload_artifact: ClassVar[Artifact]
+    signing_artifact: ClassVar[Artifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -60,20 +62,25 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         )
         cls.binary_amd64 = (
             cls.playground.create_minimal_binary_package_artifact(
-                architecture="amd64"
+                srcpkg_name="hello", architecture="amd64"
             )
         )
         cls.binary_i386 = cls.playground.create_minimal_binary_package_artifact(
-            architecture="i386"
+            srcpkg_name="hello", architecture="i386"
         )
+        cls.upload_artifact = cls.playground.create_upload_artifacts(
+            src_name="linux-base"
+        ).upload
+        cls.signing_artifact = cls.create_signing_template_artifact("amd64")
 
-    def create_signing_template_artifact(self, architecture: str) -> Artifact:
+    @classmethod
+    def create_signing_template_artifact(cls, architecture: str) -> Artifact:
         """
         Create a signing template artifact.
 
         :param architecture: CollectionItem.data["architecture"]
         """
-        artifact, _ = self.playground.create_artifact(
+        artifact, _ = cls.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": "hello",
@@ -155,26 +162,16 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         return root
 
     def test_compute_scheduler_tags(self) -> None:
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
-        upload_artifact = self.playground.create_upload_artifacts(
-            src_name="linux-base"
-        ).upload
-        signing_artifact = self.create_signing_template_artifact("amd64")
-
         wr = self.playground.create_workflow(
             task_name="make_signed_source",
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=LookupMultiple(
-                    (binary_artifact.id, upload_artifact.id)
+                    (self.binary_amd64.id, self.upload_artifact.id)
                 ),
                 vendor="debian",
                 codename="trixie",
                 signing_template_artifacts=LookupMultiple(
-                    (signing_artifact.id,)
+                    (self.signing_artifact.id,)
                 ),
                 architectures=["amd64"],
                 purpose=KeyPurpose("uefi"),
@@ -185,26 +182,16 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
-        upload_artifact = self.playground.create_upload_artifacts(
-            src_name="linux-base"
-        ).upload
-        signing_artifact = self.create_signing_template_artifact("amd64")
-
         wr = self.playground.create_workflow(
             task_name="make_signed_source",
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=LookupMultiple(
-                    (binary_artifact.id, upload_artifact.id)
+                    (self.binary_amd64.id, self.upload_artifact.id)
                 ),
                 vendor="debian",
                 codename="trixie",
                 signing_template_artifacts=LookupMultiple(
-                    (signing_artifact.id,)
+                    (self.signing_artifact.id,)
                 ),
                 architectures=["amd64"],
                 purpose=KeyPurpose("uefi"),
@@ -218,27 +205,25 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
             MakeSignedSourceWorkflowDynamicData(
                 subject="hello linux-base",
                 parameter_summary="hello linux-base for debian:trixie",
-                binary_artifacts_ids=[binary_artifact.id, upload_artifact.id],
-                signing_template_artifacts_ids=[signing_artifact.id],
+                binary_artifacts_ids=[
+                    self.binary_amd64.id,
+                    self.upload_artifact.id,
+                ],
+                signing_template_artifacts_ids=[self.signing_artifact.id],
             ),
         )
 
     def test_get_input_artifacts(self) -> None:
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact(
-                srcpkg_name="hello"
-            )
-        )
-        signing_artifact = self.create_signing_template_artifact("amd64")
-
         wr = self.playground.create_workflow(
             task_name="make_signed_source",
             task_data=MakeSignedSourceWorkflowData(
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
+                binary_artifacts=LookupMultiple(
+                    (self.binary_amd64.id, self.upload_artifact.id)
+                ),
                 vendor="debian",
                 codename="trixie",
                 signing_template_artifacts=LookupMultiple(
-                    (signing_artifact.id,)
+                    (self.signing_artifact.id,)
                 ),
                 architectures=["amd64"],
                 purpose=KeyPurpose("uefi"),
@@ -248,19 +233,21 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         workflow = self.get_workflow(wr)
 
         workflow.dynamic_data = workflow.compute_dynamic_data()
-
         self.assertEqual(
             workflow.get_input_artifacts(),
             [
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
-                    artifact_ids=[binary_artifact.id],
+                    artifact_ids=[
+                        self.binary_amd64.id,
+                        self.upload_artifact.id,
+                    ],
                 ),
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.signing_template_artifacts,
                     label="signing_template_artifacts",
-                    artifact_ids=[signing_artifact.id],
+                    artifact_ids=[self.signing_artifact.id],
                 ),
             ],
         )
@@ -628,7 +615,6 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         upload_artifact = self.playground.create_upload_artifacts(
             src_name="coreutils", version="9.1"
         ).upload
-        signing_artifact = self.create_signing_template_artifact("amd64")
 
         self.playground.create_minimal_binary_package_artifact(
             "hello2", "1.0.0", "hello2", "1.0.0", "i386"
@@ -641,7 +627,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
                     (binary_artifact.id, upload_artifact.id)
                 ),
                 signing_template_artifacts=LookupMultiple(
-                    (signing_artifact.id,)
+                    (self.signing_artifact.id,)
                 ),
                 vendor="debian",
                 codename="bookworm",

@@ -10,7 +10,7 @@
 """Unit tests for the reverse_dependencies_autopkgtest workflow."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, ClassVar
+from typing import Any, ClassVar, override
 
 from debusine.artifacts.local_artifact import Upload
 from debusine.artifacts.models import (
@@ -70,15 +70,15 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
     source_artifact: ClassVar[Artifact]
     binary_artifact: ClassVar[Artifact]
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Set up common data."""
         super().setUpTestData()
         cls.sid = cls.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
         cls.source_artifact = cls.playground.create_source_artifact(
-            name="hello"
+            name="hello", version="1.0-1"
         )
         cls.binary_artifact = (
             cls.playground.create_minimal_binary_package_artifact(
@@ -714,9 +714,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         self.create_binary_package(
             source_package=trigger, add_to_collection=self.sid
         )
-        source_artifact = self.create_source_package(
-            name="hello", version="1.0", dsc_fields={"Binary": "hello"}
-        )
+        source_artifact = self.source_artifact
         architectures = ("amd64", "i386")
 
         rdep_autopkgtest = self.orchestrate(
@@ -873,9 +871,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             add_to_collection=self.sid,
         )
         binary_item = self.sid.child_items.get(artifact=binary_artifact)
-        source_artifact = self.create_source_package(
-            name="hello", version="1.0", dsc_fields={"Binary": "hello"}
-        )
+        source_artifact = self.source_artifact
         architectures = ("amd64", "i386")
 
         root = self.playground.create_workflow(mark_running=True)
@@ -1189,9 +1185,6 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         )
 
     def test_get_input_artifacts(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact_1 = (
             self.playground.create_minimal_binary_package_artifact(
                 package="hello"
@@ -1215,7 +1208,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         wr = self.playground.create_workflow(
             task_name="reverse_dependencies_autopkgtest",
             task_data=ReverseDependenciesAutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(
                     (binary_artifact_1.id, binary_artifact_2.id)
                 ),
@@ -1237,7 +1230,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 InputArtifactSingle(
                     lookup=workflow.data.source_artifact,
                     label="source_artifact",
-                    artifact_id=source_artifact.id,
+                    artifact_id=self.source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,

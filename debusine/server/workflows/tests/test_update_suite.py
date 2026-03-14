@@ -9,6 +9,8 @@
 
 """Unit tests for the ``update_suite`` workflow."""
 
+from typing import ClassVar, override
+
 import pydantic_core
 from django.db import connection
 
@@ -29,6 +31,16 @@ from debusine.tasks.models import BaseDynamicTaskData
 class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
     """Unit tests for :py:class:`UpdateSuiteWorkflow`."""
 
+    sid: ClassVar[Collection]
+
+    @override
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.sid = cls.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
+
     def create_release_item(
         self, suite: Collection, work_request: WorkRequest
     ) -> CollectionItem:
@@ -44,7 +56,6 @@ class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
         )
 
     def test_compute_scheduler_tags(self) -> None:
-        self.playground.create_collection("sid", CollectionCategory.SUITE)
         wr = self.playground.create_workflow(
             task_name="update_suite",
             task_data=UpdateSuiteData(
@@ -57,7 +68,6 @@ class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
         self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
-        self.playground.create_collection("sid", CollectionCategory.SUITE)
         wr = self.playground.create_workflow(
             task_name="update_suite",
             task_data=UpdateSuiteData(
@@ -71,9 +81,7 @@ class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
         )
 
     def test_populate(self) -> None:
-        suite = self.playground.create_collection(
-            "sid", CollectionCategory.SUITE
-        )
+        suite = self.sid
         workflow = self.playground.create_workflow(
             task_name="update_suite",
             task_data=UpdateSuiteData(
