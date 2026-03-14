@@ -71,6 +71,12 @@ class QAWorkflowTests(
 ):
     """Unit tests for :py:class:`QAWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "vendor": "debian",
+        "codename": "bookworm",
+        "binary_artifacts": ["internal@collections/name:build-amd64"],
+    }
+
     source_artifact: ClassVar[Artifact]
     binary_artifact: ClassVar[Artifact]
     package_build_log: ClassVar[Artifact]
@@ -106,25 +112,13 @@ class QAWorkflowTests(
             codename="bookworm", architecture="amd64", variant="blhc"
         )
 
-    def create_qa_workflow(
-        self,
-        *,
-        extra_task_data: dict[str, Any] | None = None,
-        validate: bool = True,
-    ) -> QAWorkflow:
-        """Create a qa workflow."""
-        task_data = {
-            "source_artifact": self.source_artifact.pk,
-            "binary_artifacts": [self.binary_artifact.pk],
-            "vendor": "debian",
-            "codename": "bookworm",
-        }
-        if extra_task_data is not None:
-            task_data.update(extra_task_data)
-        wr = self.playground.create_workflow(
-            task_name="qa", task_data=task_data, validate=validate
-        )
-        return self.get_workflow(wr)
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["source_artifact"] = self.source_artifact.pk
+        self.internal_collection_artifacts = [
+            (self.binary_artifact, {"name": "build-amd64"}),
+            (self.package_build_log, {"name": "buildlog-amd64"}),
+        ]
 
     def orchestrate(
         self,
@@ -229,65 +223,25 @@ class QAWorkflowTests(
 
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
-        workflow = self.create_qa_workflow()
-
-        workflow.validate_input()
+        self.task.validate_input()
 
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
-        workflow = self.create_qa_workflow(
-            extra_task_data={
-                "qa_suite": "nonexistent@debian:suite",
-                "enable_reverse_dependencies_autopkgtest": True,
-            },
-            validate=False,
-        )
-
+        self.validate = False
+        self.task_data["qa_suite"] = "nonexistent@debian:suite"
+        self.task_data["enable_reverse_dependencies_autopkgtest"] = True
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
-            workflow.validate_input()
+            self.task.validate_input()
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=self.source_artifact.id,
-                binary_artifacts=LookupMultiple(
-                    ("internal@collections/name:build-amd64",)
-                ),
-                vendor="debian",
-                codename="sid",
-            ),
-            internal_collection_artifacts=[
-                (self.binary_artifact, {"name": "build-amd64"}),
-                (self.package_build_log, {"name": "buildlog-amd64"}),
-            ],
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=self.source_artifact.id,
-                binary_artifacts=LookupMultiple(
-                    ("internal@collections/name:build-amd64",)
-                ),
-                vendor="debian",
-                codename="sid",
-            ),
-            internal_collection_artifacts=[
-                (self.binary_artifact, {"name": "build-amd64"}),
-                (self.package_build_log, {"name": "buildlog-amd64"}),
-            ],
-        )
-        workflow = self.get_workflow(wr)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             QAWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -302,26 +256,12 @@ class QAWorkflowTests(
             name="hello", version="1.0-2"
         )
 
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=new_source_artifact.id,
-                binary_artifacts=LookupMultiple(
-                    ("internal@collections/name:build-amd64",)
-                ),
-                reference_source_artifact=reference_source_artifact.id,
-                vendor="debian",
-                codename="sid",
-            ),
-            internal_collection_artifacts=[
-                (self.binary_artifact, {"name": "build-amd64"}),
-                (self.package_build_log, {"name": "buildlog-amd64"}),
-            ],
+        self.task_data["source_artifact"] = new_source_artifact.id
+        self.task_data["reference_source_artifact"] = (
+            reference_source_artifact.id
         )
-        workflow = self.get_workflow(wr)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             QAWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-2",
@@ -336,67 +276,48 @@ class QAWorkflowTests(
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
+        self.task_data["source_artifact"] = artifact.id
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            self.playground.create_workflow(
-                task_name="qa",
-                task_data=QAWorkflowData(
-                    source_artifact=artifact.id,
-                    binary_artifacts=LookupMultiple(
-                        ("internal@collections/name:build-amd64",)
-                    ),
-                    vendor="debian",
-                    codename="sid",
-                ),
-            )
+            self.task
 
     def test_get_input_artifacts_mandatory_data(self) -> None:
         upload_artifacts = self.playground.create_upload_artifacts()
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=upload_artifacts.upload.id,
-                binary_artifacts=LookupMultiple((self.binary_artifact.id,)),
-                enable_blhc=False,
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
-        self.assertIsNone(workflow.dynamic_data)
+        self.task_data["source_artifact"] = upload_artifacts.upload.id
+        self.task_data["enable_blhc"] = False
+        self.assertIsNone(self.task.dynamic_data)
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=None,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=None,
                 ),
             ],
         )
 
-        workflow.dynamic_data = workflow.compute_dynamic_data()
-        self.assertIsNotNone(workflow.dynamic_data)
+        self.task.dynamic_data = self.compute_dynamic_data(self.task)
+        self.assertIsNotNone(self.task.dynamic_data)
 
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=upload_artifacts.source.id,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[self.binary_artifact.id],
                 ),
@@ -407,47 +328,33 @@ class QAWorkflowTests(
         upload_artifacts = self.playground.create_upload_artifacts()
         reference_source_artifact = self.source_artifact
 
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=upload_artifacts.upload.id,
-                binary_artifacts=LookupMultiple(
-                    ("internal@collections/name:build-amd64",)
-                ),
-                reference_source_artifact=reference_source_artifact.id,
-                enable_blhc=False,
-                vendor="debian",
-                codename="sid",
-            ),
-            internal_collection_artifacts=[
-                (self.binary_artifact, {"name": "build-amd64"}),
-                (self.package_build_log, {"name": "buildlog-amd64"}),
-            ],
+        self.task_data["source_artifact"] = upload_artifacts.upload.id
+        self.task_data["reference_source_artifact"] = (
+            reference_source_artifact.id
         )
-        workflow = self.get_workflow(wr)
-
-        workflow.dynamic_data = QAWorkflowDynamicData(
+        self.task_data["enable_blhc"] = False
+        self.task.dynamic_data = QAWorkflowDynamicData(
             source_artifact_id=upload_artifacts.source.id,
             binary_artifacts_ids=[self.binary_artifact.id],
             reference_source_artifact_id=reference_source_artifact.id,
         )
 
-        assert workflow.data.reference_source_artifact is not None
+        assert self.task.data.reference_source_artifact is not None
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=upload_artifacts.source.id,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
-                    artifact_ids=workflow.dynamic_data.binary_artifacts_ids,
+                    artifact_ids=self.task.dynamic_data.binary_artifacts_ids,
                 ),
                 InputArtifactSingle(
-                    lookup=workflow.data.reference_source_artifact,
+                    lookup=self.task.data.reference_source_artifact,
                     label="reference_source_artifact",
                     artifact_id=reference_source_artifact.id,
                 ),
@@ -457,25 +364,10 @@ class QAWorkflowTests(
     def test_source_package_upload(self) -> None:
         """`source_artifact` can be an upload."""
         upload_artifacts = self.playground.create_upload_artifacts()
-
-        wr = self.playground.create_workflow(
-            task_name="qa",
-            task_data=QAWorkflowData(
-                source_artifact=upload_artifacts.upload.id,
-                binary_artifacts=LookupMultiple(
-                    ("internal@collections/name:build-amd64",)
-                ),
-                enable_blhc=False,
-                vendor="debian",
-                codename="sid",
-            ),
-            internal_collection_artifacts=[
-                (self.binary_artifact, {"name": "build-amd64"})
-            ],
-        )
-        workflow = self.get_workflow(wr)
+        self.task_data["source_artifact"] = upload_artifacts.upload.id
+        self.task_data["enable_blhc"] = False
         self.assertEqual(
-            workflow_utils.source_package(workflow), upload_artifacts.source
+            workflow_utils.source_package(self.task), upload_artifacts.source
         )
 
     @preserve_db_task_registry()
@@ -823,7 +715,7 @@ class QAWorkflowTests(
     def test_populate_enable_reverse_dependencies_autopkgtest(self) -> None:
         """Populate can enable reverse_dependencies_autopkgtest."""
         architectures = ["amd64"]
-        source_artifact = self.source_artifact
+        source_artifact = self.playground.create_source_artifact(name="hello")
         sid = self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )

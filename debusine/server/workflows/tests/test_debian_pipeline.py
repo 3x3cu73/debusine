@@ -48,6 +48,11 @@ from debusine.tasks.models import (
 class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
     """Unit tests for :py:class:`DebianPipelineWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "vendor": "debian",
+        "codename": "sid",
+    }
+
     source_artifact: ClassVar[Artifact]
 
     @classmethod
@@ -57,6 +62,10 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
         cls.source_artifact = cls.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["source_artifact"] = self.source_artifact.id
 
     def create_debian_pipeline_workflow(
         self,
@@ -127,31 +136,12 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
             workflow.validate_input()
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data includes a parameter summary."""
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             DebianPipelineWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -178,15 +168,8 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
 
     def test_get_input_artifacts(self) -> None:
         upload_artifacts = self.playground.create_upload_artifacts()
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=upload_artifacts.upload.id,
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
+        self.task_data["source_artifact"] = upload_artifacts.upload.id
+        workflow = self.task
 
         # workflow.dynamic_data is None
         self.assertIsNone(workflow.dynamic_data)
@@ -230,51 +213,21 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
         )
 
     def test_get_extra_repositories_none(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
-        self.assertIsNone(workflow.get_extra_repositories())
+        self.assertIsNone(self.task.get_extra_repositories())
 
     def test_get_extra_repositories_explicit(self) -> None:
         external = ExtraExternalRepository(
             url="http://example.com/", suite="sid", components=["main"]
         )
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                vendor="debian",
-                codename="sid",
-                extra_repositories=[external],
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
-        self.assertEqual(workflow.get_extra_repositories(), [external])
+        self.task_data["extra_repositories"] = [external]
+        self.assertEqual(self.task.get_extra_repositories(), [external])
 
     def test_get_extra_repositories_suite_without_active_indexes(self) -> None:
         self.playground.create_collection(
             name="sid", category=CollectionCategory.SUITE
         )
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                suite=f"sid@{CollectionCategory.SUITE}",
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
-        self.assertIsNone(workflow.get_extra_repositories())
+        self.task_data["suite"] = f"sid@{CollectionCategory.SUITE}"
+        self.assertIsNone(self.task.get_extra_repositories())
 
     def test_get_extra_repositories_suite(self) -> None:
         sid = self.playground.create_collection(
@@ -285,19 +238,9 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
             user=self.playground.get_default_user(),
             variables={"path": "InRelease"},
         )
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                suite=f"sid@{CollectionCategory.SUITE}",
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["suite"] = f"sid@{CollectionCategory.SUITE}"
         self.assertEqual(
-            workflow.get_extra_repositories(),
+            self.task.get_extra_repositories(),
             [ExtraDebusineRepository(suite=f"sid@{CollectionCategory.SUITE}")],
         )
 
@@ -313,20 +256,10 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
         external = ExtraExternalRepository(
             url="http://example.com/", suite="sid", components=["main"]
         )
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=self.source_artifact.id,
-                suite=f"sid@{CollectionCategory.SUITE}",
-                vendor="debian",
-                codename="sid",
-                extra_repositories=[external],
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["suite"] = f"sid@{CollectionCategory.SUITE}"
+        self.task_data["extra_repositories"] = [external]
         self.assertEqual(
-            workflow.get_extra_repositories(),
+            self.task.get_extra_repositories(),
             [
                 ExtraDebusineRepository(
                     suite=f"sid@{CollectionCategory.SUITE}"
@@ -338,17 +271,9 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
     def test_source_package_upload(self) -> None:
         """`source_artifact` can be an upload."""
         upload_artifacts = self.playground.create_upload_artifacts()
-        wr = self.playground.create_workflow(
-            task_name="debian_pipeline",
-            task_data=DebianPipelineWorkflowData(
-                source_artifact=upload_artifacts.upload.id,
-                vendor="debian",
-                codename="sid",
-            ),
-        )
-        workflow = self.get_workflow(wr)
+        self.task_data["source_artifact"] = upload_artifacts.upload.id
         self.assertEqual(
-            workflow_utils.source_package(workflow), upload_artifacts.source
+            workflow_utils.source_package(self.task), upload_artifacts.source
         )
 
     def test_populate_use_available_architectures(self) -> None:
@@ -852,9 +777,6 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
     def test_populate_qa_enable_regression_tracking_no_reference_source(
         self,
     ) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         self.playground.create_collection(
             name="trixie", category=CollectionCategory.SUITE
         )
@@ -865,7 +787,7 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "qa_suite": f"trixie@{CollectionCategory.SUITE}",
                 "regression_tracking_qa_results": (
                     f"trixie@{CollectionCategory.QA_RESULTS}"
@@ -899,7 +821,7 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
                 "reference_prefix": "",
                 "reference_qa_results": None,
                 "reference_source_artifact": None,
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "update_qa_results": False,
             },
         )
@@ -916,9 +838,7 @@ class DebianPipelineWorkflowTests(WorkflowTestCase[DebianPipelineWorkflow]):
         )
 
     def test_populate_qa_enable_regression_tracking(self) -> None:
-        reference_source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
+        reference_source_artifact = self.source_artifact
         reference_binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",

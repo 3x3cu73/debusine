@@ -75,6 +75,10 @@ class ExpectedCopy:
 class PackagePublishWorkflowTests(WorkflowTestCase[PackagePublishWorkflow]):
     """Unit tests for :py:class:`PackagePublishWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "target_suite": (f"bookworm@{CollectionCategory.SUITE}")
+    }
+
     scenario = scenarios.DefaultContext()
     source_artifact: ClassVar[Artifact]
     binary_artifact: ClassVar[Artifact]
@@ -822,29 +826,13 @@ class PackagePublishWorkflowTests(WorkflowTestCase[PackagePublishWorkflow]):
         self.assert_updates_indexes(package_publish, target_suite)
 
     def test_compute_scheduler_tags(self) -> None:
-        workflow = self.create_package_publish_workflow(
-            task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((self.upload_artifact.id,)),
-                target_suite=(f"bookworm@{CollectionCategory.SUITE}"),
-                source_artifact=self.source_artifact.id,
-            )
-        )
         self.assertComputesSchedulerTags(
-            workflow,
-            provide_system={ttags.GROUP_PREFIX + "debusine:System:owner"},
+            provide_system={ttags.GROUP_PREFIX + "debusine:System:owner"}
         )
 
     def test_compute_dynamic_data_binary_package(self) -> None:
-        workflow = self.create_package_publish_workflow(
-            task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((self.upload_artifact.id,)),
-                target_suite=(f"bookworm@{CollectionCategory.SUITE}"),
-                source_artifact=self.source_artifact.id,
-            )
-        )
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.task.compute_dynamic_data(),
             PackagePublishWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello → "
@@ -856,14 +844,7 @@ class PackagePublishWorkflowTests(WorkflowTestCase[PackagePublishWorkflow]):
         )
 
     def test_get_input_artifacts(self) -> None:
-        workflow = self.create_package_publish_workflow(
-            PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((self.upload_artifact.id,)),
-                target_suite=(f"bookworm@{CollectionCategory.SUITE}"),
-                source_artifact=self.source_artifact.id,
-            ),
-        )
-
+        workflow = self.task
         workflow.dynamic_data = workflow.compute_dynamic_data()
 
         assert workflow.data.source_artifact is not None
@@ -885,13 +866,8 @@ class PackagePublishWorkflowTests(WorkflowTestCase[PackagePublishWorkflow]):
         )
 
     def test_get_input_artifacts_without_source_artifact(self) -> None:
-        workflow = self.create_package_publish_workflow(
-            task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((self.upload_artifact.id,)),
-                target_suite=(f"bookworm@{CollectionCategory.SUITE}"),
-            ),
-        )
-
+        del self.task_data["source_artifact"]
+        workflow = self.task
         workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(

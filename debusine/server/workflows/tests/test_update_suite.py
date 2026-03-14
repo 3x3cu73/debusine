@@ -31,6 +31,8 @@ from debusine.tasks.models import BaseDynamicTaskData
 class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
     """Unit tests for :py:class:`UpdateSuiteWorkflow`."""
 
+    SAMPLE_TASK_DATA = {"suite_collection": f"sid@{CollectionCategory.SUITE}"}
+
     sid: ClassVar[Collection]
 
     @override
@@ -56,27 +58,11 @@ class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
         )
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="update_suite",
-            task_data=UpdateSuiteData(
-                suite_collection=f"sid@{CollectionCategory.SUITE}"
-            ),
-        )
-
-        workflow = wr.get_task()
-        assert isinstance(workflow, UpdateSuiteWorkflow)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="update_suite",
-            task_data=UpdateSuiteData(
-                suite_collection=f"sid@{CollectionCategory.SUITE}"
-            ),
-        )
-
         self.assertEqual(
-            wr.get_task().compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(subject="sid"),
         )
 

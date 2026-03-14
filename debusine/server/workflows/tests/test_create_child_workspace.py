@@ -9,8 +9,6 @@
 
 """Unit tests for the create_child_workspace workflow."""
 
-from typing import Any
-
 from debusine.db.models import WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateChildWorkspaceWorkflow
@@ -25,36 +23,24 @@ class CreateChildWorkspaceWorkflowTests(
 ):
     """Unit tests for :py:class:`CreateChildWorkspaceWorkflow`."""
 
+    SAMPLE_TASK_DATA = {"suffix": "test"}
+
     scenario = scenarios.DefaultContext()
 
-    def create_workflow(
-        self, task_data: dict[str, Any]
-    ) -> CreateChildWorkspaceWorkflow:
-        """Create a child workspace workflow."""
-        wr = self.playground.create_workflow(
-            task_name="create_child_workspace", task_data=task_data
-        )
-        workflow = wr.get_task()
-        assert isinstance(workflow, CreateChildWorkspaceWorkflow)
-        return workflow
-
     def test_compute_scheduler_tags(self) -> None:
-        workflow = self.create_workflow({"suffix": "test"})
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        workflow = self.create_workflow({"suffix": "test"})
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(subject="test", parameter_summary="test"),
         )
 
     def test_get_label_without_parameter_summary(self) -> None:
         """Test get_label."""
-        workflow = self.create_workflow({"suffix": "test_1"})
+        self.task_data["suffix"] = "test_1"
         self.assertEqual(
-            workflow.get_label(), "create_child_workspace-template"
+            self.task.get_label(), "create_child_workspace-template"
         )
 
     def test_get_label_with_parameter_summary(self) -> None:
@@ -67,7 +53,7 @@ class CreateChildWorkspaceWorkflowTests(
 
     def test_create_orchestrator(self) -> None:
         """Workflow can be instantiated."""
-        workflow = self.create_workflow({"suffix": "test"})
+        workflow = self.task
         self.assertIsNone(workflow.data.prefix)
         self.assertEqual(workflow.data.suffix, "test")
         self.assertTrue(workflow.data.public)

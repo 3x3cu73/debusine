@@ -17,7 +17,6 @@ from debusine.artifacts.models import (
     CollectionCategory,
     TaskTypes,
 )
-from debusine.client.models import RuntimeParameter
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -54,7 +53,13 @@ class SbuildWorkflowTests(
 ):
     """Unit tests for SbuildWorkflow class."""
 
+    SAMPLE_TASK_DATA = {
+        "target_distribution": "debian:bookworm",
+        "architectures": ["all", "amd64"],
+    }
+
     source_artifact: ClassVar[Artifact]
+    template: WorkflowTemplate
 
     @override
     @classmethod
@@ -71,41 +76,10 @@ class SbuildWorkflowTests(
             codename="bookworm", architecture="amd64"
         )
 
-    def create_sbuild_template(
-        self,
-        name: str = "sbuild",
-        static_parameters: dict[str, Any] | None = None,
-    ) -> WorkflowTemplate:
-        """Create a sbuild WorkflowTemplate."""
-        return WorkflowTemplate.objects.create(
-            name=name,
-            workspace=default_workspace(),
-            task_name="sbuild",
-            static_parameters=static_parameters or {},
-            runtime_parameters=RuntimeParameter.ANY,
-        )
-
-    def create_sbuild_workflow(
-        self,
-        template: WorkflowTemplate,
-        source: Artifact,
-        target_distribution: str = "debian:bookworm",
-        architectures: list[str] = ["amd64"],
-        validate: bool = True,
-        **kwargs: Any,
-    ) -> WorkRequest:
-        return self.playground.create_workflow(
-            template,
-            task_data={
-                "input": {
-                    "source_artifact": source.pk,
-                },
-                "target_distribution": target_distribution,
-                "architectures": architectures,
-                **kwargs,
-            },
-            validate=validate,
-        )
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["input"] = {"source_artifact": self.source_artifact.id}
+        self.template = self.create_template("sbuild")
 
     def test_create_orchestrator(self) -> None:
         """Test instantiating a SbuildWorkflow."""
@@ -152,31 +126,12 @@ class SbuildWorkflowTests(
         self.assertEqual(w.data.extra_repositories[0].suite, "bookworm")
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="sbuild",
-            task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=self.source_artifact.id),
-                target_distribution="debian:bookworm",
-                architectures=["all"],
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data includes a parameter summary."""
-        wr = self.playground.create_workflow(
-            task_name="sbuild",
-            task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=self.source_artifact.id),
-                target_distribution="debian:bookworm",
-                architectures=["all"],
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             SbuildWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
@@ -185,16 +140,7 @@ class SbuildWorkflowTests(
         )
 
     def test_get_input_artifacts(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="sbuild",
-            task_data=SbuildWorkflowData(
-                input=SbuildInput(source_artifact=self.source_artifact.id),
-                target_distribution="debian:bookworm",
-                architectures=["all"],
-            ),
-        )
-        wf = self.get_workflow(wr)
-
+        wf = self.task
         self.assertIsNone(wf.dynamic_data)
         self.assertEqual(
             wf.get_input_artifacts(),
@@ -229,9 +175,8 @@ class SbuildWorkflowTests(
 
         source = self.source_artifact
 
-        template = self.create_sbuild_template()
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {
                     "source_artifact": source.pk,
@@ -267,7 +212,7 @@ class SbuildWorkflowTests(
         )
 
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {
                     "source_artifact": source.pk,
@@ -283,8 +228,6 @@ class SbuildWorkflowTests(
 
     def test_computation_of_architecture_intersection(self) -> None:
         """Test computation of architectures to build."""
-        template = self.create_sbuild_template()
-
         dsc_archs = {
             "any": {"amd64", "arm64"},
             "all": {
@@ -306,7 +249,7 @@ class SbuildWorkflowTests(
                 with self.subTest("", dsc_arch=dsc_arch, wr_archs=wr_archs):
                     o = self.get_workflow(
                         self.playground.create_workflow(
-                            template,
+                            self.template,
                             task_data={
                                 "input": {
                                     "source_artifact": source.pk,
@@ -347,9 +290,8 @@ class SbuildWorkflowTests(
             },
         )
 
-        template = self.create_sbuild_template()
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {
                     "source_artifact": source.pk,
@@ -477,9 +419,8 @@ class SbuildWorkflowTests(
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
         )
-        template = self.create_sbuild_template()
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {
                     "source_artifact": source.pk,
@@ -540,9 +481,8 @@ class SbuildWorkflowTests(
             },
         )
 
-        template = self.create_sbuild_template()
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {"source_artifact": source.pk},
                 "backend": BackendType.UNSHARE,
@@ -662,9 +602,8 @@ class SbuildWorkflowTests(
                 "Architecture": "amd64",
             },
         )
-        template = self.create_sbuild_template()
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {"source_artifact": source.pk},
                 "backend": BackendType.UNSHARE,
@@ -727,9 +666,8 @@ class SbuildWorkflowTests(
                 "Architecture": "amd64",
             },
         )
-        template = self.create_sbuild_template()
         wr = self.playground.create_workflow(
-            template,
+            self.template,
             task_data={
                 "input": {"source_artifact": source.pk},
                 "backend": BackendType.UNSHARE,
@@ -778,8 +716,6 @@ class SbuildWorkflowTests(
 
     def test_source_package_error_handling(self) -> None:
         """Test source_package error handling."""
-        template = self.create_sbuild_template()
-
         invalid_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
@@ -789,71 +725,71 @@ class SbuildWorkflowTests(
             r"'debusine:test'. Valid categories: "
             r"\['debian:source-package', 'debian:upload'\]$",
         ):
-            self.create_sbuild_workflow(template, invalid_artifact)
+            self.task_create(input={"source_artifact": invalid_artifact.pk})
 
+        self.validate = False
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": ""}
         )
-        wr = self.create_sbuild_workflow(template, source, validate=False)
+        task = self.task_create(input={"source_artifact": source.pk})
         with self.assertRaisesRegex(
             WorkflowValidationError, "package architecture list is empty"
         ):
-            self.get_workflow(wr).architectures
+            task.architectures
 
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "any-armhf"}
         )
-        wr = self.create_sbuild_workflow(
-            template, source, architectures=["kfreebsd-i386"], validate=False
+        task = self.task_create(
+            input={"source_artifact": source.pk},
+            architectures=["kfreebsd-i386"],
         )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
-            self.get_workflow(wr).architectures
+            task.architectures
 
         # wildcards support
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "any-amd64"}
         )
-        wr = self.create_sbuild_workflow(
-            template,
-            source,
+        task = self.task_create(
+            input={"source_artifact": source.pk},
             architectures=["i386", "hurd-amd64"],
-            validate=False,
         )
-        self.assertEqual(self.get_workflow(wr).architectures, {"hurd-amd64"})
+        self.assertEqual(task.architectures, {"hurd-amd64"})
 
         # wildcards are for packages, not workflows
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "amd64"}
         )
-        wr = self.create_sbuild_workflow(
-            template, source, architectures=["any"], validate=False
+        task = self.task_create(
+            input={"source_artifact": source.pk}, architectures=["any"]
         )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "None of the workflow architectures are supported by this package",
         ):
-            self.get_workflow(wr).architectures
+            task.architectures
 
-        wr = self.create_sbuild_workflow(
-            template, source, backend=BackendType.QEMU, validate=False
+        task = self.task_create(
+            input={"source_artifact": source.pk}, backend=BackendType.QEMU
         )
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
             WorkflowValidationError, "environment not found for"
         ):
-            self.get_workflow(wr)._get_environment("any")
+            task._get_environment("any")
 
-        wr = self.create_sbuild_workflow(
-            template, source, target_distribution="Ubuntu", validate=False
+        task = self.task_create(
+            input={"source_artifact": source.pk}, target_distribution="Ubuntu"
         )
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "target_distribution must be in vendor:codename format",
         ):
-            self.get_workflow(wr).validate_input()
+            task.validate_input()
 
     def test_populate_upload(self) -> None:
         """The workflow accepts debian:upload artifacts."""
@@ -913,18 +849,4 @@ class SbuildWorkflowTests(
         )
 
     def test_label(self) -> None:
-        """Test get_label."""
-        template = self.create_sbuild_template()
-        wr = self.playground.create_workflow(
-            template,
-            task_data={
-                "input": {
-                    "source_artifact": self.source_artifact.id,
-                },
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all", "amd64"],
-            },
-        )
-
-        workflow = self.get_workflow(wr)
-        self.assertEqual(workflow.get_label(), "sbuild")
+        self.assertEqual(self.task.get_label(), "sbuild")

@@ -11,7 +11,7 @@
 
 import datetime as dt
 from collections.abc import Sequence
-from typing import Any, ClassVar
+from typing import ClassVar
 from unittest import mock
 
 from django.test import override_settings
@@ -72,6 +72,11 @@ class PiupartsWorkflowTests(
 ):
     """Unit tests for :py:class:`PiupartsWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "vendor": "debian",
+        "codename": "trixie",
+    }
+
     source_artifact: ClassVar[Artifact]
     binary_artifact1: ClassVar[Artifact]
     binary_artifact2: ClassVar[Artifact]
@@ -94,29 +99,14 @@ class PiupartsWorkflowTests(
             cls.playground.create_minimal_binary_package_artifact("hello3")
         )
 
-    def create_piuparts_workflow(
-        self,
-        *,
-        extra_task_data: dict[str, Any] | None = None,
-        validate: bool = True,
-    ) -> PiupartsWorkflow:
-        """Create a piuparts workflow."""
-        task_data = {
-            "source_artifact": self.source_artifact.pk,
-            "binary_artifacts": [
-                self.binary_artifact1.pk,
-                self.binary_artifact2.pk,
-                self.binary_artifact3.pk,
-            ],
-            "vendor": "debian",
-            "codename": "bookworm",
-        }
-        if extra_task_data is not None:
-            task_data.update(extra_task_data)
-        wr = self.playground.create_workflow(
-            task_name="piuparts", task_data=task_data, validate=validate
-        )
-        return self.get_workflow(wr)
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["source_artifact"] = self.source_artifact.pk
+        self.task_data["binary_artifacts"] = [
+            self.binary_artifact1.pk,
+            self.binary_artifact2.pk,
+            self.binary_artifact3.pk,
+        ]
 
     def add_qa_result(
         self,
@@ -236,37 +226,27 @@ class PiupartsWorkflowTests(
 
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
-        w = self.create_piuparts_workflow()
-
-        w.validate_input()
+        self.task.validate_input()
 
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
-        w = self.create_piuparts_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
-            validate=False,
-        )
-
+        self.task_data["qa_suite"] = "nonexistent@debian:suite"
+        self.validate = False
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     def test_validate_input_bad_reference_qa_results(self) -> None:
         """validate_input raises errors in looking up reference QA results."""
-        w = self.create_piuparts_workflow(
-            extra_task_data={
-                "reference_qa_results": "nonexistent@debian:qa-results"
-            },
-            validate=False,
-        )
-
+        self.task_data["reference_qa_results"] = "nonexistent@debian:qa-results"
+        self.validate = False
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "'nonexistent@debian:qa-results' does not exist or is hidden",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     def test_has_current_reference_qa_result_no_match(self) -> None:
         """_has_current_reference_qa_result: no matching result."""
@@ -557,18 +537,10 @@ class PiupartsWorkflowTests(
         self.playground.create_debian_environment(
             codename="experimental", variant="piuparts"
         )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-        workflow = self.create_piuparts_workflow(
-            extra_task_data={
-                "binary_artifacts": [binary_artifact.id],
-                "vendor": "debian",
-                "codename": "experimental",
-            }
-        )
-        workflow.populate()
-        children = list(workflow.work_request.children.all())
+        self.task_data["binary_artifacts"] = [self.binary_artifact1.pk]
+        self.task_data["codename"] = "experimental"
+        self.task.populate()
+        children = list(self.work_request.children.all())
         self.assertEqual(len(children), 1)
         child = children[0]
         self.assertEqual(len(child.task_data["extra_repositories"]), 1)
@@ -1384,32 +1356,12 @@ class PiupartsWorkflowTests(
         )
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data=PiupartsWorkflowData(
-                source_artifact=self.source_artifact.id,
-                binary_artifacts=LookupMultiple((self.binary_artifact1.id,)),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data_binary_package(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data=PiupartsWorkflowData(
-                source_artifact=self.source_artifact.id,
-                binary_artifacts=LookupMultiple((self.binary_artifact1.id,)),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["binary_artifacts"] = [self.binary_artifact1.pk]
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             PiupartsWorkflowDynamicData(
                 subject="hello1",
                 parameter_summary="hello1 in debian:trixie",
@@ -1419,21 +1371,12 @@ class PiupartsWorkflowTests(
         )
 
     def test_compute_dynamic_data_multiple_source_packages(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data=PiupartsWorkflowData(
-                source_artifact=self.source_artifact.id,
-                binary_artifacts=LookupMultiple(
-                    (self.binary_artifact1.id, self.binary_artifact2.id)
-                ),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["binary_artifacts"] = [
+            self.binary_artifact1.id,
+            self.binary_artifact2.id,
+        ]
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             PiupartsWorkflowDynamicData(
                 subject="hello1 hello2",
                 parameter_summary="hello1 hello2 in debian:trixie",
@@ -1449,22 +1392,15 @@ class PiupartsWorkflowTests(
         binary_artifact = (
             self.playground.create_debian_environments_collection()
         )
+        self.task_data["binary_artifacts"] = [
+            f"{binary_artifact.id}@collections"
+        ]
         with self.assertRaisesRegex(
             LookupError,
             f"^'{binary_artifact.id}@collections' is of type 'collection' "
             f"instead of expected 'artifact_or_promise'",
         ):
-            self.playground.create_workflow(
-                task_name="piuparts",
-                task_data=PiupartsWorkflowData(
-                    source_artifact=self.source_artifact.id,
-                    binary_artifacts=LookupMultiple(
-                        (f"{binary_artifact.id}@collections",)
-                    ),
-                    vendor="debian",
-                    codename="trixie",
-                ),
-            )
+            self.task
 
     def test_compute_dynamic_data_binary_promises(self) -> None:
         source_artifact = self.source_artifact
@@ -1562,18 +1498,16 @@ class PiupartsWorkflowTests(
             )
 
     def test_get_input_artifacts(self) -> None:
-        workflow = self.create_piuparts_workflow()
-
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=None,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=None,
                 ),

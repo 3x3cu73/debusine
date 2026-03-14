@@ -47,6 +47,14 @@ from debusine.test.django import preserve_db_task_registry
 class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
     """Unit tests for :py:class:`MakeSignedSourceWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "vendor": "debian",
+        "codename": "trixie",
+        "architectures": ["amd64"],
+        "purpose": KeyPurpose("uefi"),
+        "key": "ABC123",
+    }
+
     source_artifact: ClassVar[Artifact]
     binary_amd64: ClassVar[Artifact]
     binary_i386: ClassVar[Artifact]
@@ -72,6 +80,15 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
             src_name="linux-base"
         ).upload
         cls.signing_artifact = cls.create_signing_template_artifact("amd64")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["binary_artifacts"] = LookupMultiple(
+            (self.binary_amd64.id, self.upload_artifact.id)
+        )
+        self.task_data["signing_template_artifacts"] = LookupMultiple(
+            (self.signing_artifact.id,)
+        )
 
     @classmethod
     def create_signing_template_artifact(cls, architecture: str) -> Artifact:
@@ -162,46 +179,11 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         return root
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="make_signed_source",
-            task_data=MakeSignedSourceWorkflowData(
-                binary_artifacts=LookupMultiple(
-                    (self.binary_amd64.id, self.upload_artifact.id)
-                ),
-                vendor="debian",
-                codename="trixie",
-                signing_template_artifacts=LookupMultiple(
-                    (self.signing_artifact.id,)
-                ),
-                architectures=["amd64"],
-                purpose=KeyPurpose("uefi"),
-                key="ABC123",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="make_signed_source",
-            task_data=MakeSignedSourceWorkflowData(
-                binary_artifacts=LookupMultiple(
-                    (self.binary_amd64.id, self.upload_artifact.id)
-                ),
-                vendor="debian",
-                codename="trixie",
-                signing_template_artifacts=LookupMultiple(
-                    (self.signing_artifact.id,)
-                ),
-                architectures=["amd64"],
-                purpose=KeyPurpose("uefi"),
-                key="ABC123",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             MakeSignedSourceWorkflowDynamicData(
                 subject="hello linux-base",
                 parameter_summary="hello linux-base for debian:trixie",
@@ -214,24 +196,7 @@ class MakeSignedSourceWorkflowTests(WorkflowTestCase[MakeSignedSourceWorkflow]):
         )
 
     def test_get_input_artifacts(self) -> None:
-        wr = self.playground.create_workflow(
-            task_name="make_signed_source",
-            task_data=MakeSignedSourceWorkflowData(
-                binary_artifacts=LookupMultiple(
-                    (self.binary_amd64.id, self.upload_artifact.id)
-                ),
-                vendor="debian",
-                codename="trixie",
-                signing_template_artifacts=LookupMultiple(
-                    (self.signing_artifact.id,)
-                ),
-                architectures=["amd64"],
-                purpose=KeyPurpose("uefi"),
-                key="ABC123",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        workflow = self.task
         workflow.dynamic_data = workflow.compute_dynamic_data()
         self.assertEqual(
             workflow.get_input_artifacts(),

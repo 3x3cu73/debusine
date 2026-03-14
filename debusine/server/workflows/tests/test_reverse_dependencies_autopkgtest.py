@@ -66,6 +66,13 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
 ):
     """Unit tests for :py:class:`ReverseDependenciesAutopkgtestWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "binary_artifacts": ["internal@collections/name:build-amd64"],
+        "qa_suite": "sid@debian:suite",
+        "vendor": "debian",
+        "codename": "sid",
+    }
+
     sid: ClassVar[Collection]
     source_artifact: ClassVar[Artifact]
     binary_artifact: ClassVar[Artifact]
@@ -86,39 +93,12 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             )
         )
 
-    def create_rdep_autopkgtest_workflow(
-        self,
-        extra_task_data: dict[str, Any] | None = None,
-        parent: WorkRequest | None = None,
-        validate: bool = True,
-        internal_collection_artifacts: (
-            list[tuple[Artifact, dict[str, Any]]] | None
-        ) = None,
-    ) -> ReverseDependenciesAutopkgtestWorkflow:
-        """Create a reverse_dependencies_autopkgtest workflow."""
-        task_data = {
-            "source_artifact": self.source_artifact.pk,
-            "binary_artifacts": ("internal@collections/name:build-amd64",),
-            "qa_suite": "sid@debian:suite",
-            "vendor": "debian",
-            "codename": "sid",
-        }
-        if extra_task_data is not None:
-            task_data.update(extra_task_data)
-
-        if internal_collection_artifacts is None:
-            internal_collection_artifacts = [
-                (self.binary_artifact, {"name": "build-amd64"})
-            ]
-
-        wr = self.playground.create_workflow(
-            task_name="reverse_dependencies_autopkgtest",
-            task_data=task_data,
-            parent=parent,
-            validate=validate,
-            internal_collection_artifacts=internal_collection_artifacts,
-        )
-        return self.get_workflow(wr)
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["source_artifact"] = self.source_artifact.pk
+        self.internal_collection_artifacts = [
+            (self.binary_artifact, {"name": "build-amd64"}),
+        ]
 
     def create_source_package(
         self,
@@ -195,85 +175,59 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
 
     def test_create_orchestrator(self) -> None:
         """A ReverseDependenciesAutopkgtestWorkflow can be instantiated."""
-        self.playground.create_collection(
-            name="trixie", category=CollectionCategory.SUITE
-        )
-        source_artifact = self.source_artifact.pk
-        binary_artifacts = ("internal@collections/name:build-arm64",)
-        qa_suite = "trixie@debian:suite"
-        vendor = "debian"
-        codename = "trixie"
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={
-                "source_artifact": source_artifact,
-                "binary_artifacts": binary_artifacts,
-                "qa_suite": qa_suite,
-                "vendor": vendor,
-                "codename": codename,
-            },
-            internal_collection_artifacts=[
-                (self.binary_artifact, {"name": "build-arm64"}),
-            ],
-        )
-
-        self.assertEqual(workflow.data.source_artifact, source_artifact)
         self.assertEqual(
-            workflow.data.binary_artifacts, LookupMultiple(binary_artifacts)
+            self.task.data.source_artifact, self.source_artifact.pk
         )
-        self.assertEqual(workflow.data.qa_suite, qa_suite)
-        self.assertEqual(workflow.data.vendor, vendor)
-        self.assertEqual(workflow.data.codename, codename)
-        self.assertEqual(workflow.data.backend, BackendType.UNSHARE)
+        self.assertEqual(
+            self.task.data.binary_artifacts,
+            LookupMultiple(self.SAMPLE_TASK_DATA["binary_artifacts"]),
+        )
+        self.assertEqual(
+            self.task.data.qa_suite, self.SAMPLE_TASK_DATA["qa_suite"]
+        )
+        self.assertEqual(self.task.data.vendor, "debian")
+        self.assertEqual(self.task.data.codename, "sid")
+        self.assertEqual(self.task.data.backend, BackendType.UNSHARE)
 
     def test_create_orchestrator_explicit_backend(self) -> None:
         """A ReverseDependenciesAutopkgtestWorkflow can take a backend."""
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"backend": BackendType.INCUS_LXC}
-        )
-
-        self.assertEqual(workflow.data.backend, BackendType.INCUS_LXC)
+        self.task_data["backend"] = BackendType.INCUS_LXC
+        self.assertEqual(self.task.data.backend, BackendType.INCUS_LXC)
 
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
-        workflow = self.create_rdep_autopkgtest_workflow()
-
-        workflow.validate_input()
+        self.task.validate_input()
 
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up qa_suite."""
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
-            validate=False,
-        )
-
+        self.validate = False
+        self.task_data["qa_suite"] = "nonexistent@debian:suite"
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
-            workflow.validate_input()
+            self.task.validate_input()
 
     def test_get_binary_names_promise(self) -> None:
         """Get binary names from a promise."""
-        workflow = self.create_rdep_autopkgtest_workflow()
-
         # Delete the automatically-added artifact from the collection,
         # to exercise the promise code
-        assert workflow.work_request.internal_collection is not None
-        workflow.work_request.internal_collection.child_artifacts.clear()
+        assert self.work_request.internal_collection is not None
+        self.work_request.internal_collection.child_artifacts.clear()
 
         self.playground.create_bare_data_item(
-            workflow.work_request.internal_collection,
+            self.work_request.internal_collection,
             "build-amd64",
             category=BareDataCategory.PROMISE,
             data={
-                "promise_work_request_id": workflow.work_request.id + 1,
-                "promise_workflow_id": workflow.work_request.id,
+                "promise_work_request_id": self.work_request.id + 1,
+                "promise_workflow_id": self.work_request.id,
                 "promise_category": ArtifactCategory.UPLOAD,
                 "binary_names": ["hello", "hello-dev"],
             },
         )
 
-        self.assertEqual(workflow.get_binary_names(), {"hello", "hello-dev"})
+        self.assertEqual(self.task.get_binary_names(), {"hello", "hello-dev"})
 
     def test_get_binary_names_binary_package(self) -> None:
         """Get binary names from a `debian:binary-package` artifact."""
@@ -281,11 +235,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         binary_package = self.playground.create_artifact_from_local(
             self.playground.create_binary_package(temp_dir, name="single")
         )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"binary_artifacts": [binary_package.id]}
-        )
-
-        self.assertEqual(workflow.get_binary_names(), {"single"})
+        self.task_data["binary_artifacts"] = [binary_package.id]
+        self.assertEqual(self.task.get_binary_names(), {"single"})
 
     def test_get_binary_names_upload(self) -> None:
         """Get binary names from a `debian:upload` artifact."""
@@ -297,11 +248,8 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         upload = self.playground.create_artifact_from_local(
             Upload.create(changes_file=changes_path)
         )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"binary_artifacts": [upload.id]}
-        )
-
-        self.assertEqual(workflow.get_binary_names(), {"hello", "hello-dev"})
+        self.task_data["binary_artifacts"] = [upload.id]
+        self.assertEqual(self.task.get_binary_names(), {"hello", "hello-dev"})
 
     def test_get_binary_names_bad_artifact_category(self) -> None:
         """Cannot get binary names from a non-binary artifact category."""
@@ -309,16 +257,13 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         source_package = self.playground.create_artifact_from_local(
             self.playground.create_source_package(temp_dir)
         )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={"binary_artifacts": [source_package.id]}
-        )
-
+        self.task_data["binary_artifacts"] = [source_package.id]
         with self.assertRaisesRegex(
             NoBinaryNames,
             f"Artifact of category {ArtifactCategory.SOURCE_PACKAGE} has no "
             f"binary packages",
         ):
-            workflow.get_binary_names()
+            self.task.get_binary_names()
 
     def test_get_reverse_dependencies_bad_source_artifact_category(
         self,
@@ -327,15 +272,14 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
+        self.task_data["source_artifact"] = artifact.id
 
         with self.assertRaisesRegex(
             TaskConfigError,
             r"^source_artifact: unexpected artifact category: 'debusine:test'. "
             r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
-            self.create_rdep_autopkgtest_workflow(
-                extra_task_data={"source_artifact": artifact.id}
-            )
+            self.task
 
     def assert_reverse_dependencies(
         self,
@@ -527,12 +471,10 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         binary_package = self.create_binary_package(
             source_package=source_package, name="python3-urllib3"
         )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={
-                "source_artifact": source_package.id,
-                "binary_artifacts": [binary_package.id],
-                "qa_suite": self.sid.id,
-            }
+        workflow = self.task_create(
+            source_artifact=source_package.id,
+            binary_artifacts=[binary_package.id],
+            qa_suite=self.sid.id,
         )
 
         self.assert_reverse_dependencies(
@@ -581,12 +523,10 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             version="2.0.7-2",
             binaries=[("python3-urllib3", "all")],
         )
-        workflow = self.create_rdep_autopkgtest_workflow(
-            extra_task_data={
-                "source_artifact": upload_artifacts.upload.id,
-                "binary_artifacts": [upload_artifacts.binaries[0].id],
-                "qa_suite": self.sid.id,
-            }
+        workflow = self.task_create(
+            source_artifact=upload_artifacts.upload.id,
+            binary_artifacts=[upload_artifacts.binaries[0].id],
+            qa_suite=self.sid.id,
         )
         self.assert_reverse_dependencies(
             workflow,
@@ -1126,59 +1066,20 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         self.assertEqual(len(new_children), 1)
 
     def test_compute_scheduler_tags(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-        context_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-        wr = self.playground.create_workflow(
-            task_name="reverse_dependencies_autopkgtest",
-            task_data=ReverseDependenciesAutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                context_artifacts=LookupMultiple((context_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-                qa_suite="sid@debian:suite",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
         context_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
-        wr = self.playground.create_workflow(
-            task_name="reverse_dependencies_autopkgtest",
-            task_data=ReverseDependenciesAutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                context_artifacts=LookupMultiple((context_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-                qa_suite="sid@debian:suite",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["context_artifacts"] = [context_artifact.id]
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             ReverseDependenciesAutopkgtestWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
-                source_artifact_id=source_artifact.id,
-                binary_artifacts_ids=[binary_artifact.id],
+                source_artifact_id=self.source_artifact.id,
+                binary_artifacts_ids=[self.binary_artifact.id],
                 context_artifacts_ids=[context_artifact.id],
                 qa_suite_id=self.sid.id,
             ),
@@ -1205,25 +1106,16 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
                 package="python3-django"
             )
         )
-        wr = self.playground.create_workflow(
-            task_name="reverse_dependencies_autopkgtest",
-            task_data=ReverseDependenciesAutopkgtestWorkflowData(
-                source_artifact=self.source_artifact.id,
-                binary_artifacts=LookupMultiple(
-                    (binary_artifact_1.id, binary_artifact_2.id)
-                ),
-                context_artifacts=LookupMultiple(
-                    (context_artifact_1.id, context_artifact_2.id)
-                ),
-                vendor="debian",
-                codename="trixie",
-                qa_suite="sid@debian:suite",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["binary_artifacts"] = [
+            binary_artifact_1.id,
+            binary_artifact_2.id,
+        ]
+        self.task_data["context_artifacts"] = [
+            context_artifact_1.id,
+            context_artifact_2.id,
+        ]
+        workflow = self.task
         workflow.dynamic_data = workflow.compute_dynamic_data()
-
         self.assertEqual(
             workflow.get_input_artifacts(),
             [

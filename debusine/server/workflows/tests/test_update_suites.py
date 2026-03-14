@@ -14,6 +14,7 @@ from typing import override
 
 from django.utils import timezone
 
+import debusine.tasks.tags as ttags
 from debusine.artifacts.models import CollectionCategory, TaskTypes
 from debusine.assets import KeyPurpose
 from debusine.assets.models import SigningKeyData
@@ -30,6 +31,7 @@ from debusine.server.workflows import (
 )
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.tests.helpers import WorkflowTestCase
+from debusine.tasks.models import BaseDynamicTaskData
 
 
 class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
@@ -65,12 +67,18 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
             created_by_user=self.playground.get_default_user(),
         )
 
-    def test_validate_input(self) -> None:
-        """``validate_input`` passes a valid case."""
-        workflow = self.playground.create_workflow(
-            task_name="update_suites", workspace=self.scenario.workspace
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            provide_system={ttags.GROUP_PREFIX + "debusine:System:owner"}
         )
-        self.get_workflow(workflow).validate_input()
+
+    def test_compute_dynamic_data(self) -> None:
+        self.assertEqual(
+            self.compute_dynamic_data(self.task), BaseDynamicTaskData()
+        )
+
+    def test_validate_input(self) -> None:
+        self.task.validate_input()
 
     def test_validate_input_not_workspace_owner(self) -> None:
         """Only a workspace owner may run this workflow."""
