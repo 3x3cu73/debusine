@@ -32,6 +32,7 @@ from debusine.db.metrics import (
     emit_metric,
 )
 from debusine.db.models import Token
+from debusine.db.models.permissions import anonymous_access
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.open_metrics import DebusineCollector
 from debusine.server.serializers import EmitMetricSerializer
@@ -133,6 +134,7 @@ class OpenMetricsView(BaseAPIView):
 
     def get(self, request: Request) -> Response:
         """Return OpenMetrics statistics."""
+        self.enforce(anonymous_access)
         # Registry of metrics collected separately by each process.
         non_database_registry: Collector
         if self._is_multiprocess:
@@ -196,6 +198,7 @@ class OpenMetricsEmitView(BaseAPIView):
                 ),
                 status_code=status.HTTP_403_FORBIDDEN,
             )
+        self.enforce(anonymous_access)  # restricted to workers
 
         metric_type = serializer.validated_data["metric_type"]
         name = serializer.validated_data["name"]

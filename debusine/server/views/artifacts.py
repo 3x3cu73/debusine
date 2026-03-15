@@ -40,6 +40,7 @@ from debusine.db.models.artifacts import (
     ArtifactQuerySet,
     ArtifactRelationQuerySet,
 )
+from debusine.db.models.permissions import anonymous_access
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
@@ -557,6 +558,8 @@ class ArtifactRelationsView(
         filter_kwargs = {}
 
         if self.request.method == "GET":
+            # queryset is filtered to can_display
+            self.enforce(anonymous_access)
             artifact_id = self.request.GET.get("artifact", None)
             target_artifact_id = self.request.GET.get("target_artifact", None)
 

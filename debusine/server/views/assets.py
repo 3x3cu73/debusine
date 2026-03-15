@@ -32,6 +32,7 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.assets import AssetQuerySet
+from debusine.db.models.permissions import anonymous_access
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     AssetPermissionCheckRequest,
@@ -60,6 +61,8 @@ class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
 
     def get_queryset(self) -> AssetQuerySet[Any]:
         """Get the query set for this view."""
+        # queryset is filered to can_display
+        self.enforce(anonymous_access)
         filter_kwargs: dict[str, Any] = {}
         if self.request.method == "GET":
             if asset_id := self.request.GET.get("asset", None):
@@ -214,6 +217,8 @@ class AssetPermissionCheckView(BaseAPIView):
                 ),
                 status_code=status.HTTP_403_FORBIDDEN,
             )
+        self.enforce(anonymous_access)  # Restricted to workers
+
         check_request = AssetPermissionCheckRequest(data=request.data)
         check_request.is_valid(raise_exception=True)
 

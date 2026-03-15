@@ -36,6 +36,7 @@ from debusine.db.models import (
     NotificationChannel,
     WorkRequest,
 )
+from debusine.db.models.permissions import anonymous_access
 from debusine.db.models.work_requests import (
     CannotAbort,
     CannotRetry,
@@ -113,6 +114,7 @@ class WorkRequestView(
         self, request: Request, work_request_id: int | None = None
     ) -> Response:
         """Return status information for WorkRequest or not found."""
+        self.enforce(anonymous_access)  # We filter can_display
         if work_request_id is None:
             return super().get(request)
 
@@ -543,6 +545,7 @@ class WorkRequestExternalDebsignView(
 
     def get_object(self) -> WorkRequest:
         """Override to add constraints and return more API-friendly errors."""
+        self.enforce(anonymous_access)  # We filter to can_display()
         try:
             work_request = super().get_object()
         except Http404 as exc:

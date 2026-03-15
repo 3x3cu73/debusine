@@ -23,6 +23,7 @@ from rest_framework.serializers import BaseSerializer
 from debusine.client.models import RuntimeParameter
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, WorkflowTemplate
+from debusine.db.models.permissions import anonymous_access
 from debusine.db.models.work_requests import WorkflowTemplateQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
@@ -63,6 +64,7 @@ class WorkflowTemplateViewSet(
 
     def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
         """Get the query set for this view."""
+        self.enforce(anonymous_access)  # Filtered to can_display
         return (
             WorkflowTemplate.objects.can_display(context.user)
             .filter(workspace=context.require_workspace())

@@ -18,6 +18,7 @@ from typing import (
     Self,
     TYPE_CHECKING,
     TypeAlias,
+    override,
     runtime_checkable,
 )
 
@@ -43,6 +44,7 @@ from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Workspace
 from debusine.db.models.permissions import (
     PermissionUser,
+    anonymous_access,
     format_permission_check_error,
 )
 from debusine.server.exceptions import (
@@ -105,8 +107,11 @@ else:
 class BaseAPIView(APIView):
     """Common base for API views."""
 
+    permissions_checked: bool = False
+
     def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
         """Enforce a permission predicate."""
+        self.permissions_checked = True
         if predicate(context.user):
             return
 
@@ -114,6 +119,18 @@ class BaseAPIView(APIView):
             title=format_permission_check_error(predicate, context.user),
             status_code=status.HTTP_403_FORBIDDEN,
         )
+
+    @override
+    def dispatch(
+        self,
+        request: HttpRequest,
+        *args: Any,
+        **kwargs: Any,
+    ) -> HttpResponseBase:
+        response = super().dispatch(request, *args, **kwargs)
+        if 200 <= response.status_code < 300 and not self.permissions_checked:
+            raise AssertionError("View does not enforce permission checks.")
+        return response
 
     def set_current_workspace(
         self,
@@ -215,6 +232,7 @@ class Whoami(BaseAPIView):
 
     def get(self, request: Request) -> Response:
         """Return information about the current user."""
+        self.enforce(anonymous_access)
         user: str
         if request.user.is_authenticated:
             user = request.user.username
