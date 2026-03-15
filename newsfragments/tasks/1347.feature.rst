@@ -10,4 +10,3 @@ and its lookup logic can make use of the database in the future.
 
 Tasks that do not need a build architecture now again do not require potential
 workers to have a specific one.
-

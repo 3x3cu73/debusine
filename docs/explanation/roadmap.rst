@@ -34,7 +34,7 @@ Here's a rough list of everything that we consider to be in scope:
 
 * Integrations
 
-  * With git-based development workflows on GitHub and GitLab 
+  * With git-based development workflows on GitHub and GitLab
     (including their respective CI infrastructure)
   * With Debian specific services (salsa, debbugs, etc.)
   * With cloud providers

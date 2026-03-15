@@ -122,4 +122,3 @@ These new methods have been added:
 
 For worker tasks, the results of the ``BaseExternalTask`` methods are added to
 those of the corresponding ``DBTask`` methods.
-    

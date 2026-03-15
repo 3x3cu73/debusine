@@ -30,4 +30,3 @@ allowing to run workflows with different sets of configuration overrides.
   * The name of the collection item is ``TASK_TYPE:TASK_NAME:SUBJECT:CONTEXT``,
     except for a template item where it is ``template:TEMPLATE``. URL-encoding
     is applied to ``CONTEXT`` because it can contain colons.
-

@@ -105,4 +105,3 @@ Indices and tables
 * :ref:`todo`
 * :ref:`genindex`
 * :ref:`modindex`
-

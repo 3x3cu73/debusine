@@ -27,4 +27,3 @@ Task input fields (internal API)
 .. autoclass:: debusine.tasks.inputs.DebusineFQDNInput
 
 .. autoclass:: debusine.tasks.inputs.BuildArchitectureInput
-

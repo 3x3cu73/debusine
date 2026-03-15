@@ -80,7 +80,7 @@ Remove ``/workspace/``
 We can remove ``/workspace/`` to have a more forge-style URL structure.
 
 See merge request !1269.
-  
+
 
 URLs that should not be scoped
 ==============================

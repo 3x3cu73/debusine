@@ -186,7 +186,7 @@ There is also a ready-to-use Nginx virtual host pointing to the
 
   #. Install (or create) the Nginx configuration. ``debusine-server`` package
      provides an example:
-     
+
      .. code-block:: console
 
        $ sudo apt install nginx

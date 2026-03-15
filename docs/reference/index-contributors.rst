@@ -16,4 +16,3 @@ Reference for Debusine contributors
    documentation-practices
    javascript-practices
    internal-api/index
-

@@ -39,7 +39,7 @@ Category ``debian:lintian``
       found during the analysis
     * ``lintian_version``: the lintian version used for the analysis
     * ``distribution``: the distribution in which lintian has been run
- 
+
   * ``tags``: a sorted list of tags where each tag is represented with a
     dictionary. The list is sorted by the following criteria:
 

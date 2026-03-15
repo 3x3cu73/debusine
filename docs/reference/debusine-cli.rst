@@ -46,9 +46,9 @@ Sub-commands
     usage: debusine [-h] [--server SERVER] [--config-file CONFIG_FILE] [-s] [-d]
                     {list-work-requests,show-work-request,create-work-request,manage-work-request,create-workflow-template,[...]}
                     ...
-    
+
     Interacts with a Debusine server.
-    
+
     positional arguments:
       {list-work-requests,show-work-request,create-work-request,manage-work-request,create-workflow-template,[...]}
                             Sub command
@@ -78,6 +78,6 @@ Each sub-command is self-documented, use ``debusine sub-command
 
     $ debusine create-workflow --help
     usage: debusine create-workflow [-h] [--workspace WORKSPACE] [--data DATA] template_name
-    
+
     positional arguments:
     [...]

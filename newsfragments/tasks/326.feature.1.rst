@@ -7,4 +7,3 @@ of tags to add to task-provided or task-required tags:
   tags, using the ``workspace`` provenance.
 * ``require_tags`` (list): a list of additional tags to add to task-required
   tag, using the ``workspace`` provenances.
-
