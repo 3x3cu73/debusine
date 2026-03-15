@@ -95,16 +95,19 @@ class WorkRequestView(
 
     def get_queryset(self) -> WorkRequestQuerySet[Any]:
         """Get the query set for this view."""
-        return WorkRequest.objects.in_current_scope().select_related(
-            "workspace__scope"
+        return (
+            WorkRequest.objects.in_current_scope()
+            .select_related("workspace__scope")
+            .can_display(context.user)
         )
 
     def get_object(self) -> WorkRequest:
         """Override to return more API-friendly errors."""
         try:
-            return super().get_object()
+            result = super().get_object()
         except Http404 as exc:
             raise NotFound(str(exc))
+        return result
 
     def get(
         self, request: Request, work_request_id: int | None = None
@@ -325,6 +328,7 @@ class WorkRequestView(
             data=request.data
         )
         work_request_deserialized.is_valid(raise_exception=True)
+        work_request = self.get_object()
 
         # Only users with appropriate permissions may set priority
         # adjustments.
@@ -347,7 +351,7 @@ class WorkRequestView(
             # work requests.
             elif (
                 priority_adjustment <= 0
-                and token.user == self.get_object().created_by
+                and token.user == work_request.created_by
             ):
                 pass
             else:
@@ -355,6 +359,9 @@ class WorkRequestView(
                     title="You are not permitted to set priority adjustments",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
+
+        # TODO: Replace with work_request.can_edit
+        self.enforce(work_request.workspace.can_create_work_requests)
 
         return super().patch(request, *args, **kwargs)
 
@@ -368,18 +375,23 @@ class WorkRequestRetryView(GenericAPIViewBase[WorkRequest], BaseAPIView):
 
     def get_queryset(self) -> WorkRequestQuerySet[Any]:
         """Get the query set for this view."""
-        return WorkRequest.objects.in_current_scope()
+        return WorkRequest.objects.in_current_scope().can_display(
+            self.request.auth.user
+        )
 
     def get_object(self) -> WorkRequest:
         """Override to return more API-friendly errors."""
         try:
-            return super().get_object()
+            work_request = super().get_object()
         except Http404 as exc:
             raise NotFound(str(exc))
+        return work_request
 
     def post(self, *args: Any, **kwargs: Any) -> Response:
         """Retry a work request."""
         work_request = self.get_object()
+        # This duplicates a check in .retry()
+        self.enforce(work_request.can_retry)
 
         try:
             new_work_request = work_request.retry()
@@ -405,14 +417,19 @@ class WorkRequestAbortView(GenericAPIViewBase[WorkRequest], BaseAPIView):
 
     def get_queryset(self) -> WorkRequestQuerySet[Any]:
         """Get the query set for this view."""
-        return WorkRequest.objects.in_current_scope()
+        return WorkRequest.objects.in_current_scope().can_display(
+            self.request.auth.user
+        )
 
     def get_object(self) -> WorkRequest:
         """Override to return more API-friendly errors."""
         try:
-            return super().get_object()
+            work_request = super().get_object()
         except Http404 as exc:
             raise NotFound(str(exc))
+        # This duplicates a check in .abort()
+        self.enforce(work_request.can_abort)
+        return work_request
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Abort a work request."""
@@ -520,7 +537,9 @@ class WorkRequestExternalDebsignView(
 
     def get_queryset(self) -> WorkRequestQuerySet[Any]:
         """Get the query set for this view."""
-        return WorkRequest.objects.in_current_scope()
+        return WorkRequest.objects.in_current_scope().can_display(
+            self.request.auth.user
+        )
 
     def get_object(self) -> WorkRequest:
         """Override to add constraints and return more API-friendly errors."""

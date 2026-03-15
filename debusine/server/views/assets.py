@@ -77,6 +77,7 @@ class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
                 )
         return (
             Asset.objects.in_current_scope()
+            .can_display(self.request.auth.user)
             .filter(**filter_kwargs)
             .order_by("id")
         )
@@ -87,6 +88,10 @@ class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
 
         If not, raise ObjectDoesNotExist.
         """
+        workspace = serializer.validated_data["workspace"]
+        self.set_current_workspace(workspace)
+        self.enforce(workspace.can_display)
+        self.enforce(workspace.can_create_artifacts)
         data = copy(serializer.validated_data)
         match data["category"]:
             case AssetCategory.SIGNING_KEY:

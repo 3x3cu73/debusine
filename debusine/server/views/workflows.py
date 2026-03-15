@@ -79,6 +79,7 @@ class WorkflowTemplateViewSet(
             obj = get_object_or_404(queryset, name=pk)
         # May raise a permission denied
         self.check_object_permissions(self.request, obj)
+        self.enforce(obj.can_display)
         return obj
 
     def _check_permissions(
@@ -232,7 +233,6 @@ class WorkflowTemplateViewSet(
 class WorkflowView(BaseAPIView):
     """Create workflows from a template."""
 
-    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsUserTokenAuthenticated]
     filter_backends = [CanDisplayFilterBackend]
 
@@ -242,6 +242,8 @@ class WorkflowView(BaseAPIView):
         serializer.is_valid(raise_exception=True)
         workspace = serializer.validated_data["workspace"]
         self.set_current_workspace(workspace)
+        # TODO: Replace with can_create_workflows, when it exists
+        self.enforce(workspace.can_create_work_requests)
 
         try:
             template = WorkflowTemplate.objects.get(
@@ -254,11 +256,7 @@ class WorkflowView(BaseAPIView):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        token = request.auth
-        # permission_classes is declared such that we won't get this far
-        # unless the request has an enabled token with an associated user.
-        assert token is not None
-        assert token.user is not None
+        self.enforce(template.can_run)
 
         try:
             workflow = WorkRequest.objects.create_workflow(

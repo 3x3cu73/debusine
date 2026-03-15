@@ -992,6 +992,11 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_nonexistent_template(self) -> None:
         """The view returns HTTP 404 if the workflow template does not exist."""
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            [self.scenario.user],
+        )
         with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_workflow(
                 {"template_name": "test", "task_data": {}}
