@@ -14,7 +14,7 @@ package.
 
     $ debusine-worker --help
     usage: debusine-worker [-h] [--log-file LOG_FILE] [--log-level {DEBUG,INFO,WARNING,ERROR,CRITICAL}]
-    
+
     Start Debusine worker process: ...
 
 ``debusine-worker`` is normally run automatically through a systemd

@@ -125,7 +125,7 @@ Changes to the sbuild workflow
 
 * Addition of the ``build_options`` option. Must be passed down to the
   :task:`Sbuild` task.
- 
+
 Changes to the :task:`Sbuild` task
 ----------------------------------
 

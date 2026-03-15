@@ -52,7 +52,7 @@ Configuring a work request with a notification
 
 Once you have a notification channel setup, you can add the
 ``--event-reactions`` option to any work request that you would submit. The key
-value should be a dictionary mapping an event to a list of 
+value should be a dictionary mapping an event to a list of
 channels that must be notified. Right now the supported events
 are ``on_failure`` and ``on_error``.
 
@@ -70,7 +70,7 @@ a copy to ``qa-team@example.org``:
       data:
         cc: [qa-team@example.org]
         subject: 'Work request ${work_request_id}: result: ${work_request_result}'
-    
+
     $ debusine create-work-request ... --event-reactions qa.yaml
 
 In this case, the main recipients (``To`` field) is defined by the

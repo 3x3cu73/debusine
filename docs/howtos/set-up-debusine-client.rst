@@ -42,7 +42,7 @@ you can create it manually as follows:
      .. code-block:: console
 
        $ editor "$HOME/.config/debusine/client/config.ini"
-  
+
   #. Rename ``[server:localhost]`` to ``[server:server_name]`` and set
      ``default-server = server_name``. The Debusine client supports multiple
      servers, one of which is a default server. It is possible to specify to which server

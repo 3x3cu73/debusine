@@ -21,7 +21,7 @@ case "$1" in
 				--create-home \
 				"$user"
 		fi
-    
+
 		# Create directories
 		directories="/etc/debusine/signing $home /var/log/debusine/signing"
 

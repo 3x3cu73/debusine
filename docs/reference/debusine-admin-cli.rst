@@ -301,12 +301,12 @@ To list roles:
 .. code-block:: console
 
   $ sudo debusine-admin workspace list_roles debian/Debian
-                  ╷        
-    Group         │ Role   
-   ═══════════════╪═══════ 
-   Owners-debian  │ owner  
+                  ╷
+    Group         │ Role
+   ═══════════════╪═══════
+   Owners-debian  │ owner
    QA-Team        │ contributor
-                  ╵        
+                  ╵
 
 You can get a machine-readable version of this output with the ``--yaml`` option.
 

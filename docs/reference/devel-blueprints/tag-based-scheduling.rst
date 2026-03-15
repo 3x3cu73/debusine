@@ -176,7 +176,7 @@ If a task is wrongly tagged as requiring an official Debian worker, but it has
 been created by a user that cannot use official Debian workers, the worst that
 can happen is that it will never get scheduled.
 
-.. note:: 
+.. note::
 
    A possible way of tracking that an artifact has been built on an official
    Debian worker is part of :issue:`404`.

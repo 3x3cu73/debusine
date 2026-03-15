@@ -7,4 +7,3 @@ TODO to fix in the documentation
 ================================
 
 .. todolist::
-

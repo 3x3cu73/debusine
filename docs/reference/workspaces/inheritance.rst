@@ -19,4 +19,3 @@ search continues along the inheritance chain.
 Search is recursive: if a collection is not found in a parent workspace, its
 parents are searched too, resulting in a depth-first search of the inheritance
 tree.
-

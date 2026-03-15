@@ -6,7 +6,7 @@ Permissions
 
 Concepts
 ========
-   
+
 Debusine uses a permission system inspired from `Role-Based Access Control
 <https://en.wikipedia.org/wiki/Role-based_access_control>`_, where
 *permissions* are assigned on *resources* based on the *roles* that a user has

@@ -132,4 +132,3 @@ case "$1" in
         setup_database
         ;;
 esac
-

@@ -161,7 +161,7 @@ branch.
    If you need to rebase such a branch against the latest version of the
    ``devel`` branch, please do that in a push where that is the only
    change. You can do that with::
-  
+
         $ git fetch origin
         $ git rebase origin/devel
         $ git push --force-with-lease origin $BRANCH

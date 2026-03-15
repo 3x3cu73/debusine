@@ -30,7 +30,7 @@ case "$1" in
 				--create-home \
 				"$user"
 		fi
-    
+
 		# Create directories
 		directories="/etc/debusine/worker $home /var/log/debusine/worker"
 
