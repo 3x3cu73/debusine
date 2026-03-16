@@ -26,6 +26,12 @@ from debusine.client.models import (
 )
 from debusine.db.models.artifacts import Artifact
 from debusine.db.models.collections import Collection
+from debusine.db.tasks.models import (
+    DBArtifactInfo,
+    DBBaseTaskInputArtifact,
+    DBInputArtifactMultiple,
+    DBInputCollectionSingle,
+)
 from debusine.tasks import (
     BaseTaskWithExecutor,
     TaskConfigError,
@@ -35,13 +41,10 @@ from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.inputs import inputs
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.models import (
-    ArtifactInfo,
     BackendType,
-    BaseTaskInputArtifact,
     ExtraDebusineRepository,
     ExtraExternalRepository,
     ExtraRepository,
-    InputArtifactMultiple,
     InputCollectionSingle,
     LookupMultiple,
     LookupSingle,
@@ -59,28 +62,6 @@ class DBFieldResolver(FieldResolver):
         self.task = task
         self.work_request = task.work_request
 
-    def artifact_as_artifactinfo(
-        self, artifact: Artifact, *, label: str, lookup: LookupSingle
-    ) -> ArtifactInfo:
-        """Return an ArtifactInfo for this artifact."""
-        return ArtifactInfo(
-            label=label,
-            lookup=lookup,
-            artifact_id=artifact.id,
-            category=artifact.category,
-            data=artifact.create_data(),
-        )
-
-    def artifact_as_basetaskinputartifact(
-        self, artifact: Artifact
-    ) -> BaseTaskInputArtifact:
-        """Return a BaseTaskInputArtifact for this artifact."""
-        return BaseTaskInputArtifact(
-            artifact_id=artifact.id,
-            category=artifact.category,
-            data=artifact.create_data(),
-        )
-
     @overload
     def lookup_single_artifact(
         self,
@@ -88,7 +69,7 @@ class DBFieldResolver(FieldResolver):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> ArtifactInfo: ...
+    ) -> DBArtifactInfo: ...
 
     @overload
     def lookup_single_artifact(
@@ -106,15 +87,19 @@ class DBFieldResolver(FieldResolver):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> ArtifactInfo | None:
+    ) -> DBArtifactInfo | None:
         return (
             None
             if lookup is None
-            else self.work_request.lookup_single(
+            else DBArtifactInfo.from_artifact(
+                self.work_request.lookup_single(
+                    lookup=lookup,
+                    default_category=default_category,
+                    expect_type=LookupChildType.ARTIFACT,
+                ).artifact,
+                label=label,
                 lookup=lookup,
-                default_category=default_category,
-                expect_type=LookupChildType.ARTIFACT,
-            ).as_info(label=label, lookup=lookup)
+            )
         )
 
     @override
@@ -124,21 +109,17 @@ class DBFieldResolver(FieldResolver):
         *,
         default_category: CollectionCategory | None = None,
         label: str,
-    ) -> InputArtifactMultiple:
-        artifacts: list[BaseTaskInputArtifact] = []
+    ) -> DBInputArtifactMultiple:
+        artifacts: list[DBBaseTaskInputArtifact] = []
         for result in self.work_request.lookup_multiple(
             lookup=lookup,
             default_category=default_category,
             expect_type=LookupChildType.ARTIFACT,
         ):
             artifacts.append(
-                BaseTaskInputArtifact(
-                    artifact_id=result.artifact.id,
-                    category=result.artifact.category,
-                    data=result.artifact.create_data(),
-                )
+                DBBaseTaskInputArtifact.from_artifact(result.artifact)
             )
-        return InputArtifactMultiple(
+        return DBInputArtifactMultiple(
             lookup=lookup, label=label, artifacts=artifacts
         )
 
@@ -150,16 +131,16 @@ class DBFieldResolver(FieldResolver):
         target_category: ArtifactCategory,
         relation_type: RelationType = RelationType.RELATES_TO,
         label: str,
-    ) -> InputArtifactMultiple:
-        artifacts: list[BaseTaskInputArtifact] = []
+    ) -> DBInputArtifactMultiple:
+        artifacts: list[DBBaseTaskInputArtifact] = []
         for artifact in Artifact.objects.filter(
             targeted_by__artifact__in=artifact_ids,
             category=target_category,
             targeted_by__type=relation_type,
         ):
-            artifacts.append(self.artifact_as_basetaskinputartifact(artifact))
+            artifacts.append(DBBaseTaskInputArtifact.from_artifact(artifact))
         # TODO: can we do better for a lookup value here?
-        return InputArtifactMultiple(
+        return DBInputArtifactMultiple(
             lookup=[], label=label, artifacts=artifacts
         )
 
@@ -193,24 +174,28 @@ class DBFieldResolver(FieldResolver):
         image_category: "ExecutorImageCategory | None" = None,
         try_variant: str | None = None,
         label: str,
-    ) -> ArtifactInfo:
+    ) -> DBArtifactInfo:
         return (
             None
             if lookup is None
-            else self.work_request.lookup_environment(
-                lookup,
-                architecture=architecture,
-                backend=backend,
-                default_category=default_category,
-                image_category=image_category,
-                try_variant=try_variant,
-            ).as_info(lookup=lookup, label=label)
+            else DBArtifactInfo.from_artifact(
+                self.work_request.lookup_environment(
+                    lookup,
+                    architecture=architecture,
+                    backend=backend,
+                    default_category=default_category,
+                    image_category=image_category,
+                    try_variant=try_variant,
+                ).artifact,
+                lookup=lookup,
+                label=label,
+            )
         )
 
     @override
     def resolve_environmentinput(
         self, field: inputs.EnvironmentInput
-    ) -> ArtifactInfo:
+    ) -> DBArtifactInfo:
         # Prevent import loop
         from debusine.db.tasks import DBWorkerProxyTask
 
@@ -234,7 +219,7 @@ class DBFieldResolver(FieldResolver):
     @override
     def resolve_optionalenvironmentinput(
         self, field: inputs.OptionalEnvironmentInput
-    ) -> ArtifactInfo | None:
+    ) -> DBArtifactInfo | None:
         # Prevent import loop
         from debusine.db.tasks import DBWorkerProxyTask
 
@@ -259,7 +244,7 @@ class DBFieldResolver(FieldResolver):
     @override
     def resolve_suitearchiveinput(
         self, field: inputs.SuiteArchiveInput
-    ) -> tuple[InputCollectionSingle, InputCollectionSingle | None]:
+    ) -> tuple[DBInputCollectionSingle, DBInputCollectionSingle | None]:
         # Import here to prevent circular imports.
         from debusine.server.collections.lookup import lookup_single
 
@@ -270,7 +255,9 @@ class DBFieldResolver(FieldResolver):
             lookup=lookup,
             expect_type=LookupChildType.COLLECTION,
         )
-        suite = suite_result.as_info(lookup, field.field)
+        suite = DBInputCollectionSingle.from_collection(
+            suite_result.collection, lookup=lookup, label=field.field
+        )
 
         ensure_collection_category(
             configuration_key=field.field,
@@ -291,7 +278,11 @@ class DBFieldResolver(FieldResolver):
             archive = None
         else:
             archive = (
-                archive_result.as_info(archive_lookup, field.field)
+                DBInputCollectionSingle.from_collection(
+                    archive_result.collection,
+                    lookup=archive_lookup,
+                    label=field.field,
+                )
                 if archive_result is not None
                 else None
             )
