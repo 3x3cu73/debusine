@@ -140,6 +140,24 @@ class DBTaskTests(TestCase):
             },
         }
 
+    def test_get_input_artifacts_ids_uses_dynamic_data(self) -> None:
+        task = self.make_concrete_dbtask()
+        task.dynamic_data = mock.Mock()
+        task.dynamic_data.get_input_artifacts_ids.return_value = [1, 2]
+
+        self.assertEqual(task.get_input_artifacts_ids(), [1, 2])
+
+    def test_get_input_artifacts_ids_from_wrapped_task(self) -> None:
+        work_request = self.playground.create_worker_task(task_name="noop")
+        task = work_request.get_task()
+        self.assertIsInstance(task, DBWorkerProxyTask)
+
+        with mock.patch(
+            "debusine.tasks.BaseExternalTask.get_input_artifacts_ids",
+            return_value=[3, 4],
+        ):
+            self.assertEqual(task.get_input_artifacts_ids(), [3, 4])
+
 
 class DBProxyTaskTests(TestCase):
     """Tests for :py:class:`DBProxyTask`."""
@@ -199,6 +217,19 @@ class DBProxyTaskTests(TestCase):
             },
         )
         external_worker_get_tags.assert_called_once_with()
+
+    def test_get_input_artifacts_ids_from_fields(self) -> None:
+        work_request = self.playground.create_worker_task(task_name="noop")
+        task = work_request.get_task()
+        with (
+            mock.patch(
+                "debusine.tasks.BaseExternalTask.get_input_artifacts_ids",
+                return_value=[1, 2, 3],
+            ),
+        ):
+            self.assertEqual(
+                task.get_input_artifacts_ids_from_fields(), [1, 2, 3]
+            )
 
 
 class ApplyTaskConfigurationTests(TestCase):

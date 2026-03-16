@@ -18,6 +18,7 @@ from unittest import mock
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianBinaryPackage,
+    DebianSourcePackage,
     DebianUpload,
 )
 from debusine.client.models import RelationType
@@ -46,6 +47,7 @@ from debusine.tasks.inputs.mock_resolver import ConcreteFieldResolver
 from debusine.tasks.inputs.resolver import FieldResolver
 from debusine.tasks.inputs.serializers import ScalarSerializer
 from debusine.tasks.models import (
+    ArtifactInfo,
     BaseDynamicTaskData,
     BaseTaskInputArtifact,
     InputArtifactMultiple,
@@ -130,6 +132,22 @@ class InputTests[TI: TaskInput[Any]](TestCase):
             label=label or self.field.field,
             lookup=lookup or self.get_field.return_value,
             artifacts=list(artifacts),
+        )
+
+    @staticmethod
+    def artifact_info(*, artifact_id: int) -> ArtifactInfo:
+        """Return ArtifactInfo with artifact_id and example data."""
+        return ArtifactInfo(
+            artifact_id=artifact_id,
+            label="Sbuild hello (amd64)",
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data=DebianBinaryPackage(
+                srcpkg_name="hello",
+                srcpkg_version="1.0.0",
+                deb_fields={},
+                deb_control_files=[],
+            ),
+            lookup="internal@collections/name:build-amd64",
         )
 
     def test_has_serializer(self) -> None:
@@ -378,6 +396,14 @@ class SingleInputTests(InputTests[SingleInput]):
         self.lookup_single_artifact.assert_called_once_with(1, label="field")
         self.check_category.assert_called_with("RESULT")
 
+    def test_get_artifact_ids(self) -> None:
+        self.assertEqual(
+            self.field.get_artifact_ids(
+                self.artifact_info(artifact_id=100),
+            ),
+            [100],
+        )
+
 
 class OptionalSingleInputTests(InputTests[OptionalSingleInput]):
     """Tests for :py:class:`OptioanlSingleInput`."""
@@ -401,6 +427,23 @@ class OptionalSingleInputTests(InputTests[OptionalSingleInput]):
             "LOOKUP", label="field"
         )
         self.check_category.assert_called_with("RESULT")
+
+    def test_get_artifact_ids(self) -> None:
+        artifact_info = ArtifactInfo(
+            artifact_id=100,
+            label="source",
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            lookup="",
+            data=DebianSourcePackage(
+                name="hello",
+                version="1.0.0",
+                type="dpkg",
+                dsc_fields={},
+            ),
+        )
+
+        self.assertEqual(self.field.get_artifact_ids(artifact_info), [100])
+        self.assertEqual(self.field.get_artifact_ids(None), [])
 
 
 class SingleInputListTests(InputTests[SingleInputList]):
@@ -427,6 +470,13 @@ class SingleInputListTests(InputTests[SingleInputList]):
         self.check_category.assert_has_calls(
             [mock.call("foo"), mock.call("bar")]
         )
+
+    def test_get_artifact_ids(self) -> None:
+        value = [
+            self.artifact_info(artifact_id=123),
+            self.artifact_info(artifact_id=456),
+        ]
+        self.assertEqual(self.field.get_artifact_ids(value), [123, 456])
 
 
 class MultiInputListTests(InputTests[MultiInputList]):
@@ -501,6 +551,37 @@ class MultiInputListTests(InputTests[MultiInputList]):
                 mock.call(results[1].artifacts[0], "test[1][0]"),
                 mock.call(results[1].artifacts[1], "test[1][1]"),
             ]
+        )
+
+    def test_get_artifact_ids(self) -> None:
+        self.field = MultiInputList(
+            field="test", categories=[ArtifactCategory.BINARY_PACKAGE]
+        )
+
+        value = [
+            InputArtifactMultiple(
+                label="label1",
+                lookup=LookupMultiple.parse_obj(()),
+                artifacts=[
+                    BaseTaskInputArtifact(artifact_id=100),
+                    BaseTaskInputArtifact(artifact_id=101),
+                ],
+            ),
+            InputArtifactMultiple(
+                label="label2",
+                lookup=LookupMultiple.parse_obj(()),
+                artifacts=[BaseTaskInputArtifact(artifact_id=102)],
+            ),
+            InputArtifactMultiple(
+                label="label3",
+                lookup=LookupMultiple.parse_obj(()),
+                artifacts=[BaseTaskInputArtifact(artifact_id=None)],
+            ),
+        ]
+
+        self.assertEqual(
+            self.field.get_artifact_ids(value),
+            [100, 101, 102],
         )
 
 
@@ -609,6 +690,13 @@ class EnvironmentInputTests(InputTests[EnvironmentInput]):
         self.assertEqual(
             field.get_resolver_method(self.field_resolver),
             self.field_resolver.resolve_environmentinput,
+        )
+
+    def test_get_artifact_ids(self) -> None:
+        self.field = EnvironmentInput(field="field")
+        self.assertEqual(
+            self.field.get_artifact_ids(self.artifact_info(artifact_id=123)),
+            [123],
         )
 
 

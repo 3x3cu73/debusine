@@ -130,6 +130,10 @@ class TaskInput[ValueType](abc.ABC):
         method = self.get_resolver_method(resolver)
         return method(self)
 
+    def get_artifact_ids(self, value: ValueType) -> list[int]:  # noqa: ARG002, U100
+        """Return artifact IDs."""
+        return []
+
     def __init__(self, stage: Stage = Stage.RUNNING) -> None:
         """
         Declare an input field.
@@ -307,6 +311,10 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         self.check_category(info)
         return info
 
+    @override
+    def get_artifact_ids(self, value: ArtifactInfo) -> list[int]:
+        return [value.artifact_id]
+
 
 class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
     """One optional single input artifact specified in a task data field."""
@@ -321,6 +329,13 @@ class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
         info = resolver.lookup_single_artifact(lookup, label=self.field)
         self.check_category(info)
         return info
+
+    @override
+    def get_artifact_ids(self, value: ArtifactInfo | None) -> list[int]:
+        if value is None:
+            return []
+
+        return [value.artifact_id]
 
 
 class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
@@ -338,6 +353,10 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
             infos.append(info)
         return infos
 
+    @override
+    def get_artifact_ids(self, value: list[ArtifactInfo]) -> list[int]:
+        return [artifact.artifact_id for artifact in value]
+
 
 class MultiInput(ArtifactInput[LookupMultiple, InputArtifactMultiple]):
     """A list of multiple artifacts lookups specified in a task data field."""
@@ -353,6 +372,14 @@ class MultiInput(ArtifactInput[LookupMultiple, InputArtifactMultiple]):
             for i, artifact in enumerate(result.artifacts):
                 self.check_category(artifact, f"{self.field}[{i}]")
         return result
+
+    @override
+    def get_artifact_ids(self, value: InputArtifactMultiple) -> list[int]:
+        return [
+            artifact.artifact_id
+            for artifact in value.artifacts
+            if artifact.artifact_id is not None
+        ]
 
 
 class MultiInputList(
@@ -378,6 +405,17 @@ class MultiInputList(
                     )
             infos.append(result)
         return infos
+
+    @override
+    def get_artifact_ids(self, value: list[InputArtifactMultiple]) -> list[int]:
+        ids = []
+
+        for input_artifact_multiple in value:
+            for artifact in input_artifact_multiple.artifacts:
+                if artifact.artifact_id is not None:
+                    ids.append(artifact.artifact_id)
+
+        return ids
 
 
 class UploadArtifactsInput(
@@ -477,6 +515,10 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         self, resolver: FieldResolver
     ) -> Callable[[Self], ArtifactInfo]:
         return resolver.resolve_environmentinput
+
+    @override
+    def get_artifact_ids(self, value: ArtifactInfo) -> list[int]:
+        return [value.artifact_id]
 
 
 class OptionalEnvironmentInput(

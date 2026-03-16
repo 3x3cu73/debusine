@@ -472,9 +472,18 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
-        if self.dynamic_data is None:
-            return []
-        return self.dynamic_data.get_input_artifacts_ids()
+        artifact_ids = []
+
+        if self.dynamic_data is not None:
+            artifact_ids.extend(self.dynamic_data.get_input_artifacts_ids())
+
+        artifact_ids.extend(self.get_input_artifacts_ids_from_fields())
+
+        return artifact_ids
+
+    def get_input_artifacts_ids_from_fields(self) -> list[int]:
+        """Return input artifact IDs from serialized task field values."""
+        return []
 
     def get_label(self) -> str:
         """Return a short human-readable label for the task."""
@@ -729,6 +738,11 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         tags = super().get_provided_worker_tags()
         tags |= cls.task_class.get_provided_worker_tags()
         return tags
+
+    @override
+    def get_input_artifacts_ids_from_fields(self) -> list[int]:
+        """Return input artifact IDs from wrapped task field values."""
+        return self.task.get_input_artifacts_ids()
 
     @override
     def prepare_for_configuration(self) -> None:
