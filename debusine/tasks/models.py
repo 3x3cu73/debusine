@@ -690,6 +690,9 @@ class BaseDynamicTaskData(BaseTaskDataModel):
 
         This is used by views to show what artifacts were used by a task.
         """
+        # BaseExternalTask.get_input_artifacts_ids() augments this with
+        # artifact IDs extracted from resolved task input fields, which are
+        # not serialized in old dynamic_data records.
         return []
 
 

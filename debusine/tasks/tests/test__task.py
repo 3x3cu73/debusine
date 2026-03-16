@@ -37,6 +37,8 @@ from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
+    DebianSourcePackage,
     TaskTypes,
     WorkRequestResults,
 )
@@ -59,7 +61,9 @@ from debusine.tasks.executors import (
     InstanceInterface,
 )
 from debusine.tasks.inputs.mock_resolver import MockFieldResolver
+from debusine.tasks.inputs.tests.test_inputs import ConcreteTaskInput
 from debusine.tasks.models import (
+    ArtifactInfo,
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
@@ -1280,6 +1284,44 @@ class BaseExternalTaskTests(TestCase):
 
         assert isinstance(self.task.debusine, MagicMock)
         self.task.debusine.upload_artifact.assert_not_called()
+
+    def test_get_input_artifacts_ids(self) -> None:
+        self.task.dynamic_data = mock.Mock(spec=BaseDynamicTaskData)
+        self.task.dynamic_data.get_input_artifacts_ids.return_value = [99]
+
+        self.task.inputs = {
+            "field1": ConcreteTaskInput("value1"),
+            "field2": inputs.SingleInput(),
+            "field3": inputs.SingleInput(),
+        }
+
+        self.task.__dict__["field2"] = ArtifactInfo(
+            artifact_id=100,
+            label="source",
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            lookup="",
+            data=DebianSourcePackage(
+                name="hello",
+                version="1.0.0",
+                type="dpkg",
+                dsc_fields={},
+            ),
+        )
+
+        self.task.__dict__["field3"] = ArtifactInfo(
+            artifact_id=101,
+            label="binary",
+            category=ArtifactCategory.BINARY_PACKAGE,
+            lookup="",
+            data=DebianBinaryPackage(
+                srcpkg_name="hello",
+                srcpkg_version="1.0.0",
+                deb_fields={},
+                deb_control_files=[],
+            ),
+        )
+
+        self.assertEqual(self.task.get_input_artifacts_ids(), [99, 100, 101])
 
 
 class TestsTaskConfigError(TestCase):

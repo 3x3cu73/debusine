@@ -670,9 +670,17 @@ class BaseExternalTask[
         `_source_artifacts_ids` cannot be used for this purpose because it is
         only set during task execution.
         """
-        if self.dynamic_data is None:
-            return []
-        return self.dynamic_data.get_input_artifacts_ids()
+        artifact_ids: list[int] = []
+
+        if self.dynamic_data is not None:
+            artifact_ids.extend(self.dynamic_data.get_input_artifacts_ids())
+
+        for name, field in self.inputs.items():
+            if name not in self.__dict__:
+                continue
+            artifact_ids.extend(field.get_artifact_ids(self.__dict__[name]))
+
+        return artifact_ids
 
     def configure_server_access(self, debusine: Debusine) -> None:
         """Set the object to access the server."""
