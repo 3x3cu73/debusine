@@ -86,7 +86,6 @@ class AutopkgtestWorkflowTests(
 
     source_artifact: ClassVar[Artifact]
     binary_artifact: ClassVar[Artifact]
-    context_artifact: ClassVar[Artifact]
 
     @override
     @classmethod
@@ -98,15 +97,11 @@ class AutopkgtestWorkflowTests(
         cls.binary_artifact = (
             cls.playground.create_minimal_binary_package_artifact()
         )
-        cls.context_artifact = (
-            cls.playground.create_minimal_binary_package_artifact()
-        )
 
     def setUp(self) -> None:
         super().setUp()
         self.task_data["source_artifact"] = self.source_artifact.pk
         self.task_data["binary_artifacts"] = [self.binary_artifact.pk]
-        self.task_data["context_artifacts"] = [self.context_artifact.id]
 
     def create_binary_upload(
         self, architecture: str, filenames: list[str]
@@ -1271,6 +1266,10 @@ class AutopkgtestWorkflowTests(
         self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        self.task_data["context_artifacts"] = [context_artifact.id]
         self.assertEqual(
             self.compute_dynamic_data(self.task),
             AutopkgtestWorkflowDynamicData(
@@ -1278,11 +1277,15 @@ class AutopkgtestWorkflowTests(
                 parameter_summary="hello_1.0-1",
                 source_artifact_id=self.source_artifact.id,
                 binary_artifacts_ids=[self.binary_artifact.id],
-                context_artifacts_ids=[self.context_artifact.id],
+                context_artifacts_ids=[context_artifact.id],
             ),
         )
 
     def test_get_input_artifacts(self) -> None:
+        context_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        self.task_data["context_artifacts"] = [context_artifact.id]
         self.task.dynamic_data = self.task.compute_dynamic_data()
         self.assertEqual(
             self.task.get_input_artifacts(),
@@ -1300,7 +1303,7 @@ class AutopkgtestWorkflowTests(
                 InputArtifactMultiple.from_ids(
                     lookup=self.task.data.context_artifacts,
                     label="context_artifacts",
-                    artifact_ids=[self.context_artifact.id],
+                    artifact_ids=[context_artifact.id],
                 ),
             ],
         )
