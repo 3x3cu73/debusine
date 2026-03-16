@@ -12,7 +12,7 @@
 import logging
 import os
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import ClassVar
 from unittest import mock
 
 from debusine.artifacts.models import (
@@ -56,7 +56,6 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.configure_task()
 
         # Silence logging from pyftpdlib.
         pyftpdlib_logger = logging.getLogger("pyftpdlib")
@@ -68,34 +67,6 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
         super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-    ) -> None:
-        """
-        Run self.task.configure(task_data) with different inputs.
-
-        Copy self.SAMPLE_TASK_DATA or task_data and modify it, call
-        self.task.configure(modified_SAMPLE_TASK_DATA).
-
-        :param task_data: if provided use this as a base dictionary. If None,
-          use self.SAMPLE_TASK_DATA.
-        :param override: dictionary with the keys to modify (only root keys,
-          not recursive search) by its values. Modify or add them.
-        :param remove: list of keys to remove.
-        """
-        if task_data is None:  # pragma: no cover
-            task_data = self.SAMPLE_TASK_DATA.copy()
-        if override:
-            for key, value in override.items():
-                task_data[key] = value
-
-        work_request = self.playground.create_server_task(
-            task_name="packageupload", task_data=task_data
-        )
-        self.task = cast(PackageUpload, work_request.get_task())
 
     def create_source_upload(self) -> Artifact:
         """Create a minimal source upload."""
@@ -209,9 +180,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         server.start()
         self.addCleanup(server.stop)
         host, port = server.address
-        self.configure_task(
-            override={"target": f"ftp://{username}@{host}:{port}/queue/"}
-        )
+        self.task_data["target"] = f"ftp://{username}@{host}:{port}/queue/"
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -242,9 +211,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         server.start()
         self.addCleanup(server.stop)
         host, port = server.address
-        self.configure_task(
-            override={"target": f"ftp://{username}@{host}:{port}"}
-        )
+        self.task_data["target"] = f"ftp://{username}@{host}:{port}"
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -278,12 +245,8 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         server.start()
         self.addCleanup(server.stop)
         host, port = server.address
-        self.configure_task(
-            override={
-                "target": f"ftp://{username}@{host}:{port}/queue/",
-                "delayed_days": 3,
-            }
-        )
+        self.task_data["target"] = f"ftp://{username}@{host}:{port}/queue/"
+        self.task_data["delayed_days"] = 3
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -360,9 +323,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         server.start()
         self.addCleanup(server.stop)
         host, port = server.address
-        self.configure_task(
-            override={"target": f"sftp://user@{host}:{port}{queue_directory}"}
-        )
+        self.task_data["target"] = f"sftp://user@{host}:{port}{queue_directory}"
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -403,12 +364,8 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         server.start()
         self.addCleanup(server.stop)
         host, port = server.address
-        self.configure_task(
-            override={
-                "target": f"sftp://user@{host}:{port}{queue_directory}",
-                "delayed_days": 3,
-            }
-        )
+        self.task_data["target"] = f"sftp://user@{host}:{port}{queue_directory}"
+        self.task_data["delayed_days"] = 3
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -438,9 +395,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
 
     def test_execute_sftp_retries_timeouts(self) -> None:
         """execute() retries SFTP upload timeouts."""
-        self.configure_task(
-            override={"target": "sftp://upload.example.org/queue/"}
-        )
+        self.task_data["target"] = "sftp://upload.example.org/queue/"
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])
@@ -481,9 +436,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         server.start()
         self.addCleanup(server.stop)
         host, port = server.address
-        self.configure_task(
-            override={"target": f"ftp://{username}@{host}:{port}/queue/"}
-        )
+        self.task_data["target"] = f"ftp://{username}@{host}:{port}/queue/"
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
@@ -540,7 +493,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
 
     def test_label_delayed(self) -> None:
         """Test get_label for a delayed upload."""
-        self.configure_task(override={"delayed_days": 3})
+        self.task_data["delayed_days"] = 3
 
         self.assertEqual(
             self.task.get_label(),

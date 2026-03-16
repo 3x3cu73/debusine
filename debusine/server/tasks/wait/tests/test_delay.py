@@ -9,56 +9,35 @@
 
 """Unit tests for the Delay task."""
 
-from django.core.exceptions import ValidationError
-from django.utils import timezone
-
 from debusine.server.tasks.wait.delay import Delay
+from debusine.server.tasks.wait.models import DelayData
 from debusine.server.tasks.wait.tests.helpers import WaitTaskTestCase
-from debusine.server.workflows.models import WorkRequestWorkflowData
 
 
 class DelayTaskTests(WaitTaskTestCase[Delay]):
     """Test the Delay task."""
 
+    SAMPLE_TASK_DATA = {"delay_until": "2024-01-01T12:00:00+00:00"}
+
     def test_compute_scheduler_tags(self) -> None:
-        task = self.playground.create_wait_task(
-            task_name="delay",
-            task_data={"delay_until": "2024-01-01T12:00:00+00:00"},
-            workflow_data=WorkRequestWorkflowData(needs_input=False),
-        ).get_task()
-        assert isinstance(task, Delay)
-        self.assertComputesSchedulerTags(task)
+        self.assertComputesSchedulerTags()
 
     def test_missing_delay_until(self) -> None:
         """The `delay_until` field is required."""
-        error_msg = r"delay_until\\n\s+Field required.*type=missing"
-        with self.assertRaisesRegex(ValidationError, error_msg):
-            self.playground.create_wait_task(
-                task_name="delay",
-                task_data={},
-                workflow_data=WorkRequestWorkflowData(needs_input=False),
-            )
+        self.task_data = {}
+        error_msg = r"delay_until\n\s+Field required.*type=missing"
+        with self.assertRaisesRegex(ValueError, error_msg):
+            DelayData.model_validate(self.task_data)
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
+        self.task_data["input"] = {}
         error_msg = "Extra inputs are not permitted"
-        with self.assertRaisesRegex(ValidationError, error_msg):
-            self.playground.create_wait_task(
-                task_name="delay",
-                task_data={
-                    "delay_until": timezone.now().isoformat(),
-                    "input": {},
-                },
-                workflow_data=WorkRequestWorkflowData(needs_input=False),
-            )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            DelayData.model_validate(self.task_data)
 
     def test_label(self) -> None:
         """Test get_label."""
-        task = self.playground.create_wait_task(
-            task_name="delay",
-            task_data={"delay_until": "2024-01-01T12:00:00+00:00"},
-            workflow_data=WorkRequestWorkflowData(needs_input=False),
-        ).get_task()
         self.assertEqual(
-            task.get_label(), "delay until 2024-01-01 12:00:00+00:00"
+            self.task.get_label(), "delay until 2024-01-01 12:00:00+00:00"
         )

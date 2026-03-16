@@ -11,7 +11,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, override
 from unittest import mock
 
 from django.db import connection
@@ -22,11 +22,10 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.scheduler import schedule
-from debusine.server.tasks.tests.helpers import SampleBaseDBTask
+from debusine.server.tasks.tests.helpers import DBTaskTestCase, SampleBaseDBTask
 from debusine.server.workflows import SbuildWorkflow, Workflow, workflow_utils
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helpers import TaskTestCase
 from debusine.test.django import TestCase
 
 
@@ -36,7 +35,7 @@ class SampleWorkflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
     """Common test implementation of Workflow methods."""
 
 
-class WorkflowTestBase[W: Workflow[Any, Any]](TaskTestCase[W], TestCase):
+class WorkflowTestBase[W: Workflow[Any, Any]](DBTaskTestCase[W], TestCase):
     """Base class for workflow tests."""
 
     workflow_type: type[W]
@@ -45,6 +44,10 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TaskTestCase[W], TestCase):
         """Extract the type argument."""
         super().__init_subclass__(**kwargs)
         cls.workflow_type = cls.task_class
+
+    @override
+    def setUpWorkRequest(self) -> WorkRequest:
+        raise NotImplementedError("this is not used yet")
 
     @classmethod
     def get_workflow(cls, work_request: WorkRequest) -> W:
@@ -167,41 +170,21 @@ class WorkflowTestBase[W: Workflow[Any, Any]](TaskTestCase[W], TestCase):
         return binaries, build_logs
 
     def compute_scheduler_tags(
-        self, task: W
+        self, task: W | None = None
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
+        assert task is not None
         return task.compute_scheduler_tags()
 
-    def assertComputesSchedulerTags(self, task: W, **kwargs: set[str]) -> None:
-        """
-        Compute scheduler tags and check that they match the expected values.
-
-        To avoid having to repeat common tags for all tests, this generates two
-        expected tag sets with basic values, and lets the user add to them.
-
-        You can specify extra tags to add in arguments named
-        ``{provide|require}_{provenance}`` with tag sets to add to the given
-        expected tag set.
-        """
-        wr = task.work_request
-        workspace = wr.workspace
-
-        expected_provided, expected_required = (
-            self._build_expected_tag_candidates(**kwargs)
+    @override
+    def build_expected_tag_candidates(
+        self, task: W | None = None, **kwargs: set[str]
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        assert task is not None
+        provided, required = super().build_expected_tag_candidates(
+            task, **kwargs
         )
-
-        expected_provided.add(
-            ttags.ProvenanceProvided.SYSTEM,
-            {
-                ttags.SCOPE_PREFIX + workspace.scope.name,
-                ttags.WORKSPACE_PREFIX
-                + f"{workspace.scope.name}:{workspace.name}",
-            },
-        )
-        expected_required.add(
+        required.add(
             wtags.ProvenanceRequired.SYSTEM, {wtags.WORKER_TYPE_NOT_ASSIGNABLE}
         )
-
-        provided, required = self.compute_scheduler_tags(task)
-        assert provided.sets == expected_provided.sets
-        assert required.sets == expected_required.sets
+        return provided, required

@@ -26,13 +26,7 @@ class ConfirmTaskTests(WaitTaskTestCase[Confirm]):
     scenario = scenarios.DefaultScopeUser()
 
     def test_compute_scheduler_tags(self) -> None:
-        task = self.playground.create_wait_task(
-            task_name="confirm",
-            task_data={},
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
-        ).get_task()
-        assert isinstance(task, Confirm)
-        self.assertComputesSchedulerTags(task)
+        self.assertComputesSchedulerTags()
 
     def test_no_additional_properties(self) -> None:
         error_msg = "Extra inputs are not permitted"
@@ -44,24 +38,13 @@ class ConfirmTaskTests(WaitTaskTestCase[Confirm]):
             )
 
     def test_label(self) -> None:
-        task = self.playground.create_wait_task(
-            task_name="confirm",
-            task_data={},
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
-        ).get_task()
-        self.assertEqual(task.get_label(), "wait for confirmation")
+        self.assertEqual(self.task.get_label(), "wait for confirmation")
 
     def test_respond_confirm(self) -> None:
-        work_request = self.playground.create_wait_task(
-            task_name="confirm",
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
-            mark_running=True,
-        )
-        task = work_request.get_task()
-        assert isinstance(task, Confirm)
+        self.mark_running = True
+        self.task.respond(user=self.scenario.user, confirm=True)
 
-        task.respond(user=self.scenario.user, confirm=True)
-
+        work_request = self.task.work_request
         work_request.refresh_from_db()
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
@@ -72,17 +55,13 @@ class ConfirmTaskTests(WaitTaskTestCase[Confirm]):
         )
 
     def test_respond_deny_fail(self) -> None:
-        work_request = self.playground.create_wait_task(
-            task_name="confirm",
-            task_data=ConfirmData(deny_action=DenyAction.FAIL),
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
-            mark_running=True,
+        self.mark_running = True
+        self.task_data["deny_action"] = DenyAction.FAIL
+        self.task.respond(
+            user=self.scenario.user, confirm=False, comment="Broken"
         )
-        task = work_request.get_task()
-        assert isinstance(task, Confirm)
 
-        task.respond(user=self.scenario.user, confirm=False, comment="Broken")
-
+        work_request = self.task.work_request
         work_request.refresh_from_db()
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.FAILURE)

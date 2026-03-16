@@ -55,8 +55,14 @@ from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
 
-class TaskTestCase[TaskClass](TestCase):
+class TaskTestCase[TaskClass](TestCase, abc.ABC):
     """Base test case for all task types."""
+
+    #: Common task data for all tests
+    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
+    #: Test-specific task data. It is initialized with SAMPLE_TASK_DATA and can
+    #: be edited freely
+    task_data: dict[str, Any]
 
     #: Class for the task being tested
     task_class: type[TaskClass]
@@ -69,8 +75,51 @@ class TaskTestCase[TaskClass](TestCase):
         # the type argument used to specialize this generic class.
         [cls.task_class] = extract_generic_type_arguments(cls, TaskTestCase)
 
-    def _build_expected_tag_candidates(
-        self, **kwargs: set[str]
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data = self.SAMPLE_TASK_DATA.copy()
+
+    def tearDown(self) -> None:
+        """Delete debug log files directory if it exists."""
+        self.reset_current_task()
+        super().tearDown()
+
+    @abc.abstractmethod
+    def setUpTask(self) -> TaskClass:
+        """Instantiate the task to test."""
+
+    def tearDownTask(self, task: TaskClass) -> None:
+        """Perform cleanup at the end of the lifetime of the current task."""
+
+    def reset_current_task(self) -> None:
+        """Remove the current task, if already instantiated."""
+        if (task := self.__dict__.get("task", None)) is None:
+            return
+        self.tearDownTask(task)
+        del self.task
+
+    @cached_property
+    def task(self) -> TaskClass:
+        """
+        Return the task being tested.
+
+        This is instantiated the first time it is accessed, so you can edit
+        self.task_data before access to customize the task data for the current
+        test.
+        """
+        return self.setUpTask()
+
+    @abc.abstractmethod
+    def compute_scheduler_tags(
+        self, task: TaskClass | None = None
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """Invoke compute_scheduler_tags."""
+
+    def build_expected_tag_candidates(
+        self,
+        task: TaskClass | None = None,  # noqa: ARG002
+        **kwargs: set[str],
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """
         Build sets of candidate provided and required tags.
@@ -96,17 +145,33 @@ class TaskTestCase[TaskClass](TestCase):
 
         return expected_provided, expected_required
 
+    def assertComputesSchedulerTags(
+        self, task: TaskClass | None = None, **kwargs: set[str]
+    ) -> None:
+        """
+        Compute scheduler tags and check that they match the expected values.
+
+        To avoid having to repeat common tags for all tests, this generates two
+        expected tag sets with basic values, and lets the user add to them.
+
+        You can specify extra tags to add in arguments named
+        ``{provide|require}_{provenance}`` with tag sets to add to the given
+        expected tag set.
+        """
+        task = task or self.task
+        expected_provided, expected_required = (
+            self.build_expected_tag_candidates(task, **kwargs)
+        )
+        provided, required = self.compute_scheduler_tags(task)
+        assert provided.sets == expected_provided.sets
+        assert required.sets == expected_required.sets
+
 
 class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
     TaskTestCase[TaskClass]
 ):
     """Base test case for external (worker and signing) tasks."""
 
-    #: Common task data for all tests
-    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
-    #: Test-specific task data. It is initialized with SAMPLE_TASK_DATA and can
-    #: be edited freely
-    task_data: dict[str, Any]
     #: Field resolver for the test
     resolver: MockFieldResolver
 
@@ -114,43 +179,20 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
     def setUp(self) -> None:
         super().setUp()
         self.resolver = MockFieldResolver()
-        self.task_data = self.SAMPLE_TASK_DATA.copy()
 
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        self.reset_current_task()
-        super().tearDown()
-
+    @override
     def setUpTask(self) -> TaskClass:
-        """Instantiate the task to test."""
         task = self.task_class(self.task_data)
         # task.workspace_name and task.work_request_id are set by the Worker
         task.work_request_id = 147
         task.workspace_name = "testing"
         return task
 
+    @override
     def tearDownTask(self, task: TaskClass) -> None:
-        """Perform cleanup at the end of the lifetime of the current task."""
         if task._debug_log_files_directory:
             task._debug_log_files_directory.cleanup()
-
-    def reset_current_task(self) -> None:
-        """Remove the current task, if already instantiated."""
-        if (task := self.__dict__.get("task", None)) is None:
-            return
-        self.tearDownTask(task)
-        del self.task
-
-    @cached_property
-    def task(self) -> TaskClass:
-        """
-        Return the task being tested.
-
-        This is instantiated the first time it is accessed, so you can edit
-        self.task_data before access to customize the task data for the current
-        test.
-        """
-        return self.setUpTask()
+        super().tearDownTask(task)
 
     def get_subject(self) -> str | None:
         """Compute the subject for this task."""
@@ -164,41 +206,23 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
         return self.task.get_configuration_context()
 
+    @override
     def compute_scheduler_tags(
-        self,
+        self, task: TaskClass | None = None
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        """Invoke compute_scheduler_tags."""
-        self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
-        return self.task.compute_scheduler_tags()
+        task = task or self.task
+        self.resolver.resolve_inputs(task, stage=inputs.Stage.PENDING)
+        return task.compute_scheduler_tags()
 
     # TODO: this currently cannot use self.task because it cannot be typed to
     # return the task's dynamic data type. Passing self.task is shorter to type
     # than casting or passing the dynamic data type
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
-        self, task: BaseExternalTask[Any, DTD] | None = None
+        self, task: BaseExternalTask[Any, DTD]
     ) -> DTD:
         """Compute dynamic data for this task."""
-        task = task or self.task
         self.resolver.resolve_inputs(task)
         return task.compute_dynamic_data()
-
-    def assertComputesSchedulerTags(self, **kwargs: set[str]) -> None:
-        """
-        Compute scheduler tags and check that they match the expected values.
-
-        To avoid having to repeat common tags for all tests, this generates two
-        expected tag sets with basic values, and lets the user add to them.
-
-        You can specify extra tags to add in arguments named
-        ``{provide|require}_{provenance}`` with tag sets to add to the given
-        expected tag set.
-        """
-        expected_provided, expected_required = (
-            self._build_expected_tag_candidates(**kwargs)
-        )
-        provided, required = self.compute_scheduler_tags()
-        assert provided.sets == expected_provided.sets
-        assert required.sets == expected_required.sets
 
     def mock_debusine(self, task: TaskClass | None = None) -> mock.MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""

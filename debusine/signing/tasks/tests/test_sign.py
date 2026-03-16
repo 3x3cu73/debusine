@@ -228,7 +228,7 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=[None]
             ),
@@ -252,7 +252,7 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
         )
 
         self.assertEqual(
-            self.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             SignDynamicData(
                 unsigned_ids=[2], unsigned_binary_package_names=["hello"]
             ),

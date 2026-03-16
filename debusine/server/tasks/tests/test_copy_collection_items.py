@@ -32,7 +32,6 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.lookups import LookupResult
-from debusine.db.tasks import DBTask
 from debusine.server.tasks import CopyCollectionItems
 from debusine.server.tasks.copy_collection_items import CannotCopy
 from debusine.server.tasks.models import (
@@ -41,12 +40,6 @@ from debusine.server.tasks.models import (
 )
 from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 from debusine.tasks.models import LookupMultiple
-
-
-def cleanup_task(task: DBTask[Any, Any]) -> None:
-    """Delete debug log files directory if it exists."""
-    if task._debug_log_files_directory:
-        task._debug_log_files_directory.cleanup()
 
 
 class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
@@ -59,6 +52,7 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
     target_scope: ClassVar[Scope]
     target_workspace: ClassVar[Workspace]
     target_build_logs: ClassVar[Collection]
+    build_log_placeholder: ClassVar[CollectionItem]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -85,11 +79,8 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
             CollectionCategory.PACKAGE_BUILD_LOGS,
             workspace=cls.target_workspace,
         )
-
-    def create_build_log_placeholder(self) -> CollectionItem:
-        """Create a bare data collection item with a build log placeholder."""
-        return self.playground.create_bare_data_item(
-            self.source_build_logs,
+        cls.build_log_placeholder = cls.playground.create_bare_data_item(
+            cls.source_build_logs,
             "debian_bookworm_amd64_hello_1.0-1_1",
             category=BareDataCategory.PACKAGE_BUILD_LOG,
             data={
@@ -101,6 +92,21 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
                 "srcpkg_version": "1.0-1",
             },
         )
+
+    def setUp(self) -> None:
+        super().setUp()
+        collection_category = CollectionCategory.PACKAGE_BUILD_LOGS
+        self.task_data = {
+            "copies": [
+                CopyCollectionItemsCopies(
+                    source_items={
+                        "collection": f"_@{collection_category}",
+                        "child_type": LookupChildType.BARE,
+                    },
+                    target_collection=self.target_build_logs.id,
+                )
+            ]
+        }
 
     def create_build_log(
         self,
@@ -146,37 +152,27 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
                 **lookup,
             }
         )
-        copy_collection_items = self.playground.create_server_task(
-            task_name="copycollectionitems",
-            task_data=CopyCollectionItemsData(
-                copies=[
-                    CopyCollectionItemsCopies(
-                        source_items=source_items,
-                        target_collection=self.target_build_logs.id,
-                    )
-                ]
-            ),
-        )
-        task = copy_collection_items.get_task()
-        self.addCleanup(cleanup_task, task)
-        assert isinstance(task, CopyCollectionItems)
-        results = task.work_request.lookup_multiple(
+        self.task_data = {
+            "copies": [
+                CopyCollectionItemsCopies(
+                    source_items=source_items,
+                    target_collection=self.target_build_logs.id,
+                )
+            ]
+        }
+        results = self.task.work_request.lookup_multiple(
             source_items,
             workspace=self.source_workspace,
             expect_type=LookupChildType.ANY,
         )
-        return task, results
+        return self.task, results
 
     def test_compute_scheduler_tags(self) -> None:
-        self.create_build_log_placeholder()
-        task, _ = self.prepare_copy_item_test(
-            {"child_type": LookupChildType.BARE}
-        )
-        self.assertComputesSchedulerTags(task)
+        self.assertComputesSchedulerTags()
 
     def test_copy_item_bare(self) -> None:
         """Copy a bare data item."""
-        bare_item = self.create_build_log_placeholder()
+        bare_item = self.build_log_placeholder
         task, source_items = self.prepare_copy_item_test(
             {"child_type": LookupChildType.BARE}
         )
@@ -198,7 +194,6 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
 
     def test_copy_item_bare_needs_unembargo(self) -> None:
         """Copying bare data from private to public needs unembargo=True."""
-        self.create_build_log_placeholder()
         task, source_items = self.prepare_copy_item_test(
             {"child_type": LookupChildType.BARE}
         )
@@ -217,7 +212,7 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
 
     def test_copy_item_bare_with_unembargo(self) -> None:
         """Copying bare data from private to public can unembargo it."""
-        bare_item = self.create_build_log_placeholder()
+        bare_item = self.build_log_placeholder
         task, source_items = self.prepare_copy_item_test(
             {"child_type": LookupChildType.BARE}
         )
@@ -246,7 +241,7 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
 
     def test_copy_item_bare_variables(self) -> None:
         """Pass additional variables while copying a bare item."""
-        bare_item = self.create_build_log_placeholder()
+        bare_item = self.build_log_placeholder
         task, source_items = self.prepare_copy_item_test(
             {"child_type": LookupChildType.BARE}
         )
@@ -734,24 +729,22 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
         )
 
     def test_execute_copy_fails(self) -> None:
-        self.create_build_log_placeholder()
         source_items = LookupMultiple.model_validate(
             {
                 "collection": self.source_build_logs.id,
                 "child_type": LookupChildType.BARE,
             }
         )
-        copy_collection_items = self.playground.create_server_task(
-            task_name="copycollectionitems",
-            task_data=CopyCollectionItemsData(
-                copies=[
-                    CopyCollectionItemsCopies(
-                        source_items=source_items,
-                        target_collection=self.target_build_logs.id,
-                    )
-                ]
-            ),
-        )
+        self.task_data = {
+            "copies": [
+                CopyCollectionItemsCopies(
+                    source_items=source_items,
+                    target_collection=self.target_build_logs.id,
+                )
+            ]
+        }
+        copy_collection_items = self.task.work_request
+
         self.source_workspace.public = False
         self.source_workspace.save()
         self.playground.create_group_role(
@@ -762,8 +755,6 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
         self.playground.advance_work_request(
             copy_collection_items, assign_new_worker=True
         )
-        task = copy_collection_items.get_task()
-        self.addCleanup(cleanup_task, task)
 
         with (
             self.playground.assign_role(
@@ -773,12 +764,12 @@ class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
             ),
             self.assertRaises(CannotCopy),
         ):
-            task.execute()
+            self.task.execute()
 
-        assert task._debug_log_files_directory is not None
+        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
             Path(
-                task._debug_log_files_directory.name,
+                self.task._debug_log_files_directory.name,
                 "copy-collection-items.log",
             ).read_text(),
             f"Copy failed: Copying from {self.source_workspace} to "

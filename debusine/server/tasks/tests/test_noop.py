@@ -19,38 +19,27 @@ from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 class ServerNoopTests(ServerTaskTestCase[ServerNoop]):
     """Test the ServerNoop task."""
 
+    SAMPLE_TASK_DATA = {"result": WorkRequestResults.SUCCESS}
+
     def test_compute_scheduler_tags(self) -> None:
-        task = self.playground.create_server_task(
-            task_name="servernoop",
-            task_data={"result": WorkRequestResults.FAILURE},
-        ).get_task()
-        assert isinstance(task, ServerNoop)
-        self.assertComputesSchedulerTags(task)
+        self.assertComputesSchedulerTags()
 
     def test_execute_result_true(self) -> None:
         """If result=SUCCESS, the task returns SUCCESS."""
-        noop = self.playground.create_server_task(
-            task_name="servernoop",
-            task_data={"result": WorkRequestResults.SUCCESS},
-        ).get_task()
-        self.assertEqual(noop._execute(), WorkRequestResults.SUCCESS)
+        self.assertEqual(self.task._execute(), WorkRequestResults.SUCCESS)
 
     def test_execute_result_false(self) -> None:
         """If result=FAILURE, the task returns FAILURE."""
-        noop = self.playground.create_server_task(
-            task_name="servernoop",
-            task_data={"result": WorkRequestResults.FAILURE},
-        ).get_task()
-        self.assertEqual(noop._execute(), WorkRequestResults.FAILURE)
+        self.task_data["result"] = WorkRequestResults.FAILURE
+        self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
     def test_execute_exception(self) -> None:
         """If exception=True, the task raises an exception."""
-        noop = self.playground.create_server_task(
-            task_name="servernoop", task_data={"exception": True}
-        ).get_task()
-        self.assertRaisesRegex(
-            RuntimeError, "Client requested an exception", noop._execute
-        )
+        self.task_data["exception"] = True
+        with self.assertRaisesRegex(
+            RuntimeError, "Client requested an exception"
+        ):
+            self.task._execute()
 
     def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
@@ -62,8 +51,4 @@ class ServerNoopTests(ServerTaskTestCase[ServerNoop]):
 
     def test_label(self) -> None:
         """Test get_label."""
-        task = self.playground.create_server_task(
-            task_name="servernoop",
-            task_data={"result": WorkRequestResults.SUCCESS},
-        ).get_task()
-        self.assertEqual(task.get_label(), "noop")
+        self.assertEqual(self.task.get_label(), "noop")

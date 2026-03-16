@@ -9,10 +9,12 @@
 
 """Common test-helper code involving server tasks."""
 
+import abc
 from typing import Any, override
 
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
+from debusine.db.models import WorkRequest
 from debusine.db.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
@@ -21,12 +23,27 @@ from debusine.tasks.tests.helpers import TaskTestCase
 from debusine.test.django import TestCase
 
 
-class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
-    TaskTestCase[TaskClass], TestCase
+class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
+    TaskTestCase[TaskClass], TestCase, abc.ABC
 ):
-    """Common base for server task tests."""
+    """Common base for DBTask tests."""
 
-    task: TaskClass
+    @abc.abstractmethod
+    def setUpWorkRequest(self) -> WorkRequest:
+        """Set up the WorkRequest for the current task."""
+
+    @override
+    def setUpTask(self) -> TaskClass:
+        work_request = self.setUpWorkRequest()
+        task = work_request.get_task()
+        assert isinstance(task, self.task_class)
+        return task
+
+    @override
+    def tearDownTask(self, task: TaskClass) -> None:
+        if task._debug_log_files_directory:
+            task._debug_log_files_directory.cleanup()
+        super().tearDownTask(task)
 
     def compute_scheduler_tags(
         self, task: TaskClass | None = None
@@ -35,27 +52,26 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
         task = task or self.task
         return task.compute_scheduler_tags()
 
-    def assertComputesSchedulerTags(
-        self, task: TaskClass | None = None, **kwargs: set[str]
-    ) -> None:
-        """
-        Compute scheduler tags and check that they match the expected values.
-
-        To avoid having to repeat common tags for all tests, this generates two
-        expected tag sets with basic values, and lets the user add to them.
-
-        You can specify extra tags to add in arguments named
-        ``{provide|require}_{provenance}`` with tag sets to add to the given
-        expected tag set.
-        """
+    # TODO: this currently cannot use self.task because it cannot be typed to
+    # return the task's dynamic data type. Passing self.task is shorter to type
+    # than casting or passing the dynamic data type
+    def compute_dynamic_data[DTD: BaseDynamicTaskData](
+        self, task: DBTask[Any, DTD] | None = None
+    ) -> DTD:
+        """Compute dynamic data for this task."""
         task = task or self.task
-        wr = task.work_request
-        workspace = wr.workspace
+        return task.compute_dynamic_data()
 
-        expected_provided, expected_required = (
-            self._build_expected_tag_candidates(**kwargs)
+    @override
+    def build_expected_tag_candidates(
+        self, task: TaskClass | None = None, **kwargs: set[str]
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        task = task or self.task
+        workspace = task.workspace
+        provided, required = super().build_expected_tag_candidates(
+            task, **kwargs
         )
-        expected_provided.add(
+        provided.add(
             ttags.ProvenanceProvided.SYSTEM,
             {
                 ttags.SCOPE_PREFIX + workspace.scope.name,
@@ -63,7 +79,43 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
                 + f"{workspace.scope.name}:{workspace.name}",
             },
         )
-        expected_required.add(
+        return provided, required
+
+
+class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
+    DBTaskTestCase[TaskClass], TestCase
+):
+    """Common base for server task tests."""
+
+    #: Set to True to have dynamic data computed for a test
+    with_dynamic_data: bool
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.with_dynamic_data = False
+
+    def setUpWorkRequest(self) -> WorkRequest:
+        """Set up the WorkRequest for the current task."""
+        work_request = self.playground.create_server_task(
+            task_name=self.task_class.name,
+            task_data=self.task_class.task_data_type(**self.task_data),
+        )
+        if self.with_dynamic_data:
+            self.playground.advance_work_request(
+                work_request, assign_new_worker=True
+            )
+        return work_request
+
+    @override
+    def build_expected_tag_candidates(
+        self, task: TaskClass | None = None, **kwargs: set[str]
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        task = task or self.task
+        provided, required = super().build_expected_tag_candidates(
+            task, **kwargs
+        )
+        required.add(
             wtags.ProvenanceRequired.SYSTEM,
             {
                 wtags.WORKER_TYPE_CELERY,
@@ -71,10 +123,7 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
                 + f"server:{task.name}:version:{task.TASK_VERSION}",
             },
         )
-
-        provided, required = self.compute_scheduler_tags(task)
-        assert provided.sets == expected_provided.sets
-        assert required.sets == expected_required.sets
+        return provided, required
 
 
 class SampleBaseDBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](

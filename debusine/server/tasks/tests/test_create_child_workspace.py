@@ -10,7 +10,7 @@
 """Unit tests for the task to create child workspaces."""
 
 import datetime as dt
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.utils import timezone
 
@@ -33,6 +33,8 @@ from debusine.test.django import AllowAll, DenyAll, override_permission
 class CreateChildWorkspaceTests(ServerTaskTestCase[CreateChildWorkspace]):
     """Tests for :py:class:`CreateChildWorkspace`."""
 
+    SAMPLE_TASK_DATA = {"prefix": "System", "suffix": "test"}
+
     scenario = scenarios.DefaultContext()
     workflow_template_1: ClassVar[WorkflowTemplate]
     workflow_template_2: ClassVar[WorkflowTemplate]
@@ -48,26 +50,13 @@ class CreateChildWorkspaceTests(ServerTaskTestCase[CreateChildWorkspace]):
             name="workflow_template_2", task_name="noop"
         )
 
-    def _task(self, **kwargs: Any) -> CreateChildWorkspace:
-        """Create a CreateChildWorkspace task."""
-        data = CreateChildWorkspaceData(**kwargs)
-        work_request = self.playground.create_server_task(
-            task_name="create_child_workspace",
-            task_data=data,
-        )
-        task = work_request.get_task()
-        assert isinstance(task, CreateChildWorkspace)
-        return task
-
     def test_compute_scheduler_tags(self) -> None:
-        task = self._task(prefix="System", suffix="test")
-        self.assertComputesSchedulerTags(task)
+        self.assertComputesSchedulerTags()
 
     def test_get_label(self) -> None:
         """Test get_label."""
-        task = self._task(prefix="System", suffix="test")
         self.assertEqual(
-            task.get_label(), "create child workspace 'System-test'"
+            self.task.get_label(), "create child workspace 'System-test'"
         )
 
     def test_validate_prefix(self) -> None:
@@ -103,19 +92,17 @@ class CreateChildWorkspaceTests(ServerTaskTestCase[CreateChildWorkspace]):
     @override_permission(Workspace, "can_create_child_workspace", DenyAll)
     def test_execute_no_perms(self) -> None:
         """Test running the task with insufficient permissions."""
-        task = self._task(prefix="prefix", suffix="test")
         with self.assertRaisesRegex(
             ServerTaskPermissionDenied,
             "playground cannot create a child workspace from debusine/System",
         ):
-            task.execute()
+            self.task.execute()
 
     @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_execute_defaults(self) -> None:
         """Test running the task with default arguments."""
         test_start = timezone.now()
-        task = self._task(prefix="System", suffix="test")
-        self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
+        self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         new_workspace = Workspace.objects.get(
             scope=self.scenario.scope, name="System-test"
@@ -154,15 +141,11 @@ class CreateChildWorkspaceTests(ServerTaskTestCase[CreateChildWorkspace]):
     def test_execute_all_set(self) -> None:
         """Test running the task with all arguments set."""
         test_start = timezone.now()
-        task = self._task(
-            prefix="System",
-            suffix="test",
-            public=False,
-            owner_group=self.scenario.workspace_owners.name,
-            workflow_template_names=["workflow_template_1"],
-            expiration_delay=7,
-        )
-        self.assertEqual(task.execute(), WorkRequestResults.SUCCESS)
+        self.task_data["public"] = False
+        self.task_data["owner_group"] = self.scenario.workspace_owners.name
+        self.task_data["workflow_template_names"] = ["workflow_template_1"]
+        self.task_data["expiration_delay"] = 7
+        self.assertEqual(self.task.execute(), WorkRequestResults.SUCCESS)
 
         new_workspace = Workspace.objects.get(
             scope=self.scenario.scope, name="System-test"
@@ -205,23 +188,17 @@ class CreateChildWorkspaceTests(ServerTaskTestCase[CreateChildWorkspace]):
     @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_wrong_group_name(self) -> None:
         """Test running the task with a misspelled group name."""
-        task = self._task(
-            prefix="test", suffix="test", owner_group="misspelled-name"
-        )
+        self.task_data["owner_group"] = "misspelled-name"
         with self.assertRaisesRegex(
             CannotCreate, "owner group misspelled-name not found"
         ):
-            task.execute()
+            self.task.execute()
 
     @override_permission(Workspace, "can_create_child_workspace", AllowAll)
     def test_wrong_workflowtemplate_name(self) -> None:
         """Test running the task with a misspelled workflow template name."""
-        task = self._task(
-            prefix="test",
-            suffix="test",
-            workflow_template_names=["misspelled-name"],
-        )
+        self.task_data["workflow_template_names"] = ["misspelled-name"]
         with self.assertRaisesRegex(
             CannotCreate, "System/misspelled-name does not exist"
         ):
-            task.execute()
+            self.task.execute()
