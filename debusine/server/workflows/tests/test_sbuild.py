@@ -11,7 +11,6 @@
 
 from typing import Any
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -139,7 +138,7 @@ class SbuildWorkflowTests(
         assert w.data.extra_repositories is not None
         self.assertEqual(w.data.extra_repositories[0].suite, "bookworm")
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1", architectures={"all"}
         )
@@ -153,11 +152,7 @@ class SbuildWorkflowTests(
             ),
         )
         workflow = self.get_workflow(wr)
-
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data includes a parameter summary."""

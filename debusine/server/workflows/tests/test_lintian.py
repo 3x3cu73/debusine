@@ -17,7 +17,6 @@ from unittest import mock
 from django.test import override_settings
 from django.utils import timezone
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -1415,7 +1414,7 @@ class LintianWorkflowTests(
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
@@ -1433,10 +1432,7 @@ class LintianWorkflowTests(
             ),
         )
         workflow = self.get_workflow(wr)
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         source_artifact = self.playground.create_source_artifact(

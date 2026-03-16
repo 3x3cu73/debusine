@@ -26,15 +26,11 @@ from debusine.server.tasks import (
 )
 from debusine.server.tasks.create_child_workspace import CannotCreate
 from debusine.server.tasks.models import CreateChildWorkspaceData
-from debusine.test.django import (
-    AllowAll,
-    DenyAll,
-    TestCase,
-    override_permission,
-)
+from debusine.server.tasks.tests.helpers import ServerTaskTestCase
+from debusine.test.django import AllowAll, DenyAll, override_permission
 
 
-class CreateChildWorkspaceTests(TestCase):
+class CreateChildWorkspaceTests(ServerTaskTestCase[CreateChildWorkspace]):
     """Tests for :py:class:`CreateChildWorkspace`."""
 
     scenario = scenarios.DefaultContext()
@@ -62,6 +58,10 @@ class CreateChildWorkspaceTests(TestCase):
         task = work_request.get_task()
         assert isinstance(task, CreateChildWorkspace)
         return task
+
+    def test_compute_scheduler_tags(self) -> None:
+        task = self._task(prefix="System", suffix="test")
+        self.assertComputesSchedulerTags(task)
 
     def test_get_label(self) -> None:
         """Test get_label."""

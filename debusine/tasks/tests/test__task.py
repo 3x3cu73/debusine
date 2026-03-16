@@ -712,8 +712,10 @@ class BaseTaskTests(TestCase):
                 expected=CollectionCategory.SUITE,
             )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(self.task.compute_system_required_tags(), [])
+    def test_compute_scheduler_tags(self) -> None:
+        provided, required = self.task.compute_scheduler_tags()
+        self.assertEqual(provided.sets, {})
+        self.assertEqual(required.sets, {})
 
     def test_compute_dynamic_data(self) -> None:
         task_db = MockFieldResolver()

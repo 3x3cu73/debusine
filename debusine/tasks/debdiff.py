@@ -16,6 +16,7 @@ from tempfile import mkdtemp
 from typing import override
 
 import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import (
@@ -219,13 +220,20 @@ class DebDiff(
         )
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
         if (
             summary := self._summarize_source_artifacts()
         ) and summary.package is not None:
-            tags.add(ttags.SOURCE_PACKAGE_PREFIX + summary.package)
-        return tags
+            provided.add(
+                ttags.ProvenanceProvided.USER,
+                {ttags.SOURCE_PACKAGE_PREFIX + summary.package},
+            )
+
+        return provided, required
 
     @override
     def get_subject(self) -> str | None:

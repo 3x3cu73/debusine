@@ -9,8 +9,13 @@
 """Scheduler tag support."""
 
 from collections.abc import Collection
+from typing import Any
 
-from debusine.utils.tag_utils import DerivationRules, ProvenanceRestrictions
+from debusine.utils.tag_utils import (
+    CandidateTags,
+    DerivationRules,
+    ProvenanceRestrictions,
+)
 
 
 class Tagset:
@@ -51,6 +56,11 @@ class Tagset:
                 )
             filtered_tags = t
         self.tags.update(filtered_tags)
+
+    def add_candidates(self, candidates: CandidateTags[Any]) -> None:
+        """Add tags from the given sets of candidate tags."""
+        for provenance, tags in candidates.sets.items():
+            self.add(provenance, tags)
 
     def finalize(self) -> None:
         """Finalize the tag set, applying derivation rules."""

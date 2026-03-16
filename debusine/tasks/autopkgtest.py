@@ -122,10 +122,26 @@ class Autopkgtest(
         return tags
 
     @override
-    def compute_system_required_tags(self) -> set[str]:
-        tags = super().compute_system_required_tags()
-        tags.add(wtags.CAP_PREFIX + "autopkgtest")
-        return tags
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
+        assert isinstance(
+            self.input_source_artifact.data, (DebianSourcePackage, DebianUpload)
+        )
+        provided.add(
+            ttags.ProvenanceProvided.USER,
+            {
+                ttags.SOURCE_PACKAGE_PREFIX
+                + get_source_package_name(self.input_source_artifact.data)
+            },
+        )
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM,
+            {wtags.CAP_PREFIX + "autopkgtest"},
+        )
+        return provided, required
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
@@ -139,18 +155,6 @@ class Autopkgtest(
             worker_metadata.get(executor_available_key, False)
             and worker_metadata.get(available_key, False)
         )
-
-    @override
-    def get_user_provided_tags(self) -> set[str]:
-        assert isinstance(
-            self.input_source_artifact.data, (DebianSourcePackage, DebianUpload)
-        )
-        tags = super().get_user_provided_tags()
-        tags.add(
-            ttags.SOURCE_PACKAGE_PREFIX
-            + get_source_package_name(self.input_source_artifact.data)
-        )
-        return tags
 
     @override
     def get_subject(self) -> str | None:

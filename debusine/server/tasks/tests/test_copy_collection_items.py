@@ -39,8 +39,8 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
+from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 from debusine.tasks.models import LookupMultiple
-from debusine.test.django import TestCase
 
 
 def cleanup_task(task: DBTask[Any, Any]) -> None:
@@ -49,7 +49,7 @@ def cleanup_task(task: DBTask[Any, Any]) -> None:
         task._debug_log_files_directory.cleanup()
 
 
-class CopyCollectionItemsTests(TestCase):
+class CopyCollectionItemsTests(ServerTaskTestCase[CopyCollectionItems]):
     """Tests for :py:class:`CopyCollectionItems`."""
 
     user: ClassVar[User]
@@ -166,6 +166,13 @@ class CopyCollectionItemsTests(TestCase):
             expect_type=LookupChildType.ANY,
         )
         return task, results
+
+    def test_compute_scheduler_tags(self) -> None:
+        self.create_build_log_placeholder()
+        task, _ = self.prepare_copy_item_test(
+            {"child_type": LookupChildType.BARE}
+        )
+        self.assertComputesSchedulerTags(task)
 
     def test_copy_item_bare(self) -> None:
         """Copy a bare data item."""

@@ -8,3 +8,8 @@
 # contained in the LICENSE file.
 
 """Server-side task module unit tests for debusine."""
+
+import pytest
+
+# Enable pretty printing of assertions in the helper module
+pytest.register_assert_rewrite("debusine.server.tasks.tests.helpers")

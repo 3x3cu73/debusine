@@ -9,6 +9,7 @@
 """Scheduler tag infrastructure."""
 
 import ast
+from collections import defaultdict
 from collections.abc import Callable, Collection
 from functools import cached_property
 from typing import TypeAlias, cast
@@ -223,3 +224,20 @@ class DerivationRules:
             if rule_func(tags):
                 result.update(new_tags)
         return result
+
+
+class CandidateTags[P: str]:
+    """Hold sets of candidate tags grouped by provenance."""
+
+    def __init__(self) -> None:
+        """Build an empty set of candidate tags."""
+        self.sets: dict[P, set[str]] = defaultdict(set)
+
+    def add(self, provenance: P, tags: set[str]) -> None:
+        """Add a set of tags with associated provenance."""
+        self.sets[provenance] |= tags
+
+    def add_candidates(self, candidates: "CandidateTags[P]") -> None:
+        """Add a whole set of candidate tags."""
+        for provenance, tags in candidates.sets.items():
+            self.add(provenance, tags)

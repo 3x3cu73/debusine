@@ -123,7 +123,7 @@ class BaseServerTaskTests(TestCase):
                     [],
                 )
 
-    def test_get_user_provided_tags_no_source_package_name(self) -> None:
+    def test_compute_scheduler_tags_no_source_package_name(self) -> None:
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
             return_value=None
@@ -133,10 +133,12 @@ class BaseServerTaskTests(TestCase):
             "compute_dynamic_data",
             return_value=early_dynamic_task_data,
         ):
-            tags = self.task.get_user_provided_tags()
-        self.assertCountEqual(tags, [])
+            provided, _ = self.task.compute_scheduler_tags()
+        self.assertCountEqual(
+            provided.sets[ttags.ProvenanceProvided.USER], set()
+        )
 
-    def test_get_user_provided_tags_with_source_package_name(self) -> None:
+    def test_compute_scheduler_tags_with_source_package_name(self) -> None:
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
             return_value="foo"
@@ -146,8 +148,11 @@ class BaseServerTaskTests(TestCase):
             "compute_dynamic_data",
             return_value=early_dynamic_task_data,
         ):
-            tags = self.task.get_user_provided_tags()
-        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
+            provided, _ = self.task.compute_scheduler_tags()
+        self.assertCountEqual(
+            provided.sets[ttags.ProvenanceProvided.USER],
+            {ttags.SOURCE_PACKAGE_PREFIX + "foo"},
+        )
 
     def test_execute_sets_up_context(self) -> None:
         """`execute` sets up a suitable context."""

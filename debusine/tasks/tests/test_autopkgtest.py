@@ -597,14 +597,14 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             },
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.compute_system_required_tags(),
-            [
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            provide_user={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
+            require_system={
                 wtags.BUILD_ARCH_PREFIX + "amd64",
                 wtags.EXECUTOR_PREFIX + "unshare",
                 wtags.CAP_PREFIX + "autopkgtest",
-            ],
+            },
         )
 
     def test_compute_dynamic_data(self) -> None:
@@ -618,12 +618,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             parameter_summary="hello_1.0 (amd64)",
             runtime_context="amd64:unshare",
             configuration_context="sid",
-        )
-
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(
-            self.get_user_provided_tags(),
-            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
         )
 
     def test_get_subject(self) -> None:

@@ -10,7 +10,7 @@
 
 from enum import StrEnum
 
-from debusine.utils.tag_utils import ProvenanceRestrictions
+from debusine.utils.tag_utils import CandidateTags, ProvenanceRestrictions
 
 
 class ProvenanceProvided(StrEnum):
@@ -32,6 +32,10 @@ class ProvenanceRequired(StrEnum):
     SYSTEM = "system"
     #: Tags from workspace task configuration
     WORKSPACE = "workspace"
+
+
+class TaskRequiredTags(CandidateTags[ProvenanceRequired]):
+    """Candidate task-required tags."""
 
 
 #: Prefix for worker build architecture

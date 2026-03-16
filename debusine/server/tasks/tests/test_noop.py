@@ -12,11 +12,20 @@
 from django.core.exceptions import ValidationError
 
 from debusine.artifacts.models import WorkRequestResults
-from debusine.test.django import TestCase
+from debusine.server.tasks.noop import ServerNoop
+from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 
 
-class ServerNoopTests(TestCase):
+class ServerNoopTests(ServerTaskTestCase[ServerNoop]):
     """Test the ServerNoop task."""
+
+    def test_compute_scheduler_tags(self) -> None:
+        task = self.playground.create_server_task(
+            task_name="servernoop",
+            task_data={"result": WorkRequestResults.FAILURE},
+        ).get_task()
+        assert isinstance(task, ServerNoop)
+        self.assertComputesSchedulerTags(task)
 
     def test_execute_result_true(self) -> None:
         """If result=SUCCESS, the task returns SUCCESS."""

@@ -7,6 +7,16 @@ Task upgrading checklist
 This section contains a checklist of changes to the task implementation,
 updated as they get refactored over time.
 
+2026-02
+=======
+
+Tag based scheduling
+--------------------
+
+The task-side methods for computing scheduler tags have been consolidated in a
+single ``compute_scheduler_tags`` method, which returns sets of tags annotated
+with provenances.
+
 
 2026-02
 =======

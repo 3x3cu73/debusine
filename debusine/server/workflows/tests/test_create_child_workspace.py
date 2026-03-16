@@ -11,17 +11,18 @@
 
 from typing import Any
 
-import debusine.worker.tags as wtags
 from debusine.db.models import WorkRequest, Workspace
 from debusine.db.playground import scenarios
 from debusine.server.workflows import CreateChildWorkspaceWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import ChildWorkspaceData
+from debusine.server.workflows.tests.helpers import WorkflowTestBase
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.test.django import TestCase
 
 
-class CreateChildWorkspaceWorkflowTests(TestCase):
+class CreateChildWorkspaceWorkflowTests(
+    WorkflowTestBase[CreateChildWorkspaceWorkflow]
+):
     """Unit tests for :py:class:`CreateChildWorkspaceWorkflow`."""
 
     scenario = scenarios.DefaultContext()
@@ -37,12 +38,9 @@ class CreateChildWorkspaceWorkflowTests(TestCase):
         assert isinstance(workflow, CreateChildWorkspaceWorkflow)
         return workflow
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         workflow = self.create_workflow({"suffix": "test"})
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         workflow = self.create_workflow({"suffix": "test"})

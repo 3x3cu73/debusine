@@ -133,27 +133,12 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             ],
         )
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(self.compute_system_required_tags(), [])
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        self.assertEqual(
-            self.compute_dynamic_data(self.task),
-            MergeUploadsDynamicData(
-                input_uploads_ids=[421, 666],
-                subject="hello",
-                parameter_summary="hello (amd64, s390x)",
-            ),
+    def test_compute_scheduler_tags(self) -> None:
+        self.assertComputesSchedulerTags(
+            provide_user={ttags.SOURCE_PACKAGE_PREFIX + "hello"},
         )
 
-    def test_get_user_provided_tags(self) -> None:
-        self.assertCountEqual(
-            self.get_user_provided_tags(),
-            [ttags.SOURCE_PACKAGE_PREFIX + "hello"],
-        )
-
-    def test_get_user_provided_tags_multiple_packages(self) -> None:
+    def test_compute_scheduler_tags_multiple_packages(self) -> None:
         self.task_db.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
@@ -182,12 +167,27 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             ),
         )
 
-        self.assertCountEqual(
-            self.get_user_provided_tags(),
-            [
-                ttags.SOURCE_PACKAGE_PREFIX + "hello",
-                ttags.SOURCE_PACKAGE_PREFIX + "bye",
-            ],
+        provided, required = self.compute_scheduler_tags()
+        self.assertEqual(
+            provided.sets,
+            {
+                ttags.ProvenanceProvided.USER: {
+                    ttags.SOURCE_PACKAGE_PREFIX + "hello",
+                    ttags.SOURCE_PACKAGE_PREFIX + "bye",
+                }
+            },
+        )
+        self.assertEqual(required.sets, {})
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data receives relevant artifact IDs."""
+        self.assertEqual(
+            self.compute_dynamic_data(self.task),
+            MergeUploadsDynamicData(
+                input_uploads_ids=[421, 666],
+                subject="hello",
+                parameter_summary="hello (amd64, s390x)",
+            ),
         )
 
     def test_get_subject(self) -> None:

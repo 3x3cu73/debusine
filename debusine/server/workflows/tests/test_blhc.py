@@ -17,7 +17,6 @@ from unittest import mock
 from django.test import override_settings
 from django.utils import timezone
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -971,7 +970,7 @@ class BlhcWorkflowTests(
             )
 
     @preserve_db_task_registry()
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         package_build_log_1 = self.playground.create_build_log_artifact(
             source="hello"
         )
@@ -987,10 +986,7 @@ class BlhcWorkflowTests(
                 )
             )
         )
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     @preserve_db_task_registry()
     def test_compute_dynamic_data_with_binary_artifacts(self) -> None:

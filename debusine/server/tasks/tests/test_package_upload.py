@@ -12,10 +12,9 @@
 import logging
 import os
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 from unittest import mock
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
@@ -25,19 +24,34 @@ from debusine.db.models import Artifact, File, Workspace
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerThread
+from debusine.server.tasks.tests.helpers import ServerTaskTestCase
 from debusine.server.tasks.tests.sftp_server import FakeSFTPServerThread
-from debusine.test.django import TestCase
 
 
-class PackageUploadTests(TestCase):
+class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
     """Tests for :py:class:`PackageUpload`."""
 
     task: PackageUpload
+    upload: ClassVar[Artifact]
 
     SAMPLE_TASK_DATA = {
         "input": {"upload": "internal@collections/name:upload-source"},
         "target": "ftp://upload.example.org/queue/",
     }
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        [cls.upload, _] = cls.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "source",
+                    "Files": [{"name": "hello_1.0.dsc"}],
+                },
+            ),
+        )
 
     def setUp(self) -> None:
         """Initialize test."""
@@ -103,32 +117,17 @@ class PackageUploadTests(TestCase):
         )
         return artifact
 
-    def test_compute_system_required_tags(self) -> None:
-        self.assertCountEqual(
-            self.task.compute_system_required_tags(),
-            [
-                wtags.WORKER_TYPE_CELERY,
-                wtags.TASK_PREFIX + "server:packageupload:version:1",
-            ],
-        )
+    def test_compute_scheduler_tags(self) -> None:
+        self.task.data.input.upload = f"{self.upload.id}@artifacts"
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        [artifact, _] = self.playground.create_artifact(
-            category=ArtifactCategory.UPLOAD,
-            data=DebianUpload(
-                type="dpkg",
-                changes_fields={
-                    "Architecture": "source",
-                    "Files": [{"name": "hello_1.0.dsc"}],
-                },
-            ),
-        )
-        self.task.data.input.upload = f"{artifact.id}@artifacts"
+        self.task.data.input.upload = f"{self.upload.id}@artifacts"
 
         self.assertEqual(
             self.task.compute_dynamic_data(),
-            PackageUploadDynamicData(input_upload_id=artifact.id),
+            PackageUploadDynamicData(input_upload_id=self.upload.id),
         )
 
     def test_get_input_artifacts_ids(self) -> None:

@@ -70,7 +70,7 @@ class WorkflowTests(TestCase):
         assert isinstance(task, Workflow)
         return task
 
-    def test_get_user_provided_tags_no_source_package_name(self) -> None:
+    def test_compute_scheduler_tags_no_source_package_name(self) -> None:
         task = self.make_concrete_workflow()
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
@@ -79,10 +79,12 @@ class WorkflowTests(TestCase):
         with mock.patch.object(
             task, "compute_dynamic_data", return_value=early_dynamic_task_data
         ):
-            tags = task.get_user_provided_tags()
-        self.assertCountEqual(tags, [])
+            provided, _ = task.compute_scheduler_tags()
+        self.assertCountEqual(
+            provided.sets[ttags.ProvenanceProvided.USER], set()
+        )
 
-    def test_get_user_provided_tags_with_source_package_name(self) -> None:
+    def test_compute_scheduler_tags_with_source_package_name(self) -> None:
         task = self.make_concrete_workflow()
         early_dynamic_task_data = mock.Mock()
         early_dynamic_task_data.get_source_package_name = mock.Mock(
@@ -91,8 +93,11 @@ class WorkflowTests(TestCase):
         with mock.patch.object(
             task, "compute_dynamic_data", return_value=early_dynamic_task_data
         ):
-            tags = task.get_user_provided_tags()
-        self.assertCountEqual(tags, [ttags.SOURCE_PACKAGE_PREFIX + "foo"])
+            provided, _ = task.compute_scheduler_tags()
+        self.assertCountEqual(
+            provided.sets[ttags.ProvenanceProvided.USER],
+            {ttags.SOURCE_PACKAGE_PREFIX + "foo"},
+        )
 
 
 class OrchestrateWorkflowTests(TestCase):

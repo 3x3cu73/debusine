@@ -19,6 +19,8 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any, Literal, cast, override
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -134,6 +136,25 @@ class Workflow[
         types.
         """
         # Do nothing by default
+
+    @override
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
+        # Compute dynamic task to extract source package
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        dynamic_data = self.compute_dynamic_data()
+
+        if package_name := dynamic_data.get_source_package_name():
+            provided.add(
+                ttags.ProvenanceProvided.USER,
+                {ttags.SOURCE_PACKAGE_PREFIX + package_name},
+            )
+
+        return provided, required
 
     def ensure_dynamic_data(self) -> None:
         """Ensure that this workflow's dynamic task data has been computed."""
@@ -643,21 +664,6 @@ class Workflow[
             for input_artifact in self.get_input_artifacts()
             for artifact_id in input_artifact.resolved_ids()
         ]
-
-    @override
-    def get_user_provided_tags(self) -> set[str]:
-        # Prevent circular import
-        import debusine.tasks.tags as ttags
-
-        # Compute dynamic task to extract source package
-        # TODO: these values can be computed in a separate methods if the rest
-        # TODO: of compute_dynamic_data becomes too expensive to run twice
-        dynamic_data = self.compute_dynamic_data()
-
-        provided_tags: set[str] = set()
-        if package_name := dynamic_data.get_source_package_name():
-            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
-        return provided_tags
 
     @override
     def get_task_configuration_subject_context(

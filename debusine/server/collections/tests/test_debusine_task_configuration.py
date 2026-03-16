@@ -13,6 +13,8 @@ import unittest
 from typing import Any, ClassVar
 from unittest import mock
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     BareDataCategory,
     DebusineTaskConfiguration,
@@ -29,7 +31,6 @@ from debusine.server.collections.debusine_task_configuration import (
     apply_configuration,
     build_configuration,
 )
-from debusine.server.tags import Tagset
 from debusine.tasks import TaskConfigError
 from debusine.test.django import TestCase
 
@@ -608,6 +609,12 @@ class ApplyConfigurationTests(TaskConfigTestCase):
             None,
             None,
         )
+        self.config_tags_provided = ttags.TaskProvidedTags()
+        self.config_tags_required = wtags.TaskRequiredTags()
+        self.task.compute_scheduler_tags.return_value = (
+            self.config_tags_provided,
+            self.config_tags_required,
+        )
 
     def test_no_config(self) -> None:
         """Test without configuration to apply."""
@@ -709,16 +716,12 @@ class ApplyConfigurationTests(TaskConfigTestCase):
                     ".ConfigurationLookup.set_tags_required"
                 ) as set_tags_required,
             ):
-
-                def mock_compute_scheduler_tags(
-                    *, provided: Tagset, required: Tagset
-                ) -> None:
-                    provided.tags = set(tags_provided)
-                    required.tags = set(tags_required)
-
-                self.task.compute_scheduler_tags.side_effect = (
-                    mock_compute_scheduler_tags
-                )
+                self.config_tags_provided.sets = {
+                    ttags.ProvenanceProvided.SYSTEM: set(tags_provided),
+                }
+                self.config_tags_required.sets = {
+                    wtags.ProvenanceRequired.SYSTEM: set(tags_required),
+                }
                 apply_configuration({}, self.collection, self.task)
                 set_tags_provided.assert_called_once_with(set(tags_provided))
                 set_tags_required.assert_called_once_with(set(tags_required))

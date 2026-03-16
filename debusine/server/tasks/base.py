@@ -13,6 +13,8 @@ from abc import ABCMeta
 from collections.abc import Callable
 from typing import Any, override
 
+import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
 from debusine.db.context import context
 from debusine.db.models import WorkRequest
@@ -73,19 +75,22 @@ class BaseServerTask[
     TASK_MANAGES_TRANSACTIONS = False
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        # Prevent circular import
-        import debusine.tasks.tags as ttags
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
 
         # Compute dynamic task to extract source package
         # TODO: this value can be computed in a separate methods if the rest
         # TODO: of compute_dynamic_data becomes too expensive to run twice
         dynamic_data = self.compute_dynamic_data()
-
-        provided_tags: set[str] = set()
         if package_name := dynamic_data.get_source_package_name():
-            provided_tags.add(ttags.SOURCE_PACKAGE_PREFIX + package_name)
-        return provided_tags
+            provided.add(
+                ttags.ProvenanceProvided.USER,
+                {ttags.SOURCE_PACKAGE_PREFIX + package_name},
+            )
+
+        return provided, required
 
     @override
     def get_task_configuration_subject_context(

@@ -12,7 +12,6 @@
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, ClassVar
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -1130,7 +1129,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
         new_children = list(WorkRequest.objects.filter(parent=new))
         self.assertEqual(len(new_children), 1)
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
@@ -1152,11 +1151,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(
             ),
         )
         workflow = self.get_workflow(wr)
-
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data(self) -> None:
         source_artifact = self.playground.create_source_artifact(

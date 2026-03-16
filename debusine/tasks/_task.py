@@ -49,9 +49,6 @@ from typing import (
     override,
 )
 
-if TYPE_CHECKING:
-    from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-
 from debian.debian_support import Version
 
 from debusine.artifacts import WorkRequestDebugLogs
@@ -85,6 +82,13 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.utils import extract_generic_type_arguments
+
+if TYPE_CHECKING:
+    from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
+
+    import debusine.tasks.tags as ttags
+    import debusine.worker.tags as wtags
+
 
 #: Fallback arhitecturer to use when a task doesn't explicitly specify one
 FALLBACK_ARCHITECTURE = "amd64"
@@ -519,18 +523,27 @@ class BaseExternalTask[
 
         return True
 
-    def compute_system_required_tags(self) -> set[str]:
-        """Compute the system set of task-required tags."""
-        return set()
-
-    def get_user_provided_tags(self) -> set[str]:
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple["ttags.TaskProvidedTags", "wtags.TaskRequiredTags"]:
         """
-        Compute the user set of task-provided tags.
+        Compute task-provided and task-required tagsets.
 
-        This method can only be called after all the task fields have been
-        resolved.
+        This is called twice, and both times with only the ``stage=PENDING``
+        fields resolved:
+
+        * Once before task configuration, to compute the early tag set used for
+          the configuration lookup
+        * Once after task configuration, to the final tag set used for
+          scheduling
         """
-        return set()
+        import debusine.tasks.tags as ttags
+        import debusine.worker.tags as wtags
+
+        provided = ttags.TaskProvidedTags()
+        required = wtags.TaskRequiredTags()
+
+        return provided, required
 
     @abstractmethod
     def get_subject(self) -> str | None:
@@ -988,14 +1001,21 @@ class BaseTaskWithExecutor[
         return backend
 
     @override
-    def compute_system_required_tags(self) -> set[str]:
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple["ttags.TaskProvidedTags", "wtags.TaskRequiredTags"]:
         # Prevent circular import
         import debusine.worker.tags as wtags
 
-        tags = super().compute_system_required_tags()
-        tags.add(wtags.EXECUTOR_PREFIX + self.backend)
-        tags.add(wtags.BUILD_ARCH_PREFIX + self.build_architecture)
-        return tags
+        provided, required = super().compute_scheduler_tags()
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM,
+            {
+                wtags.EXECUTOR_PREFIX + self.backend,
+                wtags.BUILD_ARCH_PREFIX + self.build_architecture,
+            },
+        )
+        return provided, required
 
     def get_package_version(self, package_name: str) -> Version:
         """

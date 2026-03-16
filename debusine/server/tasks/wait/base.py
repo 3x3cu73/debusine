@@ -35,10 +35,6 @@ class BaseWaitTask[
         raise AssertionError("_execute called on a Wait task")
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        return set()
-
-    @override
     def get_task_configuration_subject_context(
         self,
     ) -> tuple[str | None, str | None]:

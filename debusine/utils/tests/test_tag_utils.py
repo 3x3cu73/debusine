@@ -15,6 +15,7 @@ from unittest import TestCase
 import pyparsing
 
 from debusine.utils.tag_utils import (
+    CandidateTags,
     DerivationRuleParser,
     DerivationRules,
     ProvenanceRestrictions,
@@ -231,3 +232,34 @@ class DerivationRulesTests(TestCase):
         ):
             with self.subTest(tags=repr(tags)):
                 self.assertEqual(r.compute(tags), expected)
+
+
+class CandidateTagsTests(TestCase):
+    """Tests for :py:class:`CandidateTags`."""
+
+    def test_empty(self) -> None:
+        c: CandidateTags[str] = CandidateTags()
+        self.assertEqual(c.sets, {})
+
+    def test_add(self) -> None:
+        c: CandidateTags[str] = CandidateTags()
+        c.add("p1", {"a", "b"})
+        c.add("p2", {"a", "c"})
+        c.add("p1", {"a", "c"})
+        self.assertEqual(c.sets, {"p1": {"a", "b", "c"}, "p2": {"a", "c"}})
+
+    def test_add_candidates(self) -> None:
+        c: CandidateTags[str] = CandidateTags()
+        c.add("p1", {"a", "b"})
+        c.add("p2", {"a", "c"})
+
+        c1: CandidateTags[str] = CandidateTags()
+        c1.add("p1", {"a", "c"})
+        c1.add("p2", {"a", "d"})
+        c1.add("p3", {"e"})
+
+        c.add_candidates(c1)
+
+        self.assertEqual(
+            c.sets, {"p1": {"a", "b", "c"}, "p2": {"a", "c", "d"}, "p3": {"e"}}
+        )

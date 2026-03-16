@@ -21,7 +21,6 @@ from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.db.tasks.base import DBTask, DBWorkerProxyTask
 from debusine.server.collections.debusine_task_configuration import Changes
-from debusine.server.tags import Tagset
 from debusine.tasks import BaseExternalTask, TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
@@ -45,14 +44,10 @@ class DBTaskTests(TestCase):
             TASK_VERSION = 1
 
             @override
-            def get_user_provided_tags(self) -> set[str]:
-                raise NotImplementedError()
-
-            @override
             def get_task_configuration_subject_context(
                 self,
             ) -> tuple[str | None, str | None]:
-                return None, None
+                raise NotImplementedError()
 
             @override
             def compute_dynamic_data(self) -> BaseDynamicTaskData:
@@ -121,107 +116,29 @@ class DBTaskTests(TestCase):
         ):
             DBTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
-    def test_compute_system_required_tags(self) -> None:
-        task = self.make_concrete_dbtask()
-        self.assertCountEqual(
-            task.compute_system_required_tags(),
-            {
-                wtags.WORKER_TYPE_EXTERNAL,
-                wtags.TASK_PREFIX
-                + f"{task.TASK_TYPE.lower()}:concretedbtask:version:1",
-            },
-        )
-
-    def test_compute_system_provided_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         self.playground.create_group("test", [self.scenario.user])
         self.playground.create_group(
             "test", [self.scenario.user], workspace=self.scenario.workspace
         )
         task = self.make_concrete_dbtask()
         ws = self.scenario.workspace
-        self.assertCountEqual(
-            task.compute_system_provided_tags(),
-            [
+        provided, required = task.compute_scheduler_tags()
+        assert provided.sets == {
+            ttags.ProvenanceProvided.SYSTEM: {
                 ttags.SCOPE_PREFIX + ws.scope.name,
                 ttags.WORKSPACE_PREFIX + f"{ws.scope.name}:{ws.name}",
                 ttags.GROUP_PREFIX + f"{ws.scope.name}::test",
                 ttags.GROUP_PREFIX + f"{ws.scope.name}:{ws.name}:test",
-            ],
-        )
-
-    def test_compute_tagsets(self) -> None:
-        task = self.make_concrete_dbtask()
-        for (
-            provided,
-            required,
-            expected_provided,
-            expected_required,
-        ) in (
-            ({}, {}, [], []),
-            (
-                {
-                    "system": {
-                        ttags.GROUP_PREFIX + "group",
-                        ttags.SCOPE_PREFIX + "scope",
-                        ttags.WORKSPACE_PREFIX + "scope:workspace",
-                    },
-                },
-                {"system": {wtags.CAP_PREFIX + "test"}},
-                [
-                    ttags.GROUP_PREFIX + "group",
-                    ttags.SCOPE_PREFIX + "scope",
-                    ttags.WORKSPACE_PREFIX + "scope:workspace",
-                ],
-                [wtags.CAP_PREFIX + "test"],
-            ),
-            (
-                {
-                    "system": {ttags.SOURCE_PACKAGE_PREFIX + "test"},
-                    "user": {
-                        ttags.GROUP_PREFIX + "group",
-                        ttags.SCOPE_PREFIX + "scope",
-                        ttags.WORKSPACE_PREFIX + "scope:workspace",
-                    },
-                },
-                {},
-                [ttags.SOURCE_PACKAGE_PREFIX + "test"],
-                [],
-            ),
-            (
-                {"system": {"a", "c", "b"}, "user": {"d", "c", "e"}},
-                {"system": {"f", "e", "d"}},
-                ["a", "b", "c", "d", "e"],
-                ["d", "e", "f"],
-            ),
-        ):
-            with (
-                self.subTest(
-                    system_provided=str(provided),
-                    system_required=str(required),
-                ),
-                mock.patch.object(
-                    task,
-                    "compute_system_provided_tags",
-                    return_value=provided.get("system", set()),
-                ),
-                mock.patch.object(
-                    task,
-                    "get_user_provided_tags",
-                    return_value=provided.get("user", set()),
-                ),
-                mock.patch.object(
-                    task,
-                    "compute_system_required_tags",
-                    return_value=required.get("system", set()),
-                ),
-            ):
-                task.apply_task_configuration()
-                self.assertEqual(
-                    task.work_request.scheduler_tags_provided, expected_provided
-                )
-                self.assertEqual(
-                    task.work_request.scheduler_tags_required, expected_required
-                )
+            },
+        }
+        assert required.sets == {
+            wtags.ProvenanceRequired.SYSTEM: {
+                wtags.WORKER_TYPE_EXTERNAL,
+                wtags.TASK_PREFIX
+                + f"{task.TASK_TYPE.lower()}:concretedbtask:version:1",
+            },
+        }
 
 
 class DBProxyTaskTests(TestCase):
@@ -283,23 +200,6 @@ class DBProxyTaskTests(TestCase):
         )
         external_worker_get_tags.assert_called_once_with()
 
-    def test_compute_system_required_tags(self) -> None:
-        work_request = self.playground.create_worker_task(task_name="noop")
-        task = work_request.get_task()
-        with (
-            mock.patch(
-                "debusine.db.tasks.DBTask.compute_system_required_tags",
-                return_value={"db"},
-            ),
-            mock.patch(
-                "debusine.tasks.BaseExternalTask.compute_system_required_tags",
-                return_value={"base"},
-            ),
-        ):
-            self.assertCountEqual(
-                task.compute_system_required_tags(), {"db", "base"}
-            )
-
 
 class ApplyTaskConfigurationTests(TestCase):
     """test :py:meth:`DBTask.apply_task_configuration`."""
@@ -339,8 +239,16 @@ class ApplyTaskConfigurationTests(TestCase):
             "input_extra_binary_artifacts_ids": [],
             "binnmu_maintainer": None,
         }
-        self.provide_tags: set[str] = {"provided"}
-        self.require_tags: set[str] = {"required"}
+        self.provide_tags = {"provided"}
+        self.require_tags = {"required"}
+        self.provide_tag_candidates = ttags.TaskProvidedTags()
+        self.provide_tag_candidates.add(
+            ttags.ProvenanceProvided.SYSTEM, {"provided"}
+        )
+        self.require_tag_candidates = wtags.TaskRequiredTags()
+        self.require_tag_candidates.add(
+            wtags.ProvenanceRequired.SYSTEM, {"required"}
+        )
 
     def patch_task[T: DBTask[Any, Any]](self, task: T) -> T:
         """Mock relevant methods called by apply_task_configuration."""
@@ -361,18 +269,14 @@ class ApplyTaskConfigurationTests(TestCase):
                 return_value=("subject", "context"),
             )
         )
-
-        def mock_compute_scheduler_tags(
-            *, provided: Tagset, required: Tagset
-        ) -> None:
-            provided.tags = self.provide_tags
-            required.tags = self.require_tags
-
         self.compute_scheduler_tags = self.enterContext(
             mock.patch.object(
                 task,
                 "compute_scheduler_tags",
-                side_effect=mock_compute_scheduler_tags,
+                return_value=(
+                    self.provide_tag_candidates,
+                    self.require_tag_candidates,
+                ),
             )
         )
         return task

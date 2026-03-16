@@ -103,13 +103,25 @@ class Sbuild(
         self._extra_packages: list[Path] = []
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
         assert isinstance(self.input_source_artifact.data, DebianSourcePackage)
-        tags.add(
-            ttags.SOURCE_PACKAGE_PREFIX + self.input_source_artifact.data.name
+
+        provided.add(
+            ttags.ProvenanceProvided.USER,
+            {
+                ttags.SOURCE_PACKAGE_PREFIX
+                + self.input_source_artifact.data.name
+            },
         )
-        return tags
+
+        required.add(
+            wtags.ProvenanceRequired.SYSTEM, {wtags.CAP_PREFIX + "sbuild"}
+        )
+
+        return provided, required
 
     @override
     def get_subject(self) -> str | None:
@@ -203,12 +215,6 @@ class Sbuild(
         tags = super().get_provided_worker_tags()
         if debusine.utils.is_command_available("sbuild"):
             tags.add(wtags.CAP_PREFIX + "sbuild")
-        return tags
-
-    @override
-    def compute_system_required_tags(self) -> set[str]:
-        tags = super().compute_system_required_tags()
-        tags.add(wtags.CAP_PREFIX + "sbuild")
         return tags
 
     @override

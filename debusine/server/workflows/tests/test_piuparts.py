@@ -17,7 +17,6 @@ from unittest import mock
 from django.test import override_settings
 from django.utils import timezone
 
-import debusine.worker.tags as wtags
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
@@ -1406,7 +1405,7 @@ class PiupartsWorkflowTests(
             new_piuparts_workflow, {"amd64": WorkRequest.Statuses.COMPLETED}
         )
 
-    def test_compute_system_required_tags(self) -> None:
+    def test_compute_scheduler_tags(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
@@ -1423,11 +1422,7 @@ class PiupartsWorkflowTests(
             ),
         )
         workflow = self.get_workflow(wr)
-
-        self.assertCountEqual(
-            workflow.compute_system_required_tags(),
-            [wtags.WORKER_TYPE_NOT_ASSIGNABLE],
-        )
+        self.assertComputesSchedulerTags(workflow)
 
     def test_compute_dynamic_data_binary_package(self) -> None:
         source_artifact = self.playground.create_source_artifact(name="hello")

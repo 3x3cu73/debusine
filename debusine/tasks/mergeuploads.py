@@ -18,6 +18,7 @@ from typing import override
 from debian.deb822 import Changes
 
 import debusine.tasks.tags as ttags
+import debusine.worker.tags as wtags
 from debusine.artifacts import Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -59,15 +60,22 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
         self._upload_artifact: Upload | None = None
 
     @override
-    def get_user_provided_tags(self) -> set[str]:
-        tags = super().get_user_provided_tags()
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        provided, required = super().compute_scheduler_tags()
+
         for upload_artifact in self.uploads.artifacts:
             assert isinstance(upload_artifact.data, DebianUpload)
-            tags.add(
-                ttags.SOURCE_PACKAGE_PREFIX
-                + get_source_package_name(upload_artifact.data)
+            provided.add(
+                ttags.ProvenanceProvided.USER,
+                {
+                    ttags.SOURCE_PACKAGE_PREFIX
+                    + get_source_package_name(upload_artifact.data)
+                },
             )
-        return tags
+
+        return provided, required
 
     @override
     def get_subject(self) -> str | None:
