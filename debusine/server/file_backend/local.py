@@ -14,10 +14,10 @@ import filecmp
 import logging
 import os
 import shutil
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path, PurePath
-from typing import Self
+from typing import Self, override
 
 from django.conf import settings
 
@@ -75,6 +75,16 @@ class LocalFileBackendEntry(
     ) -> None:
         """Return None: no remote URL for a file in LocalFileBackend."""
         return None
+
+    @override
+    def get_mtime(self) -> dt.datetime:
+        return dt.datetime.fromtimestamp(
+            self.get_local_path().stat().st_mtime,
+            # In general POSIX timestamps are inherently timezone-naive, but
+            # we can reasonably assume that a debusine store is on a
+            # sufficiently Unix-like file system to be UTC.
+            tz=dt.UTC,
+        )
 
     @staticmethod
     def _create_subdirectories(
@@ -176,32 +186,11 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
         """Return the entry in this backend corresponding to this file."""
         return LocalFileBackendEntry._create_from_file(self, fileobj)
 
-    def list_entries(
-        self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[LocalFileBackendEntry]:
-        """
-        Yield entries in this backend.
-
-        :param mtime_filter: If given, only yield entries where this
-          callable returns True when given their modification time.  The
-          callable may assume that its argument is an aware datetime.
-        """
-        for root, dirnames, filenames in self._base_directory.walk():
+    def list_entries(self) -> Generator[LocalFileBackendEntry]:
+        """Yield entries in this backend."""
+        for root, _, filenames in self._base_directory.walk():
             reldirpath = root.relative_to(self._base_directory)
-            dirnames.sort()
             for filename in sorted(filenames):
-                relpath = reldirpath / filename
-                if mtime_filter is not None and not mtime_filter(
-                    dt.datetime.fromtimestamp(
-                        (self._base_directory / relpath).stat().st_mtime,
-                        # In general POSIX timestamps are inherently
-                        # timezone-naive, but we can reasonably assume that
-                        # a debusine store is on a sufficiently Unix-like
-                        # file system to be UTC.
-                        tz=dt.UTC,
-                    )
-                ):
-                    continue
                 yield LocalFileBackendEntry(
                     backend=self, identifier=reldirpath / filename
                 )

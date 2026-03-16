@@ -85,7 +85,7 @@ class Command(DebusineBaseCommand):
         # grace period for files that are in the process of being created,
         # to avoid possible race conditions where this job deletes them
         # while we're still in the middle of creating references to them.
-        # TODO: At the moment we can only filter by mtime in some backends,
+        # TODO: At the moment we can only get mtimes from some backends,
         # although this isn't an inherent limitation.
         for store in FileStore.objects.filter(
             backend__in={
@@ -94,18 +94,19 @@ class Command(DebusineBaseCommand):
             }
         ):
             established_entries_in_storage = set(
-                store.get_backend_object().list_entries(
-                    mtime_filter=lambda mtime: mtime < one_day_ago
-                )
+                store.get_backend_object().list_entries()
             )
             entries_in_db = self._entries_from_files_in_file_store_db(store)
             entries_to_delete = established_entries_in_storage - entries_in_db
 
             for entry_to_delete in entries_to_delete:
-                if not dry_run:
-                    entry_to_delete.remove()
+                mtime = entry_to_delete.get_mtime()
+                assert mtime is not None
+                if mtime < one_day_ago:
+                    if not dry_run:
+                        entry_to_delete.remove()
 
-                self.print_verbose(f"Deleted {entry_to_delete}")
+                    self.print_verbose(f"Deleted {entry_to_delete}")
 
     @staticmethod
     def _path_older_than_one_day(path: Path) -> bool:

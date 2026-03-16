@@ -10,12 +10,11 @@
 """Implementation of in-memory file backend."""
 
 import contextlib
-import datetime as dt
 import io
 import logging
 import tempfile
 from collections import defaultdict
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Self
@@ -72,6 +71,10 @@ class MemoryFileBackendEntry(
         """Return None: no remote URLs for in-memory files."""
         return None
 
+    def get_mtime(self) -> None:  # pragma: no cover
+        """Return None: no last-modified times for in-memory files."""
+        return None
+
     def add(self, local_path: Path) -> None:
         """Add the contents of `local_path` to the underlying storage."""
         self.backend.storage[File.calculate_hash(local_path).hex()] = (
@@ -116,17 +119,7 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         with io.BytesIO(self.storage[hash_hex]) as out:
             yield out
 
-    def list_entries(
-        self,
-        mtime_filter: Callable[[dt.datetime], bool] | None = None,  # noqa: U100
-    ) -> Generator[MemoryFileBackendEntry]:
-        """
-        Yield entries in this backend.
-
-        The `mtime_filter` parameter from the interface is not currently
-        implemented, because this backend does not record file modification
-        times.
-        """
-        assert mtime_filter is None
+    def list_entries(self) -> Generator[MemoryFileBackendEntry]:
+        """Yield entries in this backend."""
         for hash_hex in self.storage:
             yield MemoryFileBackendEntry(backend=self, identifier=hash_hex)

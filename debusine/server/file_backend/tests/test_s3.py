@@ -397,52 +397,6 @@ class S3FileBackendTests(TestCase):
                     backend=backend, identifier=f"{hash_hex}-{file.size}"
                 )
             )
-        stubber = stub.Stubber(backend.client)
-        stubber.add_response(
-            "list_objects_v2",
-            {
-                "Contents": [
-                    {"Key": f"{file.sha256.hex()}-{file.size}"}
-                    for file in files
-                ]
-            },
-            {"Bucket": "test-bucket"},
-        )
-
-        with stubber:
-            self.assertCountEqual(backend.list_entries(), expected_entries)
-
-        stubber.assert_no_pending_responses()
-
-    def test_list_entries_empty(self) -> None:
-        """`S3FileBackend.list_entries` handles an empty backend."""
-        backend = self.file_store.get_backend_object()
-        assert isinstance(backend, S3FileBackend)
-        stubber = stub.Stubber(backend.client)
-        stubber.add_response("list_objects_v2", {}, {"Bucket": "test-bucket"})
-
-        with stubber:
-            self.assertCountEqual(backend.list_entries(), [])
-
-        stubber.assert_no_pending_responses()
-
-    def test_list_entries_mtime_filter(self) -> None:
-        """`S3FileBackend.list_entries` can filter by modification time."""
-        backend = self.file_store.get_backend_object()
-        assert isinstance(backend, S3FileBackend)
-        data_gen = data_generator(16)
-        files = [
-            self.playground.create_file(contents=next(data_gen))
-            for _ in range(10)
-        ]
-        expected_entries: list[S3FileBackendEntry] = []
-        for file in files:
-            hash_hex = file.sha256.hex()
-            expected_entries.append(
-                S3FileBackendEntry(
-                    backend=backend, identifier=f"{hash_hex}-{file.size}"
-                )
-            )
         now = timezone.now()
         stubber = stub.Stubber(backend.client)
         stubber.add_response(
@@ -460,13 +414,27 @@ class S3FileBackendTests(TestCase):
         )
 
         with stubber:
-            self.assertCountEqual(
-                backend.list_entries(
-                    mtime_filter=lambda mtime: (
-                        mtime < now - dt.timedelta(days=6)
-                    )
-                ),
-                expected_entries[:4],
+            entries = list(backend.list_entries())
+            self.assertCountEqual(entries, expected_entries)
+            self.assertEqual(
+                {str(entry): entry.get_mtime() for entry in entries},
+                {
+                    f"{file.sha256.hex()}-{file.size}": now
+                    - dt.timedelta(days=10 - i)
+                    for i, file in enumerate(files)
+                },
             )
+
+        stubber.assert_no_pending_responses()
+
+    def test_list_entries_empty(self) -> None:
+        """`S3FileBackend.list_entries` handles an empty backend."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response("list_objects_v2", {}, {"Bucket": "test-bucket"})
+
+        with stubber:
+            self.assertCountEqual(backend.list_entries(), [])
 
         stubber.assert_no_pending_responses()

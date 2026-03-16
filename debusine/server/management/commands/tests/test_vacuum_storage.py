@@ -503,6 +503,7 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
             s3_file_store,
             through_defaults={"populate": True, "write_only": True},
         )
+        now = timezone.now()
 
         with self.stub_s3_file_backend(s3_file_store) as stubber:
             # _delete_unreferenced_files
@@ -526,7 +527,10 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
                 "list_objects_v2",
                 {
                     "Contents": [
-                        {"Key": f"{file.hash_digest.hex()}-{file.size}"}
+                        {
+                            "Key": f"{file.hash_digest.hex()}-{file.size}",
+                            "LastModified": now,
+                        }
                         for file in files
                     ]
                 },
@@ -621,6 +625,7 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
             s3_file_store, through_defaults={"populate": True}
         )
         original_refresh_from_db = File.refresh_from_db
+        now = timezone.now()
 
         def mock_file_refresh_from_db(file: File) -> None:
             if file == files[1]:
@@ -659,7 +664,10 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
                 "list_objects_v2",
                 {
                     "Contents": [
-                        {"Key": f"{file.hash_digest.hex()}-{file.size}"}
+                        {
+                            "Key": f"{file.hash_digest.hex()}-{file.size}",
+                            "LastModified": now,
+                        }
                         for file in files
                     ]
                 },
@@ -766,6 +774,7 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
         scope.file_stores.add(
             s3_file_store, through_defaults={"populate": True}
         )
+        now = timezone.now()
 
         with self.stub_s3_file_backend(s3_file_store) as stubber:
             # _delete_unreferenced_files
@@ -788,7 +797,10 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
                 "list_objects_v2",
                 {
                     "Contents": [
-                        {"Key": f"{file.hash_digest.hex()}-{file.size}"}
+                        {
+                            "Key": f"{file.hash_digest.hex()}-{file.size}",
+                            "LastModified": now,
+                        }
                         for file in files
                     ]
                 },

@@ -12,10 +12,10 @@
 import datetime as dt
 import filecmp
 import tempfile
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Self, TYPE_CHECKING
+from typing import Self, TYPE_CHECKING, override
 from urllib.parse import urlsplit
 
 import boto3
@@ -48,6 +48,16 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
         return cls(
             backend=backend, identifier=f"{fileobj.sha256.hex()}-{fileobj.size}"
         )
+
+    @override
+    def __init__(
+        self,
+        backend: "S3FileBackend",
+        identifier: str,
+        mtime: dt.datetime | None = None,
+    ) -> None:
+        super().__init__(backend, identifier)
+        self._mtime = mtime
 
     def __str__(self) -> str:
         """Return a string describing this entry."""
@@ -89,6 +99,19 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
         )
         assert isinstance(url, str)
         return url
+
+    @override
+    def get_mtime(self) -> dt.datetime:
+        if self._mtime is None:
+            # We could possibly support this by making a separate query, but
+            # at the moment the only thing that wants this is
+            # vacuum_storage, and it gets the mtimes in bulk from
+            # list_entries.
+            raise AssertionError(
+                "Cannot get modification time; S3 file backend entry was not"
+                " returned from list_entries"
+            )
+        return self._mtime
 
     def add(self, local_path: Path) -> None:
         """Add the contents of `local_path` to the underlying storage."""
@@ -170,22 +193,14 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
         """Return the entry in this backend corresponding to this file."""
         return S3FileBackendEntry._create_from_file(self, fileobj)
 
-    def list_entries(
-        self, mtime_filter: Callable[[dt.datetime], bool] | None = None
-    ) -> Generator[S3FileBackendEntry]:
-        """
-        Yield entries in this backend.
-
-        :param mtime_before: If given, only yield entries where this
-          callable returns True when given their modification time.  The
-          callable may assume that its argument is an aware datetime.
-        """
+    def list_entries(self) -> Generator[S3FileBackendEntry]:
+        """Yield entries in this backend."""
         paginator = self.client.get_paginator("list_objects_v2")
         iterator = paginator.paginate(Bucket=self.configuration.bucket_name)
         for page in iterator:
             for item in page.get("Contents", []):
-                if mtime_filter is not None and not mtime_filter(
-                    item["LastModified"]
-                ):
-                    continue
-                yield S3FileBackendEntry(backend=self, identifier=item["Key"])
+                yield S3FileBackendEntry(
+                    backend=self,
+                    identifier=item["Key"],
+                    mtime=item["LastModified"],
+                )
