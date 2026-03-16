@@ -15,7 +15,7 @@ import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helper_mixin import TaskTestCase
+from debusine.tasks.tests.helpers import TaskTestCase
 from debusine.test.django import TestCase
 
 

@@ -14,13 +14,13 @@ import datetime as dt
 import hashlib
 import shlex
 import tarfile
+from functools import cached_property
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Protocol, cast, override
+from typing import Any, ClassVar, cast, override
 from unittest import mock
-from unittest.mock import MagicMock
 
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
@@ -55,17 +55,10 @@ from debusine.test.test_utils import create_artifact_response
 from debusine.utils import extract_generic_type_arguments
 
 
-class TaskTestProtocol[TaskClass: BaseExternalTask[Any, Any]](Protocol):
-    """Attributes that tests using :py:class:`TaskHelperMixin` must provide."""
-
-    SAMPLE_TASK_DATA: dict[str, Any]
-    task_class: type[TaskClass]
-    task: TaskClass
-
-
 class TaskTestCase[TaskClass](TestCase):
     """Base test case for all task types."""
 
+    #: Class for the task being tested
     task_class: type[TaskClass]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -104,22 +97,123 @@ class TaskTestCase[TaskClass](TestCase):
         return expected_provided, expected_required
 
 
-class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
+class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
     TaskTestCase[TaskClass]
 ):
+    """Base test case for external (worker and signing) tasks."""
+
+    #: Common task data for all tests
+    SAMPLE_TASK_DATA: ClassVar[dict[str, Any]] = {}
+    #: Test-specific task data. It is initialized with SAMPLE_TASK_DATA and can
+    #: be edited freely
+    task_data: dict[str, Any]
+    #: Field resolver for the test
+    resolver: MockFieldResolver
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.resolver = MockFieldResolver()
+        self.task_data = self.SAMPLE_TASK_DATA.copy()
+
+    def tearDown(self) -> None:
+        """Delete debug log files directory if it exists."""
+        self.reset_current_task()
+        super().tearDown()
+
+    def setUpTask(self) -> TaskClass:
+        """Instantiate the task to test."""
+        task = self.task_class(self.task_data)
+        # task.workspace_name and task.work_request_id are set by the Worker
+        task.work_request_id = 147
+        task.workspace_name = "testing"
+        return task
+
+    def tearDownTask(self, task: TaskClass) -> None:
+        """Perform cleanup at the end of the lifetime of the current task."""
+        if task._debug_log_files_directory:
+            task._debug_log_files_directory.cleanup()
+
+    def reset_current_task(self) -> None:
+        """Remove the current task, if already instantiated."""
+        if (task := self.__dict__.get("task", None)) is None:
+            return
+        self.tearDownTask(task)
+        del self.task
+
+    @cached_property
+    def task(self) -> TaskClass:
+        """
+        Return the task being tested.
+
+        This is instantiated the first time it is accessed, so you can edit
+        self.task_data before access to customize the task data for the current
+        test.
+        """
+        return self.setUpTask()
+
+    def get_subject(self) -> str | None:
+        """Compute the subject for this task."""
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
+        return self.task.get_subject()
+
+    def get_configuration_context(self) -> str | None:
+        """Compute the configuration context for this task."""
+        assert self.resolver is not None
+        self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
+        return self.task.get_configuration_context()
+
+    def compute_scheduler_tags(
+        self,
+    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
+        """Invoke compute_scheduler_tags."""
+        self.resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
+        return self.task.compute_scheduler_tags()
+
+    # TODO: this currently cannot use self.task because it cannot be typed to
+    # return the task's dynamic data type. Passing self.task is shorter to type
+    # than casting or passing the dynamic data type
+    def compute_dynamic_data[DTD: BaseDynamicTaskData](
+        self, task: BaseExternalTask[Any, DTD] | None = None
+    ) -> DTD:
+        """Compute dynamic data for this task."""
+        task = task or self.task
+        self.resolver.resolve_inputs(task)
+        return task.compute_dynamic_data()
+
+    def assertComputesSchedulerTags(self, **kwargs: set[str]) -> None:
+        """
+        Compute scheduler tags and check that they match the expected values.
+
+        To avoid having to repeat common tags for all tests, this generates two
+        expected tag sets with basic values, and lets the user add to them.
+
+        You can specify extra tags to add in arguments named
+        ``{provide|require}_{provenance}`` with tag sets to add to the given
+        expected tag set.
+        """
+        expected_provided, expected_required = (
+            self._build_expected_tag_candidates(**kwargs)
+        )
+        provided, required = self.compute_scheduler_tags()
+        assert provided.sets == expected_provided.sets
+        assert required.sets == expected_required.sets
+
+    def mock_debusine(self, task: TaskClass | None = None) -> mock.MagicMock:
+        """Create a Debusine mock and configure self.task for it. Return it."""
+        task = task or self.task
+        debusine_mock = mock.create_autospec(spec=Debusine)
+        assert isinstance(debusine_mock, mock.MagicMock)
+        # Worker would set the server
+        task.configure_server_access(debusine_mock)
+        return debusine_mock
+
+
+class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
+    ExternalTaskTestCase[TaskClass]
+):
     """Helper mixin for Task tests."""
-
-    task: TaskClass
-    task_db: MockFieldResolver
-
-    def _create_task(self, task_data: dict[str, Any]) -> TaskClass:
-        """
-        Create a task with the given task data.
-
-        This should not be used directly by tests, but may be overridden by
-        variants of this mixin.
-        """
-        return self.task_class(task_data)
 
     def configure_task(
         self,
@@ -140,80 +234,35 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         :param remove: list of keys to remove.
         """
         if task_data is None:  # pragma: no cover
-            task_data = cast(
-                TaskTestProtocol[TaskClass], self
-            ).SAMPLE_TASK_DATA.copy()
+            task_data = self.SAMPLE_TASK_DATA.copy()
         if override:
             for key, value in override.items():
                 task_data[key] = value
         if remove:
             for key in remove:
                 task_data.pop(key, None)
+        self.task_data = task_data
 
-        self.task = self._create_task(task_data)
+        # Reset the cached task if one was already built
+        self.reset_current_task()
+        # Call self.task to instantiate it, as some test methods call
+        # configure_task as a way of instantiating a task with the given
+        # arguments and see if it breaks
+        self.task
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Invoke can_run_on."""
-        self.task_db.resolve_inputs(self.task)
+        self.resolver.resolve_inputs(self.task)
         return self.task.can_run_on(worker_metadata)
-
-    def compute_scheduler_tags(
-        self,
-    ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        """Invoke compute_scheduler_tags."""
-        self.task_db.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
-        return self.task.compute_scheduler_tags()
-
-    def compute_dynamic_data[DTD: BaseDynamicTaskData](
-        self, task: BaseExternalTask[Any, DTD]
-    ) -> DTD:
-        """Compute dynamic data for this task."""
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task)
-        return task.compute_dynamic_data()
-
-    def get_subject[DTD: BaseDynamicTaskData](
-        self, task: BaseExternalTask[Any, DTD]
-    ) -> str | None:
-        """Compute the subject for this task."""
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
-        return task.get_subject()
-
-    def get_configuration_context[DTD: BaseDynamicTaskData](
-        self, task: BaseExternalTask[Any, DTD]
-    ) -> str | None:
-        """Compute the configuration context for this task."""
-        assert self.task_db is not None
-        self.task_db.resolve_inputs(task, stage=inputs.Stage.PENDING)
-        return task.get_configuration_context()
 
     def set_dynamic_data(self) -> None:
         """
         Compute and store the task's dynamic data.
 
-        ``task_db`` must be set up in advance with enough information to
+        ``resolver`` must be set up in advance with enough information to
         allow computing dynamic data.
         """
         self.task.dynamic_data = self.compute_dynamic_data(self.task)
-
-    def assertComputesSchedulerTags(self, **kwargs: set[str]) -> None:
-        """
-        Compute scheduler tags and check that they match the expected values.
-
-        To avoid having to repeat common tags for all tests, this generates two
-        expected tag sets with basic values, and lets the user add to them.
-
-        You can specify extra tags to add in arguments named
-        ``{provide|require}_{provenance}`` with tag sets to add to the given
-        expected tag set.
-        """
-        expected_provided, expected_required = (
-            self._build_expected_tag_candidates(**kwargs)
-        )
-        provided, required = self.compute_scheduler_tags()
-        assert provided.sets == expected_provided.sets
-        assert required.sets == expected_required.sets
 
     def write_os_release(
         self, filename: Path, codename: str = "bookworm", version: int = 12
@@ -250,19 +299,9 @@ class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
     task_class: type[ExternalTaskClass]
     task: ExternalTaskClass
 
-    def mock_debusine(self: TaskTestProtocol[ExternalTaskClass]) -> MagicMock:
-        """Create a Debusine mock and configure self.task for it. Return it."""
-        debusine_mock = mock.create_autospec(spec=Debusine)
-        assert isinstance(debusine_mock, MagicMock)
-
-        # Worker would set the server
-        self.task.configure_server_access(debusine_mock)
-
-        return debusine_mock
-
     def mock_image_download(
         self,
-        debusine_mock: MagicMock,
+        debusine_mock: mock.MagicMock,
         create_image: bool = False,
         system_image: bool = False,
     ) -> ArtifactResponse:
@@ -330,7 +369,7 @@ class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
 
         return artifact_response
 
-    def patch_prepare_executor_instance(self) -> MagicMock:
+    def patch_prepare_executor_instance(self) -> mock.MagicMock:
         """
         Patch self.task._prepare_executor_instance(), return its mock.
 
@@ -343,8 +382,8 @@ class ExternalTaskHelperMixin[ExternalTaskClass: BaseExternalTask[Any, Any]](
         mocked = patcher.start()
 
         def mock_executor_executor_instance() -> None:
-            self.task.executor = MagicMock(spec=ExecutorInterface)
-            self.task.executor_instance = MagicMock(spec=UnshareInstance)
+            self.task.executor = mock.MagicMock(spec=ExecutorInterface)
+            self.task.executor_instance = mock.MagicMock(spec=UnshareInstance)
             self.task.executor_instance.run.return_value.returncode = 0
 
         mocked.side_effect = mock_executor_executor_instance

@@ -21,7 +21,7 @@ from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
-from debusine.tasks.tests.helper_mixin import SampleBaseExternalTask
+from debusine.tasks.tests.helpers import SampleBaseExternalTask
 
 
 class SampleBaseSigningTask(

@@ -26,7 +26,7 @@ from debusine.server.tasks.tests.helpers import SampleBaseDBTask
 from debusine.server.workflows import SbuildWorkflow, Workflow, workflow_utils
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData
-from debusine.tasks.tests.helper_mixin import TaskTestCase
+from debusine.tasks.tests.helpers import TaskTestCase
 from debusine.test.django import TestCase
 
 

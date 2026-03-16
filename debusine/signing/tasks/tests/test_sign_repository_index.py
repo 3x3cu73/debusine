@@ -45,14 +45,14 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import SignRepositoryIndex
 from debusine.signing.tasks.models import SignRepositoryIndexDynamicData
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.tasks.models import InputCollectionSingle
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 
 
 class SignRepositoryIndexTests(
-    TaskHelperMixin[SignRepositoryIndex],
+    SigningTaskTestCase[SignRepositoryIndex],
     TestCase,
     DjangoTestCase,
 ):
@@ -68,13 +68,13 @@ class SignRepositoryIndexTests(
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "unsigned",
             id=2,
             category=ArtifactCategory.REPOSITORY_INDEX,
             data=DebianRepositoryIndex(path="dists/sid/Release"),
         )
-        self.task_db.field_values["suite_archive"] = [
+        self.resolver.field_values["suite_archive"] = [
             InputCollectionSingle(
                 collection_id=2,
                 scope_name="scope",
@@ -113,7 +113,7 @@ class SignRepositoryIndexTests(
         self.assertIsNone(self.get_configuration_context())
 
     def test_compute_dynamic_data_signing_keys_from_suite(self) -> None:
-        self.task_db.field_values["suite_archive"] = [
+        self.resolver.field_values["suite_archive"] = [
             InputCollectionSingle(
                 collection_id=2,
                 scope_name="scope",
@@ -152,7 +152,7 @@ class SignRepositoryIndexTests(
         )
 
     def test_compute_dynamic_data_no_archive_or_signing_keys(self) -> None:
-        self.task_db.field_values["suite_archive"] = [
+        self.resolver.field_values["suite_archive"] = [
             InputCollectionSingle(
                 collection_id=1,
                 scope_name="scope",
@@ -465,11 +465,9 @@ class SignRepositoryIndexTests(
 
 
 class SignRepositoryIndexIntegrationTests(
-    TaskHelperMixin[SignRepositoryIndex], TestCase, TransactionTestCase
+    SigningTaskTestCase[SignRepositoryIndex], TestCase, TransactionTestCase
 ):
     """Integration tests for the :py:class:`SignRepositoryIndex` task."""
-
-    SAMPLE_TASK_DATA: dict[str, Any] = {}
 
     def generate_signing_key(self, service_private_key: PrivateKey) -> Key:
         """Generate a signing key."""

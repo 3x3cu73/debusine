@@ -9,13 +9,10 @@
 
 """Unit tests for SystemImageBuild class."""
 
-from typing import Any
-
 import debusine.worker.tags as wtags
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData, DebootstrapVariant
 from debusine.tasks.systemimagebuild import SystemImageBuild
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 
@@ -31,7 +28,7 @@ class SystemImageBuildTests(
 ):
     """Tests SystemImageBuild class."""
 
-    SAMPLE_TASK_DATA: dict[str, Any] = {
+    SAMPLE_TASK_DATA = {
         "bootstrap_options": {
             "architecture": "amd64",
             "extra_packages": ["hello", "python3"],
@@ -64,21 +61,6 @@ class SystemImageBuildTests(
         },
     }
 
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.configure_task()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
-
     def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(
             self.task.get_provided_worker_tags(),
@@ -103,10 +85,10 @@ class SystemImageBuildTests(
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "stable")
+        self.assertEqual(self.get_subject(), "stable")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+        self.assertEqual(self.get_configuration_context(), "amd64")
 
     def test_compute_dynamic_data_variant(self) -> None:
         task_data = self.SAMPLE_TASK_DATA.copy()

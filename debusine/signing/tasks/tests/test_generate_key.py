@@ -25,12 +25,12 @@ from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.tasks import GenerateKey
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.test import TestCase
 
 
 class GenerateKeyTests(
-    TaskHelperMixin[GenerateKey], TestCase, TransactionTestCase
+    SigningTaskTestCase[GenerateKey], TestCase, TransactionTestCase
 ):
     """Test the :py:class:`GenerateKey` task."""
 

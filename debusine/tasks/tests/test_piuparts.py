@@ -16,7 +16,6 @@ import textwrap
 from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
-from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock, call
 
@@ -39,14 +38,13 @@ from debusine.client.models import (
     RelationType,
 )
 from debusine.tasks import Piuparts, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BackendType,
     BaseTaskInputArtifact,
     ExtraExternalRepository,
     PiupartsDynamicData,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -77,39 +75,20 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete directory to avoid ResourceWarning with python -m unittest."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        self.task_db = MockFieldResolver(
-            extra_repositories=None,
-        )
-        self.task_db.set_field_artifact(
+        self.resolver.set(extra_repositories=None)
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "base_tgz",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -171,21 +150,21 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_subject_multiple_binaries_same_source(self) -> None:
         self.configure_task(
             override={"input": {"binary_artifacts": [421, 422, 423]}}
         )
 
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
 
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "base_tgz",
             id=45,
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -222,7 +201,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             },
         )
 
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -241,23 +220,23 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             ),
         )
 
-        self.assertEqual(self.get_subject(self.task), "hello linux")
+        self.assertEqual(self.get_subject(), "hello linux")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_compute_dynamic_data_base_tgz_constraints(self) -> None:
         """Dynamic data applies environment-like constraints to base_tgz."""
         self.configure_task(
             override={"base_tgz": "debian/match:codename=bookworm"}
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "base_tgz",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -283,14 +262,14 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         self.configure_task(
             override={"input": {"binary_artifacts": [421, 422]}}
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
 
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "base_tgz",
             id=45,
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -317,7 +296,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             },
         )
 
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -341,19 +320,19 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             override={"input": {"binary_artifacts": [421, 422]}}
         )
 
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=44,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "base_tgz",
             id=45,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(codename="bookworm"),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -849,7 +828,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ]
             }
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://example.net",
                 suite="bookworm",
@@ -898,7 +877,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ]
             }
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://example.net",
                 suite="bookworm",
@@ -944,7 +923,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
             }
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://deb.example.com/scope/workspace",
                 suite="trixie-local",

@@ -12,7 +12,7 @@
 import copy
 import shlex
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 from unittest import mock
 from unittest.mock import call
 
@@ -20,14 +20,13 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import MmDebstrap
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     MmDebstrapBootstrapOptions,
     MmDebstrapData,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 
@@ -58,27 +57,6 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         ],
     }
 
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete objects."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
-
     def test_compute_scheduler_tags(self) -> None:
         self.assertComputesSchedulerTags(
             require_system={
@@ -100,10 +78,10 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "bookworm")
+        self.assertEqual(self.get_subject(), "bookworm")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+        self.assertEqual(self.get_configuration_context(), "amd64")
 
     def test_configure_task(self) -> None:
         """self.configure_task() does not raise any exception."""

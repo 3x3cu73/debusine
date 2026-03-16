@@ -12,7 +12,6 @@
 import hashlib
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
 from unittest import mock
 from unittest.mock import call
 
@@ -28,13 +27,12 @@ from debusine.artifacts.models import (
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import MergeUploads, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.mergeuploads import MergeUploadsError
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
     MergeUploadsDynamicData,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -49,25 +47,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete directory to avoid ResourceWarning with python -m unittest."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -139,7 +119,7 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
     def test_compute_scheduler_tags_multiple_packages(self) -> None:
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
                 artifact_id=421,
@@ -186,14 +166,14 @@ class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertIsNone(self.get_configuration_context(self.task))
+        self.assertIsNone(self.get_configuration_context())
 
     def test_compute_dynamic_data_multiple_packages(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "uploads",
             BaseTaskInputArtifact(
                 artifact_id=421,

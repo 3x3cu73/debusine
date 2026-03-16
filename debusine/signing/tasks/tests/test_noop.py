@@ -17,11 +17,11 @@ from django.test import TestCase
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import SigningNoop
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.tasks import TaskConfigError
 
 
-class SigningNoopTests(TaskHelperMixin[SigningNoop], TestCase):
+class SigningNoopTests(SigningTaskTestCase[SigningNoop], TestCase):
     """Test the SigningNoop task."""
 
     SAMPLE_TASK_DATA = {"result": WorkRequestResults.SUCCESS}

@@ -39,13 +39,12 @@ from debusine.client.models import (
 )
 from debusine.tasks import AssembleSignedSource, FALLBACK_ARCHITECTURE
 from debusine.tasks.assemble_signed_source import AssembleError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     AssembleSignedSourceDynamicData,
     BaseTaskInputArtifact,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -71,36 +70,14 @@ class AssembleSignedSourceTests(
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.configure_task()
 
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        self.task.work_request_id = 147
-        self.task.workspace_name = "testing"
-
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "template",
             id=11,
             category=ArtifactCategory.BINARY_PACKAGE,
@@ -115,7 +92,7 @@ class AssembleSignedSourceTests(
                 deb_control_files=[],
             ),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "signed",
             BaseTaskInputArtifact(
                 artifact_id=12,
@@ -125,6 +102,12 @@ class AssembleSignedSourceTests(
                 ),
             ),
         )
+
+    def tearDown(self) -> None:
+        """Delete debug log files directory if it exists."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+        super().tearDown()
 
     def test_can_run_on(self) -> None:
         """can_run_on returns True if unshare is available."""
@@ -186,10 +169,10 @@ class AssembleSignedSourceTests(
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertIsNone(self.get_configuration_context(self.task))
+        self.assertIsNone(self.get_configuration_context())
 
     def test_acceptable_input_categories(self) -> None:
         self.assertEqual(

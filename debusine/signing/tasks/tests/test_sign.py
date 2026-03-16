@@ -48,7 +48,7 @@ from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Sign
 from debusine.signing.tasks.models import SignDynamicData
-from debusine.signing.tasks.tests.helpers import TaskHelperMixin
+from debusine.signing.tasks.tests.helpers import SigningTaskTestCase
 from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import (
     BaseTaskInputArtifact,
@@ -108,7 +108,7 @@ minimal_pecoff_image = (
 example_url = "http://example.org/"
 
 
-class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
+class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
 
     SAMPLE_TASK_DATA = {
@@ -120,7 +120,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "unsigned",
             BaseTaskInputArtifact(
                 artifact_id=2,
@@ -242,7 +242,7 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
         """Dynamic data copies `binary_package_name` from `unsigned`."""
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "unsigned",
             BaseTaskInputArtifact(
                 artifact_id=2,
@@ -779,11 +779,9 @@ class SignTests(TaskHelperMixin[Sign], TestCase, DjangoTestCase):
 
 
 class SignIntegrationTests(
-    TaskHelperMixin[Sign], TestCase, TransactionTestCase
+    SigningTaskTestCase[Sign], TestCase, TransactionTestCase
 ):
     """Integration tests for the :py:class:`Sign` task."""
-
-    SAMPLE_TASK_DATA: dict[str, Any] = {}
 
     @skipUnless(is_command_available("sbsign"), "requires sbsign")
     def test_uefi(self) -> None:

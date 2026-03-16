@@ -732,8 +732,8 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def prepare_for_configuration(self) -> None:
-        task_db = DBFieldResolver(self)
-        task_db.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
+        resolver = DBFieldResolver(self)
+        resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
 
     @override
     def get_task_configuration_subject_context(
@@ -754,8 +754,8 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def compute_dynamic_data(self) -> DTD:
-        task_db = DBFieldResolver(self)
-        task_db.resolve_inputs(self.task)
+        resolver = DBFieldResolver(self)
+        resolver.resolve_inputs(self.task)
         dynamic_data = self.task.compute_dynamic_data()
         self.task.save_field_values(dynamic_data)
         return dynamic_data

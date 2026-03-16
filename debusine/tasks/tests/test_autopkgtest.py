@@ -14,7 +14,7 @@ import datetime as dt
 import shlex
 import textwrap
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 from unittest.mock import MagicMock, call, create_autospec, patch
 
 import pydantic
@@ -37,7 +37,6 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import FileResponse, FilesResponseType
 from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
     AutopkgtestNeedsInternet,
@@ -48,7 +47,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -71,38 +70,14 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        # self.task.workspace_name and self.task.work_request_id are set by
-        # the Worker.
-        self.task.workspace_name = "testing"
-        self.task.work_request_id = 170
-
-        self.task_db = MockFieldResolver(
-            extra_repositories=None,
-        )
-        self.task_db.set_field_artifact(
+        self.resolver.set(extra_repositories=None)
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -110,7 +85,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=10,
@@ -123,7 +98,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 data=self.create_upload_data("hello"),
             ),
         )
-        self.task_db.set_field_artifacts("input_context_artifacts")
+        self.resolver.set_field_artifacts("input_context_artifacts")
 
     def mock_executor(self) -> None:
         """Set up a fake unshare executor."""
@@ -621,14 +596,14 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_compute_dynamic_data_context(self) -> None:
         """Dynamic data includes input context artifact IDs if relevant."""
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_binary_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=10,
@@ -641,7 +616,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 data=self.create_upload_data("hello"),
             ),
         )
-        self.task_db.set_field_artifacts(
+        self.resolver.set_field_artifacts(
             "input_context_artifacts",
             BaseTaskInputArtifact(
                 artifact_id=2,
@@ -782,7 +757,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 "-----END PGP PUBLIC KEY BLOCK-----",
             )
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://deb.example.com/scope/workspace",
                 suite="trixie-local",

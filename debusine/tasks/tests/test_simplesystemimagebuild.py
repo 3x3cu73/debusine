@@ -21,7 +21,6 @@ import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.artifacts.models import WorkRequestResults
 from debusine.tasks import SimpleSystemImageBuild
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     DiskImageFormat,
@@ -29,7 +28,7 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryType,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 OVERLAYS = [
@@ -82,7 +81,7 @@ class SimpleSystemImageBuildTests(
 ):
     """Unit tests for SimpleSystemImageBuild class."""
 
-    SAMPLE_TASK_DATA: dict[str, Any] = {
+    SAMPLE_TASK_DATA = {
         "bootstrap_options": {
             "architecture": "amd64",
             "extra_packages": ["hello"],
@@ -114,31 +113,6 @@ class SimpleSystemImageBuildTests(
             ],
         },
     }
-
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.configure_task()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-        self.task_db = MockFieldResolver()
-
-    def tearDown(self) -> None:
-        """Delete objects."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def test_configure_task(self) -> None:
-        """self.configure_task() does not raise any exception."""
-        self.configure_task(self.SAMPLE_TASK_DATA)
 
     def test_configure_task_defaults(self) -> None:
         """self.configure_task() set default values."""
@@ -209,10 +183,10 @@ class SimpleSystemImageBuildTests(
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "stable")
+        self.assertEqual(self.get_subject(), "stable")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "amd64")
+        self.assertEqual(self.get_configuration_context(), "amd64")
 
     def test_get_provided_worker_tags(self) -> None:
         self.mock_is_command_available({"mmdebstrap": True})

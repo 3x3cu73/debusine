@@ -44,7 +44,7 @@ from debusine.tasks.executors.incus import (
     run_incus_cmd,
 )
 from debusine.tasks.models import BackendType
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 

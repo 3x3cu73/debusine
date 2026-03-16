@@ -27,7 +27,7 @@ from debusine.tasks.executors.base import (
 from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
 from debusine.tasks.executors.images import log as images_log
 from debusine.tasks.models import BackendType
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 

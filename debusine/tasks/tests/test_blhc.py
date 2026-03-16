@@ -11,7 +11,6 @@
 
 import itertools
 from pathlib import Path
-from typing import Any
 from unittest.mock import call, patch
 
 from debian.debian_support import Version
@@ -26,9 +25,8 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupResultType, LookupSingleResponse
 from debusine.tasks import Blhc, TaskConfigError
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BlhcDynamicData
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_remote_artifact,
@@ -54,31 +52,13 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.configure_task()
-
-    def tearDown(self) -> None:
-        """Delete directory to avoid ResourceWarning with python -m unittest."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        super().configure_task(task_data, override, remove)
-
-        self.task_db = MockFieldResolver()
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_artifact",
             id=421,
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
@@ -159,10 +139,10 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertIsNone(self.get_configuration_context(self.task))
+        self.assertIsNone(self.get_configuration_context())
 
     def test_acceptable_input_categories(self) -> None:
         self.assertEqual(

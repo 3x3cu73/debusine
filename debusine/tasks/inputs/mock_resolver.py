@@ -157,6 +157,10 @@ class MockFieldResolver(ConcreteFieldResolver):
             **field_values,
         }
 
+    def set(self, **field_values: Any) -> None:
+        """Set field values from keyword arguments."""
+        self.field_values.update(field_values)
+
     def set_field_artifact(
         self,
         name: str,

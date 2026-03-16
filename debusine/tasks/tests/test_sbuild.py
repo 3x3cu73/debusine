@@ -13,7 +13,7 @@ import itertools
 import textwrap
 import types
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 from unittest import mock
 from unittest.mock import MagicMock, call
 
@@ -37,7 +37,6 @@ from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     BackendType,
     ExtraExternalRepository,
@@ -45,7 +44,7 @@ from debusine.tasks.models import (
     SbuildDynamicData,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import (
     create_artifact_response,
@@ -63,10 +62,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         },
         "environment": "debian/match:codename=bookworm",
         "build_architecture": "amd64",
-        "build_components": [
-            "any",
-            "all",
-        ],
+        "build_components": ["any"],
     }
 
     def setUp(self) -> None:
@@ -77,36 +73,16 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         need to be updated.
         """
         super().setUp()
-        self.configure_task(self.configuration("amd64", ["any"]))
-        self.addCleanup(self._cleanup_debug_log_files_directory)
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        if hasattr(self, "task"):
-            self._cleanup_debug_log_files_directory()
-
-        super().configure_task(task_data, override, remove)
-
-        # Set by the worker:
-        self.task.work_request_id = 5
-        self.task.workspace_name = "testing"
-
-        self.task_db = MockFieldResolver(
-            extra_repositories=None,
-            debusine_fqdn="debusine.example.com",
+        self.resolver.set(
+            extra_repositories=None, debusine_fqdn="debusine.example.com"
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=create_system_tarball_data(),
         )
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "input_source_artifact",
             id=5,
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -114,15 +90,32 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 name="hello", version="1.0", type="dpkg", dsc_fields={}
             ),
         )
-        self.task_db.set_field_artifacts("input_extra_binary_artifacts")
+        self.resolver.set_field_artifacts("input_extra_binary_artifacts")
 
-        self.task.logger.disabled = True
-        self.addCleanup(setattr, self.task.logger, "disabled", False)
+    @staticmethod
+    def configuration(
+        build_architecture: str, build_components: list[str]
+    ) -> dict[str, Any]:
+        """Return configuration with build_architecture and build_components."""
+        return {
+            "input": {
+                "source_artifact": 5,
+            },
+            "environment": "debian/match:codename=bookworm",
+            "build_architecture": build_architecture,
+            "build_components": build_components,
+        }
 
-    def _cleanup_debug_log_files_directory(self) -> None:
-        """Delete self.task._debug_log_files_directory."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
+    @override
+    def setUpTask(self) -> Sbuild:
+        task = super().setUpTask()
+        task.logger.disabled = True
+        return task
+
+    @override
+    def tearDownTask(self, task: Sbuild) -> None:
+        task.logger.disabled = False
+        super().tearDownTask(task)
 
     def mock_cmdline(self, cmdline: list[str]) -> None:
         """Patch self.task to return cmdline."""
@@ -143,7 +136,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.configure_task(override={"backend": BackendType.UNSHARE})
+        self.task_data["backend"] = BackendType.UNSHARE
+        self.task_data["build_components"] = ["any", "all"]
 
         self.assertEqual(
             self.compute_dynamic_data(self.task),
@@ -160,10 +154,10 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         )
 
     def test_get_subject(self) -> None:
-        self.assertEqual(self.get_subject(self.task), "hello")
+        self.assertEqual(self.get_subject(), "hello")
 
     def test_get_configuration_context(self) -> None:
-        self.assertEqual(self.get_configuration_context(self.task), "sid")
+        self.assertEqual(self.get_configuration_context(), "sid")
 
     def test_host_architecture(self) -> None:
         cases: list[tuple[dict[str, Any], str]] = [
@@ -172,9 +166,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ({"build_components": [SbuildBuildComponent.SOURCE]}, "source"),
         ]
 
-        for override, expected in cases:
-            with self.subTest(override=repr(override)):
-                self.configure_task(override=override)
+        for config_override, expected in cases:
+            with self.subTest(config_override=repr(config_override)):
+                self.configure_task(override=config_override)
                 self.assertEqual(self.task._host_architecture, expected)
 
     def test_compute_dynamic_data_build_profiles_runtime_context(self) -> None:
@@ -520,7 +514,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
         self.configure_task(override={"build_architecture": "mipsel"})
-        self.task_db.set_field_artifact(
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -628,7 +622,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 "extra_repositories": [{"suite": "trixie-local@debian:suite"}]
             }
         )
-        self.task_db.field_values["extra_repositories"] = [
+        self.resolver.field_values["extra_repositories"] = [
             ExtraExternalRepository(
                 url="http://deb.example.com/scope/workspace",
                 suite="trixie-local",
@@ -636,7 +630,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 signing_key=signing_key,
             )
         ]
-        self.task_db.field_values["debusine_fqdn"] = "deb.example.com"
+        self.resolver.field_values["debusine_fqdn"] = "deb.example.com"
         self.set_dynamic_data()
         self.patch_executor(codename="trixie")
         destination = self.create_temporary_directory()
@@ -873,10 +867,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_cmdline_uses_autopkgtest_virtserver_build_args(self) -> None:
         """Ensure cmdline supports autopkgtest-virt-server executors."""
-        data = self.configuration("amd64", ["any"])
-        data["backend"] = BackendType.INCUS_LXC
-        self.configure_task(data)
-        self.task_db.set_field_artifact(
+        self.task_data["build_architecture"] = "amd64"
+        self.task_data["backend"] = BackendType.INCUS_LXC
+        self.resolver.set_field_artifact(
             "environment",
             id=1,
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -913,10 +906,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_execute_succeeds_backend_unshare(self) -> None:
         """execute() backend "unshare" succeeds."""
-        self.configure_task(
-            task_data=self.configuration("amd64", ["any"]),
-            override={"backend": BackendType.UNSHARE, "environment": 42},
-        )
+        self.task_data["backend"] = BackendType.UNSHARE
+        self.task_data["environment"] = 42
         self.patch_sbuild_debusine()
 
         self.run_execute(["true"])
@@ -2333,20 +2324,6 @@ broken-packages: 4
                     artifacts,
                     source_artifacts_ids=source_artifacts_ids,
                 )
-
-    @staticmethod
-    def configuration(
-        build_architecture: str, build_components: list[str]
-    ) -> dict[str, Any]:
-        """Return configuration with build_architecture and build_components."""
-        return {
-            "input": {
-                "source_artifact": 5,
-            },
-            "environment": "debian/match:codename=bookworm",
-            "build_architecture": build_architecture,
-            "build_components": build_components,
-        }
 
     def create_deb_udeb_files(
         self, directory: Path, *, architecture: str

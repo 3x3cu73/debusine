@@ -31,7 +31,7 @@ from debusine.tasks.executors.base import (
 )
 from debusine.tasks.executors.unshare import UnshareExecutor, UnshareInstance
 from debusine.tasks.models import BackendType
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 
 
