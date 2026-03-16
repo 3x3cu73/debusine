@@ -40,6 +40,9 @@ case "$1" in
 		# Change directory permissions
 		# shellcheck disable=SC2086
 		chown "$user:$group" $directories
+		# The home directory must be browsable by anybody for the
+		# unshare backend to work
+		chmod 755 "$home"
 	;;
 esac
 
