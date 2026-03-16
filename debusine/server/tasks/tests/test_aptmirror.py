@@ -415,7 +415,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_apt_authentication_asset(name="test")
         with self.assertRaisesRegex(
             InconsistentMirrorError,
-            f"{self.task.work_request.created_by} cannot use asset 'test'"
+            f"{self.work_request.created_by} cannot use asset 'test'"
             " for APT authentication",
         ):
             self.task.authentication_data
@@ -428,7 +428,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_asset_usage(authentication)
         with self.assertRaisesRegex(
             InconsistentMirrorError,
-            f"{self.task.work_request.created_by} cannot use asset 'test'"
+            f"{self.work_request.created_by} cannot use asset 'test'"
             " for APT authentication",
         ):
             self.task.authentication_data
@@ -443,7 +443,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         )
         with self.playground.assign_role(
             authentication_usage,
-            self.task.work_request.created_by,
+            self.work_request.created_by,
             AssetUsage.Roles.APT_AUTHENTICATOR,
         ):
             self.assertEqual(
@@ -510,7 +510,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with (
             self.playground.assign_role(
                 authentication_usage,
-                self.task.work_request.created_by,
+                self.work_request.created_by,
                 AssetUsage.Roles.APT_AUTHENTICATOR,
             ),
             patch("subprocess.run"),
@@ -719,7 +719,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with (
             self.playground.assign_role(
                 authentication_usage,
-                self.task.work_request.created_by,
+                self.work_request.created_by,
                 AssetUsage.Roles.APT_AUTHENTICATOR,
             ),
             responses.RequestsMock() as rsps,
@@ -1333,7 +1333,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1415,7 +1415,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1529,13 +1529,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
@@ -1573,9 +1573,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             },
         )
         item = collection.child_items.get()
-        self.assertEqual(
-            item.created_by_user, self.task.work_request.created_by
-        )
+        self.assertEqual(item.created_by_user, self.work_request.created_by)
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "devel")
 
@@ -1715,13 +1713,13 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         sources_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
@@ -1759,7 +1757,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             },
         )
         self.assertEqual(
-            source_item.created_by_user, self.task.work_request.created_by
+            source_item.created_by_user, self.work_request.created_by
         )
         self.assertEqual(source_item.data["component"], "main")
         self.assertEqual(source_item.data["section"], "devel")
@@ -1770,14 +1768,14 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         hello_entry = self.write_sample_source_package(
             temp_path, "hello", "1.0"
         )
         skip_entry = self.write_sample_source_package(temp_path, "skip", "1.0")
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("hello_1.0.dsc", "hello_1.0.tar.xz"):
@@ -1820,7 +1818,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         source_package_artifacts = [
@@ -1834,7 +1832,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
             for source_package_artifact in source_package_artifacts
@@ -1862,7 +1860,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ],
             remove=[items[1]],
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in (
@@ -2011,7 +2009,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2092,7 +2090,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2275,7 +2273,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -2287,7 +2285,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2334,9 +2332,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         item = collection.child_items.get()
-        self.assertEqual(
-            item.created_by_user, self.task.work_request.created_by
-        )
+        self.assertEqual(item.created_by_user, self.work_request.created_by)
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
@@ -2348,7 +2344,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -2359,7 +2355,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_name="hello",
             section="libs",
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2406,9 +2402,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         item = collection.child_items.get()
-        self.assertEqual(
-            item.created_by_user, self.task.work_request.created_by
-        )
+        self.assertEqual(item.created_by_user, self.work_request.created_by)
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
@@ -2420,7 +2414,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         source_package_artifacts = [
@@ -2432,7 +2426,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         for source_package_artifact in source_package_artifacts:
             collection.manager.add_artifact(
                 source_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"component": "main", "section": "devel"},
             )
 
@@ -2445,7 +2439,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2485,7 +2479,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         source_package_artifact = self.create_source_package_artifact(
@@ -2493,7 +2487,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         )
         collection.manager.add_artifact(
             source_package_artifact,
-            user=self.task.work_request.created_by,
+            user=self.work_request.created_by,
             variables={"component": "main", "section": "devel"},
         )
 
@@ -2506,7 +2500,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2699,7 +2693,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         packages_entry = self.write_sample_binary_package(
@@ -2711,7 +2705,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_version="1:1.0-1",
             section="libs",
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (
@@ -2758,7 +2752,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"libhello1_1.0-1_amd64.deb": deb_contents},
         )
         self.assertEqual(
-            binary_item.created_by_user, self.task.work_request.created_by
+            binary_item.created_by_user, self.work_request.created_by
         )
         self.assertEqual(binary_item.data["component"], "main")
         self.assertEqual(binary_item.data["section"], "libs")
@@ -2771,7 +2765,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         hello_entry = self.write_sample_binary_package(
@@ -2780,7 +2774,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         skip_entry = self.write_sample_binary_package(
             temp_path, "skip", "1.0-1", "amd64"
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             deb_contents = (temp_path / "hello_1.0-1_amd64.deb").read_bytes()
@@ -2825,7 +2819,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         binary_package_artifacts = [
@@ -2842,7 +2836,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = [
             collection.manager.add_artifact(
                 binary_package_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={
                     "component": "main",
                     "section": "devel",
@@ -2880,7 +2874,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             ],
             remove=[items[1]],
         )
-        self.task.work_request.set_current()
+        self.work_request.set_current()
 
         with responses.RequestsMock() as rsps:
             for name in ("to-add_1.0_amd64.deb", "to-replace_1.0_amd64.deb"):
@@ -3028,7 +3022,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3098,7 +3092,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3120,7 +3114,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         prefix = "deb.debian.org_debian_dists_bookworm"
@@ -3128,7 +3122,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with lzma.open(sources_path, "wt") as sources:
             self.write_sample_sources_file(temp_path, sources, ["hello"])
 
-        self.task.work_request.set_current()
+        self.work_request.set_current()
         self.task.add_index(
             name="main/source/Sources.xz",
             paragraph=Deb822(
@@ -3150,7 +3144,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             {"Sources.xz": sources_path.read_bytes()},
         )
         self.assertEqual(
-            sources_item.created_by_user, self.task.work_request.created_by
+            sources_item.created_by_user, self.work_request.created_by
         )
         self.assertEqual(sources_item.data["path"], "main/source/Sources.xz")
 
@@ -3161,7 +3155,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         with patch("subprocess.run"):
@@ -3197,7 +3191,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         items = {
             path: collection.manager.add_artifact(
                 repository_index_artifact,
-                user=self.task.work_request.created_by,
+                user=self.work_request.created_by,
                 variables={"path": path},
             )
             for (
@@ -3232,7 +3226,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             remove=[items["non-free/source/Sources"]],
         )
 
-        self.task.work_request.set_current()
+        self.work_request.set_current()
         self.task.update_indexes(plan)
 
         active_items = {
@@ -3295,7 +3289,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            users=[self.task.work_request.created_by],
+            users=[self.work_request.created_by],
         )
 
         def fake_run(

@@ -43,7 +43,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
@@ -68,11 +68,17 @@ from debusine.test.django import preserve_db_task_registry
 
 
 class LintianWorkflowTests(
-    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[LintianWorkflow]
+    RegressionTrackingWorkflowTestMixin, WorkflowTestCase[LintianWorkflow]
 ):
     """Unit tests for :py:class:`LintianWorkflow`."""
 
+    SAMPLE_TASK_DATA = {
+        "vendor": "debian",
+        "codename": "trixie",
+    }
+
     source_artifact: ClassVar[Artifact]
+    binary_artifact: ClassVar[Artifact]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -80,6 +86,16 @@ class LintianWorkflowTests(
         super().setUpTestData()
         cls.source_artifact = cls.playground.create_source_artifact(
             name="hello", version="1.0-1"
+        )
+        cls.binary_artifact = (
+            cls.playground.create_minimal_binary_package_artifact()
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["source_artifact"] = self.source_artifact.id
+        self.task_data["binary_artifacts"] = LookupMultiple(
+            (self.binary_artifact.id,)
         )
 
     def create_lintian_workflow(
@@ -304,14 +320,11 @@ class LintianWorkflowTests(
         )
         self.add_lintian_binary(sid_suite, "2.116.3")
         self.add_qa_result(sid_qa_results, "other", "1.0-1", "amd64", "2.116.3")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
 
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
@@ -370,14 +383,11 @@ class LintianWorkflowTests(
         )
         self.add_lintian_binary(sid_suite, "2.116.3")
         self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.15.0")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
 
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
@@ -400,14 +410,11 @@ class LintianWorkflowTests(
             "sid", CollectionCategory.QA_RESULTS
         )
         self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.116.3")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
 
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
@@ -433,14 +440,11 @@ class LintianWorkflowTests(
         )
         self.add_lintian_binary(sid_suite, "2.116.3")
         self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64", "2.116.3")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
 
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
@@ -468,14 +472,11 @@ class LintianWorkflowTests(
         )
         self.add_lintian_binary(sid_suite, "2.116.3")
         self.add_qa_result(sid_qa_results, "hello", "1.0-1", "all", "2.116.3")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
 
         wr = self.playground.create_workflow(
             task_name="lintian",
             task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple(()),
                 vendor="debian",
                 codename="sid",
@@ -1333,9 +1334,6 @@ class LintianWorkflowTests(
             codename="trixie", variant="lintian"
         )
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -1347,7 +1345,7 @@ class LintianWorkflowTests(
             task_name="lintian",
             task_data=LintianWorkflowData(
                 prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple((binary_artifact.id,)),
                 vendor="debian",
                 codename="trixie",
@@ -1415,73 +1413,21 @@ class LintianWorkflowTests(
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
     def test_compute_scheduler_tags(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="lintian",
-            task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="lintian",
-            task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             LintianWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
-                source_artifact_id=source_artifact.id,
-                binary_artifacts_ids=[binary_artifact.id],
+                source_artifact_id=self.source_artifact.id,
+                binary_artifacts_ids=[self.binary_artifact.id],
             ),
         )
 
     def test_get_input_artifacts(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="lintian",
-            task_data=LintianWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        workflow = self.task
         self.assertIsNone(workflow.dynamic_data)
 
         self.assertEqual(
@@ -1501,8 +1447,8 @@ class LintianWorkflowTests(
         )
 
         workflow.dynamic_data = LintianWorkflowDynamicData(
-            source_artifact_id=source_artifact.id,
-            binary_artifacts_ids=[binary_artifact.id],
+            source_artifact_id=self.source_artifact.id,
+            binary_artifacts_ids=[self.binary_artifact.id],
         )
 
         self.assertEqual(
@@ -1511,12 +1457,12 @@ class LintianWorkflowTests(
                 InputArtifactSingle(
                     lookup=workflow.data.source_artifact,
                     label="source_artifact",
-                    artifact_id=source_artifact.id,
+                    artifact_id=self.source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
-                    artifact_ids=[binary_artifact.id],
+                    artifact_ids=[self.binary_artifact.id],
                 ),
             ],
         )

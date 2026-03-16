@@ -14,7 +14,7 @@ from typing import Any, TypeAlias
 
 from debusine.artifacts.models import TaskTypes
 from debusine.db.models import Artifact, WorkRequest
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks.models import RegressionAnalysis, RegressionAnalysisStatus
 
 
@@ -22,7 +22,7 @@ class RegressionTrackingWorkflowTestMixin:
     """Common tests for workflows that handle regression tracking."""
 
     def test_compare_qa_results(self) -> None:
-        assert isinstance(self, WorkflowTestBase)
+        assert isinstance(self, WorkflowTestCase)
         S: TypeAlias = WorkRequest.Statuses
         R: TypeAlias = WorkRequest.Results
         RAS: TypeAlias = RegressionAnalysisStatus
@@ -72,7 +72,7 @@ class RegressionTrackingWorkflowTestMixin:
                         new.result = new_result
                     new.save()
                 self.assertEqual(
-                    self.workflow_type.compare_qa_results(reference, new),
+                    self.task_class.compare_qa_results(reference, new),
                     expected,
                 )
 
@@ -87,7 +87,7 @@ class RegressionTrackingWorkflowTestMixin:
             tuple[str, RegressionAnalysisStatus, dict[str, Any] | None]
         ],
     ) -> None:
-        assert isinstance(self, WorkflowTestBase)
+        assert isinstance(self, WorkflowTestCase)
         assert workflow.output_data is not None
         self.assertEqual(
             workflow.output_data.regression_analysis,
@@ -119,7 +119,7 @@ class RegressionTrackingWorkflowTestMixin:
         workflow: WorkRequest,
         expected_callback_statuses: dict[str, WorkRequest.Statuses],
     ) -> None:
-        assert isinstance(self, WorkflowTestBase)
+        assert isinstance(self, WorkflowTestCase)
         self.assertQuerySetEqual(
             (
                 workflow.children.filter(

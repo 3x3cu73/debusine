@@ -12,7 +12,7 @@
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, override
 
 import debusine.tasks.tags as ttags
 from debusine.artifacts.models import CollectionCategory, TaskTypes
@@ -34,7 +34,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -72,16 +72,22 @@ class ExpectedCopy:
         return variables
 
 
-class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
+class PackagePublishWorkflowTests(WorkflowTestCase[PackagePublishWorkflow]):
     """Unit tests for :py:class:`PackagePublishWorkflow`."""
+
+    SAMPLE_TASK_DATA = {
+        "target_suite": (f"bookworm@{CollectionCategory.SUITE}")
+    }
 
     scenario = scenarios.DefaultContext()
     source_artifact: ClassVar[Artifact]
     binary_artifact: ClassVar[Artifact]
+    upload_artifact: ClassVar[Artifact]
+    bookworm: ClassVar[Collection]
 
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Set up common data for tests."""
         super().setUpTestData()
         cls.playground.create_group_role(
             cls.scenario.workspace,
@@ -94,12 +100,24 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         cls.binary_artifact = (
             cls.playground.create_minimal_binary_package_artifact("hello")
         )
+        cls.upload_artifact = (
+            cls.playground.create_upload_artifacts(src_name="hello")
+        ).upload
+        cls.bookworm = cls.create_suite_collection("bookworm")
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["binary_artifacts"] = LookupMultiple(
+            (self.upload_artifact.id,)
+        )
+        self.task_data["source_artifact"] = self.source_artifact.id
+
+    @classmethod
     def create_suite_collection(
-        self, name: str, *, workspace: Workspace | None = None
+        cls, name: str, *, workspace: Workspace | None = None
     ) -> Collection:
         """Create a `debian:suite` collection."""
-        return self.playground.create_collection(
+        return cls.playground.create_collection(
             name=name, category=CollectionCategory.SUITE, workspace=workspace
         )
 
@@ -116,7 +134,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         """A PackagePublishWorkflow can be instantiated."""
         source_artifact = self.source_artifact.pk
         binary_artifacts = (self.binary_artifact.pk,)
-        target_suite = self.create_suite_collection("bookworm").pk
+        target_suite = self.bookworm.pk
 
         workflow = self.create_package_publish_workflow(
             PackagePublishWorkflowData(
@@ -273,7 +291,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         source_artifact = self.playground.create_source_artifact(
             name="hello", architectures={"any", "all"}
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
         architectures = ("amd64", "i386", "all")
 
         root = self.orchestrate(
@@ -327,7 +345,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1", architectures={"all"}
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
 
         with self.assertLogs(
             logger="debusine.server.workflows.package_publish",
@@ -375,7 +393,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             binary=False,
             section="editors",
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
 
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
@@ -416,7 +434,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                 architecture="all",
             )
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
 
         with self.assertLogs(
             logger="debusine.server.workflows.package_publish",
@@ -467,7 +485,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             binary=False,
             section="contrib/games",
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
 
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
@@ -508,7 +526,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                 architecture="all",
             )
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
 
         with self.assertNoLogs(
             logger="debusine.server.workflows.package_publish"
@@ -555,7 +573,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
             binary=False,
             section="editors",
         )
-        target_suite = self.create_suite_collection("bookworm")
+        target_suite = self.bookworm
 
         root = self.orchestrate(
             task_data=PackagePublishWorkflowData(
@@ -808,69 +826,25 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
         self.assert_updates_indexes(package_publish, target_suite)
 
     def test_compute_scheduler_tags(self) -> None:
-        upload_artifact = (
-            self.playground.create_upload_artifacts(src_name="hello")
-        ).upload
-        target_suite = self.create_suite_collection("bookworm")
-
-        workflow = self.create_package_publish_workflow(
-            task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((upload_artifact.id,)),
-                target_suite=(
-                    f"{target_suite.name}@{CollectionCategory.SUITE}"
-                ),
-                source_artifact=self.source_artifact.id,
-            )
-        )
         self.assertComputesSchedulerTags(
-            workflow,
-            provide_system={ttags.GROUP_PREFIX + "debusine:System:owner"},
+            provide_system={ttags.GROUP_PREFIX + "debusine:System:owner"}
         )
 
     def test_compute_dynamic_data_binary_package(self) -> None:
-        upload_artifact = (
-            self.playground.create_upload_artifacts(src_name="hello")
-        ).upload
-        target_suite = self.create_suite_collection("bookworm")
-
-        workflow = self.create_package_publish_workflow(
-            task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((upload_artifact.id,)),
-                target_suite=(
-                    f"{target_suite.name}@{CollectionCategory.SUITE}"
-                ),
-                source_artifact=self.source_artifact.id,
-            )
-        )
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.task.compute_dynamic_data(),
             PackagePublishWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello → "
                 f"bookworm@{CollectionCategory.SUITE}",
                 source_artifact_id=self.source_artifact.id,
-                target_suite_id=target_suite.id,
-                binary_artifacts_ids=[upload_artifact.id],
+                target_suite_id=self.bookworm.id,
+                binary_artifacts_ids=[self.upload_artifact.id],
             ),
         )
 
     def test_get_input_artifacts(self) -> None:
-        upload_artifact = (
-            self.playground.create_upload_artifacts(src_name="hello")
-        ).upload
-        target_suite = self.create_suite_collection("bookworm")
-
-        workflow = self.create_package_publish_workflow(
-            PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((upload_artifact.id,)),
-                target_suite=(
-                    f"{target_suite.name}@{CollectionCategory.SUITE}"
-                ),
-                source_artifact=self.source_artifact.id,
-            ),
-        )
-
+        workflow = self.task
         workflow.dynamic_data = workflow.compute_dynamic_data()
 
         assert workflow.data.source_artifact is not None
@@ -886,26 +860,14 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
-                    artifact_ids=[upload_artifact.id],
+                    artifact_ids=[self.upload_artifact.id],
                 ),
             ],
         )
 
     def test_get_input_artifacts_without_source_artifact(self) -> None:
-        upload_artifact = (
-            self.playground.create_upload_artifacts(src_name="hello")
-        ).upload
-        target_suite = self.create_suite_collection("bookworm")
-
-        workflow = self.create_package_publish_workflow(
-            task_data=PackagePublishWorkflowData(
-                binary_artifacts=LookupMultiple((upload_artifact.id,)),
-                target_suite=(
-                    f"{target_suite.name}@{CollectionCategory.SUITE}"
-                ),
-            ),
-        )
-
+        del self.task_data["source_artifact"]
+        workflow = self.task
         workflow.dynamic_data = workflow.compute_dynamic_data()
 
         self.assertEqual(
@@ -914,7 +876,7 @@ class PackagePublishWorkflowTests(WorkflowTestBase[PackagePublishWorkflow]):
                 InputArtifactMultiple.from_ids(
                     lookup=workflow.data.binary_artifacts,
                     label="binary_artifacts",
-                    artifact_ids=[upload_artifact.id],
+                    artifact_ids=[self.upload_artifact.id],
                 ),
             ],
         )

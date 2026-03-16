@@ -11,19 +11,14 @@
 
 from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 
 
-class NoopWorkflowTests(WorkflowTestBase[NoopWorkflow]):
+class NoopWorkflowTests(WorkflowTestCase[NoopWorkflow]):
     """Unit tests for NoopWorkflow class."""
 
     def test_create(self) -> None:
-        """Test instantiating a NoopWorkflow."""
-        wr = self.playground.create_workflow(task_name="noop")
-        wf = self.get_workflow(wr)
-        self.assertIsInstance(wf.data, BaseWorkflowData)
+        self.assertIsInstance(self.task.data, BaseWorkflowData)
 
     def test_compute_scheduler_tags(self) -> None:
-        wr = self.playground.create_workflow(task_name="noop")
-        wf = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(wf)
+        self.assertComputesSchedulerTags()

@@ -37,7 +37,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -54,7 +54,7 @@ from debusine.tasks.models import (
 from debusine.test.django import preserve_db_task_registry
 
 
-class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
+class DebDiffWorkflowTests(WorkflowTestCase[DebDiffWorkflow]):
     """Unit tests for :py:class:`DebDiffWorkflow`."""
 
     origin_source_artifact: ClassVar[Artifact]
@@ -170,7 +170,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
         return root
 
-    def create_debdiff_workflow(
+    def setup_debdiff_workflow(
         self,
         *,
         add_origin_source_artifact: bool = True,
@@ -183,7 +183,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         extra_flags: list[DebDiffFlags] | None = None,
         expect_success: bool = True,
         use_data: bool = False,
-    ) -> WorkRequest:
+    ) -> None:
         """
         Create and schedule a DebDiff workflow.
 
@@ -279,7 +279,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         work_request = example_pipeline.children.get(
             task_name="debdiff", task_type=TaskTypes.WORKFLOW
         )
-        return work_request
+        self.task_set_current(self.get_workflow(work_request))
 
     def archs_for_binaries(self, binaries: list[LookupSingle]) -> set[str]:
         archs = set()
@@ -386,12 +386,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             "requires_artifact",
             wraps=DebDiffWorkflow.requires_artifact,
         ) as requires_artifact:
-            work_request = self.create_debdiff_workflow(
+            self.setup_debdiff_workflow(
                 arch_all_build_architecture="arm64",
                 extra_flags=[DebDiffFlags.IGNORE_SPACE],
             )
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
         bookworm = self.debian_collection
         bookworm_lookup = f"{bookworm.name}@{bookworm.category}"
 
@@ -499,11 +499,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             binaries=[("hello", "amd64"), ("bye", "amd64")],
         )
 
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             override_binary_artifacts=[upload_artifacts.upload.id]
         )
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
 
         work_request_source = debdiff_work_requests.get(
             workflow_data_json__step="debdiff-source"
@@ -556,25 +556,24 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         # test_populate_binary_artifacts_upload(). The invalid category
         # path should never be reached in production
         source_artifact = self.playground.create_source_artifact()
-        work_request = self.create_debdiff_workflow()
-        workflow = self.get_workflow(work_request)
+        self.setup_debdiff_workflow()
 
         # Make workflow.data.binary_artifacts contain an artifact of an
         # unexpected category
-        workflow.data.binary_artifacts = LookupMultiple((source_artifact.id,))
+        self.task.data.binary_artifacts = LookupMultiple((source_artifact.id,))
         with self.assertRaisesRegex(
             ValueError, "Unexpected category 'debian:source-package'"
         ):
-            workflow._get_new_packages_by_name_arch()
+            self.task._get_new_packages_by_name_arch()
 
     @preserve_db_task_registry()
     def test_populate_new_binary_artifacts_only_all_arch(self) -> None:
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_new_binary_artifacts_archs=["all"],
             arch_all_build_architecture="arm64",
         )
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
 
         # Check work requests to compare the binary packages
         self.assertEqual(
@@ -612,11 +611,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
     @preserve_db_task_registry()
     def test_populate_origin_binary_artifacts_no_all_arch(self) -> None:
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_origin_binary_artifacts_archs=["amd64", "arm64"]
         )
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
 
         # Check work requests to compare the binary packages
         self.assertEqual(
@@ -658,7 +657,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     @preserve_db_task_registry()
     def test_populate_new_package(self) -> None:
         """Run populate with a package not found in original collection."""
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_origin_source_artifact=False,
             add_origin_binary_artifacts_archs=[],
         )
@@ -666,7 +665,7 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
         # Source package neither binary packages could be found in the
         # original collection. It's a new package, and there isn't any
         # DebDiff task created.
-        self.assertEqual(work_request.children.count(), 0)
+        self.assertEqual(self.work_request.children.count(), 0)
 
     @preserve_db_task_registry()
     def test_populate_package_without_source_in_original(self) -> None:
@@ -689,11 +688,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                 },
             )
 
-        debdiff_workflow = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_origin_source_artifact=False,
         )
 
-        debdiff_work_requests = debdiff_workflow.children.all()
+        debdiff_work_requests = self.work_request.children.all()
 
         # Check work requests to compare the binary packages
         self.assertEqual(
@@ -717,11 +716,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
             binary=False,
         )
 
-        debdiff_workflow = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             override_source_artifact=f"{upload_artifact.upload.id}@artifacts"
         )
 
-        source_work_request = debdiff_workflow.children.get(
+        source_work_request = self.work_request.children.get(
             workflow_data_json__step="debdiff-source"
         )
 
@@ -737,9 +736,9 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def test_populate_one_debdiff_per_concrete_arch_includes_all_binaries(
         self,
     ) -> None:
-        work_request = self.create_debdiff_workflow()
+        self.setup_debdiff_workflow()
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
 
         expected_archs = {"amd64", "arm64"}
 
@@ -785,11 +784,11 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def test_populate_binary_for_all_does_not_include_arch_specific_originals(
         self,
     ) -> None:
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_new_binary_artifacts_archs=["all"],
         )
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
         all_work_request = debdiff_work_requests.get(
             workflow_data_json__step="debdiff-binaries-all"
         )
@@ -806,12 +805,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     @preserve_db_task_registry()
     def test_populate_origin_architecture_from_any_to_all(self) -> None:
         """Binary debdiff tasks created if binaries change from any to all."""
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_origin_binary_artifacts_archs=["amd64", "arm64"],
             add_new_binary_artifacts_archs=["all"],
         )
 
-        debdiff_work_requests = work_request.children.all()
+        debdiff_work_requests = self.work_request.children.all()
 
         binary_wrs = debdiff_work_requests.filter(
             workflow_data_json__step__startswith="debdiff-binaries"
@@ -871,17 +870,14 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
     @preserve_db_task_registry()
     def test_compute_scheduler_tags(self) -> None:
-        work_request = self.create_debdiff_workflow()
-        workflow = self.get_workflow(work_request)
-        self.assertComputesSchedulerTags(workflow)
+        self.setup_debdiff_workflow()
+        self.assertComputesSchedulerTags()
 
     @preserve_db_task_registry()
     def test_compute_dynamic_data_from_source(self) -> None:
-        work_request = self.create_debdiff_workflow()
-        workflow = self.get_workflow(work_request)
-
+        self.setup_debdiff_workflow()
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: 1.0.0 → 2.0.0",
@@ -896,26 +892,23 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
 
     @preserve_db_task_registry()
     def test_get_input_artifacts(self) -> None:
-        work_request = self.create_debdiff_workflow()
-        workflow = self.get_workflow(work_request)
-
-        workflow.dynamic_data = workflow.compute_dynamic_data()
-
+        self.setup_debdiff_workflow()
+        self.task.dynamic_data = self.compute_dynamic_data(self.task)
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=self.new_source_artifact.id,
                 ),
                 InputArtifactSingle(
-                    lookup=workflow.data.original,
+                    lookup=self.task.data.original,
                     label="original",
                     artifact_id=self.origin_source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[
                         artifact.id
@@ -944,15 +937,10 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
                 "priority": "optional",
             },
         )
-
-        work_request = self.create_debdiff_workflow(
-            add_origin_source_artifact=False
-        )
-
-        workflow = self.get_workflow(work_request)
+        self.setup_debdiff_workflow(add_origin_source_artifact=False)
 
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: 1.0.0 → 2.0.0",
@@ -969,15 +957,12 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     def test_compute_dynamic_data_package_not_in_origin_collection(
         self,
     ) -> None:
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             add_origin_source_artifact=False,
             add_origin_binary_artifacts_archs=[],
         )
-
-        workflow = self.get_workflow(work_request)
-
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             DebDiffWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="bookworm: missing → 2.0.0",
@@ -1078,20 +1063,20 @@ class DebDiffWorkflowTests(WorkflowTestBase[DebDiffWorkflow]):
     @preserve_db_task_registry()
     def test_validate_input(self) -> None:
         # validate_input() is called and does not raise
-        self.create_debdiff_workflow()
+        self.setup_debdiff_workflow()
 
     @preserve_db_task_registry()
     def test_validate_input_invalid_original(self) -> None:
-        work_request = self.create_debdiff_workflow(
+        self.setup_debdiff_workflow(
             original="non-existing", expect_success=False, use_data=True
         )
         # TODO: This should arguably be logged on the debdiff workflow
         # itself, not on its parent.  At the moment,
         # Workflow.orchestrate_child calls mark_pending which fails, and the
         # exception is handled by the parent.
-        assert work_request.parent is not None
+        assert self.work_request.parent is not None
         self.assertEqual(
-            work_request.parent.output_data,
+            self.work_request.parent.output_data,
             OutputData(
                 errors=[
                     OutputDataError(

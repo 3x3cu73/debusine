@@ -9,7 +9,7 @@
 
 """Unit tests for UpdateEnvironmentsWorkflow."""
 
-from typing import Any
+from typing import Any, override
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -25,7 +25,7 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BackendType,
@@ -34,9 +34,13 @@ from debusine.tasks.models import (
 
 
 class UpdateEnvironmentsWorkflowTests(
-    CollectionTestMixin, WorkflowTestBase[UpdateEnvironmentsWorkflow]
+    CollectionTestMixin, WorkflowTestCase[UpdateEnvironmentsWorkflow]
 ):
     """Unit tests for UpdateEnvironmentsWorkflow."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.targets: list[dict[str, Any]] = []
 
     def create_update_environments_template(
         self,
@@ -63,8 +67,6 @@ class UpdateEnvironmentsWorkflowTests(
         mmdebstrap_template: dict[str, Any] | None = None,
         simplesystemimagebuild_template: dict[str, Any] | None = None,
     ) -> None:
-        if not hasattr(self, "targets"):
-            self.targets = []
         # Compute default values for parameters
         if codenames is None:
             codenames = [codename]
@@ -111,22 +113,20 @@ class UpdateEnvironmentsWorkflowTests(
 
         self.targets.append(target)
 
-    def orchestrate_workflow(self) -> WorkRequest:
+    @override
+    def work_request_create(self, **kwargs: Any) -> WorkRequest:
         template = self.create_update_environments_template(
             static_parameters={"vendor": "debian", "targets": self.targets}
         )
-        wr = self.playground.create_workflow(template, task_data={})
-        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertTrue(orchestrate_workflow(wr))
-
-        return wr
+        work_request = self.playground.create_workflow(template, task_data={})
+        self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
+        self.assertTrue(orchestrate_workflow(work_request))
+        return work_request
 
     def test_create_orchestrator(self) -> None:
         """Instantiate an UpdateEnvironmentsWorkflow."""
         self.add_target(mmdebstrap_template={})
-        wr = self.orchestrate_workflow()
-        w = self.get_workflow(wr)
-
+        w = self.task
         self.assertEqual(w.data.vendor, "debian")
         self.assertEqual(len(w.data.targets), 1)
         self.assertEqual(w.data.targets[0].codenames, ["bookworm"])
@@ -152,7 +152,7 @@ class UpdateEnvironmentsWorkflowTests(
                 "bootstrap_options": {"variant": "minbase"}
             },
         )
-        wr = self.orchestrate_workflow()
+        wr = self.work_request
 
         children = list(wr.children.order_by("id"))
         self.assertEqual(len(children), 3)
@@ -303,7 +303,7 @@ class UpdateEnvironmentsWorkflowTests(
     def test_event_reaction(self) -> None:
         """The event reaction created by the workflow can be handled."""
         self.add_target()
-        wr = self.orchestrate_workflow()
+        wr = self.work_request
 
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
@@ -328,18 +328,13 @@ class UpdateEnvironmentsWorkflowTests(
 
     def test_compute_scheduler_tags(self) -> None:
         self.add_target()
-        wr = self.orchestrate_workflow()
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
         self.add_target(architectures=["amd64", "i386"])
         self.add_target(architectures=["arm64"])
-        wr = self.orchestrate_workflow()
-        w = self.get_workflow(wr)
-
         self.assertEqual(
-            w.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(
                 subject="debian",
                 parameter_summary="debian (3 environments)",
@@ -353,9 +348,8 @@ class UpdateEnvironmentsWorkflowTests(
             mmdebstrap_template={},
             simplesystemimagebuild_template={},
         )
-        wr = self.orchestrate_workflow()
         # 4 codenames, 3 architectures, 2 tasks (tarball+image)
-        self.assertEqual(wr.children.count(), 4 * 3 * 2)
+        self.assertEqual(self.work_request.children.count(), 4 * 3 * 2)
 
     def test_combination_logic_multiple_targets(self) -> None:
         # Add two variations just on the backend
@@ -365,9 +359,8 @@ class UpdateEnvironmentsWorkflowTests(
         self.add_target(variants=[None, "lintian"])
         self.add_target(variants=["sbuild"])
         self.add_target(variants=["variant1", "variant2"])
-        wr = self.orchestrate_workflow()
         # We should have 5 work requests
-        self.assertEqual(wr.children.count(), 5)
+        self.assertEqual(self.work_request.children.count(), 5)
 
     def test_combination_logic_duplicate_between_targets(self) -> None:
         # Each target represents 4 combinations
@@ -377,6 +370,5 @@ class UpdateEnvironmentsWorkflowTests(
         self.add_target(
             codenames=["trixie", "sid"], architectures=["i386", "s390x"]
         )
-        wr = self.orchestrate_workflow()
         # But 1 of them (trixie/i386) is common so 7 unique environments
-        self.assertEqual(wr.children.count(), 7)
+        self.assertEqual(self.work_request.children.count(), 7)

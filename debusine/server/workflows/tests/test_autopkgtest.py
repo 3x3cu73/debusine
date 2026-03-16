@@ -11,7 +11,7 @@
 
 import datetime as dt
 from collections.abc import Iterable, Sequence
-from typing import Any, ClassVar, TypeAlias
+from typing import ClassVar, TypeAlias, override
 from unittest import mock
 
 from django.test import override_settings
@@ -51,7 +51,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
@@ -75,42 +75,33 @@ from debusine.test.django import preserve_db_task_registry
 
 
 class AutopkgtestWorkflowTests(
-    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[AutopkgtestWorkflow]
+    RegressionTrackingWorkflowTestMixin, WorkflowTestCase[AutopkgtestWorkflow]
 ):
     """Unit tests for :py:class:`AutopkgtestWorkflow`."""
 
-    source_artifact: ClassVar[Artifact]
+    SAMPLE_TASK_DATA = {
+        "vendor": "debian",
+        "codename": "sid",
+    }
 
+    source_artifact: ClassVar[Artifact]
+    binary_artifact: ClassVar[Artifact]
+
+    @override
     @classmethod
     def setUpTestData(cls) -> None:
-        """Set up common data."""
         super().setUpTestData()
         cls.source_artifact = cls.playground.create_source_artifact(
-            name="hello"
+            name="hello", version="1.0-1"
+        )
+        cls.binary_artifact = (
+            cls.playground.create_minimal_binary_package_artifact()
         )
 
-    def create_autopkgtest_workflow(
-        self,
-        extra_task_data: dict[str, Any] | None = None,
-        parent: WorkRequest | None = None,
-        validate: bool = True,
-    ) -> AutopkgtestWorkflow:
-        """Create an autopkgtest workflow."""
-        task_data = {
-            "source_artifact": self.source_artifact.pk,
-            "binary_artifacts": ["internal@collections/name:build-amd64"],
-            "vendor": "debian",
-            "codename": "sid",
-        }
-        if extra_task_data is not None:
-            task_data.update(extra_task_data)
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=task_data,
-            parent=parent,
-            validate=validate,
-        )
-        return self.get_workflow(wr)
+    def setUp(self) -> None:
+        super().setUp()
+        self.task_data["source_artifact"] = self.source_artifact.pk
+        self.task_data["binary_artifacts"] = [self.binary_artifact.pk]
 
     def create_binary_upload(
         self, architecture: str, filenames: list[str]
@@ -255,16 +246,17 @@ class AutopkgtestWorkflowTests(
         binary_artifacts = ("internal@collections/name:build-arm64",)
         vendor = "debian"
         codename = "trixie"
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
+        self.task_data.update(
+            {
                 "source_artifact": source_artifact,
                 "binary_artifacts": binary_artifacts,
                 "vendor": vendor,
                 "codename": codename,
-            },
-            validate=False,
+            }
         )
+        self.validate = False
 
+        w = self.task
         self.assertEqual(w.data.source_artifact, source_artifact)
         self.assertEqual(
             w.data.binary_artifacts, LookupMultiple(binary_artifacts)
@@ -275,135 +267,106 @@ class AutopkgtestWorkflowTests(
 
     def test_create_orchestrator_explicit_backend(self) -> None:
         """An AutopkgtestWorkflow can be instantiated with a backend."""
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={"backend": BackendType.INCUS_LXC}, validate=False
-        )
-
-        self.assertEqual(w.data.backend, BackendType.INCUS_LXC)
+        self.task_data["backend"] = BackendType.INCUS_LXC
+        self.validate = False
+        self.assertEqual(self.task.data.backend, BackendType.INCUS_LXC)
 
     def test_architectures(self) -> None:
         """Workflow uses architectures from binary_artifacts."""
         architectures = ("amd64", "arm64", "i386")
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{architecture}"
-                    for architecture in architectures
-                ]
-            },
-            validate=False,
-        )
-        self.add_uploads(w.work_request, architectures)
-
-        self.assertCountEqual(w.architectures, architectures)
+        self.task_data["binary_artifacts"] = [
+            f"internal@collections/name:build-{architecture}"
+            for architecture in architectures
+        ]
+        self.validate = False
+        self.add_uploads(self.work_request, architectures)
+        self.assertCountEqual(self.task.architectures, architectures)
 
     def test_architectures_arch_indep_and_arch_dep(self) -> None:
         """Workflow handles arch-indep plus arch-dep binary_artifacts."""
         architectures = ("all", "arm64", "armhf")
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{architecture}"
-                    for architecture in architectures
-                ]
-            },
-            validate=False,
-        )
-        self.add_uploads(w.work_request, architectures)
-
-        self.assertEqual(w.architectures, {"arm64", "armhf"})
+        self.task_data["binary_artifacts"] = [
+            f"internal@collections/name:build-{architecture}"
+            for architecture in architectures
+        ]
+        self.validate = False
+        self.add_uploads(self.work_request, architectures)
+        self.assertEqual(self.task.architectures, {"arm64", "armhf"})
 
     def test_architectures_arch_indep_only(self) -> None:
         """Workflow handles only having arch-indep binary_artifacts."""
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
-                "binary_artifacts": ["internal@collections/name:build-all"]
-            },
-            validate=False,
-        )
-        self.add_uploads(w.work_request, ["all"])
-
-        self.assertEqual(w.architectures, {"amd64"})
+        self.task_data["binary_artifacts"] = [
+            "internal@collections/name:build-all"
+        ]
+        self.validate = False
+        self.add_uploads(self.work_request, ["all"])
+        self.assertEqual(self.task.architectures, {"amd64"})
 
     def test_architectures_arch_indep_only_arch_all_build_architecture(
         self,
     ) -> None:
         """Workflow honours `arch_all_build_architecture`."""
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
-                "binary_artifacts": ["internal@collections/name:build-all"],
-                "arch_all_build_architecture": "s390x",
-            },
-            validate=False,
-        )
-        self.add_uploads(w.work_request, ["all"])
-
-        self.assertEqual(w.architectures, {"s390x"})
+        self.task_data["binary_artifacts"] = [
+            "internal@collections/name:build-all"
+        ]
+        self.task_data["arch_all_build_architecture"] = "s390x"
+        self.validate = False
+        self.add_uploads(self.work_request, ["all"])
+        self.assertEqual(self.task.architectures, {"s390x"})
 
     def test_architectures_intersect_task_data(self) -> None:
         """Setting architectures in task data constrains the set."""
         architectures = ("amd64", "arm64", "i386")
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{architecture}"
-                    for architecture in architectures
-                ],
-                "architectures": ["amd64", "i386"],
-            },
-            validate=False,
-        )
-        self.add_uploads(w.work_request, architectures)
-
-        self.assertEqual(w.architectures, {"amd64", "i386"})
+        self.task_data["binary_artifacts"] = [
+            f"internal@collections/name:build-{architecture}"
+            for architecture in architectures
+        ]
+        self.task_data["architectures"] = ["amd64", "i386"]
+        self.validate = False
+        self.add_uploads(self.work_request, architectures)
+        self.assertEqual(self.task.architectures, {"amd64", "i386"})
 
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
-        w = self.create_autopkgtest_workflow(validate=False)
-        self.add_uploads(w.work_request, ("amd64",))
-
-        w.validate_input()
+        self.validate = False
+        self.add_uploads(self.work_request, ("amd64",))
+        self.task.validate_input()
 
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={"qa_suite": "nonexistent@debian:suite"},
-            validate=False,
-        )
-
+        self.task_data["qa_suite"] = "nonexistent@debian:suite"
+        self.validate = False
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     def test_validate_input_bad_reference_qa_results(self) -> None:
         """validate_input raises errors in looking up reference QA results."""
-        w = self.create_autopkgtest_workflow(
-            extra_task_data={
-                "reference_qa_results": "nonexistent@debian:qa-results"
-            },
-            validate=False,
-        )
-
+        self.task_data["reference_qa_results"] = "nonexistent@debian:qa-results"
+        self.validate = False
         with self.assertRaisesRegex(
             WorkflowValidationError,
             "'nonexistent@debian:qa-results' does not exist or is hidden",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     def test_validate_input_architecture_errors(self) -> None:
         """validate_input raises errors in computing architectures."""
-        w = self.create_autopkgtest_workflow(validate=False)
-        assert w.work_request.internal_collection is not None
+        self.task_data["binary_artifacts"] = [
+            "internal@collections/name:build-amd64"
+        ]
+        self.validate = False
+        assert self.work_request.internal_collection is not None
         # Create a promise with no architecture.
         self.playground.create_bare_data_item(
-            w.work_request.internal_collection,
+            self.work_request.internal_collection,
             "build-amd64",
             category=BareDataCategory.PROMISE,
             data=DebusinePromise(
-                promise_work_request_id=w.work_request.id + 1,
-                promise_workflow_id=w.work_request.id,
+                promise_work_request_id=self.work_request.id + 1,
+                promise_workflow_id=self.work_request.id,
                 promise_category=ArtifactCategory.UPLOAD,
             ),
         )
@@ -412,7 +375,7 @@ class AutopkgtestWorkflowTests(
             WorkflowValidationError,
             "Cannot determine architecture for lookup result",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     def test_has_current_reference_qa_result_no_match(self) -> None:
         """_has_current_reference_qa_result: no matching result."""
@@ -421,27 +384,17 @@ class AutopkgtestWorkflowTests(
             "sid", CollectionCategory.QA_RESULTS
         )
         self.add_qa_result(sid_qa_results, "other", "1.0-1", "amd64")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple(()),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
-        )
-
-        self.assertFalse(
-            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
-        )
+        self.task_data = {
+            "prefix": "reference-qa-result|",
+            "source_artifact": self.source_artifact.id,
+            "binary_artifacts": LookupMultiple(()),
+            "vendor": "debian",
+            "codename": "sid",
+            "qa_suite": f"sid@{CollectionCategory.SUITE}",
+            "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+            "update_qa_results": True,
+        }
+        self.assertFalse(self.task._has_current_reference_qa_result("amd64"))
 
     def test_has_current_reference_qa_result_different_version(self) -> None:
         """_has_current_reference_qa_result: result for different version."""
@@ -453,24 +406,17 @@ class AutopkgtestWorkflowTests(
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )
-
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple(()),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
-        )
-
-        self.assertFalse(
-            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
-        )
+        self.task_data = {
+            "prefix": "reference-qa-result|",
+            "source_artifact": source_artifact.id,
+            "binary_artifacts": LookupMultiple(()),
+            "vendor": "debian",
+            "codename": "sid",
+            "qa_suite": f"sid@{CollectionCategory.SUITE}",
+            "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+            "update_qa_results": True,
+        }
+        self.assertFalse(self.task._has_current_reference_qa_result("amd64"))
 
     def test_has_current_reference_qa_result_too_old(self) -> None:
         """_has_current_reference_qa_result: result is too old."""
@@ -488,34 +434,25 @@ class AutopkgtestWorkflowTests(
             "amd64",
             timestamp=now - dt.timedelta(days=31),
         )
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         source_item = sid_suite.manager.add_artifact(
-            source_artifact,
+            self.source_artifact,
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
         source_item.created_at = now
         source_item.save()
 
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple(()),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
-        )
-
-        self.assertFalse(
-            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
-        )
+        self.task_data = {
+            "prefix": "reference-qa-result|",
+            "source_artifact": self.source_artifact.id,
+            "binary_artifacts": LookupMultiple(()),
+            "vendor": "debian",
+            "codename": "sid",
+            "qa_suite": f"sid@{CollectionCategory.SUITE}",
+            "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+            "update_qa_results": True,
+        }
+        self.assertFalse(self.task._has_current_reference_qa_result("amd64"))
 
     def test_has_current_reference_qa_result_current(self) -> None:
         """_has_current_reference_qa_result: current result."""
@@ -524,37 +461,28 @@ class AutopkgtestWorkflowTests(
             "sid", CollectionCategory.QA_RESULTS
         )
         self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64")
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
 
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple(()),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
-        )
+        self.task_data = {
+            "prefix": "reference-qa-result|",
+            "source_artifact": self.source_artifact.id,
+            "binary_artifacts": LookupMultiple(()),
+            "vendor": "debian",
+            "codename": "sid",
+            "qa_suite": f"sid@{CollectionCategory.SUITE}",
+            "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+            "update_qa_results": True,
+        }
 
-        self.assertTrue(
-            self.get_workflow(wr)._has_current_reference_qa_result("amd64")
-        )
+        self.assertTrue(self.task._has_current_reference_qa_result("amd64"))
 
     @preserve_db_task_registry()
     def test_populate(self) -> None:
         """The workflow populates child work requests."""
         architectures = ("amd64", "i386")
-        source_artifact = self.playground.create_source_artifact()
 
         root = self.orchestrate(
             task_data=AutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
+                source_artifact=self.source_artifact.id,
                 binary_artifacts=LookupMultiple.model_validate(
                     [
                         f"internal@collections/name:build-{architecture}"
@@ -784,19 +712,16 @@ class AutopkgtestWorkflowTests(
         )
         architectures = ["amd64", "i386"]
 
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                source_artifact=artifacts.upload.id,
-                binary_artifacts=LookupMultiple((artifacts.upload.id,)),
-                context_artifacts=LookupMultiple((context.upload.id,)),
-                architectures=architectures,
-                vendor="debian",
-                codename="sid",
-            ),
+        self.task_data.update(
+            {
+                "source_artifact": artifacts.upload.id,
+                "binary_artifacts": [artifacts.upload.id],
+                "context_artifacts": [context.upload.id],
+                "architectures": architectures,
+            }
         )
-        self.get_workflow(wr).populate()
-        children = list(wr.children.order_by("id").all())
+        self.task.populate()
+        children = list(self.work_request.children.order_by("id").all())
         self.assertEqual(len(children), len(architectures))
         for architecture, child in zip(architectures, children):
             with self.subTest(architecture=architecture):
@@ -824,24 +749,12 @@ class AutopkgtestWorkflowTests(
 
     def test_populate_experimental(self) -> None:
         """The workflow handles overlay distributions."""
-        source_artifact = self.playground.create_source_artifact()
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
         self.playground.create_debian_environment(
             codename="experimental", variant="autopkgtest"
         )
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="experimental",
-            ),
-        )
-        self.get_workflow(wr).populate()
-        children = list(wr.children.all())
+        self.task_data["codename"] = "experimental"
+        self.task.populate()
+        children = list(self.work_request.children.all())
         self.assertEqual(len(children), 1)
         child = children[0]
         self.assertEqual(len(child.task_data["extra_repositories"]), 1)
@@ -856,9 +769,6 @@ class AutopkgtestWorkflowTests(
         )
         self.add_qa_result(sid_qa_results, "hello", "1.0-1", "amd64")
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -866,23 +776,18 @@ class AutopkgtestWorkflowTests(
                 architecture="amd64",
             )
         )
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
+        self.task_data.update(
+            {
+                "prefix": "reference-qa-result|",
+                "binary_artifacts": [binary_artifact.id],
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "update_qa_results": True,
+            }
         )
 
-        self.get_workflow(wr).populate()
-
-        self.assertQuerySetEqual(wr.children.all(), [])
+        self.task.populate()
+        self.assertQuerySetEqual(self.work_request.children.all(), [])
 
     def test_populate_previous_reference_qa_result_too_old(self) -> None:
         """The workflow produces a reference QA result if it is outdated."""
@@ -900,9 +805,6 @@ class AutopkgtestWorkflowTests(
             timestamp=timezone.now() - dt.timedelta(days=31),
         )
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -911,27 +813,22 @@ class AutopkgtestWorkflowTests(
             )
         )
         source_item = sid_suite.manager.add_artifact(
-            source_artifact,
+            self.source_artifact,
             user=self.playground.get_default_user(),
             variables={"component": "main", "section": "devel"},
         )
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
+        self.task_data.update(
+            {
+                "prefix": "reference-qa-result|",
+                "binary_artifacts": [binary_artifact.id],
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "update_qa_results": True,
+                "context_artifacts": [],
+            }
         )
-
-        self.get_workflow(wr).populate()
-
-        [child] = wr.children.all()
+        self.task.populate()
+        [child] = self.work_request.children.all()
         self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
         self.assertEqual(child.task_type, TaskTypes.WORKER)
         self.assertEqual(child.task_name, "autopkgtest")
@@ -939,7 +836,7 @@ class AutopkgtestWorkflowTests(
             child.task_data,
             {
                 "input": {
-                    "source_artifact": source_artifact.id,
+                    "source_artifact": self.source_artifact.id,
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
                     "context_artifacts": [],
                 },
@@ -1018,8 +915,8 @@ class AutopkgtestWorkflowTests(
                 ),
             ),
         ):
-            self.get_workflow(wr).populate()
-        self.assertEqual(wr.children.count(), 1)
+            self.task.populate()
+        self.assertEqual(self.work_request.children.count(), 1)
         child.refresh_from_db()
         self.assert_work_request_event_reactions(
             child,
@@ -1038,9 +935,6 @@ class AutopkgtestWorkflowTests(
             codename="sid", variant="autopkgtest"
         )
 
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
         binary_artifact = (
             self.playground.create_minimal_binary_package_artifact(
                 srcpkg_name="hello",
@@ -1048,26 +942,21 @@ class AutopkgtestWorkflowTests(
                 architecture="amd64",
             )
         )
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                prefix="reference-qa-result|",
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="sid",
-                qa_suite=f"sid@{CollectionCategory.SUITE}",
-                reference_qa_results=f"sid@{CollectionCategory.QA_RESULTS}",
-                update_qa_results=True,
-            ),
+        self.task_data.update(
+            {
+                "prefix": "reference-qa-result|",
+                "binary_artifacts": LookupMultiple((binary_artifact.id,)),
+                "qa_suite": f"sid@{CollectionCategory.SUITE}",
+                "reference_qa_results": f"sid@{CollectionCategory.QA_RESULTS}",
+                "update_qa_results": True,
+            }
         )
-
-        self.get_workflow(wr).populate()
+        self.task.populate()
 
         racing_qa_result = self.add_qa_result(
             sid_qa_results, "hello", "1.0-1", "amd64"
         )
-        [child] = wr.children.all()
+        [child] = self.work_request.children.all()
         self.playground.advance_work_request(child, mark_pending=True)
 
         with self.assertRaises(SkipWorkRequest):
@@ -1107,9 +996,7 @@ class AutopkgtestWorkflowTests(
             "riscv64",
             "s390x",
         ]
-        reference_source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
+        reference_source_artifact = self.source_artifact
         new_source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-2"
         )
@@ -1376,103 +1263,45 @@ class AutopkgtestWorkflowTests(
             )
 
     def test_compute_scheduler_tags(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-        context_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-                context_artifacts=LookupMultiple((context_artifact.id,)),
-            ),
-        )
-        workflow = self.get_workflow(wr)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
         context_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
-
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-                context_artifacts=LookupMultiple((context_artifact.id,)),
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
+        self.task_data["context_artifacts"] = [context_artifact.id]
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             AutopkgtestWorkflowDynamicData(
                 subject="hello",
                 parameter_summary="hello_1.0-1",
-                source_artifact_id=source_artifact.id,
-                binary_artifacts_ids=[binary_artifact.id],
+                source_artifact_id=self.source_artifact.id,
+                binary_artifacts_ids=[self.binary_artifact.id],
                 context_artifacts_ids=[context_artifact.id],
             ),
         )
 
     def test_get_input_artifacts(self) -> None:
-        source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
-        )
-        binary_artifact = (
-            self.playground.create_minimal_binary_package_artifact()
-        )
         context_artifact = (
             self.playground.create_minimal_binary_package_artifact()
         )
-
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data=AutopkgtestWorkflowData(
-                source_artifact=source_artifact.id,
-                binary_artifacts=LookupMultiple((binary_artifact.id,)),
-                vendor="debian",
-                codename="trixie",
-                context_artifacts=LookupMultiple((context_artifact.id,)),
-            ),
-        )
-        workflow = self.get_workflow(wr)
-
-        workflow.dynamic_data = workflow.compute_dynamic_data()
-
+        self.task_data["context_artifacts"] = [context_artifact.id]
+        self.task.dynamic_data = self.task.compute_dynamic_data()
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
-                    artifact_id=source_artifact.id,
+                    artifact_id=self.source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
-                    artifact_ids=[binary_artifact.id],
+                    artifact_ids=[self.binary_artifact.id],
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.context_artifacts,
+                    lookup=self.task.data.context_artifacts,
                     label="context_artifacts",
                     artifact_ids=[context_artifact.id],
                 ),

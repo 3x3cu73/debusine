@@ -46,7 +46,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.tests.helpers import (
     SampleWorkflow,
-    WorkflowTestBase,
+    WorkflowTestCase,
 )
 from debusine.server.workflows.tests.test_regression_tracking import (
     RegressionTrackingWorkflowTestMixin,
@@ -70,7 +70,7 @@ Architecture = NewType("Architecture", str)
 
 
 class BlhcWorkflowTests(
-    RegressionTrackingWorkflowTestMixin, WorkflowTestBase[BlhcWorkflow]
+    RegressionTrackingWorkflowTestMixin, WorkflowTestCase[BlhcWorkflow]
 ):
     """Unit tests for :py:class:`BlhcWorkflow`."""
 
@@ -178,14 +178,14 @@ class BlhcWorkflowTests(
 
         return root
 
-    def create_blhc_workflow(
+    def setup_blhc_workflow(
         self,
         *,
         binary_artifacts: LookupMultiple | None = None,
         package_build_logs: LookupMultiple | None = None,
         extra_task_data: dict[str, Any] | None = None,
         include_source_artifact: bool = True,
-    ) -> BlhcWorkflow:
+    ) -> None:
         """
         Create and schedule a Blhc workflow.
 
@@ -226,7 +226,7 @@ class BlhcWorkflowTests(
         work_request = example_pipeline.children.get(
             task_name="blhc", task_type=TaskTypes.WORKFLOW
         )
-        return self.get_workflow(work_request)
+        self.task_set_current(self.get_workflow(work_request))
 
     def add_qa_result(
         self,
@@ -265,12 +265,12 @@ class BlhcWorkflowTests(
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
         # validate_input() is called and does not raise
-        self.create_blhc_workflow()
+        self.setup_blhc_workflow()
 
     @preserve_db_task_registry()
     def test_validate_input_bad_qa_suite(self) -> None:
         """validate_input raises errors in looking up a suite."""
-        w = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             extra_task_data={"qa_suite": "nonexistent@debian:suite"}
         )
 
@@ -278,12 +278,12 @@ class BlhcWorkflowTests(
             WorkflowValidationError,
             "'nonexistent@debian:suite' does not exist or is hidden",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     @preserve_db_task_registry()
     def test_validate_input_bad_reference_qa_results(self) -> None:
         """validate_input raises errors in looking up reference QA results."""
-        w = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             extra_task_data={
                 "reference_qa_results": "nonexistent@debian:qa-results"
             }
@@ -293,7 +293,7 @@ class BlhcWorkflowTests(
             WorkflowValidationError,
             "'nonexistent@debian:qa-results' does not exist or is hidden",
         ):
-            w.validate_input()
+            self.task.validate_input()
 
     def test_has_current_reference_qa_result_no_match(self) -> None:
         """_has_current_reference_qa_result: no matching result."""
@@ -477,7 +477,7 @@ class BlhcWorkflowTests(
 
     @preserve_db_task_registry()
     def test_populate(self) -> None:
-        blhc_workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             extra_task_data={
                 "extra_flags": [BlhcFlags.BINDNOW, BlhcFlags.LINE_NUMBERS]
             }
@@ -485,7 +485,7 @@ class BlhcWorkflowTests(
 
         # One work request per architecture
         self.assertQuerySetEqual(
-            blhc_workflow.work_request.children.order_by("id").values_list(
+            self.work_request.children.order_by("id").values_list(
                 "task_type", "task_name", "task_data", "workflow_data_json"
             ),
             [
@@ -977,8 +977,7 @@ class BlhcWorkflowTests(
         package_build_log_2 = self.playground.create_build_log_artifact(
             source="hello-traditional"
         )
-
-        workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             package_build_logs=LookupMultiple(
                 (
                     f"{package_build_log_1.id}@artifacts",
@@ -986,7 +985,7 @@ class BlhcWorkflowTests(
                 )
             )
         )
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     @preserve_db_task_registry()
     def test_compute_dynamic_data_with_binary_artifacts(self) -> None:
@@ -1008,7 +1007,7 @@ class BlhcWorkflowTests(
                 target=binary_uploads[architecture],
             )
 
-        workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             binary_artifacts=LookupMultiple(
                 tuple(
                     f"{artifact.id}@artifacts"
@@ -1018,7 +1017,7 @@ class BlhcWorkflowTests(
         )
 
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             BlhcWorkflowDynamicData(
                 subject="hello",
                 source_artifact_id=self.source_artifact.id,
@@ -1040,7 +1039,7 @@ class BlhcWorkflowTests(
             source="hello-traditional"
         )
 
-        workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             package_build_logs=LookupMultiple(
                 (
                     f"{package_build_log_1.id}@artifacts",
@@ -1050,7 +1049,7 @@ class BlhcWorkflowTests(
         )
 
         self.assertEqual(
-            workflow.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             BlhcWorkflowDynamicData(
                 subject="hello hello-traditional",
                 source_artifact_id=self.source_artifact.id,
@@ -1070,7 +1069,7 @@ class BlhcWorkflowTests(
             for architecture in ("amd64", "s390x")
         }
 
-        workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             binary_artifacts=LookupMultiple(
                 tuple(
                     f"{artifact.id}@artifacts"
@@ -1079,18 +1078,18 @@ class BlhcWorkflowTests(
             )
         )
 
-        assert workflow.data.source_artifact is not None
-        assert workflow.data.binary_artifacts is not None
+        assert self.task.data.source_artifact is not None
+        assert self.task.data.binary_artifacts is not None
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=self.source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.binary_artifacts,
+                    lookup=self.task.data.binary_artifacts,
                     label="binary_artifacts",
                     artifact_ids=[
                         artifact.id for artifact in binary_uploads.values()
@@ -1108,7 +1107,7 @@ class BlhcWorkflowTests(
             source="hello-traditional"
         )
 
-        workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             package_build_logs=LookupMultiple(
                 (
                     f"{package_build_log_1.id}@artifacts",
@@ -1117,18 +1116,18 @@ class BlhcWorkflowTests(
             )
         )
 
-        assert workflow.data.source_artifact is not None
-        assert workflow.data.package_build_logs is not None
+        assert self.task.data.source_artifact is not None
+        assert self.task.data.package_build_logs is not None
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactSingle(
-                    lookup=workflow.data.source_artifact,
+                    lookup=self.task.data.source_artifact,
                     label="source_artifact",
                     artifact_id=self.source_artifact.id,
                 ),
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.package_build_logs,
+                    lookup=self.task.data.package_build_logs,
                     label="package_build_logs",
                     artifact_ids=[
                         package_build_log_1.id,
@@ -1147,7 +1146,7 @@ class BlhcWorkflowTests(
             source="hello-traditional"
         )
 
-        workflow = self.create_blhc_workflow(
+        self.setup_blhc_workflow(
             package_build_logs=LookupMultiple(
                 (
                     f"{package_build_log_1.id}@artifacts",
@@ -1157,12 +1156,12 @@ class BlhcWorkflowTests(
             include_source_artifact=False,
         )
 
-        assert workflow.data.package_build_logs is not None
+        assert self.task.data.package_build_logs is not None
         self.assertEqual(
-            workflow.get_input_artifacts(),
+            self.task.get_input_artifacts(),
             [
                 InputArtifactMultiple.from_ids(
-                    lookup=workflow.data.package_build_logs,
+                    lookup=self.task.data.package_build_logs,
                     label="package_build_logs",
                     artifact_ids=[
                         package_build_log_1.id,

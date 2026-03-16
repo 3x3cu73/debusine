@@ -107,15 +107,13 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         }
 
     @override
-    def setUpTask(self) -> Sbuild:
-        task = super().setUpTask()
+    def task_setup(self, task: Sbuild) -> None:
         task.logger.disabled = True
-        return task
 
     @override
-    def tearDownTask(self, task: Sbuild) -> None:
+    def task_teardown(self, task: Sbuild) -> None:
         task.logger.disabled = False
-        super().tearDownTask(task)
+        super().task_teardown(task)
 
     def mock_cmdline(self, cmdline: list[str]) -> None:
         """Patch self.task to return cmdline."""

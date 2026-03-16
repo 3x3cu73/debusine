@@ -9,6 +9,8 @@
 
 """Unit tests for the ``update_suite`` workflow."""
 
+from typing import ClassVar, override
+
 import pydantic_core
 from django.db import connection
 
@@ -21,13 +23,25 @@ from debusine.db.models import (
 from debusine.server.workflows import UpdateSuiteWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import UpdateSuiteData
-from debusine.server.workflows.tests.helpers import WorkflowTestBase
+from debusine.server.workflows.tests.helpers import WorkflowTestCase
 from debusine.signing.models import SigningMode
 from debusine.tasks.models import BaseDynamicTaskData
 
 
-class UpdateSuiteWorkflowTests(WorkflowTestBase[UpdateSuiteWorkflow]):
+class UpdateSuiteWorkflowTests(WorkflowTestCase[UpdateSuiteWorkflow]):
     """Unit tests for :py:class:`UpdateSuiteWorkflow`."""
+
+    SAMPLE_TASK_DATA = {"suite_collection": f"sid@{CollectionCategory.SUITE}"}
+
+    sid: ClassVar[Collection]
+
+    @override
+    @classmethod
+    def setUpTestData(cls) -> None:
+        super().setUpTestData()
+        cls.sid = cls.playground.create_collection(
+            "sid", CollectionCategory.SUITE
+        )
 
     def create_release_item(
         self, suite: Collection, work_request: WorkRequest
@@ -44,36 +58,16 @@ class UpdateSuiteWorkflowTests(WorkflowTestBase[UpdateSuiteWorkflow]):
         )
 
     def test_compute_scheduler_tags(self) -> None:
-        self.playground.create_collection("sid", CollectionCategory.SUITE)
-        wr = self.playground.create_workflow(
-            task_name="update_suite",
-            task_data=UpdateSuiteData(
-                suite_collection=f"sid@{CollectionCategory.SUITE}"
-            ),
-        )
-
-        workflow = wr.get_task()
-        assert isinstance(workflow, UpdateSuiteWorkflow)
-        self.assertComputesSchedulerTags(workflow)
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
-        self.playground.create_collection("sid", CollectionCategory.SUITE)
-        wr = self.playground.create_workflow(
-            task_name="update_suite",
-            task_data=UpdateSuiteData(
-                suite_collection=f"sid@{CollectionCategory.SUITE}"
-            ),
-        )
-
         self.assertEqual(
-            wr.get_task().compute_dynamic_data(),
+            self.compute_dynamic_data(self.task),
             BaseDynamicTaskData(subject="sid"),
         )
 
     def test_populate(self) -> None:
-        suite = self.playground.create_collection(
-            "sid", CollectionCategory.SUITE
-        )
+        suite = self.sid
         workflow = self.playground.create_workflow(
             task_name="update_suite",
             task_data=UpdateSuiteData(

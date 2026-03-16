@@ -19,7 +19,7 @@ from debusine.db.tasks import DBTask
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
-from debusine.tasks.tests.helpers import TaskTestCase
+from debusine.tasks.tests.helpers import CurrentTaskAccessor, TaskTestCase
 from debusine.test.django import TestCase
 
 
@@ -28,29 +28,36 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
 ):
     """Common base for DBTask tests."""
 
+    #: Shortcut to self.task.work_request
+    work_request = CurrentTaskAccessor[WorkRequest]()
+
     @abc.abstractmethod
-    def setUpWorkRequest(self) -> WorkRequest:
+    def work_request_create(self, **kwargs: Any) -> WorkRequest:
         """Set up the WorkRequest for the current task."""
 
     @override
-    def setUpTask(self) -> TaskClass:
-        work_request = self.setUpWorkRequest()
+    def task_create(self, **kwargs: Any) -> TaskClass:
+        work_request = self.work_request_create(**kwargs)
         task = work_request.get_task()
         assert isinstance(task, self.task_class)
         return task
 
     @override
-    def tearDownTask(self, task: TaskClass) -> None:
+    def task_set_current(self, task: TaskClass) -> None:
+        super().task_set_current(task)
+        self.__dict__["work_request"] = task.work_request
+
+    @override
+    def task_teardown(self, task: TaskClass) -> None:
         if task._debug_log_files_directory:
             task._debug_log_files_directory.cleanup()
-        super().tearDownTask(task)
+        super().task_teardown(task)
 
     def compute_scheduler_tags(
-        self, task: TaskClass | None = None
+        self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
-        task = task or self.task
-        return task.compute_scheduler_tags()
+        return self.task.compute_scheduler_tags()
 
     # TODO: this currently cannot use self.task because it cannot be typed to
     # return the task's dynamic data type. Passing self.task is shorter to type
@@ -64,13 +71,10 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
 
     @override
     def build_expected_tag_candidates(
-        self, task: TaskClass | None = None, **kwargs: set[str]
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        task = task or self.task
-        workspace = task.workspace
-        provided, required = super().build_expected_tag_candidates(
-            task, **kwargs
-        )
+        workspace = self.task.workspace
+        provided, required = super().build_expected_tag_candidates(**kwargs)
         provided.add(
             ttags.ProvenanceProvided.SYSTEM,
             {
@@ -95,11 +99,13 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
         super().setUp()
         self.with_dynamic_data = False
 
-    def setUpWorkRequest(self) -> WorkRequest:
-        """Set up the WorkRequest for the current task."""
+    @override
+    def work_request_create(self, **kwargs: Any) -> WorkRequest:
+        task_data = self.task_data.copy()
+        task_data.update(kwargs)
         work_request = self.playground.create_server_task(
             task_name=self.task_class.name,
-            task_data=self.task_class.task_data_type(**self.task_data),
+            task_data=self.task_class.task_data_type(**task_data),
         )
         if self.with_dynamic_data:
             self.playground.advance_work_request(
@@ -109,18 +115,15 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
 
     @override
     def build_expected_tag_candidates(
-        self, task: TaskClass | None = None, **kwargs: set[str]
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        task = task or self.task
-        provided, required = super().build_expected_tag_candidates(
-            task, **kwargs
-        )
+        provided, required = super().build_expected_tag_candidates(**kwargs)
         required.add(
             wtags.ProvenanceRequired.SYSTEM,
             {
                 wtags.WORKER_TYPE_CELERY,
                 wtags.TASK_PREFIX
-                + f"server:{task.name}:version:{task.TASK_VERSION}",
+                + f"server:{self.task.name}:version:{self.task.TASK_VERSION}",
             },
         )
         return provided, required

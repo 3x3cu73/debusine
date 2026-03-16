@@ -20,7 +20,7 @@ from django.test import override_settings
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
 from debusine.server.scheduler import schedule
 from debusine.server.tasks.tests.helpers import DBTaskTestCase, SampleBaseDBTask
 from debusine.server.workflows import SbuildWorkflow, Workflow, workflow_utils
@@ -35,25 +35,60 @@ class SampleWorkflow[WD: BaseWorkflowData, DTD: BaseDynamicTaskData](
     """Common test implementation of Workflow methods."""
 
 
-class WorkflowTestBase[W: Workflow[Any, Any]](DBTaskTestCase[W], TestCase):
+class WorkflowTestCase[TaskClass: Workflow[Any, Any]](
+    DBTaskTestCase[TaskClass], TestCase
+):
     """Base class for workflow tests."""
 
-    workflow_type: type[W]
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Extract the type argument."""
-        super().__init_subclass__(**kwargs)
-        cls.workflow_type = cls.task_class
+    #: Parent WorkRequest for the workflow being tested
+    parent: WorkRequest | None = None
+    #: Validate data of the workflow being tested
+    validate: bool = True
+    #: Internal collection artifacts to pass to create_workflow
+    internal_collection_artifacts: (
+        list[tuple[Artifact, dict[str, Any]]] | None
+    ) = None
 
     @override
-    def setUpWorkRequest(self) -> WorkRequest:
-        raise NotImplementedError("this is not used yet")
+    def setUp(self) -> None:
+        super().setUp()
+        self.template: WorkflowTemplate | None = None
+
+    def create_template(self, name: str, **kwargs: Any) -> WorkflowTemplate:
+        """
+        Create a workflow template.
+
+        :param kwargs: if any keyword arguments are provided, they replace the
+          corresponding values in ``self.task_data``.
+        """
+        task_data = self.task_data.copy()
+        task_data.update(kwargs)
+        return self.playground.create_workflow_template(
+            name, self.task_class.name, static_parameters=task_data
+        )
+
+    @override
+    def work_request_create(self, **kwargs: Any) -> WorkRequest:
+        task_data = self.task_data.copy()
+        task_data.update(kwargs)
+        work_request = self.playground.create_workflow(
+            task_name=(
+                self.template
+                if self.template is not None
+                else self.task_class.name
+            ),
+            task_data=self.task_class.task_data_type(**task_data),
+            parent=self.parent,
+            validate=self.validate,
+            internal_collection_artifacts=self.internal_collection_artifacts,
+        )
+        return work_request
 
     @classmethod
-    def get_workflow(cls, work_request: WorkRequest) -> W:
+    def get_workflow(cls, work_request: WorkRequest) -> TaskClass:
         """Create and return a suitable Workflow for this work request."""
         task = work_request.get_task()
-        assert isinstance(task, cls.workflow_type)
+        assert isinstance(task, cls.task_class)
         return task
 
     @contextmanager
@@ -170,20 +205,16 @@ class WorkflowTestBase[W: Workflow[Any, Any]](DBTaskTestCase[W], TestCase):
         return binaries, build_logs
 
     def compute_scheduler_tags(
-        self, task: W | None = None
+        self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
-        assert task is not None
-        return task.compute_scheduler_tags()
+        return self.task.compute_scheduler_tags()
 
     @override
     def build_expected_tag_candidates(
-        self, task: W | None = None, **kwargs: set[str]
+        self, **kwargs: set[str]
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
-        assert task is not None
-        provided, required = super().build_expected_tag_candidates(
-            task, **kwargs
-        )
+        provided, required = super().build_expected_tag_candidates(**kwargs)
         required.add(
             wtags.ProvenanceRequired.SYSTEM, {wtags.WORKER_TYPE_NOT_ASSIGNABLE}
         )
