@@ -336,9 +336,16 @@ class BaseExternalTask[
         self,
         task_data: dict[str, Any],
         dynamic_task_data: dict[str, Any] | None = None,
+        *,
+        wrapped: bool = False,
     ) -> None:
-        """Initialize the task."""
+        """
+        Initialize the task.
+
+        :param wrapped: set to True when this task is managed by a wrapping task
+        """
         super().__init__()
+
         #: A :py:class:`logging.Logger` instance that can be used in child
         #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
@@ -376,7 +383,7 @@ class BaseExternalTask[
         self.executor_instance: InstanceInterface | None = None
 
         # Restore values of task input fields stored in dynamic data
-        if self.dynamic_data is not None:
+        if not wrapped and self.dynamic_data is not None:
             self.restore_field_values(self.dynamic_data)
 
         self.post_init()

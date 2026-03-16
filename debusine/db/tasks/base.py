@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 
 
 class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
-    metaclass=ABCMeta
+    inputs.TaskFieldContainer, metaclass=ABCMeta
 ):
     """
     Base class for server-side task-specific logic.
@@ -151,6 +151,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
     def __init__(self, work_request: WorkRequest) -> None:
         """Initialize the task."""
+        super().__init__()
         self.work_request = work_request
 
         #: A :py:class:`logging.Logger` instance that can be used in child
@@ -186,8 +187,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
-        self.post_init()
-
     @property
     def workspace(self) -> Workspace:
         """
@@ -199,6 +198,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
     def post_init(self) -> None:
         """Specific post-init code."""
+        # Restore values of task input fields stored in dynamic data
+        if self.dynamic_data is not None:
+            self.restore_field_values(self.dynamic_data)
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -359,9 +361,15 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         """
         Compute dynamic data for this task.
 
+        The computed dynamic data contains saved task input fields. When
+        overriding this method without calling super, one needs to make sure
+        that ``self.save_field_values`` is still called.
+
         :returns: the newly created dynamic task data
         """
-        return self.dynamic_task_data_type()
+        dynamic_data = self.dynamic_task_data_type()
+        self.save_field_values(dynamic_data)
+        return dynamic_data
 
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
@@ -730,7 +738,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.task = self.task_class(
             task_data=self.work_request.used_task_data,
             dynamic_task_data=self.work_request.dynamic_task_data,
+            wrapped=True,
         )
+        self.child_task_field_container = self.task
 
     @override
     @classmethod
@@ -769,9 +779,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     @override
     def compute_dynamic_data(self) -> DTD:
         resolver = DBFieldResolver(self)
-        resolver.resolve_inputs(self.task)
+        resolver.resolve_inputs(self)
         dynamic_data = self.task.compute_dynamic_data()
-        self.task.save_field_values(dynamic_data)
+        self.save_field_values(dynamic_data)
         return dynamic_data
 
     @override

@@ -2767,6 +2767,9 @@ class WorkRequest(models.Model):
                     f"task type {self.task_type} not yet supported"
                 )
 
+        # Call post_init when the task has been fully instantiated
+        task.post_init()
+
         return task
 
     def mark_running(self) -> None:

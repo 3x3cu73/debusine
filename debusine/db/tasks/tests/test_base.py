@@ -9,10 +9,13 @@
 
 """Unit tests for the base DBTask classes."""
 
+import abc
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar, cast, override
 from unittest import mock
+
+from django.test import override_settings
 
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
@@ -21,11 +24,40 @@ from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.db.tasks.base import DBTask, DBWorkerProxyTask
 from debusine.server.collections.debusine_task_configuration import Changes
-from debusine.tasks import BaseExternalTask, TaskConfigError
+from debusine.tasks import BaseExternalTask, TaskConfigError, inputs
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helpers import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
 from debusine.test.test_utils import preserve_task_registry
+
+
+class AbstractTaskWithInputs(SampleBaseExternalTask[BaseTaskData], abc.ABC):
+    """Task class with an input field."""
+
+    TASK_TYPE = TaskTypes.WORKER
+    TASK_VERSION = 1
+
+    test_field = inputs.DebusineFQDNInput()
+
+
+class AbstractDBTaskWithInputs(DBTask[BaseTaskData], abc.ABC):
+    """DBTask class with an input field."""
+
+    TASK_TYPE = TaskTypes.WORKER
+    TASK_VERSION = 1
+
+    test_field = inputs.DebusineFQDNInput()
+
+    @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        raise NotImplementedError()
+
+    @override
+    def _execute(self) -> WorkRequestResults:
+        raise NotImplementedError()
 
 
 class DBTaskTests(TestCase):
@@ -34,7 +66,7 @@ class DBTaskTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     @preserve_db_task_registry()
-    def make_concrete_dbtask(self) -> DBTask[BaseTaskData, BaseDynamicTaskData]:
+    def make_concrete_dbtask(self) -> DBTask[BaseTaskData]:
         """Instantiate a concrete instance of DBTask."""
 
         class ConcreteDBTask(DBTask[BaseTaskData, BaseDynamicTaskData]):
@@ -50,10 +82,6 @@ class DBTaskTests(TestCase):
                 raise NotImplementedError()
 
             @override
-            def compute_dynamic_data(self) -> BaseDynamicTaskData:
-                raise NotImplementedError()
-
-            @override
             def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
@@ -61,6 +89,16 @@ class DBTaskTests(TestCase):
             task_name="concretedbtask"
         )
         return work_request.get_task()
+
+    @preserve_db_task_registry()
+    def make_task_with_inputs(self) -> AbstractDBTaskWithInputs:
+        class TaskWithInputs(AbstractDBTaskWithInputs):
+            """Concrete version of AbstractDBTaskWithInputs."""
+
+        work_request = self.playground.create_worker_task(
+            task_name="taskwithinputs",
+        )
+        return cast(AbstractDBTaskWithInputs, work_request.get_task())
 
     def test_is_valid_task_name(self) -> None:
         self.assertTrue(DBTask.is_valid_task_name(TaskTypes.WORKER, "sbuild"))
@@ -158,9 +196,36 @@ class DBTaskTests(TestCase):
         ):
             self.assertEqual(task.get_input_artifacts_ids(), [3, 4])
 
+    def test_compute_dynamic_data_saves_fields(self) -> None:
+        task = self.make_task_with_inputs()
+        resolver = MockFieldResolver(test_field="debusine.example.org")
+        resolver.resolve_inputs(task)
+        ddata = task.compute_dynamic_data()
+        self.assertEqual(
+            ddata.task_input_fields, {"test_field": "debusine.example.org"}
+        )
+
 
 class DBProxyTaskTests(TestCase):
     """Tests for :py:class:`DBProxyTask`."""
+
+    @preserve_task_registry()
+    @preserve_db_task_registry()
+    def make_task_with_inputs(
+        self, dynamic_task_data: dict[str, Any] | None = None
+    ) -> DBTask[BaseTaskData]:
+        class TaskWithInputs(AbstractTaskWithInputs):
+            """Concrete version of AbstractTaskWithInputs."""
+
+        DBWorkerProxyTask.populate_task_registry()
+
+        work_request = self.playground.create_worker_task(
+            task_name="taskwithinputs",
+        )
+        if dynamic_task_data is not None:
+            work_request.dynamic_task_data = dynamic_task_data
+            work_request.save()
+        return work_request.get_task()
 
     @preserve_task_registry()
     @preserve_db_task_registry()
@@ -175,7 +240,7 @@ class DBProxyTaskTests(TestCase):
         )
 
         class SampleExternalTask(
-            SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
+            SampleBaseExternalTask[BaseTaskData],
         ):
             """Sample class to test BaseExternalTask class."""
 
@@ -230,6 +295,50 @@ class DBProxyTaskTests(TestCase):
             self.assertEqual(
                 task.get_input_artifacts_ids_from_fields(), [1, 2, 3]
             )
+
+    @override_settings(DEBUSINE_FQDN="debusine.example.org")
+    def test_compute_dynamic_data_saves_fields(self) -> None:
+        # TODO: update test when DBTask also has a field
+        task = self.make_task_with_inputs()
+        ddata = task.compute_dynamic_data()
+        self.assertEqual(
+            ddata.task_input_fields, {"test_field": "debusine.example.org"}
+        )
+
+    def test_input_field_values_from_task_data(self) -> None:
+        # TODO: update test when DBTask also has a field
+        test_value = "test_restore_inputs.example.org"
+        with self.spy(
+            "debusine.tasks.inputs.DebusineFQDNInput.deserialize_value"
+        ) as deserialize_method:
+            task = self.make_task_with_inputs(
+                dynamic_task_data={
+                    "task_input_fields": {"test_field": test_value}
+                }
+            )
+        assert hasattr(task, "task")
+        assert isinstance(task.task, AbstractTaskWithInputs)
+        self.assertEqual(task.task.test_field, test_value)
+        assert deserialize_method.call_args_list == [
+            mock.call(task.task.inputs["test_field"], test_value)
+        ]
+
+    def test_input_field_values_from_task_data_ignore_spurious(self) -> None:
+        # TODO: update test when DBTask also has a field
+        test_value = "test_restore_inputs.example.org"
+        task = self.make_task_with_inputs(
+            dynamic_task_data={
+                "task_input_fields": {
+                    "test_field": test_value,
+                    "other_field": "invalid",
+                }
+            }
+        )
+        assert hasattr(task, "task")
+        assert isinstance(task.task, AbstractTaskWithInputs)
+        self.assertEqual(task.task.test_field, test_value)
+        self.assertFalse(hasattr(task, "other_field"))
+        self.assertFalse(hasattr(task.task, "other_field"))
 
 
 class ApplyTaskConfigurationTests(TestCase):
