@@ -1,0 +1,5 @@
+Restrict tasks providing task:source-package tags to the SYSTEM provenance.
+
+This is intended to make sure that tags match the package that is being built,
+and that users cannot provide extra package-specific tags that could, for
+example, trigger secure boot signing.

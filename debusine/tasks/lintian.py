@@ -122,7 +122,7 @@ class Lintian(
                 (DebianSourcePackage, DebianUpload),
             )
             provided.add(
-                ttags.ProvenanceProvided.USER,
+                ttags.ProvenanceProvided.SYSTEM,
                 {
                     ttags.SOURCE_PACKAGE_PREFIX
                     + get_source_package_name(self.input_source_artifact.data)

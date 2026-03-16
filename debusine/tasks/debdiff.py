@@ -229,7 +229,7 @@ class DebDiff(
             summary := self._summarize_source_artifacts()
         ) and summary.package is not None:
             provided.add(
-                ttags.ProvenanceProvided.USER,
+                ttags.ProvenanceProvided.SYSTEM,
                 {ttags.SOURCE_PACKAGE_PREFIX + summary.package},
             )
 
