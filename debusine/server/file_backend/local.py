@@ -188,9 +188,8 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
 
     def list_entries(self) -> Generator[LocalFileBackendEntry]:
         """Yield entries in this backend."""
-        for root, dirnames, filenames in self._base_directory.walk():
+        for root, _, filenames in self._base_directory.walk():
             reldirpath = root.relative_to(self._base_directory)
-            dirnames.sort()
             for filename in sorted(filenames):
                 yield LocalFileBackendEntry(
                     backend=self, identifier=reldirpath / filename
