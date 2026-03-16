@@ -338,6 +338,7 @@ class BaseExternalTask[
         dynamic_task_data: dict[str, Any] | None = None,
     ) -> None:
         """Initialize the task."""
+        super().__init__()
         #: A :py:class:`logging.Logger` instance that can be used in child
         #: classes when you override methods to implement the task.
         self.logger = logging.getLogger("debusine.tasks")
