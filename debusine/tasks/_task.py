@@ -1487,9 +1487,13 @@ class ExtraRepositoryMixin[
         assert self.dynamic_data is not None
 
         inline_signed_by = self.supports_inline_signed_by(codename)
-        for i, extra_repo in enumerate(
-            self.dynamic_data.extra_repositories or []
-        ):
+        build_arch = self.data.build_architecture
+        filtered_repos = [
+            repo
+            for repo in (self.dynamic_data.extra_repositories or [])
+            if repo.architectures is None or (build_arch in repo.architectures)
+        ]
+        for i, extra_repo in enumerate(filtered_repos):
             signed_by = None
             if not inline_signed_by:
                 if extra_repo.signing_key:

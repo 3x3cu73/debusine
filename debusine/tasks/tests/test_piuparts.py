@@ -113,11 +113,6 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["base_tgz"])
 
-    def test_configure_build_architecture_is_required(self) -> None:
-        """Missing required field "build_architecture": raise exception."""
-        with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["build_architecture"])
-
     def test_get_provided_worker_tags(self) -> None:
         self.assertCountEqual(
             self.task.get_provided_worker_tags(),

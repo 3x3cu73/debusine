@@ -2332,7 +2332,7 @@ class ExtraRepositoryMixinTests(TestCase):
     def setUp(self) -> None:
         """Create the shared attributes."""
         super().setUp()
-        self.task = SampleExtraRepositoryMixin({})
+        self.task = SampleExtraRepositoryMixin({"build_architecture": "amd64"})
         self.resolver = MockFieldResolver()
         self.directory = self.create_temporary_directory()
 
@@ -2625,3 +2625,106 @@ class ExtraRepositoryMixinTests(TestCase):
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
+
+    def test_write_extra_repository_config_architecture_filter_exclude(
+        self,
+    ) -> None:
+        """Repos with non-matching architectures are excluded."""
+        task = SampleExtraRepositoryMixin({"build_architecture": "amd64"})
+        repos = [
+            ExtraExternalRepository.model_validate(
+                {
+                    "url": "http://ports.ubuntu.com/ubuntu-ports",
+                    "suite": "jammy",
+                    "components": ["main"],
+                    "architectures": ["arm64", "armhf"],
+                }
+            ),
+            ExtraExternalRepository.model_validate(
+                {
+                    "url": "http://archive.ubuntu.com/ubuntu",
+                    "suite": "jammy",
+                    "components": ["main"],
+                }
+            ),
+        ]
+        task.data.extra_repositories = repos  # type: ignore[assignment]
+        resolver = MockFieldResolver()
+        resolver.field_values["extra_repositories"] = repos
+        resolver.resolve_inputs(task)
+        task.dynamic_data = task.compute_dynamic_data()
+
+        task.write_extra_repository_config("jammy", self.directory)
+
+        self.assertEqual(len(task.extra_repository_sources), 1)
+        self.assertEqual(
+            task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://archive.ubuntu.com/ubuntu
+                Suites: jammy
+                Components: main
+                """
+            ),
+        )
+
+    def test_write_extra_repository_config_architecture_filter_include(
+        self,
+    ) -> None:
+        """Repos with matching architecture are included."""
+        task = SampleExtraRepositoryMixin({"build_architecture": "arm64"})
+        repos = [
+            ExtraExternalRepository.model_validate(
+                {
+                    "url": "http://ports.ubuntu.com/ubuntu-ports",
+                    "suite": "jammy",
+                    "components": ["main"],
+                    "architectures": ["arm64", "armhf"],
+                }
+            ),
+        ]
+        task.data.extra_repositories = repos  # type: ignore[assignment]
+        resolver = MockFieldResolver()
+        resolver.field_values["extra_repositories"] = repos
+        resolver.resolve_inputs(task)
+        task.dynamic_data = task.compute_dynamic_data()
+
+        task.write_extra_repository_config("jammy", self.directory)
+
+        self.assertEqual(len(task.extra_repository_sources), 1)
+        self.assertEqual(
+            task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://ports.ubuntu.com/ubuntu-ports
+                Suites: jammy
+                Components: main
+                """
+            ),
+        )
+
+    def test_write_extra_repository_config_no_architectures_always_included(
+        self,
+    ) -> None:
+        """Repos without architectures field are included on any arch."""
+        task = SampleExtraRepositoryMixin({"build_architecture": "riscv64"})
+        repos = [
+            ExtraExternalRepository.model_validate(
+                {
+                    "url": "http://archive.ubuntu.com/ubuntu",
+                    "suite": "jammy",
+                    "components": ["main"],
+                }
+            ),
+        ]
+        task.data.extra_repositories = repos  # type: ignore[assignment]
+        resolver = MockFieldResolver()
+        resolver.field_values["extra_repositories"] = repos
+        resolver.resolve_inputs(task)
+        task.dynamic_data = task.compute_dynamic_data()
+
+        task.write_extra_repository_config("jammy", self.directory)
+
+        self.assertEqual(len(task.extra_repository_sources), 1)
