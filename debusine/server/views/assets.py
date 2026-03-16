@@ -28,6 +28,7 @@ from debusine.db.models import (
     ArtifactRelation,
     Asset,
     AssetUsage,
+    Token,
     WorkRequest,
 )
 from debusine.db.models.assets import AssetQuerySet
@@ -43,6 +44,8 @@ from debusine.server.views.base import (
     GetOrCreateAPIView,
     ListAPIViewBase,
 )
+from debusine.server.views.rest import IsWorkerTokenAuthenticated
+from debusine.tasks.models import WorkerType
 
 log = getLogger(__name__)
 
@@ -107,6 +110,8 @@ class AssetView(GetOrCreateAPIView[Asset], ListAPIViewBase[Asset], BaseAPIView):
 
 class AssetPermissionCheckView(BaseAPIView):
     """Check if a work request is allowed to use an asset."""
+
+    permission_classes = [IsWorkerTokenAuthenticated]
 
     def get_object(self, asset_category: str, asset_slug: str) -> Asset:
         """Return the requested asset."""
@@ -193,6 +198,17 @@ class AssetPermissionCheckView(BaseAPIView):
         permission_name: str,
     ) -> Response:
         """Handle a POST request to check permissions."""
+        # IsWorkerTokenAuthenticated has already passed
+        assert isinstance(self.request.auth, Token)
+        if self.request.auth.worker.worker_type != WorkerType.SIGNING:
+            raise DebusineAPIException(
+                title="Forbidden",
+                detail=(
+                    f"Endpoint is not accessible to "
+                    f"{self.request.auth.worker.worker_type} workers"
+                ),
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
         check_request = AssetPermissionCheckRequest(data=request.data)
         check_request.is_valid(raise_exception=True)
 
