@@ -74,32 +74,6 @@ def directories_owners_check(
 
 
 @register()
-def secret_key_not_default_in_debug_0(
-    app_configs: Sequence[AppConfig] | None,  # noqa: ARG001, U100
-    **kwargs: Any,
-) -> list[Error]:
-    """Check SECRET_KEY is not the default if Debug=False (unless testing)."""
-    if getattr(settings, "TEST_MODE", False):
-        # In Django the tests run with settings.DEBUG = False by design.
-        # When testing Debusine it is allowed to use the default SECRET_KEY
-        return []
-
-    if not settings.DEBUG and settings.SECRET_KEY.startswith("default:"):
-        return [
-            Error(
-                'Default SECRET_KEY cannot be used in DEBUG=False. Make sure '
-                'to use "SECRET_KEY = read_secret_key(path)" from selected.py '
-                'settings file',
-                hint="Generate a secret key using the command: "
-                "$ python3 -c 'from django.core.management.utils import "
-                "get_random_secret_key; print(get_random_secret_key())'",
-            )
-        ]
-
-    return []
-
-
-@register()
 def disable_automatic_scheduling_false_in_production(
     app_configs: Sequence[AppConfig] | None,  # noqa: ARG001, U100
     **kwargs: Any,

@@ -15,7 +15,7 @@ from .selected import *
 
 # If you don't use the packaged version of Debusine, put a random secret
 # key here. DO NOT USE THE EXAMPLE KEY GIVEN BELOW.
-# SECRET_KEY = 'default:etu2#5lv=!0(g9l31mw=cpwhioy!egg60lb5o3_67d83#(wu-u'
+# SECRET_KEY = 'django-insecure-etu2#5lv=!0(g9l31mw=cpwhioy!egg60lb5o3_67d83#(wu-u'
 
 # DEBUSINE_FQDN = "debusine.debian.org"
 # DEBUSINE_CONTACT_EMAIL = 'owner@' + DEBUSINE_FQDN

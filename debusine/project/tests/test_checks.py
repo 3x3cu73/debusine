@@ -186,64 +186,6 @@ class ChecksTests(TestCase):
                 )
 
     @override_settings()
-    def test_secret_key_not_default_in_debug_0(self) -> None:
-        """secret_key_not_default_in_debug_0 return Errors or empty list."""
-        failing_result = [
-            Error(
-                'Default SECRET_KEY cannot be used in DEBUG=False. Make sure '
-                'to use "SECRET_KEY = read_secret_key(path)" from selected.py '
-                'settings file',
-                hint="Generate a secret key using the command: "
-                "$ python3 -c 'from django.core.management.utils import "
-                "get_random_secret_key; print(get_random_secret_key())'",
-            )
-        ]
-
-        test_params = [
-            {
-                "TEST_MODE": False,
-                "DEBUG": True,
-                "SECRET_KEY": "some-key",
-                "result": [],
-            },
-            {
-                "TEST_MODE": False,
-                "DEBUG": False,
-                "SECRET_KEY": "some-key",
-                "result": [],
-            },
-            {
-                "TEST_MODE": False,
-                "DEBUG": True,
-                "SECRET_KEY": settings.SECRET_KEY,
-                "result": [],
-            },
-            {
-                "TEST_MODE": False,
-                "DEBUG": False,
-                "SECRET_KEY": settings.SECRET_KEY,
-                "result": failing_result,
-            },
-            {
-                "TEST_MODE": True,
-                "DEBUG": False,
-                "SECRET_KEY": settings.SECRET_KEY,
-                "result": [],
-            },
-        ]
-
-        for param in test_params:
-            settings.TEST_MODE = param["TEST_MODE"]
-            settings.DEBUG = param["DEBUG"]
-            settings.SECRET_KEY = param["SECRET_KEY"]
-
-            with self.subTest(params=repr(param)):
-                self.assertEqual(
-                    checks.secret_key_not_default_in_debug_0(app_configs=None),
-                    param["result"],
-                )
-
-    @override_settings()
     def test_disable_automatic_scheduling_false_in_production(self) -> None:
         """Automatic scheduling is not disabled in production."""
         failing_result = [

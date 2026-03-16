@@ -189,7 +189,9 @@ STATICFILES_DIRS = [
 ]
 
 # Overridden in production.py by content of /var/lib/debusine/server/key
-SECRET_KEY = "default:i77$9ld7x1%h1&_xpdjwy7i-jjaox@-ybtpe#g&8gw@yl4-1%&"
+SECRET_KEY = (
+    "django-insecure-i77$9ld7x1%h1&_xpdjwy7i-jjaox@-ybtpe#g&8gw@yl4-1%&"
+)
 
 # Templating rules
 TEMPLATES = [
