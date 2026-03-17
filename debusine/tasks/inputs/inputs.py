@@ -264,13 +264,13 @@ class DataListFieldInput[LookupType, ValueType](
         )
 
 
-class ArtifactInputKwargs(DataFieldInputKwargs):
-    """Argument typing for ArtifactInput constructor."""
+class BaseArtifactInputKwargs(DataFieldInputKwargs):
+    """Argument typing for BaseArtifactInput constructor."""
 
     categories: NotRequired[ABCCollection[ArtifactCategory]]
 
 
-class ArtifactInput[LookupType, ValueType](
+class BaseArtifactInput[LookupType, ValueType](
     DataFieldInput[LookupType, ValueType]
 ):
     """Look up artifacts enforcing their types."""
@@ -317,13 +317,13 @@ class ArtifactInput[LookupType, ValueType](
 
 
 class ArtifactListInput[LookupType, ValueType](
-    ArtifactInput[ABCCollection[LookupType], ValueType],
+    BaseArtifactInput[ABCCollection[LookupType], ValueType],
     DataListFieldInput[LookupType, ValueType],
 ):
     """Input taking a list of artifact lookups, enforcing their types."""
 
 
-class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
+class SingleInput(BaseArtifactInput[LookupSingle, ArtifactInfo]):
     """One single input artifact specified in a task data field."""
 
     serializer = serializers.PydanticSerializer(ArtifactInfo)
@@ -341,7 +341,7 @@ class SingleInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         return [value.artifact_id]
 
 
-class OptionalSingleInput(ArtifactInput[LookupSingle, ArtifactInfo | None]):
+class OptionalSingleInput(BaseArtifactInput[LookupSingle, ArtifactInfo | None]):
     """One optional single input artifact specified in a task data field."""
 
     serializer = serializers.OptionalPydanticSerializer(ArtifactInfo)
@@ -383,7 +383,7 @@ class SingleInputList(ArtifactListInput[LookupSingle, list[ArtifactInfo]]):
         return [artifact.artifact_id for artifact in value]
 
 
-class MultiInput(ArtifactInput[LookupMultiple, InputArtifactMultiple]):
+class MultiInput(BaseArtifactInput[LookupMultiple, InputArtifactMultiple]):
     """A list of multiple artifacts lookups specified in a task data field."""
 
     serializer = serializers.PydanticSerializer(InputArtifactMultiple)
@@ -444,14 +444,14 @@ class MultiInputList(
 
 
 class UploadArtifactsInput(
-    ArtifactInput[LookupMultiple, InputArtifactMultiple]
+    BaseArtifactInput[LookupMultiple, InputArtifactMultiple]
 ):
     """A multiple artifact lookup finding all related binaries in an upload."""
 
     serializer = serializers.PydanticSerializer(InputArtifactMultiple)
 
     @override
-    def __init__(self, **kwargs: Unpack[ArtifactInputKwargs]) -> None:
+    def __init__(self, **kwargs: Unpack[BaseArtifactInputKwargs]) -> None:
         categories_with_upload = [ArtifactCategory.UPLOAD]
         categories_with_upload.extend(kwargs.get("categories") or ())
         kwargs["categories"] = categories_with_upload
@@ -495,7 +495,7 @@ class UploadArtifactsInput(
         )
 
 
-class EnvironmentInputKwargs(ArtifactInputKwargs):
+class EnvironmentInputKwargs(BaseArtifactInputKwargs):
     """Argument typing for EnvironmentInput constructor."""
 
     image_category: NotRequired[ExecutorImageCategory | None]
@@ -503,7 +503,7 @@ class EnvironmentInputKwargs(ArtifactInputKwargs):
     try_variant: NotRequired[bool]
 
 
-class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
+class EnvironmentInput(BaseArtifactInput[LookupSingle, ArtifactInfo]):
     """One environment artifact specified in a task data field."""
 
     serializer = serializers.PydanticSerializer(ArtifactInfo)
@@ -514,7 +514,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
         image_category: ExecutorImageCategory | None = None,
         set_backend: bool = True,
         try_variant: bool = True,
-        **kwargs: Unpack[ArtifactInputKwargs],
+        **kwargs: Unpack[BaseArtifactInputKwargs],
     ) -> None:
         """
         Look up artifacts enforcing their type.
@@ -547,7 +547,7 @@ class EnvironmentInput(ArtifactInput[LookupSingle, ArtifactInfo]):
 
 
 class OptionalEnvironmentInput(
-    ArtifactInput[LookupSingle, ArtifactInfo | None]
+    BaseArtifactInput[LookupSingle, ArtifactInfo | None]
 ):
     """One optional environment artifact specified in a task data field."""
 

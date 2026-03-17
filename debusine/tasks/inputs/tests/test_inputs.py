@@ -108,7 +108,7 @@ class InputTests[TI: TaskInput[Any]](TestCase):
         # Mock check_category
         self.check_category = self.enterContext(
             mock.patch(
-                "debusine.tasks.inputs.inputs.ArtifactInput.check_category"
+                "debusine.tasks.inputs.inputs.BaseArtifactInput.check_category"
             )
         )
 
