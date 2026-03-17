@@ -1173,6 +1173,20 @@ class APTMirror(BaseServerTask[APTMirrorData]):
             return WorkRequestResults.SUCCESS
 
     @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        # Compute dynamic task to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # TODO: of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = self.compute_dynamic_data()
+        return (
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
+        )
+
+    @override
     def get_label(self) -> str:
         """Return the task label."""
         return f"mirror {self.data.collection} from {self.data.url}"

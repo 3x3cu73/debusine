@@ -47,7 +47,9 @@ class PackageUpload(
         input_upload = self.work_request.lookup_single(
             self.data.input.upload, expect_type=LookupChildType.ARTIFACT
         ).artifact
-        return PackageUploadDynamicData(input_upload_id=input_upload.id)
+        dynamic_data = PackageUploadDynamicData(input_upload_id=input_upload.id)
+        self.save_field_values(dynamic_data)
+        return dynamic_data
 
     def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""

@@ -42,10 +42,6 @@ from debusine.tasks.models import LookupSingle
 class GenerateSuiteIndexesTestsBase(ServerTaskTestCase[GenerateSuiteIndexes]):
     """Tests for :py:class:`GenerateSuiteIndexes`."""
 
-    def setUp(self) -> None:
-        super().setUp()
-        self.with_dynamic_data = True
-
     def create_work_request(
         self,
         *,
@@ -116,7 +112,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.compute_dynamic_data(self.task),
+            self.compute_dynamic_data(self.task, strip_task_inputs=True),
             GenerateSuiteIndexesDynamicData(
                 suite_collection_id=self.bookworm.pk
             ),
@@ -406,10 +402,6 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
     }
 
     scenario = scenarios.UIPlayground(set_current=True)
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.with_dynamic_data = True
 
     def test_execute(self) -> None:
         """Test end-to-end execution."""

@@ -108,13 +108,13 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
 ):
     """Common base for server task tests."""
 
-    #: Set to True to have dynamic data computed for a test
-    with_dynamic_data: bool
+    #: Set to True for the task to be marked running
+    mark_running: bool
 
     @override
     def setUp(self) -> None:
         super().setUp()
-        self.with_dynamic_data = False
+        self.mark_running = True
 
     @override
     def work_request_create(self, **kwargs: Any) -> WorkRequest:
@@ -124,10 +124,9 @@ class ServerTaskTestCase[TaskClass: BaseServerTask[Any, Any]](
             task_name=self.task_class.name,
             task_data=self.task_class.task_data_type(**task_data),
         )
-        if self.with_dynamic_data:
-            self.playground.advance_work_request(
-                work_request, assign_new_worker=True
-            )
+        self.playground.advance_work_request(
+            work_request, mark_running=self.mark_running
+        )
         return work_request
 
     @override
