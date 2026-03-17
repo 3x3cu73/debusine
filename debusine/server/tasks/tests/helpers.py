@@ -16,8 +16,10 @@ import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.db.models import WorkRequest
 from debusine.db.tasks import DBTask
+from debusine.db.tasks.mock_resolver import MockFieldResolver
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.tasks.wait import BaseWaitTask
+from debusine.tasks import inputs
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helpers import CurrentTaskAccessor, TaskTestCase
 from debusine.test.django import TestCase
@@ -28,8 +30,16 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
 ):
     """Common base for DBTask tests."""
 
+    #: Field resolver for the test
+    resolver: MockFieldResolver
+
     #: Shortcut to self.task.work_request
     work_request = CurrentTaskAccessor[WorkRequest]()
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.resolver = MockFieldResolver()
 
     @abc.abstractmethod
     def work_request_create(self, **kwargs: Any) -> WorkRequest:
@@ -57,17 +67,24 @@ class DBTaskTestCase[TaskClass: DBTask[Any, Any]](
         self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
+        self.task.resolve_inputs(inputs.Stage.PENDING)
         return self.task.compute_scheduler_tags()
 
     # TODO: this currently cannot use self.task because it cannot be typed to
     # return the task's dynamic data type. Passing self.task is shorter to type
     # than casting or passing the dynamic data type
     def compute_dynamic_data[DTD: BaseDynamicTaskData](
-        self, task: DBTask[Any, DTD] | None = None
+        self,
+        task: DBTask[Any, DTD] | None = None,
+        strip_task_inputs: bool = False,
     ) -> DTD:
         """Compute dynamic data for this task."""
         task = task or self.task
-        return task.compute_dynamic_data()
+        task.resolve_inputs(inputs.Stage.RUNNING)
+        ddata = task.compute_dynamic_data()
+        if strip_task_inputs:
+            ddata.task_input_fields = {}
+        return ddata
 
     @override
     def build_expected_tag_candidates(

@@ -42,6 +42,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.lookups import LookupCache
 from debusine.db.playground import scenarios
+from debusine.db.tasks.mock_resolver import MockFieldResolver
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.project.celery import TaskWithBetterArgumentRepresentation
 from debusine.server.scheduler import (
@@ -57,7 +58,6 @@ from debusine.server.tasks.wait.models import ConfirmData, DelayData
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
-from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import (
     ActionSkipIfLookupResultChanged,
     BackendType,
@@ -90,6 +90,8 @@ if TYPE_CHECKING:
 class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
+    scenario = scenarios.DefaultContext()
+
     SAMPLE_TASK_DATA = SbuildData(
         input=SbuildInput(source_artifact=10),
         environment="debian/match:codename=sid",
@@ -108,6 +110,7 @@ class SchedulerTestCase(PlaygroundTestCase):
         self.resolver = MockFieldResolver(
             extra_repositories=None,
             debusine_fqdn="debusine.example.net",
+            task_configuration=None,
         )
         self.resolver.set_field_artifact(
             "environment",
@@ -126,7 +129,12 @@ class SchedulerTestCase(PlaygroundTestCase):
                 dsc_fields={"Package": "hello", "Version": "1.0-1"},
             ),
         )
+        self.resolver.set_field_artifacts("input_binary_artifacts")
         self.resolver.set_field_artifacts("input_extra_binary_artifacts")
+        self.resolver.set_collection(
+            "task_configuration",
+            self.scenario.default_task_configuration_collection,
+        )
 
     def patch_field_resolver(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
@@ -544,8 +552,6 @@ class SchedulerTransactionTests(SchedulerTestCase, TransactionTestCase):
 class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     """Test schedule_for_worker()."""
 
-    scenario = scenarios.DefaultContext()
-
     def setUp(self) -> None:
         """Initialize test case."""
         super().setUp()
@@ -751,10 +757,11 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    def test_computes_dynamic_data_with_worker_native_architecture(
+    def test_computes_dynamic_data(
         self,
     ) -> None:
         """schedule_for_worker() uses worker arch to compute dynamic data."""
+        self.patch_field_resolver()
         self.worker.dynamic_metadata.update(
             {
                 "system:native_architecture": "i386",
@@ -769,24 +776,6 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 ],
             }
         )
-        self.resolver.set_field_artifact(
-            "environment",
-            id=2,
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data=create_system_tarball_data(),
-        )
-        self.resolver.set_field_artifact(
-            "input_source_artifact",
-            id=1,
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data=DebianSourcePackage(
-                name="hello",
-                version="1.0-1",
-                type="dpkg",
-                dsc_fields={"Package": "hello", "Version": "1.0-1"},
-            ),
-        )
-        self.resolver.set_field_artifacts("input_binary_artifacts")
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's native architecture.
         work_request = self.playground.create_worker_task(
@@ -798,15 +787,16 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             mark_pending=True,
         )
         work_request.save()
+
+        result = self.playground.schedule_for_worker(self.worker)
+        assert isinstance(result, WorkRequest)
+        self.assertEqual(result, work_request)
+        self.assertEqual(result.worker, self.worker)
+
         task_config_collection = (
             self.scenario.default_task_configuration_collection
         )
 
-        result = self.playground.schedule_for_worker(self.worker)
-
-        assert isinstance(result, WorkRequest)
-        self.assertEqual(result, work_request)
-        self.assertEqual(result.worker, self.worker)
         self.assertEqual(
             result.configured_task_data,
             work_request.task_data
@@ -818,7 +808,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         self.assertEqual(
             dynamic_data,
             {
-                "input_source_artifact_id": 1,
+                "input_source_artifact_id": 10,
                 "input_binary_artifacts_ids": [],
                 "environment_id": 2,
                 "subject": "hello",
@@ -834,6 +824,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "environment",
                 "input_binary_artifacts",
                 "input_source_artifact",
+                "task_configuration",
             ],
         )
 

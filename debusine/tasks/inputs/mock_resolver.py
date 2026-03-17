@@ -154,6 +154,7 @@ class MockFieldResolver(ConcreteFieldResolver):
         """Construct a :py:class:`MockTaskDatabase`."""
         self.field_values: dict[str, Any] = {
             "build_architecture": "amd64",
+            "task_configuration": None,
             **field_values,
         }
 

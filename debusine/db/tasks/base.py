@@ -32,11 +32,9 @@ import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
-    CollectionCategory,
     TaskTypes,
     WorkRequestResults,
 )
-from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -44,6 +42,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.tasks.inputs import TaskConfigurationCollection
 from debusine.db.tasks.resolver import DBFieldResolver
 from debusine.server.tags import (
     make_task_provided_tagset,
@@ -102,6 +101,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
     #: Work request backing this task in the DB
     work_request: WorkRequest
+
+    #: Collection to use to look up task configuration
+    task_configuration = TaskConfigurationCollection(stage=inputs.Stage.PENDING)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
@@ -594,29 +596,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
     ) -> tuple[str | None, str | None]:
         """Get subject and configuration context task configuration lookups."""
 
-    def _lookup_task_configuration_collection(self) -> Collection | None:
-        """Lookup the task configuration collection to use for this task."""
-        if (task_configuration := self.data.task_configuration) is None:
-            return None
-
-        # Look up the debusine:task-configuration collection
-        try:
-            lookup_result = self.work_request.lookup_single(
-                lookup=task_configuration,
-                default_category=CollectionCategory.TASK_CONFIGURATION,
-                expect_type=LookupChildType.COLLECTION,
-            )
-        except KeyError:
-            if (
-                task_configuration
-                != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
-            ):
-                raise
-            else:
-                return None
-
-        return lookup_result.collection
-
     def apply_task_configuration(self) -> None:
         """
         Apply task configuration to this task and work request.
@@ -642,14 +621,18 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         # Lookup the task-configuration collection to use
         config_collection: Collection | None = (
-            self._lookup_task_configuration_collection()
+            self.task_configuration.collection
+            if self.task_configuration is not None
+            else None
         )
 
         # Compute the configured task data
 
         # Start from the unconfigured task data
-        self.work_request.configured_task_data = self.data.model_dump(
-            mode="json", exclude_unset=True
+        # Use task data from the work request, as if configured_task_data is
+        # present, it has likely been used to populate self.data
+        self.work_request.configured_task_data = (
+            self.work_request.task_data.copy()
         )
         # Apply configuration if we have a config collection
         changes: Changes | None = None

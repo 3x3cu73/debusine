@@ -25,6 +25,7 @@ from debusine.server.scheduler import schedule
 from debusine.server.tasks.tests.helpers import DBTaskTestCase, SampleBaseDBTask
 from debusine.server.workflows import SbuildWorkflow, Workflow, workflow_utils
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks import inputs
 from debusine.tasks.models import BaseDynamicTaskData
 from debusine.test.django import TestCase
 
@@ -208,6 +209,7 @@ class WorkflowTestCase[TaskClass: Workflow[Any, Any]](
         self,
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         """Invoke compute_scheduler_tags."""
+        self.task.resolve_inputs(inputs.Stage.PENDING)
         return self.task.compute_scheduler_tags()
 
     @override
