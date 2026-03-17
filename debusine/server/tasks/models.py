@@ -46,7 +46,7 @@ class APTMirrorFilter(BaseTaskData):
 class APTMirrorData(BaseTaskData):
     """In-memory task data for the APTMirror task."""
 
-    collection: str
+    collection: LookupSingle
     url: pydantic.AnyUrl
     suite: str
     components: list[str] | None = None
