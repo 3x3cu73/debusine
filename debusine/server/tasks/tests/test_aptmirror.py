@@ -366,7 +366,7 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
 
     def test_collection(self) -> None:
         """`collection` looks up the requested collection by name."""
-        self.assertEqual(self.task.collection, self.bookworm)
+        self.assertEqual(self.task.collection.collection, self.bookworm)
 
     def test_collection_nonexistent(self) -> None:
         """`collection` raises exception: collection doesn't exist."""
@@ -374,8 +374,8 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with self.assertRaisesRegex(
             TaskConfigError,
             (
-                "Collection 'nonexistent' in 'debusine/System' with category "
-                "'debian:suite' not found"
+                "Collection 'nonexistent' in debusine/System with category "
+                "'debian:suite' not found for field 'collection'"
             ),
         ):
             self.task.collection
@@ -387,8 +387,8 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with self.assertRaisesRegex(
             TaskConfigError,
             (
-                "Collection 'bookworm' in 'debusine/System' with category "
-                "'debian:suite' not found"
+                "Collection 'bookworm' in debusine/System with category"
+                " 'debian:suite' not found for field 'collection'"
             ),
         ):
             self.task.collection
@@ -401,11 +401,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         with self.assertRaisesRegex(
             TaskConfigError,
             (
-                "Collection 'bookworm' in 'debusine/System' with category "
-                "'debian:suite' not found"
+                "Collection 'bookworm' in debusine/System with category "
+                "'debian:suite' not found for field 'collection'"
             ),
         ):
-            self.task.collection
+            self.task
 
     def test_authentication_data_none(self) -> None:
         self.assertIsNone(self.task.authentication_data)
@@ -2270,12 +2270,6 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
         collection = self.bookworm
-        self.playground.create_group_role(
-            self.task.workspace,
-            Workspace.Roles.CONTRIBUTOR,
-            users=[self.work_request.created_by],
-        )
-
         packages_entry = self.write_sample_binary_package(
             temp_path,
             "libhello1",
@@ -2284,6 +2278,11 @@ class APTMirrorTests(ServerTaskTestCase[APTMirror]):
             srcpkg_name="hello",
             srcpkg_version="1:1.0-1",
             section="libs",
+        )
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.work_request.created_by],
         )
         self.work_request.set_current()
 

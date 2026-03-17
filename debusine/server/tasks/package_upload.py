@@ -20,8 +20,7 @@ import tenacity
 from fabric import Connection
 
 from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
-from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact
+from debusine.db.tasks.inputs import ArtifactInput
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import (
     PackageUploadData,
@@ -40,22 +39,20 @@ class PackageUpload(
     """Task that uploads Debian packages to an upload queue."""
 
     TASK_VERSION = 1
+    upload = ArtifactInput(field="input.upload")
 
     @override
     def compute_dynamic_data(self) -> PackageUploadDynamicData:
         """Resolve artifact lookups for this task."""
-        input_upload = self.work_request.lookup_single(
-            self.data.input.upload, expect_type=LookupChildType.ARTIFACT
-        ).artifact
-        dynamic_data = PackageUploadDynamicData(input_upload_id=input_upload.id)
+        dynamic_data = PackageUploadDynamicData(
+            input_upload_id=self.upload.artifact_id
+        )
         self.save_field_values(dynamic_data)
         return dynamic_data
 
     def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""
-        assert self.dynamic_data
-
-        upload = Artifact.objects.get(id=self.dynamic_data.input_upload_id)
+        upload = self.upload.artifact
         if upload.category != ArtifactCategory.UPLOAD:
             self.append_to_log_file(
                 "fetch_upload.log",

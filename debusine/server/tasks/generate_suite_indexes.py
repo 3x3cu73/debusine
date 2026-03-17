@@ -42,15 +42,14 @@ from django_pglocks import advisory_lock
 
 from debusine.artifacts import RepositoryIndex
 from debusine.artifacts.models import ArtifactCategory, WorkRequestResults
-from debusine.client.models import LookupChildType
 from debusine.db.locks import LockError, LockType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    Collection,
     CollectionItem,
     FileInArtifact,
 )
+from debusine.db.tasks.inputs import CollectionInput
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import (
     GenerateSuiteIndexesData,
@@ -295,6 +294,8 @@ class GenerateSuiteIndexes(
 
     TASK_VERSION = 1
 
+    suite = CollectionInput(field="suite_collection")
+
     @override
     def post_init(self) -> None:
         super().post_init()
@@ -304,20 +305,11 @@ class GenerateSuiteIndexes(
     @override
     def compute_dynamic_data(self) -> GenerateSuiteIndexesDynamicData:
         """Resolve lookups for this task."""
-        suite_collection = self.work_request.lookup_single(
-            self.data.suite_collection, expect_type=LookupChildType.COLLECTION
-        ).collection
         dynamic_data = GenerateSuiteIndexesDynamicData(
-            suite_collection_id=suite_collection.id
+            suite_collection_id=self.suite.collection_id
         )
         self.save_field_values(dynamic_data)
         return dynamic_data
-
-    @cached_property
-    def suite(self) -> Collection:
-        """The `debian:suite` collection this task is operating on."""
-        assert self.dynamic_data is not None
-        return Collection.objects.get(id=self.dynamic_data.suite_collection_id)
 
     @cached_property
     def components(self) -> list[str]:
@@ -326,7 +318,7 @@ class GenerateSuiteIndexes(
             components = self.suite.data["components"]
         except KeyError:
             raise TaskConfigError(
-                f"Collection '{self.data.suite_collection}' has no "
+                f"Collection '{self.suite.lookup}' has no "
                 f"'components' configuration"
             )
         else:
@@ -372,7 +364,7 @@ class GenerateSuiteIndexes(
             self.workspace,
             created_by_work_request=self.work_request,
         )
-        self.suite.manager.add_artifact(
+        self.suite.collection.manager.add_artifact(
             artifact,
             user=self.work_request.created_by,
             workflow=self.work_request.parent,
@@ -422,7 +414,7 @@ class GenerateSuiteIndexes(
         """Generate a ``Sources`` file."""
         qs: QuerySet[CollectionItem] = (
             CollectionItem.objects.artifacts_in_collection(
-                parent_collection=self.suite,
+                parent_collection=self.suite.collection,
                 category=ArtifactCategory.SOURCE_PACKAGE,
             )
             .active_at(self.data.generate_at)
@@ -652,7 +644,7 @@ class GenerateSuiteIndexes(
             architectures.add("all")
         qs: QuerySet[CollectionItem] = (
             CollectionItem.objects.artifacts_in_collection(
-                parent_collection=self.suite,
+                parent_collection=self.suite.collection,
                 category=ArtifactCategory.BINARY_PACKAGE,
             )
             .active_at(self.data.generate_at)
@@ -876,7 +868,7 @@ class GenerateSuiteIndexes(
 
     def _find_indexes(self) -> QuerySet[CollectionItem]:
         """Find index items in the suite collection."""
-        return self.suite.child_items.filter(
+        return self.suite.collection.child_items.filter(
             child_type=CollectionItem.Types.ARTIFACT,
             name__regex=(
                 r"^index:([^/]*/[^/]*/(Sources|Packages)[^/]*|Release)$"
@@ -925,7 +917,7 @@ class GenerateSuiteIndexes(
                 # enough mirrored collections for there to be a collision,
                 # then it just means that the colliding collections can't
                 # have indexes generated for them simultaneously.
-                self.suite.id & (2**31 - 1),
+                self.suite.collection_id & (2**31 - 1),
             ),
             wait=False,
         ) as acquired:
@@ -959,20 +951,6 @@ class GenerateSuiteIndexes(
                     temp_path=temp_path, newer_item=newer_item
                 )
                 return WorkRequestResults.SUCCESS
-
-    @override
-    def get_task_configuration_subject_context(
-        self,
-    ) -> tuple[str | None, str | None]:
-        # Compute dynamic task to extract subject and
-        # configuration_context
-        # TODO: these values can be computed in a separate methods if the rest
-        # TODO: of compute_dynamic_data becomes too expensive to run twice
-        early_dynamic_task_data = self.compute_dynamic_data()
-        return (
-            early_dynamic_task_data.subject,
-            early_dynamic_task_data.configuration_context,
-        )
 
     @override
     def get_label(self) -> str:
