@@ -367,7 +367,7 @@ API call:
 
 * ``server_type`` (string):
   Name of the server type to launch.
-  `Available options <https://www.hetzner.com/cloud/#pricing>`_.
+  `Available options <https://www.hetzner.com/cloud/>`_.
 
 * ``image_name`` (string):
   The Hetzner Cloud image ID.
