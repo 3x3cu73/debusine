@@ -92,7 +92,7 @@ from debusine.db.models.scopes import Scope
 from debusine.db.models.worker_pools import WorkerPoolTaskExecutionStatistics
 from debusine.db.models.workspaces import Workspace
 from debusine.server import notifications
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, inputs
 from debusine.tasks.models import (
     ActionRecordInTaskHistory,
     ActionRetryWithDelays,
@@ -2327,6 +2327,7 @@ class WorkRequest(models.Model):
         except TaskConfigError:
             return False
         try:
+            task.resolve_inputs(inputs.Stage.RUNNING)
             task.compute_dynamic_data()
         except LookupError:
             return False
@@ -3250,6 +3251,12 @@ class WorkRequest(models.Model):
                     ),
                 )
 
+    def apply_task_configuration(self) -> None:
+        """Apply task configuration, filling configured_task_data."""
+        task = self.get_task()
+        task.resolve_inputs(inputs.Stage.PENDING)
+        task.apply_task_configuration()
+
     def mark_pending(self) -> None:
         """Worker is ready for execution."""
         if self.status != self.Statuses.BLOCKED:
@@ -3261,8 +3268,8 @@ class WorkRequest(models.Model):
         self.pending_at = timezone.now()
         self.status = self.Statuses.PENDING
 
+        # INTERNAL tasks do not support configuration
         if self.task_type != TaskTypes.INTERNAL:
-            # INTERNAL tasks do not support configuration
             self.apply_task_configuration()
 
         self.save()
@@ -3521,11 +3528,6 @@ class WorkRequest(models.Model):
             previous_status,
         )
 
-    def apply_task_configuration(self) -> None:
-        """Apply task configuration, filling configured_task_data."""
-        task = self.get_task()
-        task.apply_task_configuration()
-
     def compute_dynamic_data(self) -> None:
         """Validate configured task data and populate dynamic task data."""
         assert self.configured_task_data is not None
@@ -3535,6 +3537,7 @@ class WorkRequest(models.Model):
             exc.add_parent_message("Configured task data is invalid")
             raise
 
+        configured_task.resolve_inputs(inputs.Stage.RUNNING)
         dynamic_task_data = configured_task.compute_dynamic_data()
         self.dynamic_task_data = dynamic_task_data.model_dump(
             mode="json", exclude_unset=True

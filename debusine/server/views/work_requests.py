@@ -68,7 +68,7 @@ from debusine.server.views.rest import (
     IsUserTokenAuthenticated,
     IsWorkerTokenAuthenticated,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, inputs
 from debusine.tasks.models import ActionTypes
 
 logger = logging.getLogger(__name__)
@@ -187,6 +187,26 @@ class WorkRequestView(
                 title='Cannot create task',
                 detail=f"Task data: {w.task_data} Error: {exception!r}",
                 pydantic_validation_errors=errors,
+            )
+
+        try:
+            task.resolve_inputs(inputs.Stage.RUNNING)
+        except Exception as exc:
+            if isinstance(exc, AssertionError):
+                logger.exception(
+                    (
+                        "Assertion failed resolving input fields"
+                        " for task %s with data %s"
+                    ),
+                    task_name,
+                    w.task_data,
+                )
+            raise DebusineAPIException(
+                title=(
+                    "Cannot create work request:"
+                    " error resolving task input fields"
+                ),
+                detail=f"Task data: {w.task_data} Error: {exc!r}",
             )
 
         try:

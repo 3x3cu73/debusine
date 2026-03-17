@@ -609,6 +609,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         )
         lookup = f"test@{CollectionCategory.TEST}/name:foo"
         work_request = self.create_sample_sbuild_work_request()
+        work_request.scheduler_tags_required = []
         work_request.event_reactions = EventReactions(
             on_assignment=[
                 ActionSkipIfLookupResultChanged(
@@ -666,6 +667,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     def test_with_failing_configure_call(self) -> None:
         """schedule_for_worker() skips invalid data and marks it as an error."""
         work_request = self.create_sample_sbuild_work_request()
+        work_request.scheduler_tags_required = []
         # invalid: it's missing required properties
         work_request.configured_task_data = {}
         work_request.save()
@@ -705,6 +707,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     def test_with_failing_compute_dynamic_data(self) -> None:
         """schedule_for_worker() handles failure to compute dynamic data."""
         work_request = self.create_sample_sbuild_work_request()
+        work_request.scheduler_tags_required = []
         work_request.task_data["backend"] = BackendType.UNSHARE
         work_request.task_data["environment"] = "bad-lookup"
         work_request.save()
@@ -855,6 +858,8 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         work_request = (
             self.create_sample_sbuild_work_request()
         )  # is sbuild task
+        work_request.scheduler_tags_required = []
+        work_request.save()
         self.set_tasks_allowlist(["sbuild"])
         self.set_tasks_denylist(["sbuild"])
 
@@ -873,6 +878,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             (10, 1),
         ):
             work_request = self.create_sample_sbuild_work_request()
+            work_request.scheduler_tags_required = []
             work_request.priority_base = priority_base
             work_request.priority_adjustment = priority_adjustment
             work_request.save()
@@ -889,6 +895,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         list_of_work_requests = []
         for offset in (1, 0, 2):  # The second object created will be the oldest
             work_request = self.create_sample_sbuild_work_request()
+            work_request.scheduler_tags_required = []
             work_request.created_at = now + dt.timedelta(seconds=offset)
             work_request.save()
             list_of_work_requests.append(work_request)

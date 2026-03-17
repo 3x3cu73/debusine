@@ -250,9 +250,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         :return: the boolean result of the check.
         :rtype: bool.
         """
-        # Ensure fields required for configuration are filled
-        self.prepare_for_configuration()
-
+        self.resolve_inputs(inputs.Stage.RUNNING)
         worker_type = worker_metadata.get("system:worker_type")
         if (self.TASK_TYPE, worker_type) not in {
             (TaskTypes.WORKER, WorkerType.EXTERNAL),
@@ -360,6 +358,8 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
     def compute_dynamic_data(self) -> DTD:
         """
         Compute dynamic data for this task.
+
+        This method requires task input fields resolved for stage RUNNING.
 
         The computed dynamic data contains saved task input fields. When
         overriding this method without calling super, one needs to make sure
@@ -583,8 +583,10 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
 
-    def prepare_for_configuration(self) -> None:
-        """Prepare the task for applying task configuration."""
+    def resolve_inputs(self, stage: "inputs.Stage") -> None:
+        """Resolve input fields."""
+        resolver = DBFieldResolver(self)
+        resolver.resolve_inputs(self, stage=stage)
 
     @abstractmethod
     def get_task_configuration_subject_context(
@@ -623,6 +625,8 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         Previously computed task configuration, scheduler tasks and dynamic
         data are reset.
+
+        This method requires task input fields resolved for stage PENDING.
         """
         import debusine.tasks.tags as ttags
         import debusine.worker.tags as wtags
@@ -635,8 +639,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         self.work_request.dynamic_task_data = None
         self.work_request.scheduler_tags_provided = []
         self.work_request.scheduler_tags_required = []
-
-        self.prepare_for_configuration()
 
         # Lookup the task-configuration collection to use
         config_collection: Collection | None = (
@@ -755,11 +757,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         return self.task.get_input_artifacts_ids()
 
     @override
-    def prepare_for_configuration(self) -> None:
-        resolver = DBFieldResolver(self)
-        resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
-
-    @override
     def get_task_configuration_subject_context(
         self,
     ) -> tuple[str | None, str | None]:
@@ -778,8 +775,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def compute_dynamic_data(self) -> DTD:
-        resolver = DBFieldResolver(self)
-        resolver.resolve_inputs(self)
         dynamic_data = self.task.compute_dynamic_data()
         self.save_field_values(dynamic_data)
         return dynamic_data

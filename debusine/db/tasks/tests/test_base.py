@@ -300,6 +300,7 @@ class DBProxyTaskTests(TestCase):
     def test_compute_dynamic_data_saves_fields(self) -> None:
         # TODO: update test when DBTask also has a field
         task = self.make_task_with_inputs()
+        task.resolve_inputs(inputs.Stage.RUNNING)
         ddata = task.compute_dynamic_data()
         self.assertEqual(
             ddata.task_input_fields, {"test_field": "debusine.example.org"}
@@ -392,9 +393,6 @@ class ApplyTaskConfigurationTests(TestCase):
 
     def patch_task[T: DBTask[Any, Any]](self, task: T) -> T:
         """Mock relevant methods called by apply_task_configuration."""
-        self.prepare_for_configuration = self.enterContext(
-            mock.patch.object(task, "prepare_for_configuration")
-        )
         self.lookup_task_configuration_collection = self.enterContext(
             mock.patch.object(
                 task,
@@ -428,7 +426,6 @@ class ApplyTaskConfigurationTests(TestCase):
         self, task: DBTask[Any, Any], with_task_config: bool = True
     ) -> None:
         """The task has been configured."""
-        self.prepare_for_configuration.assert_called_once()
         self.lookup_task_configuration_collection.assert_called_once()
         if with_task_config:
             self.apply_configuration.assert_called_once_with(
@@ -521,13 +518,16 @@ class ApplyTaskConfigurationTests(TestCase):
         self.work_request.scheduler_tags_required = ["required"]
 
         task = self.get_task()
-        self.prepare_for_configuration.side_effect = RuntimeError(
-            "expected error"
-        )
-        with self.assertRaisesRegex(RuntimeError, "expected error"):
+        with (
+            mock.patch.object(
+                task,
+                "_lookup_task_configuration_collection",
+                side_effect=RuntimeError("expected error"),
+            ),
+            self.assertRaisesRegex(RuntimeError, "expected error"),
+        ):
             task.apply_task_configuration()
 
-        self.lookup_task_configuration_collection.assert_not_called()
         self.apply_configuration.assert_not_called()
         self.compute_scheduler_tags.assert_not_called()
         self.assertNotConfigured()
@@ -557,6 +557,7 @@ class ApplyTaskConfigurationTests(TestCase):
 
     def test_apply_configuration_fails(self) -> None:
         task = self.get_task()
+        task.resolve_inputs(inputs.Stage.PENDING)
         self.apply_configuration.side_effect = TaskConfigError("expected error")
         with self.assertRaisesRegex(TaskConfigError, "expected error"):
             task.apply_task_configuration()
@@ -579,6 +580,7 @@ class ApplyTaskConfigurationTests(TestCase):
         tagset_add = self.enterContext(
             self.spy("debusine.server.tags.Tagset.add")
         )
+        task.resolve_inputs(inputs.Stage.RUNNING)
         task.apply_task_configuration()
 
         self.assertEqual(

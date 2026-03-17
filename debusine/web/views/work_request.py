@@ -42,7 +42,7 @@ from debusine.db.tasks import DBTask
 from debusine.server.tasks.wait import Confirm
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, inputs
 from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
@@ -723,7 +723,9 @@ class WorkRequestCreateView(
         self.object = form.save(commit=False)
 
         try:
-            self.object.get_task().compute_dynamic_data()
+            task = self.object.get_task()
+            task.resolve_inputs(inputs.Stage.RUNNING)
+            task.compute_dynamic_data()
         except Exception as exc:
             form.add_error("task_data", f"Invalid task data: {exc}")
             return self.form_invalid(form)
