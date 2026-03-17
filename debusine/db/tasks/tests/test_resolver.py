@@ -32,6 +32,7 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.db.tasks import DBWorkerProxyTask
+from debusine.db.tasks.models import DBArtifactInfo, DBBaseTaskInputArtifact
 from debusine.db.tasks.resolver import DBFieldResolver
 from debusine.tasks import BaseTaskWithExecutor, TaskConfigError
 from debusine.tasks.executors import ExecutorImageCategory
@@ -85,24 +86,26 @@ class DBFieldResolverTests(TestCase):
         resolver = self.resolver()
 
         lookup = "debian@debian:environments/match:codename=bookworm"
+        result = resolver.lookup_single_artifact(lookup, label="test")
         self.assertEqual(
-            resolver.lookup_single_artifact(lookup, label="test"),
-            resolver.artifact_as_artifactinfo(
-                artifact, label="test", lookup=lookup
-            ),
+            result,
+            DBArtifactInfo.from_artifact(artifact, label="test", lookup=lookup),
         )
+        with self.assertNumQueries(0):
+            self.assertEqual(result.artifact, artifact)
 
         lookup = "debian/match:codename=bookworm"
-        self.assertEqual(
-            resolver.lookup_single_artifact(
-                lookup,
-                default_category=CollectionCategory.ENVIRONMENTS,
-                label="test",
-            ),
-            resolver.artifact_as_artifactinfo(
-                artifact, lookup=lookup, label="test"
-            ),
+        result = resolver.lookup_single_artifact(
+            lookup,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            label="test",
         )
+        self.assertEqual(
+            result,
+            DBArtifactInfo.from_artifact(artifact, lookup=lookup, label="test"),
+        )
+        with self.assertNumQueries(0):
+            self.assertEqual(result.artifact, artifact)
         with self.assertRaisesRegex(
             LookupError,
             "'debian' does not specify a category and the context does not "
@@ -139,10 +142,13 @@ class DBFieldResolverTests(TestCase):
         self.assertCountEqual(
             result.artifacts,
             [
-                resolver.artifact_as_basetaskinputartifact(artifact)
+                DBBaseTaskInputArtifact.from_artifact(artifact)
                 for artifact in artifacts
             ],
         )
+        with self.assertNumQueries(0):
+            self.assertEqual([r.artifact for r in result.artifacts], artifacts)
+
         self.assertEqual(result.label, "test")
         self.assertEqual(result.lookup, lookup)
 
@@ -155,10 +161,12 @@ class DBFieldResolverTests(TestCase):
         self.assertCountEqual(
             result.artifacts,
             [
-                resolver.artifact_as_basetaskinputartifact(artifact)
+                DBBaseTaskInputArtifact.from_artifact(artifact)
                 for artifact in artifacts
             ],
         )
+        with self.assertNumQueries(0):
+            self.assertEqual([r.artifact for r in result.artifacts], artifacts)
         self.assertEqual(result.label, "test")
         self.assertEqual(result.lookup, lookup)
 
@@ -197,12 +205,12 @@ class DBFieldResolverTests(TestCase):
         )
         self.assertCountEqual(
             result.artifacts,
-            [
-                resolver.artifact_as_basetaskinputartifact(
-                    upload_artifacts.source
-                )
-            ],
+            [DBBaseTaskInputArtifact.from_artifact(upload_artifacts.source)],
         )
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                result.artifacts[0].artifact, upload_artifacts.source
+            )
         self.assertEqual(result.lookup, empty_lookup_multiple)
         self.assertEqual(result.label, "test")
 
@@ -224,10 +232,15 @@ class DBFieldResolverTests(TestCase):
         self.assertCountEqual(
             result.artifacts,
             [
-                resolver.artifact_as_basetaskinputartifact(artifact)
+                DBBaseTaskInputArtifact.from_artifact(artifact)
                 for artifact in upload_artifacts.binaries
             ],
         )
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                [r.artifact for r in result.artifacts],
+                upload_artifacts.binaries,
+            )
         self.assertEqual(result.lookup, empty_lookup_multiple)
         self.assertEqual(result.label, "test")
 
@@ -243,12 +256,12 @@ class DBFieldResolverTests(TestCase):
         )
         self.assertCountEqual(
             result.artifacts,
-            [
-                resolver.artifact_as_basetaskinputartifact(
-                    upload_artifacts.source
-                )
-            ],
+            [DBBaseTaskInputArtifact.from_artifact(upload_artifacts.source)],
         )
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                result.artifacts[0].artifact, upload_artifacts.source
+            )
         self.assertEqual(result.lookup, empty_lookup_multiple)
         self.assertEqual(result.label, "test")
 
@@ -515,6 +528,14 @@ class SuiteArchiveInputTests(TestCase):
                 ),
             ]
         )
+
+    def test_suite_archive_have_cached_models(self) -> None:
+        suite, archive = self.resolver.resolve_suitearchiveinput(self.field)
+        assert archive is not None
+        with self.assertNumQueries(0):
+            self.assertEqual(suite.collection, self.sid)
+        with self.assertNumQueries(0):
+            self.assertEqual(archive.collection, self.archive)
 
     def test_lookup_archive_in_suite_workspace(self) -> None:
         ws_other = self.playground.create_workspace(name="other", public=True)

@@ -168,6 +168,7 @@ class ConcreteTaskInput(TaskInput[str]):
 
     def __init__(self, value: str) -> None:
         """Resolve input field to a string constant."""
+        super().__init__()
         self.value = value
 
     @override
@@ -257,12 +258,36 @@ class TaskFieldContainerTests(TestCase):
         class Container(TaskFieldContainer):
             field = ConcreteTaskInput("test")
 
+        class ChildContainer(TaskFieldContainer):
+            child_field = ConcreteTaskInput("test_child")
+
         self.container = Container()
+        self.child_container = ChildContainer()
 
     def test_field_is_resolved(self) -> None:
         self.assertFalse(self.container.field_is_resolved("field"))
         self.container.field = "foo"
         self.assertTrue(self.container.field_is_resolved("field"))
+
+    def test_iter_all_fields(self) -> None:
+        self.assertEqual(
+            list(self.container.iter_all_fields()),
+            [(self.container, self.container.inputs["field"])],
+        )
+
+    def test_iter_all_fields_with_child(self) -> None:
+        self.container.child_task_field_container = self.child_container
+
+        self.assertEqual(
+            list(self.container.iter_all_fields()),
+            [
+                (self.container, self.container.inputs["field"]),
+                (
+                    self.child_container,
+                    self.child_container.inputs["child_field"],
+                ),
+            ],
+        )
 
     def test_save_field_values(self) -> None:
         self.container.field = "field value"
@@ -274,6 +299,19 @@ class TaskFieldContainerTests(TestCase):
 
         self.assertEqual(dynamic_data.task_input_fields["field"], "field value")
         self.assertIn("task_input_fields", dynamic_data.model_fields_set)
+
+    def test_save_field_values_with_child(self) -> None:
+        self.container.child_task_field_container = self.child_container
+
+        self.container.field = "field value"
+        self.child_container.child_field = "child field value"
+
+        dynamic_data = BaseDynamicTaskData()
+        self.container.save_field_values(dynamic_data)
+        self.assertEqual(dynamic_data.task_input_fields["field"], "field value")
+        self.assertEqual(
+            dynamic_data.task_input_fields["child_field"], "child field value"
+        )
 
     def test_save_field_values_preserve_existing(self) -> None:
         self.container.field = "field value"
@@ -298,6 +336,19 @@ class TaskFieldContainerTests(TestCase):
         self.container.restore_field_values(dynamic_data)
         self.assertTrue(self.container.field_is_resolved("field"))
         self.assertEqual(self.container.field, "field value")
+
+    def test_restore_field_values_with_child(self) -> None:
+        self.container.child_task_field_container = self.child_container
+        dynamic_data = BaseDynamicTaskData()
+        dynamic_data.task_input_fields["field"] = "field value"
+        dynamic_data.task_input_fields["child_field"] = "child field value"
+        self.assertFalse(self.container.field_is_resolved("field"))
+        self.assertFalse(self.child_container.field_is_resolved("child_field"))
+        self.container.restore_field_values(dynamic_data)
+        self.assertTrue(self.container.field_is_resolved("field"))
+        self.assertTrue(self.child_container.field_is_resolved("child_field"))
+        self.assertEqual(self.container.field, "field value")
+        self.assertEqual(self.child_container.child_field, "child field value")
 
     def test_restore_field_values_ignores_undefined_fields(self) -> None:
         dynamic_data = BaseDynamicTaskData()

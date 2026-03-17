@@ -918,6 +918,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 "extra_repositories",
                 "input_extra_binary_artifacts",
                 "input_source_artifact",
+                "task_configuration",
             ],
         )
         self.assertCountEqual(
@@ -1095,6 +1096,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
                 "extra_repositories",
                 "input_extra_binary_artifacts",
                 "input_source_artifact",
+                "task_configuration",
             ],
         )
         self.assertCountEqual(

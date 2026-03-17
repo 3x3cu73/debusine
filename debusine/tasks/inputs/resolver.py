@@ -151,15 +151,8 @@ class FieldResolver(ABC):
         This will look up information required by the input using this task
         database, and make it available to task methods.
         """
-        # Prevent import loop
-        from debusine.tasks.inputs import Stage
-
-        if stage is None:
-            stage = Stage.RUNNING
-        for inp in container.inputs.values():
-            if inp.stage > stage:
-                continue
-            container.__dict__[inp.name] = inp.resolve(self)
+        for cont, inp in container.iter_all_fields(stage):
+            cont.__dict__[inp.name] = inp.resolve(self)
 
     @abstractmethod
     def lookup_environment(

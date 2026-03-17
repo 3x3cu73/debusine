@@ -9,6 +9,7 @@
 
 """Tests for the work request views."""
 
+import copy
 import datetime as dt
 import re
 from base64 import b64encode
@@ -281,12 +282,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
     scenario = scenarios.DefaultContextAPI()
     artifact: ClassVar[Artifact]
 
-    def setUp(self) -> None:
-        """Set up common data."""
-        super().setUp()
-        # This token would be used by a debusine client using the API
-        self.token = self.playground.create_user_token()
-
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
@@ -295,6 +290,21 @@ class WorkRequestViewTests(WorkRequestTestCase):
         cls.playground.create_debian_environment(
             codename="sid", architecture="amd64"
         )
+
+    def setUp(self) -> None:
+        """Set up common data."""
+        super().setUp()
+        # This token would be used by a debusine client using the API
+        self.token = self.playground.create_user_token()
+        self.work_request_serialized: dict[str, Any] = {
+            "task_name": "sbuild",
+            "task_data": {
+                "build_components": ["any", "all"],
+                "build_architecture": "amd64",
+                "input": {"source_artifact": self.artifact.id},
+                "environment": "debian/match:codename=sid",
+            },
+        }
 
     def create_test_work_request(
         self, artifact: Artifact | None = None
@@ -343,11 +353,14 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def post_work_requests(
         self,
-        work_request_serialized: dict[str, Any],
+        work_request_serialized: dict[str, Any] | None = None,
         token: Token | None = None,
         scope: str | None = None,
     ) -> TestResponseType:
         """Post work_request to the endpoint api:work-requests."""
+        work_request_serialized = (
+            work_request_serialized or self.work_request_serialized
+        )
         if token is None:
             token = self.token
         headers = {"Token": token.key}
@@ -387,14 +400,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         token.enable()
         token.save()
 
-        work_request_serialized = {
-            "task_name": "sbuild",
-            "task_data": {"foo": "bar"},
-        }
-
         response = self.client.post(
             reverse('api:work-requests'),
-            data=work_request_serialized,
+            data=self.work_request_serialized,
             headers={"token": token.key},
             content_type="application/json",
         )
@@ -565,17 +573,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
         configures_task: bool = True,
     ) -> None:
         """Client POST a WorkRequest and verifies it gets created."""
-        work_request_serialized = {
-            'task_name': 'sbuild',
-            'task_data': {
-                'input': {
-                    'source_artifact': input_artifact_id or self.artifact.id
-                },
-                'build_architecture': 'amd64',
-                'environment': 'debian/match:codename=bookworm',
-            },
-        }
-
+        work_request_serialized = copy.deepcopy(self.work_request_serialized)
+        if input_artifact_id:
+            work_request_serialized["task_data"]["input"]["source_artifact"] = (
+                input_artifact_id
+            )
         if workspace is not None:
             work_request_serialized["workspace"] = workspace.name
 
@@ -625,19 +627,19 @@ class WorkRequestViewTests(WorkRequestTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_testing(self) -> None:
         """Client POST a WorkRequest with a specific workspace."""
-        workspace = self.playground.create_workspace()
-        workspace.name = "Testing"
-        workspace.save()
+        workspace = self.playground.create_workspace(name="Testing")
         self.playground.create_group_role(
             workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.playground.create_debian_environment(
-            codename="bookworm", workspace=workspace
+            codename="sid", workspace=workspace
         )
         artifact = self.playground.create_source_artifact(workspace=workspace)
 
         self.verify_post_success(
-            workspace=workspace, input_artifact_id=artifact.id
+            workspace=workspace,
+            input_artifact_id=artifact.id,
+            configures_task=False,
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
@@ -646,7 +648,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
-        self.playground.create_debian_environment(codename="bookworm")
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
@@ -657,7 +658,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.playground.add_user(
             self.scenario.workspace_owners, self.token.user
         )
-        self.playground.create_debian_environment(codename="bookworm")
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
@@ -678,7 +678,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
             )
             self.playground.create_debian_environment(
-                codename="bookworm", workspace=workspace
+                codename="sid", workspace=workspace
             )
             # These workspaces do not have a default task configuration
             # collection, so configuration does not get apply
@@ -730,12 +730,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
-        work_request_serialized = {
-            'task_name': 'bad-name',
-            'task_data': {'foo': 'bar'},
-        }
+        self.work_request_serialized["task_name"] = "bad-name"
         with self.assert_model_count_unchanged(WorkRequest):
-            response = self.post_work_requests(work_request_serialized)
+            response = self.post_work_requests()
 
         self.assertResponseProblem(
             response,
@@ -748,10 +745,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
-        work_request_serialized = {
-            'task_name': 'servernoop',
-            'task_data': {'foo': 'bar'},
-        }
+        work_request_serialized = {'task_name': 'servernoop', 'task_data': {}}
         with self.assert_model_count_unchanged(WorkRequest):
             response = self.post_work_requests(work_request_serialized)
 
@@ -767,10 +761,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         assert token.user is not None
         self.playground.add_user(self.scenario.workspace_owners, token.user)
 
-        work_request_serialized = {
-            'task_name': 'servernoop',
-            'task_data': {},
-        }
+        work_request_serialized = {'task_name': 'servernoop', 'task_data': {}}
         response = self.post_work_requests(work_request_serialized, token=token)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -780,14 +771,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_too_many_fields(self) -> None:
         """Post request with too many fields: returns HTTP 400 and error."""
-        work_request_serialized = {
-            'task_name': 'sbuild',
-            'task_data': {'foo': 'bar'},
-            'result': 'SUCCESS',
-        }
-
+        self.work_request_serialized["result"] = "SUCCESS"
         with self.assert_model_count_unchanged(WorkRequest):
-            response = self.post_work_requests(work_request_serialized)
+            response = self.post_work_requests()
 
         self.assertResponseProblem(
             response,
@@ -866,16 +852,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
             self.scenario.workspace_owners, self.scenario.user
         )
         channel = "non-existing"
-        work_request_serialized = {
-            "task_name": "sbuild",
-            "event_reactions": {
-                "on_failure": [
-                    {"action": "send-notification", "channel": channel}
-                ]
-            },
+        self.work_request_serialized["event_reactions"] = {
+            "on_failure": [{"action": "send-notification", "channel": channel}]
         }
         with self.assert_model_count_unchanged(WorkRequest):
-            response = self.post_work_requests(work_request_serialized)
+            response = self.post_work_requests()
 
         self.assertResponseProblem(
             response, f"Non-existing channels: ['{channel}']"
@@ -883,12 +864,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_invalid_reaction_events(self) -> None:
         """Post request with an invalid channel: returns HTTP 400 and error."""
-        work_request_serialized = {
-            "task_name": "sbuild",
-            "event_reactions": {"on_invalid": []},
-        }
+        self.work_request_serialized["event_reactions"] = {"on_invalid": []}
         with self.assert_model_count_unchanged(WorkRequest):
-            response = self.post_work_requests(work_request_serialized)
+            response = self.post_work_requests()
 
         self.assertResponseProblem(
             response,
@@ -898,12 +876,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_invalid_data(self) -> None:
         """Post request with an invalid data: returns HTTP 400 and error."""
-        work_request_serialized = {
-            "task_name": "sbuild",
-            "event_reactions": {"on_failure": [{"channel": "my-changes"}]},
+        self.work_request_serialized["event_reactions"] = {
+            "on_failure": [{"channel": "my-changes"}]
         }
         with self.assert_model_count_unchanged(WorkRequest):
-            response = self.post_work_requests(work_request_serialized)
+            response = self.post_work_requests()
 
         self.assertResponseProblem(
             response,
@@ -911,7 +888,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             validation_errors_pattern="Invalid event_reactions",
         )
 
-    def test_post_work_request_compute_dynamic_data_raise_exception(
+    def test_post_work_request_resolve_inputs_raise_exception(
         self,
     ) -> None:
         """
@@ -922,17 +899,80 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.playground.add_user(
             self.scenario.workspace_owners, self.scenario.user
         )
-        work_request_serialized = {
-            "task_name": "sbuild",
-            "task_data": {
-                "build_components": ["any", "all"],
-                "build_architecture": "amd64",
-                "input": {"source_artifact": 536},
-                "environment": "NON-EXISTING/match:codename=trixie",
-            },
-        }
-        with self.assert_model_count_unchanged(WorkRequest):
-            response = self.post_work_requests(work_request_serialized)
+        with (
+            mock.patch(
+                "debusine.db.tasks.DBTask.resolve_inputs",
+                side_effect=KeyError("expected error"),
+            ),
+            self.assert_model_count_unchanged(WorkRequest),
+        ):
+            response = self.post_work_requests()
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: error resolving task input fields",
+            detail_pattern="^Task data: .*Error: .*",
+        )
+
+    def test_post_work_request_resolve_inputs_raise_assertionerror(
+        self,
+    ) -> None:
+        """
+        Post request with data which fails to lookup
+
+        Returns HTTP 400 and error.
+        """
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        with (
+            mock.patch(
+                "debusine.db.tasks.DBTask.resolve_inputs",
+                side_effect=AssertionError("expected error"),
+            ),
+            self.assertLogs(
+                logger=getLogger("debusine.server.views.work_requests"),
+            ) as logs,
+            self.assert_model_count_unchanged(WorkRequest),
+        ):
+            response = self.post_work_requests()
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: error resolving task input fields",
+            detail_pattern="^Task data: .*Error: .*",
+        )
+
+        self.assertEqual(len(logs.records), 1)
+        record = logs.records[0]
+        self.assertEqual(
+            record.msg,
+            (
+                "Assertion failed resolving input fields for task %s with "
+                "data %s"
+            ),
+        )
+        self.assertIsNotNone(record.exc_info)
+
+    def test_post_work_request_apply_task_configuration_raise_exception(
+        self,
+    ) -> None:
+        """
+        Post request with data which fails to lookup
+
+        Returns HTTP 400 and error.
+        """
+        self.playground.add_user(
+            self.scenario.workspace_owners, self.scenario.user
+        )
+        with (
+            mock.patch(
+                "debusine.db.tasks.DBProxyTask.apply_task_configuration",
+                side_effect=ValueError("expected error"),
+            ),
+            self.assert_model_count_unchanged(WorkRequest),
+        ):
+            response = self.post_work_requests()
 
         self.assertResponseProblem(
             response,

@@ -12,7 +12,7 @@
 import datetime as dt
 import re
 from abc import ABC
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterator, Sequence
 from enum import StrEnum
 from functools import partial
 from itertools import chain, groupby
@@ -1669,7 +1669,7 @@ class InputArtifactMultiple(BaseLabeledTaskInput):
     lookup: LookupMultiple
 
     #: Artifact data if it's already known
-    artifacts: list[BaseTaskInputArtifact] = pydantic.Field(
+    artifacts: Sequence[BaseTaskInputArtifact] = pydantic.Field(
         default_factory=list
     )
 

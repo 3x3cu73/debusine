@@ -74,7 +74,8 @@ class UpdateSuitesWorkflowTests(WorkflowTestCase[UpdateSuitesWorkflow]):
 
     def test_compute_dynamic_data(self) -> None:
         self.assertEqual(
-            self.compute_dynamic_data(self.task), BaseDynamicTaskData()
+            self.compute_dynamic_data(self.task, strip_task_inputs=True),
+            BaseDynamicTaskData(),
         )
 
     def test_validate_input(self) -> None:

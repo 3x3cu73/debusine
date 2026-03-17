@@ -27,12 +27,7 @@ from debusine.db.models.auth import User
 from debusine.db.models.collections import Collection, CollectionItem
 from debusine.db.models.work_requests import WorkRequest
 from debusine.db.models.workspaces import Workspace
-from debusine.tasks.models import (
-    ArtifactInfo,
-    InputCollectionSingle,
-    LookupDict,
-    LookupSingle,
-)
+from debusine.tasks.models import LookupDict, LookupSingle
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -116,16 +111,6 @@ class LookupResultArtifact(LookupResult):
     artifact: Artifact
     collection: None
 
-    def as_info(self, lookup: LookupSingle, label: str) -> ArtifactInfo:
-        """Return a serializable summary of this result."""
-        return ArtifactInfo(
-            lookup=lookup,
-            label=label,
-            artifact_id=self.artifact.id,
-            category=self.artifact.category,
-            data=self.artifact.create_data(),
-        )
-
 
 class LookupResultCollection(LookupResult):
     """
@@ -137,21 +122,6 @@ class LookupResultCollection(LookupResult):
     result_type: Literal[LookupResultType.COLLECTION]
     artifact: None
     collection: Collection
-
-    def as_info(
-        self, lookup: LookupSingle, label: str
-    ) -> InputCollectionSingle:
-        """Return a serializable summary of this result."""
-        return InputCollectionSingle(
-            lookup=lookup,
-            label=label,
-            collection_id=self.collection.id,
-            scope_name=self.collection.workspace.scope.name,
-            workspace_name=self.collection.workspace.name,
-            category=self.collection.category,
-            name=self.collection.name,
-            data=self.collection.data,
-        )
 
 
 class LookupCacheGroup[Lookup, Result](

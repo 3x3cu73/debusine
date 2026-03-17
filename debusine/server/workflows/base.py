@@ -44,7 +44,7 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import TaskConfigError, inputs
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
@@ -159,6 +159,10 @@ class Workflow[
     def ensure_dynamic_data(self) -> None:
         """Ensure that this workflow's dynamic task data has been computed."""
         if self.work_request.dynamic_task_data is None:
+            # TODO: this could be moved to when the workflow is marked running,
+            # to match the invariant for other task types that once a task is
+            # running then their dynamic data is populated
+            self.resolve_inputs(inputs.Stage.RUNNING)
             dynamic_task_data = self.compute_dynamic_data()
             self.work_request.dynamic_task_data = dynamic_task_data.model_dump(
                 mode="json", exclude_unset=True

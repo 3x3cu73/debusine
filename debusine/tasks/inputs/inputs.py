@@ -10,7 +10,7 @@
 
 import abc
 import enum
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from collections.abc import Collection as ABCCollection
 from operator import attrgetter
 from types import GenericAlias
@@ -69,6 +69,28 @@ class TaskFieldContainer:
         inputs.update(cls.inputs)
         cls.inputs = inputs
 
+    def __init__(self) -> None:
+        """Initialize a TaskFieldContainer."""
+        super().__init__()
+        #: If set, when fields of this container are resolved, fields of the
+        #: child container are also resolved, using the resolver instantiated
+        #: for the parent container
+        self.child_task_field_container: TaskFieldContainer | None = None
+
+    def iter_all_fields(
+        self, stage: Stage | None = None
+    ) -> Generator[tuple["TaskFieldContainer", "TaskInput[Any]"]]:
+        """Enumerate the fields to resolve, and their container object."""
+        if stage is None:
+            stage = Stage.RUNNING
+
+        for inp in self.inputs.values():
+            if inp.stage > stage:
+                continue
+            yield self, inp
+        if self.child_task_field_container is not None:
+            yield from self.child_task_field_container.iter_all_fields(stage)
+
     def field_is_resolved(self, name: str) -> bool:
         """Return True if the field has been resolved."""
         return name in self.__dict__
@@ -82,8 +104,10 @@ class TaskFieldContainer:
         same BaseDynamicTaskData, as long as their names do not conflict.
         """
         task_input_fields = dynamic_data.task_input_fields
-        for name, field in self.inputs.items():
-            task_input_fields[name] = field.serialize_value(getattr(self, name))
+        for cont, inp in self.iter_all_fields():
+            task_input_fields[inp.name] = inp.serialize_value(
+                getattr(cont, inp.name)
+            )
 
         # We need to perform an assignment to task_input_fields and not just
         # modify it in place, otherwise the pydantic model will consider the
@@ -98,10 +122,11 @@ class TaskFieldContainer:
         this allows multiple field containers to serialize to the same
         BaseDynamicTaskData, as long as their names do not conflict.
         """
-        for name, value in dynamic_data.task_input_fields.items():
-            if (field := self.inputs.get(name)) is None:
+        values = dynamic_data.task_input_fields
+        for cont, inp in self.iter_all_fields():
+            if inp.name not in values:
                 continue
-            setattr(self, name, field.deserialize_value(value))
+            setattr(cont, inp.name, inp.deserialize_value(values[inp.name]))
 
 
 class TaskInputKwargs(TypedDict):

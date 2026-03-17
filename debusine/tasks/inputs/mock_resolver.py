@@ -154,6 +154,7 @@ class MockFieldResolver(ConcreteFieldResolver):
         """Construct a :py:class:`MockTaskDatabase`."""
         self.field_values: dict[str, Any] = {
             "build_architecture": "amd64",
+            "task_configuration": None,
             **field_values,
         }
 
@@ -207,13 +208,9 @@ class MockFieldResolver(ConcreteFieldResolver):
     def resolve_inputs(
         self, task: inputs.TaskFieldContainer, stage: inputs.Stage | None = None
     ) -> None:
-        if stage is None:
-            stage = inputs.Stage.RUNNING
-        for name, inp in task.inputs.items():
-            if inp.stage > stage:
-                continue
-            assert name in self.field_values, (
-                f"Value for field {task.__class__.__name__}.{name}"
+        for cont, inp in task.iter_all_fields(stage):
+            assert inp.name in self.field_values, (
+                f"Value for field {cont.__class__.__name__}.{inp.name}"
                 " was not provided"
             )
-            task.__dict__[name] = self.field_values[name]
+            cont.__dict__[inp.name] = self.field_values[inp.name]

@@ -3494,14 +3494,12 @@ class WorkRequestTests(TestCase):
         ):
             work_request.compute_dynamic_data()
 
-    def test_apply_task_configuration(self) -> None:
-        work_request = self.playground.create_worker_task(
-            task_name="noop", mark_pending=True
-        )
+    def test_mark_pending_applies_task_configuration(self) -> None:
+        work_request = self.playground.create_worker_task(task_name="noop")
         with mock.patch(
             "debusine.db.tasks.DBProxyTask.apply_task_configuration"
         ) as apply_task_configuration:
-            work_request.apply_task_configuration()
+            work_request.mark_pending()
         apply_task_configuration.assert_called_once_with()
 
     def test_used_task_data(self) -> None:

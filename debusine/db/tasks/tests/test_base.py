@@ -9,23 +9,55 @@
 
 """Unit tests for the base DBTask classes."""
 
+import abc
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, ClassVar, cast, override
 from unittest import mock
+
+from django.test import override_settings
 
 import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.models import TaskTypes, WorkRequestResults
-from debusine.db.models import WorkRequest
+from debusine.db.models import Collection, WorkRequest
 from debusine.db.playground import scenarios
 from debusine.db.tasks.base import DBTask, DBWorkerProxyTask
+from debusine.db.tasks.models import DBInputCollectionSingle
 from debusine.server.collections.debusine_task_configuration import Changes
-from debusine.tasks import BaseExternalTask, TaskConfigError
+from debusine.tasks import BaseExternalTask, TaskConfigError, inputs
+from debusine.tasks.inputs.mock_resolver import MockFieldResolver
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.tests.helpers import SampleBaseExternalTask
 from debusine.test.django import TestCase, preserve_db_task_registry
 from debusine.test.test_utils import preserve_task_registry
+
+
+class AbstractTaskWithInputs(SampleBaseExternalTask[BaseTaskData], abc.ABC):
+    """Task class with an input field."""
+
+    TASK_TYPE = TaskTypes.WORKER
+    TASK_VERSION = 1
+
+    test_field = inputs.DebusineFQDNInput()
+
+
+class AbstractDBTaskWithInputs(DBTask[BaseTaskData], abc.ABC):
+    """DBTask class with an input field."""
+
+    TASK_TYPE = TaskTypes.WORKER
+    TASK_VERSION = 1
+
+    test_field = inputs.DebusineFQDNInput()
+
+    @override
+    def get_task_configuration_subject_context(
+        self,
+    ) -> tuple[str | None, str | None]:
+        raise NotImplementedError()
+
+    @override
+    def _execute(self) -> WorkRequestResults:
+        raise NotImplementedError()
 
 
 class DBTaskTests(TestCase):
@@ -34,7 +66,7 @@ class DBTaskTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     @preserve_db_task_registry()
-    def make_concrete_dbtask(self) -> DBTask[BaseTaskData, BaseDynamicTaskData]:
+    def make_concrete_dbtask(self) -> DBTask[BaseTaskData]:
         """Instantiate a concrete instance of DBTask."""
 
         class ConcreteDBTask(DBTask[BaseTaskData, BaseDynamicTaskData]):
@@ -50,10 +82,6 @@ class DBTaskTests(TestCase):
                 raise NotImplementedError()
 
             @override
-            def compute_dynamic_data(self) -> BaseDynamicTaskData:
-                raise NotImplementedError()
-
-            @override
             def _execute(self) -> WorkRequestResults:
                 raise NotImplementedError()
 
@@ -61,6 +89,16 @@ class DBTaskTests(TestCase):
             task_name="concretedbtask"
         )
         return work_request.get_task()
+
+    @preserve_db_task_registry()
+    def make_task_with_inputs(self) -> AbstractDBTaskWithInputs:
+        class TaskWithInputs(AbstractDBTaskWithInputs):
+            """Concrete version of AbstractDBTaskWithInputs."""
+
+        work_request = self.playground.create_worker_task(
+            task_name="taskwithinputs",
+        )
+        return cast(AbstractDBTaskWithInputs, work_request.get_task())
 
     def test_is_valid_task_name(self) -> None:
         self.assertTrue(DBTask.is_valid_task_name(TaskTypes.WORKER, "sbuild"))
@@ -158,9 +196,41 @@ class DBTaskTests(TestCase):
         ):
             self.assertEqual(task.get_input_artifacts_ids(), [3, 4])
 
+    def test_compute_dynamic_data_saves_fields(self) -> None:
+        task = self.make_task_with_inputs()
+        resolver = MockFieldResolver(
+            test_field="debusine.example.org", task_configuration=None
+        )
+        resolver.resolve_inputs(task)
+        ddata = task.compute_dynamic_data()
+        self.assertEqual(
+            ddata.task_input_fields,
+            {"test_field": "debusine.example.org", "task_configuration": None},
+        )
+
 
 class DBProxyTaskTests(TestCase):
     """Tests for :py:class:`DBProxyTask`."""
+
+    scenario = scenarios.DefaultContext()
+
+    @preserve_task_registry()
+    @preserve_db_task_registry()
+    def make_task_with_inputs(
+        self, dynamic_task_data: dict[str, Any] | None = None
+    ) -> DBTask[BaseTaskData]:
+        class TaskWithInputs(AbstractTaskWithInputs):
+            """Concrete version of AbstractTaskWithInputs."""
+
+        DBWorkerProxyTask.populate_task_registry()
+
+        work_request = self.playground.create_worker_task(
+            task_name="taskwithinputs",
+        )
+        if dynamic_task_data is not None:
+            work_request.dynamic_task_data = dynamic_task_data
+            work_request.save()
+        return work_request.get_task()
 
     @preserve_task_registry()
     @preserve_db_task_registry()
@@ -175,7 +245,7 @@ class DBProxyTaskTests(TestCase):
         )
 
         class SampleExternalTask(
-            SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData],
+            SampleBaseExternalTask[BaseTaskData],
         ):
             """Sample class to test BaseExternalTask class."""
 
@@ -231,6 +301,56 @@ class DBProxyTaskTests(TestCase):
                 task.get_input_artifacts_ids_from_fields(), [1, 2, 3]
             )
 
+    @override_settings(DEBUSINE_FQDN="debusine.example.org")
+    def test_compute_dynamic_data_saves_fields(self) -> None:
+        # TODO: update test when DBTask also has a field
+        task = self.make_task_with_inputs()
+        task.resolve_inputs(inputs.Stage.RUNNING)
+        ddata = task.compute_dynamic_data()
+        assert ddata.task_input_fields == {
+            "test_field": "debusine.example.org",
+            "task_configuration": DBInputCollectionSingle.from_collection(
+                self.scenario.default_task_configuration_collection,
+                lookup="default@debusine:task-configuration",
+                label="task_configuration",
+            ).model_dump(),
+        }
+
+    def test_input_field_values_from_task_data(self) -> None:
+        # TODO: update test when DBTask also has a field
+        test_value = "test_restore_inputs.example.org"
+        with self.spy(
+            "debusine.tasks.inputs.DebusineFQDNInput.deserialize_value"
+        ) as deserialize_method:
+            task = self.make_task_with_inputs(
+                dynamic_task_data={
+                    "task_input_fields": {"test_field": test_value}
+                }
+            )
+        assert hasattr(task, "task")
+        assert isinstance(task.task, AbstractTaskWithInputs)
+        self.assertEqual(task.task.test_field, test_value)
+        assert deserialize_method.call_args_list == [
+            mock.call(task.task.inputs["test_field"], test_value)
+        ]
+
+    def test_input_field_values_from_task_data_ignore_spurious(self) -> None:
+        # TODO: update test when DBTask also has a field
+        test_value = "test_restore_inputs.example.org"
+        task = self.make_task_with_inputs(
+            dynamic_task_data={
+                "task_input_fields": {
+                    "test_field": test_value,
+                    "other_field": "invalid",
+                }
+            }
+        )
+        assert hasattr(task, "task")
+        assert isinstance(task.task, AbstractTaskWithInputs)
+        self.assertEqual(task.task.test_field, test_value)
+        self.assertFalse(hasattr(task, "other_field"))
+        self.assertFalse(hasattr(task.task, "other_field"))
+
 
 class ApplyTaskConfigurationTests(TestCase):
     """test :py:meth:`DBTask.apply_task_configuration`."""
@@ -249,9 +369,6 @@ class ApplyTaskConfigurationTests(TestCase):
         source = cls.playground.create_source_artifact()
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=source, environment=environment, architecture="amd64"
-        )
-        cls.work_request.task_data["task_configuration"] = (
-            "test@debusine:task-configuration"
         )
         cls.work_request.save()
 
@@ -283,16 +400,6 @@ class ApplyTaskConfigurationTests(TestCase):
 
     def patch_task[T: DBTask[Any, Any]](self, task: T) -> T:
         """Mock relevant methods called by apply_task_configuration."""
-        self.prepare_for_configuration = self.enterContext(
-            mock.patch.object(task, "prepare_for_configuration")
-        )
-        self.lookup_task_configuration_collection = self.enterContext(
-            mock.patch.object(
-                task,
-                "_lookup_task_configuration_collection",
-                return_value="COLLECTION PLACEHOLDER",
-            )
-        )
         self.get_task_configuration_subject_context = self.enterContext(
             mock.patch.object(
                 task,
@@ -312,20 +419,33 @@ class ApplyTaskConfigurationTests(TestCase):
         )
         return task
 
-    def get_task(self) -> DBTask[Any, Any]:
-        return self.patch_task(self.work_request.get_task())
+    def get_task(
+        self, task_configuration: Collection | None = None
+    ) -> DBTask[Any, Any]:
+        task = self.patch_task(self.work_request.get_task())
+        # Fill the task_configuration field, which is a prerequisite before
+        # apply_task_configuration can be called
+        if task_configuration is None:
+            task.__dict__["task_configuration"] = None
+        else:
+            task.__dict__["task_configuration"] = (
+                DBInputCollectionSingle.from_collection(
+                    task_configuration,
+                    lookup=BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP,
+                    label="task_configuration",
+                )
+            )
+        return task
 
     def assertConfigured(
-        self, task: DBTask[Any, Any], with_task_config: bool = True
+        self,
+        task: DBTask[Any, Any],
+        task_configuration: Collection | None = None,
     ) -> None:
         """The task has been configured."""
-        self.prepare_for_configuration.assert_called_once()
-        self.lookup_task_configuration_collection.assert_called_once()
-        if with_task_config:
+        if task_configuration is not None:
             self.apply_configuration.assert_called_once_with(
-                self.work_request.task_data,
-                self.lookup_task_configuration_collection.return_value,
-                task,
+                self.work_request.task_data, task_configuration, task
             )
         else:
             self.apply_configuration.assert_not_called()
@@ -340,66 +460,8 @@ class ApplyTaskConfigurationTests(TestCase):
         )
         self.assertIsNone(self.work_request.dynamic_task_data)
 
-    def assertNotConfigured(self) -> None:
-        """The task is fully unconfigured."""
-        self.assertIsNone(self.work_request.configured_task_data)
-        self.assertEqual(self.work_request.scheduler_tags_provided, [])
-        self.assertEqual(self.work_request.scheduler_tags_required, [])
-        self.assertIsNone(self.work_request.dynamic_task_data)
-
-    def test_lookup_task_configuration_collection_explicit_none(
-        self,
-    ) -> None:
-        self.work_request.task_data["task_configuration"] = None
-        task = self.work_request.get_task()
-        self.assertIsNone(task.data.task_configuration)
-        self.assertIsNone(task._lookup_task_configuration_collection())
-
-    def test_lookup_task_configuration_collection_failed_default(self) -> None:
-        del self.work_request.task_data["task_configuration"]
-        task = self.work_request.get_task()
-        self.assertEqual(
-            task.data.task_configuration,
-            task.data.DEFAULT_TASK_CONFIGURATION_LOOKUP,
-        )
-        self.enterContext(
-            mock.patch.object(
-                self.work_request, "lookup_single", side_effect=KeyError()
-            )
-        )
-        self.assertIsNone(task._lookup_task_configuration_collection())
-
-    def test_lookup_task_configuration_collection_failed_custom(self) -> None:
-        self.work_request.task_data["task_configuration"] = "custom"
-        task = self.work_request.get_task()
-        self.assertEqual(task.data.task_configuration, "custom")
-        self.enterContext(
-            mock.patch.object(
-                self.work_request,
-                "lookup_single",
-                side_effect=KeyError("expected error"),
-            )
-        )
-        with self.assertRaisesRegex(KeyError, r"expected error"):
-            task._lookup_task_configuration_collection()
-
-    def test_lookup_task_configuration_collection_success(self) -> None:
-        PLACEHOLDER = "COLLECTION_PLACEHOLDER"
-        result = SimpleNamespace()
-        result.collection = PLACEHOLDER
-        self.enterContext(
-            mock.patch.object(
-                self.work_request,
-                "lookup_single",
-                return_value=result,
-            )
-        )
-        task = self.work_request.get_task()
-        self.assertEqual(
-            task._lookup_task_configuration_collection(), PLACEHOLDER
-        )
-
     def test_errors_unset_configured_values(self) -> None:
+        task_configuration = self.scenario.default_task_configuration_collection
         self.work_request.configured_task_data = {
             **self.sample_task_data,
             "build_architecture": "arm64",
@@ -411,43 +473,33 @@ class ApplyTaskConfigurationTests(TestCase):
         self.work_request.scheduler_tags_provided = ["provided"]
         self.work_request.scheduler_tags_required = ["required"]
 
-        task = self.get_task()
-        self.prepare_for_configuration.side_effect = RuntimeError(
-            "expected error"
-        )
+        task = self.get_task(task_configuration=task_configuration)
+        self.apply_configuration.side_effect = RuntimeError("expected error")
         with self.assertRaisesRegex(RuntimeError, "expected error"):
             task.apply_task_configuration()
 
-        self.lookup_task_configuration_collection.assert_not_called()
-        self.apply_configuration.assert_not_called()
         self.compute_scheduler_tags.assert_not_called()
-        self.assertNotConfigured()
-
-    def test_config_collection_lookup_raises(self) -> None:
-        task = self.get_task()
-        self.lookup_task_configuration_collection.side_effect = KeyError(
-            "expected error"
+        self.assertEqual(
+            self.work_request.configured_task_data, self.work_request.task_data
         )
-
-        with self.assertRaisesRegex(KeyError, "expected error"):
-            task.apply_task_configuration()
-
-        self.assertNotConfigured()
+        self.assertEqual(self.work_request.scheduler_tags_provided, [])
+        self.assertEqual(self.work_request.scheduler_tags_required, [])
+        self.assertIsNone(self.work_request.dynamic_task_data)
 
     def test_config_collection_lookup_none(self) -> None:
-        task = self.get_task()
-        self.lookup_task_configuration_collection.return_value = None
-
-        task.apply_task_configuration()
-        self.assertConfigured(task, with_task_config=False)
-
-    def test_config_collection_lookup_succeeds(self) -> None:
-        task = self.get_task()
+        task = self.get_task(task_configuration=None)
         task.apply_task_configuration()
         self.assertConfigured(task)
 
+    def test_config_collection_lookup_succeeds(self) -> None:
+        task_configuration = self.scenario.default_task_configuration_collection
+        task = self.get_task(task_configuration=task_configuration)
+        task.apply_task_configuration()
+        self.assertConfigured(task, task_configuration=task_configuration)
+
     def test_apply_configuration_fails(self) -> None:
         task = self.get_task()
+        task.resolve_inputs(inputs.Stage.PENDING)
         self.apply_configuration.side_effect = TaskConfigError("expected error")
         with self.assertRaisesRegex(TaskConfigError, "expected error"):
             task.apply_task_configuration()
@@ -461,7 +513,6 @@ class ApplyTaskConfigurationTests(TestCase):
         self.assertEqual(self.work_request.scheduler_tags_required, [])
 
     def test_apply_configuration_contributes_tags(self) -> None:
-        del self.work_request.task_data["task_configuration"]
         self.work_request.save()
         task = self.work_request.get_task()
         self.apply_configuration.return_value = Changes(
@@ -470,6 +521,7 @@ class ApplyTaskConfigurationTests(TestCase):
         tagset_add = self.enterContext(
             self.spy("debusine.server.tags.Tagset.add")
         )
+        task.resolve_inputs(inputs.Stage.RUNNING)
         task.apply_task_configuration()
 
         self.assertEqual(

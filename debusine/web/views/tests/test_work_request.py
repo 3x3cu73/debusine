@@ -70,7 +70,7 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockLog,
     WorkRequestWorkflowData,
 )
-from debusine.tasks import Lintian
+from debusine.tasks import Lintian, inputs
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     Confirmation,
@@ -2127,7 +2127,8 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
                 task_name=name,
                 task_data=yaml.safe_load(task_data_yaml),
             )
-            work_request.get_task().compute_dynamic_data()
+            task = work_request.get_task()
+            task.resolve_inputs(inputs.Stage.RUNNING)
         except (KeyError, ValueError) as exc:
             error_message = f"Invalid task data: {exc}"
 

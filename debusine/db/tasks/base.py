@@ -32,11 +32,9 @@ import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import (
-    CollectionCategory,
     TaskTypes,
     WorkRequestResults,
 )
-from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -44,6 +42,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.tasks.inputs import TaskConfigurationCollection
 from debusine.db.tasks.resolver import DBFieldResolver
 from debusine.server.tags import (
     make_task_provided_tagset,
@@ -64,7 +63,7 @@ if TYPE_CHECKING:
 
 
 class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
-    metaclass=ABCMeta
+    inputs.TaskFieldContainer, metaclass=ABCMeta
 ):
     """
     Base class for server-side task-specific logic.
@@ -102,6 +101,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
     #: Work request backing this task in the DB
     work_request: WorkRequest
+
+    #: Collection to use to look up task configuration
+    task_configuration = TaskConfigurationCollection(stage=inputs.Stage.PENDING)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
@@ -151,6 +153,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
     def __init__(self, work_request: WorkRequest) -> None:
         """Initialize the task."""
+        super().__init__()
         self.work_request = work_request
 
         #: A :py:class:`logging.Logger` instance that can be used in child
@@ -186,8 +189,6 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
             None | (tempfile.TemporaryDirectory[str])
         ) = None
 
-        self.post_init()
-
     @property
     def workspace(self) -> Workspace:
         """
@@ -199,6 +200,9 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
     def post_init(self) -> None:
         """Specific post-init code."""
+        # Restore values of task input fields stored in dynamic data
+        if self.dynamic_data is not None:
+            self.restore_field_values(self.dynamic_data)
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -248,9 +252,7 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         :return: the boolean result of the check.
         :rtype: bool.
         """
-        # Ensure fields required for configuration are filled
-        self.prepare_for_configuration()
-
+        self.resolve_inputs(inputs.Stage.RUNNING)
         worker_type = worker_metadata.get("system:worker_type")
         if (self.TASK_TYPE, worker_type) not in {
             (TaskTypes.WORKER, WorkerType.EXTERNAL),
@@ -359,9 +361,17 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         """
         Compute dynamic data for this task.
 
+        This method requires task input fields resolved for stage RUNNING.
+
+        The computed dynamic data contains saved task input fields. When
+        overriding this method without calling super, one needs to make sure
+        that ``self.save_field_values`` is still called.
+
         :returns: the newly created dynamic task data
         """
-        return self.dynamic_task_data_type()
+        dynamic_data = self.dynamic_task_data_type()
+        self.save_field_values(dynamic_data)
+        return dynamic_data
 
     def execute_logging_exceptions(self) -> WorkRequestResults:
         """Execute self.execute() logging any raised exceptions."""
@@ -575,37 +585,16 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
 
-    def prepare_for_configuration(self) -> None:
-        """Prepare the task for applying task configuration."""
+    def resolve_inputs(self, stage: "inputs.Stage") -> None:
+        """Resolve input fields."""
+        resolver = DBFieldResolver(self)
+        resolver.resolve_inputs(self, stage=stage)
 
     @abstractmethod
     def get_task_configuration_subject_context(
         self,
     ) -> tuple[str | None, str | None]:
         """Get subject and configuration context task configuration lookups."""
-
-    def _lookup_task_configuration_collection(self) -> Collection | None:
-        """Lookup the task configuration collection to use for this task."""
-        if (task_configuration := self.data.task_configuration) is None:
-            return None
-
-        # Look up the debusine:task-configuration collection
-        try:
-            lookup_result = self.work_request.lookup_single(
-                lookup=task_configuration,
-                default_category=CollectionCategory.TASK_CONFIGURATION,
-                expect_type=LookupChildType.COLLECTION,
-            )
-        except KeyError:
-            if (
-                task_configuration
-                != BaseTaskData.DEFAULT_TASK_CONFIGURATION_LOOKUP
-            ):
-                raise
-            else:
-                return None
-
-        return lookup_result.collection
 
     def apply_task_configuration(self) -> None:
         """
@@ -615,6 +604,8 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
 
         Previously computed task configuration, scheduler tasks and dynamic
         data are reset.
+
+        This method requires task input fields resolved for stage PENDING.
         """
         import debusine.tasks.tags as ttags
         import debusine.worker.tags as wtags
@@ -628,18 +619,20 @@ class DBTask[TD: BaseTaskData, DTD: BaseDynamicTaskData = BaseDynamicTaskData](
         self.work_request.scheduler_tags_provided = []
         self.work_request.scheduler_tags_required = []
 
-        self.prepare_for_configuration()
-
         # Lookup the task-configuration collection to use
         config_collection: Collection | None = (
-            self._lookup_task_configuration_collection()
+            self.task_configuration.collection
+            if self.task_configuration is not None
+            else None
         )
 
         # Compute the configured task data
 
         # Start from the unconfigured task data
-        self.work_request.configured_task_data = self.data.model_dump(
-            mode="json", exclude_unset=True
+        # Use task data from the work request, as if configured_task_data is
+        # present, it has likely been used to populate self.data
+        self.work_request.configured_task_data = (
+            self.work_request.task_data.copy()
         )
         # Apply configuration if we have a config collection
         changes: Changes | None = None
@@ -730,7 +723,9 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
         self.task = self.task_class(
             task_data=self.work_request.used_task_data,
             dynamic_task_data=self.work_request.dynamic_task_data,
+            wrapped=True,
         )
+        self.child_task_field_container = self.task
 
     @override
     @classmethod
@@ -743,11 +738,6 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
     def get_input_artifacts_ids_from_fields(self) -> list[int]:
         """Return input artifact IDs from wrapped task field values."""
         return self.task.get_input_artifacts_ids()
-
-    @override
-    def prepare_for_configuration(self) -> None:
-        resolver = DBFieldResolver(self)
-        resolver.resolve_inputs(self.task, stage=inputs.Stage.PENDING)
 
     @override
     def get_task_configuration_subject_context(
@@ -768,10 +758,8 @@ class DBProxyTask[TD: BaseTaskData, DTD: BaseDynamicTaskData](
 
     @override
     def compute_dynamic_data(self) -> DTD:
-        resolver = DBFieldResolver(self)
-        resolver.resolve_inputs(self.task)
         dynamic_data = self.task.compute_dynamic_data()
-        self.task.save_field_values(dynamic_data)
+        self.save_field_values(dynamic_data)
         return dynamic_data
 
     @override
