@@ -612,7 +612,7 @@ class MultiInputListTests(InputTests[MultiInputList]):
         value = [
             InputArtifactMultiple(
                 label="label1",
-                lookup=LookupMultiple.parse_obj(()),
+                lookup=LookupMultiple(()),
                 artifacts=[
                     BaseTaskInputArtifact(artifact_id=100),
                     BaseTaskInputArtifact(artifact_id=101),
@@ -620,12 +620,12 @@ class MultiInputListTests(InputTests[MultiInputList]):
             ),
             InputArtifactMultiple(
                 label="label2",
-                lookup=LookupMultiple.parse_obj(()),
+                lookup=LookupMultiple(()),
                 artifacts=[BaseTaskInputArtifact(artifact_id=102)],
             ),
             InputArtifactMultiple(
                 label="label3",
-                lookup=LookupMultiple.parse_obj(()),
+                lookup=LookupMultiple(()),
                 artifacts=[BaseTaskInputArtifact(artifact_id=None)],
             ),
         ]
