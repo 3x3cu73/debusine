@@ -220,10 +220,14 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
             )
         )
 
-    def test_compute_scheduler_tags(self) -> None:
+    def test_compute_scheduler_tags_purpose_uefi(self) -> None:
         self.assertComputesSchedulerTags(
             require_system={wtags.CAP_PREFIX + "sbsign"}
         )
+
+    def test_compute_scheduler_tags_purpose_openpgp(self) -> None:
+        self.task_data["purpose"] = KeyPurpose.OPENPGP_UPLOAD
+        self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
