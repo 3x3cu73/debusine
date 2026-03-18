@@ -146,6 +146,22 @@ Other capabilities in actual use:
 Examples of possible capabilities: ``qemu``, ``dev-kvm``, ``gpu``,
 ``worker-type:worker``, ``task:worker:sbuild:version:1``, and so on.
 
+.. _scheduler-tags-worker-class:
+
+``worker:class``
+~~~~~~~~~~~~~~~~
+
+Provenances allowed: *admin*.
+
+Assign one or more arbitrary classes to workers.
+
+* ``worker:class:{name}``: the worker has been assigned the given class.
+
+``name`` is a classification system arbitrarily defined by the Debusine administrators.
+
+Possible examples: ``small``, ``large``, ``trusted``, ``official``,
+``experimental``, and so on.
+
 .. _scheduler-tags-worker-executor:
 
 ``worker:executor``
