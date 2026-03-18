@@ -16,9 +16,23 @@ Work Requests have the following important properties:
 * task_name: the name of the task to execute (used to figure out the
   Python class implementing the logic)
 * task_data: a JSON dict representing the input parameters for the task
+* configured_task_data: a copy of ``task_data`` with task configuration
+  applied. This is set by ``apply_task_configuration`` when the work request
+  becomes ``PENDING`` and is guaranteed to be set when a work request is in
+  status ``PENDING`` or ``RUNNING``.
+* scheduler_tags_provided: a list of task tags provided by the work request for
+  scheduling purposes. It is set when the work request becomes ``PENDING``,
+  and it is guaranteed to be set for all ``PENDING`` work requests.
+* scheduler_tags_required: a list of worker tags required by the work request
+  for scheduling purposes. It is set when the work request becomes ``PENDING``,
+  and it is guaranteed to be set for all ``PENDING`` work requests.
 * dynamic_task_data: a JSON dict storing resolved values for task input fields
   (see :ref:`task-input-fields`) and other derived information about the
-  task, set by ``compute_dynamic_data`` based on its ``task_data``.
+  task, set by ``compute_dynamic_data`` based on its ``configured_task_data``
+  when a worker is assigned to the work request.
+
+  This is guaranteed to be set when the worker is in status ``RUNNING``.
+
   One special key is always supported here:
 
   * ``parameter_summary`` (optional): a string describing the most important
