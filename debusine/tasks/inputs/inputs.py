@@ -134,6 +134,8 @@ class TaskInputKwargs(TypedDict):
     """Argument typing for TaskInput constructor."""
 
     stage: NotRequired[Stage]
+    verbose_name: NotRequired[str]
+    help_text: NotRequired[str]
 
 
 class TaskInput[ValueType](abc.ABC):
@@ -160,13 +162,20 @@ class TaskInput[ValueType](abc.ABC):
         """Return artifact IDs."""
         return []
 
-    def __init__(self, stage: Stage = Stage.RUNNING) -> None:
+    def __init__(
+        self,
+        stage: Stage = Stage.RUNNING,
+        verbose_name: str | None = None,
+        help_text: str | None = None,
+    ) -> None:
         """
         Declare an input field.
 
         :param stage: stage of task preparation when the field is needed
         """
         self.stage = stage
+        self.verbose_name = verbose_name
+        self.help_text = help_text
 
     def __set_name__(self, owner: type[TaskFieldContainer], name: str) -> None:
         """Set the field name at class construction."""

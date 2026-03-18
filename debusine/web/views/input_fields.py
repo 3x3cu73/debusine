@@ -150,8 +150,23 @@ class InputFieldWidget[ValueType](Widget):
         :param value: the current value of the input field
         """
         self.name = field.name
+        self.verbose_name = (
+            field.verbose_name or field.name.replace("_", " ").capitalize()
+        )
+        self.help_text = field.help_text
         self.field = field
         self.value = value
+
+    def as_name(self) -> SafeString:
+        """Render the name of this input field."""
+        title = f"Defined as '{self.name}'"
+        if self.help_text:
+            title += f".\n{self.help_text}"
+        return format_html(
+            """<span title="{title}">{name}</span>""",
+            title=title,
+            name=self.verbose_name,
+        )
 
     @override
     def render(self, context: Context) -> str:

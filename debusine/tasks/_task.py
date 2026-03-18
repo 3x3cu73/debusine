@@ -957,7 +957,11 @@ class BaseTaskWithExecutor[
     DEFAULT_BACKEND = BackendType.UNSHARE
 
     #: Task build architecture
-    build_architecture = BuildArchitectureInput(stage=Stage.PENDING)
+    build_architecture = BuildArchitectureInput(
+        stage=Stage.PENDING,
+        verbose_name="Build architecture",
+        help_text="Build architecture needed to run the task",
+    )
 
     @override
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

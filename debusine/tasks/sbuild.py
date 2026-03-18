@@ -77,9 +77,12 @@ class Sbuild(
         field="input.source_artifact",
         categories=[ArtifactCategory.SOURCE_PACKAGE],
         stage=Stage.PENDING,
+        help_text="Source artifact to build",
     )
     input_extra_binary_artifacts = MultiInput(
-        field="input.extra_binary_artifacts"
+        field="input.extra_binary_artifacts",
+        verbose_name="Extra binary artifacts",
+        help_text="Extra packages to pass to sbuild --extra-package option",
     )
     environment = EnvironmentInput(
         categories=[
@@ -87,9 +90,15 @@ class Sbuild(
             ArtifactCategory.SYSTEM_IMAGE,
         ],
         stage=Stage.PENDING,
+        help_text="Tarball or system image used for the build",
     )
-    extra_repositories = ExtraRepositoriesInput()
-    debusine_fqdn = DebusineFQDNInput()
+    extra_repositories = ExtraRepositoriesInput(
+        help_text="Extra repositories used for the build"
+    )
+    debusine_fqdn = DebusineFQDNInput(
+        verbose_name="Debusine FQDN",
+        help_text="Domain of this Debusine instance",
+    )
 
     @override
     def post_init(self) -> None:

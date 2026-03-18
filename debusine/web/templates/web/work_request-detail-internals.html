@@ -31,7 +31,7 @@
             <tbody>
                 {% for field in task_input_fields %}
                     <tr>
-                        <th>{{ field.name }}</th>
+                        <th>{{ field.as_name }}</th>
                         <td>{% widget field %}</td>
                     </tr>
                 {% endfor %}
