@@ -2048,13 +2048,9 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
-        work_request.mark_pending()
-        if worker is None:
-            worker = self.create_worker()
-
-        # Assign a worker
-        work_request.assign_worker(worker)
-        work_request.mark_running()
+        self.advance_work_request(
+            work_request, worker=worker, mark_running=True
+        )
 
         # Add a build log
         buildlog_artifact = self.create_build_log_artifact(
@@ -2119,7 +2115,9 @@ class Playground(ArtifactPlayground):
             )
 
         # Complete the task
-        work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        self.advance_work_request(
+            work_request, result=WorkRequest.Results.SUCCESS
+        )
 
         return work_request
 

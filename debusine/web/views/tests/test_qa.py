@@ -83,6 +83,7 @@ class QAViewWorkRequestPluginTests(TestCase):
         self.assertEqual(ctx["warnings"], [])
 
     def test_get_context_data_rows(self) -> None:
+        self.scenario.simulate_sbuild()
         self.scenario.simulate_autopkgtest()
         od = self.scenario.workflow_qa.output_data
         assert od is not None
@@ -112,6 +113,7 @@ class QAViewWorkRequestPluginTests(TestCase):
         self.assertEqual(ctx["warnings"], [])
 
     def test_get_context_data_rows_hide_boring_revdep(self) -> None:
+        self.scenario.simulate_sbuild()
         self.scenario.simulate_rev_dep_autopkgtest()
         od = self.scenario.workflow_qa.output_data
         assert od is not None
@@ -136,6 +138,7 @@ class QAViewWorkRequestPluginTests(TestCase):
         self.assertEqual(ctx["warnings"], [])
 
     def test_get_context_data_missing_artifacts(self) -> None:
+        self.scenario.simulate_sbuild()
         self.scenario.simulate_autopkgtest()
         od = self.scenario.workflow_qa.output_data
         assert od is not None
@@ -158,6 +161,7 @@ class QAViewWorkRequestPluginTests(TestCase):
         self.assertTextContentEqual(tab, "No regression analysis results")
 
     def test_render(self) -> None:
+        self.scenario.simulate_sbuild()
         self.scenario.simulate_autopkgtest()
         od = self.scenario.workflow_qa.output_data
         assert od is not None

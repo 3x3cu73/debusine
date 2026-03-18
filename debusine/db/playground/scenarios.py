@@ -598,9 +598,7 @@ class UIRegressionTesting(DebianWorkspace):
         """Simulate that the work request completed with the given result."""
         work_request.configured_task_data = work_request.task_data
         work_request.save()
-        self.playground.advance_work_request(
-            work_request, result=result, use_data=False
-        )
+        self.playground.advance_work_request(work_request, result=result)
 
     def simulate_work_request_result(
         self,
@@ -1368,10 +1366,11 @@ class UIPlayground(PackageBuildLog, UIRegressionTesting):
         wr = self.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
-        wr.task_data = {"result": False}
-        wr.configured_task_data = {"result": True}
-        wr.mark_completed(result=WorkRequest.Results.SUCCESS)
-        wr.save()
+        wr.task_data = {"result": WorkRequest.Results.FAILURE}
+        wr.configured_task_data = {"result": WorkRequest.Results.SUCCESS}
+        self.playground.advance_work_request(
+            wr, result=WorkRequest.Results.SUCCESS
+        )
         self.playground.create_worker_task(
             task_name="noop", result=WorkRequest.Results.FAILURE
         )
