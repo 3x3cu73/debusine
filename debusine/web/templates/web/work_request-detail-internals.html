@@ -22,6 +22,10 @@
 {% else %}
     <p id="task_data_not_configured1">Task has not yet been configured.</p>
 {% endif %}
+{% if task_input_fields %}
+    <h2>Input fields</h2>
+    {% include "web/_card.html" with id="card-dynamic_data" data=task_input_fields only %}
+{% endif %}
 <h2>Dynamic data</h2>
 {% if show_task_data_dynamic %}
     {% include "web/_card.html" with id="card-dynamic_data" data=task_data_dynamic only %}

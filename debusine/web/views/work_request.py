@@ -451,8 +451,11 @@ class WorkRequestDetailView(
         ctx["task_data"] = highlight_as_yaml(self.object.task_data)
 
         if (dynamic_task_data := self.object.dynamic_task_data) is not None:
+            dynamic_task_data = dynamic_task_data.copy()
+            task_input_fields = dynamic_task_data.pop("task_input_fields")
             ctx["show_task_data_dynamic"] = True
             ctx["task_data_dynamic"] = highlight_as_yaml(dynamic_task_data)
+            ctx["task_input_fields"] = highlight_as_yaml(task_input_fields)
         else:
             ctx["show_task_data_dynamic"] = False
 
