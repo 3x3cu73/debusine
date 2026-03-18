@@ -636,7 +636,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, div_id="card-configured_task_data"
         )
 
-        self.assertEqual(dynamic_data, self.work_request.dynamic_task_data)
+        assert self.work_request.dynamic_task_data is not None
+        expected_dynamic_data = self.work_request.dynamic_task_data.copy()
+        expected_dynamic_data.pop("task_input_fields", None)
+        self.assertEqual(dynamic_data, expected_dynamic_data)
         self.assertEqual(
             configured_task_data, self.work_request.configured_task_data
         )
@@ -678,7 +681,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             tree, div_id="card-dynamic_data"
         )
 
-        self.assertEqual(dynamic_task_data, self.work_request.dynamic_task_data)
+        assert self.work_request.dynamic_task_data is not None
+        expected_dynamic_data = self.work_request.dynamic_task_data.copy()
+        expected_dynamic_data.pop("task_input_fields", None)
+        self.assertEqual(dynamic_task_data, expected_dynamic_data)
 
     def test_get_work_request_incomplete(self) -> None:
         """Artifacts with incomplete files are marked as incomplete."""

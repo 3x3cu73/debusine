@@ -21,6 +21,7 @@ from typing import (
     Self,
     TypedDict,
     Unpack,
+    cast,
     override,
 )
 
@@ -187,6 +188,10 @@ class TaskInput[ValueType](abc.ABC):
         # If __get__ is called, it means that self.name is not in obj.__dict__,
         # which only happens if the field value has not yet been resolved
         raise TaskConfigError(f"Cannot access unresolved input {self.name!r}")
+
+    def get_value(self, field_container: TaskFieldContainer) -> ValueType:
+        """Return the current value of this field in the container."""
+        return cast(ValueType, getattr(field_container, self.name))
 
     def serialize_value(self, value: ValueType) -> Any:
         """Serialize a value for storing in dynamic task data."""

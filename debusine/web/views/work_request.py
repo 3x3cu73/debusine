@@ -64,6 +64,7 @@ from debusine.web.views.base import (
     WorkspaceView,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
+from debusine.web.views.input_fields import get_input_field_widgets
 from debusine.web.views.mixins import RightbarUIMixin, UIShortcutsMixin
 from debusine.web.views.places import Place
 from debusine.web.views.table import Paginator, TableMixin
@@ -452,10 +453,18 @@ class WorkRequestDetailView(
 
         if (dynamic_task_data := self.object.dynamic_task_data) is not None:
             dynamic_task_data = dynamic_task_data.copy()
-            task_input_fields = dynamic_task_data.pop("task_input_fields")
+            task_input_fields = dynamic_task_data.pop("task_input_fields", None)
             ctx["show_task_data_dynamic"] = True
             ctx["task_data_dynamic"] = highlight_as_yaml(dynamic_task_data)
-            ctx["task_input_fields"] = highlight_as_yaml(task_input_fields)
+            if self.task is not None:
+                # TODO: pack this into a single widget, so it can be used just
+                # as a rendered string in the other branch of the if
+                ctx["task_input_fields"] = get_input_field_widgets(self.task)
+                ctx["task_input_fields_raw"] = False
+            else:
+                ctx["task_input_fields"] = highlight_as_yaml(task_input_fields)
+                ctx["task_input_fields_raw"] = True
+
         else:
             ctx["show_task_data_dynamic"] = False
 

@@ -248,6 +248,24 @@ class TaskInputTest(InputTests[ConcreteTaskInput]):
         self.assertIs(self.resolve(), mock.sentinel.result)
         resolver_method.assert_called_once_with(self.field)
 
+    def test_get_value(self) -> None:
+        class A(TaskFieldContainer):
+            field1 = ConcreteTaskInput("one")
+
+        a = A()
+        a.__dict__["field1"] = "value"
+        self.assertEqual(a.inputs["field1"].get_value(a), "value")
+
+    def test_get_value_not_resolved(self) -> None:
+        class A(TaskFieldContainer):
+            field1 = ConcreteTaskInput("one")
+
+        a = A()
+        with self.assertRaisesRegex(
+            TaskConfigError, r"Cannot access unresolved input 'field1'"
+        ):
+            a.inputs["field1"].get_value(a)
+
 
 class TaskFieldContainerTests(TestCase):
     """Tests for :py:class:`TaskFieldContainer`."""

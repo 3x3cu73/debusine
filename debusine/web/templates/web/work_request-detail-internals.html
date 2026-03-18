@@ -24,7 +24,20 @@
 {% endif %}
 {% if task_input_fields %}
     <h2>Input fields</h2>
-    {% include "web/_card.html" with id="card-dynamic_data" data=task_input_fields only %}
+    {% if task_input_fields_raw %}
+        {% include "web/_card.html" with id="card-task-input-fields-raw" data=task_input_fields only %}
+    {% else %}
+        <table class="table table-sm" id="table-task-input-fields">
+            <tbody>
+                {% for field in task_input_fields %}
+                    <tr>
+                        <th>{{ field.name }}</th>
+                        <td>{% widget field %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
 {% endif %}
 <h2>Dynamic data</h2>
 {% if show_task_data_dynamic %}
