@@ -17,6 +17,7 @@ from unittest import mock
 import debusine.tasks.tags as ttags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.client.models import RuntimeParameter
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait.models import ExternalDebsignData
@@ -857,6 +858,16 @@ class TaskConfigurationTests(TestCase):
                 self.assertIsNone(wr.configured_task_data)
                 self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
                 self.assertTrue(created)
+
+                self.assertEqual(factory(), (wr, False))
+
+                if task_type in {"worker", "internal", "workflow", "signing"}:
+                    wr.mark_pending()
+                    wr.mark_aborted()
+                    with context.disable_permission_checks():
+                        retried_wr = wr.retry()
+
+                    self.assertEqual(factory(), (retried_wr, False))
 
 
 class RTExampleWorkflowData(BaseWorkflowData):

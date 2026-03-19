@@ -805,9 +805,12 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
             )
         ).filter(visible=True)
 
-    def unsuperseded(self) -> "WorkRequestQuerySet[A]":
+    def unsuperseded(self) -> "WorkRequestQuerySet[WorkRequest]":
         """Keep only work requests that have not been superseded."""
-        return self.filter(superseded__isnull=True)
+        return cast(
+            WorkRequestQuerySet[WorkRequest],
+            self.filter(superseded__isnull=True),
+        )
 
     def terminated(self) -> "WorkRequestQuerySet[A]":
         """
