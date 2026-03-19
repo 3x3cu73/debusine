@@ -10,12 +10,14 @@
 """Tests for base workflow code."""
 
 import logging
+from functools import partial
 from typing import ClassVar, override
 from unittest import mock
 
 import debusine.tasks.tags as ttags
 from debusine.artifacts.models import WorkRequestResults
 from debusine.client.models import RuntimeParameter
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.db.playground import scenarios
 from debusine.server.tasks.wait.models import ExternalDebsignData
@@ -828,57 +830,44 @@ class TaskConfigurationTests(TestCase):
         assert isinstance(workflow, Workflow)
         self.workflow = workflow
 
-    def test_ensure_child_worker(self) -> None:
-        wr, created = self.workflow.work_request_ensure_child_worker(
-            task_name="noop", workflow_data=WorkRequestWorkflowData()
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertTrue(created)
-
-    def test_ensure_child_server(self) -> None:
-        wr, created = self.workflow.work_request_ensure_child_server(
-            task_name="servernoop", workflow_data=WorkRequestWorkflowData()
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertTrue(created)
-
-    def test_ensure_child_internal(self) -> None:
-        wr, created = self.workflow.work_request_ensure_child_internal(
-            task_name="workflow", workflow_data=WorkRequestWorkflowData()
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertTrue(created)
-
-    def test_ensure_child_workflow(self) -> None:
-        wr, created = self.workflow.work_request_ensure_child_workflow(
-            task_name="noop",
-            workflow_data=WorkRequestWorkflowData(),
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertTrue(created)
-
-    def test_work_request_ensure_child_signing(self) -> None:
-        wr, created = self.workflow.work_request_ensure_child_signing(
-            task_name="noop", workflow_data=WorkRequestWorkflowData()
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertTrue(created)
-
-    def test_work_request_ensure_child_wait(self) -> None:
+    def test_work_request_ensure_child(self) -> None:
         package = self.playground.create_minimal_binary_package_artifact()
-        wr, created = self.workflow.work_request_ensure_child_wait(
-            task_name="externaldebsign",
-            task_data=ExternalDebsignData(unsigned=package.pk),
-            workflow_data=WorkRequestWorkflowData(needs_input=True),
-        )
-        self.assertIsNone(wr.configured_task_data)
-        self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
-        self.assertTrue(created)
+        for task_type, task_name, workflow_data, kwargs in (
+            ("worker", "noop", WorkRequestWorkflowData(step="test"), {}),
+            ("server", "servernoop", WorkRequestWorkflowData(step="test"), {}),
+            ("internal", "workflow", WorkRequestWorkflowData(step="test"), {}),
+            ("workflow", "noop", WorkRequestWorkflowData(step="test"), {}),
+            ("signing", "noop", WorkRequestWorkflowData(step="test"), {}),
+            (
+                "wait",
+                "externaldebsign",
+                WorkRequestWorkflowData(step="test", needs_input=True),
+                {"task_data": ExternalDebsignData(unsigned=package.pk)},
+            ),
+        ):
+            with self.subTest(task_type=task_type, task_name=task_name):
+                factory = partial(
+                    getattr(
+                        self.workflow, f"work_request_ensure_child_{task_type}"
+                    ),
+                    task_name=task_name,
+                    workflow_data=workflow_data,
+                    **kwargs,
+                )
+                wr, created = factory()
+                self.assertIsNone(wr.configured_task_data)
+                self.assertEqual(wr.status, WorkRequest.Statuses.BLOCKED)
+                self.assertTrue(created)
+
+                self.assertEqual(factory(), (wr, False))
+
+                if task_type in {"worker", "internal", "workflow", "signing"}:
+                    wr.mark_pending()
+                    wr.mark_aborted()
+                    with context.disable_permission_checks():
+                        retried_wr = wr.retry()
+
+                    self.assertEqual(factory(), (retried_wr, False))
 
 
 class RTExampleWorkflowData(BaseWorkflowData):
