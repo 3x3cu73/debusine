@@ -76,9 +76,10 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
     ) -> tuple[ttags.TaskProvidedTags, wtags.TaskRequiredTags]:
         provided, required = super().compute_scheduler_tags()
 
-        required.add(
-            wtags.ProvenanceRequired.SYSTEM, {wtags.CAP_PREFIX + "sbsign"}
-        )
+        if self.data.purpose == KeyPurpose.UEFI:
+            required.add(
+                wtags.ProvenanceRequired.SYSTEM, {wtags.CAP_PREFIX + "sbsign"}
+            )
 
         return provided, required
 
