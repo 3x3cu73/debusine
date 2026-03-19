@@ -706,11 +706,12 @@ class LookupSingleSerializer(serializers.Serializer[Never]):
     """Serializer for the data used to look up a single collection item."""
 
     lookup = serializers.JSONField()
-    work_request = serializers.PrimaryKeyRelatedField(
-        queryset=WorkRequest.objects
-    )
     default_category = serializers.CharField(
         max_length=255, required=False, allow_null=True
+    )
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
+    workflow_root = serializers.PrimaryKeyRelatedField(
+        queryset=WorkRequest.objects, required=False, allow_null=True
     )
     expect_type = LookupExpectTypeChoiceField()
 
@@ -719,11 +720,12 @@ class LookupMultipleSerializer(serializers.Serializer[Never]):
     """Serializer for the data used to look up multiple collection items."""
 
     lookup = serializers.JSONField()
-    work_request = serializers.PrimaryKeyRelatedField(
-        queryset=WorkRequest.objects
-    )
     default_category = serializers.CharField(
         max_length=255, required=False, allow_null=True
+    )
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
+    workflow_root = serializers.PrimaryKeyRelatedField(
+        queryset=WorkRequest.objects, required=False, allow_null=True
     )
     expect_type = LookupExpectTypeChoiceField()
 

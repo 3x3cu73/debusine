@@ -9,26 +9,46 @@
 
 """Tests for the lookup views."""
 
-from typing import Any, ClassVar
+from abc import ABC, abstractmethod
+from typing import Any, ClassVar, override
 
 from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
-from debusine.db.models import CollectionItem, WorkRequest, Worker, Workspace
+from debusine.db.models import (
+    CollectionItem,
+    Token,
+    User,
+    WorkRequest,
+    Workspace,
+)
+from debusine.server.views.base import BaseAPIView
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
-from debusine.server.views.rest import IsWorkerTokenAuthenticated
+from debusine.server.views.rest import IsUserTokenAuthenticated
 from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase, TestResponseType
 
 
-class LookupSingleViewTests(TestCase):
-    """Tests for LookupSingleView."""
+class LookupTestCase[LookupType](TestCase, ABC):
+    """Common tests for Single and Multiple Lookups."""
 
+    user: ClassVar[User]
+    token: ClassVar[Token]
     workspace: ClassVar[Workspace]
-    worker: ClassVar[Worker]
-    work_request: ClassVar[WorkRequest]
+    view: ClassVar[type[BaseAPIView]]
+
+    # We need at least one abstract method to avoid pytest running this ABC
+    # directly.
+    # trixie's coverage thinks this needs to be tested
+    @property
+    @abstractmethod
+    def api_endpoint(self) -> str: ...  # pragma: no cover
+
+    def __init_subclass__(cls, /, view: type[BaseAPIView]) -> None:
+        """Configure LookupTestCase."""
+        cls.view = view
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -37,26 +57,18 @@ class LookupSingleViewTests(TestCase):
         cls.workspace = cls.playground.create_workspace(
             name="public", public=True
         )
-        cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", token=cls.playground.create_bare_token()
-        )
-        cls.work_request = cls.playground.create_worker_task(
-            worker=cls.worker,
-            task_name="noop",
-            workspace=cls.workspace,
-        )
+        cls.user = cls.playground.get_default_user()
+        cls.token = cls.playground.create_user_token()
 
     def test_unauthenticated(self) -> None:
         """Authentication is required."""
-        self.assertIn(
-            IsWorkerTokenAuthenticated, LookupSingleView.permission_classes
-        )
+        self.assertIn(IsUserTokenAuthenticated, self.view.permission_classes)
 
         response = self.client.post(
-            reverse("api:lookup-single"),
+            self.api_endpoint,
             data={
                 "lookup": "",
-                "work_request": self.work_request.id,
+                "workspace": self.workspace.name,
                 "expect_type": LookupChildType.ARTIFACT,
             },
             content_type="application/json",
@@ -71,17 +83,57 @@ class LookupSingleViewTests(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_work_request_not_found(self) -> None:
+    def test_workspace_not_found(self) -> None:
         """The work request must exist."""
-        assert self.worker.token is not None
         response = self.client.post(
-            reverse("api:lookup-single"),
+            self.api_endpoint,
             data={
                 "lookup": "x",
-                "work_request": self.work_request.id + 1,
+                "workspace": "unknown",
                 "expect_type": LookupChildType.ARTIFACT,
             },
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Object with name=unknown does not exist.",
+        )
+
+    def test_workspace_not_visible(self) -> None:
+        """The workspace must be visible to the user."""
+        workspace = self.playground.create_workspace(name="private")
+
+        response = self.client.post(
+            self.api_endpoint,
+            data={
+                "lookup": "x",
+                "workspace": workspace.name,
+                "expect_type": LookupChildType.ARTIFACT,
+            },
+            headers={"token": self.token.key},
+            content_type="application/json",
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"{self.user} cannot display workspace {workspace}",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_workflow_root_not_found(self) -> None:
+        """The workflow_root must exist, if specified."""
+        response = self.client.post(
+            self.api_endpoint,
+            data={
+                "lookup": "x",
+                "workspace": self.workspace.name,
+                "workflow_root": -1,
+                "expect_type": LookupChildType.ARTIFACT,
+            },
+            headers={"token": self.token.key},
             content_type="application/json",
         )
 
@@ -89,54 +141,63 @@ class LookupSingleViewTests(TestCase):
             response, "Error", detail_pattern="Invalid pk"
         )
 
-    def test_unauthorized(self) -> None:
-        """The work request must be assigned to this worker."""
-        assert self.worker.token is not None
-        another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", token=self.playground.create_bare_token()
-        )
-        another_work_request = self.playground.create_worker_task(
-            worker=another_worker, task_name="noop"
-        )
+    def test_workflow_root_not_visible(self) -> None:
+        """The workflow_root must be visible to the user, if specified."""
+        private = self.playground.create_workspace(name="private")
+        work_request = self.playground.create_worker_task(workspace=private)
 
         response = self.client.post(
-            reverse("api:lookup-single"),
+            self.api_endpoint,
             data={
                 "lookup": "x",
-                "work_request": another_work_request.id,
+                "workspace": self.workspace.name,
+                "workflow_root": work_request.id,
                 "expect_type": LookupChildType.ARTIFACT,
             },
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
             content_type="application/json",
         )
 
         self.assertResponseProblem(
             response,
-            f"Work request {another_work_request.id} is not assigned to the "
-            f"authenticated worker",
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            f"{self.user} cannot display {work_request}",
+            status_code=status.HTTP_403_FORBIDDEN,
         )
 
     def post_lookup(
         self,
-        lookup: int | str,
+        lookup: LookupType,
         expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
+        workflow_root: WorkRequest | None = None,
     ) -> TestResponseType:
         """Make a lookup request."""
         data = {
             "lookup": lookup,
-            "work_request": self.work_request.id,
+            "workspace": self.workspace.name,
             "expect_type": expect_type,
             "default_category": default_category,
         }
-        assert self.worker.token is not None
+        if workflow_root:
+            data["workflow_root"] = workflow_root.id
         return self.client.post(
-            reverse("api:lookup-single"),
+            self.api_endpoint,
             data=data,
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
             content_type="application/json",
         )
+
+
+class LookupSingleViewTests(
+    LookupTestCase[int | str],
+    view=LookupSingleView,
+):
+    """Tests for LookupSingleView."""
+
+    @override
+    @property
+    def api_endpoint(self) -> str:
+        return reverse("api:lookup-single")
 
     def test_success_string(self) -> None:
         """A string lookup succeeds and returns an artifact ID."""
@@ -268,119 +329,47 @@ class LookupSingleViewTests(TestCase):
             },
         )
 
+    def test_workflow_root(self) -> None:
+        """Lookup in the internal collection of a workflow."""
+        artifact, _ = self.playground.create_artifact(workspace=self.workspace)
+        workflow = self.playground.create_workflow(
+            internal_collection_artifacts=[(artifact, {"name": "test"})],
+            workspace=self.workspace,
+        )
+        assert workflow.internal_collection
+        collection_item = workflow.internal_collection.manager.lookup(
+            "name:test"
+        )
+        assert collection_item
 
-class LookupMultipleViewTests(TestCase):
+        response = self.post_lookup(
+            "internal@collections/name:test",
+            LookupChildType.ARTIFACT,
+            workflow_root=workflow,
+        )
+
+        data = self.assertAPIResponseOk(response)
+        self.assertEqual(
+            data,
+            {
+                "result_type": LookupResultType.ARTIFACT,
+                "collection_item": collection_item.id,
+                "artifact": artifact.id,
+                "collection": None,
+            },
+        )
+
+
+class LookupMultipleViewTests(
+    LookupTestCase[dict[str, Any] | list[str | dict[str, Any]]],
+    view=LookupMultipleView,
+):
     """Tests for LookupMultipleView."""
 
-    workspace: ClassVar[Workspace]
-    worker: ClassVar[Worker]
-    work_request: ClassVar[WorkRequest]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common data for tests."""
-        super().setUpTestData()
-        cls.workspace = cls.playground.create_workspace(
-            name="public", public=True
-        )
-        cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", token=cls.playground.create_bare_token()
-        )
-        cls.work_request = cls.playground.create_worker_task(
-            worker=cls.worker, task_name="noop", workspace=cls.workspace
-        )
-
-    def test_unauthenticated(self) -> None:
-        """Authentication is required."""
-        self.assertIn(
-            IsWorkerTokenAuthenticated, LookupMultipleView.permission_classes
-        )
-
-        response = self.client.post(
-            reverse("api:lookup-multiple"),
-            data={
-                "lookup": {"collection": "test"},
-                "work_request": self.work_request.id,
-                "expect_type": LookupChildType.ARTIFACT,
-            },
-            content_type="application/json",
-        )
-
-        self.assertEqual(
-            response.json(),
-            {
-                "title": "Error",
-                "detail": "Authentication credentials were not provided.",
-            },
-        )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-
-    def test_work_request_not_found(self) -> None:
-        """The work request must exist."""
-        assert self.worker.token is not None
-        response = self.client.post(
-            reverse("api:lookup-multiple"),
-            data={
-                "lookup": {"collection": "test"},
-                "work_request": self.work_request.id + 1,
-                "expect_type": LookupChildType.ARTIFACT,
-            },
-            headers={"token": self.worker.token.key},
-            content_type="application/json",
-        )
-
-        self.assertResponseProblem(
-            response, "Error", detail_pattern="Invalid pk"
-        )
-
-    def test_unauthorized(self) -> None:
-        """The work request must be assigned to this worker."""
-        assert self.worker.token is not None
-        another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", token=self.playground.create_bare_token()
-        )
-        another_work_request = self.playground.create_worker_task(
-            worker=another_worker, task_name="noop"
-        )
-
-        response = self.client.post(
-            reverse("api:lookup-multiple"),
-            data={
-                "lookup": {"collection": "test"},
-                "work_request": another_work_request.id,
-                "expect_type": LookupChildType.ARTIFACT,
-            },
-            headers={"token": self.worker.token.key},
-            content_type="application/json",
-        )
-
-        self.assertResponseProblem(
-            response,
-            f"Work request {another_work_request.id} is not assigned to the "
-            f"authenticated worker",
-            status_code=status.HTTP_401_UNAUTHORIZED,
-        )
-
-    def post_lookup(
-        self,
-        lookup: dict[str, Any] | list[str | dict[str, Any]],
-        expect_type: LookupChildType,
-        default_category: CollectionCategory | None = None,
-    ) -> TestResponseType:
-        """Make a lookup request."""
-        data = {
-            "lookup": lookup,
-            "work_request": self.work_request.id,
-            "expect_type": expect_type,
-            "default_category": default_category,
-        }
-        assert self.worker.token
-        return self.client.post(
-            reverse("api:lookup-multiple"),
-            data=data,
-            headers={"token": self.worker.token.key},
-            content_type="application/json",
-        )
+    @override
+    @property
+    def api_endpoint(self) -> str:
+        return reverse("api:lookup-multiple")
 
     def test_success(self) -> None:
         """The lookup succeeds and returns an artifact ID."""
