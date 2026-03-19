@@ -1,0 +1,1 @@
+:task:`Sign`: Only require ``worker:cap:sbsign`` tag for ``purpose: uefi``.
