@@ -546,7 +546,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.scenario.workspace.save()
         self.playground.create_group_role(
             self.scenario.workspace,
-            Workspace.Roles.OWNER,
+            Workspace.Roles.VIEWER,
             users=[self.scenario.user],
         )
         work_request = self.create_test_work_request()
@@ -1241,6 +1241,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_success(self) -> None:
         """Patch a work request and return its new representation."""
         work_request = self.create_test_work_request()
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         token = self.playground.create_user_token()
         assert token.user is not None
         self.playground.add_user_permission(
@@ -1265,6 +1270,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_empty(self) -> None:
         """An empty patch to a work request does nothing."""
         work_request = self.create_test_work_request()
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         token = self.playground.create_user_token()
 
         response = self.client.patch(
@@ -1292,6 +1302,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
         artifact = self.create_source_artifact_in_workspace(workspace)
         work_request = self.create_test_work_request(artifact)
         token = self.playground.create_user_token()
+        self.playground.create_group_role(
+            workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
 
         response = self.client.patch(
             reverse(
@@ -1374,7 +1389,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.scenario.workspace.save()
         self.playground.create_group_role(
             self.scenario.workspace,
-            Workspace.Roles.OWNER,
+            Workspace.Roles.CONTRIBUTOR,
             users=[self.scenario.user],
         )
         work_request = self.create_test_work_request()
@@ -1396,6 +1411,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_own_request_negative_adjustment(self) -> None:
         """Users can set negative adjustments on their own work requests."""
         work_request = self.create_test_work_request()
+        self.playground.create_group_role(
+            work_request.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         token = self.playground.create_user_token(user=work_request.created_by)
 
         response = self.client.patch(
@@ -1416,6 +1436,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_own_request_positive_adjustment(self) -> None:
         """Users cannot set positive adjustments on their own work requests."""
         work_request = self.create_test_work_request()
+        self.playground.create_group_role(
+            work_request.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
+
         token = self.playground.create_user_token(user=work_request.created_by)
 
         response = self.client.patch(
@@ -1458,6 +1484,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_disallowed_property(self) -> None:
         """Only certain properties of work requests may be patched."""
         work_request = self.create_test_work_request()
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.scenario.user],
+        )
         token = self.playground.create_user_token()
         assert token.user is not None
         self.playground.add_user_permission(

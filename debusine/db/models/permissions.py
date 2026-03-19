@@ -392,3 +392,8 @@ def get_resource_workspace[M: Model](obj: M) -> Optional["Workspace"]:
             raise NotImplementedError(
                 f"Cannot get workspace for {obj.__class__.__name__} object"
             )
+
+
+def anonymous_access(user: PermissionUser) -> bool:  # noqa: ARG001
+    """Permission predicate that grants access to all."""
+    return True

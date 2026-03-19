@@ -19,6 +19,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models.permissions import anonymous_access
 from debusine.db.models.work_requests import (
     CannotRetry,
     MAX_AUTOMATIC_RETRIES,
@@ -43,6 +44,7 @@ class RegisterView(BaseAPIView):
 
     def post(self, request: Request) -> Response:
         """Worker registers (sends token and fqdn)."""
+        self.enforce(anonymous_access)
         worker_register = WorkerRegisterSerializer(data=request.data)
 
         if not worker_register.is_valid():
@@ -154,6 +156,7 @@ class GetNextWorkRequestView(BaseAPIView):
         """Return the task to build."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+        self.enforce(anonymous_access)  # restricted to workers
 
         # This can't be None at this point, since IsWorkerTokenAuthenticated
         # passed.
@@ -186,6 +189,7 @@ class UpdateWorkRequestAsCompletedView(BaseAPIView):
     @atomic(isolation_level=pgtransaction.REPEATABLE_READ)
     def put(self, request: Request, work_request_id: int) -> Response:
         """Mark a work request as completed."""
+        self.enforce(anonymous_access)  # restricted to workers
         WorkRequest.objects.filter(
             id=work_request_id
         ).lock_workflows_for_update()
@@ -238,6 +242,7 @@ class UpdateWorkerDynamicMetadataView(BaseAPIView):
 
     def put(self, request: Request) -> Response:
         """Update Worker dynamic metadata."""
+        self.enforce(anonymous_access)
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
         # Checked by IsWorkerTokenAuthenticated.

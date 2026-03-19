@@ -32,6 +32,7 @@ from debusine.artifacts.models import (
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem
 from debusine.db.models.collections import CollectionQuerySet
+from debusine.db.models.permissions import anonymous_access
 from debusine.server.collections import DebusineTaskConfigurationManager
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
@@ -325,6 +326,7 @@ class CollectionViewSet(
 
     def get_queryset(self) -> CollectionQuerySet[Any]:
         """Filter accessible collections."""
+        self.enforce(anonymous_access)  # filtered to can_display
         queryset = (
             Collection.objects.can_display(context.user)
             .filter(workspace=context.require_workspace())

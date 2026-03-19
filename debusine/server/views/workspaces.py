@@ -57,6 +57,8 @@ class WorkspaceInheritanceView(BaseAPIView):
     ) -> Response:
         """Retrieve the contents of the collection."""
         self.set_current_workspace(workspace)
+        assert context.workspace
+        self.enforce(context.workspace.can_display)
         chain = self._get_chain(context.require_workspace())
         return Response(
             chain.model_dump(mode="json"), status=status.HTTP_200_OK
@@ -76,6 +78,7 @@ class WorkspaceInheritanceView(BaseAPIView):
         # Check permissions of items
         existing_ids = frozenset(c.id for c in self._get_chain(current).chain)
         for ws in user_chain:
+            self.enforce(ws.can_display)
             if (
                 ws.pk not in existing_ids
                 and not ws.public

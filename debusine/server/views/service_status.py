@@ -13,6 +13,7 @@ from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from debusine.db.models.permissions import anonymous_access
 from debusine.server.status import WorkerStatus
 from debusine.server.views.base import BaseAPIView
 
@@ -22,6 +23,8 @@ class ServiceStatusView(BaseAPIView):
 
     def get(self, request: Request) -> Response:  # noqa: ARG002, U100
         """Return system health status."""
+        self.enforce(anonymous_access)
+
         health_status = WorkerStatus.get_status()
         data = health_status.model_dump(mode="json")
         return Response(data, status=status.HTTP_200_OK)

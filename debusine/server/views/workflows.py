@@ -23,6 +23,7 @@ from rest_framework.serializers import BaseSerializer
 from debusine.client.models import RuntimeParameter
 from debusine.db.context import context
 from debusine.db.models import WorkRequest, WorkflowTemplate
+from debusine.db.models.permissions import anonymous_access
 from debusine.db.models.work_requests import WorkflowTemplateQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
@@ -63,6 +64,7 @@ class WorkflowTemplateViewSet(
 
     def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
         """Get the query set for this view."""
+        self.enforce(anonymous_access)  # Filtered to can_display
         return (
             WorkflowTemplate.objects.can_display(context.user)
             .filter(workspace=context.require_workspace())
@@ -79,6 +81,7 @@ class WorkflowTemplateViewSet(
             obj = get_object_or_404(queryset, name=pk)
         # May raise a permission denied
         self.check_object_permissions(self.request, obj)
+        self.enforce(obj.can_display)
         return obj
 
     def _check_permissions(
@@ -232,7 +235,6 @@ class WorkflowTemplateViewSet(
 class WorkflowView(BaseAPIView):
     """Create workflows from a template."""
 
-    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsUserTokenAuthenticated]
     filter_backends = [CanDisplayFilterBackend]
 
@@ -242,6 +244,8 @@ class WorkflowView(BaseAPIView):
         serializer.is_valid(raise_exception=True)
         workspace = serializer.validated_data["workspace"]
         self.set_current_workspace(workspace)
+        # TODO: Replace with can_create_workflows, when it exists
+        self.enforce(workspace.can_create_work_requests)
 
         try:
             template = WorkflowTemplate.objects.get(
@@ -254,11 +258,7 @@ class WorkflowView(BaseAPIView):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        token = request.auth
-        # permission_classes is declared such that we won't get this far
-        # unless the request has an enabled token with an associated user.
-        assert token is not None
-        assert token.user is not None
+        self.enforce(template.can_run)
 
         try:
             workflow = WorkRequest.objects.create_workflow(

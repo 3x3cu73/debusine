@@ -40,6 +40,7 @@ from debusine.db.models.artifacts import (
     ArtifactQuerySet,
     ArtifactRelationQuerySet,
 )
+from debusine.db.models.permissions import anonymous_access
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
@@ -551,10 +552,14 @@ class ArtifactRelationsView(
     @override
     def get_queryset(self) -> ArtifactRelationQuerySet[Any]:
         """Get the query set for this view."""
-        queryset = ArtifactRelation.objects.in_current_scope()
+        queryset = ArtifactRelation.objects.in_current_scope().can_display(
+            context.user
+        )
         filter_kwargs = {}
 
         if self.request.method == "GET":
+            # queryset is filtered to can_display
+            self.enforce(anonymous_access)
             artifact_id = self.request.GET.get("artifact", None)
             target_artifact_id = self.request.GET.get("target_artifact", None)
 
@@ -590,11 +595,6 @@ class ArtifactRelationsView(
         """Create an artifact relation."""
         artifact = serializer.validated_data["artifact"]
         target = serializer.validated_data["target"]
-        self.set_current_workspace(artifact.workspace)
-        self.enforce(artifact.can_display)
-        self.enforce(target.can_display)
-        self.enforce(artifact.workspace.can_create_artifacts)
-
         if artifact.fileinartifact_set.filter(complete=False).exists():
             raise DebusineAPIException(
                 f"Cannot create relation: source artifact {artifact.id} is "
@@ -606,6 +606,19 @@ class ArtifactRelationsView(
                 f"incomplete"
             )
         super().perform_create(serializer)
+
+    @override
+    def get_existing_object(
+        self, serializer: BaseSerializer[ArtifactRelation]
+    ) -> ArtifactRelation:
+        """Check permissions before attempting to GetOrCreate."""
+        artifact = serializer.validated_data["artifact"]
+        target = serializer.validated_data["target"]
+        self.set_current_workspace(artifact.workspace)
+        self.enforce(artifact.can_display)
+        self.enforce(target.can_display)
+        self.enforce(artifact.workspace.can_create_artifacts)
+        return super().get_existing_object(serializer)
 
     @override
     def perform_destroy(self, instance: ArtifactRelation) -> None:
