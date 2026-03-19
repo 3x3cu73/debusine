@@ -51,13 +51,12 @@ from debusine.db.models import (
     ArtifactRelation,
     Asset,
     AssetUsage,
-    Collection,
     CollectionItem,
 )
+from debusine.db.tasks.inputs import CollectionInput
 from debusine.server.collections import DebianSuiteManager
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
-from debusine.tasks import TaskConfigError
 from debusine.utils import calculate_hash
 from debusine.utils.urls import URLPath
 
@@ -166,25 +165,12 @@ class APTMirror(BaseServerTask[APTMirrorData]):
     TASK_VERSION = 1
     TASK_MANAGES_TRANSACTIONS = True
 
-    @functools.cached_property
-    def collection(self) -> Collection:
-        """The `debian:suite` collection this task is updating."""
-        try:
-            return Collection.objects.get(
-                name=self.data.collection,
-                category=CollectionCategory.SUITE,
-                workspace=self.workspace,
-            )
-        except Collection.DoesNotExist:
-            raise TaskConfigError(
-                f"Collection '{self.data.collection}' in '{self.workspace}' "
-                f"with category '{CollectionCategory.SUITE}' not found"
-            )
+    collection = CollectionInput(category=CollectionCategory.SUITE)
 
     @functools.cached_property
     def collection_manager(self) -> DebianSuiteManager:
         """The manager for the suite this task is updating."""
-        manager = self.collection.manager
+        manager = self.collection.collection.manager
         assert isinstance(manager, DebianSuiteManager)
         return manager
 
@@ -630,7 +616,7 @@ class APTMirror(BaseServerTask[APTMirrorData]):
         # Source packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
-            self.collection.child_items.active()
+            self.collection.collection.child_items.active()
             .filter(
                 child_type=CollectionItem.Types.ARTIFACT,
                 category=ArtifactCategory.SOURCE_PACKAGE,
@@ -829,7 +815,7 @@ class APTMirror(BaseServerTask[APTMirrorData]):
         # Binary packages from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
-            self.collection.child_items.active()
+            self.collection.collection.child_items.active()
             .filter(
                 child_type=CollectionItem.Types.ARTIFACT,
                 category=ArtifactCategory.BINARY_PACKAGE,
@@ -1050,7 +1036,7 @@ class APTMirror(BaseServerTask[APTMirrorData]):
         # Repository index files from the local collection
         items: dict[str, tuple[CollectionItem, dict[str, str]]] = {}
         for item in (
-            self.collection.child_items.active()
+            self.collection.collection.child_items.active()
             .filter(
                 child_type=CollectionItem.Types.ARTIFACT,
                 category=ArtifactCategory.REPOSITORY_INDEX,
@@ -1147,7 +1133,7 @@ class APTMirror(BaseServerTask[APTMirrorData]):
                 # enough mirrored collections for there to be a collision,
                 # then it just means that the colliding collections can't be
                 # mirrored simultaneously.
-                self.collection.id & (2**31 - 1),
+                self.collection.collection_id & (2**31 - 1),
             ),
             wait=False,
         ) as acquired:

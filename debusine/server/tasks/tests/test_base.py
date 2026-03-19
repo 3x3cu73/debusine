@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import ClassVar, override
 from unittest import mock
 
-import debusine.tasks.tags as ttags
 import debusine.worker.tags as wtags
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.context import context
@@ -122,41 +121,6 @@ class BaseServerTaskTests(TestCase):
                     ],
                     [],
                 )
-
-    def test_compute_scheduler_tags_no_source_package_name(self) -> None:
-        early_dynamic_task_data = mock.Mock()
-        early_dynamic_task_data.get_source_package_name = mock.Mock(
-            return_value=None
-        )
-        with mock.patch.object(
-            self.task,
-            "compute_dynamic_data",
-            return_value=early_dynamic_task_data,
-        ):
-            provided, _ = self.task.compute_scheduler_tags()
-        self.assertCountEqual(
-            provided.sets[ttags.ProvenanceProvided.USER], set()
-        )
-
-    def test_compute_scheduler_tags_with_source_package_name(self) -> None:
-        early_dynamic_task_data = mock.Mock()
-        early_dynamic_task_data.get_source_package_name = mock.Mock(
-            return_value="foo"
-        )
-        with mock.patch.object(
-            self.task,
-            "compute_dynamic_data",
-            return_value=early_dynamic_task_data,
-        ):
-            provided, _ = self.task.compute_scheduler_tags()
-        self.assertCountEqual(
-            provided.sets[ttags.ProvenanceProvided.SYSTEM],
-            {
-                ttags.SOURCE_PACKAGE_PREFIX + "foo",
-                ttags.SCOPE_PREFIX + "debusine",
-                ttags.WORKSPACE_PREFIX + "debusine:System",
-            },
-        )
 
     def test_execute_sets_up_context(self) -> None:
         """`execute` sets up a suitable context."""

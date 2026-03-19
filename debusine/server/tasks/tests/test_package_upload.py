@@ -17,7 +17,6 @@ from unittest import mock
 
 from debusine.artifacts.models import (
     ArtifactCategory,
-    DebianUpload,
     WorkRequestResults,
 )
 from debusine.db.models import Artifact, File, Workspace
@@ -35,74 +34,53 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
     upload: ClassVar[Artifact]
 
     SAMPLE_TASK_DATA = {
-        "input": {"upload": "internal@collections/name:upload-source"},
         "target": "ftp://upload.example.org/queue/",
     }
 
     @classmethod
     def setUpTestData(cls) -> None:
         super().setUpTestData()
+        filenames = [
+            "foo_1.0.orig.tar.xz",
+            "foo_1.0-1.debian.tar.xz",
+            "foo_1.0-1.dsc",
+        ]
         [cls.upload, _] = cls.playground.create_artifact(
+            paths=["foo_1.0-1_source.changes", *filenames],
             category=ArtifactCategory.UPLOAD,
-            data=DebianUpload(
-                type="dpkg",
-                changes_fields={
+            data={
+                "type": "dpkg",
+                "changes_fields": {
                     "Architecture": "source",
-                    "Files": [{"name": "hello_1.0.dsc"}],
+                    "Files": [{"name": filename} for filename in filenames],
                 },
-            ),
+            },
+            create_files=True,
         )
 
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
+        self.task_data["input"] = {"upload": self.upload.id}
 
         # Silence logging from pyftpdlib.
         pyftpdlib_logger = logging.getLogger("pyftpdlib")
         self.addCleanup(setattr, pyftpdlib_logger, "handlers", [])
         pyftpdlib_logger.addHandler(logging.NullHandler())
 
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
-    def create_source_upload(self) -> Artifact:
-        """Create a minimal source upload."""
-        filenames = [
-            "foo_1.0.orig.tar.xz",
-            "foo_1.0-1.debian.tar.xz",
-            "foo_1.0-1.dsc",
-        ]
-        artifact, _ = self.playground.create_artifact(
-            paths=["foo_1.0-1_source.changes", *filenames],
-            category=ArtifactCategory.UPLOAD,
-            data={
-                "type": "dpkg",
-                "changes_fields": [
-                    {"name": filename} for filename in filenames
-                ],
-            },
-            create_files=True,
-        )
-        return artifact
-
     def test_compute_scheduler_tags(self) -> None:
-        self.task.data.input.upload = f"{self.upload.id}@artifacts"
         self.assertComputesSchedulerTags()
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        self.task.data.input.upload = f"{self.upload.id}@artifacts"
-
         self.assertEqual(
-            self.task.compute_dynamic_data(),
+            self.compute_dynamic_data(self.task, strip_task_inputs=True),
             PackageUploadDynamicData(input_upload_id=self.upload.id),
         )
 
     def test_get_input_artifacts_ids(self) -> None:
         """Test get_input_artifacts_ids."""
+        self.task.dynamic_data = None
         self.assertEqual(self.task.get_input_artifacts_ids(), [])
 
         self.task.dynamic_data = PackageUploadDynamicData(input_upload_id=1)
@@ -113,9 +91,7 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
-        self.task.dynamic_data = PackageUploadDynamicData(
-            input_upload_id=artifact.id
-        )
+        self.task_data["input"] = {"upload": artifact.id}
 
         self.assertIsNone(
             self.task.fetch_upload(self.create_temporary_directory())
@@ -132,16 +108,10 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
 
     def test_fetch_upload_gathers_upload_paths(self) -> None:
         """fetch_upload gathers information from the input.upload artifact."""
-        debian_upload_artifact = self.create_source_upload()
-        self.task.dynamic_data = PackageUploadDynamicData(
-            input_upload_id=debian_upload_artifact.id
-        )
         destination = self.create_temporary_directory()
         expected_upload_hashes = {
             destination / fia.path: fia.file.hash_digest
-            for fia in debian_upload_artifact.fileinartifact_set.select_related(
-                "file"
-            )
+            for fia in self.upload.fileinartifact_set.select_related("file")
         }
 
         upload_paths = self.task.fetch_upload(destination)
@@ -157,16 +127,17 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
 
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns FAILURE if fetch_upload returned no paths."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+        self.task_data["input"] = {"upload": artifact.id}
+        self.task.dynamic_data = PackageUploadDynamicData(
+            input_upload_id=artifact.id
+        )
         self.playground.create_group_role(
             self.task.workspace,
             Workspace.Roles.CONTRIBUTOR,
             users=[self.work_request.created_by],
-        )
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.TEST
-        )
-        self.task.dynamic_data = PackageUploadDynamicData(
-            input_upload_id=artifact.id
         )
 
         self.assertEqual(self.task.execute(), WorkRequestResults.FAILURE)
@@ -181,16 +152,17 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
         self.addCleanup(server.stop)
         host, port = server.address
         self.task_data["target"] = f"ftp://{username}@{host}:{port}/queue/"
-        self.playground.create_group_role(
-            self.task.workspace,
-            Workspace.Roles.CONTRIBUTOR,
-            users=[self.work_request.created_by],
-        )
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_deb_file(deb_path)
         self.write_changes_file(changes_path, [deb_path])
+
+        self.playground.create_group_role(
+            self.task.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            users=[self.work_request.created_by],
+        )
 
         with mock.patch.object(
             self.task, "fetch_upload", return_value=[deb_path, changes_path]
@@ -443,21 +415,17 @@ class PackageUploadTests(ServerTaskTestCase[PackageUpload]):
             users=[self.work_request.created_by],
         )
         assert self.task.workspace is not None
-        debian_upload_artifact = self.create_source_upload()
-        self.task.dynamic_data = PackageUploadDynamicData(
-            input_upload_id=debian_upload_artifact.id
-        )
         directory = self.create_temporary_directory()
         non_changes_paths = [
             directory / fia.path
-            for fia in debian_upload_artifact.fileinartifact_set.all()
+            for fia in self.upload.fileinartifact_set.all()
             if not fia.path.endswith(".changes")
         ]
         for path in non_changes_paths:
             path.write_text(path.name)
         [changes_path] = [
             directory / fia.path
-            for fia in debian_upload_artifact.fileinartifact_set.all()
+            for fia in self.upload.fileinartifact_set.all()
             if fia.path.endswith(".changes")
         ]
         self.write_changes_file(changes_path, non_changes_paths)

@@ -42,10 +42,6 @@ from debusine.tasks.models import LookupSingle
 class GenerateSuiteIndexesTestsBase(ServerTaskTestCase[GenerateSuiteIndexes]):
     """Tests for :py:class:`GenerateSuiteIndexes`."""
 
-    def setUp(self) -> None:
-        super().setUp()
-        self.with_dynamic_data = True
-
     def create_work_request(
         self,
         *,
@@ -116,7 +112,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.assertEqual(
-            self.compute_dynamic_data(self.task),
+            self.compute_dynamic_data(self.task, strip_task_inputs=True),
             GenerateSuiteIndexesDynamicData(
                 suite_collection_id=self.bookworm.pk
             ),
@@ -128,8 +124,7 @@ class GenerateSuiteIndexesTests(GenerateSuiteIndexesTestsBase):
 
     def test_suite(self) -> None:
         """``suite`` returns the requested suite collection."""
-        bookworm = self.bookworm
-        self.assertEqual(self.task.suite, bookworm)
+        self.assertEqual(self.task.suite.collection, self.bookworm)
 
     def test_components(self) -> None:
         """``components`` returns the configured components."""
@@ -407,10 +402,6 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
 
     scenario = scenarios.UIPlayground(set_current=True)
 
-    def setUp(self) -> None:
-        super().setUp()
-        self.with_dynamic_data = True
-
     def test_execute(self) -> None:
         """Test end-to-end execution."""
         suite_collection = f"play_bookworm@{CollectionCategory.SUITE}"
@@ -492,7 +483,7 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
 
         task.generate_sources(temp_path=temp_path, component="main")
 
-        dpkg = task.suite.manager.lookup("source:dpkg")
+        dpkg = task.suite.collection.manager.lookup("source:dpkg")
         assert dpkg is not None
         assert dpkg.artifact is not None
         dpkg_dsc = dpkg.artifact.fileinartifact_set.get(
@@ -501,7 +492,7 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         dpkg_orig = dpkg.artifact.fileinartifact_set.get(
             path="dpkg_1.21.22.tar.gz"
         ).file
-        hello = task.suite.manager.lookup("source:hello")
+        hello = task.suite.collection.manager.lookup("source:hello")
         assert hello is not None
         assert hello.artifact is not None
         hello_dsc = hello.artifact.fileinartifact_set.get(
@@ -556,9 +547,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         )
 
         self.assertIsNone(
-            task.suite.manager.lookup("index:main/source/Sources")
+            task.suite.collection.manager.lookup("index:main/source/Sources")
         )
-        sources_xz_item = task.suite.manager.lookup(
+        sources_xz_item = task.suite.collection.manager.lookup(
             "index:main/source/Sources.xz"
         )
         assert sources_xz_item is not None
@@ -598,13 +589,13 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
             temp_path=temp_path, component="main", architecture="amd64"
         )
 
-        dpkg_amd64 = task.suite.manager.lookup("binary:dpkg_amd64")
+        dpkg_amd64 = task.suite.collection.manager.lookup("binary:dpkg_amd64")
         assert dpkg_amd64 is not None
         assert dpkg_amd64.artifact is not None
         dpkg_amd64_deb = dpkg_amd64.artifact.fileinartifact_set.get(
             path="dpkg_1.21.22_amd64.deb"
         ).file
-        hello_amd64 = task.suite.manager.lookup("binary:hello_amd64")
+        hello_amd64 = task.suite.collection.manager.lookup("binary:hello_amd64")
         assert hello_amd64 is not None
         assert hello_amd64.artifact is not None
         hello_amd64_deb = hello_amd64.artifact.fileinartifact_set.get(
@@ -638,9 +629,11 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         )
 
         self.assertIsNone(
-            task.suite.manager.lookup("index:main/binary-amd64/Packages")
+            task.suite.collection.manager.lookup(
+                "index:main/binary-amd64/Packages"
+            )
         )
-        packages_xz_item = task.suite.manager.lookup(
+        packages_xz_item = task.suite.collection.manager.lookup(
             "index:main/binary-amd64/Packages.xz"
         )
         assert packages_xz_item is not None
@@ -689,7 +682,7 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
             "libdpkg-perl_all",
             "hello_amd64",
         ):
-            item = task.suite.manager.lookup(f"binary:{pkg}")
+            item = task.suite.collection.manager.lookup(f"binary:{pkg}")
             assert item is not None
             assert item.artifact is not None
             debs[pkg] = item.artifact.fileinartifact_set.get().file
@@ -746,9 +739,11 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         )
 
         self.assertIsNone(
-            task.suite.manager.lookup("index:main/binary-amd64/Packages")
+            task.suite.collection.manager.lookup(
+                "index:main/binary-amd64/Packages"
+            )
         )
-        packages_xz_item = task.suite.manager.lookup(
+        packages_xz_item = task.suite.collection.manager.lookup(
             "index:main/binary-amd64/Packages.xz"
         )
         assert packages_xz_item is not None
@@ -830,7 +825,7 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
             """  # noqa: E501
         )
 
-        release_item = task.suite.manager.lookup("index:Release")
+        release_item = task.suite.collection.manager.lookup("index:Release")
         assert release_item is not None
         self.assertEqual(release_item.created_at, task.data.generate_at)
         assert release_item.artifact is not None
@@ -907,7 +902,7 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
             """  # noqa: E501
         )
 
-        release_item = task.suite.manager.lookup("index:Release")
+        release_item = task.suite.collection.manager.lookup("index:Release")
         assert release_item is not None
         assert release_item.artifact is not None
         release_file = release_item.artifact.files.get()
@@ -930,7 +925,9 @@ class GenerateSuiteIndexesUIPlaygroundTests(GenerateSuiteIndexesTestsBase):
         temp_path = self.create_temporary_directory()
         self.task.generate_release(temp_path=temp_path)
 
-        release_item = self.task.suite.manager.lookup("index:Release")
+        release_item = self.task.suite.collection.manager.lookup(
+            "index:Release"
+        )
         assert release_item is not None
         assert release_item.artifact is not None
         release_file = release_item.artifact.files.get()
