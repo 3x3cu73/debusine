@@ -1,0 +1,1 @@
+Added ``worker:class`` to the set of documented tags.

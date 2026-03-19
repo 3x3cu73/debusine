@@ -115,7 +115,7 @@ Potential tag-based solution:
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Use worker-provided tags (for example:
-:ref:`blueprint-tbs-ontology-worker-class`) to classify selected workers with
+:ref:`scheduler-tags-worker-class`) to classify selected workers with
 ``worker:class:large``.
 
 Use the task configuration system to add a ``worker:class:large`` task-required
@@ -158,7 +158,7 @@ Potential tag-based solution:
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 This can be handled by official Debian workers being configured by the
-administrator to provide a :ref:`blueprint-tbs-ontology-worker-class` tag
+administrator to provide a :ref:`scheduler-tags-worker-class` tag
 identifying them as such. Tasks that are intended to target Debian can then
 require that tag.
 
@@ -268,7 +268,7 @@ scopes:
 
 To make sure tasks are only executed in their dedicated workers, workers can be
 classified by the admin (for example with
-:ref:`blueprint-tbs-ontology-worker-class`) as dedicated to that partition. All
+:ref:`scheduler-tags-worker-class`) as dedicated to that partition. All
 workers in the relevant scopes can then require the worker to provide that
 class tag.
 
@@ -430,28 +430,15 @@ blueprint when covering each different use case.
 Worker-provided tag ontologies
 ------------------------------
 
-This section lists draft ontologies not yet moved to implementation. For
-implemented tags, see:
+All tag ontologies proposed in the blueprint have moved to official status.
+See:
 
 * :ref:`scheduler-tags-worker-cap`
+* :ref:`scheduler-tags-worker-class`
 * :ref:`scheduler-tags-worker-type`
 * :ref:`scheduler-tags-worker-task`
 * :ref:`scheduler-tags-worker-executor`
 * :ref:`scheduler-tags-worker-build-arch`
-
-.. _blueprint-tbs-ontology-worker-class:
-
-``worker:class``
-~~~~~~~~~~~~~~~~
-
-Assign one or more arbitrary classes to workers.
-
-* ``worker:class:{name}``: the worker has been assigned the given class.
-
-``name`` is a classification system arbitrarily defined by the Debusine administrators.
-
-Possible examples: ``small``, ``large``, ``trusted``, ``official``,
-``experimental``, and so on.
 
 
 Task-provided tag ontologies

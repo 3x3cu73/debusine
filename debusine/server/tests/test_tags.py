@@ -11,7 +11,8 @@
 
 from unittest import mock
 
-from debusine.server.tags import Tagset
+import debusine.worker.tags as wtags
+from debusine.server.tags import Tagset, make_worker_provided_tagset
 from debusine.test import TestCase
 from debusine.utils.tag_utils import (
     CandidateTags,
@@ -109,3 +110,24 @@ class TagsetTests(TestCase):
                 "test provenance restrictions forbids tags group",
             ],
         )
+
+
+class TestWorkerProvidedTags(TestCase):
+    """Test worker provided tags."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tagset = make_worker_provided_tagset()
+
+    def test_class(self) -> None:
+        self.tagset.add(
+            wtags.ProvenanceProvided.WORKER, [wtags.CLASS_PREFIX + "worker"]
+        )
+        self.tagset.add(
+            wtags.ProvenanceProvided.ADMIN, [wtags.CLASS_PREFIX + "admin"]
+        )
+        self.tagset.add(
+            wtags.ProvenanceProvided.SYSTEM, [wtags.CLASS_PREFIX + "system"]
+        )
+        self.tagset.finalize()
+        self.assertEqual(self.tagset.tags, {wtags.CLASS_PREFIX + "admin"})

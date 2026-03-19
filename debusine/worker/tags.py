@@ -44,6 +44,9 @@ BUILD_ARCH_PREFIX = "worker:build-arch:"
 #: Prefix for worker capability tags
 CAP_PREFIX = "worker:cap:"
 
+#: Prefix for worker classes
+CLASS_PREFIX = "worker:class:"
+
 #: Prefix and tags for worker type tags
 WORKER_TYPE_PREFIX = "worker:type:"
 WORKER_TYPE_CELERY = WORKER_TYPE_PREFIX + "celery"
@@ -59,6 +62,8 @@ TASK_PREFIX = "worker:task:"
 
 #: Restrictions applied when adding provided tags
 restrictions_when_provided = ProvenanceRestrictions("worker-provided")
+# worker:class:* tags are only allowed to be provided by admins
+restrictions_when_provided.add_prefix(CLASS_PREFIX, [ProvenanceProvided.ADMIN])
 # worker:type:* tags are only allowed to come from database queries
 restrictions_when_provided.add_prefix(
     WORKER_TYPE_PREFIX, [ProvenanceProvided.SYSTEM]
