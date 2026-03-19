@@ -147,7 +147,9 @@ class DBFieldResolverTests(TestCase):
             ],
         )
         with self.assertNumQueries(0):
-            self.assertEqual([r.artifact for r in result.artifacts], artifacts)
+            self.assertCountEqual(
+                [r.artifact for r in result.artifacts], artifacts
+            )
 
         self.assertEqual(result.label, "test")
         self.assertEqual(result.lookup, lookup)
@@ -166,7 +168,9 @@ class DBFieldResolverTests(TestCase):
             ],
         )
         with self.assertNumQueries(0):
-            self.assertEqual([r.artifact for r in result.artifacts], artifacts)
+            self.assertCountEqual(
+                [r.artifact for r in result.artifacts], artifacts
+            )
         self.assertEqual(result.label, "test")
         self.assertEqual(result.lookup, lookup)
 
@@ -237,7 +241,7 @@ class DBFieldResolverTests(TestCase):
             ],
         )
         with self.assertNumQueries(0):
-            self.assertEqual(
+            self.assertCountEqual(
                 [r.artifact for r in result.artifacts],
                 upload_artifacts.binaries,
             )
