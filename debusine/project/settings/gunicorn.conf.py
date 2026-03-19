@@ -18,9 +18,8 @@ from prometheus_client import multiprocess
 from debusine.project.settings.pkg_paths import DEBUSINE_DATA_PATH
 
 bind = f"unix:{DEBUSINE_DATA_PATH}/debusine.sock"
-# Recommended by
-# https://docs.gunicorn.org/en/latest/design.html#how-many-workers, but may
-# need tuning for individual systems.
+# Recommended by https://gunicorn.org/design/#scaling, but may need tuning
+# for individual systems.
 workers = os.cpu_count() * 2 + 1
 worker_class = "uvicorn.workers.UvicornWorker"
 
