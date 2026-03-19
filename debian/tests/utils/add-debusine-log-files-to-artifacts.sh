@@ -21,7 +21,7 @@ function copy_logs ()
 	journalctl -u nginx.service > "$DESTINATION/nginx.log"
 
 	echo "Copying list of work requests to $DESTINATION/list-work-requests.yaml"
-	debusine list-work-requests > "$DESTINATION/list-work-requests.yaml"
+	debusine list-work-requests --yaml > "$DESTINATION/list-work-requests.yaml"
 
 	WR_DESTINATION="$DESTINATION/work-request"
 	mkdir "$WR_DESTINATION"
