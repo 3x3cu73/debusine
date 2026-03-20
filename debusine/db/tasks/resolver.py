@@ -137,7 +137,7 @@ class DBFieldResolver(FieldResolver):
             targeted_by__artifact__in=artifact_ids,
             category=target_category,
             targeted_by__type=relation_type,
-        ):
+        ).order_by("id"):
             artifacts.append(DBBaseTaskInputArtifact.from_artifact(artifact))
         # TODO: can we do better for a lookup value here?
         return DBInputArtifactMultiple(
