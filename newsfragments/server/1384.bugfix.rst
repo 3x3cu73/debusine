@@ -1,0 +1,1 @@
+Suppress database connection errors (``OperationalError``) from being emailed to administrators by the ``django.request`` logger to prevent email floods during database outages.

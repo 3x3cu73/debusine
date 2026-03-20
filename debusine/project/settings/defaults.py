@@ -339,6 +339,9 @@ LOGGING = {
     'filters': {
         'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'},
         'require_debug_true': {'()': 'django.utils.log.RequireDebugTrue'},
+        'suppress_db_errors': {
+            '()': 'debusine.django.log_filters.SuppressDatabaseErrors'
+        },
     },
     'handlers': {
         'console': {
@@ -354,7 +357,7 @@ LOGGING = {
         },
         'mail_admins': {
             'level': 'ERROR',
-            'filters': ['require_debug_false'],
+            'filters': ['require_debug_false', 'suppress_db_errors'],
             'class': 'django.utils.log.AdminEmailHandler',
         },
         'null': {'level': 'DEBUG', 'class': 'logging.NullHandler'},
