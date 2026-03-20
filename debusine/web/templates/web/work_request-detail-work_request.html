@@ -2,9 +2,15 @@
 {% load users %}
 <h2>Description</h2>
 {% include description_template with data=description_data only %}
-<h2>Input artifacts</h2>
-{% if input_artifacts_table %}
-    {% widget input_artifacts_table %}
+<h2>Inputs</h2>
+{% if inputs %}
+    <table class="table table-sm" id="table-task-input-fields">
+        <tbody>
+            {% for field in inputs %}
+                {% widget field %}
+            {% endfor %}
+        </tbody>
+    </table>
 {% elif input_artifacts_list %}
     {% include "web/_input-artifact-list.html" with input_artifacts=input_artifacts_list %}
 {% else %}

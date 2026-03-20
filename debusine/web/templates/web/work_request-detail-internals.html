@@ -22,22 +22,9 @@
 {% else %}
     <p id="task_data_not_configured1">Task has not yet been configured.</p>
 {% endif %}
-{% if task_input_fields %}
+{% if task_input_fields_raw %}
     <h2>Input fields</h2>
-    {% if task_input_fields_raw %}
-        {% include "web/_card.html" with id="card-task-input-fields-raw" data=task_input_fields only %}
-    {% else %}
-        <table class="table table-sm" id="table-task-input-fields">
-            <tbody>
-                {% for field in task_input_fields %}
-                    <tr>
-                        <th>{{ field.as_name }}</th>
-                        <td>{% widget field %}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    {% endif %}
+    {% include "web/_card.html" with id="card-task-input-fields-raw" data=task_input_fields only %}
 {% endif %}
 <h2>Dynamic data</h2>
 {% if show_task_data_dynamic %}

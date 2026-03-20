@@ -77,7 +77,6 @@ from debusine.web.views.view_utils import (
 
 if TYPE_CHECKING:
     from debusine.db.models.artifacts import (
-        ArtifactQuerySet,
         ArtifactWithComplete,
     )
 
@@ -340,7 +339,7 @@ class WorkRequestDetailView(
         return input_artifact_rows, all_artifacts
 
     def _get_task_input_artifacts(
-        self, task: DBTask[Any, Any] | None
+        self,
     ) -> tuple[Paginator[Artifact], list["ArtifactWithComplete"]]:
         """
         Build context data describing the input artifacts of a task.
@@ -349,32 +348,8 @@ class WorkRequestDetailView(
         * paginator over the task input artifacts (empty if the task is None).
         * list of all referenced Artifact objects
         """
-        input_artifacts: "ArtifactQuerySet[ArtifactWithComplete]" = (
-            Artifact.objects.none().annotate_complete()
-        )
-        all_artifacts: list["ArtifactWithComplete"] = []
-
-        if task is not None and (
-            input_artifact_ids := task.get_input_artifacts_ids()
-        ):
-            input_artifacts = (
-                Artifact.objects.filter(pk__in=input_artifact_ids)
-                .order_by("pk")
-                .annotate_complete()
-            )
-            all_artifacts.extend(input_artifacts)
-
-        input_artifacts_table = ArtifactTable(
-            self.request,
-            input_artifacts,
-            prefix="input_artifacts",
-            fragment="work_request",
-        )
-        input_artifacts_table_paginator = input_artifacts_table.get_paginator(
-            per_page=20
-        )
-
-        return input_artifacts_table_paginator, all_artifacts
+        assert self.task is not None
+        return get_input_field_widgets(self.task), []
 
     @staticmethod
     def _get_workflow_parents(work_request: WorkRequest) -> list[WorkRequest]:
@@ -420,10 +395,8 @@ class WorkRequestDetailView(
             ctx["input_artifacts_list"], input_artifacts = (
                 self._get_workflow_input_artifacts(self.task)
             )
-        else:
-            ctx["input_artifacts_table"], input_artifacts = (
-                self._get_task_input_artifacts(self.task)
-            )
+        elif self.task is not None:
+            ctx["inputs"], input_artifacts = self._get_task_input_artifacts()
 
         built_artifacts_table = ArtifactTable(
             self.request,
@@ -456,15 +429,9 @@ class WorkRequestDetailView(
             task_input_fields = dynamic_task_data.pop("task_input_fields", None)
             ctx["show_task_data_dynamic"] = True
             ctx["task_data_dynamic"] = highlight_as_yaml(dynamic_task_data)
-            if self.task is not None:
-                # TODO: pack this into a single widget, so it can be used just
-                # as a rendered string in the other branch of the if
-                ctx["task_input_fields"] = get_input_field_widgets(self.task)
-                ctx["task_input_fields_raw"] = False
-            else:
+            if self.task is None:
                 ctx["task_input_fields"] = highlight_as_yaml(task_input_fields)
                 ctx["task_input_fields_raw"] = True
-
         else:
             ctx["show_task_data_dynamic"] = False
 
