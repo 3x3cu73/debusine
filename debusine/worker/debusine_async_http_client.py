@@ -16,6 +16,7 @@ from typing import Any, TYPE_CHECKING
 import aiohttp
 from aiohttp import ClientSession
 
+from debusine.utils import get_user_agent
 from debusine.worker.config import ConfigHandler
 
 if TYPE_CHECKING:
@@ -114,8 +115,9 @@ class DebusineAsyncHttpClient:
     ) -> None:
         if self._client_session is None:
             timeout = aiohttp.ClientTimeout(total=CLIENT_TIMEOUT)
+            headers = {"User-Agent": get_user_agent()}
             self._client_session = aiohttp.ClientSession(
-                loop=loop, timeout=timeout
+                loop=loop, timeout=timeout, headers=headers
             )
 
     async def close(self) -> None:

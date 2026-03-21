@@ -34,6 +34,7 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
+from debusine.utils import get_user_agent
 
 
 class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
@@ -188,9 +189,10 @@ class SystemBootstrap[SBD: SystemBootstrapData](abc.ABC, RunCommandTask[SBD]):
         """
         release_url = urljoin(mirror_url + "/", f"dists/{suite}/Release")
         try:
-            components = Release(requests.get(release_url).iter_lines())[
-                "components"
-            ].split()
+            headers = {"User-Agent": get_user_agent()}
+            components = Release(
+                requests.get(release_url, headers=headers).iter_lines()
+            )["components"].split()
         except KeyError:
             raise ValueError(f"Cannot find components in {release_url}")
 

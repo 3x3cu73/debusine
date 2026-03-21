@@ -80,6 +80,7 @@ from debusine.tasks.executors import (
     executor_provided_tags,
 )
 from debusine.tasks.models import OutputData, OutputDataError, WorkerType
+from debusine.utils import get_user_agent
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
 from debusine.worker.system_information import (
@@ -318,7 +319,8 @@ class Worker:
 
         Uses the URL for debusine server from the configuration file.
         """
-        self._aiohttp_client_session = aiohttp.ClientSession()
+        headers = {"User-Agent": get_user_agent()}
+        self._aiohttp_client_session = aiohttp.ClientSession(headers=headers)
 
         if not self._config.token:
             result = await self._register()

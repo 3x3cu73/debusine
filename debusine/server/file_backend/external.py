@@ -26,7 +26,7 @@ from debusine.server.file_backend.interface import (
 from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
 )
-from debusine.utils import NotSupportedError
+from debusine.utils import NotSupportedError, get_user_agent
 
 
 class ExternalDebianSuiteFileBackendEntry(
@@ -69,7 +69,10 @@ class ExternalDebianSuiteFileBackendEntry(
         with tempfile.NamedTemporaryFile(
             prefix="debusine-external-", delete_on_close=False
         ) as temp_file:
-            with requests.get(self.get_url(), stream=True) as r:
+            headers = {"User-Agent": get_user_agent()}
+            with requests.get(
+                self.get_url(), stream=True, headers=headers
+            ) as r:
                 r.raise_for_status()
                 stream_response_to_file(r, temp_file)
             temp_file.close()

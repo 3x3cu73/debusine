@@ -14,6 +14,7 @@ import itertools
 import logging
 
 from debusine.test import TestCase
+from debusine.utils import get_user_agent
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
 from debusine.worker.tests import server
@@ -140,6 +141,18 @@ class TestDebusineAsyncHttpClient(server.DebusineAioHTTPTestCase, TestCase):
 
         # Path that the request was made is the path that it was received
         self.assertEqual(self.server_latest_request.path, path)
+
+    async def test_make_http_request_user_agent(self) -> None:
+        """Worker._make_http_request sends the correct User-Agent."""
+        self.setup_valid_token(False)
+        await self.make_http_request('GET', '/collect_request_information/')
+
+        assert self.server_latest_request is not None
+        assert self.server_latest_request.headers is not None
+        self.assertEqual(
+            self.server_latest_request.headers.get("User-Agent"),
+            get_user_agent(),
+        )
 
     async def test_make_http_request(self) -> None:
         """Worker._make_http_request makes the request without token."""

@@ -31,6 +31,7 @@ from debusine.artifacts import (
     Upload,
 )
 from debusine.client import exceptions
+from debusine.utils import get_user_agent
 from debusine.utils.urls import URLPath
 
 if TYPE_CHECKING:
@@ -45,8 +46,10 @@ def requests_put_or_connection_error(
     *args: Any, **kwargs: Any
 ) -> requests.models.Response:
     r"""Return requests.put(\*args, \*\*kwargs) or ClientConnectionError."""
+    headers = kwargs.pop("headers", {})
+    headers["User-Agent"] = get_user_agent()
     try:
-        return requests.put(*args, **kwargs)
+        return requests.put(*args, **kwargs, headers=headers)
     except requests.exceptions.RequestException as exc:
         if exc.request is not None:
             raise exceptions.ClientConnectionError(
@@ -104,7 +107,8 @@ def download_file(
     Return all the hashes specified and size, as a dict.
     """
     log.info("Downloading %s...", url)
-    with requests.get(url, auth=auth, stream=True) as r:
+    headers = {"User-Agent": get_user_agent()}
+    with requests.get(url, auth=auth, stream=True, headers=headers) as r:
         r.raise_for_status()
         if "Content-Length" in r.headers:
             log.info("Size: %.2f MiB", int(r.headers["Content-Length"]) / 2**20)
@@ -133,6 +137,7 @@ def get_url_contents_sha256sum(
     contents: list[bytes] = []
     size = 0
     with requests.Session() as session:
+        session.headers["User-Agent"] = get_user_agent()
         if allow_file:
             session.mount("file://", FileAdapter())
         with session.get(url, stream=True) as r:

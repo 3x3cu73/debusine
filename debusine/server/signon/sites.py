@@ -17,6 +17,7 @@ from rest_framework import status
 from debusine.db.models import Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.signon import Signon
+from debusine.utils import get_user_agent
 
 log = logging.getLogger("debusine.server.signon")
 
@@ -63,7 +64,7 @@ class DebianSignon(Signon):
     def fetch_nm_claims(self, salsa_id: int) -> dict[str, Any]:
         """Fetch user information from nm.debian.org."""
         url = f"https://nm.debian.org/api/salsa_status/{salsa_id}"
-        with requests.get(url) as r:
+        with requests.get(url, headers={"User-Agent": get_user_agent()}) as r:
             match r.status_code:
                 case status.HTTP_200_OK:
                     if nm_status := r.json().get("status"):

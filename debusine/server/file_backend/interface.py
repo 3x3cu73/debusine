@@ -23,7 +23,11 @@ from django.db import transaction
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.models import FileBackendConfiguration
-from debusine.utils import NotSupportedError, extract_generic_type_arguments
+from debusine.utils import (
+    NotSupportedError,
+    extract_generic_type_arguments,
+    get_user_agent,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +112,8 @@ class FileBackendEntryInterface[FBI: FileBackendInterface[Any], H: Hashable](
             with open(local_path, "rb") as f:
                 yield f
         elif (url := self.get_url()) is not None:
-            with requests.get(url, stream=True) as r:
+            headers = {"User-Agent": get_user_agent()}
+            with requests.get(url, stream=True, headers=headers) as r:
                 r.raw.decode_content = True
                 yield r.raw
         else:
