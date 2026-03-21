@@ -770,6 +770,32 @@ class WorkflowTemplateSerializer(
             "priority",
         ]
 
+    def to_representation(self, instance: WorkflowTemplate) -> dict[str, Any]:
+        """Sort fields according to the model order."""
+        res = super().to_representation(instance)
+
+        try:
+            workflow_cls = Workflow.from_name(instance.task_name)
+            expected_order = list(
+                workflow_cls.task_data_type.model_fields.keys()
+            )
+        except (ValueError, AttributeError):
+            return res
+
+        for field_name in ["static_parameters", "runtime_parameters"]:
+            if field_name in res and isinstance(res[field_name], dict):
+                params = res[field_name]
+
+                sorted_params = {
+                    key: params[key] for key in expected_order if key in params
+                }
+                for key, value in params.items():
+                    if key not in sorted_params:
+                        sorted_params[key] = value
+                res[field_name] = sorted_params
+
+        return res
+
     def get_links(self, instance: WorkflowTemplate) -> dict[str, Link]:
         """Get links to add to the serialized record."""
         res = super().get_links(instance)
