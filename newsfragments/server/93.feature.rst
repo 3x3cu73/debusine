@@ -1,0 +1,1 @@
+Set User-Agent Header to "debusine/<version>" for HTTP requests.
