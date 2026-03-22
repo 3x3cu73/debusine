@@ -642,7 +642,12 @@ class WorkerTests(TestCase):
     def test_metadata_no_conflict(self) -> None:
         """Test metadata method: return all the metadata."""
         self.assertEqual(
-            self.worker.metadata(), {'cpu_cores': '4', 'os': 'debian'}
+            self.worker.metadata(),
+            {
+                'cpu_cores': '4',
+                'os': 'debian',
+                'provided_tags': ['worker:type:external'],
+            },
         )
 
     def test_metadata_with_conflict(self) -> None:
@@ -658,7 +663,23 @@ class WorkerTests(TestCase):
         self.worker.static_metadata['cpu_cores'] = '8'
 
         self.assertEqual(
-            self.worker.metadata(), {'cpu_cores': '8', 'os': 'debian'}
+            self.worker.metadata(),
+            {
+                'cpu_cores': '8',
+                'os': 'debian',
+                'provided_tags': ['worker:type:external'],
+            },
+        )
+
+    def test_metadata_merge_provided_tags(self) -> None:
+        """Test metadata method: provided_tags are merged."""
+        self.worker.dynamic_metadata['provided_tags'] = ['foo', 'bar']
+        self.worker.static_metadata['provided_tags'] = ['bar', 'baz']
+
+        metadata = self.worker.metadata()
+        self.assertEqual(
+            metadata['provided_tags'],
+            ['bar', 'baz', 'foo', 'worker:type:external'],
         )
 
     def test_metadata_is_deep_copy(self) -> None:
