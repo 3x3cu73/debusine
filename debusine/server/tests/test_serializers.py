@@ -32,6 +32,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Worker,
+    WorkflowTemplate,
     Workspace,
 )
 from debusine.db.playground import scenarios
@@ -833,6 +834,84 @@ class LookupMultipleSerializerTests(TestCase):
 
 class WorkflowTemplateSerializerTests(TestCase):
     """Tests for WorkflowTemplateSerializer."""
+
+    scenario = scenarios.DefaultContextAPI(set_current=True)
+
+    def test_parameters_order(self) -> None:
+
+        template = WorkflowTemplate(
+            name="test",
+            workspace=self.scenario.workspace,
+            task_name="debian_pipeline",
+            static_parameters={
+                "codename": "sid",
+                "vendor": "debian",
+                "sbuild_backend": "unshare",
+            },
+            runtime_parameters={},
+            priority=0,
+        )
+
+        serializer = WorkflowTemplateSerializer()
+        res = serializer.to_representation(template)
+
+        sorted_params = list(res["static_parameters"].keys())
+        expected_params = ["vendor", "codename", "sbuild_backend"]
+
+        self.assertEqual(sorted_params, expected_params)
+
+    def test_to_representation_invalid_task_name(self) -> None:
+
+        template = WorkflowTemplate(
+            name="test",
+            workspace=self.scenario.workspace,
+            task_name="testing",
+            static_parameters={"vendor": "debian", "codename": "sid"},
+            runtime_parameters={},
+            priority=0,
+        )
+        serializer = WorkflowTemplateSerializer()
+        res = serializer.to_representation(template)
+
+        self.assertEqual(
+            res["static_parameters"], {"vendor": "debian", "codename": "sid"}
+        )
+
+    def test_non_dict_params(self) -> None:
+
+        template = WorkflowTemplate(
+            name="test-list",
+            workspace=self.scenario.workspace,
+            task_name="debian_pipeline",
+            static_parameters=["vendor", "codename", "suite"],
+            runtime_parameters=None,
+            priority=0,
+        )
+        serializer = WorkflowTemplateSerializer()
+        res = serializer.to_representation(template)
+
+        self.assertEqual(
+            res["static_parameters"], ["vendor", "codename", "suite"]
+        )
+
+    def test_extra_parameters(self) -> None:
+
+        template = WorkflowTemplate(
+            name="test-extra",
+            workspace=self.scenario.workspace,
+            task_name="debian_pipeline",
+            static_parameters={
+                "version": "1.5.1",
+                "vendor": "debian",
+            },
+            runtime_parameters={},
+            priority=0,
+        )
+        serializer = WorkflowTemplateSerializer()
+        res = serializer.to_representation(template)
+
+        fields = list(res["static_parameters"].keys())
+        self.assertEqual(fields, ["vendor", "version"])
 
     def test_valid_data(self) -> None:
         """Test valid data."""
