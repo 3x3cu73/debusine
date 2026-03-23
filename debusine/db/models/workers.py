@@ -443,11 +443,18 @@ class Worker(models.Model):
 
         If the same key is in static_metadata and dynamic_metadata:
         static_metadata takes priority.
+        The provided_tags key is merged using get_provided_worker_tags.
         """
-        return {
+        from debusine.server.scheduler import get_provided_worker_tags
+
+        metadata = {
             **copy.deepcopy(self.dynamic_metadata),
             **copy.deepcopy(self.static_metadata),
         }
+
+        metadata["provided_tags"] = sorted(get_provided_worker_tags(self))
+
+        return metadata
 
     def set_dynamic_metadata(self, metadata: dict[str, Any]) -> None:
         """Save metadata and update dynamic_metadata_updated_at."""
