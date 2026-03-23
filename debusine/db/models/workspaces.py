@@ -13,7 +13,7 @@ import datetime as dt
 import enum
 import re
 from collections.abc import Callable, Generator, Sequence
-from typing import Any, Self, TYPE_CHECKING, TypeAlias, TypedDict, Union, cast
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, TypedDict, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -60,7 +60,7 @@ if TYPE_CHECKING:
     from django_stubs_ext import WithAnnotations
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models import Collection, User
+    from debusine.db.models import Collection
     from debusine.web.views.ui.workspaces import WorkspaceUI
 else:
     TypedModelMeta = object
@@ -921,7 +921,7 @@ class Workspace(models.Model):
         return collection
 
     def get_singleton_collection(
-        self, *, user: Union["User", "AnonymousUser"], category: str
+        self, *, user: PermissionUser, category: str
     ) -> "Collection":
         """
         Lookup a singleton collection by category.
@@ -937,7 +937,7 @@ class Workspace(models.Model):
 
     def list_accessible_collections(
         self,
-        user: Union["User", "AnonymousUser"],
+        user: PermissionUser,
         category: CollectionCategory,
         *,
         ws_seen: tuple[int, ...] = (),

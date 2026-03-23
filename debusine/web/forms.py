@@ -18,7 +18,6 @@ from typing import Any, TYPE_CHECKING, cast, override
 
 import pydantic
 import yaml
-from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -63,6 +62,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.permissions import PermissionUser
 from debusine.db.tasks import DBTask
 
 if TYPE_CHECKING:
@@ -224,7 +224,7 @@ class WorkspaceChoiceField(ModelChoiceFieldBase[Workspace]):
     """ChoiceField for the workspaces: set the label and order by name."""
 
     def __init__(
-        self, user: User | AnonymousUser | None, *args: Any, **kwargs: Any
+        self, user: PermissionUser | None, *args: Any, **kwargs: Any
     ) -> None:
         """Set the queryset."""
         kwargs["queryset"] = Workspace.objects.order_by("name")

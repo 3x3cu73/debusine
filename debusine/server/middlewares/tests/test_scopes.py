@@ -25,6 +25,7 @@ from rest_framework import HTTP_HEADER_ENCODING
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Token, User
+from debusine.db.models.permissions import PermissionUser
 from debusine.db.playground import scenarios
 from debusine.server.middlewares.scopes import (
     AuthorizationMiddleware,
@@ -207,7 +208,7 @@ class AuthorizationMiddlewareTests(
         return response
 
     def assertSetsUser(
-        self, request: django.http.HttpRequest, user: User | AnonymousUser
+        self, request: django.http.HttpRequest, user: PermissionUser
     ) -> django.http.HttpResponse:
         """
         Ensure that the middleware sets user context to the given user.

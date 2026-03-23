@@ -35,11 +35,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Optional, TYPE_CHECKING, Union
 
-from django.contrib.auth.models import AnonymousUser
-
 if TYPE_CHECKING:
-    from debusine.db.models import Scope, Token, User, Workspace
+    from debusine.db.models import Scope, Token, Workspace
     from debusine.db.models.lookups import LookupCache
+    from debusine.db.models.permissions import PermissionUser
     from debusine.db.models.scopes import ScopeRoles
     from debusine.db.models.workspaces import WorkspaceRoles
 
@@ -97,8 +96,8 @@ class Context:
             ContextVar("scope_roles", default=None)
         )
 
-        self._user: ContextVar[Union["User", "AnonymousUser", None]] = (
-            ContextVar("user", default=None)
+        self._user: ContextVar[Union["PermissionUser", None]] = ContextVar(
+            "user", default=None
         )
 
         self._worker_token: ContextVar[Optional["Token"]] = ContextVar(
@@ -163,7 +162,7 @@ class Context:
         self._workspace.set(None)
 
     @property
-    def user(self) -> Union["User", "AnonymousUser", None]:
+    def user(self) -> Union["PermissionUser", None]:
         """
         Get the current user.
 
@@ -172,7 +171,7 @@ class Context:
         """
         return self._user.get()
 
-    def require_user(self) -> Union["User", "AnonymousUser"]:
+    def require_user(self) -> "PermissionUser":
         """
         Get the current user.
 
@@ -182,7 +181,7 @@ class Context:
             raise ContextConsistencyError("user is not set in context")
         return user
 
-    def set_user(self, new_user: Union["User", "AnonymousUser"]) -> None:
+    def set_user(self, new_user: "PermissionUser") -> None:
         """
         Set the current user.
 

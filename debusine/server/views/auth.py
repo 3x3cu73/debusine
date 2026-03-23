@@ -22,6 +22,11 @@ if TYPE_CHECKING:
 class DebusineTokenAuthentication(BaseAuthentication):
     """Restframework authentication for Debusine."""
 
+    # The first element of the returned tuple could be
+    # Optional["PermissionUser"], but we keep it in its expanded form to
+    # emphasize that it must remain compatible with
+    # django.http.request.HttpRequest.user even if we were to change the
+    # definition of PermissionUser in future.
     def authenticate(
         self, request: "Request"
     ) -> tuple[Union["User", AnonymousUser, None], Optional["Token"]] | None:

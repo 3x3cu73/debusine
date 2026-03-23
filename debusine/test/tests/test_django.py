@@ -69,7 +69,7 @@ class PermissionOverrideTests(TestCase):
         )
 
     def assert_all_allowed(
-        self, obj: PermissionOverride[Scope], user: User | AnonymousUser
+        self, obj: PermissionOverride[Scope], user: PermissionUser
     ) -> None:
         """Check that all scopes test as allowed."""
         # Test allowed on permission check
@@ -86,7 +86,7 @@ class PermissionOverrideTests(TestCase):
     def assert_allowed(
         self,
         obj: PermissionOverride[Scope],
-        user: User | AnonymousUser,
+        user: PermissionUser,
         scopes: list[Scope],
     ) -> None:
         """Check that all the given scopes test as allowed."""

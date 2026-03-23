@@ -14,7 +14,6 @@ import re
 from typing import Any, TypedDict
 from urllib.parse import quote, unquote
 
-from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
 from django.db.models import IntegerField, Q, QuerySet, TextField, Value, Window
 from django.db.models.fields.json import KT
@@ -24,6 +23,7 @@ from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.models import CollectionItem, User, WorkRequest, Workspace
+from debusine.db.models.permissions import PermissionUser
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -228,7 +228,7 @@ class TaskHistoryManager(CollectionManagerInterface):
         value: LookupSingle | LookupMultiple,
         *,
         workspace: Workspace,
-        user: User | AnonymousUser,
+        user: PermissionUser,
         workflow_root: WorkRequest | None = None,
     ) -> Q:
         """

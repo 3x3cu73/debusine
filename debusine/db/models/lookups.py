@@ -18,13 +18,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal, assert_never
 
-from django.contrib.auth.models import AnonymousUser
-
 from debusine.artifacts.models import CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.models.artifacts import Artifact
-from debusine.db.models.auth import User
 from debusine.db.models.collections import Collection, CollectionItem
+from debusine.db.models.permissions import PermissionUser
 from debusine.db.models.work_requests import WorkRequest
 from debusine.db.models.workspaces import Workspace
 from debusine.tasks.models import LookupDict, LookupSingle
@@ -129,7 +127,7 @@ class LookupCacheGroup[Lookup, Result](
         tuple[
             Lookup,
             Workspace,
-            User | AnonymousUser,
+            PermissionUser,
             CollectionCategory | None,
             WorkRequest | None,
             LookupChildType,

@@ -567,7 +567,7 @@ class WorkspaceTests(TestCase):
         workspace: Workspace,
         name: str,
         category: CollectionCategory = CollectionCategory.SUITE,
-        user: User | AnonymousUser | None = None,
+        user: PermissionUser | None = None,
     ) -> Collection:
         """Shortcut to lookup a collection from a workspace."""
         if user is None:
