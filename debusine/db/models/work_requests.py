@@ -288,9 +288,8 @@ class WorkRequestRoleBase(RoleBase):
         self.implied_by_public = implied_by_public
         self.implied_by_creator = implied_by_creator
 
-    def q(self, user: PermissionUser | None) -> Q:
+    def q(self, user: PermissionUser) -> Q:
         """Return a Q expression to select work requests with this role."""
-        assert user is not None
         if not user.is_authenticated:
             if self.implied_by_public:
                 return Q(workspace__public=True)
@@ -367,7 +366,7 @@ class WorkflowTemplateQuerySet[A](QuerySet["WorkflowTemplate", A]):
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(
-        self, user: PermissionUser | None
+        self, user: PermissionUser
     ) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be displayed."""
         return self.filter(
@@ -377,9 +376,7 @@ class WorkflowTemplateQuerySet[A](QuerySet["WorkflowTemplate", A]):
         ).distinct()
 
     @permission_filter()
-    def can_run(
-        self, user: PermissionUser | None
-    ) -> "WorkflowTemplateQuerySet[A]":
+    def can_run(self, user: PermissionUser) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be started."""
         return self.filter(
             workspace__in=Workspace.objects.with_role(
@@ -389,7 +386,7 @@ class WorkflowTemplateQuerySet[A](QuerySet["WorkflowTemplate", A]):
 
     @permission_filter()
     def can_configure(
-        self, user: PermissionUser | None
+        self, user: PermissionUser
     ) -> "WorkflowTemplateQuerySet[A]":
         """Keep only WorkflowTemplates that can be configured."""
         return self.filter(
@@ -498,17 +495,17 @@ class WorkflowTemplate(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser | None) -> bool:
+    def can_display(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be displayed."""
         return self.workspace.has_role(user, Workspace.Roles.VIEWER)
 
     @permission_check("{user} cannot run {resource}")
-    def can_run(self, user: PermissionUser | None) -> bool:
+    def can_run(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be run."""
         return self.workspace.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_check("{user} cannot configure {resource}")
-    def can_configure(self, user: PermissionUser | None) -> bool:
+    def can_configure(self, user: PermissionUser) -> bool:
         """Check if the workflow template can be configured."""
         return self.workspace.has_role(user, Workspace.Roles.OWNER)
 
@@ -570,7 +567,7 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
 
         return self.filter(workspace=context.require_workspace())
 
-    def with_role_annotations(self, user: PermissionUser | None) -> Self:
+    def with_role_annotations(self, user: PermissionUser) -> Self:
         """
         Annotate the queryset with a bool for each role, with its presence.
 
@@ -582,9 +579,7 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
         annotations are for the anonymous user.
         """
         queryset = self.annotate(
-            roles_for=Value(
-                str(user.pk) if user and user.is_authenticated else ""
-            )
+            roles_for=Value(str(user.pk) if user.is_authenticated else "")
         )
         for role in WorkRequestRoles:
             queryset = queryset.annotate(
@@ -598,9 +593,7 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
             )
         return queryset
 
-    def with_role(
-        self, user: PermissionUser | None, role: WorkRequestRoles
-    ) -> Self:
+    def with_role(self, user: PermissionUser, role: WorkRequestRoles) -> Self:
         """Keep only resources where the user has the given role."""
         return self.filter(
             pk__in=self.model.objects.filter(role.q(user)).distinct()
@@ -650,37 +643,27 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
         )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(
-        self, user: PermissionUser | None
-    ) -> "WorkRequestQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be displayed."""
         return self.with_role(user, WorkRequestRoles.VIEWER)
 
     @permission_filter(workers=Allow.ALWAYS)
-    def can_retry(
-        self, user: PermissionUser | None
-    ) -> "WorkRequestQuerySet[A]":
+    def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be retried."""
         return self.with_role(user, WorkRequestRoles.CONTRIBUTOR)
 
     @permission_filter()
-    def can_abort(
-        self, user: PermissionUser | None
-    ) -> "WorkRequestQuerySet[A]":
+    def can_abort(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be aborted."""
         return self.with_role(user, WorkRequestRoles.CREATOR)
 
     @permission_filter()
-    def can_unblock(
-        self, user: PermissionUser | None
-    ) -> "WorkRequestQuerySet[A]":
+    def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be unblocked."""
         return self.with_role(user, WorkRequestRoles.OWNER)
 
     @permission_filter()
-    def can_confirm(
-        self, user: PermissionUser | None
-    ) -> "WorkRequestQuerySet[A]":
+    def can_confirm(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
         """Keep only WorkRequests that can be confirmed."""
         return self.with_role(user, WorkRequestRoles.CREATOR)
 
@@ -1706,9 +1689,7 @@ class WorkRequest(models.Model):
 
         return WorkRequestUI.get(request, self)
 
-    def has_role(
-        self, user: PermissionUser | None, role: WorkRequestRoles
-    ) -> bool:
+    def has_role(self, user: PermissionUser, role: WorkRequestRoles) -> bool:
         """Check if the user has the given role on this Workspace."""
         from debusine.db.context import context
 
@@ -1716,7 +1697,7 @@ class WorkRequest(models.Model):
         if role.implied_by_public and self.workspace.public:
             return True
 
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
 
         if role.implied_by_creator and user == self.created_by:
@@ -1742,9 +1723,7 @@ class WorkRequest(models.Model):
             .exists()
         )
 
-    def get_roles(
-        self, user: PermissionUser | None
-    ) -> frozenset[WorkRequestRoles]:
+    def get_roles(self, user: PermissionUser) -> frozenset[WorkRequestRoles]:
         """
         Get the effective roles of the user on this workspace.
 
@@ -1754,13 +1733,8 @@ class WorkRequest(models.Model):
         """
         roles: list[WorkRequestRoles] = []
         if ((roles_for := getattr(self, "roles_for", None)) is not None) and (
-            (
-                roles_for
-                and user
-                and user.is_authenticated
-                and int(roles_for) == user.pk
-            )
-            or (not roles_for and (not user or not user.is_authenticated))
+            (roles_for and user.is_authenticated and int(roles_for) == user.pk)
+            or (not roles_for and not user.is_authenticated)
         ):
             # Use roles from annotations
             for role in WorkRequestRoles:
@@ -1778,27 +1752,27 @@ class WorkRequest(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser | None) -> bool:
+    def can_display(self, user: PermissionUser) -> bool:
         """Check if the work request can be displayed."""
         return self.has_role(user, WorkRequest.Roles.VIEWER)
 
     @permission_check("{user} cannot retry {resource}", workers=Allow.ALWAYS)
-    def can_retry(self, user: PermissionUser | None) -> bool:
+    def can_retry(self, user: PermissionUser) -> bool:
         """Check if the work request can be retried."""
         return self.has_role(user, WorkRequestRoles.CONTRIBUTOR)
 
     @permission_check("{user} cannot abort {resource}")
-    def can_abort(self, user: PermissionUser | None) -> bool:
+    def can_abort(self, user: PermissionUser) -> bool:
         """Check if the work request can be aborted."""
         return self.has_role(user, WorkRequestRoles.CREATOR)
 
     @permission_check("{user} cannot unblock {resource}")
-    def can_unblock(self, user: PermissionUser | None) -> bool:
+    def can_unblock(self, user: PermissionUser) -> bool:
         """Check if the work request can be unblocked."""
         return self.has_role(user, WorkRequestRoles.OWNER)
 
     @permission_check("{user} cannot confirm {resource}")
-    def can_confirm(self, user: PermissionUser | None) -> bool:
+    def can_confirm(self, user: PermissionUser) -> bool:
         """Check if the work request can be confirmed."""
         return self.has_role(user, WorkRequestRoles.CREATOR)
 

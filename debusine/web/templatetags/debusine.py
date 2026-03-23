@@ -308,7 +308,7 @@ def roles(resource: Model, user: PermissionUser | None = None) -> list[str]:
     """Return the list of roles the user has on the resource."""
     if (get_roles := getattr(resource, "get_roles", None)) is None:
         return []
-    return sorted(get_roles(user or context.user))
+    return sorted(get_roles(user or context.require_user()))
 
 
 @register.filter

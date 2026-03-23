@@ -905,6 +905,7 @@ class WorkspaceArtifactViewTests(TestCase):
     scope2: ClassVar[Scope]
     public_workspace: ClassVar[Workspace]
     private_workspace: ClassVar[Workspace]
+    worker_token: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -921,8 +922,11 @@ class WorkspaceArtifactViewTests(TestCase):
             cls.playground.create_group_role(
                 workspace, Workspace.Roles.VIEWER, users=[cls.scenario.user]
             )
+        cls.worker_token = cls.playground.create_worker_token()
 
-    def request_artifact(self, artifact: Artifact) -> TestResponseType:
+    def request_artifact(
+        self, artifact: Artifact, *, token: Token | None
+    ) -> TestResponseType:
         """Simulate an HTTP request to the workspace-artifact endpoint."""
         return self.client.get(
             reverse(
@@ -933,14 +937,15 @@ class WorkspaceArtifactViewTests(TestCase):
                 },
             ),
             headers={
-                "Token": self.scenario.user_token.key,
+                "Token": (token or self.scenario.user_token).key,
                 "X-Debusine-Scope": self.scenario.scope.name,
             },
         )
 
-    def assertReturnsArtifact(self, artifact: Artifact) -> None:
-        """Assert that the workspace-artifact endpoint returns artifact."""
-        response = self.request_artifact(artifact)
+    def assertReturnsArtifact(
+        self, artifact: Artifact, *, token: Token | None
+    ) -> None:
+        response = self.request_artifact(artifact, token=token)
         with urlconf_scope(artifact.workspace.scope.name):
             expected = artifact_as_dict_response(artifact, "testserver")
         data = self.assertAPIResponseOk(response)
@@ -952,7 +957,13 @@ class WorkspaceArtifactViewTests(TestCase):
         artifact, _ = self.playground.create_artifact(
             workspace=self.public_workspace
         )
-        self.assertReturnsArtifact(artifact)
+
+        for token_type, token in (
+            ("user", None),
+            ("worker", self.worker_token),
+        ):
+            with self.subTest(token_type=token_type):
+                self.assertReturnsArtifact(artifact, token=token)
 
     def test_workspace_artifact_cross_scope_private(self) -> None:
         """Access private artifacts across scopes."""
@@ -960,7 +971,23 @@ class WorkspaceArtifactViewTests(TestCase):
         artifact, _ = self.playground.create_artifact(
             workspace=self.private_workspace
         )
-        self.assertReturnsArtifact(artifact)
+
+        # TODO: Workers should be able to see these if they're running a
+        # relevant work request.  See #523.
+        for token_type, token, expected_ok in (
+            ("user", None, True),
+            ("worker", self.worker_token, False),
+        ):
+            with self.subTest(token_type=token_type):
+                if expected_ok:
+                    self.assertReturnsArtifact(artifact, token=token)
+                else:
+                    response = self.request_artifact(artifact, token=token)
+                    self.assertResponseProblem(
+                        response,
+                        "No Artifact matches the given query.",
+                        status_code=status.HTTP_404_NOT_FOUND,
+                    )
 
     def test_workspace_artifact_cross_scope_not_inherited(self) -> None:
         """Only inherited workspaces' artifacts are visible."""
@@ -969,12 +996,17 @@ class WorkspaceArtifactViewTests(TestCase):
             workspace=self.private_workspace
         )
 
-        response = self.request_artifact(artifact)
-        self.assertResponseProblem(
-            response,
-            "No Artifact matches the given query.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+        for token_type, token in (
+            ("user", None),
+            ("worker", self.worker_token),
+        ):
+            with self.subTest(token_type=token_type):
+                response = self.request_artifact(artifact, token=token)
+                self.assertResponseProblem(
+                    response,
+                    "No Artifact matches the given query.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
 
     def test_workspace_artifact_cross_scope_invisible(self) -> None:
         """Only user-visible artifacts are visible."""
@@ -987,12 +1019,19 @@ class WorkspaceArtifactViewTests(TestCase):
             workspace=private_workspace
         )
 
-        response = self.request_artifact(artifact)
-        self.assertResponseProblem(
-            response,
-            "No Artifact matches the given query.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+        # TODO: Workers should be able to see these if they're running a
+        # relevant work request.  See #523.
+        for token_type, token in (
+            ("user", None),
+            ("worker", self.worker_token),
+        ):
+            with self.subTest(token_type=token_type):
+                response = self.request_artifact(artifact, token=token)
+                self.assertResponseProblem(
+                    response,
+                    "No Artifact matches the given query.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
 
     def test_workspace_artifact_multiple_child_workspaces(self) -> None:
         """Unrelated child workspaces don't interfere."""
@@ -1003,7 +1042,12 @@ class WorkspaceArtifactViewTests(TestCase):
             )
             child_workspace.set_inheritance([self.scenario.workspace])
 
-        self.assertReturnsArtifact(artifact)
+        for token_type, token in (
+            ("user", None),
+            ("worker", self.worker_token),
+        ):
+            with self.subTest(token_type=token_type):
+                self.assertReturnsArtifact(artifact, token=token)
 
 
 class UploadFileViewTests(TestCase):

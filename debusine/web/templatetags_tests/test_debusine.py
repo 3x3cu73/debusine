@@ -428,7 +428,7 @@ class MockResource:
         self.user = user
         return self.retval
 
-    def get_roles(self, user: PermissionUser | None) -> list[str]:
+    def get_roles(self, user: PermissionUser) -> list[str]:
         """Get the roles of the user."""
         # Mock as roles the user name and an arbitrary name, since get_roles
         # can return multiple values

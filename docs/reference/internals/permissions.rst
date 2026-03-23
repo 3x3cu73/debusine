@@ -63,7 +63,9 @@ logged in), or a :py:class:`debusine.db.models.auth.User` instance.
 
 The ``permission_check`` and ``permission_filter`` decorators take optional
 ``workers`` and ``anonymous`` parameters that can be used to define default
-behaviour for anonymous users and workers.
+behaviour for anonymous users and workers.  These decorators handle the
+``user is None`` case, so the parameter for the decorated method is simply
+``PermissionUser`` rather than ``PermissionUser | None``.
 
 Caching and invalidation
 ------------------------
@@ -79,7 +81,7 @@ Permission checks
 Permission checks are model methods that check the predicate on a model
 instance. They have the form::
 
-    instance.can_<predicate>(self, user: PermissionUser | None) -> bool
+    instance.can_<predicate>(self, user: PermissionUser) -> bool
 
 For example: ``can_display``,
 ``can_create_workspace``, ``can_add_artifact``.
@@ -106,7 +108,7 @@ Permission filters
 Permission filters are ``QuerySet`` methods that choose instances for which the
 predicate is true. They have the form::
 
-    Model.objects.can_<predicate>(user: User | AnonymousUser) -> QuerySet[Model]
+    Model.objects.can_<predicate>(user: PermissionUser) -> QuerySet[Model]
 
 They manipulate the queryset, and so can be further refined with other
 ``QuerySet`` methods.

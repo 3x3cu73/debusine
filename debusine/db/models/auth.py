@@ -235,15 +235,17 @@ class UserQuerySet[A](QuerySet["User", A]):
     """Custom QuerySet for User."""
 
     @permission_filter(workers=Allow.ALWAYS)
-    def can_display(self, user: PermissionUser | None) -> "UserQuerySet[A]":
+    def can_display(
+        self,
+        user: PermissionUser,  # noqa: ARG002
+    ) -> "UserQuerySet[A]":
         """Keep only Users that can be displayed."""
-        assert user is not None  # Enforced by decorator
         return self
 
     @permission_filter()
-    def can_manage(self, user: PermissionUser | None) -> "UserQuerySet[A]":
+    def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that the given user can manage."""
-        assert user is not None and user.pk is not None  # Enforced by decorator
+        assert user.pk is not None  # Enforced by decorator
         return self.filter(pk=user.pk)
 
 
@@ -254,11 +256,11 @@ class UserManager[A](DjangoUserManager["User"]):
     # https://stackoverflow.com/questions/68367703/adding-custom-queryset-to-usermodel-causes-makemigrations-exception  # noqa: E501
     # Therefore we need to proxy all permission filters here
 
-    def can_display(self, user: PermissionUser | None) -> "UserQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that can be displayed."""
         return self.get_queryset().can_display(user)
 
-    def can_manage(self, user: PermissionUser | None) -> "UserQuerySet[A]":
+    def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
         """Keep only Users that the given user can manage."""
         return self.get_queryset().can_manage(user)
 
@@ -294,9 +296,8 @@ class User(AbstractUser):
     @permission_check(
         "{user} cannot display user {resource}", workers=Allow.ALWAYS
     )
-    def can_display(self, user: PermissionUser | None) -> bool:  # noqa: U100
+    def can_display(self, user: PermissionUser) -> bool:  # noqa: ARG002, U100
         """Check if the user can be displayed."""
-        assert user is not None  # enforced by decorator
         # Disallow unauthenticated people to enumerate users in the system.
         #
         # In general, we do not assume that user information is automatically
@@ -307,9 +308,8 @@ class User(AbstractUser):
         return True
 
     @permission_check("{user} cannot manage user {resource}")
-    def can_manage(self, user: PermissionUser | None) -> bool:
+    def can_manage(self, user: PermissionUser) -> bool:
         """Check if the user can manage this user."""
-        assert user is not None  # enforced by decorator
         return self.pk == user.pk
 
     def ui(self, request: "HttpRequest") -> "UserUI":
@@ -384,23 +384,21 @@ class GroupQuerySet[A](QuerySet["Group", A]):
     """Custom QuerySet for Group."""
 
     @permission_filter()
-    def can_display(self, user: PermissionUser | None) -> "GroupQuerySet[A]":
+    def can_display(
+        self,
+        user: PermissionUser,  # noqa: ARG002
+    ) -> "GroupQuerySet[A]":
         """Keep only groups that can be displayed."""
-        assert user is not None  # Enforced by decorator
         return self.all()
 
     @permission_filter()
-    def can_display_audit_log(
-        self, user: PermissionUser | None
-    ) -> "GroupQuerySet[A]":
+    def can_display_audit_log(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups whose audit log can be displayed."""
         return self.can_display(user)
 
     @permission_filter()
-    def can_manage(self, user: PermissionUser | None) -> "GroupQuerySet[A]":
+    def can_manage(self, user: PermissionUser) -> "GroupQuerySet[A]":
         """Keep only groups that can be managed."""
-        assert user is not None  # Enforced by decorator
-
         # Allow to scope owners
         constraints = Q(
             scope__in=Scope.objects.filter(
@@ -613,22 +611,20 @@ class Group(models.Model):
                 )
 
     @permission_check("{user} cannot display {resource}")
-    def can_display(self, user: PermissionUser | None) -> bool:
+    def can_display(self, user: PermissionUser) -> bool:  # noqa: ARG002
         """Check if the group can be displayed."""
-        assert user is not None  # enforced by decorator
         return True
 
     @permission_check("{user} cannot display the audit log of {resource}")
-    def can_display_audit_log(self, user: PermissionUser | None) -> bool:
+    def can_display_audit_log(self, user: PermissionUser) -> bool:
         """Check if the group audit log can be displayed."""
         return self.can_display(user)
 
     @permission_check("{user} cannot manage {resource}")
-    def can_manage(self, user: PermissionUser | None) -> bool:
+    def can_manage(self, user: PermissionUser) -> bool:
         """Check if the group can be managed."""
         from debusine.db.context import context
 
-        assert user is not None  # enforced by decorator
         # Shortcut to avoid hitting the database for common cases
         if (
             context.user == user

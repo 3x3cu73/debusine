@@ -133,7 +133,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         """Set up the test fixture."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
-        cls.token = cls.playground.create_worker_token()
+        cls.token = cls.playground.create_user_token(user=cls.user)
         cls.path_in_artifact = "README.md"
         cls.file_size = 100
         cls.artifact, cls.files_contents = cls.playground.create_artifact(
@@ -754,7 +754,7 @@ class FileDetailViewTests(ViewTestMixin, PermissionTests):
         """Set up the common test fixture."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
-        cls.token = cls.playground.create_worker_token()
+        cls.token = cls.playground.create_user_token(user=cls.user)
         cls.contents = {
             "file.md": b"Line 1\nLine 2\n",
         }

@@ -68,13 +68,14 @@ class HomepageView(BaseUIView, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         ctx = super().get_context_data(**kwargs)
+        user = context.require_user()
 
         if self.request.user.is_authenticated:
             workflows = (
                 WorkRequest.objects.select_related(
                     "workspace__scope", "workflow_root"
                 )
-                .can_display(context.user)
+                .can_display(user)
                 .filter(created_by=self.request.user)
                 .workflows()
                 .filter(parent__isnull=True)
@@ -100,11 +101,11 @@ class HomepageView(BaseUIView, TemplateView):
 
         ctx["workspaces"] = ScopeWorkspaceTable(
             self.request,
-            Workspace.objects.can_display(context.user)
+            Workspace.objects.can_display(user)
             .select_related("scope")
             .order_by("scope", "name")
             .annotate_with_workflow_stats()
-            .with_role_annotations(context.user),
+            .with_role_annotations(user),
             prefix="workspaces",
         ).get_paginator(per_page=10)
 

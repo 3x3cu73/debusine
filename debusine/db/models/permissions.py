@@ -193,7 +193,8 @@ class Allow(enum.StrEnum):
     PASS = "pass"
 
 
-type P[M] = Callable[[M, PermissionUser | None], bool]
+type Predicate[M] = Callable[[M, PermissionUser | None], bool]
+type PredicateWithUser[M] = Callable[[M, PermissionUser], bool]
 
 
 def permission_check[M: Model](
@@ -201,7 +202,7 @@ def permission_check[M: Model](
     *,
     workers: Allow = Allow.NEVER,
     anonymous: Allow = Allow.NEVER,
-) -> Callable[[P[M]], P[M]]:
+) -> Callable[[PredicateWithUser[M]], Predicate[M]]:
     """
     Implement common elements of permission checking predicates.
 
@@ -216,7 +217,7 @@ def permission_check[M: Model](
     provides some defence in depth against omitted checks.
     """
 
-    def wrap(f: P[M]) -> P[M]:
+    def wrap(f: PredicateWithUser[M]) -> Predicate[M]:
         @functools.wraps(f)
         def wrapper(self: M, user: PermissionUser | None) -> bool:
             from debusine.db.context import ContextConsistencyError, context
@@ -233,6 +234,10 @@ def permission_check[M: Model](
             if context.worker_token and user is None:
                 if (override := overrides[workers]) is not None:
                     return override
+
+                # Predicates with workers=Allow.PASS allow workers to do
+                # things that unauthenticated users would be able to do.
+                user = AnonymousUser()
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -253,12 +258,13 @@ def permission_check[M: Model](
     return wrap
 
 
-type PF[QS] = Callable[[QS, PermissionUser | None], QS]
+type PredicateFilter[QS] = Callable[[QS, PermissionUser | None], QS]
+type PredicateFilterWithUser[QS] = Callable[[QS, PermissionUser], QS]
 
 
 def permission_filter[QS: QuerySet[Any, Any]](
     *, workers: Allow = Allow.NEVER, anonymous: Allow = Allow.NEVER
-) -> Callable[[PF[QS]], PF[QS]]:
+) -> Callable[[PredicateFilterWithUser[QS]], PredicateFilter[QS]]:
     """
     Implement common elements of permission filtering predicates.
 
@@ -273,7 +279,7 @@ def permission_filter[QS: QuerySet[Any, Any]](
     provides some defence in depth against omitted checks.
     """
 
-    def wrap(f: PF[QS]) -> PF[QS]:
+    def wrap(f: PredicateFilterWithUser[QS]) -> PredicateFilter[QS]:
         @functools.wraps(f)
         def wrapper(self: QS, user: PermissionUser | None) -> QS:
             from debusine.db.context import ContextConsistencyError, context
@@ -290,6 +296,10 @@ def permission_filter[QS: QuerySet[Any, Any]](
             if context.worker_token and user is None:
                 if (override := overrides[workers]) is not None:
                     return override
+
+                # Predicates with workers=Allow.PASS allow workers to do
+                # things that unauthenticated users would be able to do.
+                user = AnonymousUser()
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None

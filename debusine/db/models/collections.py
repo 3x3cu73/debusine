@@ -106,19 +106,19 @@ class CollectionQuerySet[A](QuerySet["Collection", A]):
         return self.filter(workspace=context.require_workspace())
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(self, user: PermissionUser | None) -> Self:
+    def can_display(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
     @permission_filter()
-    def can_configure(self, user: PermissionUser | None) -> Self:
+    def can_configure(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be configured."""
         # Delegate to workspace can_configure check
         return self.filter(workspace__in=Workspace.objects.can_configure(user))
 
     @permission_filter()
-    def can_delete(self, user: PermissionUser | None) -> Self:
+    def can_delete(self, user: PermissionUser) -> Self:
         """Keep only Collections that can be deleted."""
         # Delegate to workspace can_configure check
         return self.filter(
@@ -296,21 +296,21 @@ class Collection(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser | None) -> bool:
+    def can_display(self, user: PermissionUser) -> bool:
         """Check if the collection can be displayed."""
         return self.workspace.can_display(user)
 
     @permission_check(
         "{user} cannot configure collection {resource}",
     )
-    def can_configure(self, user: PermissionUser | None) -> bool:
+    def can_configure(self, user: PermissionUser) -> bool:
         """Check if the collection can be configured."""
         return self.workspace.can_configure(user)
 
     @permission_check(
         "{user} cannot delete collection {resource}",
     )
-    def can_delete(self, user: PermissionUser | None) -> bool:
+    def can_delete(self, user: PermissionUser) -> bool:
         """Check if the collection can be deleted."""
         return (
             self.category != CollectionCategory.WORKFLOW_INTERNAL

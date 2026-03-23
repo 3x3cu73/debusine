@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING, TypedDict
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, UniqueConstraint
@@ -109,8 +110,11 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
         """Filter to artifacts that the current workspace inherits from."""
         from debusine.db.context import context
 
+        # This may be used from requests authenticated using a worker token,
+        # in which case context.user is unset.
         visible = CTE(
-            Workspace.objects.can_display(context.user), name="visible"
+            Workspace.objects.can_display(context.user or AnonymousUser()),
+            name="visible",
         )
         chain = CTE.recursive(
             context.require_workspace().make_inheritance_chain_cte(visible),
@@ -125,7 +129,7 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
         )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(self, user: PermissionUser | None) -> "ArtifactQuerySet[A]":
+    def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
         """Keep only Artifacts that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
@@ -363,7 +367,7 @@ class Artifact(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser | None) -> bool:
+    def can_display(self, user: PermissionUser) -> bool:
         """Check if the artifact can be displayed."""
         return self.workspace.can_display(user)
 
@@ -599,7 +603,7 @@ class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(
-        self, user: PermissionUser | None
+        self, user: PermissionUser
     ) -> "ArtifactRelationQuerySet[A]":
         """Keep only ArtifactRelations that can be displayed."""
         # Delegate to workspace can_display check
@@ -609,9 +613,7 @@ class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
         )
 
     @permission_filter()
-    def can_delete(
-        self, user: PermissionUser | None
-    ) -> "ArtifactRelationQuerySet[A]":
+    def can_delete(self, user: PermissionUser) -> "ArtifactRelationQuerySet[A]":
         """Keep only ArtifactRelations that can be deleted."""
         # Delegate to workspace OWNERS
         owned_workspaces = Workspace.objects.with_role(
@@ -668,7 +670,7 @@ class ArtifactRelation(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser | None) -> bool:
+    def can_display(self, user: PermissionUser) -> bool:
         """Check if the artifact can be displayed."""
         return self.artifact.workspace.can_display(
             user
@@ -677,7 +679,7 @@ class ArtifactRelation(models.Model):
     @permission_check(
         "{user} cannot delete artifact relation {resource}",
     )
-    def can_delete(self, user: PermissionUser | None) -> bool:
+    def can_delete(self, user: PermissionUser) -> bool:
         """Check if the user can delete artifacts relations."""
         return self.artifact.workspace.has_role(
             user, Workspace.Roles.OWNER

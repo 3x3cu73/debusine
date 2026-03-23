@@ -80,7 +80,9 @@ class PredicateTester:
         """The predicate body has been called with the user passed to it."""
         self.test_case.assertFalse(self.tester.test())
         self.test_case.assertTrue(self.tester.called)
-        self.test_case.assertEqual(self.tester.last_user, self.user)
+        self.test_case.assertEqual(
+            self.tester.last_user, self.user or AnonymousUser()
+        )
 
     def assert_passes_with_checks_disabled(self) -> None:
         """The predicate always succeeds with permission checks disabled."""
@@ -117,7 +119,7 @@ def mock_pred_check(
             workers=workers,
             anonymous=anonymous,
         )
-        def _predicate(self, user: PermissionUser | None) -> bool:
+        def _predicate(self, user: PermissionUser) -> bool:
             self.last_user = user
             self.called = True
             return False
@@ -151,7 +153,7 @@ def mock_pred_filter(
             return f"permission_filter({workers=!r}, {anonymous=!r}, {user=})"
 
         @permission_filter(workers=workers, anonymous=anonymous)
-        def _predicate(self, user: PermissionUser | None) -> Self:
+        def _predicate(self, user: PermissionUser) -> Self:
             self.last_user = user
             self.called = True
             return self.none()

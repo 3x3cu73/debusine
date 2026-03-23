@@ -77,7 +77,9 @@ class WorkerDetailView(BaseUIView, DetailViewBase[Worker]):
             self.request,
             cast(
                 QuerySet[WorkRequest],
-                self.object.assigned_work_requests.can_display(context.user),
+                self.object.assigned_work_requests.can_display(
+                    context.require_user()
+                ),
             ),
         ).get_paginator(per_page=10)
         return ctx

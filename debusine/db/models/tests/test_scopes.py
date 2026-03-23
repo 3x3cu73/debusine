@@ -85,7 +85,6 @@ class ScopeManagerTests(TestCase):
         other = self.playground.create_user("other")
 
         for user, expected in (
-            (None, []),
             (AnonymousUser(), []),
             (other, []),
             (self.scenario.user, [self.scenario.scope]),
@@ -263,11 +262,10 @@ class ScopeTests(TestCase):
 
     def test_has_role_anonymous_user(self) -> None:
         """Text has_role with anonymous users."""
-        for user in (None, AnonymousUser()):
-            with self.subTest(user=repr(user)), self.assertNumQueries(0):
-                self.assertFalse(
-                    self.scenario.scope.has_role(user, Scope.Roles.OWNER)
-                )
+        with self.assertNumQueries(0):
+            self.assertFalse(
+                self.scenario.scope.has_role(AnonymousUser(), Scope.Roles.OWNER)
+            )
 
     def test_has_role_no_context(self) -> None:
         """Test has_role with no context set."""

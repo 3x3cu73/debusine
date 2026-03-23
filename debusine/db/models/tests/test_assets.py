@@ -238,7 +238,6 @@ class AssetUsageManagerTests(TestCase):
         other = self.playground.create_user("other")
 
         for user, expected in (
-            (None, []),
             (AnonymousUser(), []),
             (other, []),
             (self.scenario.user, [asset_usage]),

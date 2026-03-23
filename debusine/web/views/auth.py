@@ -168,7 +168,7 @@ class TokenView(BaseUIView):
     def user(self) -> User:
         """Return the user for which we manage tokens."""
         user = get_object_or_404(
-            User.objects.can_display(context.user),
+            User.objects.can_display(context.require_user()),
             username=self.kwargs["username"],
         )
         self.enforce(user.can_manage)
@@ -359,7 +359,7 @@ class UserGroupListView(ListViewBase[GroupMembership], BaseUIView):
     def get_queryset(self) -> QuerySet[GroupMembership]:
         """All groups for the authenticated user."""
         return GroupMembership.objects.filter(
-            group__in=Group.objects.can_display(context.user),
+            group__in=Group.objects.can_display(context.require_user()),
             group__scope=context.require_scope(),
             user=self.user,
         ).select_related("group", "user")

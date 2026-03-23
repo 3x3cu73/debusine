@@ -22,6 +22,7 @@ from typing import (
     runtime_checkable,
 )
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponseBase
@@ -211,7 +212,7 @@ class GetOrCreateAPIView[M: Model](CreateAPIViewBase[M], BaseAPIView):
 class SupportsCanDisplay(Protocol):
     """A query set that supports `can_display` filtering."""
 
-    def can_display(self, user: PermissionUser | None) -> Self:
+    def can_display(self, user: PermissionUser) -> Self:
         """Keep only objects that can be displayed."""
 
 
@@ -226,7 +227,11 @@ class CanDisplayFilterBackend(BaseFilterBackend):
     ) -> QuerySet[M]:
         """Keep only objects that can be displayed."""
         assert isinstance(queryset, SupportsCanDisplay)
-        return queryset.can_display(context.user)
+        # This may be called in contexts where no user is set: for example,
+        # some tasks need to call views using this filter to list artifact
+        # relations.  In those cases, filtering to objects that an
+        # unauthenticated user can display will do well enough.
+        return queryset.can_display(context.user or AnonymousUser())
 
 
 class Whoami(BaseAPIView):
