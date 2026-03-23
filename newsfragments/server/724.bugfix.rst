@@ -1,1 +1,3 @@
 ``debusine-admin vacuum_storage``: Optimize last-modified checks for orphan files: they incur an I/O cost for local stores, so it's better to only run them for the rare case of orphan files rather than for all files in the stores.
+
+``debusine-admin vacuum_storage``: Simplify scan for empty directories.
