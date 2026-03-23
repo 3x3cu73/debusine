@@ -133,7 +133,7 @@ class WorkspaceRoleBase(permissions.RoleBase):
         self.implied_by_workspace_roles = frozenset(implied_by_workspace_roles)
         self.implied_by_public = implied_by_public
 
-    def q(self, user: PermissionUser) -> Q:
+    def q(self, user: PermissionUser | None) -> Q:
         """Return a Q expression to select workspaces with this role."""
         assert user is not None
         if not user.is_authenticated:
@@ -192,7 +192,7 @@ class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
             + Greatest("created_at", Max("workrequest__completed_at"))
         )
 
-    def with_role_annotations(self, user: PermissionUser) -> Self:
+    def with_role_annotations(self, user: PermissionUser | None) -> Self:
         """
         Annotate the queryset with a bool for each role, with its presence.
 
@@ -220,7 +220,9 @@ class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
             )
         return queryset
 
-    def with_role(self, user: PermissionUser, role: WorkspaceRoles) -> Self:
+    def with_role(
+        self, user: PermissionUser | None, role: WorkspaceRoles
+    ) -> Self:
         """Keep only resources where the user has the given role."""
         return self.filter(
             pk__in=self.model.objects.filter(role.q(user)).distinct()
@@ -235,39 +237,39 @@ class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
         return self.filter(scope=context.scope)
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(self, user: PermissionUser) -> Self:
+    def can_display(self, user: PermissionUser | None) -> Self:
         """Keep only Workspaces that can be displayed."""
         # This is the same check done in Workspace.set_current, and if changed
         # they need to be kept in sync
         return self.with_role(user, Workspace.Roles.VIEWER)
 
     @permission_filter()
-    def can_configure(self, user: PermissionUser) -> Self:
+    def can_configure(self, user: PermissionUser | None) -> Self:
         """Keep only Workspaces that can be configured."""
         return self.with_role(user, Workspace.Roles.OWNER)
 
     @permission_filter(workers=Allow.ALWAYS)
-    def can_create_artifacts(self, user: PermissionUser) -> Self:
+    def can_create_artifacts(self, user: PermissionUser | None) -> Self:
         """Keep only Workspaces where the user can create artifacts."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_filter()
-    def can_create_collections(self, user: PermissionUser) -> Self:
+    def can_create_collections(self, user: PermissionUser | None) -> Self:
         """Keep only Workspaces where the user can create collections."""
         return self.with_role(user, Workspace.Roles.OWNER)
 
     @permission_filter()
-    def can_create_work_requests(self, user: PermissionUser) -> Self:
+    def can_create_work_requests(self, user: PermissionUser | None) -> Self:
         """Workspaces where the user can create work requests."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_filter()
-    def can_create_child_workspace(self, user: PermissionUser) -> Self:
+    def can_create_child_workspace(self, user: PermissionUser | None) -> Self:
         """Workspaces from which the user can create a child workspace."""
         return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_filter()
-    def can_edit_task_configuration(self, user: PermissionUser) -> Self:
+    def can_edit_task_configuration(self, user: PermissionUser | None) -> Self:
         """Workspaces in which the user can edit task configuration."""
         return self.with_role(user, Workspace.Roles.OWNER)
 
@@ -621,14 +623,14 @@ class Workspace(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser) -> bool:
+    def can_display(self, user: PermissionUser | None) -> bool:
         """Check if the workspace can be displayed."""
         return self.has_role(user, Workspace.Roles.VIEWER)
 
     @permission_check(
         "{user} cannot configure workspace {resource}",
     )
-    def can_configure(self, user: PermissionUser) -> bool:
+    def can_configure(self, user: PermissionUser | None) -> bool:
         """Check if the workspace can be configured."""
         return self.has_role(user, Workspace.Roles.OWNER)
 
@@ -636,19 +638,19 @@ class Workspace(models.Model):
         "{user} cannot create artifacts in {resource}",
         workers=Allow.ALWAYS,
     )
-    def can_create_artifacts(self, user: PermissionUser) -> bool:
+    def can_create_artifacts(self, user: PermissionUser | None) -> bool:
         """Check if the user can create artifacts."""
         return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_check("{user} cannot create collections in {resource}")
-    def can_create_collections(self, user: PermissionUser) -> bool:
+    def can_create_collections(self, user: PermissionUser | None) -> bool:
         """Check if the user can create collections."""
         return self.has_role(user, Workspace.Roles.OWNER)
 
     @permission_check(
         "{user} cannot create work requests in {resource}",
     )
-    def can_create_work_requests(self, user: PermissionUser) -> bool:
+    def can_create_work_requests(self, user: PermissionUser | None) -> bool:
         """Check if the user can create work requests."""
         # TODO: At some point we may disallow users with only
         # contributor permissions from creating work requests
@@ -659,18 +661,20 @@ class Workspace(models.Model):
         return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_check("{user} cannot create a child workspace from {resource}")
-    def can_create_child_workspace(self, user: PermissionUser) -> bool:
+    def can_create_child_workspace(self, user: PermissionUser | None) -> bool:
         """Check if the user can create a child workspace from this."""
         return self.has_role(user, Workspace.Roles.CONTRIBUTOR)
 
     @permission_check(
         "{user} cannot edit task configuration in {resource}",
     )
-    def can_edit_task_configuration(self, user: PermissionUser) -> bool:
+    def can_edit_task_configuration(self, user: PermissionUser | None) -> bool:
         """Check if the user can edit task configuration."""
         return self.has_role(user, Workspace.Roles.OWNER)
 
-    def has_role(self, user: PermissionUser, role: WorkspaceRoles) -> bool:
+    def has_role(
+        self, user: PermissionUser | None, role: WorkspaceRoles
+    ) -> bool:
         """Check if the user has the given role on this Workspace."""
         from debusine.db.context import context
 
@@ -699,7 +703,7 @@ class Workspace(models.Model):
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_group_roles(
-        self, user: PermissionUser
+        self, user: PermissionUser | None
     ) -> QuerySet["WorkspaceRole", str]:
         """Get the roles of the user on this workspace."""
         if not user or not user.is_authenticated:
@@ -711,7 +715,9 @@ class Workspace(models.Model):
                 .distinct()
             )
 
-    def get_roles(self, user: PermissionUser) -> frozenset[WorkspaceRoles]:
+    def get_roles(
+        self, user: PermissionUser | None
+    ) -> frozenset[WorkspaceRoles]:
         """
         Get the effective roles of the user on this workspace.
 
@@ -894,7 +900,7 @@ class Workspace(models.Model):
         return chain_cte
 
     def get_collection(
-        self, *, user: PermissionUser, category: str, name: str
+        self, *, user: PermissionUser | None, category: str, name: str
     ) -> "Collection":
         """
         Look up a collection by category and name.

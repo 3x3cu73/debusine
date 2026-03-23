@@ -304,7 +304,7 @@ def has_perm(resource: Model, name: str) -> bool:
 
 
 @register.filter
-def roles(resource: Model, user: PermissionUser = None) -> list[str]:
+def roles(resource: Model, user: PermissionUser | None = None) -> list[str]:
     """Return the list of roles the user has on the resource."""
     if (get_roles := getattr(resource, "get_roles", None)) is None:
         return []

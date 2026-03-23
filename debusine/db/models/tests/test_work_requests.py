@@ -334,7 +334,7 @@ class WorkRequestManagerTests(TestCase):
 
     def assertRoleAnnotations(
         self,
-        user: PermissionUser,
+        user: PermissionUser | None,
         work_requests: dict[str, WorkRequest],
         expected: dict[str, dict[str, bool]],
     ) -> None:

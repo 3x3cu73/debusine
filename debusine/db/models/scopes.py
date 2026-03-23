@@ -109,7 +109,7 @@ ScopeRoles.setup()
 class ScopeQuerySet[A](QuerySet["Scope", A]):
     """Custom QuerySet for Scope."""
 
-    def with_role(self, user: PermissionUser, role: ScopeRoles) -> Self:
+    def with_role(self, user: PermissionUser | None, role: ScopeRoles) -> Self:
         """Keep only resources where the user has the given role."""
         if not user or not user.is_authenticated:
             return self.none()
@@ -118,13 +118,13 @@ class ScopeQuerySet[A](QuerySet["Scope", A]):
         )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.ALWAYS)
-    def can_display(self, user: PermissionUser) -> Self:  # noqa: U100
+    def can_display(self, user: PermissionUser | None) -> Self:  # noqa: U100
         """Keep only Scopes that can be displayed."""
         assert user is not None  # Enforced by decorator
         return self
 
     @permission_filter()
-    def can_create_workspace(self, user: PermissionUser) -> Self:
+    def can_create_workspace(self, user: PermissionUser | None) -> Self:
         """Keep only Scopes where the user can create workspaces."""
         return self.with_role(user, Scope.Roles.OWNER)
 
@@ -194,18 +194,18 @@ class Scope(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.ALWAYS,
     )
-    def can_display(self, user: PermissionUser) -> bool:  # noqa: ARG002, U100
+    def can_display(self, user: PermissionUser | None) -> bool:  # noqa: ARG002, U100
         """Check if the scope can be displayed."""
         return True
 
     @permission_check(
         "{user} cannot create workspaces in {resource}",
     )
-    def can_create_workspace(self, user: PermissionUser) -> bool:
+    def can_create_workspace(self, user: PermissionUser | None) -> bool:
         """Check if the user can create workspaces in this scope."""
         return self.has_role(user, Scope.Roles.OWNER)
 
-    def has_role(self, user: PermissionUser, role: ScopeRoles) -> bool:
+    def has_role(self, user: PermissionUser | None, role: ScopeRoles) -> bool:
         """Check if the user has the given role on this Scope."""
         from debusine.db.context import context
 
@@ -217,7 +217,7 @@ class Scope(models.Model):
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_group_roles(
-        self, user: PermissionUser
+        self, user: PermissionUser | None
     ) -> QuerySet["ScopeRole", str]:
         """Get the roles of the user on this scope."""
         if not user or not user.is_authenticated:

@@ -109,7 +109,9 @@ class BaseAPIView(APIView):
 
     permissions_checked: bool = False
 
-    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+    def enforce(
+        self, predicate: Callable[[PermissionUser | None], bool]
+    ) -> None:
         """Enforce a permission predicate."""
         self.permissions_checked = True
         if predicate(context.user):
@@ -209,7 +211,7 @@ class GetOrCreateAPIView[M: Model](CreateAPIViewBase[M], BaseAPIView):
 class SupportsCanDisplay(Protocol):
     """A query set that supports `can_display` filtering."""
 
-    def can_display(self, user: PermissionUser) -> Self:
+    def can_display(self, user: PermissionUser | None) -> Self:
         """Keep only objects that can be displayed."""
 
 

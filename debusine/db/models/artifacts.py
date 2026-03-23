@@ -125,7 +125,7 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
         )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
-    def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
+    def can_display(self, user: PermissionUser | None) -> "ArtifactQuerySet[A]":
         """Keep only Artifacts that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
@@ -363,7 +363,7 @@ class Artifact(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser) -> bool:
+    def can_display(self, user: PermissionUser | None) -> bool:
         """Check if the artifact can be displayed."""
         return self.workspace.can_display(user)
 
@@ -599,7 +599,7 @@ class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.PASS)
     def can_display(
-        self, user: PermissionUser
+        self, user: PermissionUser | None
     ) -> "ArtifactRelationQuerySet[A]":
         """Keep only ArtifactRelations that can be displayed."""
         # Delegate to workspace can_display check
@@ -609,7 +609,9 @@ class ArtifactRelationQuerySet[A](QuerySet["ArtifactRelation", A]):
         )
 
     @permission_filter()
-    def can_delete(self, user: PermissionUser) -> "ArtifactRelationQuerySet[A]":
+    def can_delete(
+        self, user: PermissionUser | None
+    ) -> "ArtifactRelationQuerySet[A]":
         """Keep only ArtifactRelations that can be deleted."""
         # Delegate to workspace OWNERS
         owned_workspaces = Workspace.objects.with_role(
@@ -666,7 +668,7 @@ class ArtifactRelation(models.Model):
         workers=Allow.ALWAYS,
         anonymous=Allow.PASS,
     )
-    def can_display(self, user: PermissionUser) -> bool:
+    def can_display(self, user: PermissionUser | None) -> bool:
         """Check if the artifact can be displayed."""
         return self.artifact.workspace.can_display(
             user
@@ -675,7 +677,7 @@ class ArtifactRelation(models.Model):
     @permission_check(
         "{user} cannot delete artifact relation {resource}",
     )
-    def can_delete(self, user: PermissionUser) -> bool:
+    def can_delete(self, user: PermissionUser | None) -> bool:
         """Check if the user can delete artifacts relations."""
         return self.artifact.workspace.has_role(
             user, Workspace.Roles.OWNER

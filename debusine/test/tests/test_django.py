@@ -946,7 +946,7 @@ class AssertRolePredicateTests(TestCase):
         )
 
     def test_perm_check_undecorated(self) -> None:
-        def f(_: PermissionUser) -> Never:
+        def f(_: PermissionUser | None) -> Never:
             raise NotImplementedError()
 
         with mock.patch("debusine.db.models.Workspace.can_configure", f):
@@ -955,9 +955,13 @@ class AssertRolePredicateTests(TestCase):
             )
 
     def test_perm_check_wrong_result(self) -> None:
-        def _pred(result: bool) -> Callable[[Workspace, PermissionUser], bool]:
+        def _pred(
+            result: bool,
+        ) -> Callable[[Workspace, PermissionUser | None], bool]:
             @permissions.permission_check("fail", workers=Allow.NEVER)
-            def _predicate(self: Workspace, user: PermissionUser) -> bool:
+            def _predicate(
+                self: Workspace, user: PermissionUser | None
+            ) -> bool:
                 self.has_role(user, Workspace.Roles.OWNER)
                 return result
 
@@ -975,11 +979,13 @@ class AssertRolePredicateTests(TestCase):
     def test_perm_check_wrong_role(self) -> None:
         def _pred(
             *roles: Workspace.Roles,
-        ) -> Callable[[Workspace, PermissionUser], bool]:
+        ) -> Callable[[Workspace, PermissionUser | None], bool]:
             results = list(roles)
 
             @permissions.permission_check("fail", workers=Allow.NEVER)
-            def _predicate(self: Workspace, user: PermissionUser) -> bool:
+            def _predicate(
+                self: Workspace, user: PermissionUser | None
+            ) -> bool:
                 return self.has_role(user, results.pop(0))
 
             return _predicate
@@ -1003,7 +1009,7 @@ class AssertRolePredicateTests(TestCase):
             )
 
     def test_manager_filter_undecorated(self) -> None:
-        def f(_: PermissionUser) -> Never:
+        def f(_: PermissionUser | None) -> Never:
             raise NotImplementedError()
 
         with mock.patch.object(Workspace.objects, "can_configure", f):
@@ -1015,7 +1021,7 @@ class AssertRolePredicateTests(TestCase):
     def test_manager_filter_wrong_result(self) -> None:
         @permissions.permission_filter(workers=Allow.NEVER)
         def _predicate(
-            self: WorkspaceQuerySet[Any], user: PermissionUser
+            self: WorkspaceQuerySet[Any], user: PermissionUser | None
         ) -> WorkspaceQuerySet[Any]:
             self.with_role(user, Workspace.Roles.OWNER)
             return None  # type: ignore[return-value]
@@ -1029,7 +1035,7 @@ class AssertRolePredicateTests(TestCase):
     def test_manager_filter_wrong_role(self) -> None:
         @permissions.permission_filter(workers=Allow.NEVER)
         def _predicate(
-            self: WorkspaceQuerySet[Any], user: PermissionUser
+            self: WorkspaceQuerySet[Any], user: PermissionUser | None
         ) -> WorkspaceQuerySet[Any]:
             return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
@@ -1043,7 +1049,7 @@ class AssertRolePredicateTests(TestCase):
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
                 self,
-                user: PermissionUser,  # noqa: U100
+                user: PermissionUser | None,  # noqa: U100
                 role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
@@ -1060,12 +1066,12 @@ class AssertRolePredicateTests(TestCase):
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
                 self,
-                user: PermissionUser,
+                user: PermissionUser | None,
                 role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
 
-            def can_configure(self, _: PermissionUser) -> Self:
+            def can_configure(self, _: PermissionUser | None) -> Self:
                 raise NotImplementedError()
 
         with mock.patch(
@@ -1081,13 +1087,13 @@ class AssertRolePredicateTests(TestCase):
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
                 self,
-                user: PermissionUser,
+                user: PermissionUser | None,
                 role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
 
             @permissions.permission_filter(workers=Allow.NEVER)
-            def can_configure(self, user: PermissionUser) -> Self:
+            def can_configure(self, user: PermissionUser | None) -> Self:
                 self.with_role(user, Workspace.Roles.OWNER)
                 return None  # type: ignore[return-value]
 
@@ -1101,13 +1107,13 @@ class AssertRolePredicateTests(TestCase):
         class TestQuerySet(QuerySet[Workspace]):
             def with_role(
                 self,
-                user: PermissionUser,
+                user: PermissionUser | None,
                 role: Workspace.Roles,  # noqa: U100
             ) -> Self:
                 raise NotImplementedError()
 
             @permissions.permission_filter(workers=Allow.NEVER)
-            def can_configure(self, user: PermissionUser) -> Self:
+            def can_configure(self, user: PermissionUser | None) -> Self:
                 return self.with_role(user, Workspace.Roles.CONTRIBUTOR)
 
         with mock.patch(

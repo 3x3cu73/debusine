@@ -170,7 +170,7 @@ class ViewTestMixin(BaseDjangoTestCase):
 
     def assertEnforcesPermission(
         self,
-        predicate: Callable[[PermissionUser], bool],
+        predicate: Callable[[PermissionUser | None], bool],
         url: str,
         target_name: str,
         method: str = "get",

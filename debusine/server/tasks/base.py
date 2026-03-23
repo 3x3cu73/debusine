@@ -90,7 +90,9 @@ class BaseServerTask[
         finally:
             context.reset()
 
-    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+    def enforce(
+        self, predicate: Callable[[PermissionUser | None], bool]
+    ) -> None:
         """Enforce a permission predicate."""
         if predicate(self.work_request.created_by):
             return

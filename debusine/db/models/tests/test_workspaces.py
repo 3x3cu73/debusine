@@ -221,7 +221,7 @@ class WorkspaceManagerTests(TestCase):
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
 
     def assertRoleAnnotations(
-        self, user: PermissionUser, expected: dict[int, dict[str, bool]]
+        self, user: PermissionUser | None, expected: dict[int, dict[str, bool]]
     ) -> None:
         """
         Ensure the roles computed by the database match the expected set.

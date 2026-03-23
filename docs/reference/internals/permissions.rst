@@ -57,9 +57,9 @@ The :py:mod:`debusine.db.models.permissions` module defines the
 help implementing permission predicates.
 
 The one parameter for a permission predicate is of type
-:py:type:`debusine.db.models.permissions.PermissionUser`, which can be ``None`` (no
-user has been set), ``AnonymousUser`` (user has not logged in) or a
-:py:class:`debusine.db.models.auth.User` instance.
+:py:type:`debusine.db.models.permissions.PermissionUser` or ``None``.  This
+can be ``None`` (no user has been set), ``AnonymousUser`` (user has not
+logged in), or a :py:class:`debusine.db.models.auth.User` instance.
 
 The ``permission_check`` and ``permission_filter`` decorators take optional
 ``workers`` and ``anonymous`` parameters that can be used to define default
@@ -79,7 +79,7 @@ Permission checks
 Permission checks are model methods that check the predicate on a model
 instance. They have the form::
 
-    instance.can_<predicate>(self, user: PermissionUser) -> bool
+    instance.can_<predicate>(self, user: PermissionUser | None) -> bool
 
 For example: ``can_display``,
 ``can_create_workspace``, ``can_add_artifact``.

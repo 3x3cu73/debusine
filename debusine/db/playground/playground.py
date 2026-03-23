@@ -314,7 +314,7 @@ class Playground(ArtifactPlayground):
 
     @contextlib.contextmanager
     def assign_role(
-        self, resource: Model, user: PermissionUser, *roles: str
+        self, resource: Model, user: PermissionUser | None, *roles: str
     ) -> Generator[None]:
         """Temporarily assign one or more roles to the user on the resource."""
         groups: list[Group] = []

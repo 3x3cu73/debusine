@@ -222,7 +222,9 @@ class BaseUIView(ContextMixin, View):
             logging.debug("permission denied on %s reported as 404", workspace)
             self._raise_workspace_not_found(workspace)
 
-    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+    def enforce(
+        self, predicate: Callable[[PermissionUser | None], bool]
+    ) -> None:
         """Enforce a permission predicate."""
         if predicate(context.user):
             return
