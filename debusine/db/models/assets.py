@@ -95,7 +95,7 @@ class AssetUsageRoleBase(permissions.RoleBase):
             implied_by_asset_usage_roles
         )
 
-    def q(self, user: PermissionUser | None) -> Q:
+    def q(self, user: PermissionUser) -> Q:
         """Return a Q expression to select asset usages with this role."""
         q = Q(
             roles__group__users=user,

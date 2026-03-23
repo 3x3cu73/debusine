@@ -314,13 +314,13 @@ class Playground(ArtifactPlayground):
 
     @contextlib.contextmanager
     def assign_role(
-        self, resource: Model, user: PermissionUser | None, *roles: str
+        self, resource: Model, user: PermissionUser, *roles: str
     ) -> Generator[None]:
         """Temporarily assign one or more roles to the user on the resource."""
         groups: list[Group] = []
 
         if roles:
-            assert user and user.is_authenticated
+            assert user.is_authenticated
             for role in roles:
                 name = f"test_assign_role_{role}_{tm.monotonic_ns()}"
                 group = self.create_group_role(

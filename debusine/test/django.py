@@ -211,14 +211,11 @@ class ListFilter[M: Model](PermissionOverride[M]):
         return res
 
 
-def set_context_for_resource(
-    resource: Model, user: PermissionUser | None
-) -> None:
+def set_context_for_resource(resource: Model, user: PermissionUser) -> None:
     """Set the current context to fit the resource."""
     scope = get_resource_scope(resource)
     assert scope is not None
     context.set_scope(scope)
-    assert user is not None
     context.set_user(user)
     if workspace := get_resource_workspace(resource):
         workspace.set_current()

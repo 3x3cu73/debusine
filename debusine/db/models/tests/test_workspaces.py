@@ -221,7 +221,7 @@ class WorkspaceManagerTests(TestCase):
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
 
     def assertRoleAnnotations(
-        self, user: PermissionUser | None, expected: dict[int, dict[str, bool]]
+        self, user: PermissionUser, expected: dict[int, dict[str, bool]]
     ) -> None:
         """
         Ensure the roles computed by the database match the expected set.
@@ -236,7 +236,7 @@ class WorkspaceManagerTests(TestCase):
             by_pk[workspace.pk] = has_roles
 
             roles_for: str = getattr(workspace, "roles_for")
-            if user is None or not user.is_authenticated:
+            if not user.is_authenticated:
                 self.assertEqual(roles_for, "")
             else:
                 self.assertEqual(roles_for, str(user.pk))

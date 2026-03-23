@@ -334,7 +334,7 @@ class WorkRequestManagerTests(TestCase):
 
     def assertRoleAnnotations(
         self,
-        user: PermissionUser | None,
+        user: PermissionUser,
         work_requests: dict[str, WorkRequest],
         expected: dict[str, dict[str, bool]],
     ) -> None:
@@ -352,7 +352,7 @@ class WorkRequestManagerTests(TestCase):
             by_wr[names[work_request]] = has_roles
 
             roles_for: str = getattr(work_request, "roles_for")
-            if user is None or not user.is_authenticated:
+            if not user.is_authenticated:
                 self.assertEqual(roles_for, "")
             else:
                 self.assertEqual(roles_for, str(user.pk))
