@@ -294,11 +294,6 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"something": "test"})
 
-    def test_configure_build_architecture_is_required(self) -> None:
-        """Missing required field "build_architecture": raise exception."""
-        with self.assertRaises(TaskConfigError):
-            self.configure_task(remove=["build_architecture"])
-
     def test_configure_environment_is_required(self) -> None:
         """Missing required field "environment": raise exception."""
         with self.assertRaises(TaskConfigError):

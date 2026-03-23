@@ -107,6 +107,8 @@ The ``task_data`` associated to this task can contain the following keys:
       ``/``, otherwise forbidden): components to enable
     * ``signing_key`` (optional): ASCII-armored public key used to
       authenticate this suite
+    * ``architectures`` (list of strings, optional): architectures to enable; if
+      unset, the repository is used for all architectures
 
 * ``host_architecture`` (optional, defaults to the build architecture): the
   architecture that we want to build for, it defines the architecture of the

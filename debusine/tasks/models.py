@@ -188,12 +188,24 @@ class BaseExtraRepository(BaseTaskDataModel, ABC):
         list[Annotated[str, pydantic.Field(pattern=r"^(\w|-)+$")]] | None
     ) = None
 
+    architectures: (
+        list[Annotated[str, pydantic.Field(pattern=r"^(\w|-)+$")]] | None
+    ) = None
+
     @pydantic.field_validator("components", mode="after")
     @classmethod
     def convert_empty_components_to_none(
         cls, value: list[str] | None
     ) -> list[str] | None:
         """Rewrite an empty components list to None."""
+        return value or None
+
+    @pydantic.field_validator("architectures", mode="after")
+    @classmethod
+    def convert_empty_architectures_to_none(
+        cls, value: list[str] | None
+    ) -> list[str] | None:
+        """Rewrite an empty architectures list to None."""
         return value or None
 
 
@@ -642,6 +654,9 @@ class BaseTaskDataWithExtraRepositories(BaseTaskData):
     """Base task data with fields used to configure extra_repositories."""
 
     extra_repositories: list[ExtraRepository] | None = None
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    build_architecture: str
 
 
 class BaseDynamicTaskData(BaseTaskDataModel):
@@ -815,9 +830,6 @@ class AutopkgtestData(
     """In memory task data for the Autopkgtest task."""
 
     input: AutopkgtestInput
-    # BaseTaskDataWithExecutor declares this as optional, but it's required
-    # here.
-    build_architecture: str
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: Annotated[int, pydantic.Field(ge=0, le=3)] = 0
@@ -1263,9 +1275,6 @@ class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Piuparts task."""
 
     input: PiupartsDataInput
-    # BaseTaskDataWithExecutor declares this as optional, but it's required
-    # here.
-    build_architecture: str
     base_tgz: LookupSingle
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.

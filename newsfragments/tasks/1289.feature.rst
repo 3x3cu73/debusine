@@ -1,0 +1,1 @@
+Add ``architectures`` field to ``extra_repositories`` to filter repositories by build architecture.
