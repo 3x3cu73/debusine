@@ -553,6 +553,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
         super().setUp()
         self.worker = self._create_worker(enabled=True)
         self.patch_field_resolver()
+        self.enterContext(override_settings(FEATURE_TAG_BASED_SCHEDULING=False))
 
     def test_no_work_request(self) -> None:
         """schedule_for_worker() returns None when nothing to do."""

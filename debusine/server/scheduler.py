@@ -99,11 +99,10 @@ def _assign_work_request_to_worker(
     :return: The assigned work request, or None if it could not be assigned.
     :raises AssignToWorkerError: if the work request is broken.
     """
-    # Disable tag-based scheduling by default for now, but allow to enable it
-    # with a feature flag so we can test it, before offering it for mainstream
-    # adoption
+    # Enable tag-based scheduling by default for now, but allow to disable it
+    # with a feature flag, in case there are issues with it.
     FEATURE_TAG_BASED_SCHEDULING = getattr(
-        settings, "FEATURE_TAG_BASED_SCHEDULING", False
+        settings, "FEATURE_TAG_BASED_SCHEDULING", True
     )
 
     try:
@@ -278,7 +277,7 @@ def get_candidate_work_requests(worker: Worker) -> QuerySet[WorkRequest]:
     # with a feature flag so we can test it, before offering it for mainstream
     # adoption
     FEATURE_TAG_BASED_SCHEDULING = getattr(
-        settings, "FEATURE_TAG_BASED_SCHEDULING", False
+        settings, "FEATURE_TAG_BASED_SCHEDULING", True
     )
 
     provided_worker_tags = get_provided_worker_tags(worker)
