@@ -136,7 +136,7 @@ class Roles:
 
 
 #: Type alias for the user variable used by permission predicates
-type PermissionUser = Union["User", AnonymousUser, None]
+type PermissionUser = Union["User", AnonymousUser]
 
 
 @runtime_checkable
