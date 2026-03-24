@@ -944,7 +944,8 @@ class CliProvideSignatureTests(BaseCliTests):
 
         self.assertEqual(
             stderr,
-            "Cannot find sha256 checksum for the .changes file on the server.",
+            "Cannot find sha256 checksum for the .changes file "
+            "on the server.\n",
         )
 
     def test_debsign_local_dir_no_matching_hash(self) -> None:
