@@ -600,7 +600,13 @@ class CliWorkRequestListTests(BaseCliTests):
     def test_list_work_requests_with_filters(self) -> None:
         """CLI lists work requests using filters."""
         responses = [
-            create_work_request_response(id=1, status="pending", task_name="sbuild"),
+            create_work_request_response(id=1,
+                                        status="pending" ,
+                                        task_type="Workflow" ,
+                                        workspace="System" , 
+                                        result="success",
+                                        created_by="_system" , 
+                                        task_name="sbuild"),
         ]
 
         def work_request_iter(
@@ -615,10 +621,10 @@ class CliWorkRequestListTests(BaseCliTests):
             # Veifying if filters are being passed and has expected value . 
             assert status == "pending"
             assert task_name == "sbuild"
-            assert task_type is None
-            assert workspace is None
-            assert result is None
-            assert created_by is None
+            assert task_type == "Workflow"
+            assert workspace == "System"
+            assert result == "success"
+            assert created_by == "_system"
             yield from responses
 
         self.enterContext(
@@ -631,7 +637,22 @@ class CliWorkRequestListTests(BaseCliTests):
         )
 
         cli = self.create_cli(
-            ["work-request", "list", "--status", "pending", "--task_name", "sbuild"]
+            [
+                "work-request",
+                "list",
+                "--status",
+                "pending",
+                "--task_name",
+                "sbuild",
+                "--task_type",
+                "Workflow",
+                "--workspace",
+                "System",
+                "--result",
+                "success",
+                "--created_by",
+                "_system",
+            ]
         )
 
         with mock.patch(
