@@ -367,7 +367,7 @@ class Playground(ArtifactPlayground):
         token = Token.objects.create(**kwargs)
 
         if worker is None:
-            worker = self.create_worker()
+            worker = self.create_worker(token=token)
         worker.token = token
         worker.save()
 
@@ -389,7 +389,7 @@ class Playground(ArtifactPlayground):
         token = Token.objects.create(**kwargs)
 
         if worker is None:
-            worker = self.create_worker()
+            worker = self.create_worker(activation_token=token)
         worker.activation_token = token
         worker.save()
 
@@ -1046,6 +1046,7 @@ class Playground(ArtifactPlayground):
         worker_pool: WorkerPool | None = None,
         fqdn: str = "computer.lan",
         token: Token | None = None,
+        activation_token: Token | None = None,
     ) -> Worker:
         """
         Return a new Worker.
@@ -1058,6 +1059,11 @@ class Playground(ArtifactPlayground):
                 worker_type=worker_type,
                 worker_pool=worker_pool,
             ).latest("registered_at", "id")
+        elif activation_token is not None:
+            assert token is None
+            worker = Worker.objects.create_with_fqdn(
+                fqdn, worker_type=worker_type, activation_token=activation_token
+            )
         else:
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
