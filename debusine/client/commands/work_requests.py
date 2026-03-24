@@ -415,9 +415,10 @@ class Sign(DebusineCommand, group="work-request"):
         super().configure(parser)
         parser.add_argument(
             "work_request_id",
-            type=int,
+            nargs="?",
             help="Work request id that needs a signature",
         )
+
         parser.add_argument(
             "--local-file",
             "-l",
@@ -436,6 +437,19 @@ class Sign(DebusineCommand, group="work-request"):
         )
 
         parser.add_argument(
+            "--all-pending",
+            "-a",
+            action="store_true",
+            help=("Sign all pending external debsign work requests"),
+        )
+
+        parser.add_argument(
+            "--last",
+            type=int,
+            help=("Sign the latest N external debsign work requests."),
+        )
+
+        parser.add_argument(
             "extra_args",
             nargs="*",
             help=(
@@ -446,7 +460,92 @@ class Sign(DebusineCommand, group="work-request"):
 
     def run(self) -> None:
         """Run the command."""
+        work_request_id = self.args.work_request_id
+        extra_args = self.args.extra_args if self.args.extra_args else []
+
+        if isinstance(work_request_id, str):
+            if work_request_id.isdigit():
+                self.args.work_request_id = int(work_request_id)
+            elif (
+                work_request_id == "work_request_id"
+                and extra_args
+                and extra_args[0].isdigit()
+            ):
+                self.args.work_request_id = int(extra_args.pop(0))
+            else:
+                extra_args.insert(0, work_request_id)
+                self.args.work_request_id = None
+
+        self.args.extra_args = extra_args
+
         # Find out what kind of work request we're dealing with.
+        quiet = False
+        if (
+            self.args.recent
+            or self.args.all_pending
+            or self.args.last is not None
+        ):
+            quiet = True
+            if self.args.work_request_id is not None:
+                self._fail(
+                    "Cannot specify work_request_id with --recent, "
+                    "--all-pending or --last"
+                )
+
+            pending_work_requests = list(
+                self.debusine.work_request_iter(
+                    status="running",
+                    task_name="externaldebsign",
+                )
+            )
+            success_count = 0
+            failed_work_requests = []
+
+            def process_work_requests(work_requests: list[WorkRequestResponse]):
+                nonlocal success_count
+                for wr in work_requests:
+                    try:
+                        self._provide_signature_debsign(
+                            wr,
+                            self.args.local_file,
+                            self.args.extra_args,
+                            quiet,
+                        )
+                        success_count += 1
+                    except Exception as e:
+                        failed_work_requests.append((wr.id, str(e)))
+
+            if self.args.recent:
+                if not pending_work_requests:
+                    self._fail(
+                        "No pending external debsign work requests found"
+                    )
+                process_work_requests([pending_work_requests[0]])
+            elif self.args.all_pending:
+                if not pending_work_requests:
+                    self._fail(
+                        "No pending external debsign work requests found"
+                    )
+                process_work_requests(pending_work_requests)
+            elif self.args.last is not None:
+                if not pending_work_requests:
+                    self._fail(
+                        "No pending external debsign work requests found"
+                    )
+                process_work_requests(pending_work_requests[: self.args.last])
+
+            self.feedback(
+                f"Successfully signed {success_count} work requests"
+            )
+
+            if failed_work_requests:
+                self.feedback(
+                    f"Failed to sign {len(failed_work_requests)} work requests:"
+                )
+                for wr_id, error in failed_work_requests:
+                    self.feedback(f"  - Work Request #{wr_id}: {error}")
+            return
+
         with self._api_call_or_fail():
             work_request = self.debusine.work_request_get(
                 self.args.work_request_id
@@ -454,7 +553,10 @@ class Sign(DebusineCommand, group="work-request"):
         match (work_request.task_type, work_request.task_name):
             case "Wait", "externaldebsign":
                 self._provide_signature_debsign(
-                    work_request, self.args.local_file, self.args.extra_args
+                    work_request,
+                    self.args.local_file,
+                    self.args.extra_args,
+                    quiet,
                 )
             case _:
                 self._fail(
@@ -468,6 +570,7 @@ class Sign(DebusineCommand, group="work-request"):
         work_request: WorkRequestResponse,
         local_file: Path | None,
         debsign_args: list[str],
+        quiet: bool = False,
     ) -> None:
         """Provide a work request with an external signature using `debsign`."""
         if local_file is not None:
