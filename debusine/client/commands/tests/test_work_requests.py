@@ -559,8 +559,21 @@ class CliWorkRequestListTests(BaseCliTests):
         ]
 
         def work_request_iter(
-            _self: Debusine, status: str | None = None , task_name: str | None = None , task_type: str | None = None , workspace: str | None = None , result: str | None = None , created_by: str | None = None
+            _self: Debusine,
+            status: str | None = None,
+            task_name: str | None = None,
+            task_type: str | None = None,
+            workspace: str | None = None,
+            result: str | None = None,
+            created_by: str | None = None,
         ) -> Generator[WorkRequestResponse]:
+            # Verify that all filters has none as no value passed . 
+            assert status is None
+            assert task_name is None
+            assert task_type is None
+            assert workspace is None
+            assert result is None
+            assert created_by is None
             yield from responses
 
         self.enterContext(
@@ -573,6 +586,53 @@ class CliWorkRequestListTests(BaseCliTests):
         )
 
         cli = self.create_cli(["work-request", "list"])
+
+        with mock.patch(
+            "debusine.client.commands.work_requests.List.list"
+        ) as list_:
+            stderr, stdout = self.capture_output(cli.execute)
+
+        list_.assert_called_with(responses)
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+
+    def test_list_work_requests_with_filters(self) -> None:
+        """CLI lists work requests using filters."""
+        responses = [
+            create_work_request_response(id=1, status="pending", task_name="sbuild"),
+        ]
+
+        def work_request_iter(
+            _self: Debusine,
+            status: str | None = None,
+            task_name: str | None = None,
+            task_type: str | None = None,
+            workspace: str | None = None,
+            result: str | None = None,
+            created_by: str | None = None,
+        ) -> Generator[WorkRequestResponse]:
+            # Veifying if filters are being passed and has expected value . 
+            assert status == "pending"
+            assert task_name == "sbuild"
+            assert task_type is None
+            assert workspace is None
+            assert result is None
+            assert created_by is None
+            yield from responses
+
+        self.enterContext(
+            mock.patch.object(
+                Debusine,
+                "work_request_iter",
+                autospec=True,
+                side_effect=work_request_iter,
+            )
+        )
+
+        cli = self.create_cli(
+            ["work-request", "list", "--status", "pending", "--task_name", "sbuild"]
+        )
 
         with mock.patch(
             "debusine.client.commands.work_requests.List.list"

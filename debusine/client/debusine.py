@@ -213,12 +213,23 @@ class Debusine:
         return urlunparse(parsed)
 
     def work_request_iter(
-        self, status: str | None = None , task_name: str | None = None , task_type: str | None = None , workspace: str | None = None , result: str | None = None ,created_by: str | None = None
+        self,
+        status: str | None = None,
+        task_name: str | None = None,
+        task_type: str | None = None,
+        workspace: str | None = None,
+        result: str | None = None,
+        created_by: str | None = None,
     ) -> Iterable[WorkRequestResponse]:
         """
         List all WorkRequests.
 
         :param status: status to filter work requests.
+        :param task_name: task name to filter work requests.
+        :param task_type: task type to filter work requests.
+        :param workspace: workspace to filter work requests.
+        :param result: result to filter work requests.
+        :param created_by: username to filter work requests.
         :raises many: see _api_request method documentation.
         """
         url = "/work-request/"

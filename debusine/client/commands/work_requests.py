@@ -196,7 +196,14 @@ class List(WorkRequestModelCommand, DebusineCommand, group="work-request"):
         with self._api_call_or_fail():
             work_requests = list(
                 islice(
-                    self.debusine.work_request_iter(status=self.args.status , task_name=self.args.task_name , task_type=self.args.task_type , workspace=self.args.workspace , result=self.args.result , created_by=self.args.created_by),
+                    self.debusine.work_request_iter(
+                        status=self.args.status,
+                        task_name=self.args.task_name,
+                        task_type=self.args.task_type,
+                        workspace=self.args.workspace,
+                        result=self.args.result,
+                        created_by=self.args.created_by,
+                    ),
                     self.args.limit,
                 )
             )
