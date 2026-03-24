@@ -1967,14 +1967,6 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
 
         return {"root": root, "files": files, "directories": {directory}}
 
-    def test_list_directory_files_and_directories_raise_error(self) -> None:
-        """_list_directory raise ValueError for incompatible parameters."""
-        with self.assertRaisesRegex(
-            ValueError,
-            'Parameters "files_only" and "directories_only" are incompatible',
-        ):
-            Command._list_directory("/", files_only=True, directories_only=True)
-
     def test_files_and_directories(self) -> None:
         """_list_directory without filters: return all files and directories."""
         files_and_directories = self._create_files_and_directories()
@@ -1983,28 +1975,6 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
             Command._list_directory(files_and_directories["root"]),
             files_and_directories["files"]
             | files_and_directories["directories"],
-        )
-
-    def test_files_only(self) -> None:
-        """_list_directory(files_only) return only files (no directories)."""
-        files_and_directories = self._create_files_and_directories()
-
-        self.assertEqual(
-            Command._list_directory(
-                files_and_directories["root"], files_only=True
-            ),
-            files_and_directories["files"],
-        )
-
-    def test_directories_only(self) -> None:
-        """_list_directory(directories_only) return only directories."""
-        files_and_directories = self._create_files_and_directories()
-
-        self.assertEqual(
-            Command._list_directory(
-                files_and_directories["root"], directories_only=True
-            ),
-            files_and_directories["directories"],
         )
 
     def test_filter_nothing(self) -> None:
@@ -2018,15 +1988,13 @@ class VacuumStorageCommandTests(VacuumStorageTestMixin, TestCase):
             set(),
         )
 
-    def test_filter_all(self) -> None:
-        """_list_directory (only files, include all filter): return files."""
+    def test_filter_files(self) -> None:
+        """_list_directory (is_file filter): return files."""
         files_and_directories = self._create_files_and_directories()
 
         self.assertEqual(
             Command._list_directory(
-                files_and_directories["root"],
-                files_only=True,
-                filters=[lambda _: True],
+                files_and_directories["root"], filters=[lambda x: x.is_file()]
             ),
             files_and_directories["files"],
         )

@@ -140,30 +140,24 @@ class Command(DebusineBaseCommand):
         """
         self.print_verbose("Checking empty directories")
 
-        store_directory_directories = self._list_directory(
-            settings.DEBUSINE_STORE_DIRECTORY,
-            directories_only=True,
-            filters=[self._path_older_than_one_day],
-        )
-
-        def path_length(directory: Path) -> int:
-            return len(str(directory))
-
-        store_directories_sorted = sorted(
-            store_directory_directories, key=path_length, reverse=True
-        )
-
-        for directory in store_directories_sorted:
-            # The directory is empty (and was modified more than a day ago):
-            # it can be deleted
-            if not dry_run:
-                try:
-                    directory.rmdir()
-                except OSError:
-                    # Probably a file has been added between _list_directory()
-                    # call and the rmdir()
-                    continue
-            self.print_verbose(f"Deleted empty directory {directory}")
+        for dirpath, dirnames, filenames in Path(
+            settings.DEBUSINE_STORE_DIRECTORY
+        ).walk():
+            if (
+                not dirnames
+                and not filenames
+                and self._path_older_than_one_day(dirpath)
+            ):
+                # The directory is empty (and was modified more than a day
+                # ago): it can be deleted
+                if not dry_run:
+                    try:
+                        dirpath.rmdir()
+                    except OSError:
+                        # Probably a file has been added between
+                        # _list_directory() call and the rmdir()
+                        continue
+                self.print_verbose(f"Deleted empty directory {dirpath}")
 
     def _copy_file(
         self,
@@ -641,26 +635,10 @@ class Command(DebusineBaseCommand):
     def _list_directory(
         directory: Path | str,
         *,
-        files_only: bool = False,
-        directories_only: bool = False,
         filters: list[Callable[[Path], bool]] | None = None,
     ) -> set[Path]:
-        if files_only and directories_only:
-            raise ValueError(
-                'Parameters "files_only" and "directories_only" '
-                'are incompatible'
-            )
-
-        final_filters: list[Callable[[Path], bool]] = []
-
-        if files_only:
-            final_filters.append(lambda x: x.is_file())
-
-        if directories_only:
-            final_filters.append(lambda x: x.is_dir())
-
-        if filters is not None:
-            final_filters.extend(filters)
+        if filters is None:
+            filters = []
 
         # Pathlib.glob documentation: "Using the “**” pattern in large
         # directory trees may consume an inordinate amount of time."
@@ -672,7 +650,7 @@ class Command(DebusineBaseCommand):
         filtered_paths = set()
 
         for path in paths:
-            if all(f(path) for f in final_filters):
+            if all(f(path) for f in filters):
                 filtered_paths.add(path)
 
         return filtered_paths
