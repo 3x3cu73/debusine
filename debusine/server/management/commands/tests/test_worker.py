@@ -395,6 +395,7 @@ class WorkerCommandTests(TabularOutputTests, TestCase):
     def test_list_celery(self) -> None:
         """list_workers handles Celery workers, which have no tokens."""
         self.worker.delete()
+        self.token.delete()
         worker = Worker.objects.get_or_create_celery()
         worker.mark_connected()
         assert worker.connected_at is not None

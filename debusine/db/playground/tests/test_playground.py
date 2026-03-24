@@ -1286,7 +1286,13 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         """create_worker_token returns a token with a worker."""
         playground = Playground()
         worker = playground.create_worker()
+        # create_worker creates an initial token; since we want to carefully
+        # exercise the behaviour of create_worker_token in this test, we
+        # need to delete that initial token.
+        initial_token = worker.token
+        assert initial_token is not None
         token = playground.create_worker_token(worker=worker)
+        initial_token.delete()
         self.assertTrue(token.enabled)
         self.assertIsNone(token.user)
         self.assertEqual(token.worker, worker)

@@ -70,9 +70,13 @@ class WorkerPoolInterface(ABC):
         self._terminate_existing_instances(worker.worker_pool_data)
         worker.worker_pool_data = None
         worker.instance_created_at = None
+        tokens = (worker.token, worker.activation_token)
         worker.token = None
         worker.activation_token = None
         worker.save()
+        for token in tokens:
+            if token is not None:
+                token.delete()
 
     def terminate_missing(self) -> None:
         """Terminate any missing pool workers."""

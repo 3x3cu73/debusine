@@ -273,6 +273,8 @@ class WorkerPoolCommandTests(TabularOutputTests, TestCase):
     def test_delete_running_workers_force(self) -> None:
         pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=pool)
+        assert worker.activation_token is not None
+        self.addCleanup(worker.activation_token.delete)
         with mock.patch.object(
             DummyWorkerPool, "terminate_worker"
         ) as mock_terminate_worker:

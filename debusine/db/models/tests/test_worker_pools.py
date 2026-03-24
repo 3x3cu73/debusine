@@ -25,6 +25,7 @@ from debusine.assets import (
 )
 from debusine.db.models import (
     ScopeWorkerPool,
+    Token,
     WorkRequest,
     Worker,
     WorkerPool,
@@ -209,10 +210,12 @@ class WorkerPoolTests(TestCase):
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
         worker = worker_pool.worker_set.first()
         assert worker and worker.activation_token
+        activation_token = worker.activation_token
         self.playground.create_worker_token(worker=worker)
         assert worker.token
         worker.activation_token = None
         worker.save()
+        activation_token.delete()
 
         worker_pool.launch_workers(3)
         self.assertEqual(worker_pool.worker_set.count(), 3)
@@ -238,8 +241,8 @@ class WorkerPoolTests(TestCase):
 
         worker_pool.terminate_worker(worker)
 
-        token.refresh_from_db()
-        self.assertFalse(token.enabled)
+        with self.assertRaises(Token.DoesNotExist):
+            token.refresh_from_db()
 
         worker.refresh_from_db()
         # The provider should have done this on termination:
@@ -249,17 +252,19 @@ class WorkerPoolTests(TestCase):
     def test_terminate_worker_with_token(self) -> None:
         worker_pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=worker_pool)
-        assert worker.activation_token
+        activation_token = worker.activation_token
+        assert activation_token
         self.playground.create_worker_token(worker=worker)
         assert worker.token
         token = worker.token
         worker.activation_token = None
         worker.save()
+        activation_token.delete()
 
         worker_pool.terminate_worker(worker)
 
-        token.refresh_from_db()
-        self.assertFalse(token.enabled)
+        with self.assertRaises(Token.DoesNotExist):
+            token.refresh_from_db()
 
         worker.refresh_from_db()
         # The provider should have done this on termination:

@@ -335,7 +335,7 @@ class Worker(models.Model):
     activation_token = models.OneToOneField(
         Token,
         null=True,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         related_name="activating_worker",
     )
     # Set by debusine-admin worker edit_metadata.

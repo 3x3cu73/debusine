@@ -151,6 +151,7 @@ class TestCeleryToken(TestCase):
             DEBUSINE_TOKENS_DIRECTORY=str(tokens_dir),
         ):
             celery_token = CeleryToken("test")
+        self.addCleanup(celery_token.token.delete)
 
         self.assertEqual(celery_token.token.hash, Token._generate_hash(key))
         self.assertEqual(
@@ -167,6 +168,7 @@ class TestCeleryToken(TestCase):
             DEBUSINE_TOKENS_DIRECTORY=str(tokens_dir),
         ):
             celery_token = CeleryToken("test")
+        self.addCleanup(celery_token.token.delete)
 
         key = Path(tokens_dir, "test").read_text()
         self.assertEqual(len(key), 64)
