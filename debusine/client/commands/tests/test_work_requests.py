@@ -944,7 +944,7 @@ class CliProvideSignatureTests(BaseCliTests):
 
         self.assertEqual(
             stderr,
-            "Cannot find sha256 checksum for the .changes file on the server.\n",
+            "Cannot find sha256 checksum for the .changes file on the server.",
         )
 
     def test_debsign_local_dir_no_matching_hash(self) -> None:
@@ -981,7 +981,8 @@ class CliProvideSignatureTests(BaseCliTests):
         changes = directory / "foo_1.0_source.changes"
         changes.write_text("dummy")
 
-        # Add a directory with a .changes extension to cover the `p.is_file()` branch
+        # Add a directory with a .changes extension to
+        # cover the `p.is_file()` branch
         (directory / "not_a_file.changes").mkdir()
 
         cli = self.create_cli(
