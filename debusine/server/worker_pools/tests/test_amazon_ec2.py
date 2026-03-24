@@ -744,7 +744,7 @@ class TestAWSEC2WorkerPool(TestCase):
             {"instance-id": "instance-1"}
         )
         self.assertIsNone(worker.instance_created_at)
-        self.assertEqual(worker.worker_pool_data, {})
+        self.assertIsNone(worker.worker_pool_data)
 
     def test_terminate_missing(self) -> None:
         worker_pool = self.get_worker_pool()

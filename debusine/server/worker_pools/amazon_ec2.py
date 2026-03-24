@@ -120,15 +120,6 @@ class AWSEC2WorkerPool(
         worker.save()
 
     @override
-    def terminate_worker(self, worker: "Worker") -> None:
-        self._terminate_existing_instances(worker.worker_pool_data)
-        worker.worker_pool_data = {}
-        worker.instance_created_at = None
-        worker.token = None
-        worker.activation_token = None
-        worker.save()
-
-    @override
     def terminate_missing(self) -> None:
         instance_ids: dict[str, int] = {
             instance_id: worker_id
@@ -172,6 +163,7 @@ class AWSEC2WorkerPool(
             ),
         )
 
+    @override
     def _terminate_existing_instances(
         self, worker_pool_data: dict[str, Any] | None
     ) -> None:

@@ -52,17 +52,27 @@ class WorkerPoolInterface(ABC):
         should not create additional cloud instances or restart existing ones.
         """
 
-    @abstractmethod
+    def _terminate_existing_instances(
+        self, worker_pool_data: dict[str, Any] | None
+    ) -> None:
+        """Terminate existing instances referenced by ``worker_pool_data``."""
+
     def terminate_worker(self, worker: "Worker") -> None:
         """
         Terminate the cloud worker specified.
 
-        The implementation is expected to set worker.instance_created_at to
-        None and clear worker.worker_pool_data if it was able to successfully
+        The implementation sets worker.instance_created_at to None and
+        clears worker.worker_pool_data if it was able to successfully
         initiate instance termination.
 
         This method is idempotent.
         """
+        self._terminate_existing_instances(worker.worker_pool_data)
+        worker.worker_pool_data = None
+        worker.instance_created_at = None
+        worker.token = None
+        worker.activation_token = None
+        worker.save()
 
     def terminate_missing(self) -> None:
         """Terminate any missing pool workers."""

@@ -288,7 +288,7 @@ class TestHetznerCloudWorkerPool(TestCase):
             {"instance-id": 42}
         )
         self.assertIsNone(worker.instance_created_at)
-        self.assertEqual(worker.worker_pool_data, {})
+        self.assertIsNone(worker.worker_pool_data)
 
     @responses.activate
     def test_terminate_missing(self) -> None:

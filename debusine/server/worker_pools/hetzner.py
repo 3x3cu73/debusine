@@ -72,15 +72,6 @@ class HetznerCloudWorkerPool(
         worker.save()
 
     @override
-    def terminate_worker(self, worker: "Worker") -> None:
-        self._terminate_existing_instances(worker.worker_pool_data)
-        worker.worker_pool_data = {}
-        worker.instance_created_at = None
-        worker.token = None
-        worker.activation_token = None
-        worker.save()
-
-    @override
     def terminate_missing(self) -> None:
         instance_ids: dict[int, int] = {
             instance_id: worker_id
@@ -120,6 +111,7 @@ class HetznerCloudWorkerPool(
         """Make a Hetzner Cloud client for this provider account."""
         return hcloud.Client(token=provider_account_data.credentials.api_token)
 
+    @override
     def _terminate_existing_instances(
         self, worker_pool_data: dict[str, Any] | None
     ) -> None:
