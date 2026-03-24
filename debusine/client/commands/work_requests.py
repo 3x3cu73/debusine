@@ -11,6 +11,7 @@
 
 import argparse
 import datetime as dt
+import hashlib
 import os
 import shutil
 import subprocess
@@ -34,6 +35,7 @@ from debusine.client.commands.base import (
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
+    ArtifactResponse,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -430,6 +432,16 @@ class Sign(DebusineCommand, group="work-request"):
         )
 
         parser.add_argument(
+            "--local-dir",
+            "-d",
+            type=Path,
+            help=(
+                "Path to a directory containing .changes files to sign. "
+                "Matches the correct file using its hash."
+            ),
+        )
+
+        parser.add_argument(
             "--recent",
             "-r",
             action="store_true",
@@ -462,6 +474,13 @@ class Sign(DebusineCommand, group="work-request"):
         """Run the command."""
         work_request_id = self.args.work_request_id
         extra_args = self.args.extra_args or []
+
+        if self.args.local_dir and self.args.local_file:
+            self._fail("Cannot specify both --local-file and --local-dir")
+        if self.args.local_dir and not self.args.local_dir.is_dir():
+            self._fail(
+                f"--local-dir {str(self.args.local_dir)!r} is not a directory."
+            )
 
         if isinstance(work_request_id, str):
             if work_request_id.isdigit():
@@ -496,6 +515,7 @@ class Sign(DebusineCommand, group="work-request"):
                 self._provide_signature_debsign(
                     work_request,
                     self.args.local_file,
+                    self.args.local_dir,
                     self.args.extra_args,
                 )
             case _:
@@ -540,6 +560,7 @@ class Sign(DebusineCommand, group="work-request"):
                 self._provide_signature_debsign(
                     work_request,
                     self.args.local_file,
+                    self.args.local_dir,
                     self.args.extra_args,
                 )
                 success_count += 1
@@ -555,10 +576,39 @@ class Sign(DebusineCommand, group="work-request"):
             for work_request_id, error in failed_work_requests:
                 self.feedback(f"  - Work Request #{work_request_id}: {error}")
 
+    def _find_matching_changes_file(
+        self, local_dir: Path, unsigned: ArtifactResponse
+    ) -> Path:
+        """Find the .changes file in local_dir matching the artifact's hash."""
+        expected_changes = [
+            file for file in unsigned.files if file.endswith(".changes")
+        ][0]
+        expected_hash = unsigned.files[expected_changes].checksums.get("sha256")
+        if not expected_hash:
+            self._fail(
+                "Cannot find sha256 checksum for the .changes "
+                "file on the server."
+            )
+
+        matched_file = None
+        for p in local_dir.glob("*.changes"):
+            if p.is_file():
+                with open(p, "rb") as f:
+                    file_hash = hashlib.sha256(f.read()).hexdigest()
+                if file_hash == expected_hash:
+                    matched_file = p
+                    break
+        if not matched_file:
+            self._fail(
+                f"No .changes file with matching hash found in {local_dir}."
+            )
+        return matched_file
+
     def _provide_signature_debsign(
         self,
         work_request: WorkRequestResponse,
         local_file: Path | None,
+        local_dir: Path | None,
         debsign_args: list[str],
     ) -> None:
         """Provide a work request with an external signature using `debsign`."""
@@ -569,6 +619,7 @@ class Sign(DebusineCommand, group="work-request"):
                 )
             if not local_file.exists():
                 self._fail(f"--local-file {str(local_file)!r} does not exist.")
+
         # Get a version of the work request with its dynamic task data
         # resolved.
         with self._api_call_or_fail():
@@ -580,6 +631,9 @@ class Sign(DebusineCommand, group="work-request"):
             unsigned = self.debusine.artifact_get(
                 work_request.dynamic_task_data["unsigned_id"]
             )
+
+        if local_dir is not None:
+            local_file = self._find_matching_changes_file(local_dir, unsigned)
 
         if local_file:
             expected_changes = [

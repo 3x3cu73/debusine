@@ -760,6 +760,7 @@ class CliProvideSignatureTests(BaseCliTests):
     def verify_provide_signature_scenario(
         self,
         local_changes: bool = False,
+        local_dir: bool = False,
         extra_args: list[str] | None = None,
         workspace: str = "System",
     ) -> None:
@@ -805,6 +806,8 @@ class CliProvideSignatureTests(BaseCliTests):
         args = ["work-request", "sign", "1"]
         if local_changes:
             args.extend(["--local-file", str(changes)])
+        if local_dir:
+            args.extend(["--local-dir", str(directory)])
         if extra_args:
             args.extend(["--", *extra_args])
         cli = self.create_cli(args)
@@ -837,7 +840,7 @@ class CliProvideSignatureTests(BaseCliTests):
         ):
             stderr, stdout = self.capture_output(cli.execute)
 
-            if local_changes:
+            if local_changes or local_dir:
                 self.assertEqual(stderr, "")
             else:
                 self.assertRegex(
@@ -896,8 +899,121 @@ class CliProvideSignatureTests(BaseCliTests):
         self.verify_provide_signature_scenario()
 
     def test_debsign_local_changes(self) -> None:
-        """provide-signature uses local .changes."""
+        """Test providing a signature, giving a local changes file."""
         self.verify_provide_signature_scenario(local_changes=True)
+
+    def test_debsign_local_dir(self) -> None:
+        """Test providing a signature, using a matching hash local directory."""
+        self.verify_provide_signature_scenario(local_dir=True)
+
+    def test_debsign_local_dir_no_matching_hash(self) -> None:
+        """--local-dir must contain a file with the matching hash."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(
+            id=1,
+            task_type="Wait",
+            task_name="externaldebsign",
+            dynamic_task_data={"unsigned_id": 2},
+        )
+        debusine.return_value.work_request_get.return_value = wr1
+        debusine.return_value.work_request_external_debsign_get.return_value = (
+            wr1
+        )
+
+        unsigned_artifact_response = create_artifact_response(
+            id=2,
+            files={
+                "foo_1.0_source.changes": create_file_response(
+                    size=100,
+                    checksums={
+                        "sha256": "fakehash123",
+                    },
+                    url="https://example.com/foo_1.0_source.changes",
+                )
+            },
+        )
+        debusine.return_value.artifact_get.return_value = (
+            unsigned_artifact_response
+        )
+
+        directory = self.create_temporary_directory()
+        changes = directory / "foo_1.0_source.changes"
+        changes.write_text("dummy")
+
+        cli = self.create_cli(
+            ["work-request", "sign", "1", "--local-dir", str(directory)]
+        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
+
+        self.assertEqual(
+            stderr,
+            f"No .changes file with matching hash found in {str(directory)}.\n",
+        )
+
+    def test_debsign_local_dir_not_a_directory(self) -> None:
+        """--local-dir must point to an existing directory."""
+        not_a_dir = self.create_temporary_file()
+        cli = self.create_cli(
+            ["work-request", "sign", "123", "--local-dir", str(not_a_dir)]
+        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
+
+        self.assertEqual(
+            stderr,
+            f"--local-dir '{str(not_a_dir)}' is not a directory.\n",
+        )
+
+    def test_debsign_local_dir_mutually_exclusive_with_local_file(self) -> None:
+        """Cannot specify both --local-file and --local-dir."""
+        cli = self.create_cli(
+            [
+                "work-request",
+                "sign",
+                "123",
+                "--local-file",
+                "foo.changes",
+                "--local-dir",
+                "/tmp",
+            ]
+        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
+
+        self.assertEqual(
+            stderr,
+            "Cannot specify both --local-file and --local-dir\n",
+        )
+
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_local_dir_with_recent(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """Test providing a signature, giving local directory with --recent."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(
+            id=1,
+            task_type="Wait",
+            task_name="externaldebsign",
+            dynamic_task_data={"unsigned_id": 2},
+        )
+        debusine.return_value.work_request_iter.return_value = iter([wr1])
+
+        directory = self.create_temporary_directory()
+
+        cli = self.create_cli(
+            ["work-request", "sign", "--recent", "--local-dir", str(directory)]
+        )
+
+        with mock.patch(
+            "debusine.client.commands.base.Command.feedback"
+        ) as mock_feedback:
+            self.capture_output(cli.execute)
+
+        mock_provide_signature.assert_called_once_with(wr1, None, directory, [])
+        mock_feedback.assert_called_once_with(
+            "Successfully signed 1 work requests"
+        )
 
     def test_debsign_with_args(self) -> None:
         """provide-signature calls debsign with args and posts the output."""
@@ -941,7 +1057,7 @@ class CliProvideSignatureTests(BaseCliTests):
         ) as mock_feedback:
             self.capture_output(cli.execute)
 
-        mock_provide_signature.assert_called_once_with(wr1, None, [])
+        mock_provide_signature.assert_called_once_with(wr1, None, None, [])
         mock_feedback.assert_called_once_with(
             "Successfully signed 1 work requests"
         )
@@ -974,7 +1090,7 @@ class CliProvideSignatureTests(BaseCliTests):
 
         self.assertEqual(mock_provide_signature.call_count, 2)
         mock_provide_signature.assert_has_calls(
-            [mock.call(wr1, None, []), mock.call(wr2, None, [])]
+            [mock.call(wr1, None, None, []), mock.call(wr2, None, None, [])]
         )
         mock_feedback.assert_called_once_with(
             "Successfully signed 2 work requests"
@@ -1010,7 +1126,7 @@ class CliProvideSignatureTests(BaseCliTests):
 
         self.assertEqual(mock_provide_signature.call_count, 2)
         mock_provide_signature.assert_has_calls(
-            [mock.call(wr1, None, []), mock.call(wr2, None, [])]
+            [mock.call(wr1, None, None, []), mock.call(wr2, None, None, [])]
         )
         mock_feedback.assert_called_once_with(
             "Successfully signed 2 work requests"
@@ -1172,21 +1288,32 @@ class CliProvideSignatureTests(BaseCliTests):
             expect_sha256={"foo_1.0.dsc": "abc123"},
         )
 
-
-
-    @mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign")
-    def test_debsign_batch_failure(self, mock_provide_signature: mock.MagicMock) -> None:
-        """work-request sign batch handles exceptions from individual signing tasks."""
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_batch_failure(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """work-request sign batch handles exceptions from individual tasks."""
         debusine = self.patch_build_debusine_object()
-        wr1 = create_work_request_response(id=1, task_type="Wait", task_name="externaldebsign")
-        wr2 = create_work_request_response(id=2, task_type="Wait", task_name="externaldebsign")
+        wr1 = create_work_request_response(
+            id=1, task_type="Wait", task_name="externaldebsign"
+        )
+        wr2 = create_work_request_response(
+            id=2, task_type="Wait", task_name="externaldebsign"
+        )
         debusine.return_value.work_request_iter.return_value = iter([wr1, wr2])
 
-        mock_provide_signature.side_effect = [Exception("Failed to download"), None]
+        mock_provide_signature.side_effect = [
+            Exception("Failed to download"),
+            None,
+        ]
 
         cli = self.create_cli(["work-request", "sign", "--all-pending"])
 
-        with mock.patch("debusine.client.commands.base.Command.feedback") as mock_feedback:
+        with mock.patch(
+            "debusine.client.commands.base.Command.feedback"
+        ) as mock_feedback:
             self.capture_output(cli.execute)
 
         mock_feedback.assert_any_call("Successfully signed 1 work requests")
@@ -1195,16 +1322,37 @@ class CliProvideSignatureTests(BaseCliTests):
 
     def test_debsign_arg_parsing_work_request_id_workaround(self) -> None:
         """Test argparse workaround for work_request_id."""
-        cli = self.create_cli(["work-request", "sign", "work_request_id", "123"])
-        with mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign"),              self.patch_debusine_method("work_request_get", return_value=create_work_request_response(id=123, task_type="Wait", task_name="externaldebsign")) as mock_get:
+        cli = self.create_cli(
+            ["work-request", "sign", "work_request_id", "123"]
+        )
+        with (
+            mock.patch(
+                "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+            ),
+            self.patch_debusine_method(
+                "work_request_get",
+                return_value=create_work_request_response(
+                    id=123, task_type="Wait", task_name="externaldebsign"
+                ),
+            ) as mock_get,
+        ):
             self.capture_output(cli.execute)
             mock_get.assert_called_once_with(mock.ANY, 123)
 
     def test_debsign_arg_parsing_non_digit(self) -> None:
-        """Test argparse workaround when work_request_id is passed as a generic string (e.g. an extra arg)."""
+        """Test argparse workaround for work_request_id (string args)."""
         cli = self.create_cli(["work-request", "sign", "dummy_str"])
-        with mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign"),              mock.patch("debusine.client.commands.work_requests.Sign._api_call_or_fail", side_effect=SystemExit(3)):
+        with (
+            mock.patch(
+                "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+            ),
+            mock.patch(
+                "debusine.client.commands.work_requests.Sign._api_call_or_fail",
+                side_effect=SystemExit(3),
+            ),
+        ):
             self.capture_output(cli.execute, assert_system_exit_code=3)
+
 
 class CliOnWorkRequestTests(BaseCliTests):
     """Tests for Cli on-work-request-completed."""
@@ -1387,12 +1535,3 @@ class CliOnWorkRequestTests(BaseCliTests):
             stderr,
             f'Error: write access denied for directory "{str(directory)}"\n',
         )
-
-    @mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign")
-    def test_debsign_batch_failure(self, mock_provide_signature: mock.MagicMock) -> None:
-        """work-request sign batch handles exceptions from individual signing tasks."""
-        debusine = self.patch_build_debusine_object()
-        wr1 = create_work_request_response(id=1, task_type="Wait", task_name="externaldebsign")
-        wr2 = create_work_request_response(id=2, task_type="Wait", task_name="externaldebsign")
-        debusine.return_value.work_request_iter.return_value = iter([wr1, wr2])
-
