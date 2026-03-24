@@ -348,6 +348,35 @@ class DebusineTests(TestCase):
         self.assert_token_key_included_in_all_requests('token')
 
     @responses.activate
+    def test_work_request_iter_filters(self) -> None:
+        """Debusine.work_request_iter passes filters."""
+        work_requests = [create_work_request_response(id=1)]
+        listing_response = create_listing_response(*work_requests)
+
+        # Filters to test
+        filters = {
+            "status": "pending",
+            "task_name": "sbuild",
+            "task_type": "worker",
+            "workspace": "system",
+            "result": "success",
+            "created_by": "user1",
+        }
+        query_string = urlencode(filters)
+
+        responses.add(
+            responses.GET,
+            f'{self.debusine.api_url}/work-request/?{query_string}',
+            json=listing_response.model_dump(mode="json"),
+            match_querystring=True,
+        )
+
+        result = list(self.debusine.work_request_iter(**filters))
+        self.assertEqual(result, work_requests)
+
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
     def test_work_request_get(self) -> None:
         """Debusine.work_request_get returns the work request."""
         work_request_id = 10

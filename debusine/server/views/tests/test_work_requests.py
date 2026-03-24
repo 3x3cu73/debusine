@@ -1238,6 +1238,102 @@ class WorkRequestViewTests(WorkRequestTestCase):
             response, work_requests, start=5, page_size=5
         )
 
+    def test_list_work_requests_with_filters(self) -> None:
+        """Filter list of work requests."""
+        wr1 = self.create_test_work_request()
+        wr1.status = WorkRequest.Statuses.PENDING
+        wr1.task_name = "sbuild"
+        wr1.task_type = "worker"
+        wr1.save()
+
+        wr2 = self.create_test_work_request()
+        wr2.status = WorkRequest.Statuses.RUNNING
+        wr2.task_name = "lintian"
+        wr2.task_type = "worker"
+        wr2.save()
+
+        wr3 = self.create_test_work_request()
+        wr3.status = WorkRequest.Statuses.COMPLETED
+        wr3.result = WorkRequest.Results.SUCCESS
+        wr3.task_name = "sbuild"
+        wr3.task_type = "worker"
+        wr3.save()
+
+        # Filter by status
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"status": "pending"},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [wr1])
+
+        # Filter by multiple statuses
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"status": "pending,running"},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # Default ordering is -id (newest first).
+        self.check_response_for_work_request_list(response, [wr2, wr1])
+
+        # Filter by task_name
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"task_name": "lintian"},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [wr2])
+
+        # Filter by result
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"result": "success"},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [wr3])
+
+        # Filter by task_type
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"task_type": "worker"},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # wr1, wr2, wr3 all have task_type="worker"
+        self.check_response_for_work_request_list(response, [wr3, wr2, wr1])
+
+        # Filter by created_by
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"created_by": wr3.created_by.username},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [wr3, wr2, wr1])
+
+        # Filter by workspace
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"workspace": wr3.workspace.name},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [wr3, wr2, wr1])
+
+        # Invalid status
+        response = self.client.get(
+            reverse("api:work-requests"),
+            {"status": "invalid_status"},
+            headers={"token": self.token.key},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("detail", response.json())
+        self.assertIn("Invalid status filter", response.json()["detail"][0])
+
     def test_patch_work_request_success(self) -> None:
         """Patch a work request and return its new representation."""
         work_request = self.create_test_work_request()

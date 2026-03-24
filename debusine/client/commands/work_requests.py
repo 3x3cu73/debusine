@@ -11,6 +11,7 @@
 
 import argparse
 import datetime as dt
+import hashlib
 import os
 import shutil
 import subprocess
@@ -34,6 +35,7 @@ from debusine.client.commands.base import (
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
+    ArtifactResponse,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -160,12 +162,56 @@ class List(WorkRequestModelCommand, DebusineCommand, group="work-request"):
             default=20,
             help="List the LIMIT most recent work requests",
         )
+        parser.add_argument(
+            '--status',
+            help="Filter by status",
+        )
+
+        parser.add_argument(
+            '--task_name',
+            type=str,
+            help="Filter by task name eg. externaldebsign",
+        )
+
+        parser.add_argument(
+            '--task_type',
+            type=str,
+            help="Filter by task type eg. Wait , Signing",
+        )
+
+        parser.add_argument(
+            '--workspace',
+            type=str,
+            help="Filter by workspace name",
+        )
+
+        parser.add_argument(
+            '--result',
+            type=str,
+            help="Filter by result",
+        )
+
+        parser.add_argument(
+            '--created_by',
+            type=str,
+            help="Filter by the user who created the work request",
+        )
 
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
             work_requests = list(
-                islice(self.debusine.work_request_iter(), self.args.limit)
+                islice(
+                    self.debusine.work_request_iter(
+                        status=self.args.status,
+                        task_name=self.args.task_name,
+                        task_type=self.args.task_type,
+                        workspace=self.args.workspace,
+                        result=self.args.result,
+                        created_by=self.args.created_by,
+                    ),
+                    self.args.limit,
+                )
             )
         self.list(work_requests)
 
@@ -371,9 +417,10 @@ class Sign(DebusineCommand, group="work-request"):
         super().configure(parser)
         parser.add_argument(
             "work_request_id",
-            type=int,
+            nargs="?",
             help="Work request id that needs a signature",
         )
+
         parser.add_argument(
             "--local-file",
             "-l",
@@ -383,6 +430,37 @@ class Sign(DebusineCommand, group="work-request"):
                 "If not specified, it will be downloaded from the server."
             ),
         )
+
+        parser.add_argument(
+            "--local-dir",
+            "-d",
+            type=Path,
+            help=(
+                "Path to a directory containing .changes files to sign. "
+                "Matches the correct file using its hash."
+            ),
+        )
+
+        parser.add_argument(
+            "--recent",
+            "-r",
+            action="store_true",
+            help=("Sign the latest external debsign work request"),
+        )
+
+        parser.add_argument(
+            "--all-pending",
+            "-a",
+            action="store_true",
+            help=("Sign all pending external debsign work requests"),
+        )
+
+        parser.add_argument(
+            "--last",
+            type=int,
+            help=("Sign the latest N external debsign work requests."),
+        )
+
         parser.add_argument(
             "extra_args",
             nargs="*",
@@ -394,16 +472,55 @@ class Sign(DebusineCommand, group="work-request"):
 
     def run(self) -> None:
         """Run the command."""
+        work_request_id = self.args.work_request_id
+        extra_args = self.args.extra_args or []
+
+        if self.args.local_dir and self.args.local_file:
+            self._fail("Cannot specify both --local-file and --local-dir")
+        if self.args.local_dir and not self.args.local_dir.is_dir():
+            self._fail(
+                f"--local-dir {str(self.args.local_dir)!r} is not a directory."
+            )
+
+        if isinstance(work_request_id, str):
+            if work_request_id.isdigit():
+                self.args.work_request_id = int(work_request_id)
+            elif (
+                work_request_id == "work_request_id"
+                and extra_args
+                and extra_args[0].isdigit()
+            ):
+                self.args.work_request_id = int(extra_args.pop(0))
+            else:
+                extra_args.insert(0, work_request_id)
+                self.args.work_request_id = None
+
+        self.args.extra_args = extra_args
+
         # Find out what kind of work request we're dealing with.
+        if (
+            self.args.recent
+            or self.args.all_pending
+            or self.args.last is not None
+        ):
+            self._process_batch_signing()
+            return
+
         with self._api_call_or_fail():
             work_request = self.debusine.work_request_get(
                 self.args.work_request_id
             )
         match (work_request.task_type, work_request.task_name):
             case "Wait", "externaldebsign":
-                self._provide_signature_debsign(
-                    work_request, self.args.local_file, self.args.extra_args
-                )
+                try:
+                    self._provide_signature_debsign(
+                        work_request,
+                        self.args.local_file,
+                        self.args.local_dir,
+                        self.args.extra_args,
+                    )
+                except ValueError as e:
+                    self._fail(str(e))
             case _:
                 self._fail(
                     f"Don't know how to provide signature for "
@@ -411,20 +528,103 @@ class Sign(DebusineCommand, group="work-request"):
                     f"work request"
                 )
 
+    def _process_batch_signing(self) -> None:
+        """Process batch signing options (--recent, --all-pending, --last)."""
+        if self.args.work_request_id is not None:
+            self._fail(
+                "Cannot specify work_request_id with --recent, "
+                "--all-pending or --last"
+            )
+
+        pending_work_requests = list(
+            self.debusine.work_request_iter(
+                status="running",
+                task_name="externaldebsign",
+            )
+        )
+
+        if not pending_work_requests:
+            self._fail("No pending external debsign work requests found")
+
+        if self.args.recent:
+            targets = [pending_work_requests[0]]
+        elif self.args.all_pending:
+            targets = pending_work_requests
+        elif self.args.last is not None:
+            targets = pending_work_requests[: self.args.last]
+        else:
+            targets = []
+
+        success_count = 0
+        failed_work_requests = []
+
+        for work_request in targets:
+            try:
+                self._provide_signature_debsign(
+                    work_request,
+                    self.args.local_file,
+                    self.args.local_dir,
+                    self.args.extra_args,
+                )
+                success_count += 1
+            except Exception as e:
+                failed_work_requests.append((work_request.id, str(e)))
+
+        self.feedback(f"Successfully signed {success_count} work requests")
+
+        if failed_work_requests:
+            self.feedback(
+                f"Failed to sign {len(failed_work_requests)} work requests:"
+            )
+            for work_request_id, error in failed_work_requests:
+                self.feedback(f"  - Work Request #{work_request_id}: {error}")
+
+    def _find_matching_changes_file(
+        self, local_dir: Path, unsigned: ArtifactResponse
+    ) -> Path:
+        """Find the .changes file in local_dir matching the artifact's hash."""
+        expected_changes = [
+            file for file in unsigned.files if file.endswith(".changes")
+        ][0]
+        expected_hash = unsigned.files[expected_changes].checksums.get("sha256")
+        if not expected_hash:
+            raise ValueError(
+                "Cannot find sha256 checksum for the .changes "
+                "file on the server."
+            )
+
+        matched_file = None
+        for p in local_dir.glob("*.changes"):
+            if p.is_file():
+                with open(p, "rb") as f:
+                    file_hash = hashlib.sha256(f.read()).hexdigest()
+                if file_hash == expected_hash:
+                    matched_file = p
+                    break
+        if not matched_file:
+            raise ValueError(
+                f"No .changes file with matching hash found in {local_dir}."
+            )
+        return matched_file
+
     def _provide_signature_debsign(
         self,
         work_request: WorkRequestResponse,
         local_file: Path | None,
+        local_dir: Path | None,
         debsign_args: list[str],
     ) -> None:
         """Provide a work request with an external signature using `debsign`."""
         if local_file is not None:
             if local_file.suffix != ".changes":
-                self._fail(
+                raise ValueError(
                     f"--local-file {str(local_file)!r} is not a .changes file."
                 )
             if not local_file.exists():
-                self._fail(f"--local-file {str(local_file)!r} does not exist.")
+                raise ValueError(
+                    f"--local-file {str(local_file)!r} does not exist."
+                )
+
         # Get a version of the work request with its dynamic task data
         # resolved.
         with self._api_call_or_fail():
@@ -437,12 +637,15 @@ class Sign(DebusineCommand, group="work-request"):
                 work_request.dynamic_task_data["unsigned_id"]
             )
 
+        if local_dir is not None:
+            local_file = self._find_matching_changes_file(local_dir, unsigned)
+
         if local_file:
             expected_changes = [
                 file for file in unsigned.files if file.endswith(".changes")
             ][0]
             if local_file.name not in unsigned.files:
-                self._fail(
+                raise ValueError(
                     f"{str(local_file)!r} is not part of artifact "
                     f"{work_request.dynamic_task_data['unsigned_id']}. "
                     f"Expecting {expected_changes!r}"

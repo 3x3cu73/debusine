@@ -212,14 +212,46 @@ class Debusine:
         parsed = parsed._replace(path=str(parsed_path))
         return urlunparse(parsed)
 
-    def work_request_iter(self) -> Iterable[WorkRequestResponse]:
+    def work_request_iter(
+        self,
+        status: str | None = None,
+        task_name: str | None = None,
+        task_type: str | None = None,
+        workspace: str | None = None,
+        result: str | None = None,
+        created_by: str | None = None,
+    ) -> Iterable[WorkRequestResponse]:
         """
         List all WorkRequests.
 
+        :param status: status to filter work requests.
+        :param task_name: task name to filter work requests.
+        :param task_type: task type to filter work requests.
+        :param workspace: workspace to filter work requests.
+        :param result: result to filter work requests.
+        :param created_by: username to filter work requests.
         :raises many: see _api_request method documentation.
         """
+        url = "/work-request/"
+        params = {}
+        if status:
+            params["status"] = status
+        if task_name:
+            params["task_name"] = task_name
+        if task_type:
+            params["task_type"] = task_type
+        if workspace:
+            params["workspace"] = workspace
+        if result:
+            params["result"] = result
+        if created_by:
+            params["created_by"] = created_by
+
+        if params:
+            url += "?" + urlencode(params)
+
         return self._debusine_http_client.iter_paginated_get(
-            "/work-request/", WorkRequestResponse
+            url, WorkRequestResponse
         )
 
     def work_request_get(self, work_request_id: int) -> WorkRequestResponse:

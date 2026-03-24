@@ -24,3 +24,4 @@
 /.coverage/
 /venv/
 /ve/
+uv.lock
