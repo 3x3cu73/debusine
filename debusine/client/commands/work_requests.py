@@ -550,10 +550,9 @@ class Sign(DebusineCommand, group="work-request"):
             targets = [pending_work_requests[0]]
         elif self.args.all_pending:
             targets = pending_work_requests
-        elif self.args.last is not None:
-            targets = pending_work_requests[: self.args.last]
         else:
-            targets = []
+            assert self.args.last is not None
+            targets = pending_work_requests[: self.args.last]
 
         success_count = 0
         failed_work_requests = []

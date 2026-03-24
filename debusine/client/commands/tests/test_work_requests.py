@@ -906,6 +906,47 @@ class CliProvideSignatureTests(BaseCliTests):
         """Test providing a signature, using a matching hash local directory."""
         self.verify_provide_signature_scenario(local_dir=True)
 
+    def test_debsign_local_dir_no_sha256(self) -> None:
+        """--local-dir fails if the server artifact lacks a sha256 checksum."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(
+            id=1,
+            task_type="Wait",
+            task_name="externaldebsign",
+            dynamic_task_data={"unsigned_id": 2},
+        )
+        debusine.return_value.work_request_get.return_value = wr1
+        debusine.return_value.work_request_external_debsign_get.return_value = (
+            wr1
+        )
+
+        unsigned_artifact_response = create_artifact_response(
+            id=2,
+            files={
+                "foo_1.0_source.changes": create_file_response(
+                    size=100,
+                    checksums={
+                        "md5": "fakehash123",
+                    },
+                    url="https://example.com/foo_1.0_source.changes",
+                )
+            },
+        )
+        debusine.return_value.artifact_get.return_value = (
+            unsigned_artifact_response
+        )
+
+        directory = self.create_temporary_directory()
+        cli = self.create_cli(
+            ["work-request", "sign", "1", "--local-dir", str(directory)]
+        )
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
+
+        self.assertEqual(
+            stderr,
+            "Cannot find sha256 checksum for the .changes file on the server.\n",
+        )
+
     def test_debsign_local_dir_no_matching_hash(self) -> None:
         """--local-dir must contain a file with the matching hash."""
         debusine = self.patch_build_debusine_object()
@@ -939,6 +980,9 @@ class CliProvideSignatureTests(BaseCliTests):
         directory = self.create_temporary_directory()
         changes = directory / "foo_1.0_source.changes"
         changes.write_text("dummy")
+
+        # Add a directory with a .changes extension to cover the `p.is_file()` branch
+        (directory / "not_a_file.changes").mkdir()
 
         cli = self.create_cli(
             ["work-request", "sign", "1", "--local-dir", str(directory)]
