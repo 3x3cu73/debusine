@@ -263,9 +263,10 @@ class AuthorizationMiddlewareTests(
         """Check handling of bare tokens."""
         token = Token.objects.create(enabled=True)
         request = self.make_request(token=token)
-        response = self.assertSetsUser(request, AnonymousUser())
-        self.assertIs(response, MOCK_RESPONSE)
-        self.assertEqual(getattr(request, "_debusine_token"), token)
+        response = self.assertSetsUserNone(request)
+        self.assertResponse403(
+            response, "Token has no user and no worker associated"
+        )
 
     def test_user_token(self) -> None:
         """Check handling of user tokens."""
@@ -326,6 +327,24 @@ class AuthorizationMiddlewareTests(
         """Check handling of disabled tokens."""
         token = self.playground.create_worker_token()
         token.disable()
+        request = self.make_request(token=token)
+        response = self.assertSetsUser(request, AnonymousUser())
+        self.assertIs(response, MOCK_RESPONSE)
+        self.assertIsNone(getattr(request, "_debusine_token"))
+        self.assertIsNone(context.worker_token)
+
+    def test_worker_activation_token(self) -> None:
+        """Check handling of worker activation tokens."""
+        token = self.playground.create_worker_activation_token()
+        request = self.make_request(token=token)
+        response = self.assertSetsUser(request, AnonymousUser())
+        self.assertIs(response, MOCK_RESPONSE)
+        self.assertEqual(getattr(request, "_debusine_token"), token)
+        self.assertIsNone(context.worker_token)
+
+    def test_worker_activation_token_disabled(self) -> None:
+        """Check handling of disabled worker activation tokens."""
+        token = self.playground.create_worker_activation_token(enabled=False)
         request = self.make_request(token=token)
         response = self.assertSetsUser(request, AnonymousUser())
         self.assertIs(response, MOCK_RESPONSE)

@@ -10,7 +10,6 @@
 
 import base64
 import binascii
-import logging
 import re
 from typing import TYPE_CHECKING
 
@@ -240,16 +239,14 @@ class AuthorizationMiddleware(MiddlewareMixin):
             # If it's a worker token, we set it in context
             if hasattr(token, "worker"):
                 return self._set_worker_token(request, token)
+            elif hasattr(token, "activating_worker"):
+                pass
             elif user := token.user:
                 return self._set_user_token(request, user)
             else:
-                # Temporarily log only, later move to fail
-                logging.warning(
-                    "Token %s has no user and no worker associated", token
+                return django.http.HttpResponseForbidden(
+                    "Token has no user and no worker associated"
                 )
-                # return django.http.HttpResponseForbidden(
-                #     "Token has no user and no worker associated"
-                # )
 
         # We do not have users from tokens to deal with
         try:
