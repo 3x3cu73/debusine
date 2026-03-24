@@ -558,6 +558,7 @@ class Sign(DebusineCommand, group="work-request"):
         failed_work_requests = []
 
         for work_request in targets:
+            self.feedback(f"Processing Work Request #{work_request.id}...")
             try:
                 self._provide_signature_debsign(
                     work_request,

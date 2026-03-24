@@ -1055,9 +1055,7 @@ class CliProvideSignatureTests(BaseCliTests):
             self.capture_output(cli.execute)
 
         mock_provide_signature.assert_called_once_with(wr1, None, directory, [])
-        mock_feedback.assert_called_once_with(
-            "Successfully signed 1 work requests"
-        )
+        mock_feedback.assert_any_call("Successfully signed 1 work requests")
 
     def test_debsign_with_args(self) -> None:
         """provide-signature calls debsign with args and posts the output."""
@@ -1102,9 +1100,7 @@ class CliProvideSignatureTests(BaseCliTests):
             self.capture_output(cli.execute)
 
         mock_provide_signature.assert_called_once_with(wr1, None, None, [])
-        mock_feedback.assert_called_once_with(
-            "Successfully signed 1 work requests"
-        )
+        mock_feedback.assert_any_call("Successfully signed 1 work requests")
         debusine.return_value.work_request_iter.assert_called_once_with(
             status="running", task_name="externaldebsign"
         )
@@ -1136,9 +1132,7 @@ class CliProvideSignatureTests(BaseCliTests):
         mock_provide_signature.assert_has_calls(
             [mock.call(wr1, None, None, []), mock.call(wr2, None, None, [])]
         )
-        mock_feedback.assert_called_once_with(
-            "Successfully signed 2 work requests"
-        )
+        mock_feedback.assert_any_call("Successfully signed 2 work requests")
 
     @mock.patch(
         "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
@@ -1172,9 +1166,7 @@ class CliProvideSignatureTests(BaseCliTests):
         mock_provide_signature.assert_has_calls(
             [mock.call(wr1, None, None, []), mock.call(wr2, None, None, [])]
         )
-        mock_feedback.assert_called_once_with(
-            "Successfully signed 2 work requests"
-        )
+        mock_feedback.assert_any_call("Successfully signed 2 work requests")
 
     @mock.patch(
         "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
