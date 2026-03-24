@@ -31,7 +31,6 @@ from debusine.db.models import (
     FileInArtifact,
     Token,
     WorkRequest,
-    Worker,
     WorkflowTemplate,
     Workspace,
 )
@@ -77,9 +76,7 @@ class WorkRequestSerializerTests(TestCase):
             codename="sid", architecture="amd64"
         )
 
-        worker = Worker.objects.create_with_fqdn(
-            'worker.lan', token=cls.playground.create_bare_token()
-        )
+        worker = cls.playground.create_worker(fqdn="worker.lan")
 
         cls.work_request = cls.playground.create_worker_task(
             started_at=dt.datetime(2022, 2, 20, 15, 19, 1, 158424, dt.UTC),

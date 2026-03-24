@@ -126,7 +126,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertIsNone(file)
 
     def test_worker_bootstrap_cloud_init_simple(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = worker_bootstrap_cloud_init(
             "worker", token, DebusineInstallSource.BACKPORTS, None
         )
@@ -159,7 +159,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
 
     def test_worker_bootstrap_cloud_init_daily(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = worker_bootstrap_cloud_init(
             "worker", token, DebusineInstallSource.DAILY_BUILDS, None
         )
@@ -176,7 +176,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
 
     def test_worker_bootstrap_cloud_init_pre_installed(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = worker_bootstrap_cloud_init(
             "worker", token, DebusineInstallSource.PRE_INSTALLED, None
         )
@@ -202,7 +202,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         self.assertEqual(config.packages, [])
 
     def test_worker_bootstrap_trixie(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = worker_bootstrap_cloud_init(
             "worker", token, DebusineInstallSource.RELEASE, DebianRelease.TRIXIE
         )
@@ -216,7 +216,7 @@ class TestWorkerBootstrapCloudInit(TestCase):
         )
 
     def test_worker_bootstrap_trixie_bpo(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = worker_bootstrap_cloud_init(
             "worker",
             token,

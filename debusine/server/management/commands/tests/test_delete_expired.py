@@ -1410,7 +1410,6 @@ class DeleteExpiredTokensTests(TransactionTestCase):
 
     def test_not_expired(self) -> None:
         """Tokens in use."""
-        self.playground.create_bare_token()
         self.playground.create_user_token()
         self.playground.create_worker_token()
         self.playground.create_worker_activation_token(

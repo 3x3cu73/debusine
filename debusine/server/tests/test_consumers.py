@@ -82,10 +82,8 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
         worker_type: WorkerType = WorkerType.EXTERNAL,
     ) -> Worker:
         """Return a new Worker."""
-        worker = Worker.objects.create_with_fqdn(
-            fqdn or "computer.lan",
-            token=cast(TestCase, self).playground.create_bare_token(),
-            worker_type=worker_type,
+        worker = cast(TestCase, self).playground.create_worker(
+            fqdn=fqdn or "computer.lan", worker_type=worker_type
         )
         worker.set_dynamic_metadata(
             {
@@ -458,15 +456,12 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         mocked = patcher.start()
         self.addCleanup(patcher.stop)
 
-        token = await database_sync_to_async(
-            self.playground.create_bare_token
-        )()
-        await Worker.objects.acreate(
-            registered_at=timezone.now(),
-            token=token,
-        )
+        worker = await database_sync_to_async(self.playground.create_worker)()
+        assert worker.token is not None
 
-        await self.assert_client_rejected(token.key, 'Service unavailable')
+        await self.assert_client_rejected(
+            worker.token.key, "Service unavailable"
+        )
         mocked.assert_called()
 
     async def test_worker_disabled(self) -> None:

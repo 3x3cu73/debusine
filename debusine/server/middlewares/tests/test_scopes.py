@@ -261,7 +261,7 @@ class AuthorizationMiddlewareTests(
 
     def test_bare_token(self) -> None:
         """Check handling of bare tokens."""
-        token = self.playground.create_bare_token()
+        token = Token.objects.create(enabled=True)
         request = self.make_request(token=token)
         response = self.assertSetsUser(request, AnonymousUser())
         self.assertIs(response, MOCK_RESPONSE)
@@ -363,10 +363,10 @@ class AuthorizationMiddlewareTests(
     def test_update_last_seen_at(self) -> None:
         """Request with a token updates last_seen_at."""
         before = timezone.now()
-        token = self.playground.create_bare_token()
+        token = self.scenario.create_user_token()
         self.assertIsNone(token.last_seen_at)
         request = self.make_request(token=token)
-        response = self.assertSetsUser(request, AnonymousUser())
+        response = self.assertSetsUser(request, self.scenario.user)
         self.assertIs(response, MOCK_RESPONSE)
 
         # token.last_seen_at was updated
@@ -444,7 +444,7 @@ class AuthorizationMiddlewareTests(
         self.assertIsNone(context.worker_token)
 
     def test_token_basic_auth_bare_token(self) -> None:
-        token = self.playground.create_bare_token()
+        token = Token.objects.create(enabled=True)
         request = self.make_request_archive_view()
         self.add_basic_auth_header(
             request, self.scenario.user.username, token.key

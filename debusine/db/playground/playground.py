@@ -342,20 +342,6 @@ class Playground(ArtifactPlayground):
         group.add_user(user, role)
 
     @context.disable_permission_checks()
-    def create_bare_token(self, enabled: bool = True, **kwargs: Any) -> Token:
-        """
-        Return an enabled Token.
-
-        :param with_user: if True it assigns a User to this token.
-        """
-        token = Token.objects.create(**kwargs)
-        if enabled:
-            token.enable()
-        else:
-            token.disable()
-        return token
-
-    @context.disable_permission_checks()
     def create_worker_token(
         self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
     ) -> Token:
@@ -1068,7 +1054,7 @@ class Playground(ArtifactPlayground):
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
                 worker_type=worker_type,
-                token=token or self.create_bare_token(),
+                token=token or Token.objects.create(enabled=True),
             )
 
         dynamic_metadata = {

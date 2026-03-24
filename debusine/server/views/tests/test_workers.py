@@ -208,10 +208,9 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        cls.token = cls.playground.create_bare_token()
-        cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", token=cls.token
-        )
+        cls.worker = cls.playground.create_worker(fqdn="worker-test")
+        assert cls.worker.token is not None
+        cls.token = cls.worker.token
 
     def create_work_request(
         self, created_at: dt.datetime, **kwargs: Any
@@ -682,10 +681,9 @@ class UpdateWorkRequestAsCompletedTests(TransactionTestCase):
     def setUp(self) -> None:
         """Set up common data."""
         super().setUp()
-        self.token = self.playground.create_bare_token()
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", token=self.token
-        )
+        self.worker = self.playground.create_worker(fqdn="worker-test")
+        assert self.worker.token is not None
+        self.token = self.worker.token
 
         environment_item = self.playground.create_debian_environment()
         assert environment_item.artifact is not None
@@ -799,8 +797,8 @@ class UpdateWorkRequestAsCompletedTests(TransactionTestCase):
 
     def test_unauthorized(self) -> None:
         """Assert worker cannot modify a task of another worker."""
-        another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", token=self.playground.create_bare_token()
+        another_worker = self.playground.create_worker(
+            fqdn="another-worker-test"
         )
 
         environment_item = self.playground.create_debian_environment()
@@ -922,10 +920,10 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         """Set up common objects."""
         super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
-            'worker-01-lan', token=self.playground.create_bare_token()
+            "worker-01-lan", token=Token.objects.create(enabled=True)
         )
         self.worker_02 = Worker.objects.create_with_fqdn(
-            'worker-02-lan', token=self.playground.create_bare_token()
+            "worker-02-lan", token=Token.objects.create(enabled=True)
         )
 
     def test_check_permissions(self) -> None:

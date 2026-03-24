@@ -1487,17 +1487,6 @@ class DownloadPathViewAuthTests(TestCase):
         self.assertFalse(self.get(token=token, user=user, subpath=False))
         self.assertFalse(self.get(token=token, user=user, subpath=True))
 
-    def test_public_with_bare_token(self) -> None:
-        """Try a bare token on a public workspace."""
-        token = self.playground.create_bare_token()
-        self.assertAllowed(token)
-
-    def test_private_with_bare_token(self) -> None:
-        """Try a bare token on a private workspace."""
-        token = self.playground.create_bare_token()
-        self.make_private()
-        self.assertDenied(token)
-
     def test_public_with_worker_token(self) -> None:
         """Try a worker token on a public workspace."""
         token = self.playground.create_worker_token()

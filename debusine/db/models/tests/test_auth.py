@@ -757,7 +757,7 @@ class GroupTests(TestCase):
 
     def test_assign_role_not_a_resource(self) -> None:
         """Try assigning role to something which is not a resource."""
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_token()
 
         with self.assertRaisesRegex(
             NotImplementedError, r"Cannot get scope for Token object"

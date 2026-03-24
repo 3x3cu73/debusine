@@ -109,7 +109,7 @@ class IsUserTokenAuthenticatedTests(TestCase):
 
     def test_request_enabled_token_without_user(self) -> None:
         """Request with a Token that does not have a user: permission denied."""
-        self.request.auth = self.playground.create_bare_token()
+        self.request.auth = self.playground.create_worker_token()
         self.assertFalse(
             self.permission.has_permission(self.request, APIView())
         )
@@ -149,7 +149,7 @@ class IsWorkerTokenAuthenticatedTests(TestCase):
         self,
     ) -> None:
         """IsWorkerTokenAuthenticated rejects token without linked worker."""
-        self.request.auth = self.playground.create_bare_token()
+        self.request.auth = self.playground.create_user_token()
         self.assertFalse(
             self.permission.has_permission(self.request, APIView())
         )
