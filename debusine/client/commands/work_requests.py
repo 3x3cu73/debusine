@@ -512,12 +512,15 @@ class Sign(DebusineCommand, group="work-request"):
             )
         match (work_request.task_type, work_request.task_name):
             case "Wait", "externaldebsign":
-                self._provide_signature_debsign(
-                    work_request,
-                    self.args.local_file,
-                    self.args.local_dir,
-                    self.args.extra_args,
-                )
+                try:
+                    self._provide_signature_debsign(
+                        work_request,
+                        self.args.local_file,
+                        self.args.local_dir,
+                        self.args.extra_args,
+                    )
+                except ValueError as e:
+                    self._fail(str(e))
             case _:
                 self._fail(
                     f"Don't know how to provide signature for "
@@ -585,7 +588,7 @@ class Sign(DebusineCommand, group="work-request"):
         ][0]
         expected_hash = unsigned.files[expected_changes].checksums.get("sha256")
         if not expected_hash:
-            self._fail(
+            raise ValueError(
                 "Cannot find sha256 checksum for the .changes "
                 "file on the server."
             )
@@ -599,7 +602,7 @@ class Sign(DebusineCommand, group="work-request"):
                     matched_file = p
                     break
         if not matched_file:
-            self._fail(
+            raise ValueError(
                 f"No .changes file with matching hash found in {local_dir}."
             )
         return matched_file
@@ -614,11 +617,13 @@ class Sign(DebusineCommand, group="work-request"):
         """Provide a work request with an external signature using `debsign`."""
         if local_file is not None:
             if local_file.suffix != ".changes":
-                self._fail(
+                raise ValueError(
                     f"--local-file {str(local_file)!r} is not a .changes file."
                 )
             if not local_file.exists():
-                self._fail(f"--local-file {str(local_file)!r} does not exist.")
+                raise ValueError(
+                    f"--local-file {str(local_file)!r} does not exist."
+                )
 
         # Get a version of the work request with its dynamic task data
         # resolved.
@@ -640,7 +645,7 @@ class Sign(DebusineCommand, group="work-request"):
                 file for file in unsigned.files if file.endswith(".changes")
             ][0]
             if local_file.name not in unsigned.files:
-                self._fail(
+                raise ValueError(
                     f"{str(local_file)!r} is not part of artifact "
                     f"{work_request.dynamic_task_data['unsigned_id']}. "
                     f"Expecting {expected_changes!r}"
