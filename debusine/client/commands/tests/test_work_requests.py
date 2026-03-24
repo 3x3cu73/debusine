@@ -567,7 +567,7 @@ class CliWorkRequestListTests(BaseCliTests):
             result: str | None = None,
             created_by: str | None = None,
         ) -> Generator[WorkRequestResponse]:
-            # Verify that all filters has none as no value passed . 
+            # Verify that all filters has none as no value passed .
             assert status is None
             assert task_name is None
             assert task_type is None
@@ -600,13 +600,15 @@ class CliWorkRequestListTests(BaseCliTests):
     def test_list_work_requests_with_filters(self) -> None:
         """CLI lists work requests using filters."""
         responses = [
-            create_work_request_response(id=1,
-                                        status="pending" ,
-                                        task_type="Workflow" ,
-                                        workspace="System" , 
-                                        result="success",
-                                        created_by="_system" , 
-                                        task_name="sbuild"),
+            create_work_request_response(
+                id=1,
+                status="pending",
+                task_type="Workflow",
+                workspace="System",
+                result="success",
+                created_by="_system",
+                task_name="sbuild",
+            ),
         ]
 
         def work_request_iter(
@@ -618,7 +620,7 @@ class CliWorkRequestListTests(BaseCliTests):
             result: str | None = None,
             created_by: str | None = None,
         ) -> Generator[WorkRequestResponse]:
-            # Veifying if filters are being passed and has expected value . 
+            # Veifying if filters are being passed and has expected value .
             assert status == "pending"
             assert task_name == "sbuild"
             assert task_type == "Workflow"

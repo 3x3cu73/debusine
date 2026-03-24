@@ -96,39 +96,52 @@ class WorkRequestView(
 
     def get_queryset(self) -> WorkRequestQuerySet[Any]:
         """Get the query set for this view."""
-
-        query =WorkRequest.objects.in_current_scope().select_related("workspace__scope").can_display(context.user)
+        query = (
+            WorkRequest.objects.in_current_scope()
+            .select_related("workspace__scope")
+            .can_display(context.user)
+        )
         status_filter = self.request.query_params.get("status")
         if status_filter:
             statuses = []
             for status_name in status_filter.split(","):
                 try:
-                    statuses.append(WorkRequest.Statuses[status_name.upper()])
-                except KeyError:
+                    statuses.append(
+                        getattr(WorkRequest.Statuses, status_name.upper())
+                    )
+                except AttributeError:
                     raise ValidationError(
                         detail=(
                             f"Invalid status filter: {status_name}. "
-                            f"Valid options are: {[s.name for s in WorkRequest.Statuses]}"
+                            f"Valid options are: {WorkRequest.Statuses.names}"
                         )
                     )
             query = query.filter(status__in=statuses)
 
         if self.request.query_params.get("created_by") is not None:
-            query = query.filter(created_by__username=self.request.query_params["created_by"])
-        
-        if self.request.query_params.get("task_name") is not None:
-            query = query.filter(task_name=self.request.query_params["task_name"])
+            query = query.filter(
+                created_by__username=self.request.query_params["created_by"]
+            )
 
-        if  self.request.query_params.get("task_type") is not None:
-            query = query.filter(task_type=self.request.query_params["task_type"])
-        
+        if self.request.query_params.get("task_name") is not None:
+            query = query.filter(
+                task_name=self.request.query_params["task_name"]
+            )
+
+        if self.request.query_params.get("task_type") is not None:
+            query = query.filter(
+                task_type=self.request.query_params["task_type"]
+            )
+
         if self.request.query_params.get("workspace") is not None:
-            query = query.filter(workspace__name=self.request.query_params["workspace"])
-        
-        if  self.request.query_params.get("result") is not None:
+            query = query.filter(
+                workspace__name=self.request.query_params["workspace"]
+            )
+
+        if self.request.query_params.get("result") is not None:
             query = query.filter(result=self.request.query_params["result"])
 
-        return (query)
+        return query
 
     def get_object(self) -> WorkRequest:
         """Override to return more API-friendly errors."""

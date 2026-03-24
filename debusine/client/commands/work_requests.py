@@ -173,22 +173,26 @@ class List(WorkRequestModelCommand, DebusineCommand, group="work-request"):
 
         parser.add_argument(
             '--task_type',
-            type=str,help="Filter by task type eg. Wait , Signing",
+            type=str,
+            help="Filter by task type eg. Wait , Signing",
         )
 
         parser.add_argument(
             '--workspace',
-            type=str,help="Filter by workspace name",
+            type=str,
+            help="Filter by workspace name",
         )
 
         parser.add_argument(
             '--result',
-            type=str,help="Filter by result",
+            type=str,
+            help="Filter by result",
         )
 
         parser.add_argument(
             '--created_by',
-            type=str,help="Filter by the user who created the work request",
+            type=str,
+            help="Filter by the user who created the work request",
         )
 
     def run(self) -> None:
@@ -428,9 +432,7 @@ class Sign(DebusineCommand, group="work-request"):
             "--recent",
             "-r",
             action="store_true",
-            help=(
-                "Sign the latest external debsign work request"
-            )
+            help=("Sign the latest external debsign work request"),
         )
 
         parser.add_argument(
