@@ -160,12 +160,45 @@ class List(WorkRequestModelCommand, DebusineCommand, group="work-request"):
             default=20,
             help="List the LIMIT most recent work requests",
         )
+        parser.add_argument(
+            '--status',
+            help="Filter by status",
+        )
+
+        parser.add_argument(
+            '--task_name',
+            type=str,
+            help="Filter by task name eg. externaldebsign",
+        )
+
+        parser.add_argument(
+            '--task_type',
+            type=str,help="Filter by task type eg. Wait , Signing",
+        )
+
+        parser.add_argument(
+            '--workspace',
+            type=str,help="Filter by workspace name",
+        )
+
+        parser.add_argument(
+            '--result',
+            type=str,help="Filter by result",
+        )
+
+        parser.add_argument(
+            '--created_by',
+            type=str,help="Filter by the user who created the work request",
+        )
 
     def run(self) -> None:
         """Run the command."""
         with self._api_call_or_fail():
             work_requests = list(
-                islice(self.debusine.work_request_iter(), self.args.limit)
+                islice(
+                    self.debusine.work_request_iter(status=self.args.status , task_name=self.args.task_name , task_type=self.args.task_type , workspace=self.args.workspace , result=self.args.result , created_by=self.args.created_by),
+                    self.args.limit,
+                )
             )
         self.list(work_requests)
 
@@ -383,6 +416,16 @@ class Sign(DebusineCommand, group="work-request"):
                 "If not specified, it will be downloaded from the server."
             ),
         )
+
+        parser.add_argument(
+            "--recent",
+            "-r",
+            action="store_true",
+            help=(
+                "Sign the latest external debsign work request"
+            )
+        )
+
         parser.add_argument(
             "extra_args",
             nargs="*",
