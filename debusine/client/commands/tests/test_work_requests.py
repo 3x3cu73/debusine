@@ -1173,6 +1173,39 @@ class CliProvideSignatureTests(BaseCliTests):
         )
 
 
+
+    @mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign")
+    def test_debsign_batch_failure(self, mock_provide_signature: mock.MagicMock) -> None:
+        """work-request sign batch handles exceptions from individual signing tasks."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(id=1, task_type="Wait", task_name="externaldebsign")
+        wr2 = create_work_request_response(id=2, task_type="Wait", task_name="externaldebsign")
+        debusine.return_value.work_request_iter.return_value = iter([wr1, wr2])
+
+        mock_provide_signature.side_effect = [Exception("Failed to download"), None]
+
+        cli = self.create_cli(["work-request", "sign", "--all-pending"])
+
+        with mock.patch("debusine.client.commands.base.Command.feedback") as mock_feedback:
+            self.capture_output(cli.execute)
+
+        mock_feedback.assert_any_call("Successfully signed 1 work requests")
+        mock_feedback.assert_any_call("Failed to sign 1 work requests:")
+        mock_feedback.assert_any_call("  - Work Request #1: Failed to download")
+
+    def test_debsign_arg_parsing_work_request_id_workaround(self) -> None:
+        """Test argparse workaround for work_request_id."""
+        cli = self.create_cli(["work-request", "sign", "work_request_id", "123"])
+        with mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign"),              self.patch_debusine_method("work_request_get", return_value=create_work_request_response(id=123, task_type="Wait", task_name="externaldebsign")) as mock_get:
+            self.capture_output(cli.execute)
+            mock_get.assert_called_once_with(mock.ANY, 123)
+
+    def test_debsign_arg_parsing_non_digit(self) -> None:
+        """Test argparse workaround when work_request_id is passed as a generic string (e.g. an extra arg)."""
+        cli = self.create_cli(["work-request", "sign", "dummy_str"])
+        with mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign"),              mock.patch("debusine.client.commands.work_requests.Sign._api_call_or_fail", side_effect=SystemExit(3)):
+            self.capture_output(cli.execute, assert_system_exit_code=3)
+
 class CliOnWorkRequestTests(BaseCliTests):
     """Tests for Cli on-work-request-completed."""
 
@@ -1354,3 +1387,12 @@ class CliOnWorkRequestTests(BaseCliTests):
             stderr,
             f'Error: write access denied for directory "{str(directory)}"\n',
         )
+
+    @mock.patch("debusine.client.commands.work_requests.Sign._provide_signature_debsign")
+    def test_debsign_batch_failure(self, mock_provide_signature: mock.MagicMock) -> None:
+        """work-request sign batch handles exceptions from individual signing tasks."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(id=1, task_type="Wait", task_name="externaldebsign")
+        wr2 = create_work_request_response(id=2, task_type="Wait", task_name="externaldebsign")
+        debusine.return_value.work_request_iter.return_value = iter([wr1, wr2])
+
