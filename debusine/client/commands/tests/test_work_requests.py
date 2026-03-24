@@ -918,6 +918,139 @@ class CliProvideSignatureTests(BaseCliTests):
             "Don't know how to provide signature for Wait/delay work request\n",
         )
 
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_batch_recent(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """--recent signs the latest pending externaldebsign work request."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(
+            id=1, task_type="Wait", task_name="externaldebsign"
+        )
+        wr2 = create_work_request_response(
+            id=2, task_type="Wait", task_name="externaldebsign"
+        )
+        debusine.return_value.work_request_iter.return_value = iter([wr1, wr2])
+
+        cli = self.create_cli(["work-request", "sign", "--recent"])
+
+        with mock.patch(
+            "debusine.client.commands.base.Command.feedback"
+        ) as mock_feedback:
+            self.capture_output(cli.execute)
+
+        mock_provide_signature.assert_called_once_with(wr1, None, [])
+        mock_feedback.assert_called_once_with(
+            "Successfully signed 1 work requests"
+        )
+        debusine.return_value.work_request_iter.assert_called_once_with(
+            status="running", task_name="externaldebsign"
+        )
+
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_batch_all_pending(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """--all-pending signs all pending externaldebsign work requests."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(
+            id=1, task_type="Wait", task_name="externaldebsign"
+        )
+        wr2 = create_work_request_response(
+            id=2, task_type="Wait", task_name="externaldebsign"
+        )
+        debusine.return_value.work_request_iter.return_value = iter([wr1, wr2])
+
+        cli = self.create_cli(["work-request", "sign", "--all-pending"])
+
+        with mock.patch(
+            "debusine.client.commands.base.Command.feedback"
+        ) as mock_feedback:
+            self.capture_output(cli.execute)
+
+        self.assertEqual(mock_provide_signature.call_count, 2)
+        mock_provide_signature.assert_has_calls(
+            [mock.call(wr1, None, []), mock.call(wr2, None, [])]
+        )
+        mock_feedback.assert_called_once_with(
+            "Successfully signed 2 work requests"
+        )
+
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_batch_last_n(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """work-request sign --last N signs the last N pending requests."""
+        debusine = self.patch_build_debusine_object()
+        wr1 = create_work_request_response(
+            id=1, task_type="Wait", task_name="externaldebsign"
+        )
+        wr2 = create_work_request_response(
+            id=2, task_type="Wait", task_name="externaldebsign"
+        )
+        wr3 = create_work_request_response(
+            id=3, task_type="Wait", task_name="externaldebsign"
+        )
+        debusine.return_value.work_request_iter.return_value = iter(
+            [wr1, wr2, wr3]
+        )
+
+        cli = self.create_cli(["work-request", "sign", "--last", "2"])
+
+        with mock.patch(
+            "debusine.client.commands.base.Command.feedback"
+        ) as mock_feedback:
+            self.capture_output(cli.execute)
+
+        self.assertEqual(mock_provide_signature.call_count, 2)
+        mock_provide_signature.assert_has_calls(
+            [mock.call(wr1, None, []), mock.call(wr2, None, [])]
+        )
+        mock_feedback.assert_called_once_with(
+            "Successfully signed 2 work requests"
+        )
+
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_batch_no_pending(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """work-request sign batch flags fail if no requests are pending."""
+        debusine = self.patch_build_debusine_object()
+        debusine.return_value.work_request_iter.return_value = iter([])
+
+        cli = self.create_cli(["work-request", "sign", "--recent"])
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
+
+        self.assertEqual(
+            stderr, "No pending external debsign work requests found\n"
+        )
+        mock_provide_signature.assert_not_called()
+
+    @mock.patch(
+        "debusine.client.commands.work_requests.Sign._provide_signature_debsign"
+    )
+    def test_debsign_batch_mutually_exclusive_with_id(
+        self, mock_provide_signature: mock.MagicMock
+    ) -> None:
+        """Batch flags cannot be used with a specific work request ID."""
+        cli = self.create_cli(["work-request", "sign", "123", "--all-pending"])
+        stderr, _ = self.capture_output(cli.execute, assert_system_exit_code=3)
+
+        self.assertEqual(
+            stderr,
+            "Cannot specify work_request_id with --recent, --all-pending "
+            "or --last\n",
+        )
+        mock_provide_signature.assert_not_called()
+
     def verify_provide_signature_error_scenario(
         self,
         error_regex: str,
