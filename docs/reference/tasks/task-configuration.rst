@@ -148,14 +148,34 @@ method.
 Algorithm to apply the configuration
 ------------------------------------
 
-* First build a single "configuration entry" by combining all the relevant
-  collection items. All items are processed in the correct order, integrating the
-  items referenced from ``use_templates`` just before the corresponding item,
-  by doing the following operations::
+Looking up relevant configuration entries
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The set of entries to apply to a task are queried in the database in this order:
+
+* ``task_type:task_name::``
+* ``task_type:task_name::context``
+* ``task_type:task_name:subject:``
+* ``task_type:task_name:subject:context``
+
+Each entry found, after further filtering by
+``provided_tags``/``required_tags``, is appended to a list of entries to apply.
+
+If an entry uses templates in ``use_templates``, the referenced template
+entries are placed *immediately after* the entry in the resulting ordered list.
+
+Building the set of changes to apply
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The entries to apply are processed in order to build a set of default values
+and override values, plus extra provided/required tags, with the following
+operations::
 
     default_values = dict()
     override_values = dict()
     locked_values = set()
+    provide_tags = set()
+    require_tags = set()
 
     for config_item in all_items:
         # Drop all the entries referenced in `delete_values` (except
@@ -180,10 +200,17 @@ Algorithm to apply the configuration
         # Update the set of locked values
         locked_values.update(config_item.lock_values)
 
-    return (default_values, override_values)
+        # Update the sets of provided tags
+        provide_tags.update(config_item.provide_tags)
+        require_tags.update(config_item.require_tags)
 
-* The operations of that single combined-entry are then applied to the data
-  available in ``task_data``::
+    return (default_values, override_values, provide_tags, require_tags)
+
+Applying changes
+~~~~~~~~~~~~~~~~
+
+Once we have a set of ``default_values``, ``override_values``, and tags to
+provide/require, they get applied to the data available in ``task_data``::
 
     new_task_data = task_data.copy()
     default_values, override_values = get_merged_task_configuration()
@@ -197,7 +224,15 @@ Algorithm to apply the configuration
     # Apply overrides
     new_task_data.update(override_values)
 
-* The result is stored in :py:attr:`WorkRequest.configured_task_data`,
-  which will be used from that point on as the task's data, while
-  :py:attr:`WorkRequest.task_data` remains untouched as documentation for
-  the initial task input.
+    # Add provided/required tags
+    tags_provided.add(
+        ttags.ProvenanceProvided.WORKSPACE, provide_tags
+    )
+    tags_required.add(
+        wtags.ProvenanceRequired.WORKSPACE, require_tags
+    )
+
+The result is stored in :py:attr:`WorkRequest.configured_task_data`, which will
+be used from that point on as the task's data, while
+:py:attr:`WorkRequest.task_data` remains untouched as documentation for the
+initial task input.
