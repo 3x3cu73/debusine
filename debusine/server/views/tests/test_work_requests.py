@@ -396,9 +396,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self,
     ) -> None:
         """The token must have a user associated for creating a WorkRequest."""
-        token = Token.objects.create()
-        token.enable()
-        token.save()
+        token = self.playground.create_worker_token()
 
         response = self.client.post(
             reverse('api:work-requests'),
@@ -1574,9 +1572,8 @@ class WorkRequestRetryViewTests(TestCase):
         self,
     ) -> None:
         """The token must have a user for retrying a WorkRequest."""
-        self.scenario.user_token.user = None
-        self.scenario.user_token.save()
-        response = self.post(token=self.scenario.user_token)
+        token = self.playground.create_worker_token()
+        response = self.post(token=token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_post_work_request_not_found(self) -> None:
@@ -1753,9 +1750,8 @@ class WorkRequestAbortViewTests(WorkRequestTestCase):
         self,
     ) -> None:
         """The token must have a user for aborting a WorkRequest."""
-        self.scenario.user_token.user = None
-        self.scenario.user_token.save()
-        response = self.post(token=self.scenario.user_token)
+        token = self.playground.create_worker_token()
+        response = self.post(token=token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_post_work_request_not_found(self) -> None:
@@ -1923,10 +1919,9 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_token_must_have_user_associated(self) -> None:
         """The token must have a user for unblocking a WorkRequest."""
-        self.token.user = None
-        self.token.save()
+        token = self.playground.create_worker_token()
 
-        response = self.post(token=self.token)
+        response = self.post(token=token)
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -2374,10 +2369,9 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_get_token_must_have_user_associated(self) -> None:
         """A `GET` request needs a token with a user."""
-        self.token.user = None
-        self.token.save()
+        token = self.playground.create_worker_token()
 
-        response = self.get()
+        response = self.get(token=token)
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -2533,10 +2527,9 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_post_token_must_have_user_associated(self) -> None:
         """A `POST` request needs a token with a user."""
-        self.token.user = None
-        self.token.save()
+        token = self.playground.create_worker_token()
 
-        response = self.post(signed=self.create_signed_artifact())
+        response = self.post(token=token, signed=self.create_signed_artifact())
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -2966,10 +2959,9 @@ class WorkRequestConfirmViewTests(WorkRequestTestCase):
 
     def test_post_token_must_have_user_associated(self) -> None:
         """The token must have a user for confirming a WorkRequest."""
-        self.token.user = None
-        self.token.save()
+        token = self.playground.create_worker_token()
 
-        response = self.post(token=self.token)
+        response = self.post(token=token)
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 

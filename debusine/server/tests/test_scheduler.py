@@ -34,12 +34,7 @@ from debusine.artifacts.models import (
 )
 from debusine.assets import KeyPurpose
 from debusine.db.context import context
-from debusine.db.models import (
-    CollectionItem,
-    Token,
-    WorkRequest,
-    Worker,
-)
+from debusine.db.models import CollectionItem, WorkRequest, Worker
 from debusine.db.models.lookups import LookupCache
 from debusine.db.playground import scenarios
 from debusine.db.tasks.mock_resolver import MockFieldResolver
@@ -145,12 +140,13 @@ class SchedulerTestCase(PlaygroundTestCase):
         field_resolver_patcher.start()
         self.addCleanup(field_resolver_patcher.stop)
 
-    @classmethod
     def _create_worker(
-        cls, *, enabled: bool, worker_type: WorkerType = WorkerType.EXTERNAL
+        self, *, enabled: bool, worker_type: WorkerType = WorkerType.EXTERNAL
     ) -> Worker:
         """Create and return a Worker."""
-        token = Token.objects.create(enabled=enabled)
+        token = self.playground.create_worker_token(
+            enabled=enabled, set_worker=False
+        )
         worker = Worker.objects.create_with_fqdn(
             'worker.lan', token=token, worker_type=worker_type
         )

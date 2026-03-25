@@ -29,7 +29,9 @@ class ManageWorkerCommandTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up a default token and worker."""
         super().setUpTestData()
-        cls.token = Token.objects.create()
+        cls.token = cls.playground.create_worker_token(
+            enabled=False, set_worker=False
+        )
         cls.worker = Worker.objects.create(
             name='worker-a',
             token=cls.token,

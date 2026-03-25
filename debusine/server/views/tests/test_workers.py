@@ -86,9 +86,7 @@ class RegisterViewTests(TestCase):
 
     def test_create_token_and_worker_duplicate_name(self) -> None:
         """Token is created and Worker disambiguated if needed."""
-        token_1 = Token()
-        token_1.save()
-
+        token_1 = self.playground.create_worker_token(set_worker=False)
         Worker.objects.create_with_fqdn('worker-lan', token=token_1)
 
         token_key = secrets.token_hex(32)
@@ -920,10 +918,12 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         """Set up common objects."""
         super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
-            "worker-01-lan", token=Token.objects.create(enabled=True)
+            "worker-01-lan",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         self.worker_02 = Worker.objects.create_with_fqdn(
-            "worker-02-lan", token=Token.objects.create(enabled=True)
+            "worker-02-lan",
+            token=self.playground.create_worker_token(set_worker=False),
         )
 
     def test_check_permissions(self) -> None:

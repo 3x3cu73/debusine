@@ -57,7 +57,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     def test_save(self) -> None:
         """The model creates a Token.key on save or keeps it if it existed."""
-        token = Token.objects.create(user=self.scenario.user)
+        token = self.playground.create_user_token()
 
         self.assertIsNotNone(token.id)
         self.assertEqual(len(token.key), 64)
@@ -68,7 +68,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     def test_str(self) -> None:
         """Test Token.__str__."""
-        token = Token.objects.create(user=self.scenario.user)
+        token = self.playground.create_user_token()
         self.assertEqual(token.__str__(), token.hash)
 
     def test_user_field(self) -> None:
@@ -79,7 +79,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     def test_get_token_or_none_found(self) -> None:
         """get_token_or_none looks up a token and returns it."""
         token_hash = Token._generate_hash('some_key')
-        token = Token.objects.create(hash=token_hash)
+        token = self.playground.create_user_token(hash=token_hash)
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
 
@@ -94,7 +94,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     def test_get_token_or_none_expires_soon(self) -> None:
         """get_token_or_none allows tokens with `expire_at` in the future."""
         token_hash = Token._generate_hash('some_key')
-        token = Token.objects.create(
+        token = self.playground.create_user_token(
             hash=token_hash, expire_at=timezone.now() + dt.timedelta(days=1)
         )
 
@@ -103,7 +103,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     def test_get_token_or_none_expired(self) -> None:
         """get_token_or_none skips tokens with `expire_at` in the past."""
         token_hash = Token._generate_hash('some_key')
-        Token.objects.create(
+        self.playground.create_user_token(
             hash=token_hash, expire_at=timezone.now() - dt.timedelta(seconds=1)
         )
 
@@ -116,9 +116,10 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     def test_get_token_worker_prefetch(self) -> None:
         """get_token_or_none prefetches the worker attribute if present."""
         token_hash = Token._generate_hash('some_key')
-        token = Token.objects.create(hash=token_hash)
-        worker = self.playground.create_worker()
-        worker.token = token
+        token = self.playground.create_worker_token(
+            set_worker=False, hash=token_hash
+        )
+        worker = self.playground.create_worker(token=token)
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
 
@@ -129,9 +130,12 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     def test_get_token_activating_worker_prefetch(self) -> None:
         """get_token_or_none prefetches activating_worker if present."""
         token_hash = Token._generate_hash('some_key')
-        token = Token.objects.create(hash=token_hash)
-        activating_worker = self.playground.create_worker()
-        activating_worker.activation_token = token
+        token = self.playground.create_worker_activation_token(
+            set_worker=False, hash=token_hash
+        )
+        activating_worker = self.playground.create_worker(
+            activation_token=token
+        )
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
 
@@ -184,8 +188,8 @@ class TokenManagerTests(TestCase):
         cls.user_bev = get_user_model().objects.create_user(
             username="Bev", email="bev@example.com"
         )
-        cls.token_john = Token.objects.create(user=cls.user_john)
-        cls.token_bev = Token.objects.create(user=cls.user_bev)
+        cls.token_john = cls.playground.create_user_token(user=cls.user_john)
+        cls.token_bev = cls.playground.create_user_token(user=cls.user_bev)
 
     def test_get_tokens_all(self) -> None:
         """get_tokens returns all the tokens if no filter is applied."""
@@ -245,7 +249,7 @@ class TokenManagerTests(TestCase):
         """``expired`` returns only the expired tokens."""
         now = timezone.now()
         tokens = [
-            Token.objects.create(expire_at=expire_at)
+            self.playground.create_user_token(expire_at=expire_at)
             for expire_at in (
                 None,
                 now - dt.timedelta(minutes=1),

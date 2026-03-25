@@ -51,7 +51,6 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     Scope,
-    Token,
     WorkRequest,
     Worker,
     WorkerPoolTaskExecutionStatistics,
@@ -723,11 +722,7 @@ class WorkRequestManagerTests(TestCase):
     def test_pending_filter_by_worker(self) -> None:
         """WorkRequestManager.pending() returns WorkRequest for the worker."""
         self.playground.create_worker_task(mark_pending=True, task_name="noop")
-
-        worker = Worker.objects.create_with_fqdn(
-            "computer.lan", token=Token.objects.create()
-        )
-
+        worker = self.playground.create_worker()
         work_request_2 = self.playground.create_worker_task(
             mark_pending=True, worker=worker
         )
@@ -738,9 +733,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_raise_value_error_exclude_assigned_and_worker(self) -> None:
         """WorkRequestManager.pending() raises ValueError."""
-        worker = Worker.objects.create_with_fqdn(
-            "computer.lan", token=Token.objects.create()
-        )
+        worker = self.playground.create_worker()
 
         with self.assertRaisesRegex(
             ValueError, "Cannot exclude_assigned and filter by worker"
@@ -764,9 +757,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
         # Creates a worker
-        worker = Worker.objects.create_with_fqdn(
-            'test', token=Token.objects.create()
-        )
+        worker = self.playground.create_worker()
 
         # Assigns the worker to the work_request
         work_request.worker = worker
@@ -3551,9 +3542,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         """Set up common data for tests."""
         super().setUpTestData()
 
-        cls.worker = Worker.objects.create_with_fqdn(
-            "computer.lan", token=Token.objects.create()
-        )
+        cls.worker = cls.playground.create_worker()
         cls.work_request = cls.playground.create_worker_task(
             task_name="noop", mark_pending=True
         )
@@ -4185,9 +4174,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_de_assign_worker_from_running(self) -> None:
         """Worker is de-assigned from a work request (was running)."""
-        worker = Worker.objects.create_with_fqdn(
-            "test", token=Token.objects.create()
-        )
+        worker = self.playground.create_worker()
         self.work_request.assign_worker(worker)
 
         self.work_request.mark_running()
@@ -4206,9 +4193,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_de_assign_worker_from_pending(self) -> None:
         """Worker is de-assigned from a work request (was pending)."""
-        worker = Worker.objects.create_with_fqdn(
-            "test", token=Token.objects.create()
-        )
+        worker = self.playground.create_worker()
         self.work_request.assign_worker(worker)
 
         self.assertEqual(self.work_request.worker, worker)

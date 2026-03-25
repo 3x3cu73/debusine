@@ -343,7 +343,12 @@ class Playground(ArtifactPlayground):
 
     @context.disable_permission_checks()
     def create_worker_token(
-        self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
+        self,
+        *,
+        worker: Worker | None = None,
+        enabled: bool = True,
+        set_worker: bool = True,
+        **kwargs: Any,
     ) -> Token:
         """
         Return a worker token.
@@ -352,10 +357,11 @@ class Playground(ArtifactPlayground):
         """
         token = Token.objects.create(**kwargs)
 
-        if worker is None:
-            worker = self.create_worker(token=token)
-        worker.token = token
-        worker.save()
+        if set_worker:
+            if worker is None:
+                worker = self.create_worker(token=token)
+            worker.token = token
+            worker.save()
 
         if enabled:
             token.enable()
@@ -365,7 +371,12 @@ class Playground(ArtifactPlayground):
 
     @context.disable_permission_checks()
     def create_worker_activation_token(
-        self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
+        self,
+        *,
+        worker: Worker | None = None,
+        enabled: bool = True,
+        set_worker: bool = True,
+        **kwargs: Any,
     ) -> Token:
         """
         Return a worker activation token.
@@ -374,10 +385,11 @@ class Playground(ArtifactPlayground):
         """
         token = Token.objects.create(**kwargs)
 
-        if worker is None:
-            worker = self.create_worker(activation_token=token)
-        worker.activation_token = token
-        worker.save()
+        if set_worker:
+            if worker is None:
+                worker = self.create_worker(activation_token=token)
+            worker.activation_token = token
+            worker.save()
 
         if enabled:
             token.enable()
@@ -1054,7 +1066,7 @@ class Playground(ArtifactPlayground):
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
                 worker_type=worker_type,
-                token=token or Token.objects.create(enabled=True),
+                token=token or self.create_worker_token(set_worker=False),
             )
 
         dynamic_metadata = {

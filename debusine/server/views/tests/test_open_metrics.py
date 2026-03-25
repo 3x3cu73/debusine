@@ -175,7 +175,8 @@ class OpenMetricsEmitViewTests(TestCase):
         self.worker = self.playground.create_worker(
             worker_type=WorkerType.CELERY
         )
-        self.token = self.playground.create_worker_token(self.worker)
+        assert self.worker.token is not None
+        self.token = self.worker.token
 
     def test_anonymous(self) -> None:
         response = self.client.post(

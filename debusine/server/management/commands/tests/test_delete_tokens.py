@@ -24,7 +24,7 @@ class DeleteTokensCommandTests(TabularOutputTests, TestCase):
 
     def test_delete_tokens(self) -> None:
         """delete_tokens deletes the token and prints the deleted key."""
-        token = Token.objects.create()
+        token = self.playground.create_user_token()
 
         with self.assertPrintsTable() as output:
             call_command("delete_tokens", "--yes", "--token", token.key)
@@ -56,7 +56,7 @@ class DeleteTokensCommandTests(TabularOutputTests, TestCase):
 
     def test_delete_tokens_confirmation(self) -> None:
         """delete_tokens doesn't delete the token (user does not confirm)."""
-        token = Token.objects.create()
+        token = self.playground.create_user_token()
 
         call_command(
             "delete_tokens", '--token', token.key, stdin=io.StringIO("N\n")
@@ -66,7 +66,7 @@ class DeleteTokensCommandTests(TabularOutputTests, TestCase):
 
     def test_delete_tokens_confirmed(self) -> None:
         """delete_tokens delete the token (confirmed by the user)."""
-        token = Token.objects.create()
+        token = self.playground.create_user_token()
 
         self.assertEqual(Token.objects.filter(hash=token.hash).count(), 1)
 

@@ -320,7 +320,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         Reason of disconnection: token did not have a worker associated.
         """
-        token = await Token.objects.acreate()
+        token = await database_sync_to_async(
+            self.playground.create_user_token
+        )()
 
         await database_sync_to_async(token.enable)()
 
@@ -337,8 +339,15 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         Reason of disconnection: token was not enabled.
         """
-        token = await Token.objects.acreate()
-        await Worker.objects.acreate(registered_at=timezone.now(), token=token)
+
+        def create_token() -> Token:
+            token = self.playground.create_worker_token(
+                enabled=False, set_worker=False
+            )
+            Worker.objects.create(registered_at=timezone.now(), token=token)
+            return token
+
+        token = await database_sync_to_async(create_token)()
 
         await self.assert_client_rejected(
             token.key,
