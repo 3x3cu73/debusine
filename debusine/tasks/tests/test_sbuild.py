@@ -300,9 +300,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.assertFalse(result)
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+            self.task.log_directory / "fetch_input.log"
         ).read_text()
         self.assertEqual(
             log_file_contents,
@@ -457,9 +456,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             result = self.task.fetch_input(directory)
 
         self.assertFalse(result)
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+            self.task.log_directory / "fetch_input.log"
         ).read_text()
         self.assertEqual(
             log_file_contents,
@@ -1006,13 +1004,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 """
         )
 
-        assert self.task._debug_log_files_directory
-        # debug_log_file contains the expected text
         self.assertEqual(
-            (
-                Path(self.task._debug_log_files_directory.name)
-                / self.task.CMD_LOG_FILENAME
-            ).read_text(),
+            (self.task.log_directory / self.task.CMD_LOG_FILENAME).read_text(),
             expected,
         )
 
@@ -1925,10 +1918,8 @@ broken-packages: 4
 
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
 
         self.assertEqual(log_file_contents, "Input source package not found.\n")
@@ -1940,10 +1931,8 @@ broken-packages: 4
 
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
 
         self.assertEqual(log_file_contents, "Input source package not found.\n")

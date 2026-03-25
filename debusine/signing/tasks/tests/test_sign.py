@@ -54,6 +54,7 @@ from debusine.tasks.models import (
     BaseTaskInputArtifact,
     WorkerType,
 )
+from debusine.tasks.tests.helpers import ExternalTaskHelperMixin
 from debusine.test import TestCase
 from debusine.test.test_utils import create_remote_artifact
 from debusine.utils import is_command_available
@@ -108,7 +109,12 @@ minimal_pecoff_image = (
 example_url = "http://example.org/"
 
 
-class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
+class SignTests(
+    SigningTaskTestCase[Sign],
+    ExternalTaskHelperMixin[Sign],
+    TestCase,
+    DjangoTestCase,
+):
     """Unit tests for the :py:class:`Sign` task."""
 
     SAMPLE_TASK_DATA = {
@@ -293,20 +299,18 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
             },
             dynamic_task_data={"unsigned_ids": [2]},
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
+
         destination = self.create_temporary_directory()
 
         with override_settings(DEBUSINE_SIGNING_TRUSTED_CERTS=[]):
             self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"This installation cannot sign objects that trust certificate "
             f"'{trusted_cert}'\n",
         )
@@ -341,8 +345,8 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
         destination = self.create_temporary_directory()
@@ -390,19 +394,16 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"Signing key openpgp:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
@@ -435,19 +436,16 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"Signing key uefi:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
@@ -545,8 +543,8 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
         debusine_mock.asset_permission_check.return_value = (
@@ -557,15 +555,12 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 resource={},
             )
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"User testuser does not have permission to sign "
             f"{signing_input_id} with uefi:{fingerprint}.\n",
         )
@@ -596,7 +591,8 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "key": key.fingerprint,
             }
         )
-        task.work_request_id = 1
+        self.task_set_current(task)
+
         task._files = {2: self.make_files_response({"image": image})}
         task._permission_checks = {
             2: AssetPermissionCheckResponse(
@@ -607,9 +603,6 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
             )
         }
         task._key = key
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch(
@@ -642,7 +635,8 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "key": key.fingerprint,
             }
         )
-        task.work_request_id = 1
+        self.task_set_current(task)
+
         task._files = {2: self.make_files_response({"image": image})}
         task._permission_checks = {
             2: AssetPermissionCheckResponse(
@@ -653,9 +647,6 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
             )
         }
         task._key = key
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign") as mock_sign:
@@ -672,7 +663,7 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
             execute_directory / "input" / "image",
             execute_directory / "output" / "image.sig",
             SigningMode.DETACHED,
-            1,
+            task.work_request_id,
             username="testuser",
             user_id=123,
             resource={},
@@ -698,7 +689,8 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "key": key.fingerprint,
             }
         )
-        task.work_request_id = 1
+        self.task_set_current(task)
+
         task._files = {
             2: self.make_files_response({"image": image, "foo.ko": foo_ko})
         }
@@ -711,9 +703,6 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
             )
         }
         task._key = key
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign"):
@@ -754,12 +743,10 @@ class SignTests(SigningTaskTestCase[Sign], TestCase, DjangoTestCase):
                 "key": key.fingerprint,
             }
         )
-        task.work_request_id = 1
+        self.task_set_current(task)
+
         task._files = {2: self.make_files_response({"foo.ko": foo_ko})}
         task._key = key
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.sign.sign"):
@@ -862,6 +849,8 @@ class SignIntegrationTests(
                 "unsigned_ids": signing_input_ids,
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
@@ -873,11 +862,6 @@ class SignIntegrationTests(
                 resource={},
             )
         )
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -903,8 +887,8 @@ class SignIntegrationTests(
                             ],
                         ),
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
                 mock.call(
                     SigningOutputArtifact(
@@ -923,8 +907,8 @@ class SignIntegrationTests(
                             ],
                         ),
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
                 mock.call(
                     WorkRequestDebugLogs(
@@ -932,16 +916,15 @@ class SignIntegrationTests(
                         data=EmptyArtifactData(),
                         files={
                             "cmd-output.log": (
-                                Path(debug_log_files_directory.name)
-                                / "cmd-output.log"
+                                task.log_directory / "cmd-output.log"
                             )
                         },
                         content_types={
                             "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
             ]
         )
@@ -1027,6 +1010,8 @@ class SignIntegrationTests(
                 "unsigned_ids": [signing_input_id],
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
@@ -1038,11 +1023,6 @@ class SignIntegrationTests(
                 resource={},
             )
         )
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -1080,8 +1060,8 @@ class SignIntegrationTests(
                             ],
                         ),
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
                 mock.call(
                     WorkRequestDebugLogs(
@@ -1089,16 +1069,15 @@ class SignIntegrationTests(
                         data=EmptyArtifactData(),
                         files={
                             "cmd-output.log": (
-                                Path(debug_log_files_directory.name)
-                                / "cmd-output.log"
+                                task.log_directory / "cmd-output.log"
                             )
                         },
                         content_types={
                             "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
             ]
         )

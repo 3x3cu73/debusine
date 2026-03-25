@@ -27,6 +27,7 @@ import inspect
 import logging
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -375,10 +376,6 @@ class BaseExternalTask[
         # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
-        self._debug_log_files_directory: (
-            None | (tempfile.TemporaryDirectory[str])
-        ) = None
-
         self.debusine: Debusine | None = None
 
         self.executor: ExecutorInterface | None = None
@@ -396,6 +393,12 @@ class BaseExternalTask[
     def set_working_directory(self, working_directory: Path) -> None:
         working_directory.mkdir(parents=True, exist_ok=True)
         self.working_directory = working_directory
+
+    @property
+    def log_directory(self) -> Path:
+        """Return the directory storing logs of the task's execution."""
+        assert self.working_directory
+        return self.working_directory / "logs"
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -431,12 +434,8 @@ class BaseExternalTask[
 
         The caller must call .close() when finished writing.
         """
-        if self._debug_log_files_directory is None:
-            self._debug_log_files_directory = tempfile.TemporaryDirectory(
-                prefix="debusine-task-debug-log-files-"
-            )
-
-        debug_file = Path(self._debug_log_files_directory.name) / filename
+        debug_file = self.log_directory / filename
+        debug_file.parent.mkdir(exist_ok=True)
         return debug_file.open(mode)
 
     @classmethod
@@ -702,6 +701,7 @@ class BaseExternalTask[
 
     @contextmanager
     def _temporary_directory(self, prefix: str) -> Generator[Path]:
+        assert self.working_directory
         with tempfile.TemporaryDirectory(
             prefix=f"{prefix}-",
             dir=self.working_directory,
@@ -920,8 +920,7 @@ class BaseExternalTask[
         if execution_result == WorkRequestResults.SUCCESS:
             # We mainly care about stages.log for failures.  It's rather
             # boring for successes.
-            assert self._debug_log_files_directory is not None
-            (Path(self._debug_log_files_directory.name) / "stages.log").unlink()
+            (self.log_directory / "stages.log").unlink()
 
         return execution_result
 
@@ -929,17 +928,17 @@ class BaseExternalTask[
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
 
-        The logs might exist in self._debug_log_files_directory and were
-        added via self.open_debug_log_file() or self.create_debug_log_file().
+        The logs might exist in self.log_directory and were
+        added via self.open_debug_log_file() or self.append_debug_log_file().
 
         For each self._source_artifacts_ids: create a relation from
         WorkRequestDebugLogs to source_artifact_id.
         """
-        if self._debug_log_files_directory is None:
+        if not self.log_directory.exists():
             return
 
         work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
-            files=Path(self._debug_log_files_directory.name).glob("*")
+            files=self.log_directory.glob("*")
         )
 
         assert self.debusine
@@ -956,8 +955,7 @@ class BaseExternalTask[
                 RelationType.RELATES_TO,
             )
 
-        self._debug_log_files_directory.cleanup()
-        self._debug_log_files_directory = None
+        shutil.rmtree(self.log_directory)
 
 
 class BaseTaskWithExecutor[

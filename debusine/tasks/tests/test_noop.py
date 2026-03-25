@@ -9,7 +9,6 @@
 
 """Unit tests for the noop task."""
 
-from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
 
 import debusine.worker.tags as wtags
@@ -31,7 +30,7 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.assertIsNone(self.get_configuration_context())
 
     def test_get_provided_worker_tags(self) -> None:
-        task = Noop({"result": WorkRequestResults.SUCCESS})
+        task = self.configure_task({"result": WorkRequestResults.SUCCESS})
         self.assertCountEqual(
             task.get_provided_worker_tags(),
             [
@@ -41,11 +40,7 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_execute_true(self) -> None:
         """Assert execute() return SUCCESS (result is SUCCESS)."""
-        noop = Noop({"result": WorkRequestResults.SUCCESS})
-        noop._debug_log_files_directory = TemporaryDirectory(
-            prefix="debusine-tests-"
-        )
-        self.addCleanup(noop._debug_log_files_directory.cleanup)
+        noop = self.configure_task({"result": WorkRequestResults.SUCCESS})
         with mock.patch.object(
             noop, "_upload_work_request_debug_logs", autospec=True
         ):
@@ -53,11 +48,7 @@ class NoopTests(ExternalTaskHelperMixin[Noop], TestCase):
 
     def test_execute_false(self) -> None:
         """Assert execute() return FAILURE (result is FAILURE)."""
-        noop = Noop({"result": WorkRequestResults.FAILURE})
-        noop._debug_log_files_directory = TemporaryDirectory(
-            prefix="debusine-tests-"
-        )
-        self.addCleanup(noop._debug_log_files_directory.cleanup)
+        noop = self.configure_task({"result": WorkRequestResults.FAILURE})
         with mock.patch.object(
             noop, "_upload_work_request_debug_logs", autospec=True
         ):

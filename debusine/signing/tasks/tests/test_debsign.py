@@ -194,19 +194,16 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
             task_data={"unsigned": source_package_id, "key": "ABC123"},
             dynamic_task_data={"unsigned_id": source_package_id},
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = source_package_response
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             "Expected unsigned artifact of category debian:upload; got "
             "debian:source-package\n",
         )
@@ -231,19 +228,16 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
             task_data={"unsigned": upload_id, "key": fingerprint},
             dynamic_task_data={"unsigned_id": upload_id},
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = upload_response
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"Signing key openpgp:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
@@ -271,8 +265,8 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
             task_data={"unsigned": upload_id, "key": key.fingerprint},
             dynamic_task_data={"unsigned_id": upload_id},
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = upload_response
         debusine_mock.asset_permission_check.return_value = (
@@ -283,15 +277,12 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
                 resource={},
             )
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"User testuser does not have permission to sign "
             f"{upload_id} with openpgp:{key.fingerprint}.\n",
         )
@@ -314,15 +305,12 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
         execute_directory = self.create_temporary_directory()
         (changes_file := download_directory / "foo.changes").touch()
         task = Debsign(task_data={"unsigned": 2, "key": key.fingerprint})
-        task.work_request_id = 1
+        self.task_set_current(task)
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
         task._permission_check = AssetPermissionCheckResponse(
             has_permission=True, username="testuser", user_id=123, resource={}
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with (
@@ -348,7 +336,7 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
         execute_directory = self.create_temporary_directory()
         (changes_file := download_directory / "foo.changes").touch()
         task = Debsign(task_data={"unsigned": 2, "key": key.fingerprint})
-        task.work_request_id = 1
+        self.task_set_current(task)
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
         task._permission_check = AssetPermissionCheckResponse(
@@ -357,9 +345,6 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
             user_id=123,
             resource={"package": "foo"},
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch("debusine.signing.tasks.debsign.sign") as mock_sign:
@@ -376,7 +361,7 @@ class DebsignTests(SigningTaskTestCase[Debsign], TestCase, DjangoTestCase):
             execute_directory / "input" / "foo.changes",
             execute_directory / "output" / "foo.changes",
             SigningMode.DEBSIGN,
-            1,
+            task.work_request_id,
             username="testuser",
             user_id=123,
             resource={"package": "foo"},
@@ -451,7 +436,7 @@ class DebsignIntegrationTests(
                 uploaded_upload = Upload.create(changes_file=changes_path)
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
-                workspace="System",
+                workspace="testing",
             )
 
         task = Debsign(
@@ -460,6 +445,8 @@ class DebsignIntegrationTests(
                 "unsigned_id": upload_id,
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
@@ -471,11 +458,6 @@ class DebsignIntegrationTests(
                 resource={},
             )
         )
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -495,23 +477,26 @@ class DebsignIntegrationTests(
         self.assertEqual(len(uploaded_paths), 3)
         debusine_mock.upload_artifact.assert_has_calls(
             [
-                mock.call(uploaded_upload, workspace="System", work_request=1),
+                mock.call(
+                    uploaded_upload,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
+                ),
                 mock.call(
                     WorkRequestDebugLogs(
                         category=WorkRequestDebugLogs._category,
                         data=EmptyArtifactData(),
                         files={
                             "cmd-output.log": (
-                                Path(debug_log_files_directory.name)
-                                / "cmd-output.log"
+                                task.log_directory / "cmd-output.log"
                             )
                         },
                         content_types={
                             "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
             ]
         )
@@ -565,13 +550,10 @@ class DebsignIntegrationTests(
                 "unsigned_id": upload_id,
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with mock.patch(
             "debusine.signing.tasks.debsign.sign",
@@ -585,15 +567,9 @@ class DebsignIntegrationTests(
                 category=WorkRequestDebugLogs._category,
                 data=EmptyArtifactData(),
                 files={
-                    "stages.log": (
-                        Path(debug_log_files_directory.name) / "stages.log"
-                    ),
-                    "cmd-output.log": (
-                        Path(debug_log_files_directory.name) / "cmd-output.log"
-                    ),
-                    "execution.log": (
-                        Path(debug_log_files_directory.name) / "execution.log"
-                    ),
+                    "stages.log": (task.log_directory / "stages.log"),
+                    "cmd-output.log": (task.log_directory / "cmd-output.log"),
+                    "execution.log": (task.log_directory / "execution.log"),
                 },
                 content_types={
                     "stages.log": "text/plain; charset=utf-8",
@@ -601,6 +577,6 @@ class DebsignIntegrationTests(
                     "execution.log": "text/plain; charset=utf-8",
                 },
             ),
-            workspace="System",
-            work_request=1,
+            workspace=task.workspace_name,
+            work_request=task.work_request_id,
         )

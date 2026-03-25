@@ -226,12 +226,6 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         task = self.task_class(task_data)
         return task
 
-    @override
-    def task_teardown(self, task: TaskClass) -> None:
-        if task._debug_log_files_directory:
-            task._debug_log_files_directory.cleanup()
-        super().task_teardown(task)
-
     def get_subject(self) -> str | None:
         """Compute the subject for this task."""
         assert self.resolver is not None
@@ -282,7 +276,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         task_data: dict[str, Any] | None = None,
         override: dict[str, Any] | None = None,
         remove: list[str] | None = None,
-    ) -> None:
+    ) -> TaskClass:
         """
         Run self.task.configure(task_data) with different inputs.
 
@@ -310,7 +304,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         # Call self.task to instantiate it, as some test methods call
         # configure_task as a way of instantiating a task with the given
         # arguments and see if it breaks
-        self.task
+        return self.task
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Invoke can_run_on."""

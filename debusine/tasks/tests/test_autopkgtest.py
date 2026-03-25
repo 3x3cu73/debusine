@@ -1086,11 +1086,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         self.assertFalse(self.task.configure_for_execution(directory))
 
-        assert self.task._debug_log_files_directory
-
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
         self.assertEqual(
             log_file_contents, "hello.dsc is not a valid .dsc file\n"

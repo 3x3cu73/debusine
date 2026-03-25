@@ -9,7 +9,6 @@
 
 """Unit tests for the signing no-operation task."""
 
-from tempfile import TemporaryDirectory
 from unittest import mock
 
 from django.test import TestCase
@@ -43,10 +42,6 @@ class SigningNoopTests(SigningTaskTestCase[SigningNoop], TestCase):
 
     def test_execute_result_success(self) -> None:
         """If result=SUCCESS, the task returns SUCCESS."""
-        self.task._debug_log_files_directory = TemporaryDirectory(
-            prefix="debusine-tests-"
-        )
-        self.addCleanup(self.task._debug_log_files_directory.cleanup)
         with mock.patch.object(
             self.task, "_upload_work_request_debug_logs", autospec=True
         ):
@@ -55,10 +50,6 @@ class SigningNoopTests(SigningTaskTestCase[SigningNoop], TestCase):
     def test_execute_result_failure(self) -> None:
         """If result=FAILURE, the task returns FAILURE."""
         self.task_data["result"] = WorkRequestResults.FAILURE
-        self.task._debug_log_files_directory = TemporaryDirectory(
-            prefix="debusine-tests-"
-        )
-        self.addCleanup(self.task._debug_log_files_directory.cleanup)
         with mock.patch.object(
             self.task, "_upload_work_request_debug_logs", autospec=True
         ):

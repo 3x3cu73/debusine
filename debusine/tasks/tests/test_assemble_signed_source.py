@@ -103,12 +103,6 @@ class AssembleSignedSourceTests(
             ),
         )
 
-    def tearDown(self) -> None:
-        """Delete debug log files directory if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
-
     def test_can_run_on(self) -> None:
         """can_run_on returns True if unshare is available."""
         self.assertTrue(
@@ -205,11 +199,8 @@ class AssembleSignedSourceTests(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
-            Path(
-                self.task._debug_log_files_directory.name, "fetch_input.log"
-            ).read_text(),
+            (self.task.log_directory / "fetch_input.log").read_text(),
             "Expected template of category debian:binary-package; got "
             "debusine:test\n",
         )
@@ -230,11 +221,8 @@ class AssembleSignedSourceTests(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
-            Path(
-                self.task._debug_log_files_directory.name, "fetch_input.log"
-            ).read_text(),
+            (self.task.log_directory / "fetch_input.log").read_text(),
             "Expected exactly one .deb package in template; got []\n",
         )
 
@@ -257,11 +245,8 @@ class AssembleSignedSourceTests(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
-            Path(
-                self.task._debug_log_files_directory.name, "fetch_input.log"
-            ).read_text(),
+            (self.task.log_directory / "fetch_input.log").read_text(),
             "Expected exactly one .deb package in template; got "
             "['a.deb', 'b.deb']\n",
         )
@@ -296,11 +281,8 @@ class AssembleSignedSourceTests(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
-            Path(
-                self.task._debug_log_files_directory.name, "fetch_input.log"
-            ).read_text(),
+            (self.task.log_directory / "fetch_input.log").read_text(),
             "Expected template of category debusine:signing-output; got "
             "debusine:test\n",
         )
