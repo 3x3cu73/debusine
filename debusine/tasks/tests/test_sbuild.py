@@ -108,6 +108,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     @override
     def task_setup(self, task: Sbuild) -> None:
+        super().task_setup(task)
         task.logger.disabled = True
 
     @override

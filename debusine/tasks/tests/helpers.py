@@ -212,14 +212,18 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         self.resolver = MockFieldResolver()
 
     @override
-    def task_create(self, **kwargs: Any) -> TaskClass:
-        task_data = self.task_data.copy()
-        task_data.update(kwargs)
-        task = self.task_class(task_data)
+    def task_setup(self, task: TaskClass) -> None:
+        super().task_setup(task)
         # The following values are set by the Worker
         task.work_request_id = 147
         task.workspace_name = "testing"
         task.working_directory = Path(self.create_temporary_directory())
+
+    @override
+    def task_create(self, **kwargs: Any) -> TaskClass:
+        task_data = self.task_data.copy()
+        task_data.update(kwargs)
+        task = self.task_class(task_data)
         return task
 
     @override
