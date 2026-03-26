@@ -18,3 +18,4 @@ Development blueprints
     page-title-refactoring
     more-flexible-workflow-templates
     tag-based-scheduling
+    suite-relationships
