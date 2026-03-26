@@ -21,7 +21,6 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
-from django.template.context import Context
 from django.template.defaultfilters import filesizeformat
 from django.utils.duration import duration_string
 from django.views.generic.base import View
@@ -60,7 +59,7 @@ from debusine.web.views.base import (
     FormMixinBase,
     ListViewBase,
     SingleObjectMixinBase,
-    Widget,
+    TemplateWidget,
     WorkspaceView,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
@@ -83,7 +82,7 @@ if TYPE_CHECKING:
     ArtifactWithComplete  # fake usage for vulture
 
 
-class Tab(Widget):
+class Tab(TemplateWidget):
     """Define a tab."""
 
     def __init__(
@@ -97,17 +96,15 @@ class Tab(Widget):
         # subclass
         self.context = context or {}
 
-    def get_context_data(self) -> dict[str, Any]:
-        """Return extra context for this tab."""
-        return self.context
+    @override
+    def get_template_name(self) -> str:
+        return f"web/work_request-detail-{self.name}.html"
 
     @override
-    def render(self, context: Context) -> str:
-        template_name = f"web/work_request-detail-{self.name}.html"
-        assert context.template is not None
-        template = context.template.engine.get_template(template_name)
-        with context.update(self.get_context_data()):
-            return template.render(context)
+    def get_context_data(self) -> dict[str, Any]:
+        ctx = super().get_context_data()
+        ctx.update(self.context)
+        return ctx
 
 
 class WorkRequestObjectMixin(WorkspaceView):

@@ -15,9 +15,8 @@ from typing import Any, TYPE_CHECKING, override
 from django.core import paginator as django_paginator
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model
-from django.template.context import Context
 
-from debusine.web.views.base import Widget
+from debusine.web.views.base import TemplateWidget
 from debusine.web.views.table.page_navigation import (
     PageNavigation,
     PageNavigationPreview,
@@ -46,7 +45,7 @@ else:
     PageBase = _PageBase
 
 
-class TableHead[M: Model](Widget):
+class TableHead[M: Model](TemplateWidget):
     """Render a standard table header."""
 
     template_name = "web/_table_header.html"
@@ -55,15 +54,14 @@ class TableHead[M: Model](Widget):
         """Build a TableHead widget."""
         self.table = table
 
-    def render(self, context: Context) -> str:
-        """Render as a widget if template_name is set."""
-        assert context.template is not None
-        template = context.template.engine.get_template(self.template_name)
-        with context.update({"table": self.table}):
-            return template.render(context)
+    @override
+    def get_context_data(self) -> dict[str, Any]:
+        ctx = super().get_context_data()
+        ctx["table"] = self.table
+        return ctx
 
 
-class TableFoot[M: Model](Widget):
+class TableFoot[M: Model](TemplateWidget):
     """Render a standard table footer."""
 
     template_name = "web/_table_footer.html"
@@ -72,17 +70,15 @@ class TableFoot[M: Model](Widget):
         """Build a TableFoot widget."""
         self.paginator = paginator
 
-    def render(self, context: Context) -> str:
-        """Render as a widget if template_name is set."""
-        assert context.template is not None
-        template = context.template.engine.get_template(self.template_name)
-        with context.update(
-            {"paginator": self.paginator, "table": self.paginator.table}
-        ):
-            return template.render(context)
+    @override
+    def get_context_data(self) -> dict[str, Any]:
+        ctx = super().get_context_data()
+        ctx["paginator"] = self.paginator
+        ctx["table"] = self.paginator.table
+        return ctx
 
 
-class Paginator[M: Model](Widget, PaginatorBase[M]):
+class Paginator[M: Model](TemplateWidget, PaginatorBase[M]):
     """Pagination handling via widgets."""
 
     def __init__(
@@ -150,23 +146,21 @@ class Paginator[M: Model](Widget, PaginatorBase[M]):
         """Return a standard <tfoot> widget."""
         return TableFoot(self)
 
-    def get_context_data(self) -> dict[str, Any]:
-        """Return additional context data to use when rendering."""
-        return {"paginator": self, "table": self.table}
-
-    def render(self, context: Context) -> str:
-        """Render as a widget if template_name is set."""
+    @override
+    def get_template_name(self) -> str:
         if self.table.template_name is None:
             raise ImproperlyConfigured(
                 "Table.template_name needs to be set"
                 " to use Paginator as a widget"
             )
-        assert context.template is not None
-        template = context.template.engine.get_template(
-            self.table.template_name
-        )
-        with context.update(self.get_context_data()):
-            return template.render(context)
+        return self.table.template_name
+
+    @override
+    def get_context_data(self) -> dict[str, Any]:
+        ctx = super().get_context_data()
+        ctx["paginator"] = self
+        ctx["table"] = self.table
+        return ctx
 
     @override
     def validate_number(self, number: Any) -> int:

@@ -11,13 +11,12 @@
 
 from collections.abc import Iterator
 from functools import cached_property
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, override
 
 from django.db.models import Model
-from django.template.context import Context
 from django.utils.safestring import SafeString
 
-from debusine.web.views.base import Widget
+from debusine.web.views.base import TemplateWidget
 from debusine.web.views.table.declarative import Attribute
 from debusine.web.views.table.ordering import (
     DateTimeOrdering,
@@ -86,8 +85,10 @@ class DateTimeColumn(Column):
     ordering_class: type[Ordering] = DateTimeOrdering
 
 
-class BoundColumn[M: Model](Widget):
+class BoundColumn[M: Model](TemplateWidget):
     """An instantiated table column."""
+
+    template_name = "web/_table_column_header.html"
 
     def __init__(self, column: Column, table: "Table[Any]") -> None:
         """Store arguments in the Column object for rendering."""
@@ -119,18 +120,11 @@ class BoundColumn[M: Model](Widget):
         """Return the sort icon for the table header."""
         return render_sort_icon(self.orderings)
 
+    @override
     def get_context_data(self) -> dict[str, Any]:
-        """Return context for rendering."""
-        return {"column": self}
-
-    def render(self, context: Context) -> str:
-        """Render the column header."""
-        assert context.template is not None
-        template = context.template.engine.get_template(
-            "web/_table_column_header.html"
-        )
-        with context.update(self.get_context_data()):
-            return template.render(context)
+        ctx = super().get_context_data()
+        ctx["column"] = self
+        return ctx
 
 
 class Columns[M: Model]:

@@ -84,7 +84,7 @@ class BoundColumnTests(TestCase):
         self.assertEqual(repr(col), "BoundColumn('age')")
         self.assertEqual(col.name, "age")
         self.assertEqual(col.title, "Age")
-        self.assertEqual(col.get_context_data(), {"column": col})
+        self.assertEqual(col.get_context_data(), {"column": col, "widget": col})
         self.assertHTMLValid(col.sort_icon)
 
     def test_datetime_column(self) -> None:
@@ -97,7 +97,7 @@ class BoundColumnTests(TestCase):
         self.assertEqual(repr(col), "BoundColumn('last_seen')")
         self.assertEqual(col.name, "last_seen")
         self.assertEqual(col.title, "Last Seen")
-        self.assertEqual(col.get_context_data(), {"column": col})
+        self.assertEqual(col.get_context_data(), {"column": col, "widget": col})
         self.assertHTMLValid(col.sort_icon)
 
     def test_custom_sort(self) -> None:
@@ -114,7 +114,7 @@ class BoundColumnTests(TestCase):
         self.assertEqual(repr(col), "BoundColumn('test')")
         self.assertEqual(col.name, "test")
         self.assertEqual(col.title, "Test")
-        self.assertEqual(col.get_context_data(), {"column": col})
+        self.assertEqual(col.get_context_data(), {"column": col, "widget": col})
         self.assertHTMLValid(col.sort_icon)
 
     def test_unsortable_column(self) -> None:
@@ -125,7 +125,7 @@ class BoundColumnTests(TestCase):
         self.assertEqual(repr(col), "BoundColumn('extra')")
         self.assertEqual(col.name, "extra")
         self.assertEqual(col.title, "Extra")
-        self.assertEqual(col.get_context_data(), {"column": col})
+        self.assertEqual(col.get_context_data(), {"column": col, "widget": col})
         self.assertEqual(col.sort_icon, "")
 
 

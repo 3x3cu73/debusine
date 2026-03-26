@@ -937,7 +937,9 @@ class FiltersTests(TableTestCase):
         self.assertEqual([f.name for f in filters.active], [])
         self.assertEqual(filters["user1"].name, "user1")
         self.assertEqual(filters["user2"].name, "user2")
-        self.assertEqual(filters.get_context_data(), {"filters": filters})
+        self.assertEqual(
+            filters.get_context_data(), {"filters": filters, "widget": filters}
+        )
 
     def test_qs_clear_filters(self) -> None:
         """qs_clear_filters preserves ordering elements."""

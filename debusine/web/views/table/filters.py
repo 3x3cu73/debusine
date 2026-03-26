@@ -12,7 +12,7 @@
 import abc
 from collections.abc import Collection
 from functools import cached_property
-from typing import Any, NamedTuple, TYPE_CHECKING
+from typing import Any, NamedTuple, TYPE_CHECKING, override
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, Q, QuerySet
@@ -24,7 +24,7 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 from debusine.web.forms import ModelFormBase
-from debusine.web.views.base import Widget
+from debusine.web.views.base import TemplateWidget, Widget
 from debusine.web.views.table.declarative import Attribute
 
 if TYPE_CHECKING:
@@ -76,21 +76,15 @@ class MenuEntryToggle(FilterWidget):
         )
 
 
-class MainEntry(FilterWidget):
+class MainEntry(FilterWidget, TemplateWidget):
     """Render the element and optional dropdown form for a filter."""
 
-    template_name: str
-
+    @override
     def get_context_data(self) -> dict[str, Any]:
-        """Get context for widget rendering."""
-        return {"filter": self.filter, "table": self.filter.filters.table}
-
-    def render(self, context: Context) -> str:
-        """Render the filter as widget."""
-        assert context.template is not None
-        template = context.template.engine.get_template(self.template_name)
-        with context.update(self.get_context_data()):
-            return template.render(context)
+        ctx = super().get_context_data()
+        ctx["filter"] = self.filter
+        ctx["table"] = self.filter.filters.table
+        return ctx
 
 
 class MainEntryForm(MainEntry):
@@ -530,10 +524,10 @@ class FilterField(Filter):
         return queryset.filter(**{self.q_field: value})
 
 
-class Filters[M: Model](Widget):
+class Filters[M: Model](TemplateWidget):
     """Filter definitions for a table."""
 
-    template_name: str = "web/_table_filters.html"
+    template_name = "web/_table_filters.html"
 
     def __init__(self, table: "Table[M]") -> None:
         """Instantiate for the given table."""
@@ -639,16 +633,8 @@ class Filters[M: Model](Widget):
                 queryset = f.filter_queryset(queryset)
         return queryset
 
+    @override
     def get_context_data(self) -> dict[str, Any]:
-        """Get context for widget rendering."""
-        ctx = {
-            "filters": self,
-        }
+        ctx = super().get_context_data()
+        ctx["filters"] = self
         return ctx
-
-    def render(self, context: Context) -> str:
-        """Render a form to configure the filter."""
-        assert context.template is not None
-        template = context.template.engine.get_template(self.template_name)
-        with context.update(self.get_context_data()):
-            return template.render(context)
