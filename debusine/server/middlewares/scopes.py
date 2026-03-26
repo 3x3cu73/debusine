@@ -128,12 +128,7 @@ class AuthorizationMiddleware(MiddlewareMixin):
         # Ensure that a token, and only the right kind of token, is passed via
         # basic auth
         token = Token.objects.get_token_or_none(password)
-        if (
-            token is None
-            or hasattr(token, "worker")
-            or (token.user is None)
-            or (token.user.username != userid)
-        ):
+        if token is None or token.user is None or token.user.username != userid:
             # Intentionally give the same error message for all cases to avoid
             # leaking information on failed attempts
             raise PermissionDenied("Invalid token")
@@ -180,10 +175,7 @@ class AuthorizationMiddleware(MiddlewareMixin):
         """Set the context from a worker token."""
         from debusine.db.context import context
 
-        if token.user is not None:
-            return django.http.HttpResponseForbidden(
-                "a token cannot be both a user and a worker token"
-            )
+        assert token.user is None  # enforced by database constraint
         context.set_worker_token(token)
         # Leave the user unset when using a worker token.
         # TODO: see #523
@@ -222,6 +214,7 @@ class AuthorizationMiddleware(MiddlewareMixin):
     ) -> django.http.HttpResponseForbidden | None:
         """Process request in middleware."""
         from debusine.db.context import ContextConsistencyError, context
+        from debusine.db.models import Token
 
         try:
             self._validate_and_cache_token(request)
@@ -236,17 +229,20 @@ class AuthorizationMiddleware(MiddlewareMixin):
         request.user.username
 
         if (token := getattr(request, "_debusine_token", None)) is not None:
-            # If it's a worker token, we set it in context
-            if hasattr(token, "worker"):
-                return self._set_worker_token(request, token)
-            elif hasattr(token, "activating_worker"):
-                pass
-            elif user := token.user:
-                return self._set_user_token(request, user)
-            else:
-                return django.http.HttpResponseForbidden(
-                    "Token has no user and no worker associated"
-                )
+            match token.token_type:
+                case Token.Types.WORKER_ACTIVATION:
+                    pass
+                case Token.Types.WORKER:
+                    return self._set_worker_token(request, token)
+                case Token.Types.USER:
+                    # Enforced by database constraint.
+                    assert token.user is not None
+                    return self._set_user_token(request, token.user)
+                case _ as unreachable:
+                    # Enforced by database constraint.
+                    raise AssertionError(
+                        f"Unexpected token type: {unreachable}"
+                    )
 
         # We do not have users from tokens to deal with
         try:

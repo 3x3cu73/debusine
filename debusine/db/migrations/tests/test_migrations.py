@@ -31,6 +31,8 @@ from debusine.db.models import (
     User,
     WorkRequest,
 )
+from debusine.db.models.auth import _TokenTypes
+from debusine.tasks.models import WorkerType
 
 
 def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
@@ -1498,3 +1500,120 @@ class MigrationTests(TestCase):
                 self.assertEqual(
                     new_old.scheduler_tags_required, expected_tags[name]
                 )
+
+    def test_set_token_workers(self) -> None:
+        migrate_from = [("db", "0048_mirror_worker_token_ids")]
+        migrate_to = [("db", "0049_token_worker_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldToken = old_apps.get_model("db", "Token")
+        OldWorker = old_apps.get_model("db", "Worker")
+
+        old_tokens = [
+            OldToken.objects.create(
+                hash=hashlib.sha256(str(i).encode()).hexdigest(), enabled=True
+            )
+            for i in range(6)
+        ]
+        old_workers = {
+            worker.name: worker
+            for worker in (
+                OldWorker.objects.create(
+                    name="celery-worker-without-token",
+                    registered_at=timezone.now(),
+                    worker_type=WorkerType.CELERY,
+                ),
+                OldWorker.objects.create(
+                    name="worker-with-activation-token-1",
+                    registered_at=timezone.now(),
+                    activation_token=old_tokens[0],
+                ),
+                OldWorker.objects.create(
+                    name="worker-with-activation-token-2",
+                    registered_at=timezone.now(),
+                    activation_token=old_tokens[1],
+                ),
+                OldWorker.objects.create(
+                    name="worker-with-token-1",
+                    registered_at=timezone.now(),
+                    token=old_tokens[2],
+                ),
+                OldWorker.objects.create(
+                    name="worker-with-token-2",
+                    registered_at=timezone.now(),
+                    token=old_tokens[3],
+                ),
+            )
+        }
+        old_user = self.get_test_user_for_apps(old_apps)
+        old_tokens[4].user = old_user
+        old_tokens[4].save()
+
+        expected_tokens = [
+            (
+                old_tokens[0].id,
+                _TokenTypes.WORKER_ACTIVATION,
+                old_workers["worker-with-activation-token-1"].id,
+                None,
+            ),
+            (
+                old_tokens[1].id,
+                _TokenTypes.WORKER_ACTIVATION,
+                old_workers["worker-with-activation-token-2"].id,
+                None,
+            ),
+            (
+                old_tokens[2].id,
+                _TokenTypes.WORKER,
+                None,
+                old_workers["worker-with-token-1"].id,
+            ),
+            (
+                old_tokens[3].id,
+                _TokenTypes.WORKER,
+                None,
+                old_workers["worker-with-token-2"].id,
+            ),
+            (old_tokens[4].id, _TokenTypes.USER, None, None),
+        ]
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewToken = new_apps.get_model("db", "Token")
+
+        self.assertQuerySetEqual(
+            (
+                NewToken.objects.filter(
+                    id__in={token.id for token in old_tokens}
+                )
+                .order_by("id")
+                .values_list(
+                    "id", "token_type", "_activating_worker_id", "_worker_id"
+                )
+            ),
+            expected_tokens,
+        )
+        self.assertFalse(NewToken.objects.filter(id=old_tokens[5].id).exists())
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertQuerySetEqual(
+            (
+                OldToken.objects.filter(
+                    id__in={token.id for token in old_tokens}
+                )
+                .order_by("id")
+                .values_list(
+                    "id", "token_type", "_activating_worker_id", "_worker_id"
+                )
+            ),
+            [(token.id, "", None, None) for token in old_tokens[:-1]],
+        )

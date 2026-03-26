@@ -204,6 +204,7 @@ class TokenForm(BootstrapMixin, ModelFormBase[Token]):
         """Save TokenForm."""
         instance = super().save(commit=False)
 
+        instance.token_type = Token.Types.USER
         instance.user = self.user
 
         if commit:

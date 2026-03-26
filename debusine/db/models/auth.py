@@ -28,6 +28,7 @@ from typing import (
     cast,
 )
 
+import pgtrigger
 import pydantic
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -84,7 +85,9 @@ class TokenManager(models.Manager["Token"]):
         # should be enough for most providers to be able to launch an
         # instance.
         return self.create(
-            expire_at=timezone.now() + dt.timedelta(minutes=15), enabled=True
+            token_type=Token.Types.WORKER_ACTIVATION,
+            expire_at=timezone.now() + dt.timedelta(minutes=15),
+            enabled=True,
         )
 
     def get_tokens(
@@ -137,6 +140,12 @@ class TokenManager(models.Manager["Token"]):
         return self.get_queryset().filter(expire_at__lt=at)
 
 
+class _TokenTypes(models.TextChoices):
+    WORKER_ACTIVATION = "worker-activation", "Worker activation"
+    WORKER = "worker", "Worker"
+    USER = "user", "User"
+
+
 class Token(models.Model):
     """
     Database model of a token.
@@ -153,11 +162,29 @@ class Token(models.Model):
     token key against the database.
     """
 
+    Types: TypeAlias = _TokenTypes
+
+    token_type = models.CharField(choices=Types.choices)
+
     hash = models.CharField(
         max_length=64,
         unique=True,
         verbose_name='Hexadecimal hash, length is 64 chars',
         validators=[MaxLengthValidator(64), MinLengthValidator(64)],
+    )
+    _worker_id = models.BigIntegerField(
+        null=True,
+        editable=False,
+        db_column="worker_id",
+        help_text="Mirror of Worker.token; only for use in constraints",
+    )
+    _activating_worker_id = models.BigIntegerField(
+        null=True,
+        editable=False,
+        db_column="activating_worker_id",
+        help_text=(
+            "Mirror of Worker.activation_token; only for use in constraints"
+        ),
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -188,6 +215,69 @@ class Token(models.Model):
 
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
+        constraints = [
+            CheckConstraint(
+                name="%(app_label)s_%(class)s_valid_type",
+                check=Q(token_type__in=_TokenTypes),
+            ),
+            # The token type must be consistent with its associated fields.
+            CheckConstraint(
+                name="%(app_label)s_%(class)s_consistent_type",
+                check=(
+                    Q(
+                        token_type=_TokenTypes.WORKER_ACTIVATION,
+                        _worker_id__isnull=True,
+                        user__isnull=True,
+                    )
+                    | Q(
+                        token_type=_TokenTypes.WORKER,
+                        _activating_worker_id__isnull=True,
+                        user__isnull=True,
+                    )
+                    | Q(
+                        token_type=_TokenTypes.USER,
+                        _worker_id__isnull=True,
+                        _activating_worker_id__isnull=True,
+                    )
+                ),
+            ),
+        ]
+        triggers = [
+            # Each token type has a corresponding non-nullable foreign key,
+            # but we have to wait for the end of the transaction before
+            # checking this because in some cases there's also a check
+            # constraint on the other side of the foreign key and it
+            # therefore requires multiple statements for everything to be
+            # consistent.
+            #
+            # We must fetch the current state of the row at the start of
+            # this trigger function, since the value of NEW is fixed when
+            # the trigger is scheduled.
+            pgtrigger.Trigger(
+                name="db_token_required_type_parameters",
+                when=pgtrigger.After,
+                operation=pgtrigger.Insert | pgtrigger.Update,
+                timing=pgtrigger.Deferred,
+                func=" ".join(
+                    """
+                    SELECT * FROM db_token INTO NEW WHERE id = db_token.id;
+                    IF NEW.token_type = 'worker-activation'
+                       AND NEW.activating_worker_id IS NULL THEN
+                        RAISE EXCEPTION
+                            'Worker activation token % has no activating worker',
+                            NEW.id;
+                    ELSIF NEW.token_type = 'worker'
+                          AND NEW.worker_id IS NULL THEN
+                        RAISE EXCEPTION 'Worker token % has no worker', NEW.id;
+                    ELSIF NEW.token_type = 'user' AND NEW.user_id IS NULL THEN
+                        RAISE EXCEPTION 'User token % has no user', NEW.id;
+                    ELSE
+                        RETURN NULL;
+                    END IF;
+                    """.split()  # noqa: E501
+                ),
+            )
+        ]
 
     def __str__(self) -> str:
         """Return the hash of the Token."""

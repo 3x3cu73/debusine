@@ -17,6 +17,8 @@ from rest_framework import status
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 
+from debusine.db.models import Token
+
 if TYPE_CHECKING:
     from rest_framework.views import APIView
 
@@ -103,8 +105,11 @@ class IsWorkerTokenAuthenticated(IsTokenAuthenticated):
             # No token authenticated: no Worker Authenticated
             return False
 
-        if not hasattr(request.auth, "worker"):
-            # request.auth is None; or it's a Token without a "worker"
+        if (
+            not isinstance(request.auth, Token)
+            or request.auth.token_type != Token.Types.WORKER
+        ):
+            # The request is not authenticated by a worker token.
             return False
 
         return True

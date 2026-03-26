@@ -19,6 +19,7 @@ from celery import shared_task, signals, states
 from celery.contrib.testing.worker import start_worker
 from celery.utils.nodenames import gethostname, nodename
 from django.conf import settings
+from django.db import transaction
 from django.test import override_settings
 from django_celery_results.models import TaskResult
 
@@ -296,9 +297,10 @@ class TestConnectWorker(TransactionTestCase):
             )
 
     def test_server_task_worker_token_already_exists(self) -> None:
-        existing_worker = Worker.objects.get_or_create_celery()
-        existing_worker.token = CeleryToken("celery").token
-        existing_worker.save()
+        with transaction.atomic():
+            existing_worker = Worker.objects.get_or_create_celery()
+            existing_worker.token = CeleryToken("celery").token
+            existing_worker.save()
 
         with (
             mock.patch("debusine.django.django_utils.test_data_override"),
@@ -370,9 +372,10 @@ class TestConnectWorker(TransactionTestCase):
             )
 
     def test_scheduler_worker_token_already_exists(self) -> None:
-        existing_worker = Worker.objects.get_or_create_scheduler()
-        existing_worker.token = CeleryToken("scheduler").token
-        existing_worker.save()
+        with transaction.atomic():
+            existing_worker = Worker.objects.get_or_create_scheduler()
+            existing_worker.token = CeleryToken("scheduler").token
+            existing_worker.save()
 
         with (
             mock.patch("debusine.django.django_utils.test_data_override"),

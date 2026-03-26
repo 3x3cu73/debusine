@@ -46,13 +46,6 @@ class DebusineTokenAuthenticationTests(TestCase):
             (self.playground.get_default_user(), token),
         )
 
-    def test_both_token(self) -> None:
-        """Check authenticating a user and worker token."""
-        token = self.playground.create_worker_token()
-        token.user = self.playground.get_default_user()
-        token.save()
-        self.assertEqual(self.authenticate(token), (token.user, token))
-
     def test_no_token(self) -> None:
         """Request without a token skip authentication."""
         self.assertIsNone(self.authenticate())

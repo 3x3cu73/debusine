@@ -27,6 +27,7 @@ from debusine.assets import (
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models import permissions
+from debusine.db.models.auth import Token
 from debusine.db.models.permissions import (
     Allow,
     PermissionUser,
@@ -384,7 +385,10 @@ class Asset(models.Model):
 
         # Allow signing workers to create Assets until we have delegated work
         # request permissions (#634)
-        if context.worker_token and hasattr(context.worker_token, "worker"):
+        if (
+            context.worker_token
+            and context.worker_token.token_type == Token.Types.WORKER
+        ):
             if context.worker_token.worker.worker_type == WorkerType.SIGNING:
                 return True
         if not user.is_authenticated:

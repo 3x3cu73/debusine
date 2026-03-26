@@ -260,15 +260,6 @@ class AuthorizationMiddlewareTests(
         with mock.patch.object(User.objects, "get", side_effect=RuntimeError):
             self.assertEqual(context.user, self.scenario.user)
 
-    def test_bare_token(self) -> None:
-        """Check handling of bare tokens."""
-        token = Token.objects.create(enabled=True)
-        request = self.make_request(token=token)
-        response = self.assertSetsUserNone(request)
-        self.assertResponse403(
-            response, "Token has no user and no worker associated"
-        )
-
     def test_user_token(self) -> None:
         """Check handling of user tokens."""
         token = self.scenario.create_user_token()
@@ -361,17 +352,6 @@ class AuthorizationMiddlewareTests(
         self.assertIsNone(getattr(request, "_debusine_token"))
         self.assertIsNone(context.worker_token)
 
-    def test_user_token_and_django_user(self) -> None:
-        """Check handling of user tokens and django users."""
-        token = self.playground.create_worker_token()
-        token.user = self.scenario.user
-        token.save()
-        request = self.make_request(token=token, user=self.scenario.user)
-        response = self.assertSetsUserNone(request)
-        self.assertResponse403(
-            response, "a token cannot be both a user and a worker token"
-        )
-
     def test_count_queries(self) -> None:
         """Check the number of queries done to authenticate."""
         token = self.playground.create_worker_token()
@@ -463,8 +443,8 @@ class AuthorizationMiddlewareTests(
         self.assertResponse403(response, "Invalid token")
         self.assertIsNone(context.worker_token)
 
-    def test_token_basic_auth_bare_token(self) -> None:
-        token = Token.objects.create(enabled=True)
+    def test_token_basic_auth_worker_token(self) -> None:
+        token = self.playground.create_worker_token()
         request = self.make_request_archive_view()
         self.add_basic_auth_header(
             request, self.scenario.user.username, token.key
@@ -473,8 +453,8 @@ class AuthorizationMiddlewareTests(
         self.assertResponse403(response, "Invalid token")
         self.assertIsNone(context.worker_token)
 
-    def test_token_basic_auth_worker_token(self) -> None:
-        token = self.playground.create_worker_token()
+    def test_token_basic_auth_worker_activation_token(self) -> None:
+        token = self.playground.create_worker_activation_token()
         request = self.make_request_archive_view()
         self.add_basic_auth_header(
             request, self.scenario.user.username, token.key

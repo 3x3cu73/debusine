@@ -37,6 +37,7 @@ class ManageWorkerCommandTests(TestCase):
             token=cls.token,
             registered_at=timezone.now(),
         )
+        cls.token.refresh_from_db()
 
     def test_enable_forwards_with_deprecation_warning(self) -> None:
         """`manage_worker enable` forwards to `worker enable` and warns."""

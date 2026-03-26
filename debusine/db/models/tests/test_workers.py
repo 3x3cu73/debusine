@@ -15,7 +15,7 @@ from typing import ClassVar
 from django.test import RequestFactory
 from django.utils import timezone
 
-from debusine.db.models import WorkRequest, Worker, WorkerPool
+from debusine.db.models import Token, WorkRequest, Worker, WorkerPool
 from debusine.db.models.workers import WorkerManager
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
@@ -276,6 +276,8 @@ class WorkerManagerTests(TestCase):
         self.assertEqual(worker.name, 'a-new-and-unique-name')
         self.assertEqual(worker.token, token)
         self.assertIsNotNone(worker.pk)
+        token.refresh_from_db()
+        self.assertEqual(token._worker_id, worker.id)
 
     def test_create_with_fqdn_duplicate_fqdn(self) -> None:
         """
@@ -297,6 +299,8 @@ class WorkerManagerTests(TestCase):
         self.assertEqual(worker.token, token)
         self.assertEqual(worker.worker_type, WorkerType.EXTERNAL)
         self.assertIsNotNone(worker.pk)
+        token.refresh_from_db()
+        self.assertEqual(token._worker_id, worker.id)
 
     def test_create_pool_members(self) -> None:
         worker_pool = self.playground.create_worker_pool(name="pool")
@@ -310,22 +314,26 @@ class WorkerManagerTests(TestCase):
         Worker.objects.create_pool_members(worker_pool, 3)
         after = timezone.now()
 
+        workers = Worker.objects.filter(
+            worker_pool=worker_pool,
+            activation_token__isnull=False,
+            activation_token__expire_at__gte=(
+                before + dt.timedelta(minutes=15)
+            ),
+            activation_token__expire_at__lte=(after + dt.timedelta(minutes=15)),
+            activation_token__enabled=True,
+            token__isnull=True,
+        )
         self.assertQuerySetEqual(
-            Worker.objects.filter(
-                worker_pool=worker_pool,
-                activation_token__isnull=False,
-                activation_token__expire_at__gte=(
-                    before + dt.timedelta(minutes=15)
-                ),
-                activation_token__expire_at__lte=(
-                    after + dt.timedelta(minutes=15)
-                ),
-                activation_token__enabled=True,
-                token__isnull=True,
-            )
-            .order_by("name")
-            .values_list("name", flat=True),
+            workers.order_by("name").values_list("name", flat=True),
             ["pool-001", "pool-003", "pool-004"],
+        )
+        self.assertQuerySetEqual(
+            Token.objects.filter(activating_worker__in=workers).values_list(
+                "_activating_worker_id", flat=True
+            ),
+            {worker.id for worker in workers},
+            ordered=False,
         )
 
     def test_get_or_create_scheduler(self) -> None:

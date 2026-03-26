@@ -9,7 +9,7 @@
 """Tests for the base view code."""
 
 import json
-from typing import Any, Union
+from typing import Any
 
 from django.http import HttpResponse
 from django.test import Client
@@ -99,7 +99,7 @@ class TestWhoami(TestCase):
 
     def whoami(
         self, token: Token | str | None = None, client: Client | None = None
-    ) -> "Union[dict[str, Any], TestResponseType]":
+    ) -> dict[str, Any]:
         """Call the whoami API view."""
         if client is None:
             client = self.client
@@ -114,12 +114,9 @@ class TestWhoami(TestCase):
                 headers["token"] = token.key
 
         response = client.get(reverse("api:whoami"), headers=headers)
-        if hasattr(response, "data"):
-            data = getattr(response, "data")
-            assert isinstance(data, dict)
-            return data
-        else:
-            return response
+        data = getattr(response, "data")
+        assert isinstance(data, dict)
+        return data
 
     def test_worker_token(self) -> None:
         """Try a worker token."""
@@ -133,20 +130,6 @@ class TestWhoami(TestCase):
         self.assertEqual(
             self.whoami(self.playground.create_user_token()),
             {'auth': True, 'user': "playground", 'worker_token': False},
-        )
-
-    def test_both_token(self) -> None:
-        """Try a user and worker token."""
-        # Worker and user token
-        token = self.playground.create_worker_token()
-        token.user = self.playground.get_default_user()
-        token.save()
-        response = self.whoami(token)
-        assert isinstance(response, HttpResponse)
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(
-            response.content,
-            b"a token cannot be both a user and a worker token",
         )
 
     def test_no_token(self) -> None:

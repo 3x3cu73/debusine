@@ -20,6 +20,7 @@ from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 from django_prometheus.testutils import assert_metric_diff, save_registry
 from rest_framework.fields import DateTimeField
@@ -340,6 +341,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         Reason of disconnection: token was not enabled.
         """
 
+        @transaction.atomic
         def create_token() -> Token:
             token = self.playground.create_worker_token(
                 enabled=False, set_worker=False

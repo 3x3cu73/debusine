@@ -695,7 +695,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
 
         # Test on an empty context
         context.reset()
-        if token is not None and hasattr(token, "worker"):
+        if token is not None and token.token_type == Token.Types.WORKER:
             context.set_worker_token(token)
 
         if predicate(user) is not expected:
@@ -798,7 +798,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 )
 
             context.reset()
-            if token is not None and hasattr(token, "worker"):
+            if token is not None and token.token_type == Token.Types.WORKER:
                 context.set_worker_token(token)
 
             # Pick the model class from the first element of allow or

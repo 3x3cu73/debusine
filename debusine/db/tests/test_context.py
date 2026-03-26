@@ -14,7 +14,7 @@ from collections.abc import Callable
 from threading import Thread
 from typing import Any, ClassVar
 
-from django.db import connection
+from django.db import connection, transaction
 
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.context import ContextConsistencyError, context
@@ -362,7 +362,8 @@ class TestThread(TestContextBase, TransactionTestCase):
     def setUp(self) -> None:
         """Set up common test data."""
         super().setUp()
-        self.worker_token = self.playground.create_worker_token()
+        with transaction.atomic():
+            self.worker_token = self.playground.create_worker_token()
 
     def run_in_thread(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
@@ -390,7 +391,8 @@ class TestThread(TestContextBase, TransactionTestCase):
             scope=scope1, name="test1", public=True
         )
         user1 = self.playground.create_user("test1")
-        token1 = self.playground.create_worker_token()
+        with transaction.atomic():
+            token1 = self.playground.create_worker_token()
 
         self.assert_context_initial()
         context.set_scope(self.scenario.scope)

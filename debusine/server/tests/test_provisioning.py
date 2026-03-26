@@ -19,7 +19,7 @@ from django.db import connection
 from django.utils import timezone
 
 from debusine.db.context import context
-from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
+from debusine.db.models import ScopeWorkerPool, Token, Worker, WorkerPool
 from debusine.db.models.lookups import LookupCache
 from debusine.db.models.worker_pools import (
     WorkerPoolStatistics,
@@ -302,6 +302,12 @@ class WorkerAllocatorTests(TestCase):
             (6, 5, 0),
         ):
             Worker.objects.all().delete()
+            Token.objects.filter(
+                token_type__in={
+                    Token.Types.WORKER_ACTIVATION,
+                    Token.Types.WORKER,
+                }
+            ).delete()
             for _ in range(workers):
                 self.playground.create_worker(worker_pool=pool)
             with self.subTest(value=value):

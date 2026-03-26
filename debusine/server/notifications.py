@@ -51,7 +51,9 @@ def notify_work_request_assigned(work_request: "WorkRequest") -> None:
 
 def notify_worker_token_disabled(token: "Token") -> None:
     """Notify to the WorkerConsumer that a worker has been disabled."""
-    if not hasattr(token, "worker"):
+    from debusine.db.models import Token
+
+    if token.token_type != Token.Types.WORKER:
         return
 
     async_to_sync(_group_send_and_close)(

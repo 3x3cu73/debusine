@@ -14,6 +14,7 @@ import datetime as dt
 import hashlib
 from typing import Any, Optional, TYPE_CHECKING, TypedDict, cast, overload
 
+import pgtrigger
 from django.db import IntegrityError, models, transaction
 from django.db.models import (
     CheckConstraint,
@@ -367,6 +368,64 @@ class Worker(models.Model):
 
     class Meta(TypedModelMeta):
         base_manager_name = "objects"
+        triggers = [
+            # Both Worker and Token need check constraints on the foreign
+            # keys between them, so keep copies in sync using triggers.
+            *(
+                pgtrigger.Trigger(
+                    name=f"db_worker_sync_unset_{worker_column}",
+                    operation=(
+                        pgtrigger.UpdateOf(f"{worker_column}_id")  # type: ignore[no-untyped-call]
+                        | pgtrigger.Delete
+                    ),
+                    when=pgtrigger.Before,
+                    condition=pgtrigger.Q(
+                        **{f"old__{worker_column}__isnull": False}
+                    ),
+                    func=" ".join(
+                        f"""
+                        UPDATE db_token
+                            SET {token_column}_id = NULL
+                            WHERE db_token.id = OLD.{worker_column}_id;
+                        IF TG_OP = 'DELETE' THEN
+                            RETURN OLD;
+                        ELSE
+                            RETURN NEW;
+                        END IF;
+                        """.split()
+                    ),
+                )
+                for worker_column, token_column in (
+                    ("token", "worker"),
+                    ("activation_token", "activating_worker"),
+                )
+            ),
+            *(
+                pgtrigger.Trigger(
+                    name=f"db_worker_sync_set_{worker_column}",
+                    operation=(
+                        pgtrigger.Insert
+                        | pgtrigger.UpdateOf(f"{worker_column}_id")  # type: ignore[no-untyped-call]
+                    ),
+                    when=pgtrigger.After,
+                    condition=pgtrigger.Q(
+                        **{f"new__{worker_column}__isnull": False}
+                    ),
+                    func=" ".join(
+                        f"""
+                        UPDATE db_token
+                            SET {token_column}_id = NEW.id
+                            WHERE db_token.id = NEW.{worker_column}_id;
+                        RETURN NEW;
+                        """.split()
+                    ),
+                )
+                for worker_column, token_column in (
+                    ("token", "worker"),
+                    ("activation_token", "activating_worker"),
+                )
+            ),
+        ]
         constraints = [
             # Non-Celery workers must have a token.
             CheckConstraint(

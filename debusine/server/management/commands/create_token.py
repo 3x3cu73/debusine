@@ -44,7 +44,10 @@ class Command(DebusineBaseCommand):
             error = f'Cannot create token: "{username}" does not exist'
             raise CommandError(error, returncode=3)
         token = Token.objects.create(
-            user=user, comment=options["comment"], enabled=True
+            token_type=Token.Types.USER,
+            user=user,
+            comment=options["comment"],
+            enabled=True,
         )
         self.stdout.write(token.key)
         raise SystemExit(0)

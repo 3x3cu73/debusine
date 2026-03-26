@@ -71,25 +71,20 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         token = self.playground.create_user_token()
         self.assertEqual(token.__str__(), token.hash)
 
-    def test_user_field(self) -> None:
-        """Test User field is None by default."""
-        token = Token.objects.create()
-        self.assertIsNone(token.user)
-
     def test_get_token_or_none_found(self) -> None:
         """get_token_or_none looks up a token and returns it."""
         token_hash = Token._generate_hash('some_key')
         token = self.playground.create_user_token(hash=token_hash)
 
-        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+        got_token = Token.objects.get_token_or_none("some_key")
+        self.assertEqual(got_token, token)
 
-        # Worker is supposed to be prefetched, but it doesn't work in this
-        # case: django bug? This is important because hasattr looks like a
-        # harmless thing to call from async code
-        with self.assertNumQueries(1):
-            self.assertFalse(hasattr(token, "worker"))
-        with self.assertNumQueries(1):
-            self.assertFalse(hasattr(token, "activating_worker"))
+        # The worker is prefetched.  This is important because hasattr looks
+        # like a harmless thing to call from async code.
+        with self.assertNumQueries(0):
+            self.assertFalse(hasattr(got_token, "worker"))
+        with self.assertNumQueries(0):
+            self.assertFalse(hasattr(got_token, "activating_worker"))
 
     def test_get_token_or_none_expires_soon(self) -> None:
         """get_token_or_none allows tokens with `expire_at` in the future."""
@@ -121,11 +116,13 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         )
         worker = self.playground.create_worker(token=token)
 
-        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+        got_token = Token.objects.get_token_or_none("some_key")
+        self.assertEqual(got_token, token)
+        assert got_token is not None
 
         # worker is prefetched
         with self.assertNumQueries(0):
-            self.assertEqual(token.worker, worker)
+            self.assertEqual(got_token.worker, worker)
 
     def test_get_token_activating_worker_prefetch(self) -> None:
         """get_token_or_none prefetches activating_worker if present."""
@@ -137,15 +134,19 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
             activation_token=token
         )
 
-        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+        got_token = Token.objects.get_token_or_none("some_key")
+        self.assertEqual(got_token, token)
+        assert got_token is not None
 
         # worker is prefetched
         with self.assertNumQueries(0):
-            self.assertEqual(token.activating_worker, activating_worker)
+            self.assertEqual(got_token.activating_worker, activating_worker)
 
     def test_enable(self) -> None:
         """enable() enables the token."""
-        token = Token.objects.create()
+        token = Token.objects.create(
+            token_type=Token.Types.USER, user=self.scenario.user
+        )
 
         # Assert the default is disabled tokens
         self.assertFalse(token.enabled)
@@ -157,8 +158,11 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     async def test_disable(self) -> None:
         """disable() disables the token."""
-        token = await Token.objects.acreate(enabled=True)
+        token = await Token.objects.acreate(
+            token_type=Token.Types.WORKER, enabled=True
+        )
         await Worker.objects.acreate(token=token, registered_at=timezone.now())
+        await token.arefresh_from_db()
 
         channel = await self.create_channel(token.hash)
 
@@ -761,7 +765,7 @@ class GroupTests(TestCase):
 
     def test_assign_role_not_a_resource(self) -> None:
         """Try assigning role to something which is not a resource."""
-        token = self.playground.create_worker_token()
+        token = self.playground.create_user_token()
 
         with self.assertRaisesRegex(
             NotImplementedError, r"Cannot get scope for Token object"

@@ -1213,7 +1213,8 @@ class UploadFileViewTests(TestCase):
 
     def test_put_file_worker_token(self) -> None:
         """A request with a worker token can PUT a file."""
-        assert hasattr(self.token, "worker")
+        assert self.token is not None
+        assert self.token.token_type == Token.Types.WORKER
 
         response = self.put_file()
 

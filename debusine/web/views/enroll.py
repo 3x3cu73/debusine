@@ -93,6 +93,7 @@ class ConfirmView(BaseUIView, DetailViewBase[ClientEnroll]):
         if outcome == EnrollOutcome.CONFIRM:
             # Generate the new token
             token = Token.objects.create(
+                token_type=Token.Types.USER,
                 enabled=True,
                 user=request.user,
                 comment=(

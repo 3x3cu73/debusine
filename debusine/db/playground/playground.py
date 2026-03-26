@@ -26,6 +26,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.db.models import F, Model
 from django.test import override_settings
 from django.utils import timezone
@@ -342,6 +343,7 @@ class Playground(ArtifactPlayground):
         group.add_user(user, role)
 
     @context.disable_permission_checks()
+    @transaction.atomic
     def create_worker_token(
         self,
         *,
@@ -355,13 +357,15 @@ class Playground(ArtifactPlayground):
 
         Optionally create the worker if none is supplied.
         """
-        token = Token.objects.create(**kwargs)
+        token = Token.objects.create(token_type=Token.Types.WORKER, **kwargs)
 
         if set_worker:
             if worker is None:
                 worker = self.create_worker(token=token)
             worker.token = token
             worker.save()
+            token.refresh_from_db()
+            assert token._worker_id == worker.id
 
         if enabled:
             token.enable()
@@ -370,6 +374,7 @@ class Playground(ArtifactPlayground):
         return token
 
     @context.disable_permission_checks()
+    @transaction.atomic
     def create_worker_activation_token(
         self,
         *,
@@ -383,13 +388,17 @@ class Playground(ArtifactPlayground):
 
         Optionally create the worker if none is supplied.
         """
-        token = Token.objects.create(**kwargs)
+        token = Token.objects.create(
+            token_type=Token.Types.WORKER_ACTIVATION, **kwargs
+        )
 
         if set_worker:
             if worker is None:
                 worker = self.create_worker(activation_token=token)
             worker.activation_token = token
             worker.save()
+            token.refresh_from_db()
+            assert token._activating_worker_id == worker.id
 
         if enabled:
             token.enable()
@@ -408,9 +417,9 @@ class Playground(ArtifactPlayground):
         """
         if user is None:
             user = self.get_default_user()
-        token = Token.objects.create(**kwargs)
-        token.user = user
-        token.save()
+        token = Token.objects.create(
+            token_type=Token.Types.USER, user=user, **kwargs
+        )
         if enabled:
             token.enable()
         else:
@@ -1037,6 +1046,7 @@ class Playground(ArtifactPlayground):
 
     @context.disable_permission_checks()
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    @transaction.atomic
     def create_worker(
         self,
         worker_type: WorkerType = WorkerType.EXTERNAL,
@@ -1062,12 +1072,23 @@ class Playground(ArtifactPlayground):
             worker = Worker.objects.create_with_fqdn(
                 fqdn, worker_type=worker_type, activation_token=activation_token
             )
+            # Refresh token objects, since they may have been updated by
+            # triggers.
+            assert worker.activation_token is not None
+            worker.activation_token.refresh_from_db()
+            activation_token.refresh_from_db()
         else:
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
                 worker_type=worker_type,
                 token=token or self.create_worker_token(set_worker=False),
             )
+            # Refresh token objects, since they may have been updated by
+            # triggers.
+            assert worker.token is not None
+            worker.token.refresh_from_db()
+            if token is not None:
+                token.refresh_from_db()
 
         dynamic_metadata = {
             "system:cpu_cores": 4,

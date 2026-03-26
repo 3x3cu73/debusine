@@ -20,6 +20,7 @@ from celery import Celery, Task, states
 from celery.result import AsyncResult
 from celery.signals import before_task_publish, worker_init, worker_shutdown
 from celery.worker import WorkController
+from django.db import transaction
 
 from debusine.client.debusine import Debusine
 
@@ -107,7 +108,7 @@ class CeleryToken:
                 fd.write(key)
 
         self.token, _ = Token.objects.get_or_create(
-            hash=Token._generate_hash(key)
+            token_type=Token.Types.WORKER, hash=Token._generate_hash(key)
         )
         self.client = Debusine(
             f"https://{settings.DEBUSINE_FQDN}/api",
@@ -160,6 +161,7 @@ def get_scheduler_worker_metadata() -> dict[str, Any]:
 # mypy complains that worker_init.connect is untyped, which is true, but we
 # can't fix that here.
 @worker_init.connect  # type: ignore[untyped-decorator]
+@transaction.atomic
 def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     """Set up and connect a :py:class:`Worker` when Celery starts."""
     from debusine.db.models import Worker

@@ -58,9 +58,14 @@ class RegisterView(BaseAPIView):
         worker_type = worker_register.validated_data['worker_type']
 
         token_hash = Token._generate_hash(token_key)
-        token, _ = Token.objects.get_or_create(hash=token_hash)
+        token, _ = Token.objects.get_or_create(
+            token_type=Token.Types.WORKER, hash=token_hash
+        )
 
-        if hasattr(request.auth, "activating_worker"):
+        if (
+            isinstance(request.auth, Token)
+            and request.auth.token_type == Token.Types.WORKER_ACTIVATION
+        ):
             # Activate an existing worker by registering and automatically
             # enabling a token for it.
             activating_worker = request.auth.activating_worker
@@ -68,6 +73,7 @@ class RegisterView(BaseAPIView):
             activating_worker.activation_token = None
             activating_worker.token = token
             activating_worker.save()
+            token.refresh_from_db()
             token.enable()
             request.auth.delete()
         else:

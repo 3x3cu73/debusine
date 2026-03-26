@@ -50,6 +50,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     Scope,
+    Token,
     User,
     WorkRequest,
 )
@@ -1250,6 +1251,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         playground = Playground()
         token = playground.create_user_token()
         self.assertTrue(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.USER)
         self.assertEqual(token.user, playground.get_default_user())
         self.assertFalse(hasattr(token, "worker"))
         self.assertFalse(hasattr(token, "activating_worker"))
@@ -1260,6 +1262,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         user = playground.create_user("test")
         token = playground.create_user_token(user=user)
         self.assertTrue(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.USER)
         self.assertEqual(token.user, user)
         self.assertFalse(hasattr(token, "worker"))
         self.assertFalse(hasattr(token, "activating_worker"))
@@ -1269,6 +1272,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         playground = Playground()
         token = playground.create_user_token(enabled=False)
         self.assertFalse(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.USER)
         self.assertIsNotNone(token.user)
         self.assertFalse(hasattr(token, "worker"))
         self.assertFalse(hasattr(token, "activating_worker"))
@@ -1278,6 +1282,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         playground = Playground()
         token = playground.create_worker_token()
         self.assertTrue(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.WORKER)
         self.assertIsNone(token.user)
         self.assertIsNotNone(token.worker)
         self.assertFalse(hasattr(token, "activating_worker"))
@@ -1294,6 +1299,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         token = playground.create_worker_token(worker=worker)
         initial_token.delete()
         self.assertTrue(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.WORKER)
         self.assertIsNone(token.user)
         self.assertEqual(token.worker, worker)
         self.assertFalse(hasattr(token, "activating_worker"))
@@ -1303,6 +1309,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         playground = Playground()
         token = playground.create_worker_token(enabled=False)
         self.assertFalse(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.WORKER)
         self.assertIsNone(token.user)
         self.assertIsNotNone(token.worker)
         self.assertFalse(hasattr(token, "activating_worker"))
@@ -1312,6 +1319,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         playground = Playground()
         token = playground.create_worker_activation_token()
         self.assertTrue(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.WORKER_ACTIVATION)
         self.assertIsNone(token.user)
         self.assertFalse(hasattr(token, "worker"))
         self.assertIsNotNone(token.activating_worker)
@@ -1322,6 +1330,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         worker = playground.create_worker()
         token = playground.create_worker_activation_token(worker=worker)
         self.assertTrue(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.WORKER_ACTIVATION)
         self.assertIsNone(token.user)
         self.assertFalse(hasattr(token, "worker"))
         self.assertEqual(token.activating_worker, worker)
@@ -1331,6 +1340,7 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         playground = Playground()
         token = playground.create_worker_activation_token(enabled=False)
         self.assertFalse(token.enabled)
+        self.assertEqual(token.token_type, Token.Types.WORKER_ACTIVATION)
         self.assertIsNone(token.user)
         self.assertFalse(hasattr(token, "worker"))
         self.assertIsNotNone(token.activating_worker)

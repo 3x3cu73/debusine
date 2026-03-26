@@ -140,6 +140,7 @@ class SchedulerTestCase(PlaygroundTestCase):
         field_resolver_patcher.start()
         self.addCleanup(field_resolver_patcher.stop)
 
+    @transaction.atomic
     def _create_worker(
         self, *, enabled: bool, worker_type: WorkerType = WorkerType.EXTERNAL
     ) -> Worker:

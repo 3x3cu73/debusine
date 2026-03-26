@@ -50,14 +50,6 @@ class TokenLastSeenAtMiddlewareChannels:
 
         return None
 
-    async def is_worker_token(self, token: Token) -> bool:
-        """Check if a token is a worker token."""
-        is_worker_token = await database_sync_to_async(
-            lambda: hasattr(token, "worker")
-        )()
-        assert isinstance(is_worker_token, bool)
-        return is_worker_token
-
     async def __call__(
         self,
         scope: "_ChannelScope",
@@ -84,10 +76,7 @@ class TokenLastSeenAtMiddlewareChannels:
         if token is not None:
             token.last_seen_at = timezone.now()
             await token.asave()
-            # NOTE: checking if a token is a worker token should not hit the
-            # database since get_token_or_none does select_related("worker").
-            # However, it does (see !!1278, so it needs database_sync_to_async
-            if token.enabled and await self.is_worker_token(token):
+            if token.enabled and token.token_type == Token.Types.WORKER:
                 context.set_worker_token(token)
 
         scope_with_token["token"] = token
