@@ -45,10 +45,10 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
     async def _noop_send(cls, message: Mapping[str, Any]) -> None:
         """No-op send callback for testing."""
 
-    async def test_update_last_seen_at_store_token(self) -> None:
+    async def test_update_last_seen_at_store_user_token(self) -> None:
         """Request with a token updates token's last_seen_at."""
         token = await database_sync_to_async(
-            self.playground.create_bare_token
+            self.playground.create_user_token
         )()
         assert token is not None
 

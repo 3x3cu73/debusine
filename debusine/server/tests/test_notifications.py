@@ -17,7 +17,7 @@ from asgiref.sync import sync_to_async
 from django.core import mail
 from django.core.mail import EmailMessage
 
-from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
+from debusine.db.models import NotificationChannel, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
     ActionSendNotification,
@@ -30,28 +30,21 @@ from debusine.test.django import ChannelsHelpersMixin, TestCase
 class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
     """Tests for notify_worker_token_disabled."""
 
-    def setUp(self) -> None:
-        """Initialize test."""
-        super().setUp()
-        self.token = Token.objects.create()
-
     async def test_message_is_not_sent(self) -> None:
-        """Test Token with an associated worker: message is sent."""
-        channel = await self.create_channel(self.token.hash)
+        """Test Token with no associated worker: message is not sent."""
+        token = await sync_to_async(self.playground.create_user_token)()
+        channel = await self.create_channel(token.hash)
 
-        await sync_to_async(self.token.disable)()
+        await sync_to_async(token.disable)()
 
         await self.assert_channel_nothing_received(channel)
 
     async def test_message_is_sent(self) -> None:
         """Test Token with an associated worker: message is sent."""
-        await sync_to_async(Worker.objects.create_with_fqdn)(
-            fqdn="debusine", token=self.token
-        )
+        token = await sync_to_async(self.playground.create_worker_token)()
+        channel = await self.create_channel(token.hash)
 
-        channel = await self.create_channel(self.token.hash)
-
-        await sync_to_async(self.token.disable)()
+        await sync_to_async(token.disable)()
 
         await self.assert_channel_received(channel, {"type": "worker.disabled"})
 
@@ -80,11 +73,8 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
 
     async def test_message_is_sent(self) -> None:
         """Test WorkRequest.assign_worker(worker) sends msg to the channel."""
-        token = await Token.objects.acreate()
-        worker = await sync_to_async(Worker.objects.create_with_fqdn)(
-            "debusine", token=token
-        )
-
+        token = await sync_to_async(self.playground.create_worker_token)()
+        worker = await sync_to_async(getattr)(token, "worker")
         channel = await self.create_channel(token.hash)
 
         await sync_to_async(self.work_request.assign_worker)(worker)

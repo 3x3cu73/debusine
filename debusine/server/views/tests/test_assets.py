@@ -277,7 +277,8 @@ class AssetPermissionCheckViewTests(TestCase):
         self.worker = self.playground.create_worker(
             worker_type=WorkerType.SIGNING
         )
-        self.token = self.playground.create_worker_token(worker=self.worker)
+        assert self.worker.token is not None
+        self.token = self.worker.token
 
     def post_permission_check(
         self,

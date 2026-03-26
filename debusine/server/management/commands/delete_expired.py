@@ -520,7 +520,15 @@ class DeleteExpiredTokens:
     )
     def run(self) -> None:
         """Find and optionally delete expired tokens."""
-        self.tokens = Token.objects.expired(at=self.operation.initial_time)
+        self.tokens = (
+            Token.objects.expired(at=self.operation.initial_time)
+            # Expiring tokens linked to workers would violate database
+            # constraints.  The provisioner should clean up the most likely
+            # case of this (a worker that never finished activating), after
+            # which we can expire such tokens.
+            .exclude(worker__isnull=False)
+            .exclude(activating_worker__isnull=False)
+        )
         if count := len(self.tokens):
             self.operation.verbose(f"Deleting {count} expired tokens\n")
             if not self.operation.dry_run:

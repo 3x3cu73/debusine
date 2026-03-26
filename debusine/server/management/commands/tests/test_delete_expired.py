@@ -126,6 +126,9 @@ class DeleteExpiredCommandTests(TransactionTestCase):
                 name="ws", expiration_delay=dt.timedelta(days=7)
             )
 
+        self.playground.create_user_token(
+            expire_at=timezone.now() - dt.timedelta(days=1)
+        )
         self.playground.create_worker_activation_token(
             expire_at=timezone.now() - dt.timedelta(days=1)
         )
@@ -203,7 +206,10 @@ class DeleteExpiredCommandTests(TransactionTestCase):
         self.assertEqual(WorkRequest.objects.count(), 1)
         num_collections = Collection.objects.count()
         group = self.playground.create_group(name="test", ephemeral=True)
-        token = self.playground.create_worker_activation_token(
+        token = self.playground.create_user_token(
+            expire_at=timezone.now() - dt.timedelta(days=1)
+        )
+        self.playground.create_worker_activation_token(
             expire_at=timezone.now() - dt.timedelta(days=1)
         )
 
@@ -1384,7 +1390,10 @@ class DeleteExpiredTokensTests(TransactionTestCase):
 
     def test_one_expired(self) -> None:
         """One unused token."""
-        token = self.playground.create_worker_activation_token(
+        token = self.playground.create_user_token(
+            expire_at=timezone.now() - dt.timedelta(seconds=1)
+        )
+        self.playground.create_worker_activation_token(
             expire_at=timezone.now() - dt.timedelta(seconds=1)
         )
 
@@ -1401,7 +1410,6 @@ class DeleteExpiredTokensTests(TransactionTestCase):
 
     def test_not_expired(self) -> None:
         """Tokens in use."""
-        self.playground.create_bare_token()
         self.playground.create_user_token()
         self.playground.create_worker_token()
         self.playground.create_worker_activation_token(

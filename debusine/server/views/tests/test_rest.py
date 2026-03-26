@@ -12,7 +12,6 @@ from django.http import HttpRequest
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
-from debusine.db.models import Token
 from debusine.server.views.rest import (
     IsGet,
     IsTokenAuthenticated,
@@ -77,7 +76,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
         The token is disabled.
         """
-        self.request.auth = Token.objects.create()
+        self.request.auth = self.playground.create_worker_token(enabled=False)
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, APIView())
         )
@@ -94,7 +93,7 @@ class IsUserTokenAuthenticatedTests(TestCase):
 
     def test_request_disabled_token(self) -> None:
         """Request with a Token header that is disabled: permission denied."""
-        self.request.auth = Token.objects.create()
+        self.request.auth = self.playground.create_user_token(enabled=False)
         self.assertFalse(self.request.auth.enabled)
         self.assertFalse(
             self.permission.has_permission(self.request, APIView())
@@ -109,7 +108,7 @@ class IsUserTokenAuthenticatedTests(TestCase):
 
     def test_request_enabled_token_without_user(self) -> None:
         """Request with a Token that does not have a user: permission denied."""
-        self.request.auth = self.playground.create_bare_token()
+        self.request.auth = self.playground.create_worker_token()
         self.assertFalse(
             self.permission.has_permission(self.request, APIView())
         )
@@ -149,7 +148,7 @@ class IsWorkerTokenAuthenticatedTests(TestCase):
         self,
     ) -> None:
         """IsWorkerTokenAuthenticated rejects token without linked worker."""
-        self.request.auth = self.playground.create_bare_token()
+        self.request.auth = self.playground.create_user_token()
         self.assertFalse(
             self.permission.has_permission(self.request, APIView())
         )

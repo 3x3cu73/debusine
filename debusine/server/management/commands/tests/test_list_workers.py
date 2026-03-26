@@ -9,7 +9,6 @@
 
 """Tests for the management command list_workers."""
 
-from debusine.db.models import Token, Worker
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
@@ -20,8 +19,8 @@ class ListWorkersCommandTests(TabularOutputTests, TestCase):
 
     def test_forwards_with_deprecation_warning(self) -> None:
         """``list_workers`` forwards to ``worker list`` and warns."""
-        token = Token.objects.create()
-        worker_1 = Worker.objects.create_with_fqdn('recent-ping', token=token)
+        worker_1 = self.playground.create_worker(fqdn="recent-ping")
+        assert worker_1.token is not None
         worker_1.mark_connected()
         assert worker_1.connected_at is not None
 
@@ -37,5 +36,5 @@ class ListWorkersCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(output.col(0), [worker_1.name])
         self.assertEqual(output.col(2), [worker_1.registered_at.isoformat()])
         self.assertEqual(output.col(3), [worker_1.connected_at.isoformat()])
-        self.assertEqual(output.col(4), [token.hash])
-        self.assertEqual(output.col(5), [str(token.enabled)])
+        self.assertEqual(output.col(4), [worker_1.token.hash])
+        self.assertEqual(output.col(5), [str(worker_1.token.enabled)])

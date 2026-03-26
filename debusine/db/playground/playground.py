@@ -342,22 +342,13 @@ class Playground(ArtifactPlayground):
         group.add_user(user, role)
 
     @context.disable_permission_checks()
-    def create_bare_token(self, enabled: bool = True, **kwargs: Any) -> Token:
-        """
-        Return an enabled Token.
-
-        :param with_user: if True it assigns a User to this token.
-        """
-        token = Token.objects.create(**kwargs)
-        if enabled:
-            token.enable()
-        else:
-            token.disable()
-        return token
-
-    @context.disable_permission_checks()
     def create_worker_token(
-        self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
+        self,
+        *,
+        worker: Worker | None = None,
+        enabled: bool = True,
+        set_worker: bool = True,
+        **kwargs: Any,
     ) -> Token:
         """
         Return a worker token.
@@ -366,10 +357,11 @@ class Playground(ArtifactPlayground):
         """
         token = Token.objects.create(**kwargs)
 
-        if worker is None:
-            worker = self.create_worker()
-        worker.token = token
-        worker.save()
+        if set_worker:
+            if worker is None:
+                worker = self.create_worker(token=token)
+            worker.token = token
+            worker.save()
 
         if enabled:
             token.enable()
@@ -379,7 +371,12 @@ class Playground(ArtifactPlayground):
 
     @context.disable_permission_checks()
     def create_worker_activation_token(
-        self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
+        self,
+        *,
+        worker: Worker | None = None,
+        enabled: bool = True,
+        set_worker: bool = True,
+        **kwargs: Any,
     ) -> Token:
         """
         Return a worker activation token.
@@ -388,10 +385,11 @@ class Playground(ArtifactPlayground):
         """
         token = Token.objects.create(**kwargs)
 
-        if worker is None:
-            worker = self.create_worker()
-        worker.activation_token = token
-        worker.save()
+        if set_worker:
+            if worker is None:
+                worker = self.create_worker(activation_token=token)
+            worker.activation_token = token
+            worker.save()
 
         if enabled:
             token.enable()
@@ -1046,6 +1044,7 @@ class Playground(ArtifactPlayground):
         worker_pool: WorkerPool | None = None,
         fqdn: str = "computer.lan",
         token: Token | None = None,
+        activation_token: Token | None = None,
     ) -> Worker:
         """
         Return a new Worker.
@@ -1058,11 +1057,16 @@ class Playground(ArtifactPlayground):
                 worker_type=worker_type,
                 worker_pool=worker_pool,
             ).latest("registered_at", "id")
+        elif activation_token is not None:
+            assert token is None
+            worker = Worker.objects.create_with_fqdn(
+                fqdn, worker_type=worker_type, activation_token=activation_token
+            )
         else:
             worker = Worker.objects.create_with_fqdn(
                 fqdn,
                 worker_type=worker_type,
-                token=token or self.create_bare_token(),
+                token=token or self.create_worker_token(set_worker=False),
             )
 
         dynamic_metadata = {

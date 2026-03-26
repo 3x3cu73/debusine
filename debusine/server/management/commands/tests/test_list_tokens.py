@@ -64,7 +64,7 @@ class ListTokensCommandTests(TabularOutputTests, TestCase):
 
     def test_list_tokens_filtered_by_username(self) -> None:
         """list_tokens print the correct filtered owners."""
-        self.playground.create_bare_token()
+        self.playground.create_worker_token()
         with self.assertPrintsTable() as output:
             call_command("list_tokens", "--username", "John")
         self.assertEqual(output.col(0), [self.token.hash])

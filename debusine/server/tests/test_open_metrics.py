@@ -201,7 +201,7 @@ class DebusineCollectorTests(TestCase):
         self.assertMetricEquals(gauge, 1, ephemeral="1", scope=scope2.name)
 
     def test_count_tokens(self) -> None:
-        self.playground.create_bare_token(enabled=False)
+        self.playground.create_worker_activation_token(enabled=False)
         self.playground.create_worker()  # creates a worker token
         self.playground.create_user_token()
         self.playground.create_user_token()

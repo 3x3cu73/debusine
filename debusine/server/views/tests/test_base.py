@@ -121,14 +121,6 @@ class TestWhoami(TestCase):
         else:
             return response
 
-    def test_bare_token(self) -> None:
-        """Try a bare token."""
-        # Non-worker, non-user token
-        self.assertEqual(
-            self.whoami(self.playground.create_bare_token()),
-            {'auth': True, 'user': "<anonymous>", 'worker_token': False},
-        )
-
     def test_worker_token(self) -> None:
         """Try a worker token."""
         self.assertEqual(

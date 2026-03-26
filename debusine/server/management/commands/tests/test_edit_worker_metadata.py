@@ -26,7 +26,7 @@ class EditWorkerMetadataCommandTests(TestCase):
     def setUpTestData(cls) -> None:
         """Create a default Token and Worker."""
         super().setUpTestData()
-        cls.token = Token.objects.create()
+        cls.token = cls.playground.create_worker_token(set_worker=False)
         cls.worker = Worker.objects.create_with_fqdn(
             "worker-01.lan", token=cls.token
         )

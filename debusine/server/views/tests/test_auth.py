@@ -33,11 +33,6 @@ class DebusineTokenAuthenticationTests(TestCase):
         request = Request(django_request)
         return DebusineTokenAuthentication().authenticate(request)
 
-    def test_bare_token(self) -> None:
-        """Check authenticating a bare token."""
-        token = self.playground.create_bare_token()
-        self.assertEqual(self.authenticate(token), (AnonymousUser(), token))
-
     def test_worker_token(self) -> None:
         """Check authenticating a worker token."""
         token = self.playground.create_worker_token()

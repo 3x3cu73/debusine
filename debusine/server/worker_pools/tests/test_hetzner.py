@@ -115,7 +115,7 @@ class TestHetznerCloudWorkerPool(TestCase):
             worker_pool._terminate_existing_instances({"instance-id": 42})
 
     def test_cloud_init_config(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = self.get_worker_pool()._cloud_init_config("worker", token)
         self.assertIsNotNone(config)
 
@@ -151,7 +151,7 @@ class TestHetznerCloudWorkerPool(TestCase):
 
     @responses.activate
     def test_create_instance_complete(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         worker_pool = self.get_worker_pool()
         worker_pool.specifications.image_name = "debian-13"
         worker_pool.specifications.ssh_keys = ["testkey"]
@@ -198,7 +198,7 @@ class TestHetznerCloudWorkerPool(TestCase):
 
     @responses.activate
     def test_create_instance_simple(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         worker_pool = self.get_worker_pool()
         worker_pool.specifications.image_name = "debian-13"
         worker_pool.specifications.ssh_keys = []

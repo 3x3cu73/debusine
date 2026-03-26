@@ -15,7 +15,7 @@ from typing import ClassVar
 from django.test import RequestFactory
 from django.utils import timezone
 
-from debusine.db.models import Token, WorkRequest, Worker, WorkerPool
+from debusine.db.models import WorkRequest, Worker, WorkerPool
 from debusine.db.models.workers import WorkerManager
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
@@ -28,7 +28,9 @@ class WorkerManagerTests(TestCase):
         """WorkerManager.connected() return the connected Workers."""
         workers = {
             name: Worker.objects.create_with_fqdn(
-                name, token=Token.objects.create(), worker_type=worker_type
+                name,
+                token=self.playground.create_worker_token(set_worker=False),
+                worker_type=worker_type,
             )
             for name, worker_type in (
                 ("connected-celery", WorkerType.CELERY),
@@ -129,7 +131,8 @@ class WorkerManagerTests(TestCase):
     def test_waiting_for_work_request(self) -> None:
         """Test WorkerManager.waiting_for_work_request() return a Worker."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
 
         # WorkerManagement.waiting_for_work_request: returns no workers because
@@ -214,13 +217,17 @@ class WorkerManagerTests(TestCase):
     def test_waiting_for_work_request_no_return_disabled_workers(self) -> None:
         """Test WorkerManager.waiting_for_work_request() no return disabled."""
         worker_enabled = Worker.objects.create_with_fqdn(
-            "worker-enabled", token=Token.objects.create(enabled=True)
+            "worker-enabled",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker_enabled.mark_connected()
         worker_enabled.set_dynamic_metadata({})
 
         worker_disabled = Worker.objects.create_with_fqdn(
-            "worker-disabled", token=Token.objects.create(enabled=False)
+            "worker-disabled",
+            token=self.playground.create_worker_token(
+                enabled=False, set_worker=False
+            ),
         )
         worker_disabled.mark_connected()
         worker_disabled.set_dynamic_metadata({})
@@ -232,11 +239,13 @@ class WorkerManagerTests(TestCase):
     def test_waiting_for_work_request_static_first(self) -> None:
         """Ensure waiting_for_work_request() returns static workers first."""
         worker_static = Worker.objects.create_with_fqdn(
-            "worker-static", token=Token.objects.create(enabled=True)
+            "worker-static",
+            token=self.playground.create_worker_token(set_worker=False),
         )
 
         worker_cloud = Worker.objects.create_with_fqdn(
-            "worker-cloud", token=Token.objects.create(enabled=True)
+            "worker-cloud",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker_cloud.worker_pool = WorkerPool.objects.create(
             name="test",
@@ -259,7 +268,7 @@ class WorkerManagerTests(TestCase):
 
     def test_create_with_fqdn_new_fqdn(self) -> None:
         """WorkerManager.create_with_fqdn() return a worker."""
-        token = Token.objects.create()
+        token = self.playground.create_worker_token(set_worker=False)
         worker = Worker.objects.create_with_fqdn(
             'a-new-and-unique-name', token=token
         )
@@ -275,10 +284,11 @@ class WorkerManagerTests(TestCase):
         The name ends with -2 because 'connected-worker' is already used.
         """
         Worker.objects.create_with_fqdn(
-            'connected-worker', token=Token.objects.create()
+            'connected-worker',
+            token=self.playground.create_worker_token(set_worker=False),
         )
 
-        token = Token.objects.create()
+        token = self.playground.create_worker_token(set_worker=False)
         worker = Worker.objects.create_with_fqdn(
             'connected-worker', token=token
         )
@@ -292,7 +302,8 @@ class WorkerManagerTests(TestCase):
         worker_pool = self.playground.create_worker_pool(name="pool")
         # 1 existing worker in the middle of our scheme
         Worker.objects.create_with_fqdn(
-            "pool-002", token=Token.objects.create()
+            "pool-002",
+            token=self.playground.create_worker_token(set_worker=False),
         )
 
         before = timezone.now()
@@ -359,7 +370,7 @@ class WorkerManagerTests(TestCase):
 
     def test_get_worker_by_token_or_none_return_worker(self) -> None:
         """WorkerManager.get_worker_by_token_or_none() return the Worker."""
-        token = Token.objects.create()
+        token = self.playground.create_worker_token(set_worker=False)
 
         worker = Worker.objects.create_with_fqdn('worker-a', token=token)
 
@@ -369,7 +380,7 @@ class WorkerManagerTests(TestCase):
 
     def test_get_worker_or_none_return_worker(self) -> None:
         """WorkerManager.get_worker_or_none() return the Worker."""
-        token = Token.objects.create()
+        token = self.playground.create_worker_token(set_worker=False)
 
         worker = Worker.objects.create_with_fqdn('worker-a', token=token)
 
@@ -382,7 +393,8 @@ class WorkerManagerTests(TestCase):
     def test_with_idle_time_no_work_requests_not_connected(self) -> None:
         """Test idle_time with no work requests assigned and never connected."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker.registered_at = timezone.now() - dt.timedelta(days=1)
         worker.save()
@@ -398,7 +410,8 @@ class WorkerManagerTests(TestCase):
     def test_with_idle_time_no_work_requests_connected(self) -> None:
         """Compute idle_time with no work requests assigned and connected."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker.registered_at = timezone.now() - dt.timedelta(days=2)
         worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
@@ -415,7 +428,8 @@ class WorkerManagerTests(TestCase):
     def test_with_idle_time_running_task(self) -> None:
         """Compute idle_time with a running task."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker.registered_at = timezone.now() - dt.timedelta(days=2)
         worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
@@ -434,7 +448,8 @@ class WorkerManagerTests(TestCase):
     def test_with_idle_time_pending_task(self) -> None:
         """Compute idle_time with a pending task."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker.registered_at = timezone.now() - dt.timedelta(days=2)
         worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
@@ -453,7 +468,8 @@ class WorkerManagerTests(TestCase):
     def test_with_idle_time_completed_task(self) -> None:
         """Compute idle_time with a completed task."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker.registered_at = timezone.now() - dt.timedelta(days=2)
         worker.instance_created_at = timezone.now() - dt.timedelta(days=1)
@@ -478,7 +494,8 @@ class WorkerManagerTests(TestCase):
     def test_with_idle_time_old_completed_task(self) -> None:
         """Compute idle_time with a completed task from a previous instance."""
         worker = Worker.objects.create_with_fqdn(
-            'worker-a', token=Token.objects.create(enabled=True)
+            "worker-a",
+            token=self.playground.create_worker_token(set_worker=False),
         )
         worker.registered_at = timezone.now() - dt.timedelta(days=7)
         worker.instance_created_at = timezone.now() - dt.timedelta(seconds=5)
@@ -542,7 +559,8 @@ class WorkerTests(TestCase):
         """Set up the Worker for the tests."""
         super().setUpTestData()
         cls.worker = Worker.objects.create_with_fqdn(
-            "computer.lan", token=Token.objects.create()
+            "computer.lan",
+            token=cls.playground.create_worker_token(set_worker=False),
         )
         cls.worker.static_metadata = {"os": "debian"}
         cls.worker.set_dynamic_metadata({"cpu_cores": "4"})
@@ -579,9 +597,7 @@ class WorkerTests(TestCase):
 
     def test_is_busy(self) -> None:
         """Test is_busy method."""
-        worker = Worker.objects.create_with_fqdn(
-            "test", token=Token.objects.create()
-        )
+        worker = self.playground.create_worker(fqdn="test")
         self.assertFalse(worker.is_busy())
 
         work_request = self.playground.create_worker_task(

@@ -1245,24 +1245,6 @@ class PlaygroundTests(django.test.TestCase, TestCase):
         assert work_request.expire_at is not None
         self.assertLess(work_request.expire_at, timezone.now())
 
-    def test_create_bare_token(self) -> None:
-        """create_bare_token for an enabled token with no user and worker."""
-        playground = Playground()
-        token = playground.create_bare_token()
-        self.assertTrue(token.enabled)
-        self.assertIsNone(token.user)
-        self.assertFalse(hasattr(token, "worker"))
-        self.assertFalse(hasattr(token, "activating_worker"))
-
-    def test_create_bare_token_disabled(self) -> None:
-        """create_bare_token for a disabled token with no user and worker."""
-        playground = Playground()
-        token = playground.create_bare_token(enabled=False)
-        self.assertFalse(token.enabled)
-        self.assertIsNone(token.user)
-        self.assertFalse(hasattr(token, "worker"))
-        self.assertFalse(hasattr(token, "activating_worker"))
-
     def test_create_user_token(self) -> None:
         """create_user_token returns an enabled token with user."""
         playground = Playground()

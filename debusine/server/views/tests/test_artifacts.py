@@ -116,7 +116,7 @@ class ArtifactViewTests(TestCase):
     def post_artifact_create(
         self,
         *,
-        token_key: str,
+        token_key: str | None,
         data: dict[str, Any],
         hostname: str | None = None,
         scope: str | None = None,
@@ -407,8 +407,8 @@ class ArtifactViewTests(TestCase):
         """
         Artifact cannot be created.
 
-        The data does not contain a work_request_id and the token is not
-        associated to a user.
+        The data does not contain a work_request_id and the request has no
+        user token.
         """
         artifact_serialized = {
             "workspace": self.default_workspace_name,
@@ -418,9 +418,7 @@ class ArtifactViewTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_bare_token().key,
-            data=artifact_serialized,
-            hostname="example.com",
+            token_key=None, data=artifact_serialized, hostname="example.com"
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

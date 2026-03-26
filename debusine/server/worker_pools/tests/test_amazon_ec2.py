@@ -187,7 +187,7 @@ class TestAWSEC2WorkerPool(TestCase):
             )
 
     def test_cloud_init_config_simple(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         config = self.get_worker_pool()._cloud_init_config(
             self.launch_template(), "worker", token
         )
@@ -197,7 +197,7 @@ class TestAWSEC2WorkerPool(TestCase):
         self.assertGreater(len(config.runcmd), 0)
 
     def test_cloud_init_config_swap(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(swap_size=4)
         config = self.get_worker_pool()._cloud_init_config(
             launch_template, "worker", token
@@ -272,7 +272,7 @@ class TestAWSEC2WorkerPool(TestCase):
             worker_pool._lookup_image_root_device_name("test-image")
 
     def test_launch_template_data_simple(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template()
         launch_template_data = self.get_worker_pool()._launch_template_data(
             launch_template, "worker", token
@@ -300,7 +300,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
 
     def test_launch_template_data_instance_requirements(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(
             InstanceType=None,
             InstanceRequirements=AWSEC2InstanceRequirements(
@@ -319,7 +319,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
 
     def test_launch_template_data_ssh_key(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(KeyName="my-key")
         launch_template_data = self.get_worker_pool()._launch_template_data(
             launch_template, "worker", token
@@ -329,7 +329,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
 
     def test_launch_template_data_network_interfaces(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(
             NetworkInterfaces=[
                 AWSEC2NetworkInterface(
@@ -354,7 +354,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
 
     def test_launch_template_data_resize_rootfs(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(root_device_size=8)
         worker_pool = self.get_worker_pool()
         with patch.object(
@@ -380,7 +380,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
 
     def test_launch_template_data_with_swap(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(swap_size=8)
         launch_template_data = self.get_worker_pool()._launch_template_data(
             launch_template, "worker", token
@@ -400,7 +400,7 @@ class TestAWSEC2WorkerPool(TestCase):
         )
 
     def test_launch_template_data_with_tags(self) -> None:
-        token = self.playground.create_bare_token()
+        token = self.playground.create_worker_activation_token()
         launch_template = self.launch_template(tags={"foo": "bar"})
         launch_template_data = self.get_worker_pool()._launch_template_data(
             launch_template, "worker", token

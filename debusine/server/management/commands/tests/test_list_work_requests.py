@@ -14,7 +14,7 @@ from typing import ClassVar
 
 from django.utils import timezone
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import WorkRequest
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
@@ -43,9 +43,7 @@ class ListWorkRequestsCommandTests(TabularOutputTests, TestCase):
 
     def test_list_work_requests_assigned_finished(self) -> None:
         """Test an assigned work request output."""
-        worker = Worker.objects.create_with_fqdn(
-            "neptune", token=Token.objects.create()
-        )
+        worker = self.playground.create_worker(fqdn="neptune")
         self.work_request.worker = worker
         self.work_request.created_at = timezone.now()
         one_sec = dt.timedelta(seconds=1)

@@ -332,7 +332,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         another_user = get_user_model().objects.create_user(
             username="notme", password="testpassword", email="test2@example.com"
         )
-        another_token = Token.objects.create(user=another_user)
+        another_token = self.playground.create_user_token(user=another_user)
 
         self.client.force_login(self.scenario.user)
         response = self.client.get(
@@ -395,12 +395,12 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
 
         Assert tokens are ordered by created_at.
         """
-        token1 = Token.objects.create(
+        token1 = self.playground.create_user_token(
             user=self.scenario.user,
             comment="Token 1",
             last_seen_at=timezone.now(),
         )
-        token2 = Token.objects.create(
+        token2 = self.playground.create_user_token(
             user=self.scenario.user, comment="Token 2"
         )
 
