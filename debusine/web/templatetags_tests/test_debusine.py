@@ -417,13 +417,13 @@ class WithscopeTests(TestCase):
 class MockResource:
     """Mock a permission predicate for has_perm tests."""
 
-    user: PermissionUser
+    user: PermissionUser | None
 
     def __init__(self, retval: bool) -> None:
         """Store the return value."""
         self.retval = retval
 
-    def predicate(self, user: PermissionUser) -> bool:
+    def predicate(self, user: PermissionUser | None) -> bool:
         """Store the argument for checking later."""
         self.user = user
         return self.retval

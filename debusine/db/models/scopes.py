@@ -111,16 +111,15 @@ class ScopeQuerySet[A](QuerySet["Scope", A]):
 
     def with_role(self, user: PermissionUser, role: ScopeRoles) -> Self:
         """Keep only resources where the user has the given role."""
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return self.none()
         return self.filter(
             pk__in=self.model.objects.filter(role.q(user)).distinct()
         )
 
     @permission_filter(workers=Allow.ALWAYS, anonymous=Allow.ALWAYS)
-    def can_display(self, user: PermissionUser) -> Self:  # noqa: U100
+    def can_display(self, user: PermissionUser) -> Self:  # noqa: ARG002, U100
         """Keep only Scopes that can be displayed."""
-        assert user is not None  # Enforced by decorator
         return self
 
     @permission_filter()
@@ -209,7 +208,7 @@ class Scope(models.Model):
         """Check if the user has the given role on this Scope."""
         from debusine.db.context import context
 
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
         if context.user == user and context.scope == self:
             return any(r.implies(role) for r in context.scope_roles)
@@ -220,7 +219,7 @@ class Scope(models.Model):
         self, user: PermissionUser
     ) -> QuerySet["ScopeRole", str]:
         """Get the roles of the user on this scope."""
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return ScopeRole.objects.none().values_list("role", flat=True)
         else:
             return (

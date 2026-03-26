@@ -109,7 +109,9 @@ class BaseAPIView(APIView):
 
     permissions_checked: bool = False
 
-    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+    def enforce(
+        self, predicate: Callable[[PermissionUser | None], bool]
+    ) -> None:
         """Enforce a permission predicate."""
         self.permissions_checked = True
         if predicate(context.user):
@@ -224,7 +226,7 @@ class CanDisplayFilterBackend(BaseFilterBackend):
     ) -> QuerySet[M]:
         """Keep only objects that can be displayed."""
         assert isinstance(queryset, SupportsCanDisplay)
-        return queryset.can_display(context.user)
+        return queryset.can_display(request.user)
 
 
 class Whoami(BaseAPIView):

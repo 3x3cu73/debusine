@@ -136,7 +136,7 @@ class Roles:
 
 
 #: Type alias for the user variable used by permission predicates
-type PermissionUser = Union["User", AnonymousUser, None]
+type PermissionUser = Union["User", AnonymousUser]
 
 
 @runtime_checkable
@@ -145,9 +145,9 @@ class PermissionCheckPredicate[M: Model](Protocol):
 
     __self__: M
 
-    __func__: Callable[[M, "PermissionUser"], bool]
+    __func__: Callable[[M, PermissionUser | None], bool]
 
-    def __call__(self, user: "PermissionUser") -> bool:
+    def __call__(self, user: PermissionUser | None) -> bool:
         """Test the predicate."""
 
 
@@ -193,7 +193,8 @@ class Allow(enum.StrEnum):
     PASS = "pass"
 
 
-type P[M] = Callable[[M, PermissionUser], bool]
+type Predicate[M] = Callable[[M, PermissionUser | None], bool]
+type PredicateWithUser[M] = Callable[[M, PermissionUser], bool]
 
 
 def permission_check[M: Model](
@@ -201,7 +202,7 @@ def permission_check[M: Model](
     *,
     workers: Allow = Allow.NEVER,
     anonymous: Allow = Allow.NEVER,
-) -> Callable[[P[M]], P[M]]:
+) -> Callable[[PredicateWithUser[M]], Predicate[M]]:
     """
     Implement common elements of permission checking predicates.
 
@@ -216,9 +217,9 @@ def permission_check[M: Model](
     provides some defence in depth against omitted checks.
     """
 
-    def wrap(f: P[M]) -> P[M]:
+    def wrap(f: PredicateWithUser[M]) -> Predicate[M]:
         @functools.wraps(f)
-        def wrapper(self: M, user: PermissionUser) -> bool:
+        def wrapper(self: M, user: PermissionUser | None) -> bool:
             from debusine.db.context import ContextConsistencyError, context
 
             if context.permission_checks_disabled:
@@ -233,6 +234,10 @@ def permission_check[M: Model](
             if context.worker_token and user is None:
                 if (override := overrides[workers]) is not None:
                     return override
+
+                # Predicates with workers=Allow.PASS allow workers to do
+                # things that unauthenticated users would be able to do.
+                user = AnonymousUser()
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -253,12 +258,13 @@ def permission_check[M: Model](
     return wrap
 
 
-type PF[QS] = Callable[[QS, PermissionUser], QS]
+type PredicateFilter[QS] = Callable[[QS, PermissionUser | None], QS]
+type PredicateFilterWithUser[QS] = Callable[[QS, PermissionUser], QS]
 
 
 def permission_filter[QS: QuerySet[Any, Any]](
     *, workers: Allow = Allow.NEVER, anonymous: Allow = Allow.NEVER
-) -> Callable[[PF[QS]], PF[QS]]:
+) -> Callable[[PredicateFilterWithUser[QS]], PredicateFilter[QS]]:
     """
     Implement common elements of permission filtering predicates.
 
@@ -273,9 +279,9 @@ def permission_filter[QS: QuerySet[Any, Any]](
     provides some defence in depth against omitted checks.
     """
 
-    def wrap(f: PF[QS]) -> PF[QS]:
+    def wrap(f: PredicateFilterWithUser[QS]) -> PredicateFilter[QS]:
         @functools.wraps(f)
-        def wrapper(self: QS, user: PermissionUser) -> QS:
+        def wrapper(self: QS, user: PermissionUser | None) -> QS:
             from debusine.db.context import ContextConsistencyError, context
 
             if context.permission_checks_disabled:
@@ -290,6 +296,10 @@ def permission_filter[QS: QuerySet[Any, Any]](
             if context.worker_token and user is None:
                 if (override := overrides[workers]) is not None:
                     return override
+
+                # Predicates with workers=Allow.PASS allow workers to do
+                # things that unauthenticated users would be able to do.
+                user = AnonymousUser()
             else:
                 # User has not been set in the context: context.user is passed,
                 # but it contains None
@@ -310,7 +320,8 @@ def permission_filter[QS: QuerySet[Any, Any]](
 
 
 def format_permission_check_error(
-    predicate: Callable[[PermissionUser], bool], user: PermissionUser
+    predicate: Callable[[PermissionUser | None], bool],
+    user: PermissionUser | None,
 ) -> str:
     """Format a permission check error message."""
     assert hasattr(predicate, "error_template")
@@ -320,7 +331,7 @@ def format_permission_check_error(
     return error_template.format(resource=predicate.__self__, user=user)
 
 
-def enforce(predicate: Callable[[PermissionUser], bool]) -> None:
+def enforce(predicate: Callable[[PermissionUser | None], bool]) -> None:
     """Enforce a permission predicate at the model level."""
     from debusine.db.context import context
 
@@ -394,6 +405,6 @@ def get_resource_workspace[M: Model](obj: M) -> Optional["Workspace"]:
             )
 
 
-def anonymous_access(user: PermissionUser) -> bool:  # noqa: ARG001
+def anonymous_access(user: PermissionUser | None) -> bool:  # noqa: ARG001
     """Permission predicate that grants access to all."""
     return True

@@ -41,6 +41,7 @@ from debusine.db.models.lookups import (
     LookupResultBare,
     LookupResultCollection,
 )
+from debusine.db.models.permissions import PermissionUser
 from debusine.server.collections.lookup import (
     artifact_ids,
     lookup_multiple,
@@ -204,7 +205,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
-        user: User | AnonymousUser | None = None,
+        user: PermissionUser | None = None,
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,
@@ -229,7 +230,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         self,
         lookup: int | str,
         *,
-        user: User | AnonymousUser | None = None,
+        user: PermissionUser | None = None,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -911,7 +912,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
         expected: Iterable[Artifact | Collection | CollectionItem],
         *,
-        user: User | AnonymousUser | None = None,
+        user: PermissionUser | None = None,
         workspace: Workspace | None = None,
         parent_collection_lookup: LookupSingle | None = None,
         **kwargs: Any,

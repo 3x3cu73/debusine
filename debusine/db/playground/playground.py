@@ -320,7 +320,7 @@ class Playground(ArtifactPlayground):
         groups: list[Group] = []
 
         if roles:
-            assert user and user.is_authenticated
+            assert user.is_authenticated
             for role in roles:
                 name = f"test_assign_role_{role}_{tm.monotonic_ns()}"
                 group = self.create_group_role(

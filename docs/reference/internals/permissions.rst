@@ -57,13 +57,15 @@ The :py:mod:`debusine.db.models.permissions` module defines the
 help implementing permission predicates.
 
 The one parameter for a permission predicate is of type
-:py:type:`debusine.db.models.permissions.PermissionUser`, which can be ``None`` (no
-user has been set), ``AnonymousUser`` (user has not logged in) or a
-:py:class:`debusine.db.models.auth.User` instance.
+:py:type:`debusine.db.models.permissions.PermissionUser` or ``None``.  This
+can be ``None`` (no user has been set), ``AnonymousUser`` (user has not
+logged in), or a :py:class:`debusine.db.models.auth.User` instance.
 
 The ``permission_check`` and ``permission_filter`` decorators take optional
 ``workers`` and ``anonymous`` parameters that can be used to define default
-behaviour for anonymous users and workers.
+behaviour for anonymous users and workers.  These decorators handle the
+``user is None`` case, so the parameter for the decorated method is simply
+``PermissionUser`` rather than ``PermissionUser | None``.
 
 Caching and invalidation
 ------------------------
@@ -106,7 +108,7 @@ Permission filters
 Permission filters are ``QuerySet`` methods that choose instances for which the
 predicate is true. They have the form::
 
-    Model.objects.can_<predicate>(user: User | AnonymousUser) -> QuerySet[Model]
+    Model.objects.can_<predicate>(user: PermissionUser) -> QuerySet[Model]
 
 They manipulate the queryset, and so can be further refined with other
 ``QuerySet`` methods.

@@ -236,7 +236,7 @@ class WorkspaceManagerTests(TestCase):
             by_pk[workspace.pk] = has_roles
 
             roles_for: str = getattr(workspace, "roles_for")
-            if user is None or not user.is_authenticated:
+            if not user.is_authenticated:
                 self.assertEqual(roles_for, "")
             else:
                 self.assertEqual(roles_for, str(user.pk))
@@ -567,7 +567,7 @@ class WorkspaceTests(TestCase):
         workspace: Workspace,
         name: str,
         category: CollectionCategory = CollectionCategory.SUITE,
-        user: User | AnonymousUser | None = None,
+        user: PermissionUser | None = None,
     ) -> Collection:
         """Shortcut to lookup a collection from a workspace."""
         if user is None:

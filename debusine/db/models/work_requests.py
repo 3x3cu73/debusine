@@ -290,7 +290,6 @@ class WorkRequestRoleBase(RoleBase):
 
     def q(self, user: PermissionUser) -> Q:
         """Return a Q expression to select work requests with this role."""
-        assert user is not None
         if not user.is_authenticated:
             if self.implied_by_public:
                 return Q(workspace__public=True)
@@ -580,9 +579,7 @@ class WorkRequestQuerySet[A](QuerySet["WorkRequest", A]):
         annotations are for the anonymous user.
         """
         queryset = self.annotate(
-            roles_for=Value(
-                str(user.pk) if user and user.is_authenticated else ""
-            )
+            roles_for=Value(str(user.pk) if user.is_authenticated else "")
         )
         for role in WorkRequestRoles:
             queryset = queryset.annotate(
@@ -1700,7 +1697,7 @@ class WorkRequest(models.Model):
         if role.implied_by_public and self.workspace.public:
             return True
 
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
 
         if role.implied_by_creator and user == self.created_by:
@@ -1736,13 +1733,8 @@ class WorkRequest(models.Model):
         """
         roles: list[WorkRequestRoles] = []
         if ((roles_for := getattr(self, "roles_for", None)) is not None) and (
-            (
-                roles_for
-                and user
-                and user.is_authenticated
-                and int(roles_for) == user.pk
-            )
-            or (not roles_for and (not user or not user.is_authenticated))
+            (roles_for and user.is_authenticated and int(roles_for) == user.pk)
+            or (not roles_for and not user.is_authenticated)
         ):
             # Use roles from annotations
             for role in WorkRequestRoles:

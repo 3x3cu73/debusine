@@ -13,7 +13,6 @@ import re
 from collections.abc import Sequence
 from typing import Any, Literal, assert_never, overload
 
-from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.db.models.fields.json import KT
 from django_cte import CTE, with_cte
@@ -25,7 +24,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    User,
     WorkRequest,
     Workspace,
 )
@@ -35,6 +33,7 @@ from debusine.db.models.lookups import (
     LookupResultBare,
     LookupResultCollection,
 )
+from debusine.db.models.permissions import PermissionUser
 from debusine.tasks.models import (
     LookupDict,
     LookupMultiple,
@@ -110,7 +109,7 @@ def _lookup_single_first(
     lookup: str,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     workflow_root: WorkRequest | None = None,
 ) -> LookupResult:
     """
@@ -166,7 +165,7 @@ def _lookup_single_first(
 
 
 def _process_lookup_options(
-    options: dict[str, Any], workspace: Workspace, user: User | AnonymousUser
+    options: dict[str, Any], workspace: Workspace, user: PermissionUser
 ) -> None:
     for name, value in options.items():
         match name:
@@ -207,7 +206,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.BARE],
@@ -220,7 +219,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.ARTIFACT],
@@ -233,7 +232,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.COLLECTION],
@@ -246,7 +245,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
@@ -258,7 +257,7 @@ def lookup_single(
     lookup: LookupSingle,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
@@ -345,7 +344,7 @@ def _lookup_dict(  # noqa: C901
     lookup: LookupDict,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
@@ -465,7 +464,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.ARTIFACT],
@@ -477,7 +476,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: Literal[LookupChildType.COLLECTION],
@@ -489,7 +488,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,
@@ -500,7 +499,7 @@ def lookup_multiple(
     lookup: LookupMultiple,
     workspace: Workspace,
     *,
-    user: User | AnonymousUser,
+    user: PermissionUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
     expect_type: LookupChildType = LookupChildType.ANY,

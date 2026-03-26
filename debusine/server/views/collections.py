@@ -328,7 +328,7 @@ class CollectionViewSet(
         """Filter accessible collections."""
         self.enforce(anonymous_access)  # filtered to can_display
         queryset = (
-            Collection.objects.can_display(context.user)
+            Collection.objects.can_display(context.require_user())
             .filter(workspace=context.require_workspace())
             .order_by("category", "name")
         )

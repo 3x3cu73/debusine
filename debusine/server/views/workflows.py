@@ -66,7 +66,7 @@ class WorkflowTemplateViewSet(
         """Get the query set for this view."""
         self.enforce(anonymous_access)  # Filtered to can_display
         return (
-            WorkflowTemplate.objects.can_display(context.user)
+            WorkflowTemplate.objects.can_display(context.require_user())
             .filter(workspace=context.require_workspace())
             .order_by("name")
         )

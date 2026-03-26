@@ -42,7 +42,7 @@ from debusine.test.django import (
 class PredicateWrapper(Protocol):
     """Structural typing for check/filter predicate testers."""
 
-    last_user: PermissionUser
+    last_user: PermissionUser | None
     called: bool
 
     def test(self) -> bool: ...
@@ -54,7 +54,7 @@ class PredicateTester:
     def __init__(
         self,
         test_case: TestCase,
-        user: PermissionUser,
+        user: PermissionUser | None,
         tester: PredicateWrapper,
     ) -> None:
         """Test calling tester with user."""
@@ -80,7 +80,9 @@ class PredicateTester:
         """The predicate body has been called with the user passed to it."""
         self.test_case.assertFalse(self.tester.test())
         self.test_case.assertTrue(self.tester.called)
-        self.test_case.assertEqual(self.tester.last_user, self.user)
+        self.test_case.assertEqual(
+            self.tester.last_user, self.user or AnonymousUser()
+        )
 
     def assert_passes_with_checks_disabled(self) -> None:
         """The predicate always succeeds with permission checks disabled."""
@@ -92,7 +94,7 @@ class PredicateTester:
 def mock_pred_check(
     test_case: TestCase,
     *,
-    user: PermissionUser,
+    user: PermissionUser | None,
     workers: Allow,
     anonymous: Allow,
 ) -> PredicateTester:
@@ -103,7 +105,7 @@ def mock_pred_check(
 
         def __init__(self) -> None:
             """Make space to store a trace of checks."""
-            self.last_user: PermissionUser = None
+            self.last_user: PermissionUser | None = None
             self.called = False
 
         def __repr__(self) -> str:
@@ -132,7 +134,7 @@ def mock_pred_check(
 def mock_pred_filter(
     test_case: TestCase,
     *,
-    user: PermissionUser,
+    user: PermissionUser | None,
     workers: Allow,
     anonymous: Allow,
 ) -> PredicateTester:
@@ -144,7 +146,7 @@ def mock_pred_filter(
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             """Make space to store a trace of checks."""
             super().__init__(*args, **kwargs)
-            self.last_user: PermissionUser = None
+            self.last_user: PermissionUser | None = None
             self.called = False
 
         def __repr__(self) -> str:
@@ -278,7 +280,7 @@ class PermissionsTests(TestCase):
         self,
         workers: Collection[Allow],
         anonymous: Collection[Allow],
-        users: Collection[PermissionUser],
+        users: Collection[PermissionUser | None],
     ) -> Generator[PredicateTester]:
         for w in workers:
             for a in anonymous:

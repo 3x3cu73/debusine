@@ -170,7 +170,7 @@ class AssetQuerySet[A](models.QuerySet["Asset", A]):
         self, user: PermissionUser
     ) -> "AssetQuerySet[A]":
         """Filter to Assets that can be managed by user."""
-        assert user is not None and user.is_authenticated
+        assert user.is_authenticated
         return self.filter(
             roles__group__users=user, roles__role=AssetRoles.OWNER
         )
@@ -220,7 +220,7 @@ class AssetUsageQuerySet[A](models.QuerySet["AssetUsage", A]):
 
     def with_role(self, user: PermissionUser, role: AssetUsageRoles) -> Self:
         """Keep only resources where the user has the given role."""
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return self.none()
         return self.filter(
             pk__in=self.model.objects.filter(role.q(user)).distinct()
@@ -368,7 +368,7 @@ class Asset(models.Model):
     @permission_check("{user} cannot edit asset {resource}")
     def can_edit(self, user: PermissionUser) -> bool:
         """Can user edit this asset."""
-        assert user is not None and user.is_authenticated
+        assert user.is_authenticated
         return self.roles.filter(
             group__users=user, role=AssetRoles.OWNER
         ).exists()
@@ -387,7 +387,7 @@ class Asset(models.Model):
         if context.worker_token and hasattr(context.worker_token, "worker"):
             if context.worker_token.worker.worker_type == WorkerType.SIGNING:
                 return True
-        if user is None or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
         if not self.workspace:
             return False
@@ -474,7 +474,7 @@ class AssetUsage(models.Model):
     @permission_check("{user} cannot sign with {resource}", workers=Allow.PASS)
     def can_sign_with(self, user: PermissionUser) -> bool:
         """Check if the user can sign with this resource."""
-        assert user is not None and user.is_authenticated
+        assert user.is_authenticated
         return self.has_role(user, AssetUsageRoles.SIGNER)
 
     @permission_check(
@@ -482,7 +482,7 @@ class AssetUsage(models.Model):
     )
     def can_sign_repository_with(self, user: PermissionUser) -> bool:
         """Check if the user can sign a repository with this resource."""
-        assert user is not None and user.is_authenticated
+        assert user.is_authenticated
         return self.has_role(user, AssetUsageRoles.REPOSITORY_SIGNER)
 
     @permission_check(
@@ -491,7 +491,7 @@ class AssetUsage(models.Model):
     )
     def can_use_apt_authentication_with(self, user: PermissionUser) -> bool:
         """Check if the user can use APT authentication with this resource."""
-        assert user is not None and user.is_authenticated
+        assert user.is_authenticated
         return self.has_role(user, AssetUsageRoles.APT_AUTHENTICATOR)
 
 

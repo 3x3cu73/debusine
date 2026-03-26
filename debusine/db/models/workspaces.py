@@ -13,7 +13,7 @@ import datetime as dt
 import enum
 import re
 from collections.abc import Callable, Generator, Sequence
-from typing import Any, Self, TYPE_CHECKING, TypeAlias, TypedDict, Union, cast
+from typing import Any, Self, TYPE_CHECKING, TypeAlias, TypedDict, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -60,7 +60,7 @@ if TYPE_CHECKING:
     from django_stubs_ext import WithAnnotations
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models import Collection, User
+    from debusine.db.models import Collection
     from debusine.web.views.ui.workspaces import WorkspaceUI
 else:
     TypedModelMeta = object
@@ -135,7 +135,6 @@ class WorkspaceRoleBase(permissions.RoleBase):
 
     def q(self, user: PermissionUser) -> Q:
         """Return a Q expression to select workspaces with this role."""
-        assert user is not None
         if not user.is_authenticated:
             if self.implied_by_public:
                 return Q(public=True)
@@ -204,9 +203,7 @@ class WorkspaceQuerySet[A](QuerySet["Workspace", A]):
         annotations are for the anonymous user.
         """
         queryset = self.annotate(
-            roles_for=Value(
-                str(user.pk) if user and user.is_authenticated else ""
-            )
+            roles_for=Value(str(user.pk) if user.is_authenticated else "")
         )
         for role in WorkspaceRoles:
             queryset = queryset.annotate(
@@ -678,7 +675,7 @@ class Workspace(models.Model):
         if role.implied_by_public and self.public:
             return True
 
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
 
         if context.user == user and context.workspace == self:
@@ -702,7 +699,7 @@ class Workspace(models.Model):
         self, user: PermissionUser
     ) -> QuerySet["WorkspaceRole", str]:
         """Get the roles of the user on this workspace."""
-        if not user or not user.is_authenticated:
+        if not user.is_authenticated:
             return WorkspaceRole.objects.none().values_list("role", flat=True)
         else:
             return (
@@ -721,15 +718,10 @@ class Workspace(models.Model):
         """
         roles: list[WorkspaceRoles] = []
         if ((roles_for := getattr(self, "roles_for", None)) is not None) and (
-            (
-                roles_for
-                and user
-                and user.is_authenticated
-                and int(roles_for) == user.pk
-            )
+            (roles_for and user.is_authenticated and int(roles_for) == user.pk)
             # with_role_annotations uses the empty string to indicate that the
             # annotations are computed for the anonymous user
-            or (roles_for == "" and (not user or not user.is_authenticated))
+            or (roles_for == "" and not user.is_authenticated)
         ):
             # Use roles from annotations
             for role in WorkspaceRoles:
@@ -929,7 +921,7 @@ class Workspace(models.Model):
         return collection
 
     def get_singleton_collection(
-        self, *, user: Union["User", "AnonymousUser"], category: str
+        self, *, user: PermissionUser, category: str
     ) -> "Collection":
         """
         Lookup a singleton collection by category.
@@ -945,7 +937,7 @@ class Workspace(models.Model):
 
     def list_accessible_collections(
         self,
-        user: Union["User", "AnonymousUser"],
+        user: PermissionUser,
         category: CollectionCategory,
         *,
         ws_seen: tuple[int, ...] = (),

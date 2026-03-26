@@ -127,7 +127,7 @@ class CollectionViewMixin(WorkspaceView, UIShortcutsMixin, RightbarUIMixin):
     def collection(self) -> Collection:
         """Collection for this request."""
         try:
-            return Collection.objects.can_display(context.user).get(
+            return Collection.objects.can_display(self.request.user).get(
                 workspace=context.workspace,
                 name=self.kwargs["cname"],
                 category=self.kwargs["ccat"],

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING, TypedDict
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, UniqueConstraint
@@ -109,8 +110,11 @@ class ArtifactQuerySet[A](QuerySet["Artifact", A]):
         """Filter to artifacts that the current workspace inherits from."""
         from debusine.db.context import context
 
+        # This may be used from requests authenticated using a worker token,
+        # in which case context.user is unset.
         visible = CTE(
-            Workspace.objects.can_display(context.user), name="visible"
+            Workspace.objects.can_display(context.user or AnonymousUser()),
+            name="visible",
         )
         chain = CTE.recursive(
             context.require_workspace().make_inheritance_chain_cte(visible),

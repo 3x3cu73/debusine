@@ -12,7 +12,6 @@
 import datetime as dt
 from typing import Any
 
-from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
 from django.db.models import IntegerField, Q
 from django.db.models.functions import Cast
@@ -31,6 +30,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.permissions import PermissionUser
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -203,7 +203,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         value: LookupSingle | LookupMultiple,
         *,
         workspace: Workspace,
-        user: User | AnonymousUser,
+        user: PermissionUser,
         workflow_root: WorkRequest | None = None,
     ) -> Q:
         """

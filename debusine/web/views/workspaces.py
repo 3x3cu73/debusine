@@ -96,7 +96,7 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
             if x.parent.can_display(self.request.user)
         ]
         ctx["workflow_templates"] = (
-            WorkflowTemplate.objects.can_display(context.user)
+            WorkflowTemplate.objects.can_display(self.request.user)
             .filter(workspace=self.object)
             .order_by("name")
         )

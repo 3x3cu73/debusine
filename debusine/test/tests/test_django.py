@@ -69,7 +69,7 @@ class PermissionOverrideTests(TestCase):
         )
 
     def assert_all_allowed(
-        self, obj: PermissionOverride[Scope], user: User | AnonymousUser
+        self, obj: PermissionOverride[Scope], user: PermissionUser
     ) -> None:
         """Check that all scopes test as allowed."""
         # Test allowed on permission check
@@ -86,7 +86,7 @@ class PermissionOverrideTests(TestCase):
     def assert_allowed(
         self,
         obj: PermissionOverride[Scope],
-        user: User | AnonymousUser,
+        user: PermissionUser,
         scopes: list[Scope],
     ) -> None:
         """Check that all the given scopes test as allowed."""
@@ -946,7 +946,7 @@ class AssertRolePredicateTests(TestCase):
         )
 
     def test_perm_check_undecorated(self) -> None:
-        def f(_: PermissionUser) -> Never:
+        def f(_: PermissionUser | None) -> Never:
             raise NotImplementedError()
 
         with mock.patch("debusine.db.models.Workspace.can_configure", f):
@@ -955,7 +955,9 @@ class AssertRolePredicateTests(TestCase):
             )
 
     def test_perm_check_wrong_result(self) -> None:
-        def _pred(result: bool) -> Callable[[Workspace, PermissionUser], bool]:
+        def _pred(
+            result: bool,
+        ) -> Callable[[Workspace, PermissionUser | None], bool]:
             @permissions.permission_check("fail", workers=Allow.NEVER)
             def _predicate(self: Workspace, user: PermissionUser) -> bool:
                 self.has_role(user, Workspace.Roles.OWNER)
@@ -975,7 +977,7 @@ class AssertRolePredicateTests(TestCase):
     def test_perm_check_wrong_role(self) -> None:
         def _pred(
             *roles: Workspace.Roles,
-        ) -> Callable[[Workspace, PermissionUser], bool]:
+        ) -> Callable[[Workspace, PermissionUser | None], bool]:
             results = list(roles)
 
             @permissions.permission_check("fail", workers=Allow.NEVER)
@@ -1003,7 +1005,7 @@ class AssertRolePredicateTests(TestCase):
             )
 
     def test_manager_filter_undecorated(self) -> None:
-        def f(_: PermissionUser) -> Never:
+        def f(_: PermissionUser | None) -> Never:
             raise NotImplementedError()
 
         with mock.patch.object(Workspace.objects, "can_configure", f):
@@ -1065,7 +1067,7 @@ class AssertRolePredicateTests(TestCase):
             ) -> Self:
                 raise NotImplementedError()
 
-            def can_configure(self, _: PermissionUser) -> Self:
+            def can_configure(self, _: PermissionUser | None) -> Self:
                 raise NotImplementedError()
 
         with mock.patch(

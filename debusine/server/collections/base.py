@@ -15,7 +15,6 @@ from abc import ABC
 from collections.abc import Iterable
 from typing import Any
 
-from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 
 from debusine.artifacts.models import (
@@ -32,6 +31,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.permissions import PermissionUser
 from debusine.tasks.models import LookupMultiple, LookupSingle
 
 
@@ -335,7 +335,7 @@ class CollectionManagerInterface(ABC):
         value: LookupSingle | LookupMultiple,
         *,
         workspace: Workspace,
-        user: User | AnonymousUser,
+        user: PermissionUser,
         workflow_root: WorkRequest | None = None,
     ) -> Q:
         """
@@ -466,7 +466,7 @@ class CollectionManagerInterface(ABC):
         value: LookupSingle | LookupMultiple,  # noqa: ARG002, U100
         *,
         workspace: Workspace,  # noqa: ARG002, U100
-        user: User | AnonymousUser,  # noqa: ARG002, U100
+        user: PermissionUser,  # noqa: ARG002, U100
         workflow_root: WorkRequest | None = None,  # noqa: ARG002, U100
     ) -> Q:
         """
