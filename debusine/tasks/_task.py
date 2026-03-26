@@ -27,6 +27,7 @@ import inspect
 import logging
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -354,6 +355,8 @@ class BaseExternalTask[
         # BaseExternalTask generic data
         self._configure(task_data, dynamic_task_data)
 
+        self.working_directory: Path | None = None
+
         # Task is aborted: the task does not need to be executed, and can be
         # stopped if it is already running
         self._aborted = False
@@ -373,10 +376,6 @@ class BaseExternalTask[
         # extract IDs from dynamic_data for use by UI views
         self._source_artifacts_ids: list[int] = []
 
-        self._debug_log_files_directory: (
-            None | (tempfile.TemporaryDirectory[str])
-        ) = None
-
         self.debusine: Debusine | None = None
 
         self.executor: ExecutorInterface | None = None
@@ -390,6 +389,16 @@ class BaseExternalTask[
 
     def post_init(self) -> None:
         """Specific post-init code."""
+
+    def set_working_directory(self, working_directory: Path) -> None:
+        working_directory.mkdir(parents=True, exist_ok=True)
+        self.working_directory = working_directory
+
+    @property
+    def log_directory(self) -> Path:
+        """Return the directory storing logs of the task's execution."""
+        assert self.working_directory
+        return self.working_directory / "logs"
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """
@@ -425,12 +434,8 @@ class BaseExternalTask[
 
         The caller must call .close() when finished writing.
         """
-        if self._debug_log_files_directory is None:
-            self._debug_log_files_directory = tempfile.TemporaryDirectory(
-                prefix="debusine-task-debug-log-files-"
-            )
-
-        debug_file = Path(self._debug_log_files_directory.name) / filename
+        debug_file = self.log_directory / filename
+        debug_file.parent.mkdir(exist_ok=True)
         return debug_file.open(mode)
 
     @classmethod
@@ -694,11 +699,12 @@ class BaseExternalTask[
         """Set the object to access the server."""
         self.debusine = debusine
 
-    @staticmethod
     @contextmanager
-    def _temporary_directory() -> Generator[Path]:
+    def _temporary_directory(self, prefix: str) -> Generator[Path]:
+        assert self.working_directory
         with tempfile.TemporaryDirectory(
-            prefix="debusine-fetch-exec-upload-"
+            prefix=f"{prefix}-",
+            dir=self.working_directory,
         ) as directory:
             yield Path(directory)
 
@@ -767,7 +773,14 @@ class BaseExternalTask[
         download_directory: Path,  # noqa: ARG002, U100
         execute_directory: Path,  # noqa: ARG002, U100
     ) -> None:
-        """Prepare the execution environment to do the main work of the task."""
+        """
+        Prepare the execution environment to do the main work of the task.
+
+        :param download_directory: Directory where required artifacts were
+            previously downloaded by self.fetch_input(download_directory).
+        :param execute_directory: Directory where the task is expected to
+            do its job.
+        """
         # Do nothing by default.
 
     @abstractmethod
@@ -775,7 +788,13 @@ class BaseExternalTask[
         self,
         execute_directory: Path,  # noqa: ARG002, U100
     ) -> WorkRequestResults:
-        """Do the main work of the task."""
+        """
+        Do the main work of the task.
+
+        :param execute_directory: Temporary directory prepared by the worker
+            and by former steps of the task (prepare_to_run notably) where the
+            task is expected to do its job.
+        """
 
     def check_directory_for_consistency_errors(
         self,
@@ -830,8 +849,8 @@ class BaseExternalTask[
             incompatible with the worker.
         """
         with (
-            self._temporary_directory() as execute_directory,
-            self._temporary_directory() as download_directory,
+            self._temporary_directory("exec") as execute_directory,
+            self._temporary_directory("fetch") as download_directory,
             self.open_debug_log_file("stages.log") as stages_log,
         ):
 
@@ -901,8 +920,7 @@ class BaseExternalTask[
         if execution_result == WorkRequestResults.SUCCESS:
             # We mainly care about stages.log for failures.  It's rather
             # boring for successes.
-            assert self._debug_log_files_directory is not None
-            (Path(self._debug_log_files_directory.name) / "stages.log").unlink()
+            (self.log_directory / "stages.log").unlink()
 
         return execution_result
 
@@ -910,17 +928,17 @@ class BaseExternalTask[
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
 
-        The logs might exist in self._debug_log_files_directory and were
-        added via self.open_debug_log_file() or self.create_debug_log_file().
+        The logs might exist in self.log_directory and were
+        added via self.open_debug_log_file() or self.append_debug_log_file().
 
         For each self._source_artifacts_ids: create a relation from
         WorkRequestDebugLogs to source_artifact_id.
         """
-        if self._debug_log_files_directory is None:
+        if not self.log_directory.exists():
             return
 
         work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
-            files=Path(self._debug_log_files_directory.name).glob("*")
+            files=self.log_directory.glob("*")
         )
 
         assert self.debusine
@@ -937,8 +955,7 @@ class BaseExternalTask[
                 RelationType.RELATES_TO,
             )
 
-        self._debug_log_files_directory.cleanup()
-        self._debug_log_files_directory = None
+        shutil.rmtree(self.log_directory)
 
 
 class BaseTaskWithExecutor[
@@ -985,10 +1002,12 @@ class BaseTaskWithExecutor[
         assert self.dynamic_data
         assert self.dynamic_data.environment_id
         assert self.workspace_name
+        assert self.working_directory
         self.executor = executor_class(self.backend)(
             self.debusine,
             self.dynamic_data.environment_id,
             workspace=self.workspace_name,
+            working_directory=self.working_directory,
         )
         self.executor.download_image()
 
@@ -1066,9 +1085,15 @@ class BaseTaskWithExecutor[
         if self.executor_instance:
             self.executor_instance.create_user()
             non_root_user = self.executor_instance.non_root_user
+            self.executor_instance.mkdir(
+                download_directory.parent,
+                user=non_root_user,
+                group=non_root_user,
+                parents=True,
+            )
             self.executor_instance.directory_push(
                 download_directory,
-                Path("/tmp"),
+                download_directory.parent,
                 user=non_root_user,
                 group=non_root_user,
             )
@@ -1076,6 +1101,7 @@ class BaseTaskWithExecutor[
                 execute_directory,
                 user=non_root_user,
                 group=non_root_user,
+                parents=True,
             )
 
     def run_executor_command(
@@ -1127,7 +1153,7 @@ class RunCommandTask[
 
     They must also implement ``configure_for_execution()``,
     ``fetch_input()``, ``check_directory_for_consistency_errors()``, and
-    ``upload_artifacts()``, as documented by :py:class:`BaseTaskWithExecutor`.
+    ``upload_artifacts()``, as documented by :py:class:`BaseExternalTask`.
     (They do not need to implement ``run()``, but may do so if they need to
     run multiple commands rather than just one.)
 
@@ -1137,7 +1163,9 @@ class RunCommandTask[
 
     Command execution uses process groups to make sure that the command and
     possible spawned commands are finished, and cancels the execution of the
-    command if ``BaseExternalTask.aborted()`` is True.
+    command if ``BaseExternalTask.aborted()`` is True. If the task also
+    inherits from BaseTaskWithExecutor, then the command is run inside
+    an executor instance.
 
     Optionally: _cmdline_as_root() and _cmd_env() may be implemented, to
     customize behaviour.
@@ -1157,13 +1185,21 @@ class RunCommandTask[
     @override
     def run(self, execute_directory: Path) -> WorkRequestResults:
         """
-        Run a single command via the executor.
+        Run the command returned by ``self._cmdline()``.
+
+        The command is executed with ``execute_directory`` as the current
+        directory. That directory is a dedicated temporary directory setup
+        by the worker for use by the task.
+
+        When RunCommandTask is combined with BaseTaskWithExecutor, then
+        the command is executed inside the executor instance.
 
         .. note::
 
           If the member variable CAPTURE_OUTPUT_FILENAME is set:
           create a file with its name with the stdout of the command. Otherwise,
-          the stdout of the command is saved in self.CMD_LOG_FILENAME).
+          the stdout of the command is saved in self.CMD_LOG_FILENAME together
+          with stderr's output.
         """
         cmd = self._cmdline()
         self.logger.info("Executing: %s", " ".join(cmd))
@@ -1188,7 +1224,8 @@ class RunCommandTask[
         """
         Sub-tasks can evaluate if the task was a success or failure.
 
-        By default, return True (success). Sub-classes can re-implement it.
+        By default, return SUCCESS if returncode is 0, FAILURE otherwise.
+        Sub-classes can re-implement it.
 
         :param returncode: return code of the command, or None if aborted
         :param execute_directory: directory with the output of the task

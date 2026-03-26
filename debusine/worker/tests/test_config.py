@@ -35,6 +35,15 @@ class ConfigHandlerTests(TestCase):
             cls.create_configuration(temp_directory)
             yield temp_directory
 
+    @contextlib.contextmanager
+    def assert_fails_with(self, log_message: str) -> Generator[None]:
+        """Ensure the process exits with code 3 and logs an error"""
+        with (
+            self.assertLogsContains(log_message),
+            self.assertRaisesSystemExit(3),
+        ):
+            yield
+
     def test_get_section_key_missing_section(self) -> None:
         """
         ConfigHandler._get_section_key with a non-existing section aborts.
@@ -65,7 +74,7 @@ class ConfigHandlerTests(TestCase):
             config_handler = ConfigHandler(directories=[config_dir])
 
             log_message = (
-                'Missing required key "api-url" in General section in '
+                'Missing required key "non-existing-key" in General section in '
                 f'the configuration file ({config_dir}/config.ini)'
             )
 
@@ -97,6 +106,29 @@ class ConfigHandlerTests(TestCase):
 
             self.assertIsNone(value)
 
+    def test_simple_properties(self) -> None:
+        _config = {
+            "api-url": "https://example.com",
+            "log-file": "/var/log/foobar",
+            "log-level": "DEBUG",
+        }
+        with self.configuration_temp_directory(_config) as temp_directory:
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(config.api_url, "https://example.com")
+            self.assertEqual(config.log_file, "/var/log/foobar")
+            self.assertEqual(config.log_level, "DEBUG")
+        # Second access to return the cached value
+        self.assertEqual(config.api_url, "https://example.com")
+
+    def test_api_url_fails_when_https_is_required(self) -> None:
+        _config = {"api-url": "http://example.com"}
+        with self.configuration_temp_directory(_config) as temp_directory:
+            config = ConfigHandler(
+                directories=[temp_directory], require_https=True
+            )
+            with self.assert_fails_with("does not use HTTPS"):
+                config.api_url
+
     def test_choose_from_force_directory_succeeds(self) -> None:
         """ConfigHandler._choose_directory returns the passed directory."""
         with self._temporary_config_directory() as temp_directory:
@@ -119,10 +151,7 @@ class ConfigHandlerTests(TestCase):
             f"Configuration directory cannot be found in: ['{directory}']"
         )
 
-        with (
-            self.assertLogsContains(log_message),
-            self.assertRaisesSystemExit(3),
-        ):
+        with self.assert_fails_with(log_message):
             ConfigHandler._choose_directory(directories=[directory])
 
     def test_choose_from_default_directories_fails(self) -> None:
@@ -140,8 +169,7 @@ class ConfigHandlerTests(TestCase):
             mock.patch.object(
                 ConfigHandler, 'default_directories', new=[directory]
             ),
-            self.assertLogsContains(log_message),
-            self.assertRaisesSystemExit(3),
+            self.assert_fails_with(log_message),
         ):
             ConfigHandler()
 
@@ -278,10 +306,7 @@ class ConfigHandlerTests(TestCase):
                     'by group or others'
                 )
 
-                with (
-                    self.assertLogsContains(log_message),
-                    self.assertRaisesSystemExit(3),
-                ):
+                with self.assert_fails_with(log_message):
                     getattr(config, prop)
 
     def test_token_is_cached(self) -> None:
@@ -397,6 +422,29 @@ class ConfigHandlerTests(TestCase):
             mocked_activation_token.assert_called_once_with()
             debusine_url.assert_called_once_with()
 
+    def test_invalid_configuration_missing_debusine_url(self) -> None:
+        with self.configuration_temp_directory({}) as temp_directory:
+            config = ConfigHandler(directories=[temp_directory])
+            log_message = (
+                f'Missing required key "api-url" in General '
+                f'section in the configuration file '
+                f'({config.active_configuration_file})'
+            )
+            with self.assert_fails_with(log_message):
+                config.validate_config_or_fail()
+
+    def test_invalid_configuration_missing_general_section(self) -> None:
+        """Worker() raises an exception: [General] section is not available."""
+        config_temp_directory = self.create_temp_config_directory({})
+        config = ConfigHandler(directories=[config_temp_directory.as_posix()])
+
+        log_message = (
+            f'Missing required section "General" in the configuration file '
+            f'({config.active_configuration_file})'
+        )
+        with self.assert_fails_with(log_message):
+            config.validate_config_or_fail()
+
     def test_etc_config_lower_priority(self) -> None:
         """/etc/debusine/worker is the last directory to use for config."""
         self.assertEqual(
@@ -410,11 +458,33 @@ class ConfigHandlerTests(TestCase):
             os.unlink(config_ini)
             log_message = f'Cannot read {config_ini}'
 
-            with (
-                self.assertLogsContains(log_message),
-                self.assertRaisesSystemExit(3),
-            ):
+            with self.assert_fails_with(log_message):
                 ConfigHandler(directories=[temp_directory])
+
+    def test_working_directory(self) -> None:
+        with self.configuration_temp_directory(
+            {"working-directory": "/srv/worker"}
+        ) as temp_directory:
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(config.working_directory, Path('/srv/worker'))
+
+    def test_working_directory_defaults_to_home_directory(self) -> None:
+        with (
+            self.configuration_temp_directory({}) as temp_directory,
+            mock.patch.dict('os.environ', {'HOME': '/home/user'}),
+        ):
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(
+                config.working_directory, Path('/home/user/workdir')
+            )
+
+    def test_working_directory_default_value_no_home(self) -> None:
+        with (
+            self.configuration_temp_directory({}) as temp_directory,
+            mock.patch.dict('os.environ', {}, clear=True),
+        ):
+            config = ConfigHandler(directories=[temp_directory])
+            self.assertEqual(config.working_directory, Path('/tmp'))
 
     @staticmethod
     def create_configuration(

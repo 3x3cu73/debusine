@@ -10,7 +10,6 @@
 """Unit tests for base signing task classes."""
 
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import override
 from unittest import mock
 
@@ -21,7 +20,10 @@ from debusine.artifacts.models import WorkRequestResults
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks import FALLBACK_ARCHITECTURE
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
-from debusine.tasks.tests.helpers import SampleBaseExternalTask
+from debusine.tasks.tests.helpers import (
+    ExternalTaskHelperMixin,
+    SampleBaseExternalTask,
+)
 
 
 class SampleBaseSigningTask(
@@ -90,16 +92,14 @@ class BaseSigningTaskTests(TestCase):
         self.assertEqual(self.task.can_run_on(metadata), False)
 
 
-class BaseSigningTaskTransactionTests(TransactionTestCase):
+class BaseSigningTaskTransactionTests(
+    ExternalTaskHelperMixin[SampleBaseSigningTask], TransactionTestCase
+):
     """Test transactional behaviour of :py:class:`BaseSigningTask`."""
 
     def test_runs_in_transaction(self) -> None:
         """Tasks are executed in a transaction."""
-        task = SampleBaseSigningTask({}, {})
-        task._debug_log_files_directory = TemporaryDirectory(
-            prefix="debusine-tests-"
-        )
-        self.addCleanup(task._debug_log_files_directory.cleanup)
+        task = self.configure_task()
         with mock.patch.object(
             task, "_upload_work_request_debug_logs", autospec=True
         ):

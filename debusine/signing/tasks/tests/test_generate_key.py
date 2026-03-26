@@ -55,11 +55,6 @@ class GenerateKeyTests(
         """Integration test: generate and store a real UEFI key."""
         service_private_key = PrivateKey.generate()
         debusine_mock = self.mock_debusine(self.task)
-        self.task.work_request_id = 1
-        self.task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -93,8 +88,8 @@ class GenerateKeyTests(
                 public_key=base64.b64encode(key.public_key).decode(),
                 description="A UEFI key",
             ),
-            workspace="System",
-            work_request=1,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )
 
     def test_openpgp_upload(self) -> None:
@@ -105,11 +100,6 @@ class GenerateKeyTests(
         }
         service_private_key = PrivateKey.generate()
         debusine_mock = self.mock_debusine(self.task)
-        self.task.work_request_id = 1
-        self.task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -145,8 +135,8 @@ class GenerateKeyTests(
                 public_key=base64.b64encode(key.public_key).decode(),
                 description="An OpenPGP upload key",
             ),
-            workspace="System",
-            work_request=1,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )
 
     def test_openpgp_repository(self) -> None:
@@ -157,11 +147,6 @@ class GenerateKeyTests(
         }
         service_private_key = PrivateKey.generate()
         debusine_mock = self.mock_debusine(self.task)
-        self.task.work_request_id = 1
-        self.task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        self.task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -197,18 +182,13 @@ class GenerateKeyTests(
                 public_key=base64.b64encode(key.public_key).decode(),
                 description="An OpenPGP repository key",
             ),
-            workspace="System",
-            work_request=1,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )
 
     def test_generate_failure(self) -> None:
         """If key generation fails, the task does not upload a signing key."""
         debusine_mock = self.mock_debusine(self.task)
-        self.task.work_request_id = 1
-        self.task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        self.task._debug_log_files_directory = debug_log_files_directory
 
         with mock.patch.object(
             Key.objects,
@@ -229,14 +209,12 @@ class GenerateKeyTests(
                 category=WorkRequestDebugLogs._category,
                 data=EmptyArtifactData(),
                 files={
-                    "stages.log": (
-                        Path(debug_log_files_directory.name) / "stages.log"
-                    ),
+                    "stages.log": self.task.log_directory / "stages.log",
                     "cmd-output.log": (
-                        Path(debug_log_files_directory.name) / "cmd-output.log"
+                        self.task.log_directory / "cmd-output.log"
                     ),
                     "execution.log": (
-                        Path(debug_log_files_directory.name) / "execution.log"
+                        self.task.log_directory / "execution.log"
                     ),
                 },
                 content_types={
@@ -245,6 +223,6 @@ class GenerateKeyTests(
                     "execution.log": "text/plain; charset=utf-8",
                 },
             ),
-            workspace="System",
-            work_request=1,
+            workspace=self.task.workspace_name,
+            work_request=self.task.work_request_id,
         )

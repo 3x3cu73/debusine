@@ -46,6 +46,7 @@ import asyncio
 import functools
 import logging
 import secrets
+import shutil
 import signal
 import socket
 import time as tm
@@ -107,6 +108,7 @@ class Worker:
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
         config: ConfigHandler | None = None,
+        working_directory: str | None = None,
     ) -> None:
         """
         Initialize Worker.
@@ -136,6 +138,8 @@ class Worker:
             self._config = config
 
         self._setup_logging()
+
+        self._setup_workdir(working_directory)
 
         self._config.validate_config_or_fail()
 
@@ -186,6 +190,29 @@ class Worker:
             logger=logging.getLogger(),
             scope=scope,
         )
+
+    def _setup_workdir(self, working_directory: str | None) -> None:
+        if working_directory:
+            self._workdir = Path(working_directory)
+        else:
+            self._workdir = self._config.working_directory
+
+        # Create the working directory if needed
+        try:
+            self._workdir.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            self._fail(
+                f"could not create working directory '{self._workdir}': {e}"
+            )
+
+    def _clean_workdir(self) -> None:
+        """Clean the working directory from interrupted work requests."""
+        for entry in self._workdir.iterdir():
+            if entry.is_dir() and entry.name.startswith("WR-"):
+                try:
+                    shutil.rmtree(entry)
+                except OSError as e:
+                    logging.warning("Failed to remove '%s': %s", entry, str(e))
 
     def _setup_logging(self) -> None:
         """
@@ -696,6 +723,11 @@ class Worker:
 
         assert self._task_running.TASK_TYPE == work_request.task_type
         assert isinstance(self._task_running, BaseExternalTask)
+
+        # Clean working directory and setup a directory for this work request
+        self._clean_workdir()
+        work_request_workdir = self._workdir / f"WR-{work_request.id}"
+        self._task_running.set_working_directory(work_request_workdir)
 
         self._task_running.configure_server_access(client)
         self._task_running.work_request_id = work_request.id

@@ -175,6 +175,20 @@ class ConfigHandler(ConfigParser):
         """Return the log-level or None."""
         return self._get_section_key('General', 'log-level', required=False)
 
+    @property
+    def working_directory(self) -> Path:
+        """Return the directory where the worker will execute jobs."""
+        workdir = self._get_section_key(
+            'General', 'working-directory', required=False
+        )
+        homedir = os.environ.get('HOME')
+        if workdir:
+            return Path(workdir)
+        elif homedir:
+            return Path(homedir) / 'workdir'
+        else:
+            return Path('/tmp')
+
     @overload
     def _get_section_key(
         self, section: str, key: str, *, required: Literal[True] = True
@@ -211,7 +225,7 @@ class ConfigHandler(ConfigParser):
             if required is False:
                 return None
             self._fail(
-                f'Missing required key "api-url" in General section '
+                f'Missing required key "{key}" in General section '
                 f'in the configuration file '
                 f'({self.active_configuration_file})'
             )

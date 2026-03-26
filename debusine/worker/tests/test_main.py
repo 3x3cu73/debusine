@@ -12,6 +12,7 @@
 import contextlib
 import io
 import signal
+from pathlib import Path
 from unittest import mock
 from unittest.mock import AsyncMock
 
@@ -21,8 +22,6 @@ from debusine.worker.__main__ import main
 
 class MainTests(TestCase):
     """Tests for __main__ (Worker's CLI launcher)."""
-
-    DEFAULT_ARGV = ['--log-file', '/dev/null']
 
     def setUp(self) -> None:
         """Initialize test."""
@@ -77,7 +76,10 @@ class MainTests(TestCase):
             'debusine.worker._worker.ConfigHandler', autospec=True
         )
         self.config_handler_mocked = config_handler_patcher.start()
-        self.config_handler_mocked().log_level = None
+        instance = self.config_handler_mocked.return_value
+        instance.log_level = None
+        instance.log_file = None
+        instance.working_directory = Path('/tmp')
         self.addCleanup(config_handler_patcher.stop)
 
     def patch_worker_main(self) -> mock.MagicMock:
@@ -94,7 +96,7 @@ class MainTests(TestCase):
         """Worker's main entry point calls Worker().main()."""
         mocked_main = self.patch_worker_main()
 
-        main(self.DEFAULT_ARGV)
+        main([])
 
         mocked_main.assert_awaited_once()
         self.config_handler_mocked.assert_called()
@@ -109,18 +111,31 @@ class MainTests(TestCase):
 
         return worker_mocked
 
-    def test_main_entry_point_log_file(self) -> None:
+    def test_worker_parameters(self) -> None:
         """Worker main entry point calls run_worker() with the right params."""
         worker_mocked = self.patch_worker()
 
-        main(['--log-file', '/dev/null'])
+        main(
+            [
+                '--log-file',
+                '/dev/null',
+                '--log-level',
+                'DEBUG',
+                '--working-directory',
+                '/tmp',
+            ]
+        )
 
-        worker_mocked.assert_called_with(log_file='/dev/null', log_level=None)
+        worker_mocked.assert_called_with(
+            log_file='/dev/null', log_level='DEBUG', working_directory='/tmp'
+        )
 
-    def test_main_entry_point_no_log_file(self) -> None:
+    def test_default_worker_parameters(self) -> None:
         """Worker main entry point calls run_worker() with the right params."""
         worker_mocked = self.patch_worker()
 
         main([])
 
-        worker_mocked.assert_called_with(log_file=None, log_level=None)
+        worker_mocked.assert_called_with(
+            log_file=None, log_level=None, working_directory=None
+        )

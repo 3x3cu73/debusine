@@ -558,8 +558,12 @@ class IncusExecutorCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.run_incus_cmd = run_incus_cmd_patcher.start()
         self.addCleanup(run_incus_cmd_patcher.stop)
 
+        self.workdir = self.create_temporary_directory()
         self.executor = self.executor_cls(
-            self.debusine_api, 42, workspace="workspace"
+            self.debusine_api,
+            42,
+            workspace="workspace",
+            working_directory=self.workdir,
         )
 
     def test_available(self) -> None:

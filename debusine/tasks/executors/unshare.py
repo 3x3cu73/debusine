@@ -39,13 +39,18 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
     """Support the unshare(1) executor."""
 
     system_image: ArtifactResponse
+    working_directory: Path
     _image_cache: ImageCache
     _local_path: Path | None = None
 
     image_category = ExecutorImageCategory.TARBALL
 
     def __init__(
-        self, debusine_api: Debusine, system_image_id: int, workspace: str
+        self,
+        debusine_api: Debusine,
+        system_image_id: int,
+        workspace: str,
+        working_directory: Path,
     ):
         """
         Instantiate an UnshareExecutor.
@@ -58,6 +63,7 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
         )
         self._extracted: Path | None = None
         self.system_image = self._image_cache.image_artifact(system_image_id)
+        self.working_directory = working_directory
 
     @classmethod
     def available(cls) -> bool:
@@ -97,7 +103,7 @@ class UnshareExecutor(ExecutorInterface, backend_name=BackendType.UNSHARE):
                 "been called and set self._local_path"
             )
 
-        return UnshareInstance(self._local_path)
+        return UnshareInstance(self._local_path, self.working_directory)
 
     def autopkgtest_virt_server(self) -> str:
         """Return the name of the autopkgtest-virt-server for this backend."""
@@ -148,11 +154,12 @@ class UnshareInstance(InstanceInterface):
     unshare_command = "unshare"
     _unshare_default_args = ["--map-users=auto", "--map-groups=auto"]
 
-    def __init__(self, image: Path):
+    def __init__(self, image: Path, working_directory: Path):
         """Initialize the object."""
         super().__init__()
         self._image = image
         self._extracted: Path | None = None
+        self.working_directory: Path = working_directory
 
     @property
     def _root(self) -> Path:
@@ -170,7 +177,7 @@ class UnshareInstance(InstanceInterface):
         """Start the instance, making it ready to run commands."""
         # extracted directory is deleted by UnshareInstance.stop()
         self._extracted = Path(
-            tempfile.mkdtemp(prefix="debusine-executor-unshare-")
+            tempfile.mkdtemp(prefix="unshare-", dir=self.working_directory)
         )
 
         # The directory, by default, has permissions 700. To extract the

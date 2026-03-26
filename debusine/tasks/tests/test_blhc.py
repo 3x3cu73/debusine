@@ -10,7 +10,6 @@
 """Unit tests for the blhc task support on the worker."""
 
 import itertools
-from pathlib import Path
 from unittest.mock import call, patch
 
 from debian.debian_support import Version
@@ -171,10 +170,8 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
         files = sorted([str(file1), str(file2)])
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
         self.assertEqual(
             log_file_contents,

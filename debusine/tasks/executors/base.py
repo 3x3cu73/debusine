@@ -97,7 +97,11 @@ class ExecutorInterface(ABC):
 
     @abstractmethod
     def __init__(
-        self, debusine_api: Debusine, system_image_id: int, workspace: str
+        self,
+        debusine_api: Debusine,
+        system_image_id: int,
+        workspace: str,
+        working_directory: Path,
     ) -> None:
         """
         Instantiate an ExecutorInterface.
@@ -402,7 +406,8 @@ class InstanceInterface(ABC):
         try:
             self._run_check_output(cmd)
         except CalledProcessError as e:
-            if e.returncode == 1 and e.stderr.endswith("File exists"):
+            stderr = e.stderr or ''
+            if e.returncode == 1 and stderr.endswith("File exists"):
                 raise FileExistsError(
                     f'Cannot create directory: "{target}" already exists'
                 )
@@ -494,7 +499,7 @@ class InstanceInterface(ABC):
             text=True,
             run_as_root=True,
             stdout=PIPE,
-            stderr=None,
+            stderr=PIPE,
             check=True,
         ).stdout
 

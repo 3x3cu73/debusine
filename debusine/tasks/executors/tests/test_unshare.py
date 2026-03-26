@@ -44,8 +44,12 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(self.debusine_api)
 
+        self.workdir = self.create_temporary_directory()
         self.executor = UnshareExecutor(
-            self.debusine_api, 42, workspace="workspace"
+            self.debusine_api,
+            42,
+            workspace="workspace",
+            working_directory=self.workdir,
         )
 
     def test_backend_name(self) -> None:
@@ -153,8 +157,9 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
     def test_get_statistics_with_instance(self) -> None:
         """`get_statistics` returns all statistics with an instance."""
         image_file = self.create_temporary_file()
-        instance = UnshareInstance(image_file)
-        instance._extracted = self.create_temporary_directory()
+        working_directory = self.create_temporary_directory()
+        instance = UnshareInstance(image_file, working_directory)
+        instance._extracted = working_directory
         instance._root.mkdir()
         statvfs = os.statvfs(instance._root)
         memory = psutil.virtual_memory()
@@ -186,8 +191,9 @@ class UnshareInstanceTests(TestCase):
         """Initialize test."""
         super().setUp()
         self.image_file = self.create_temporary_file()
+        self.working_directory = self.create_temporary_directory()
 
-        self.instance = UnshareInstance(self.image_file)
+        self.instance = UnshareInstance(self.image_file, self.working_directory)
 
         (
             self.run_unshare_command_patcher,

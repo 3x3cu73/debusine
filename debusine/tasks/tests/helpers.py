@@ -212,20 +212,19 @@ class ExternalTaskTestCase[TaskClass: BaseExternalTask[Any, Any]](
         self.resolver = MockFieldResolver()
 
     @override
+    def task_setup(self, task: TaskClass) -> None:
+        super().task_setup(task)
+        # The following values are set by the Worker
+        task.work_request_id = 147
+        task.workspace_name = "testing"
+        task.working_directory = Path(self.create_temporary_directory())
+
+    @override
     def task_create(self, **kwargs: Any) -> TaskClass:
         task_data = self.task_data.copy()
         task_data.update(kwargs)
         task = self.task_class(task_data)
-        # task.workspace_name and task.work_request_id are set by the Worker
-        task.work_request_id = 147
-        task.workspace_name = "testing"
         return task
-
-    @override
-    def task_teardown(self, task: TaskClass) -> None:
-        if task._debug_log_files_directory:
-            task._debug_log_files_directory.cleanup()
-        super().task_teardown(task)
 
     def get_subject(self) -> str | None:
         """Compute the subject for this task."""
@@ -277,7 +276,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         task_data: dict[str, Any] | None = None,
         override: dict[str, Any] | None = None,
         remove: list[str] | None = None,
-    ) -> None:
+    ) -> TaskClass:
         """
         Run self.task.configure(task_data) with different inputs.
 
@@ -305,7 +304,7 @@ class TaskHelperMixin[TaskClass: BaseExternalTask[Any, Any]](
         # Call self.task to instantiate it, as some test methods call
         # configure_task as a way of instantiating a task with the given
         # arguments and see if it breaks
-        self.task
+        return self.task
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Invoke can_run_on."""

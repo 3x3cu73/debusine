@@ -226,11 +226,8 @@ class ExtractForSigningTests(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
-            Path(
-                self.task._debug_log_files_directory.name, "fetch_input.log"
-            ).read_text(),
+            (self.task.log_directory / "fetch_input.log").read_text(),
             "Expected template_artifact to be of category "
             "debian:binary-package; got debusine:test\n",
         )
@@ -254,11 +251,8 @@ class ExtractForSigningTests(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-        assert self.task._debug_log_files_directory is not None
         self.assertEqual(
-            Path(
-                self.task._debug_log_files_directory.name, "fetch_input.log"
-            ).read_text(),
+            (self.task.log_directory / "fetch_input.log").read_text(),
             "Expected template_artifact file name to match *.deb; "
             "got hello-signed-template.udeb\n",
         )

@@ -1070,10 +1070,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
 
         self.assertEqual(
@@ -1600,9 +1598,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             self.task._extract_package_name_arch(dsc), (None, None)
         )
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
         self.assertEqual(log_file_contents, f"{dsc} is not a valid .dsc file\n")

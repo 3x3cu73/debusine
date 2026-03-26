@@ -158,9 +158,8 @@ class MakeSourcePackageUploadTests(
 
         self.assertFalse(result)
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
+            self.task.log_directory / "fetch_input.log"
         ).read_text()
         self.assertEqual(
             log_file_contents,

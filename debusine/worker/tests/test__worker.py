@@ -91,14 +91,16 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.api_url = str(self.server.make_url('')) + "/api"
 
-        self.config_temp_directory = self.create_temp_config_directory(
+        self.temp_config_directory = self.create_temp_config_directory(
             {'General': {'api-url': self.api_url}}
         )
 
         self.config = ConfigHandler(
-            directories=[self.config_temp_directory.as_posix()]
+            directories=[self.temp_config_directory.as_posix()]
         )
-        self.config['General']['log-file'] = '/dev/null'
+        self.config['General']['log-file'] = str(
+            self.temp_config_directory / 'worker.log'
+        )
 
         self.default_sigint_handler = signal.getsignal(signal.SIGINT)
         self.default_sigterm_handler = signal.getsignal(signal.SIGTERM)
@@ -124,27 +126,43 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     def setup_worker(
         self,
-        config: ConfigHandler | None = None,
         *,
         connect: bool = False,
         log_file: str | None = None,
         log_level: str | None = None,
+        working_directory: str | None = None,
         worker_type: Literal[
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
         assert_raise_try_again_called: bool = False,
         disable_endless_retry: bool = True,
+        dont_use_working_directory: bool = False,
+        dont_setup_logging: bool = False,
     ) -> None:
-        """Set a new worker to self.worker (with config or self.config)."""
-        if config is None:
-            config = self.config
+        """Set a new worker to self.worker."""
+        # Always pass a temporary directory to avoid polluting $HOME
+        kwargs = {
+            "working_directory": working_directory
+            or self.temp_config_directory.as_posix(),
+        }
+        if dont_use_working_directory:
+            del kwargs["working_directory"]
+
+        # Disable the logging configuration, it makes it hard to test the logs
+        if dont_setup_logging:
+            patcher = mock.patch.object(Worker, "_setup_logging")
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
         self.worker = Worker(
             log_file=log_file,
             log_level=log_level,
             worker_type=worker_type,
-            config=config,
+            config=self.config,
+            **kwargs,
         )
+
+        # Don't risk triggering local hooks
         self.worker.AFTER_WORK_REQUEST_HOOK_DIR = Path("/nonexistent")
 
         try:
@@ -203,14 +221,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         config_handler_mocked = patch.start()
         self.addCleanup(patch.stop)
-
+        instance = config_handler_mocked.return_value
+        instance.working_directory = Path('/tmp')
         return config_handler_mocked
 
     def test_worker_init(self) -> None:
         """Init without any keyword."""
         mocked_config_handler = self.patch_config_handler()
 
-        worker = Worker(log_file="/dev/null", log_level="WARNING")
+        worker = Worker(
+            log_file="/dev/null",
+            log_level="WARNING",
+            working_directory=self.temp_config_directory.as_posix(),
+        )
 
         # Worker() created a ConfigHandler default object and set it
         # to Worker._config
@@ -225,6 +248,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             log_file="/dev/null",
             log_level="WARNING",
             worker_type=WorkerType.SIGNING,
+            working_directory=self.temp_config_directory.as_posix(),
         )
 
         self.assertIsNotNone(worker._config)
@@ -242,6 +266,58 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         assert self.worker is not None
 
         self.assertIs(self.worker._config, self.config)
+
+    def test_worker_init_bad_working_directory(self) -> None:
+        with (
+            self.assertLogsContains("could not create working directory"),
+            self.assertRaisesSystemExit(3),
+        ):
+            self.setup_worker(
+                working_directory="/nonexistent",
+                dont_setup_logging=True,
+            )
+
+    def test_worker_init_working_directory_from_config(self) -> None:
+        mydir = self.temp_config_directory / "foobar"
+        self.config['General']['working-directory'] = str(mydir)
+
+        self.setup_worker(dont_use_working_directory=True)
+
+        assert self.worker is not None
+        self.assertEqual(self.worker._workdir, mydir)
+
+    def test_clean_working_directory(self) -> None:
+        """worker._clean_workdir() cleans up working directory."""
+        self.setup_worker()
+        assert self.worker is not None
+        # Files that will be dropped
+        work_request_dir = self.temp_config_directory / "WR-123"
+        sample_file = work_request_dir / "sample.txt"
+        work_request_dir.mkdir(parents=True)
+        sample_file.write_text("sample text")
+        # Files that will be kept
+        random_dir = self.temp_config_directory / "random"
+        random_dir.mkdir()
+
+        self.worker._clean_workdir()
+
+        self.assertFalse(sample_file.exists())
+        self.assertFalse(work_request_dir.exists())
+        self.assertTrue(random_dir.exists())
+
+    def test_clean_working_directory_with_failing_rmtree(self) -> None:
+        """worker._clean_workdir() fails gracefully when rmtree fails."""
+        self.setup_worker()
+        assert self.worker is not None
+        # Files that will be dropped
+        work_request_dir = self.temp_config_directory / "WR-123"
+        work_request_dir.mkdir(parents=True)
+        with (
+            self.assertLogsContains(f"Failed to remove '{work_request_dir}'"),
+            mock.patch("shutil.rmtree") as mock_rmtree,
+        ):
+            mock_rmtree.side_effect = OSError("error")
+            self.worker._clean_workdir()
 
     def test_registration_success(self) -> None:
         """
@@ -745,7 +821,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             return_value=create_artifact_response(id=1),
         ):
             self.worker._task_running.executor = UnshareExecutor(
-                mock.create_autospec(Debusine), 1, workspace="workspace"
+                mock.create_autospec(Debusine),
+                1,
+                workspace="workspace",
+                working_directory=self.worker._workdir,
             )
         self.worker._task_statistics = RuntimeStatistics()
         GiB = 1024 * 1024 * 1024
@@ -904,7 +983,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             return_value=create_artifact_response(id=1),
         ):
             executor = UnshareExecutor(
-                mock.create_autospec(Debusine), 1, workspace="workspace"
+                mock.create_autospec(Debusine),
+                1,
+                workspace="workspace",
+                working_directory=self.worker._workdir,
             )
         GiB = 1024 * 1024 * 1024
 
@@ -1569,90 +1651,6 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         message_processed = await self.worker._process_message(msg, client)
 
         self.assertFalse(message_processed)
-
-    def patch_config_handler_fail(
-        self, config_handler: ConfigHandler
-    ) -> MagicMock:
-        """
-        Patch ConfigHandler._fail and returns mock.
-
-        side_effect is aligned with the behaviour of _fail.
-        """
-        patched = mock.patch.object(config_handler, '_fail', autospec=True)
-        fail_mocked = patched.start()
-        fail_mocked.side_effect = SystemExit(3)
-        self.addCleanup(patched.stop)
-
-        return fail_mocked
-
-    async def test_invalid_configuration_missing_debusine_url(self) -> None:
-        """Worker() raises an exception: api_url is not in [General]."""
-        config_temp_directory = self.create_temp_config_directory(
-            {'General': {}}
-        )
-        config = ConfigHandler(directories=[config_temp_directory.as_posix()])
-
-        log_message = (
-            f'Missing required key "api-url" in General '
-            f'section in the configuration file '
-            f'({config.active_configuration_file})'
-        )
-
-        fail_mocked = self.patch_config_handler_fail(config)
-
-        with self.assertRaisesSystemExit(3):
-            self.setup_worker(config)
-
-        fail_mocked.assert_called_with(log_message)
-
-    async def test_invalid_configuration_missing_general_section(self) -> None:
-        """Worker() raises an exception: [General] section is not available."""
-        config_temp_directory = self.create_temp_config_directory({})
-        config = ConfigHandler(directories=[config_temp_directory.as_posix()])
-
-        log_message = (
-            f'Missing required section "General" in the configuration file '
-            f'({config.active_configuration_file})'
-        )
-
-        fail_mocked = self.patch_config_handler_fail(config)
-
-        with self.assertRaisesSystemExit(3):
-            self.setup_worker(config)
-
-        fail_mocked.assert_called_with(log_message)
-
-    async def test_invalid_configuration_api_url_not_https(self) -> None:
-        """A worker configured to require an HTTPS api-url fails with HTTP."""
-        config_temp_directory = self.create_temp_config_directory(
-            {"General": {"api-url": "http://example.org/"}}
-        )
-        config = ConfigHandler(
-            directories=[config_temp_directory.as_posix()], require_https=True
-        )
-
-        log_message = (
-            f'api-url in {config.active_configuration_file} does not use '
-            f'HTTPS: http://example.org/'
-        )
-
-        fail_mocked = self.patch_config_handler_fail(config)
-
-        with self.assertRaisesSystemExit(3):
-            self.setup_worker(config)
-
-        fail_mocked.assert_called_with(log_message)
-
-    async def test_valid_configuration_api_url_https(self) -> None:
-        """A worker configured to require an HTTPS api-url accepts HTTPS."""
-        config_temp_directory = self.create_temp_config_directory(
-            {"General": {"api-url": "https://example.org/"}}
-        )
-        config = ConfigHandler(
-            directories=[config_temp_directory.as_posix()], require_https=True
-        )
-
-        self.setup_worker(config)
 
     def assert_functools_partial_equal(
         self, partial1: functools.partial[Any], partial2: functools.partial[Any]

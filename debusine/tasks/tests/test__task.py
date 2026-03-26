@@ -20,6 +20,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import textwrap
 import time as tm
 import traceback
@@ -187,13 +188,9 @@ class BaseTaskTests(TestCase):
         """Create the shared attributes."""
         super().setUp()
         self.task = SampleBaseTask1({})
+        self.task.set_working_directory(self.create_temporary_directory())
         self.task2 = SampleBaseTask2({"foo": "bar"})
-
-    def tearDown(self) -> None:
-        """Delete directory to avoid ResourceWarning."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
+        self.task2.set_working_directory(self.create_temporary_directory())
 
     def test_task_initialize_member_variables(self) -> None:
         """Member variables expected used in other methods are initialized."""
@@ -570,8 +567,7 @@ class BaseTaskTests(TestCase):
         # Add data into the file
         self.task.append_to_log_file(filename, contents)
 
-        assert self.task._debug_log_files_directory
-        file = Path(self.task._debug_log_files_directory.name) / filename
+        file = self.task.log_directory / filename
 
         self.assertEqual(file.read_text(), contents_str)
 
@@ -592,14 +588,8 @@ class BaseTaskTests(TestCase):
         with self.task.open_debug_log_file(filename) as file:
             file.write(line1)
 
-        # Verify BaseExternalTask._debug_log_files_directory contains the file
-        assert self.task._debug_log_files_directory
-        directory = Path(self.task._debug_log_files_directory.name)
+        log_file = self.task.log_directory / filename
 
-        self.assertTrue(directory.exists())
-        log_file = Path(self.task._debug_log_files_directory.name) / filename
-
-        self.assertEqual(log_file, directory / filename)
         self.assertEqual(log_file.read_text(), line1)
 
         # Verify by default is in append mode: we are adding to it
@@ -608,8 +598,6 @@ class BaseTaskTests(TestCase):
             file.write(line2)
 
         self.assertEqual(log_file.read_text(), f"{line1}{line2}")
-
-        self.task._debug_log_files_directory.cleanup()
 
     def test_open_debug_log_file_mode_is_used(self) -> None:
         """BaseExternalTask.open_debug_log_file() use the specified mode."""
@@ -622,8 +610,9 @@ class BaseTaskTests(TestCase):
         with self.task.open_debug_log_file(filename, mode="w") as f:
             f.write(line)
 
-        assert self.task._debug_log_files_directory
-        file = Path(self.task._debug_log_files_directory.name) / filename
+        file = self.task.log_directory / filename
+
+        # Only the second line is there, because we asked to overwrite
         self.assertEqual(file.read_text(), line)
 
     def patch_task__execute(self) -> MagicMock:
@@ -759,6 +748,15 @@ class BaseTaskTests(TestCase):
         )
         self.assertFalse(hasattr(task, "test_field"))
 
+    def test_setup_working_directory_creates_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_directory:
+            workdir = Path(temp_directory) / "workdir"
+            self.assertFalse(workdir.exists())
+
+            self.task.set_working_directory(workdir)
+
+            self.assertTrue(workdir.exists())
+
 
 class SampleBaseExternalTask1(
     SampleBaseExternalTask[BaseTaskData, BaseDynamicTaskData]
@@ -790,16 +788,13 @@ class BaseExternalTaskTests(TestCase):
         super().setUp()
         self.task = SampleBaseExternalTask1({})
         self.task2 = SampleBaseExternalTask2({"foo": "bar"})
+        tempdir = self.create_temporary_directory()
+        self.task.set_working_directory(tempdir / "task1")
+        self.task2.set_working_directory(tempdir / "task2")
         self.worker_metadata = {
             "system:worker_type": WorkerType.EXTERNAL,
             "system:architectures": native_architecture(),
         }
-
-    def tearDown(self) -> None:
-        """Delete temporary directory, if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
 
     def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""
@@ -839,15 +834,18 @@ class BaseExternalTaskTests(TestCase):
 
         The directory is deleted when the context finishes.
         """
-        with self.task._temporary_directory() as temp_dir:
-            self.assertIsInstance(temp_dir, Path)
-            self.assertTrue(temp_dir.is_dir())
-            self.assertTrue(
-                temp_dir.name.startswith("debusine-fetch-exec-upload-")
-            )
+        with tempfile.TemporaryDirectory() as basedir:
+            workdir = Path(basedir)
+            self.task.set_working_directory(workdir)
+            with self.task._temporary_directory("foobar") as temp_dir:
+                self.assertIsInstance(temp_dir, Path)
+                self.assertTrue(temp_dir.is_dir())
+                self.assertTrue(temp_dir.name.startswith("foobar-"))
+                self.assertEqual(workdir, temp_dir.parent)
 
-        # Ensure the temporary directory is deleted after the context is exited
-        self.assertFalse(temp_dir.exists())
+            # Ensure the temporary directory is deleted after the context is
+            # exited
+            self.assertFalse(temp_dir.exists())
 
     def test_fetch_artifact(self) -> None:
         """
@@ -924,10 +922,7 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
-        ).read_text()
+        log = (self.task.log_directory / "fetch_input.log").read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
@@ -951,10 +946,8 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
         log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
+            self.task.log_directory / "configure_for_execution.log"
         ).read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
@@ -977,10 +970,7 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name) / "execution.log"
-        ).read_text()
+        log = (self.task.log_directory / "execution.log").read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
@@ -1008,11 +998,7 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "post_execution.log"
-        ).read_text()
+        log = (self.task.log_directory / "post_execution.log").read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
@@ -1040,10 +1026,7 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name) / "consistency.log"
-        ).read_text()
+        log = (self.task.log_directory / "consistency.log").read_text()
 
         self.assertRegex(log, r"^Consistency error$")
 
@@ -1065,11 +1048,7 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "post_execution.log"
-        ).read_text()
+        log = (self.task.log_directory / "post_execution.log").read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
@@ -1095,11 +1074,7 @@ class BaseExternalTaskTests(TestCase):
         ):
             self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name)
-            / "post_execution.log"
-        ).read_text()
+        log = (self.task.log_directory / "post_execution.log").read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
@@ -1143,10 +1118,7 @@ class BaseExternalTaskTests(TestCase):
                 "INFO:debusine.tasks:Work request 1: Cleaning up",
             ],
         )
-        assert self.task._debug_log_files_directory
-        stages_log = (
-            Path(self.task._debug_log_files_directory.name) / "stages.log"
-        )
+        stages_log = self.task.log_directory / "stages.log"
         self.assertFalse(stages_log.exists())
 
     def test_execute_logs_progress_failure(self) -> None:
@@ -1186,10 +1158,7 @@ class BaseExternalTaskTests(TestCase):
                 "INFO:debusine.tasks:Work request 1: Cleaning up",
             ],
         )
-        assert self.task._debug_log_files_directory
-        stages_log = (
-            Path(self.task._debug_log_files_directory.name) / "stages.log"
-        )
+        stages_log = self.task.log_directory / "stages.log"
         stages_log_lines = []
         for line in stages_log.read_text().splitlines():
             d, message = line.split(maxsplit=1)
@@ -1242,9 +1211,8 @@ class BaseExternalTaskTests(TestCase):
             id=remote_artifact_id
         )
 
-        assert self.task._debug_log_files_directory
         work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
-            files=Path(self.task._debug_log_files_directory.name).glob("*")
+            files=self.task.log_directory.glob("*")
         )
         self.task._upload_work_request_debug_logs()
 
@@ -1263,9 +1231,8 @@ class BaseExternalTaskTests(TestCase):
         self.setup_upload_work_request_debug_logs()
         assert isinstance(self.task.debusine, MagicMock)
 
-        assert self.task._debug_log_files_directory
         work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
-            files=Path(self.task._debug_log_files_directory.name).glob("*")
+            files=self.task.log_directory.glob("*")
         )
 
         self.task._upload_work_request_debug_logs()
@@ -1550,14 +1517,8 @@ class RunCommandTaskTests(
     def setUp(self) -> None:
         """Set up tests."""
         super().setUp()
-        self.temp_directory = self.create_temporary_directory()
-        self.task = RunCommandTaskForTesting()
-
-    def tearDown(self) -> None:
-        """Delete temporary directory, if it exists."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
+        self.work_directory = self.create_temporary_directory()
+        self.configure_task()
 
     def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root return False."""
@@ -1569,9 +1530,9 @@ class RunCommandTaskTests(
 
     def test_task_result(self) -> None:
         """task_result() in the Mixin return SUCCESS by default."""
-        directory = self.create_temporary_directory()
         self.assertEqual(
-            self.task.task_result(0, directory), WorkRequestResults.SUCCESS
+            self.task.task_result(0, self.work_directory),
+            WorkRequestResults.SUCCESS,
         )
 
     def test_cmdline_raise_not_implemented(self) -> None:
@@ -1610,10 +1571,7 @@ class RunCommandTaskTests(
 
         self.assertEqual(self.task._execute(), WorkRequestResults.FAILURE)
 
-        assert self.task._debug_log_files_directory
-        log = (
-            Path(self.task._debug_log_files_directory.name) / "execution.log"
-        ).read_text()
+        log = (self.task.log_directory / "execution.log").read_text()
 
         self.assertRegex(log, f"^Exception type: Exception\nMessage: {msg}")
 
@@ -1634,8 +1592,8 @@ class RunCommandTaskTests(
         script_path = self.write_signal_logger()
 
         return task.run_cmd(
-            [str(script_path), str(self.temp_directory), *options],
-            self.temp_directory,
+            [str(script_path), str(self.work_directory), *options],
+            self.work_directory,
         )
 
     def run_success_failure(self, task: RunCommandTaskForTesting) -> int | None:
@@ -1643,8 +1601,8 @@ class RunCommandTaskTests(
         script_path = self.write_success_failure()
 
         return task.run_cmd(
-            [str(script_path), str(self.temp_directory)],
-            self.temp_directory,
+            [str(script_path), str(self.work_directory)],
+            self.work_directory,
         )
 
     @staticmethod
@@ -1670,7 +1628,7 @@ class RunCommandTaskTests(
         start_time = tm.time()
         time_out = 2
 
-        files_to_check = list(self.temp_directory.glob("*.pid"))
+        files_to_check = list(self.work_directory.glob("*.pid"))
         number_of_files_to_check = len(files_to_check)
 
         self.assertEqual(
@@ -1709,10 +1667,16 @@ class RunCommandTaskTests(
             elapsed, time_out, "Timeout waiting for processes to disappear"
         )
 
+    def _prepare_task(self, **kwargs: Any) -> None:
+        self.task = RunCommandTaskForTesting(**kwargs)
+        self.task.set_working_directory(self.work_directory)
+        self.task_set_current(self.task)
+
     def test_execute_cmd_cancelled_killed_with_sigterm(self) -> None:
         """Execute script, kills with SIGTERM. No processes running after."""
-        self.task = RunCommandTaskForTesting(
-            abort_after_aborted_calls=2, pids_directory=self.temp_directory
+        self._prepare_task(
+            abort_after_aborted_calls=2,
+            pids_directory=self.work_directory,
         )
 
         # Create three processes
@@ -1726,8 +1690,9 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_cancelled_killed_with_sigkill(self) -> None:
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
-        self.task = RunCommandTaskForTesting(
-            abort_after_aborted_calls=1, pids_directory=self.temp_directory
+        self._prepare_task(
+            abort_after_aborted_calls=1,
+            pids_directory=self.work_directory,
         )
 
         result = self.run_signal_logger(self.task, ["2", "TERM"])
@@ -1740,10 +1705,10 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_finished_before_killpg_sigterm(self) -> None:
         """Execute script. SIGTERM is called but processes were already dead."""
-        self.task = RunCommandTaskForTesting(
+        self._prepare_task(
             abort_after_aborted_calls=1,
             wait_popen_sigkill=True,
-            pids_directory=self.temp_directory,
+            pids_directory=self.work_directory,
         )
 
         result = self.run_signal_logger(self.task, ["2"])
@@ -1754,11 +1719,11 @@ class RunCommandTaskTests(
 
     def test_execute_cmd_finished_before_killpg_sigkill(self) -> None:
         """Execute script. SIGKILL is called but processes were already dead."""
-        self.task = RunCommandTaskForTesting(
+        self._prepare_task(
             abort_after_aborted_calls=2,
             wait_popen_timeouts=iter([0, 1, 1]),
             wait_popen_sigkill=True,
-            pids_directory=self.temp_directory,
+            pids_directory=self.work_directory,
         )
 
         result = self.run_signal_logger(self.task, ["2", "TERM"])
@@ -1767,10 +1732,8 @@ class RunCommandTaskTests(
 
         self.assertIsNone(result)
 
-        assert self.task._debug_log_files_directory
         output_text = (
-            Path(self.task._debug_log_files_directory.name)
-            / self.task.CMD_LOG_FILENAME
+            self.task.log_directory / self.task.CMD_LOG_FILENAME
         ).read_text()
 
         self.assertIn(
@@ -1788,55 +1751,47 @@ class RunCommandTaskTests(
 
     def test_command_finish_with_success(self) -> None:
         """Execute script. No abort, cmd return code is 0 (success)."""
-        self.task = RunCommandTaskForTesting(
+        self._prepare_task(
             abort_after_aborted_calls=math.inf,
-            pids_directory=self.temp_directory,
             send_signal_to_cmd=signal.SIGHUP,
+            pids_directory=self.work_directory,
         )
 
         returncode = self.run_success_failure(self.task)
 
         self.assertEqual(returncode, 0)
-        assert self.task._debug_log_files_directory
         self.assertTrue(
-            (
-                Path(self.task._debug_log_files_directory.name)
-                / self.task.CMD_LOG_FILENAME
-            )
+            (self.task.log_directory / self.task.CMD_LOG_FILENAME)
             .read_text()
             .startswith("cmd: ")
         )
 
     def test_command_finish_with_failure(self) -> None:
         """Execute script. No abort, result and log file existence."""
-        self.task = RunCommandTaskForTesting(
+        self._prepare_task(
             abort_after_aborted_calls=math.inf,
-            pids_directory=self.temp_directory,
             send_signal_to_cmd=signal.SIGUSR2,
+            pids_directory=self.work_directory,
         )
 
         returncode = self.run_success_failure(self.task)
 
         self.assertEqual(returncode, 1)
-        assert self.task._debug_log_files_directory
         self.assertTrue(
-            (
-                Path(self.task._debug_log_files_directory.name)
-                / self.task.CMD_LOG_FILENAME
-            )
+            (self.task.log_directory / self.task.CMD_LOG_FILENAME)
             .read_text()
             .startswith("cmd: ")
         )
 
     def write_success_failure(self) -> Path:
         """
-        Write to self.temp_directory a script that traps SIGHUP and SIGUSR2.
+        Write to self.work_directory a script that traps SIGHUP and SIGUSR2.
 
         For SIGHUP exits with exitcode == 0, SIGUSR2 exits with exitcode == 1.
 
         :return: script path
         """
-        script_file = Path(self.temp_directory) / "success-failure.sh"
+        script_file = Path(self.work_directory) / "success-failure.sh"
 
         with script_file.open("w") as f:
             f.write(
@@ -1877,11 +1832,11 @@ class RunCommandTaskTests(
 
     def write_signal_logger(self) -> Path:
         """
-        Write to self.temp_directory a script to test finishing of processes.
+        Write to self.work_directory a script to test finishing of processes.
 
         :return: script path
         """
-        script_file = Path(self.temp_directory) / "signal-logger.sh"
+        script_file = Path(self.work_directory) / "signal-logger.sh"
 
         with script_file.open("w") as f:
             f.write(
@@ -1944,7 +1899,6 @@ class RunCommandTaskTests(
     def test_run_cmd_uses_executor(self) -> None:
         """_run_cmd() uses executor_instance to run the command."""
         cmd = ["echo", "test"]
-        temp_directory = self.create_temporary_directory()
         expected_returncode = 5
 
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
@@ -1958,7 +1912,7 @@ class RunCommandTaskTests(
         ):
             actual_returncode = self.task._run_cmd(
                 cmd,
-                temp_directory,
+                self.work_directory,
                 env=None,
                 run_as_root=False,
                 cmd_log=cmd_log,
@@ -1967,7 +1921,7 @@ class RunCommandTaskTests(
 
             self.task.executor_instance.run.assert_called_with(
                 cmd,
-                cwd=temp_directory,
+                cwd=self.work_directory,
                 env=None,
                 run_as_root=self.task._cmdline_as_root(),
                 stderr=cmd_log.fileno(),
@@ -1998,45 +1952,33 @@ class RunCommandTaskTests(
             ),
         ]
 
-        self.task = RunCommandTaskForTesting()
+        self._prepare_task()
 
-        returncode = self.task.run_cmd(command, self.temp_directory)
+        returncode = self.task.run_cmd(command, self.work_directory)
 
         self.assertEqual(returncode, 0)
-        assert self.task._debug_log_files_directory
-        log_file = (
-            Path(self.task._debug_log_files_directory.name)
-            / self.task.CMD_LOG_FILENAME
-        )
+        log_file = self.task.log_directory / self.task.CMD_LOG_FILENAME
         self.assertGreater(log_file.stat().st_size, max_bytes * 2)
 
     def test_run_cmd_invalid_utf8(self) -> None:
         """Ensure that binary output is handled correctly."""
         command = ["printf", r"\xFF\xFF"]
-        self.task = RunCommandTaskForTesting()
+        self._prepare_task()
         returncode = self.task.run_cmd(
-            command, self.temp_directory, capture_stdout_filename="stdout.txt"
+            command, self.work_directory, capture_stdout_filename="stdout.txt"
         )
         self.assertEqual(returncode, 0)
-        assert self.task._debug_log_files_directory
-        log_file = (
-            Path(self.task._debug_log_files_directory.name)
-            / self.task.CMD_LOG_FILENAME
-        )
+        log_file = self.task.log_directory / self.task.CMD_LOG_FILENAME
         self.assertIn(b"\xff\xff", log_file.read_bytes())
 
     def test_run_cmd_output_appended(self) -> None:
         """If two run commands are used: output log is appended."""
-        self.task = RunCommandTaskForTesting()
+        self._prepare_task()
 
-        self.task.run_cmd(["true"], self.temp_directory)
-        self.task.run_cmd(["false"], self.temp_directory)
+        self.task.run_cmd(["true"], self.work_directory)
+        self.task.run_cmd(["false"], self.work_directory)
 
-        assert self.task._debug_log_files_directory
-        log_file = (
-            Path(self.task._debug_log_files_directory.name)
-            / self.task.CMD_LOG_FILENAME
-        )
+        log_file = self.task.log_directory / self.task.CMD_LOG_FILENAME
         contents = log_file.read_text()
 
         self.assertIn("cmd: true", contents)
@@ -2051,21 +1993,19 @@ class RunCommandTaskTests(
             "-c",
             f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
         ]
-        self.task = RunCommandTaskForTesting(
-            wait_popen_timeouts=itertools.repeat(5)
-        )
+        self._prepare_task(wait_popen_timeouts=itertools.repeat(5))
 
         stdout_filename = "stdout.txt"
 
         returncode = self.task.run_cmd(
             command,
-            self.temp_directory,
+            self.work_directory,
             capture_stdout_filename=stdout_filename,
         )
 
         self.assertEqual(returncode, 0)
 
-        stdout_file = self.temp_directory / stdout_filename
+        stdout_file = self.work_directory / stdout_filename
 
         self.assertEqual(stdout_file.read_text(), stdout_output + "\n")
 
@@ -2087,28 +2027,20 @@ class RunCommandTaskTests(
             f"{RunCommandTask.CMD_LOG_SEPARATOR}\n"
         )
 
-        assert self.task._debug_log_files_directory
-        log_file = (
-            Path(self.task._debug_log_files_directory.name)
-            / self.task.CMD_LOG_FILENAME
-        )
+        log_file = self.task.log_directory / self.task.CMD_LOG_FILENAME
 
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class BaseTaskWithExecutorTests(TestCase):
+class BaseTaskWithExecutorTests(
+    ExternalTaskHelperMixin[SampleBaseTaskWithExecutor1], TestCase
+):
     """Unit tests for BaseTaskWithExecutor class."""
 
     def setUp(self) -> None:
         """Create the shared attributes."""
         super().setUp()
-        self.task = SampleBaseTaskWithExecutor1({})
-
-    def tearDown(self) -> None:
-        """Delete directory to avoid ResourceWarning."""
-        if self.task._debug_log_files_directory:
-            self.task._debug_log_files_directory.cleanup()
-        super().tearDown()
+        self.configure_task()
 
     def patch_executor(
         self, backend: BackendType, image_category: ExecutorImageCategory
@@ -2125,7 +2057,7 @@ class BaseTaskWithExecutorTests(TestCase):
 
     def setup_task_with_mocked_executor(
         self,
-        task: BaseExternalTask[Any, Any],
+        task: SampleBaseTaskWithExecutor1,
         image_category: ExecutorImageCategory,
     ) -> MagicMock:
         """
@@ -2136,8 +2068,8 @@ class BaseTaskWithExecutorTests(TestCase):
         backend = BackendType.UNSHARE
 
         task.data.backend = backend
-        task.debusine = MagicMock(spec=Debusine)
-        task.workspace_name = "workspace"
+        self.mock_debusine(task)
+
         return self.patch_executor(backend, image_category)
 
     def test_backend_auto_default_backend(self) -> None:
@@ -2164,7 +2096,9 @@ class BaseTaskWithExecutorTests(TestCase):
         self.task._prepare_executor()
 
         # Executor is called with the right parameters
-        executor_mocked.assert_called_with(self.task.debusine, 89, "workspace")
+        executor_mocked.assert_called_with(
+            self.task.debusine, 89, "testing", self.task.working_directory
+        )
 
         # Executor's download_image() is called
         executor_instance_mock.download_image.assert_called_with()
@@ -2238,9 +2172,8 @@ class BaseTaskWithExecutorTests(TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.task.get_package_version("hello")
 
-        assert self.task._debug_log_files_directory
         log_file_contents = (
-            Path(self.task._debug_log_files_directory.name) / "install.log"
+            self.task.log_directory / "install.log"
         ).read_text()
 
         self.assertEqual(
@@ -2275,7 +2208,7 @@ class BaseTaskWithExecutorTests(TestCase):
         download_directory = fetch_input_mocked.call_args[0][0]
         self.task.executor_instance.directory_push.assert_called_once_with(
             download_directory,
-            Path("/tmp"),
+            download_directory.parent,
             user=self.task.executor_instance.non_root_user,
             group=self.task.executor_instance.non_root_user,
         )
@@ -2317,11 +2250,7 @@ class BaseTaskWithExecutorTests(TestCase):
         )
 
         expected_log = "Executing: true\nExecution completed (exit code 0)\n"
-
-        assert self.task._debug_log_files_directory
-        log_file = (
-            Path(self.task._debug_log_files_directory.name) / "prepare.log"
-        )
+        log_file = self.task.log_directory / "prepare.log"
 
         self.assertEqual(log_file.read_text(), expected_log)
 

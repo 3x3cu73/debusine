@@ -193,19 +193,15 @@ class SignRepositoryIndexTests(
             },
             dynamic_task_data={"signing_keys": [], "unsigned_id": unsigned_id},
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = unsigned_response
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"No signing keys are configured for "
             f"sid@{CollectionCategory.SUITE}.\n",
         )
@@ -231,8 +227,7 @@ class SignRepositoryIndexTests(
                 "unsigned_id": unsigned_id,
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = unsigned_response
         debusine_mock.asset_permission_check.return_value = (
@@ -243,15 +238,12 @@ class SignRepositoryIndexTests(
                 resource={},
             )
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"User testuser does not have permission to sign "
             f"{unsigned_id} with openpgp-repository:{fingerprint}.\n",
         )
@@ -290,8 +282,7 @@ class SignRepositoryIndexTests(
                 "unsigned_id": unsigned_id,
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = unsigned_response
         asset_permission_checks = [
@@ -311,15 +302,12 @@ class SignRepositoryIndexTests(
         debusine_mock.asset_permission_check.side_effect = (
             asset_permission_checks
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"Mismatching permission-check responses for different signing "
             f"keys: "
             f"{asset_permission_checks[1]} != {asset_permission_checks[0]}\n",
@@ -352,19 +340,15 @@ class SignRepositoryIndexTests(
                 "unsigned_id": unsigned_id,
             },
         )
-        task.work_request_id = 1
-        task.workspace_name = "workspace"
+        self.task_set_current(task)
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = unsigned_response
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         destination = self.create_temporary_directory()
 
         self.assertFalse(task.fetch_input(destination))
 
         self.assertEqual(
-            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            (task.log_directory / "fetch_input.log").read_text(),
             f"Signing key openpgp-repository:{fingerprint} does not exist\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
@@ -384,7 +368,6 @@ class SignRepositoryIndexTests(
         )
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
-        self.task.work_request_id = 1
         self.task._file_path = "Release"
         self.task._keys = [key]
         self.task._permission_check = AssetPermissionCheckResponse(
@@ -393,9 +376,6 @@ class SignRepositoryIndexTests(
             user_id=123,
             resource={"path": "Release"},
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        self.task._debug_log_files_directory = debug_log_files_directory
         self.task.prepare_to_run(download_directory, execute_directory)
 
         with (
@@ -427,7 +407,7 @@ class SignRepositoryIndexTests(
                 "signed_name": "InRelease",
             }
         )
-        task.work_request_id = 1
+        self.task_set_current(task)
         task._file_path = "Release"
         task._keys = [key]
         task._permission_check = AssetPermissionCheckResponse(
@@ -436,9 +416,6 @@ class SignRepositoryIndexTests(
             user_id=123,
             resource={"path": "Release"},
         )
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch(
@@ -456,7 +433,7 @@ class SignRepositoryIndexTests(
             execute_directory / "input" / "Release",
             execute_directory / "output" / "InRelease",
             SigningMode.CLEAR,
-            1,
+            task.work_request_id,
             username="testuser",
             user_id=123,
             resource={"path": "Release"},
@@ -549,6 +526,8 @@ class SignRepositoryIndexIntegrationTests(
                 "unsigned_id": unsigned_id,
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
@@ -560,11 +539,6 @@ class SignRepositoryIndexIntegrationTests(
                 resource={"path": "Release"},
             )
         )
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -592,23 +566,26 @@ class SignRepositoryIndexIntegrationTests(
         self.assertEqual(len(uploaded_paths), 2)
         debusine_mock.upload_artifact.assert_has_calls(
             [
-                mock.call(uploaded_signed, workspace="System", work_request=1),
+                mock.call(
+                    uploaded_signed,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
+                ),
                 mock.call(
                     WorkRequestDebugLogs(
                         category=WorkRequestDebugLogs._category,
                         data=EmptyArtifactData(),
                         files={
                             "cmd-output.log": (
-                                Path(debug_log_files_directory.name)
-                                / "cmd-output.log"
+                                task.log_directory / "cmd-output.log"
                             )
                         },
                         content_types={
                             "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
             ]
         )
@@ -684,7 +661,7 @@ class SignRepositoryIndexIntegrationTests(
                 )
             return create_remote_artifact(
                 id=uploaded_artifact_ids[local_artifact.category],
-                workspace="System",
+                workspace="testing",
             )
 
         task = SignRepositoryIndex(
@@ -699,6 +676,8 @@ class SignRepositoryIndexIntegrationTests(
                 "unsigned_id": unsigned_id,
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
@@ -710,11 +689,6 @@ class SignRepositoryIndexIntegrationTests(
                 resource={"path": "Release"},
             )
         )
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with override_settings(
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
@@ -742,23 +716,26 @@ class SignRepositoryIndexIntegrationTests(
         self.assertEqual(len(uploaded_paths), 2)
         debusine_mock.upload_artifact.assert_has_calls(
             [
-                mock.call(uploaded_signed, workspace="System", work_request=1),
+                mock.call(
+                    uploaded_signed,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
+                ),
                 mock.call(
                     WorkRequestDebugLogs(
                         category=WorkRequestDebugLogs._category,
                         data=EmptyArtifactData(),
                         files={
                             "cmd-output.log": (
-                                Path(debug_log_files_directory.name)
-                                / "cmd-output.log"
+                                task.log_directory / "cmd-output.log"
                             )
                         },
                         content_types={
                             "cmd-output.log": "text/plain; charset=utf-8"
                         },
                     ),
-                    workspace="System",
-                    work_request=1,
+                    workspace=task.workspace_name,
+                    work_request=task.work_request_id,
                 ),
             ]
         )
@@ -817,13 +794,10 @@ class SignRepositoryIndexIntegrationTests(
                 "unsigned_id": unsigned_id,
             },
         )
+        self.task_set_current(task)
+
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
-        task.work_request_id = 1
-        task.workspace_name = "System"
-        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
-        self.addCleanup(debug_log_files_directory.cleanup)
-        task._debug_log_files_directory = debug_log_files_directory
 
         with mock.patch(
             "debusine.signing.tasks.sign_repository_index.sign",
@@ -837,15 +811,9 @@ class SignRepositoryIndexIntegrationTests(
                 category=WorkRequestDebugLogs._category,
                 data=EmptyArtifactData(),
                 files={
-                    "stages.log": (
-                        Path(debug_log_files_directory.name) / "stages.log"
-                    ),
-                    "cmd-output.log": (
-                        Path(debug_log_files_directory.name) / "cmd-output.log"
-                    ),
-                    "execution.log": (
-                        Path(debug_log_files_directory.name) / "execution.log"
-                    ),
+                    "stages.log": (task.log_directory / "stages.log"),
+                    "cmd-output.log": (task.log_directory / "cmd-output.log"),
+                    "execution.log": (task.log_directory / "execution.log"),
                 },
                 content_types={
                     "stages.log": "text/plain; charset=utf-8",
@@ -853,6 +821,6 @@ class SignRepositoryIndexIntegrationTests(
                     "execution.log": "text/plain; charset=utf-8",
                 },
             ),
-            workspace="System",
-            work_request=1,
+            workspace=task.workspace_name,
+            work_request=task.work_request_id,
         )
