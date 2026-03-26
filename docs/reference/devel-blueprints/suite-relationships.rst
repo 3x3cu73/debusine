@@ -344,7 +344,7 @@ List with the following columns:
   * Position
   * Details. With a link on each relation to display, on demand, creation and
     modification metadata (``created_at``, ``created_by_user``, ``modified_at``,
-   ``modified_by_user``)
+    ``modified_by_user``)
   * Actions: ``[ Delete ]`` (if the user has permissions to do so). Open
     ``/relation/<id>/delete/`` to confirm the deletion. See ``Delete`` section.
 
