@@ -14,7 +14,6 @@ from typing import Any, cast
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 
-from debusine.db.context import context
 from debusine.db.models import WorkRequest, Worker
 from debusine.db.models.workers import WorkerQuerySet
 from debusine.tasks.models import WorkerType
@@ -78,7 +77,7 @@ class WorkerDetailView(BaseUIView, DetailViewBase[Worker]):
             cast(
                 QuerySet[WorkRequest],
                 self.object.assigned_work_requests.can_display(
-                    context.require_user()
+                    self.request.user
                 ),
             ),
         ).get_paginator(per_page=10)

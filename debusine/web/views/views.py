@@ -23,7 +23,6 @@ from django.urls import reverse
 from django.utils.safestring import SafeString
 from django.views.generic import TemplateView, View
 
-from debusine.db.context import context
 from debusine.db.models import WorkRequest, Workspace
 from debusine.web.views.base import BaseUIView
 from debusine.web.views.table import NumberColumn, StringColumn, Table
@@ -68,14 +67,13 @@ class HomepageView(BaseUIView, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         ctx = super().get_context_data(**kwargs)
-        user = context.require_user()
 
         if self.request.user.is_authenticated:
             workflows = (
                 WorkRequest.objects.select_related(
                     "workspace__scope", "workflow_root"
                 )
-                .can_display(user)
+                .can_display(self.request.user)
                 .filter(created_by=self.request.user)
                 .workflows()
                 .filter(parent__isnull=True)
@@ -101,11 +99,11 @@ class HomepageView(BaseUIView, TemplateView):
 
         ctx["workspaces"] = ScopeWorkspaceTable(
             self.request,
-            Workspace.objects.can_display(user)
+            Workspace.objects.can_display(self.request.user)
             .select_related("scope")
             .order_by("scope", "name")
             .annotate_with_workflow_stats()
-            .with_role_annotations(user),
+            .with_role_annotations(self.request.user),
             prefix="workspaces",
         ).get_paginator(per_page=10)
 

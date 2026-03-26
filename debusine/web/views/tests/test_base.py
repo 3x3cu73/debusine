@@ -128,7 +128,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
         view = BaseUIView()
-        view.request = RequestFactory().get("/")
+        view.request = self.make_request("/")
         ctx = view.get_context_data()
         self.assertEqual(ctx["base_template"], "web/_base_scoped.html")
         place = ctx["place"]
@@ -149,7 +149,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         )
 
         view = BaseUIView()
-        view.request = RequestFactory().get("/")
+        view.request = self.make_request("/")
         ctx = view.get_context_data()
         self.assertEqual(ctx["base_template"], "web/_base_scoped.html")
         place = ctx["place"]
@@ -169,7 +169,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         view = BaseUIView()
-        view.request = RequestFactory().get("/")
+        view.request = self.make_request("/")
 
         with mock.patch(
             "debusine.web.views.base.debusine_version", return_value="0.1.0"
@@ -183,7 +183,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         view = BaseUIView()
-        view.request = RequestFactory().get("/")
+        view.request = self.make_request("/")
 
         with mock.patch(
             "debusine.web.views.base.debusine_version", return_value=None
@@ -355,7 +355,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
         view = BaseUIView()
-        view.request = RequestFactory().get("/")
+        view.request = self.make_request("/")
         ctx = view.get_context_data()
         self.assertIsNone(ctx["theme"])
         view.request.COOKIES["theme"] = "foo"

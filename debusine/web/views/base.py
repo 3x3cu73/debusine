@@ -164,11 +164,12 @@ class BaseUIView(ContextMixin, View):
         ctx["theme"] = self.request.COOKIES.get("theme", None)
         ctx["base_template"] = self.get_base_template()
         ctx["place"] = self.get_place()
-        user = context.require_user()
-        ctx["scopes"] = Scope.objects.can_display(user).order_by("name")
+        ctx["scopes"] = Scope.objects.can_display(self.request.user).order_by(
+            "name"
+        )
         if context.workspace:
             ctx["other_workspaces"] = list(
-                Workspace.objects.can_display(user)
+                Workspace.objects.can_display(self.request.user)
                 .exclude(pk=context.workspace.pk)
                 .order_by("name")
             )
@@ -176,12 +177,12 @@ class BaseUIView(ContextMixin, View):
                 context.workspace.collections.exclude(
                     category=CollectionCategory.WORKFLOW_INTERNAL
                 )
-                .can_display(user)
+                .can_display(self.request.user)
                 .order_by("name", "category")
             )
             ctx["workflow_templates"] = list(
                 context.workspace.workflowtemplate_set.can_display(
-                    user
+                    self.request.user
                 ).order_by("name")
             )
         ctx["debusine_version"] = debusine_version()
