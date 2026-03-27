@@ -16,7 +16,7 @@ import os.path
 from collections.abc import Generator, Iterable
 from functools import cached_property
 from pathlib import Path
-from typing import Annotated, Any, NamedTuple, Self, TYPE_CHECKING
+from typing import Annotated, Any, NamedTuple, Self, TYPE_CHECKING, override
 
 import pydantic
 import pygments
@@ -25,7 +25,6 @@ import pygments.lexers
 from django.http import FileResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
-from django.template import Context
 from django.utils.html import escape, format_html
 from django.utils.http import parse_header_parameters
 from django.utils.safestring import SafeString
@@ -37,7 +36,7 @@ from debusine.db.models import FileInArtifact
 from debusine.server.views import ProblemResponse
 from debusine.utils import parse_range_header
 from debusine.web.views import view_utils
-from debusine.web.views.base import Widget
+from debusine.web.views.base import TemplateWidget
 
 if TYPE_CHECKING:
     from _typeshed import SupportsRead
@@ -193,10 +192,8 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
                 yield 0, line
 
 
-class FileWidget(Widget):
+class FileWidget(TemplateWidget):
     """Widget that displays a file."""
-
-    template_name: str
 
     def __init__(
         self,
@@ -248,12 +245,12 @@ class FileWidget(Widget):
         """Return suffix for the ids: "-{self.file_tag}" or ""."""
         return f"-{self.file_tag}" if self.file_tag else ""
 
+    @override
     def get_context_data(self) -> dict[str, Any]:
-        """Return the context for this widget."""
-        return {
-            "file_in_artifact": self.file_in_artifact,
-            "file_ui": self.file_ui,
-        }
+        ctx = super().get_context_data()
+        ctx["file_in_artifact"] = self.file_in_artifact
+        ctx["file_ui"] = self.file_ui
+        return ctx
 
     def read_file(self) -> bytes:
         """Return self.file_contents or read it."""
@@ -264,13 +261,6 @@ class FileWidget(Widget):
             self.file_in_artifact, max_file_size=MAX_FILE_SIZE
         )
         return self.file_contents
-
-    def render(self, context: Context) -> str:
-        """Render the widget."""
-        assert context.template is not None
-        template = context.template.engine.get_template(self.template_name)
-        with context.update(self.get_context_data()):
-            return template.render(context)
 
 
 class LogFileWidget(FileWidget):

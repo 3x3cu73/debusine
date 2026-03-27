@@ -578,7 +578,8 @@ class FileWidgetTests(ViewTestMixin, TestCase):
             (self.dsc, '<span class="k">Source</span>'),
         ]:
             with self.subTest(file=file.path):
-                context = FileWidget.create(file).get_context_data()
+                widget = FileWidget.create(file)
+                context = widget.get_context_data()
 
                 file_content = context.pop("file_content")
                 self.assertIn(expected_content, file_content)
@@ -590,6 +591,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                         "file_lineno_width": 2,
                         "file_ui": FileUI.from_file_in_artifact(file),
                         "formatted_content_div_id": "formatted-content",
+                        "widget": widget,
                     },
                 )
 
@@ -598,7 +600,8 @@ class FileWidgetTests(ViewTestMixin, TestCase):
         file = self.text
         file.complete = False
         file.save()
-        context = FileWidget.create(file).get_context_data()
+        widget = FileWidget.create(file)
+        context = widget.get_context_data()
 
         self.assertNotIn("file_content", context)
 
@@ -608,18 +611,21 @@ class FileWidgetTests(ViewTestMixin, TestCase):
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
                 "formatted_content_div_id": "formatted-content",
+                "widget": widget,
             },
         )
 
     def test_context_data_empty(self) -> None:
         """Test context for empty binary files."""
         file = self.empty
-        context = FileWidget.create(file).get_context_data()
+        widget = FileWidget.create(file)
+        context = widget.get_context_data()
         self.assertEqual(
             context,
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
+                "widget": widget,
             },
         )
 
@@ -642,25 +648,29 @@ class FileWidgetTests(ViewTestMixin, TestCase):
     def test_context_data_binary(self) -> None:
         """Test context for binary files."""
         file = self.binary
-        context = FileWidget.create(file).get_context_data()
+        widget = FileWidget.create(file)
+        context = widget.get_context_data()
         self.assertEqual(
             context,
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
+                "widget": widget,
             },
         )
 
     def test_context_data_large(self) -> None:
         """Test context for files too large."""
         file = self.large
-        context = FileWidget.create(file).get_context_data()
+        widget = FileWidget.create(file)
+        context = widget.get_context_data()
         self.assertEqual(
             context,
             {
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
                 "file_max_size": MAX_FILE_SIZE,
+                "widget": widget,
             },
         )
 
@@ -796,6 +806,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                 "file_ui",
                 "sections",
                 "suffix",
+                "widget",
             },
         )
 
@@ -889,6 +900,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                 "file_ui",
                 "sections",
                 "suffix",
+                "widget",
             },
         )
 
@@ -959,7 +971,8 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
     def test_incomplete(self) -> None:
         self.file.complete = False
         self.file.save()
-        context = LogFileWidget(self.file, sections=[]).get_context_data()
+        widget = LogFileWidget(self.file, sections=[])
+        context = widget.get_context_data()
 
         self.assertEqual(
             context,
@@ -967,6 +980,7 @@ class LogFileWidgetTests(ViewTestMixin, TestCase):
                 "formatted_content_div_id": "formatted-content",
                 "file_ui": FileUI.from_file_in_artifact(self.file),
                 "file_in_artifact": self.file,
+                "widget": widget,
             },
         )
 

@@ -12,7 +12,7 @@
 import abc
 import logging
 from collections.abc import Callable
-from typing import Any, NoReturn, TYPE_CHECKING
+from typing import Any, NoReturn, TYPE_CHECKING, override
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest
@@ -105,6 +105,29 @@ class Widget(abc.ABC):
     @abc.abstractmethod
     def render(self, context: Context) -> str:
         """Render the element."""
+
+
+class TemplateWidget(Widget):
+    """Widget implementation that uses a template."""
+
+    template_name: str
+
+    def get_template_name(self) -> str:
+        """Return the name of the template to use."""
+        return self.template_name
+
+    def get_context_data(self) -> dict[str, Any]:
+        """Return the template context."""
+        return {"widget": self}
+
+    @override
+    def render(self, context: Context) -> str:
+        assert context.template is not None
+        template = context.template.engine.get_template(
+            self.get_template_name()
+        )
+        with context.update(self.get_context_data()):
+            return template.render(context)
 
 
 class BaseUIView(ContextMixin, View):
