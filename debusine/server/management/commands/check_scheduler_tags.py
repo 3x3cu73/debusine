@@ -171,7 +171,7 @@ class Command(DebusineBaseCommand):  # pragma: no cover
         self.stdout.write()
         feature_status = (
             "enabled"
-            if getattr(settings, "FEATURE_TAG_BASED_SCHEDULING", False)
+            if getattr(settings, "FEATURE_TAG_BASED_SCHEDULING", True)
             else "disabled"
         )
         self.stdout.write(f"Tag based scheduling is {feature_status}.")

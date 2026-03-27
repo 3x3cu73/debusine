@@ -1,0 +1,8 @@
+Tag-based scheduling is now enabled by default.
+
+You can check if your installation is ready for this by running
+``debusine-admin check_scheduler_tags``.
+
+If you run into trouble with it, please file an issue, and you can
+disable tag-based scheduling for now, with
+``FEATURE_TAG_BASED_SCHEDULING=False`` in settings.
