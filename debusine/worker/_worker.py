@@ -641,6 +641,103 @@ class Worker:
         self._task_start_time = tm.monotonic()
         self._task_start_cpu_time = cpu_time()
 
+    async def start_debug_relay(self, work_request_id: int) -> None:  # noqa: C901
+        import asyncio
+        import logging
+
+        from aiohttp import ClientSession, WSMsgType
+
+        url = (
+            f"{self._config.api_url.replace('http', 'ws', 1).rstrip('/')}"
+            f"/ws/1.0/debug-shell/{work_request_id}/"
+        )
+        headers = {}
+        if self._config.token is not None:
+            headers["Token"] = self._config.token
+
+        async def handle_client(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        ) -> None:
+            logging.info(
+                "Container connected to Debug Relay for work_request %s",
+                work_request_id,
+            )
+            try:
+                async with (
+                    ClientSession() as session,
+                    session.ws_connect(url, headers=headers) as ws,
+                ):
+
+                    async def tcp_to_ws() -> None:
+                        try:
+                            while True:
+                                data = await reader.read(4096)
+                                if not data:
+                                    break
+                                await ws.send_bytes(data)
+                        except Exception as e:
+                            logging.error("TCP to WS error: %s", e)
+
+                    async def ws_to_tcp() -> None:
+                        try:
+                            async for msg in ws:
+                                if msg.type == WSMsgType.BINARY:
+                                    writer.write(msg.data)
+                                    await writer.drain()
+                        except Exception as e:
+                            logging.error("WS to TCP error: %s", e)
+
+                    t1 = asyncio.create_task(tcp_to_ws())
+                    t2 = asyncio.create_task(ws_to_tcp())
+                    _done, pending = await asyncio.wait(
+                        [t1, t2], return_when=asyncio.FIRST_COMPLETED
+                    )
+                    for p in pending:
+                        p.cancel()
+            except Exception as e:
+                logging.error(
+                    "Failed to connect to Debug Shell WebSocket: %s", e
+                )
+            finally:
+                writer.close()
+                await writer.wait_closed()
+                logging.info("Debug Relay connection closed.")
+
+        # Bind to 0.0.0.0 so the unshare network namespace can reach it
+        # We use a fixed port 4898 to match our sbuild hook
+        # Bind to 0.0.0.0 so the unshare network namespace can reach it
+        try:
+            # Using port 0 means the OS assigns an available ephemeral
+            # port automatically
+            self._debug_server = await asyncio.start_server(
+                handle_client, '0.0.0.0', 0, reuse_address=True, reuse_port=True
+            )
+            port = self._debug_server.sockets[0].getsockname()[1]
+            import os
+            import socket
+
+            def get_local_ip() -> str:
+                s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                try:
+                    s.connect(('10.255.255.255', 1))
+                    ip = s.getsockname()[0]
+                except Exception:
+                    ip = '127.0.0.1'
+                finally:
+                    s.close()
+                return ip
+
+            os.environ["DEBUSINE_DEBUG_PORT"] = str(port)
+            os.environ["DEBUSINE_DEBUG_IP"] = get_local_ip()
+            logging.info("Debug Relay Server listening on 0.0.0.0:%s", port)
+            async with self._debug_server:
+                await self._debug_server.serve_forever()
+        except asyncio.CancelledError:
+            logging.info("Debug Relay Server shutting down.")
+            if self._debug_server:
+                self._debug_server.close()
+                await self._debug_server.wait_closed()
+
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse, client: Debusine
     ) -> None:
@@ -735,6 +832,10 @@ class Worker:
         self._initialize_statistics()
 
         self._task_name = self._task_running.name
+
+        self._debug_relay_task = asyncio.create_task(
+            self.start_debug_relay(work_request.id)
+        )
 
         self._task_exec_future = self._task_executor.submit(
             self._task_running.execute_logging_exceptions

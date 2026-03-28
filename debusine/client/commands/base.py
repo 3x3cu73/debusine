@@ -99,8 +99,9 @@ class Command(abc.ABC):
         """Make the parsed arguments available as ``self.args``."""
         self.argument_parser = parser
         self.args = args
+
         self.yaml_in_input = False
-        if self.args.yaml:
+        if getattr(self.args, "yaml", False):
             self.console = None
         else:
             self.console = self.make_console()
@@ -265,7 +266,7 @@ class Command(abc.ABC):
 
     def show_error(self, error: Exception) -> NoReturn:
         """Output a Debusine error."""
-        if self.args.yaml:
+        if getattr(self.args, 'yaml', False):
             self._show_error_yaml(error)
         else:
             self._show_error_rich(error)
@@ -489,7 +490,7 @@ class ModelCommand[Model: StrictBaseModel](Command, abc.ABC):
 
     def list(self, instances: Iterable[Model]) -> None:
         """Output a list of instances."""
-        if self.args.yaml:
+        if getattr(self.args, 'yaml', False):
             self._list_yaml(instances)
         else:
             self._list_rich(instances)
@@ -506,7 +507,7 @@ class ModelCommand[Model: StrictBaseModel](Command, abc.ABC):
 
     def show(self, instance: Model) -> None:
         """Output a list of collections."""
-        if self.args.yaml:
+        if getattr(self.args, 'yaml', False):
             self._show_yaml(instance)
         else:
             self._show_rich(instance)

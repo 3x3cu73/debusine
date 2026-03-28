@@ -10,11 +10,15 @@
 """Debusine command line interface, work request management commands."""
 
 import argparse
+import asyncio
 import datetime as dt
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
+import termios
+import tty
 from collections.abc import Iterable
 from itertools import islice
 from pathlib import Path
@@ -22,6 +26,7 @@ from typing import override
 
 import rich
 import rich.json
+from aiohttp import ClientSession, WSMsgType
 from rich.table import Table
 
 from debusine.artifacts import Upload
@@ -594,3 +599,109 @@ class LegacyOnCompleted(
     Arguments to the command: any additional arguments provided
     here, followed by WorkRequest.id and WorkRequest.result
     """
+
+
+class Debug(DebusineCommand, group="work-request"):
+    """Connect to a work request's debug shell via WebSocket."""
+
+    @classmethod
+    def configure(cls, parser: argparse.ArgumentParser) -> None:
+        """Configure the ArgumentParser for this subcommand."""
+        parser.add_argument("work_request_id", type=int, help="Work request ID")
+
+    def run(self) -> None:
+        """Execute the debug command."""
+        try:
+            asyncio.run(self._debug_shell(self.args.work_request_id))
+        except KeyboardInterrupt:
+            pass
+        return
+
+    async def _debug_shell(self, work_request_id: int) -> None:  # noqa: C901
+        url = (
+            self.debusine.base_api_url.replace("http", "ws", 1).rstrip("/")
+            + f"/ws/1.0/debug-shell/{work_request_id}/"
+        )
+
+        if not sys.stdin.isatty():
+            print(
+                "Error: Debug shell requires an interactive TTY.",
+                file=sys.stderr,
+            )
+            return
+
+        with self._api_call_or_fail():
+            work_request = self.debusine.work_request_get(work_request_id)
+
+        if work_request.task_name not in ("sbuild", "package_build"):
+            print(
+                f"Error: Debug shell is only supported for sbuild tasks, "
+                f"but this work request is of type '{work_request.task_name}'.",
+                file=sys.stderr,
+            )
+            return
+
+        old_settings = termios.tcgetattr(sys.stdin)
+        try:
+            # tty setting
+            tty.setraw(sys.stdin.fileno())
+
+            headers = {}
+            if self.debusine.token is not None:
+                headers["Token"] = self.debusine.token
+
+            async with (
+                ClientSession() as session,
+                session.ws_connect(url, headers=headers) as ws,
+            ):
+
+                async def read_stdin() -> None:
+                    loop = asyncio.get_running_loop()
+                    while True:
+                        try:
+                            char = await loop.run_in_executor(
+                                None, sys.stdin.read, 1
+                            )
+                            if not char:
+                                break
+                            await ws.send_bytes(char.encode('utf-8'))
+                        except asyncio.CancelledError:
+                            break
+                        except Exception:
+                            break
+
+                async def read_websocket() -> None:
+                    try:
+                        async for msg in ws:
+                            if msg.type == WSMsgType.BINARY:
+                                sys.stdout.buffer.write(msg.data)
+                                sys.stdout.buffer.flush()
+                            elif msg.type == WSMsgType.TEXT:
+                                sys.stdout.write(msg.data)
+                                sys.stdout.flush()
+                            elif msg.type in (
+                                WSMsgType.CLOSED,
+                                WSMsgType.ERROR,
+                            ):
+                                break
+                    except asyncio.CancelledError:
+                        pass
+
+                stdin_task = asyncio.create_task(read_stdin())
+                ws_task = asyncio.create_task(read_websocket())
+
+                _done, pending = await asyncio.wait(
+                    [stdin_task, ws_task],
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+
+                for task in pending:
+                    task.cancel()
+        except Exception as e:
+            # Revert early if error happens to prevent garbling output
+            # during print
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_settings)
+            print(f"\r\nError: {e}")
+        finally:
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_settings)
+            print("\r\n[Connection closed]")

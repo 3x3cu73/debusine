@@ -502,7 +502,9 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         self.assertEqual(cmdline[0], "sbuild")
         self.assertEqual(cmdline[1], "--purge-deps=never")
-        self.assertEqual(cmdline[2], "--no-run-lintian")
+        self.assertTrue(cmdline[2].startswith("--anything-failed-commands"))
+        self.assertTrue(cmdline[3].startswith("--post-build-commands"))
+        self.assertEqual(cmdline[4], "--no-run-lintian")
 
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""

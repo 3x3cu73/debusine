@@ -41,4 +41,12 @@ websocket_urlpatterns = [
             name="ws-work-request-on-completed",
         ),
     ),
+    cast(
+        "_ExtendedURLPattern",
+        path(
+            "api/ws/1.0/debug-shell/<int:work_request_id>/",
+            consumers.DebugShellConsumer.as_asgi(),  # type: ignore[arg-type]
+            name="ws-debug-shell",
+        ),
+    ),
 ]

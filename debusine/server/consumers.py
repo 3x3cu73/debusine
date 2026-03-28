@@ -10,6 +10,7 @@
 """Consumers for the server application."""
 
 import asyncio
+import base64
 import datetime as dt
 import json
 import logging
@@ -496,3 +497,66 @@ class OnWorkRequestCompletedConsumer(DebusineAsyncWebsocketConsumer):
         await self.send(
             text_data=JSONRenderer().render(serializer.data).decode("utf-8")
         )
+
+
+class DebugShellConsumer(DebusineAsyncWebsocketConsumer):
+    """Bridge for interactive debug shells."""
+
+    view_name = "ws-debug-shell"
+
+    async def connect(self) -> None:
+        """Client is connecting to the debug shell."""
+        self.work_request_id = self.scope['url_route']['kwargs'][
+            'work_request_id'
+        ]
+
+        self.is_worker = await self.has_permission(IsWorkerTokenAuthenticated)
+        self.is_user = await self.has_permission(IsUserTokenAuthenticated)
+
+        if not self.is_worker and not self.is_user:
+            await self.reject_connection(
+                "Unauthorized: Need Worker or User token."
+            )
+            return
+
+        await super().connect()
+
+        if self.is_worker:
+            self.listen_group = f"debug_worker_{self.work_request_id}"
+            self.send_group = f"debug_developer_{self.work_request_id}"
+        else:
+            self.listen_group = f"debug_developer_{self.work_request_id}"
+            self.send_group = f"debug_worker_{self.work_request_id}"
+
+        await self.channel_layer.group_add(self.listen_group, self.channel_name)
+
+    async def disconnect(self, close_code: Any) -> None:
+        """Client is disconnecting from the debug shell."""
+        if hasattr(self, 'listen_group'):
+            await self.channel_layer.group_discard(
+                self.listen_group, self.channel_name
+            )
+        await super().disconnect(close_code)
+
+    async def receive(
+        self, text_data: str | None = None, bytes_data: bytes | None = None
+    ) -> None:
+        """Receive a message from the client."""
+        event: dict[str, Any] = {"type": "pty_message"}
+        if text_data is not None:
+            event["text_data"] = text_data
+        if bytes_data is not None:
+            event["bytes_data_b64"] = base64.b64encode(bytes_data).decode(
+                'ascii'
+            )
+
+        await self.channel_layer.group_send(self.send_group, event)
+
+    async def pty_message(self, event: dict[str, Any]) -> None:
+        """Send a PTY message to the client."""
+        if "text_data" in event:
+            await self.send(text_data=event["text_data"])
+        if "bytes_data_b64" in event:
+            await self.send(
+                bytes_data=base64.b64decode(event["bytes_data_b64"])
+            )
