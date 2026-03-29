@@ -1,0 +1,6 @@
+input:
+  source_artifact: 145
+backend: incus-vm
+environment: 892
+build_architecture: amd64
+task_configuration: 6

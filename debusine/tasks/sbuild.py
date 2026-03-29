@@ -13,8 +13,6 @@ This task implements the PackageBuild generic task for its task_data:
 https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic-tasks.html#task-packagebuild
 """
 
-
-
 import email.utils
 import os
 from pathlib import Path
@@ -320,20 +318,22 @@ class Sbuild(
             self.builder,
             "--purge-deps=never",
             (
-                "--anything-failed-commands=%SBUILD_CHROOT_EXEC sh -c "
-                "'apt-get update -qq && apt-get install -y -qq socat && "
-                "echo \"\\n=== BUILD FAILED. REVERSE SHELL OPENING "
-                "(1h max, 10m idle) ===\" && "
+                "--anything-failed-commands=sh -c 'CMD=\"%SBUILD_CHROOT_EXEC\"; "
+                "[ \"$CMD\" = \"%S\"\"BUILD_CHROOT_EXEC\" ] && CMD=\"\"; "
+                "$CMD sh -c \"apt-get update -qq && apt-get install -y -qq socat && "
+                "echo \\\"\\\\n=== BUILD FAILED. REVERSE SHELL OPENING "
+                "(1h max, 10m idle) ===\\\" && "
                 f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
-                "EXEC:bash,pty,stderr,setsid,sigint,sane || true'"
+                "EXEC:bash,pty,stderr,setsid,sigint,sane || true\"'"
             ),
             (
-                "--post-build-commands=%SBUILD_CHROOT_EXEC sh -c "
-                "'apt-get update -qq && apt-get install -y -qq socat && "
-                "echo \"\\n=== BUILD FINISHED. REVERSE SHELL OPENING "
-                "(1h max, 10m idle) ===\" && "
+                "--post-build-commands=sh -c 'CMD=\"%SBUILD_CHROOT_EXEC\"; "
+                "[ \"$CMD\" = \"%S\"\"BUILD_CHROOT_EXEC\" ] && CMD=\"\"; "
+                "$CMD sh -c \"apt-get update -qq && apt-get install -y -qq socat && "
+                "echo \\\"\\\\n=== BUILD FINISHED. REVERSE SHELL OPENING "
+                "(1h max, 10m idle) ===\\\" && "
                 f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
-                "EXEC:bash,pty,stderr,setsid,sigint,sane || true'"
+                "EXEC:bash,pty,stderr,setsid,sigint,sane || true\"'"
             ),
             # Use a higher-level workflow instead to run both sbuild and
             # lintian, such as debian_pipeline.

@@ -1,0 +1,9 @@
+#!/bin/bash
+EXEC_STRING="sudo chroot /my/chroot"
+COMMAND="[ \"\$0\" = \"%S\"\"BUILD_CHROOT_EXEC\" ] && PREFIX=\"\" || PREFIX=\"\$0\"; \$PREFIX sh -c 'echo Hello from \$PREFIX'"
+
+echo "Outside chroot (substituted):"
+sh -c "$COMMAND" "$EXEC_STRING"
+
+echo "Inside chroot (unsubstituted):"
+sh -c "$COMMAND" "%SBUILD_CHROOT_EXEC"

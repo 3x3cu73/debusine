@@ -654,21 +654,34 @@ class Debug(DebusineCommand, group="work-request"):
                 ClientSession() as session,
                 session.ws_connect(url, headers=headers) as ws,
             ):
+                loop = asyncio.get_running_loop()
+                stdin_queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+
+                def stdin_reader() -> None:
+                    try:
+                        data = os.read(sys.stdin.fileno(), 1024)
+                        if data:
+                            stdin_queue.put_nowait(data)
+                        else:
+                            stdin_queue.put_nowait(None)
+                    except Exception:
+                        stdin_queue.put_nowait(None)
+
+                loop.add_reader(sys.stdin.fileno(), stdin_reader)
 
                 async def read_stdin() -> None:
-                    loop = asyncio.get_running_loop()
-                    while True:
-                        try:
-                            char = await loop.run_in_executor(
-                                None, sys.stdin.read, 1
-                            )
-                            if not char:
+                    try:
+                        while True:
+                            data = await stdin_queue.get()
+                            if data is None:
                                 break
-                            await ws.send_bytes(char.encode('utf-8'))
-                        except asyncio.CancelledError:
-                            break
-                        except Exception:
-                            break
+                            await ws.send_bytes(data)
+                    except asyncio.CancelledError:
+                        pass
+                    except Exception:
+                        pass
+                    finally:
+                        loop.remove_reader(sys.stdin.fileno())
 
                 async def read_websocket() -> None:
                     try:

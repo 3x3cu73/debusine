@@ -156,8 +156,8 @@ class Worker:
         # Statistics collected from the worker and task executors.
         self._task_statistics: RuntimeStatistics | None = None
         self._task_statistics_poller: asyncio.Task[None] | None = None
-
-        # The monotonic clock time when the task started executing.
+        self._debug_relay_task: asyncio.Task[None] | None = None
+        self._debug_server: asyncio.Server | None = None
         self._task_start_time: float | None = None
 
         # The total CPU time used so far when the task started executing.
@@ -730,13 +730,18 @@ class Worker:
             os.environ["DEBUSINE_DEBUG_PORT"] = str(port)
             os.environ["DEBUSINE_DEBUG_IP"] = get_local_ip()
             logging.info("Debug Relay Server listening on 0.0.0.0:%s", port)
-            async with self._debug_server:
-                await self._debug_server.serve_forever()
+            try:
+                async with self._debug_server:
+                    await self._debug_server.serve_forever()
+            except asyncio.CancelledError:
+                logging.info("Debug Relay Server shutting down.")
+                raise
+            finally:
+                if self._debug_server:
+                    self._debug_server.close()
+                    await self._debug_server.wait_closed()
         except asyncio.CancelledError:
-            logging.info("Debug Relay Server shutting down.")
-            if self._debug_server:
-                self._debug_server.close()
-                await self._debug_server.wait_closed()
+            pass
 
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse, client: Debusine
@@ -856,6 +861,15 @@ class Worker:
 
     def _reset_state(self) -> None:
         """Reset worker to a clean state, ready for the next work request."""
+        if (
+            hasattr(self, '_debug_relay_task')
+            and self._debug_relay_task is not None
+        ):
+            self._debug_relay_task.cancel()
+            self._debug_relay_task = None
+        if hasattr(self, '_debug_server') and self._debug_server is not None:
+            self._debug_server.close()
+            self._debug_server = None
         self._task_statistics = None
         # This should already have been done by _send_task_result, but
         # there's no harm in making sure.
