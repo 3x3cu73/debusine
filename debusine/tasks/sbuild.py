@@ -318,7 +318,7 @@ class Sbuild(
             "sh -c 'apt-get update -qq && apt-get install -y -qq socat && "
             "echo \"\\n=== {msg} ===\" && "
             f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
-            "EXEC:bash,pty,stderr,setsid,sigint,sane || true'"
+            "EXEC:\"bash -il\",pty,stderr,setsid,sigint,sane || true'"
         )
         cmd = [
             self.builder,

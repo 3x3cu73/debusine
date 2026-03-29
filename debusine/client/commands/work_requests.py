@@ -710,6 +710,12 @@ class Debug(DebusineCommand, group="work-request"):
 
                 for task in pending:
                     task.cancel()
+                    # Ensure the cancelled tasks actually finish so we don't hang
+                    try:
+                        await asyncio.wait_for(task, timeout=1.0)
+                    except (asyncio.CancelledError, asyncio.TimeoutError):
+                        pass
+
         except Exception as e:
             # Revert early if error happens to prevent garbling output
             # during print
@@ -718,3 +724,5 @@ class Debug(DebusineCommand, group="work-request"):
         finally:
             termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_settings)
             print("\r\n[Connection closed]")
+            # Ensure we cleanly exit without hanging on unclosed aiohttp loops
+            os._exit(0)
