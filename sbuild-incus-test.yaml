@@ -1,0 +1,7 @@
+input:
+  source_artifact: 145
+backend: incus-vm
+environment: 892
+build_components:
+  - any
+build_architecture: amd64

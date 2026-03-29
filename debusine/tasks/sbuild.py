@@ -314,27 +314,19 @@ class Sbuild(
         """
         debug_port = os.environ.get("DEBUSINE_DEBUG_PORT", "4898")
         debug_ip = os.environ.get("DEBUSINE_DEBUG_IP", "127.0.0.1")
+        base_cmd = (
+            "sh -c 'apt-get update -qq && apt-get install -y -qq socat && "
+            "echo \"\\n=== {msg} ===\" && "
+            f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
+            "EXEC:bash,pty,stderr,setsid,sigint,sane || true'"
+        )
         cmd = [
             self.builder,
             "--purge-deps=never",
-            (
-                "--anything-failed-commands=sh -c 'CMD=\"%SBUILD_CHROOT_EXEC\"; "
-                "[ \"$CMD\" = \"%S\"\"BUILD_CHROOT_EXEC\" ] && CMD=\"\"; "
-                "$CMD sh -c \"apt-get update -qq && apt-get install -y -qq socat && "
-                "echo \\\"\\\\n=== BUILD FAILED. REVERSE SHELL OPENING "
-                "(1h max, 10m idle) ===\\\" && "
-                f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
-                "EXEC:bash,pty,stderr,setsid,sigint,sane || true\"'"
-            ),
-            (
-                "--post-build-commands=sh -c 'CMD=\"%SBUILD_CHROOT_EXEC\"; "
-                "[ \"$CMD\" = \"%S\"\"BUILD_CHROOT_EXEC\" ] && CMD=\"\"; "
-                "$CMD sh -c \"apt-get update -qq && apt-get install -y -qq socat && "
-                "echo \\\"\\\\n=== BUILD FINISHED. REVERSE SHELL OPENING "
-                "(1h max, 10m idle) ===\\\" && "
-                f"timeout 3600 socat -T 600 TCP:{debug_ip}:{debug_port} "
-                "EXEC:bash,pty,stderr,setsid,sigint,sane || true\"'"
-            ),
+            f"--build-failed-commands={base_cmd.format(msg='BUILD FAILED. REVERSE SHELL OPENING (1h max, 10m idle)')}",
+            f"--build-deps-failed-commands={base_cmd.format(msg='BUILD FAILED. REVERSE SHELL OPENING (1h max, 10m idle)')}",
+            f"--chroot-update-failed-commands={base_cmd.format(msg='BUILD FAILED. REVERSE SHELL OPENING (1h max, 10m idle)')}",
+            f"--finished-build-commands={base_cmd.format(msg='BUILD FINISHED. REVERSE SHELL OPENING (1h max, 10m idle)')}",
             # Use a higher-level workflow instead to run both sbuild and
             # lintian, such as debian_pipeline.
             "--no-run-lintian",
